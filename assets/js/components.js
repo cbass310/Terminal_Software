@@ -154,7 +154,7 @@ function updateAuthStatus() {
     const mobileAuth = document.getElementById('mobile-auth-container');
     
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = window.location.pathname.includes('/gridiron/') || window.location.pathname.includes('/sportsbook/') || window.location.pathname.includes('/hardwood/');
+    const isSubdir = window.location.pathname.includes('/gridiron/') || window.location.pathname.includes('/sportsbook/') || window.location.pathname.includes('/hardwood/') || window.location.pathname.includes('/Terminal_Tetris/') || window.location.pathname.includes('/tutorials/');
     const root = isSubdir ? '../' : '';
 
     // Check if user is logged in by scanning for Supabase auth token
@@ -184,7 +184,7 @@ function renderGlobalComponents() {
     const footer = document.getElementById('global-footer');
 
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = window.location.pathname.includes('/gridiron/') || window.location.pathname.includes('/sportsbook/') || window.location.pathname.includes('/hardwood/');
+    const isSubdir = window.location.pathname.includes('/gridiron/') || window.location.pathname.includes('/sportsbook/') || window.location.pathname.includes('/hardwood/') || window.location.pathname.includes('/Terminal_Tetris/') || window.location.pathname.includes('/tutorials/');
     const root = isSubdir ? '../' : '';
 
     // 1. NAVBAR HTML
@@ -350,7 +350,7 @@ function injectTerminalAICopilot() {
     if (document.getElementById('terminal-ai-modal')) return;
 
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = window.location.pathname.includes('/gridiron/') || window.location.pathname.includes('/sportsbook/') || window.location.pathname.includes('/hardwood/');
+    const isSubdir = window.location.pathname.includes('/gridiron/') || window.location.pathname.includes('/sportsbook/') || window.location.pathname.includes('/hardwood/') || window.location.pathname.includes('/Terminal_Tetris/') || window.location.pathname.includes('/tutorials/');
     const root = isSubdir ? '../' : '';
 
     // 1. Create and inject the modal HTML structure

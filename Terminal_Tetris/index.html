@@ -430,11 +430,11 @@
         async function handleGameOver() {
             gameOver = true;
             document.getElementById('gameOverScreen').style.display = 'flex';
-            if (typeof supabase !== 'undefined') {
+            if (typeof window.db !== 'undefined' && window.db && window.db.auth) {
                 try {
-                    const { data: { session } } = await supabase.auth.getSession();
+                    const { data: { session } } = await window.db.auth.getSession();
                     if (session?.user) {
-                        await supabase.from('tetris_scores').insert({
+                        await window.db.from('tetris_scores').insert({
                             user_id: session.user.id, score: score, level: level, lines_cleared: lines
                         });
                     }

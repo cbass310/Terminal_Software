@@ -4,8 +4,48 @@ const supabaseUrl = 'https://pkyvpckvpnfksykhuqew.supabase.co';
 const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBreXZwY2t2cG5ma3N5a2h1cWV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NzY2MzUsImV4cCI6MjA5MjE1MjYzNX0.k1dOad6WRSmTnuc1__cWDEtZCHN89vDQvOyyH5OWUHo';
 
 // Attach to window object to guarantee it is available to the inline scripts in dashboard.html & portal.html
-window.db = window.supabase.createClient(supabaseUrl, supabaseKey);
-const db = window.db;
+function createFallbackDb() {
+    const emptyQuery = {
+        select: () => emptyQuery,
+        insert: () => emptyQuery,
+        update: () => emptyQuery,
+        delete: () => emptyQuery,
+        eq: () => emptyQuery,
+        order: () => emptyQuery,
+        limit: () => emptyQuery,
+        single: async () => ({ data: null, error: null }),
+        then: (resolve) => Promise.resolve({ data: [], error: null }).then(resolve)
+    };
+    return {
+        auth: {
+            getSession: async () => ({ data: { session: null }, error: null }),
+            signOut: async () => ({ error: null })
+        },
+        from: () => emptyQuery,
+        channel: () => ({
+            on: function() { return this; },
+            subscribe: function() { return this; }
+        })
+    };
+}
+
+let db = (window.supabase && typeof window.supabase.createClient === 'function')
+    ? window.supabase.createClient(supabaseUrl, supabaseKey)
+    : createFallbackDb();
+window.db = db;
+
+if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+    const supaScript = document.createElement('script');
+    supaScript.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+    supaScript.onload = () => {
+        if (window.supabase && typeof window.supabase.createClient === 'function') {
+            db = window.supabase.createClient(supabaseUrl, supabaseKey);
+            window.db = db;
+            if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+        }
+    };
+    document.head.appendChild(supaScript);
+}
 
 // --- 2. BULLETPROOF SIGN OUT LOGIC ---
 // Fixes the race condition by forcing the browser to wait for the server before redirecting
@@ -13,7 +53,7 @@ async function handleSignOut(e) {
     if (e) e.preventDefault(); // Stop any default button clicks
     
     try {
-        if (typeof db !== 'undefined') {
+        if (typeof db !== 'undefined' && db && db.auth) {
             await db.auth.signOut(); // Browser waits here until the server confirms the token is dead
         }
         
