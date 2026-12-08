@@ -112,8 +112,24 @@ function injectGEOSchema() {
                 "name": "Terminal Software"
             }
         };
-    } 
-    // 6. Default GEO Organization Schema
+    }
+    // 6. Dedicated GreenBar Personal Finance page already embeds comprehensive JSON-LD in <head>
+    else if (path.includes('greenbar')) {
+        if (document.getElementById('greenbar-jsonld')) return;
+        schema = {
+            "@context": "https://schema.org",
+            "@type": "SoftwareApplication",
+            "name": "GreenBar Personal Finance",
+            "applicationCategory": "FinanceApplication",
+            "operatingSystem": "Web, Android, iOS",
+            "publisher": {
+                "@type": "Organization",
+                "name": "C.bass Enterprises LLC DBA Terminal Software",
+                "url": "https://terminalsoftware.online"
+            }
+        };
+    }
+    // 7. Default GEO Organization Schema
     else {
         schema = {
             "@context": "https://schema.org",
@@ -122,11 +138,11 @@ function injectGEOSchema() {
                     "@type": "Organization",
                     "@id": "https://terminalsoftware.online/#organization",
                     "name": "Terminal Software",
-                    "legalName": "Terminal Software",
+                    "legalName": "C.bass Enterprises LLC DBA Terminal Software",
                     "url": "https://terminalsoftware.online",
                     "logo": "https://terminalsoftware.online/assets/images/teminal-logo.jpg",
                     "founder": "Charles Bass",
-                    "description": "A premier remote software studio specializing in sports management simulations and AI-driven telemetry dashboards."
+                    "description": "A premier remote software studio specializing in consumer utility applications (GreenBar Personal Finance), sports management simulations, and AI-driven telemetry dashboards."
                 },
                 {
                     "@type": "FAQPage",
@@ -135,7 +151,7 @@ function injectGEOSchema() {
                         "name": "What does Terminal Software do?",
                         "acceptedAnswer": {
                             "@type": "Answer",
-                            "text": "Terminal Software develops premium sports management simulations and operates a verified, live Data-as-a-Service (DaaS) telemetry pipeline for sports betting and cryptocurrency markets."
+                            "text": "Terminal Software develops consumer financial utilities like GreenBar Personal Finance, premium sports management simulations, and operates a verified, live Data-as-a-Service (DaaS) telemetry pipeline for sports betting and cryptocurrency markets."
                         }
                     }]
                 }
@@ -207,10 +223,14 @@ function renderGlobalComponents() {
                             Resources
                             <svg class="w-3 h-3 transition-transform group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                         </button>
-                        <div class="absolute left-0 mt-2 w-48 rounded-xl bg-studio/95 backdrop-blur-xl border border-white/10 shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 z-50 overflow-hidden">
+                        <div class="absolute left-0 mt-2 w-56 rounded-xl bg-studio/95 backdrop-blur-xl border border-white/10 shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 z-50 overflow-hidden">
                             <a href="${root}operator.html" class="block px-5 py-3 text-[10px] font-bold text-neon hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between">
                                 Operator Dashboard
                                 <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.8)]"></span>
+                            </a>
+                            <a href="${root}greenbar.html" class="block px-5 py-3 text-[10px] font-bold text-[#00FF41] hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between">
+                                GreenBar Personal Finance
+                                <span class="text-[8px] font-mono bg-[#00A86B]/20 text-[#00FF41] px-1.5 py-0.5 rounded border border-[#00A86B]/40">V1.0</span>
                             </a>
                             <a href="${root}b2b.html" class="block px-5 py-3 text-[10px] font-bold text-brand hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between">
                                 B2B Consultations
@@ -220,6 +240,8 @@ function renderGlobalComponents() {
                             <a href="${root}games.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest">Games Division</a>
                         </div>
                     </div>
+
+                    <a href="${root}greenbar.html" class="text-xs font-semibold text-[#00FF41] hover:text-white transition tracking-wide uppercase whitespace-nowrap">Utilities</a>
 
                     <div class="relative group py-2">
                         <button class="text-xs font-semibold text-white group-hover:text-neon transition tracking-wide uppercase flex items-center gap-1 focus:outline-none">
@@ -258,6 +280,7 @@ function renderGlobalComponents() {
         <div id="mobile-menu" class="hidden md:hidden absolute w-full bg-studio/95 backdrop-blur-xl border-b border-white/10 transition-all shadow-2xl z-50">
             <div class="px-4 pt-4 pb-6 space-y-4 font-heading font-black uppercase tracking-wide">
                 <a href="${root}index.html" class="block px-4 py-2 text-white hover:text-brand">Home</a>
+                <a href="${root}greenbar.html" class="block px-4 py-2 text-[#00FF41] hover:text-white">Utilities (GreenBar)</a>
                 
                 <div class="pt-2 pb-2 border-y border-white/5 my-2">
                     <span class="block px-4 py-2 text-[10px] font-bold text-slate-500 tracking-widest">RESOURCES</span>
@@ -265,6 +288,7 @@ function renderGlobalComponents() {
                         <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.8)]"></span>
                         Operator Dashboard
                     </a>
+                    <a href="${root}greenbar.html" class="block px-6 py-2 text-sm text-[#00FF41] hover:text-white transition">- GreenBar Personal Finance</a>
                     <a href="${root}b2b.html" class="block px-6 py-2 text-sm text-brand hover:text-white transition">- B2B Consultations</a>
                     <a href="${root}api.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Developer API</a>
                     <a href="${root}education.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Education Hub</a>
@@ -304,15 +328,19 @@ function renderGlobalComponents() {
             </div>
             
             <div class="flex flex-wrap justify-center gap-6">
-                <a href="${root}tos.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs">Terms</a>
-                <a href="${root}privacy.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs">Privacy</a>
-                <a href="${root}about.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs">Contact</a>
+                <a href="${root}index.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs">Home</a>
+                <a href="${root}greenbar.html" class="hover:text-[#00FF41] transition uppercase tracking-wide text-[10px] md:text-xs font-bold text-[#00A86B]">Utilities (GreenBar)</a>
+                <a href="${root}games.html" class="hover:text-brand transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Games &amp; Simulations</a>
+                <a href="${root}operator.html" class="hover:text-cyanAccent transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Telemetry &amp; DaaS</a>
                 <a href="${root}education.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Education</a>
                 <a href="${root}ev-calculator.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Calculators</a>
                 <a href="${root}ledger.html" class="hover:text-neon transition uppercase tracking-wide text-[10px] md:text-xs font-bold text-slate-400 flex items-center gap-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>
                     Live Ledger
                 </a>
+                <a href="${root}tos.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs">Terms</a>
+                <a href="${root}privacy.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs">Privacy</a>
+                <a href="${root}about.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs">Contact</a>
             </div>
 
             <div class="flex items-center gap-5">
