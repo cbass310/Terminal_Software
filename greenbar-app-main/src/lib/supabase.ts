@@ -3,6 +3,22 @@ import type { CloudVaultLedgerPayload } from '../types/finance.ts';
 
 export const SUPABASE_RUNTIME_STORAGE_KEY = 'greenbar_supabase_runtime_config_v1';
 
+export const CLOUD_RUN_API_BASE_URL = 'https://greenbar-885390948582.us-west1.run.app';
+
+export const API_BASE_URL: string = (() => {
+  const rawEnv = (
+    (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+      ?.VITE_API_BASE_URL || ''
+  ).trim();
+  const base = rawEnv || CLOUD_RUN_API_BASE_URL;
+  return base.replace(/\/+$/, '');
+})();
+
+export function resolveApiUrl(path: string): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return `${API_BASE_URL}${normalizedPath}`;
+}
+
 export type SupabaseConfigSource = 'env' | 'server_secrets' | 'ui_quick_connect' | 'none';
 
 interface StoredSupabaseConfig {
@@ -130,7 +146,7 @@ export async function initSupabaseFromServerConfig(): Promise<SupabaseClient | n
   }
 
   try {
-    const res = await fetch('/api/config');
+    const res = await fetch(resolveApiUrl('/api/config'));
     if (!res.ok) return existing;
     const data = (await res.json()) as {
       supabaseUrl?: string;
@@ -344,7 +360,7 @@ export async function submitBugReportToSupabase(
 
   // 2. Insert directly into Supabase table `public.greenbar_bug_reports` via server proxy
   try {
-    const response = await fetch('/api/support/bug-report', {
+    const response = await fetch(resolveApiUrl('/api/support/bug-report'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

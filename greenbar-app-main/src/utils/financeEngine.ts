@@ -1725,6 +1725,7 @@ export const STRIPE_PAYMENT_LINKS = {
 export type StripeCheckoutPlanInput =
   | 'classic_pro'
   | 'live_sync_pass'
+  | 'pdf_drops'
   | 'one_time'
   | 'pro_annual'
   | '4.99'
@@ -1780,3 +1781,40 @@ export function launchStripeCheckout(
   }
   return checkoutUrl;
 }
+
+/**
+ * Extracts readable ASCII/UTF-8 text runs from a PDF base64 buffer in both browser and Node environments
+ * so local-first PDF statement drops continue to work even when the Cloud Run backend is sleeping or offline.
+ */
+export function extractReadableTextFromPdfBase64(fileBase64: string): string {
+  try {
+    const cleanB64 = (fileBase64 || '').trim();
+    if (!cleanB64) return '';
+    let raw = '';
+    if (typeof atob === 'function') {
+      raw = atob(cleanB64);
+    } else if (typeof Buffer !== 'undefined') {
+      raw = Buffer.from(cleanB64, 'base64').toString('latin1');
+    }
+    if (!raw) return '';
+
+    const chunks: string[] = [];
+    const literalRegex = /\(([^()]{3,200})\)/g;
+    let m: RegExpExecArray | null;
+    while ((m = literalRegex.exec(raw)) !== null) {
+      const cleaned = m[1].replace(/\\([()\\])/g, '$1').trim();
+      if (/[A-Za-z0-9]/.test(cleaned)) {
+        chunks.push(cleaned);
+      }
+    }
+    const printableLines = raw
+      .replace(/[^\x20-\x7E\r\n]/g, ' ')
+      .split(/\r?\n/)
+      .map((l) => l.replace(/\s+/g, ' ').trim())
+      .filter((l) => /\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4}|Balance/i.test(l));
+    return [...chunks, ...printableLines].join('\n');
+  } catch {
+    return '';
+  }
+}
+

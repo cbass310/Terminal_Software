@@ -1,0 +1,68 @@
+name: Build GreenBar & Deploy Terminal_Software to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Terminal_Software repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install GreenBar dependencies & build static production bundle
+        working-directory: ./greenbar-app-main
+        env:
+          VITE_API_BASE_URL: https://greenbar-885390948582.us-west1.run.app
+        run: |
+          npm install --legacy-peer-deps
+          npm run build
+
+      - name: Copy compiled GreenBar app into /greenbar/ folder
+        run: |
+          rm -rf ./greenbar
+          mkdir -p ./greenbar
+          cp -r ./greenbar-app-main/dist/* ./greenbar/
+          cp ./greenbar/index.html ./greenbar/404.html
+
+      - name: Stage clean static artifact (preserve CNAME & 404.html, exclude node_modules & raw source)
+        run: |
+          mkdir -p ../_site_artifact
+          rsync -a \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='node_modules' \
+            --exclude='greenbar-app-main' \
+            ./ ../_site_artifact/
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ../_site_artifact
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

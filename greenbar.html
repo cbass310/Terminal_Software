@@ -204,24 +204,6 @@
     <!-- Global Navbar -->
     <nav id="global-nav" class="bg-[#000000]/90 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
 
-    <!-- Internal SEO/pSEO Authority Mesh Breadcrumb Bar -->
-    <div class="border-b border-white/10 bg-[#050B08]/90 backdrop-blur-sm relative z-20">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3 font-mono text-[11px]">
-            <nav aria-label="Breadcrumb" class="flex items-center flex-wrap gap-2 text-slate-400">
-                <a href="index.html" class="hover:text-white transition">Home</a>
-                <span class="text-slate-600">/</span>
-                <a href="index.html#apps-utilities" class="hover:text-[#00FF41] transition">Utilities</a>
-                <span class="text-slate-600">/</span>
-                <span class="text-[#00FF41] font-bold">GreenBar Personal Finance (V1.0)</span>
-            </nav>
-            <div class="flex items-center flex-wrap gap-4 text-[10px] uppercase tracking-widest">
-                <a href="games.html" class="text-slate-400 hover:text-[#F59E0B] transition">Games & Simulations →</a>
-                <a href="api.html" class="text-slate-400 hover:text-cyanAccent transition">Telemetry & DaaS →</a>
-                <a href="#pseo-matrix" class="text-[#00FF41] hover:underline">Monarch & YNAB Comparison →</a>
-            </div>
-        </div>
-    </div>
-
     <!-- 1. HERO SECTION -->
     <header class="pt-12 pb-16 relative z-10 border-b border-white/10">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -229,7 +211,7 @@
                 <!-- Division Telemetry Badge -->
                 <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded bg-[#00A86B]/15 border border-[#00A86B]/50 text-[#00FF41] font-mono text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-6 shadow-[0_0_20px_rgba(0,168,107,0.25)]">
                     <span class="w-2 h-2 rounded-full bg-[#00FF41] animate-pulse"></span>
-                    TERMINAL SOFTWARE // UTILITIES DIVISION · COMING SOON
+                    TERMINAL SOFTWARE // UTILITIES DIVISION · LIVE WEB APP
                 </div>
 
                 <!-- Brand Emblem + Wordmark + Status Pill -->
@@ -239,10 +221,10 @@
                         <span class="font-heading font-black text-2xl sm:text-3xl tracking-wider"><span class="text-[#10B981]">GREEN</span><span class="text-[#F59E0B]">BAR</span></span>
                     </div>
 
-                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/50 text-[#F59E0B] font-mono text-[11px] font-bold uppercase tracking-widest">
-                        <span class="w-2 h-2 rounded-full bg-[#F59E0B] animate-ping"></span>
-                        COMING SOON · V1.0 (WEB · GOOGLE PLAY · iOS APP STORE)
-                    </div>
+                    <a href="/greenbar/" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00FF41]/15 border border-[#00FF41]/50 text-[#00FF41] hover:bg-[#00FF41] hover:text-black transition font-mono text-[11px] font-bold uppercase tracking-widest whitespace-nowrap">
+                        <span class="w-2 h-2 rounded-full bg-[#00FF41] animate-ping shrink-0"></span>
+                        <span>LIVE ON WEB DESKTOP · OPEN GREENBAR →</span>
+                    </a>
                 </div>
 
                 <!-- SEO / GEO Optimized H1 -->
@@ -251,44 +233,51 @@
                 </h1>
 
                 <p class="text-slate-300 text-base sm:text-lg max-w-3xl mx-auto leading-relaxed mb-8">
-                    Classic rollover budgets, 12-month multi-PDF bank statement net worth stitching, 3 circular financial health gauges, and a 256-bit encrypted cross-device Cloud Vault across Phone, Tablet & PC. <strong class="text-[#00FF41]">Pay $4.99 once forever</strong>—or add optional 1-click live bank sync across 10,000+ US institutions for <strong class="text-[#F59E0B]">$19.99/year</strong> (80% cheaper than Monarch Money & YNAB).
+                    Classic rollover budgets, 12-month multi-PDF bank statement net worth stitching, 3 circular financial health gauges, and 256-bit encrypted cross-device sync across Phone, Tablet & PC. <strong class="text-[#00FF41]">Pay $4.99 once forever</strong>—or add optional 1-click live bank sync across 10,000+ US institutions for <strong class="text-[#F59E0B]">$19.99/year</strong> (80% cheaper than Monarch Money & YNAB).
                 </p>
 
-                <!-- Primary Hero Actions -->
-                <div class="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
-                    <a href="#waitlist" class="w-full sm:w-auto bg-[#00A86B] hover:bg-[#00FF41] text-black font-heading font-black text-xs sm:text-sm uppercase tracking-widest px-8 py-4 rounded-xl transition-all duration-300 shadow-[0_0_25px_rgba(0,255,65,0.4)] flex items-center justify-center gap-2">
-                        <span>Join V1.0 Early Access Waitlist →</span>
+                <!-- Primary Hero Actions (single clean non-wrapping row on desktop) -->
+                <div class="flex flex-col sm:flex-row sm:flex-nowrap items-stretch sm:items-center justify-center gap-3 sm:gap-3.5 mb-12">
+                    <a href="/greenbar/" data-testid="launch-greenbar-btn" class="w-full sm:w-auto whitespace-nowrap shrink-0 bg-[#00FF41] hover:bg-[#00A86B] text-black font-heading font-black text-xs uppercase tracking-widest px-6 py-4 rounded-xl transition-all duration-300 shadow-[0_0_25px_rgba(0,255,65,0.45)] flex items-center justify-center gap-2">
+                        <span>Launch GreenBar Web App →</span>
                     </a>
-                    <a href="#pricing" class="w-full sm:w-auto bg-white/5 hover:bg-white/10 text-white border border-white/15 font-mono font-bold text-xs uppercase tracking-widest px-7 py-4 rounded-xl transition-all duration-300 flex items-center justify-center gap-2">
-                        <span>Compare $4.99 Unlock vs. $100/Yr Apps</span>
+                    <a href="#pricing" class="w-full sm:w-auto whitespace-nowrap shrink-0 bg-white/5 hover:bg-white/10 text-white border border-white/15 font-mono font-bold text-xs uppercase tracking-widest px-5 py-4 rounded-xl transition-all duration-300 flex items-center justify-center gap-2">
+                        <span>Compare vs. $100/Yr Apps</span>
+                    </a>
+                    <a href="#waitlist" class="w-full sm:w-auto whitespace-nowrap shrink-0 bg-[#00A86B]/20 hover:bg-[#00A86B]/35 text-[#00FF41] border border-[#00A86B]/50 font-mono font-bold text-xs uppercase tracking-widest px-5 py-4 rounded-xl transition-all duration-300 flex items-center justify-center gap-2">
+                        <span>Mobile App Waitlist</span>
                     </a>
                 </div>
             </div>
 
             <!-- INTERACTIVE THEME PREVIEW SHOWCASE (CLASSIC LIGHT MODE vs. NOIR MOGUL DARK MODE) -->
             <div class="mt-4">
-                <div class="flex flex-col md:flex-row items-center justify-between gap-4 bg-[#07110C] border border-[#00A86B]/40 rounded-t-2xl p-4 sm:px-6">
-                    <div class="flex items-center gap-3">
-                        <span class="w-3 h-3 rounded-full bg-red-500"></span>
-                        <span class="w-3 h-3 rounded-full bg-amber-500"></span>
-                        <span class="w-3 h-3 rounded-full bg-[#00FF41]"></span>
-                        <span class="font-mono text-xs font-bold uppercase tracking-widest text-white ml-2">GREENBAR_V1.0 // INTERACTIVE ARCHITECTURE PREVIEW</span>
+                <div class="flex flex-col lg:flex-row lg:flex-nowrap items-center justify-between gap-3 bg-[#07110C] border border-[#00A86B]/40 rounded-t-2xl p-3.5 sm:px-5">
+                    <div class="flex items-center gap-2.5 shrink-0">
+                        <span class="w-3 h-3 rounded-full bg-red-500 shrink-0"></span>
+                        <span class="w-3 h-3 rounded-full bg-amber-500 shrink-0"></span>
+                        <span class="w-3 h-3 rounded-full bg-[#00FF41] shrink-0"></span>
+                        <span class="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-wider text-white ml-1.5 whitespace-nowrap">GREENBAR_V1.0 // INTERACTIVE ARCHITECTURE PREVIEW</span>
                     </div>
 
-                    <!-- Interactive Theme & Rollover Controls -->
-                    <div class="flex flex-wrap items-center gap-3">
-                        <div class="inline-flex rounded-xl bg-black p-1 border border-white/15" role="group" aria-label="GreenBar Theme Switcher">
-                            <button id="btn-theme-noir" type="button" onclick="setGreenBarTheme('noir')" class="px-3.5 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider transition-all bg-[#00A86B] text-black shadow-[0_0_12px_rgba(0,255,65,0.3)]">
+                    <!-- Interactive Theme & Rollover Controls (single row on desktop) -->
+                    <div class="flex flex-wrap lg:flex-nowrap items-center justify-center gap-2 shrink-0">
+                        <div class="inline-flex rounded-xl bg-black p-1 border border-white/15 shrink-0" role="group" aria-label="GreenBar Theme Switcher">
+                            <button id="btn-theme-noir" type="button" onclick="setGreenBarTheme('noir')" class="whitespace-nowrap px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider transition-all bg-[#00A86B] text-black shadow-[0_0_12px_rgba(0,255,65,0.3)]">
                                 Noir Mogul Dark Mode
                             </button>
-                            <button id="btn-theme-mint" type="button" onclick="setGreenBarTheme('mint')" class="px-3.5 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider transition-all text-slate-300 hover:text-white">
+                            <button id="btn-theme-mint" type="button" onclick="setGreenBarTheme('mint')" class="whitespace-nowrap px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider transition-all text-slate-300 hover:text-white">
                                 Classic Light Mode
                             </button>
                         </div>
 
-                        <button id="btn-rollover-toggle" type="button" onclick="toggleRolloverDemo()" class="px-3.5 py-2 rounded-xl font-mono text-[11px] font-bold uppercase tracking-wider border border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#F59E0B] hover:bg-[#F59E0B] hover:text-black transition-all">
+                        <button id="btn-rollover-toggle" type="button" onclick="toggleRolloverDemo()" class="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-xl font-mono text-[11px] font-bold uppercase tracking-wider border border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#F59E0B] hover:bg-[#F59E0B] hover:text-black transition-all">
                             Rollover Surplus: ACTIVE (+$142.50)
                         </button>
+
+                        <a href="/greenbar/" class="whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-xl font-mono text-[11px] font-bold uppercase tracking-wider bg-[#00FF41] hover:bg-[#00A86B] text-black transition-all shadow-[0_0_15px_rgba(0,255,65,0.3)]">
+                            Open Web App →
+                        </a>
                     </div>
                 </div>
 
@@ -638,8 +627,8 @@
                         </ul>
                     </div>
 
-                    <a href="#waitlist" onclick="selectWaitlistTier('Free Starter ($0)')" class="w-full py-4 rounded-xl bg-white/10 hover:bg-white/20 text-white font-mono text-xs font-bold uppercase tracking-widest text-center transition">
-                        Reserve Free Starter V1.0
+                    <a href="/greenbar/" class="w-full py-4 rounded-xl bg-white/10 hover:bg-[#00FF41] text-white hover:text-black font-mono text-xs font-bold uppercase tracking-widest text-center transition">
+                        Launch Free Web App →
                     </a>
                 </div>
 
@@ -683,9 +672,14 @@
                         </ul>
                     </div>
 
-                    <a href="#waitlist" onclick="selectWaitlistTier('Classic Pro Lifetime ($4.99 Once)')" class="w-full py-4 rounded-xl bg-[#00FF41] hover:bg-[#00A86B] text-black font-heading text-xs font-black uppercase tracking-widest text-center transition shadow-[0_0_25px_rgba(0,255,65,0.4)]">
-                        Lock In $4.99 Lifetime Pro →
-                    </a>
+                    <div class="space-y-2.5">
+                        <a href="/greenbar/?plan=pdf_drops" data-testid="pricing-pdf-drops-btn" class="block w-full py-4 rounded-xl bg-[#00FF41] hover:bg-[#00A86B] text-black font-heading text-xs font-black uppercase tracking-widest text-center transition shadow-[0_0_25px_rgba(0,255,65,0.4)]">
+                            Unlock $4.99 Lifetime Pro →
+                        </a>
+                        <a href="/greenbar/" class="block w-full py-2.5 rounded-xl bg-black/50 hover:bg-white/10 text-slate-300 border border-white/10 font-mono text-[11px] font-bold uppercase tracking-widest text-center transition">
+                            Or Launch Web App First →
+                        </a>
+                    </div>
                 </div>
 
                 <!-- Tier 3: Live Bank Sync Pass ($19.99/Year) -->
@@ -724,9 +718,14 @@
                         </ul>
                     </div>
 
-                    <a href="#waitlist" onclick="selectWaitlistTier('Live Bank Sync Pass ($19.99/Yr)')" class="w-full py-4 rounded-xl bg-[#F59E0B]/20 hover:bg-[#F59E0B] text-[#F59E0B] hover:text-black border border-[#F59E0B]/60 font-mono text-xs font-bold uppercase tracking-widest text-center transition">
-                        Reserve $19.99/Yr Live Sync Pass →
-                    </a>
+                    <div class="space-y-2.5">
+                        <a href="/greenbar/?plan=pro_annual" data-testid="pricing-pro-annual-btn" class="block w-full py-4 rounded-xl bg-[#F59E0B] hover:bg-[#d97706] text-black font-mono text-xs font-bold uppercase tracking-widest text-center transition shadow-[0_0_20px_rgba(245,158,11,0.3)]">
+                            Unlock $19.99/Yr Live Sync Pass →
+                        </a>
+                        <a href="/greenbar/" class="block w-full py-2.5 rounded-xl bg-black/50 hover:bg-white/10 text-slate-300 border border-white/10 font-mono text-[11px] font-bold uppercase tracking-widest text-center transition">
+                            Open GreenBar Web App →
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>

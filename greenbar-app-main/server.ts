@@ -19,6 +19,25 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.use((req, res, next) => {
+  const origin = req.headers.origin || '';
+  if (
+    origin === 'https://terminalsoftware.online' ||
+    origin === 'https://www.terminalsoftware.online' ||
+    origin.startsWith('http://localhost:')
+  ) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+  } else {
+    res.setHeader('Access-Control-Allow-Origin', 'https://terminalsoftware.online');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  next();
+});
 app.use(express.json({ limit: '15mb' }));
 
 function getGeminiClient(): GoogleGenAI | null {

@@ -5,7 +5,14 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  const apiBaseUrl =
+    process.env.VITE_API_BASE_URL ||
+    'https://greenbar-885390948582.us-west1.run.app';
   return {
+    base: '/greenbar/',
+    define: {
+      'import.meta.env.VITE_API_BASE_URL': JSON.stringify(apiBaseUrl),
+    },
     plugins: [
       react(),
       tailwindcss(),

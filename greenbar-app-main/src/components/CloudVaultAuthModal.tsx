@@ -374,12 +374,14 @@ export const AccountCloudSyncPill: React.FC<AccountCloudSyncPillProps> = ({
   );
 };
 
-export type AuthTabMode = 'signin' | 'signup' | 'magic';
+export type AuthTabMode = 'signin' | 'signup';
 
 interface CloudVaultAuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialTab?: AuthTabMode;
+  pendingCheckoutPlan?: 'pdf_drops' | 'pro_annual' | null;
+  onClearPendingCheckoutPlan?: () => void;
   isOnWelcomeScreen?: boolean;
   onLockToWelcomeScreen?: () => void;
   supabaseConfigured: boolean;
@@ -395,7 +397,7 @@ interface CloudVaultAuthModalProps {
     email: string,
     password: string
   ) => Promise<{ ok: boolean; needsEmailConfirmation?: boolean; error?: string }>;
-  onSignInWithMagicLink: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  onSignInWithMagicLink?: (email: string) => Promise<{ ok: boolean; error?: string }>;
   onSignOut: () => Promise<void>;
   onForceCloudSyncNow: () => Promise<boolean>;
   onConnectCustomSupabase: (url: string, anonKey: string) => { ok: boolean; error?: string };
@@ -405,6 +407,7 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
   isOpen,
   onClose,
   initialTab = 'signin',
+  pendingCheckoutPlan = null,
   isOnWelcomeScreen = false,
   onLockToWelcomeScreen,
   user,
@@ -415,7 +418,6 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
   onSignInWithApple,
   onSignInWithPassword,
   onSignUpWithPassword,
-  onSignInWithMagicLink,
   onSignOut,
   onForceCloudSyncNow,
 }) => {
@@ -479,7 +481,7 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
       return;
     }
 
-    if (authTab !== 'magic' && password.length < 6) {
+    if (password.length < 6) {
       setFeedbackMsg({
         type: 'error',
         text: 'Password must be at least 6 characters long.',
@@ -499,7 +501,7 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
         } else {
           onClose();
         }
-      } else if (authTab === 'signup') {
+      } else {
         const res = await onSignUpWithPassword(email, password);
         if (!res.ok) {
           setFeedbackMsg({
@@ -509,23 +511,10 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
         } else if (res.needsEmailConfirmation) {
           setFeedbackMsg({
             type: 'success',
-            text: `Verification link sent to ${email.trim()}. Check your inbox to activate your Cloud Vault.`,
+            text: `Verification link sent to ${email.trim()}. Check your inbox to activate your account.`,
           });
         } else {
           onClose();
-        }
-      } else {
-        const res = await onSignInWithMagicLink(email);
-        if (!res.ok) {
-          setFeedbackMsg({
-            type: 'error',
-            text: res.error || 'Unable to send magic link.',
-          });
-        } else {
-          setFeedbackMsg({
-            type: 'success',
-            text: `1-Click Magic Link sent to ${email.trim()}! Click the link in your email to sign in instantly.`,
-          });
         }
       }
     } finally {
@@ -543,15 +532,11 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
       <div className="modal-scale-fade-enter bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-lg max-w-lg w-full p-6 space-y-5 my-8">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00A86B] dark:text-[#10B981]">
-              <ShieldCheck className="w-4 h-4" />
-              <span>GREENBAR CLOUD VAULT</span>
-            </div>
             <h2
               id="cloud-vault-modal-title"
-              className="mt-1 text-lg font-bold text-[#0F172A] dark:text-slate-100"
+              className="text-lg font-bold text-[#0F172A] dark:text-slate-100"
             >
-              {user ? 'Cloud Vault Account & Cross-Device Sync' : 'Sign In to GreenBar Cloud Vault'}
+              {user ? 'GreenBar Account & Cross-Device Sync' : 'Sign In to GreenBar'}
             </h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {user
@@ -562,12 +547,32 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Cloud Vault modal"
+            aria-label="Close Sign In modal"
             className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {!user && pendingCheckoutPlan && (
+          <div
+            data-testid="pending-checkout-plan-banner"
+            className="p-3.5 rounded-lg bg-emerald-50/90 dark:bg-emerald-950/40 border border-[#00A86B]/40 flex items-start gap-2.5 text-xs"
+          >
+            <Sparkles className="w-4 h-4 text-[#00A86B] dark:text-[#10B981] shrink-0 mt-0.5" />
+            <div className="text-slate-700 dark:text-slate-200 leading-relaxed">
+              <span className="font-bold text-[#00A86B] dark:text-[#10B981]">
+                Selected Plan:{' '}
+                {pendingCheckoutPlan === 'pro_annual'
+                  ? 'GreenBar Pro Annual ($19.99/yr Live Sync Pass)'
+                  : 'Classic Pro ($4.99 One-Time Lifetime Unlock)'}
+              </span>
+              <span className="block mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                Sign in or create your GreenBar account below to continue directly to Stripe Checkout.
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* SIGNED-IN VIEW */}
         {user ? (
@@ -730,8 +735,8 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
               <div className="border-t border-[#E2E8F0] dark:border-[#1E293B] w-full" />
             </div>
 
-            {/* Mode Switcher Tabs: Sign In / Create Account / 1-Click Magic Link */}
-            <div className="grid grid-cols-3 gap-1 p-1 rounded-md bg-slate-100 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B]">
+            {/* Mode Switcher Tabs: Email Sign In / Create Account */}
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-md bg-slate-100 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B]">
               <button
                 type="button"
                 onClick={() => {
@@ -760,20 +765,6 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
               >
                 Create Account
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthTab('magic');
-                  setFeedbackMsg(null);
-                }}
-                className={`py-1.5 px-2 text-xs font-semibold rounded transition-colors cursor-pointer ${
-                  authTab === 'magic'
-                    ? 'bg-white dark:bg-[#111A2E] text-[#00A86B] dark:text-[#10B981] shadow-2xs'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                1-Click Magic Link
-              </button>
             </div>
 
             <form onSubmit={handleFormSubmit} className="space-y-3">
@@ -794,42 +785,34 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
                 </div>
               </div>
 
-              {authTab !== 'magic' && (
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="password"
-                      required
-                      minLength={6}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-md text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
-                    />
-                  </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-md text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
+                  />
                 </div>
-              )}
+              </div>
 
               <button
                 type="submit"
                 disabled={isSubmitting}
+                data-testid="auth-modal-submit-btn"
                 className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] disabled:opacity-50 rounded-md transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
-                {authTab === 'magic' ? (
-                  <>
-                    <Sparkles className="w-4 h-4" />
-                    <span>{isSubmitting ? 'Sending Magic Link...' : 'Send 1-Click Magic Link'}</span>
-                  </>
-                ) : authTab === 'signup' ? (
-                  <span>
-                    {isSubmitting ? 'Creating Cloud Vault...' : 'Create Account & Sync Ledger'}
-                  </span>
+                {authTab === 'signup' ? (
+                  <span>{isSubmitting ? 'Creating Account...' : 'Create Account'}</span>
                 ) : (
-                  <span>{isSubmitting ? 'Signing In...' : 'Sign In & Sync Cloud Vault'}</span>
+                  <span>{isSubmitting ? 'Signing In...' : 'Sign In'}</span>
                 )}
               </button>
             </form>

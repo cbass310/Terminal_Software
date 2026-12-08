@@ -50,6 +50,7 @@ import {
   DEFAULT_CATEGORIES,
   DEFAULT_USER_ENTITLEMENT,
   getPlanTierBadgeLabel,
+  launchStripeCheckout,
 } from './utils/financeEngine';
 import {
   DEFAULT_PARTNER_REFERRAL_OFFERS,
@@ -57,6 +58,7 @@ import {
 } from './utils/referralOffers';
 import { generate12MonthMultiPdfStressDataset } from './utils/qaSmokeAuditor';
 import { useCloudVaultSync } from './hooks/useCloudVaultSync';
+import { resolveApiUrl } from './lib/supabase';
 import { OverviewTab } from './components/OverviewTab';
 import { TransactionsTab } from './components/TransactionsTab';
 import { BudgetsTab } from './components/BudgetsTab';
@@ -102,6 +104,9 @@ const STORAGE_KEYS = {
   USER_PROFILE: 'greenbar_user_profile_v1',
   DEMO_HIDE_NUMBERS: 'greenbar_demo_hide_numbers_v1',
 };
+
+const PENDING_CHECKOUT_PLAN_KEY = 'greenbar_pending_checkout_plan_v1';
+type PendingCheckoutPlan = 'pdf_drops' | 'pro_annual';
 
 const DEFAULT_USER_PROFILE: ConsumerUserProfile = {
   fullName: 'Alex Morgan',
@@ -240,6 +245,23 @@ export default function App() {
   const [isCloudVaultModalOpen, setIsCloudVaultModalOpen] = useState(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
+  const [pendingCheckoutPlan, setPendingCheckoutPlan] = useState<PendingCheckoutPlan | null>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlPlan = params.get('plan');
+      if (urlPlan === 'pdf_drops' || urlPlan === 'pro_annual') {
+        sessionStorage.setItem(PENDING_CHECKOUT_PLAN_KEY, urlPlan);
+        return urlPlan;
+      }
+      const savedPlan = sessionStorage.getItem(PENDING_CHECKOUT_PLAN_KEY);
+      if (savedPlan === 'pdf_drops' || savedPlan === 'pro_annual') {
+        return savedPlan;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return null;
+  });
 
   const showToast = (msg: string) => {
     setBannerMessage(msg);
@@ -275,6 +297,44 @@ export default function App() {
     onNotify: showToast,
   });
 
+  // Handle ?plan=pdf_drops or ?plan=pro_annual query parameters & post-sign-in Stripe Checkout redirect
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlPlan = params.get('plan');
+      if (urlPlan === 'pdf_drops' || urlPlan === 'pro_annual') {
+        sessionStorage.setItem(PENDING_CHECKOUT_PLAN_KEY, urlPlan);
+        setPendingCheckoutPlan(urlPlan);
+        params.delete('plan');
+        const nextSearch = params.toString();
+        const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', cleanUrl);
+      }
+    } catch {
+      // ignore URL parse errors
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!pendingCheckoutPlan) return;
+    if (cloudVault.user && cloudVault.user.id) {
+      const planToLaunch = pendingCheckoutPlan;
+      try {
+        sessionStorage.removeItem(PENDING_CHECKOUT_PLAN_KEY);
+      } catch {
+        // ignore storage errors
+      }
+      setPendingCheckoutPlan(null);
+      setIsCloudVaultModalOpen(false);
+      launchStripeCheckout(planToLaunch, {
+        id: cloudVault.user.id,
+        email: cloudVault.user.email,
+      });
+    } else {
+      setIsCloudVaultModalOpen(true);
+    }
+  }, [pendingCheckoutPlan, cloudVault.user]);
+
   // Verify Stripe Checkout return URL parameters (?checkout=success&tier=...&session_id=...)
   useEffect(() => {
     try {
@@ -296,7 +356,9 @@ export default function App() {
           void (async () => {
             try {
               const res = await fetch(
-                `/api/billing/verify-session?session_id=${encodeURIComponent(sessionId)}&tier=${encodeURIComponent(tierParam)}`
+                resolveApiUrl(
+                  `/api/billing/verify-session?session_id=${encodeURIComponent(sessionId)}&tier=${encodeURIComponent(tierParam)}`
+                )
               );
               const data = await res.json();
               if (res.ok && data.verified) {
@@ -999,12 +1061,12 @@ export default function App() {
         .filter((a) => a.source === 'stripe' || a.id.startsWith('fca_'))
         .map((a) => a.id);
       await Promise.all([
-        fetch('/api/bank/stripe/disconnect', {
+        fetch(resolveApiUrl('/api/bank/stripe/disconnect'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ accountIds: stripeAccountIds }),
         }).catch(() => null),
-        fetch('/api/bank/plaid/disconnect', {
+        fetch(resolveApiUrl('/api/bank/plaid/disconnect'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({}),
@@ -1596,6 +1658,15 @@ export default function App() {
         isOpen={isCloudVaultModalOpen}
         onClose={() => setIsCloudVaultModalOpen(false)}
         initialTab={authModalInitialTab}
+        pendingCheckoutPlan={pendingCheckoutPlan}
+        onClearPendingCheckoutPlan={() => {
+          try {
+            sessionStorage.removeItem(PENDING_CHECKOUT_PLAN_KEY);
+          } catch {
+            // ignore
+          }
+          setPendingCheckoutPlan(null);
+        }}
         isOnWelcomeScreen={showWelcomeScreen}
         onLockToWelcomeScreen={() => setShowWelcomeScreen(true)}
         supabaseConfigured={cloudVault.supabaseConfigured}

@@ -49,7 +49,7 @@ import {
   getPlanTierBadgeLabel,
   launchStripeCheckout,
 } from '../utils/financeEngine';
-import { submitBugReportToSupabase } from '../lib/supabase';
+import { resolveApiUrl, submitBugReportToSupabase } from '../lib/supabase';
 
 export type ConsumerSettingsSection =
   | 'profile'
@@ -514,7 +514,7 @@ export const ConsumerSettingsModal: React.FC<ConsumerSettingsModalProps> = ({
         setIsPasscodePromptOpen(true);
       }
 
-      fetch('/api/config')
+      fetch(resolveApiUrl('/api/config'))
         .then((r) => r.json())
         .then((data) => {
           setDefaultBankProvider(data.defaultBankProvider === 'plaid' ? 'plaid' : 'stripe');
@@ -692,7 +692,7 @@ export const ConsumerSettingsModal: React.FC<ConsumerSettingsModalProps> = ({
     e.preventDefault();
     setBankConfigFeedback(null);
     try {
-      const response = await fetch('/api/bank/configure', {
+      const response = await fetch(resolveApiUrl('/api/bank/configure'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

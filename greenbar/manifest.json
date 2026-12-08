@@ -1,0 +1,32 @@
+{
+  "id": "/greenbar/",
+  "name": "GreenBar Personal Finance",
+  "short_name": "GreenBar",
+  "description": "Take back control of your cashflow, rollover budgets, and net worth—without bloated $100/year subscriptions.",
+  "start_url": "/greenbar/",
+  "scope": "/greenbar/",
+  "display": "standalone",
+  "background_color": "#0B111E",
+  "theme_color": "#00A86B",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/greenbar/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/greenbar/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/greenbar/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -33,12 +33,14 @@ import {
 import {
   buildStripePaymentLinkUrl,
   evaluateLiveBankMarginGuardrail,
+  extractReadableTextFromPdfBase64,
   getPlanTierBadgeLabel,
   isDuplicateTransaction,
   launchStripeCheckout,
   MAX_LIVE_BANK_INSTITUTIONS,
   parseStatementTextDeterministically,
 } from '../utils/financeEngine';
+import { resolveApiUrl } from '../lib/supabase';
 import { SAMPLE_BROKERAGE_CSV, SAMPLE_STATEMENT_CSV } from '../utils/demoData';
 import { formatCurrency } from './OverviewTab';
 
@@ -178,7 +180,7 @@ export const BankSyncModal: React.FC<BankSyncModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg('');
-    fetch('/api/config')
+    fetch(resolveApiUrl('/api/config'))
       .then((r) => r.json())
       .then((data) => {
         const defaultProvider: BankSyncProvider =
@@ -241,7 +243,7 @@ export const BankSyncModal: React.FC<BankSyncModalProps> = ({
     endpoint: '/api/bank/stripe/sync' | '/api/bank/plaid/exchange-and-sync',
     payload: Record<string, unknown>
   ) => {
-    const response = await fetch(endpoint, {
+    const response = await fetch(resolveApiUrl(endpoint), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -267,7 +269,7 @@ export const BankSyncModal: React.FC<BankSyncModalProps> = ({
     setErrorMsg('');
     setSyncingBank(institutionId || 'primary');
     try {
-      const sessionRes = await fetch('/api/bank/stripe/create-session', {
+      const sessionRes = await fetch(resolveApiUrl('/api/bank/stripe/create-session'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -325,7 +327,7 @@ export const BankSyncModal: React.FC<BankSyncModalProps> = ({
     setErrorMsg('');
     setSyncingBank(institutionId || 'primary');
     try {
-      const tokenRes = await fetch('/api/bank/plaid/create-link-token', {
+      const tokenRes = await fetch(resolveApiUrl('/api/bank/plaid/create-link-token'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ institutionId }),
@@ -754,8 +756,15 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       };
     });
 
-  const runClientDeterministicFallback = () => {
-    const localResult = parseStatementTextDeterministically(rawText, rules, categories);
+  const runClientDeterministicFallback = (fallbackText?: string): boolean => {
+    const sourceText =
+      (fallbackText ?? rawText).trim() ||
+      (fileBase64 ? extractReadableTextFromPdfBase64(fileBase64) : '');
+    if (!sourceText) return false;
+    const localResult = parseStatementTextDeterministically(sourceText, rules, categories);
+    if (localResult.transactions.length === 0 && (localResult.holdings || []).length === 0) {
+      return false;
+    }
     const enriched = enrichParsedRows(localResult.transactions);
     setPreviewItems(enriched);
     setPreviewHoldings(localResult.holdings || []);
@@ -763,6 +772,7 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     setParserEngine('Local Instant Engine (Zero-Latency Fallback)');
     setStatementMetadata(localResult.metadata);
     setParseError('');
+    return true;
   };
 
   const handleRunParse = async () => {
@@ -795,7 +805,7 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     }
 
     try {
-      const response = await fetch('/api/parse-statement', {
+      const response = await fetch(resolveApiUrl('/api/parse-statement'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -808,8 +818,7 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       });
       const data = await response.json().catch(() => null);
       if (!response.ok || !data) {
-        if (rawText.trim()) {
-          runClientDeterministicFallback();
+        if (runClientDeterministicFallback()) {
           return;
         }
         throw new Error('Unable to parse statement file. Try pasting statement text or CSV lines.');
@@ -826,9 +835,10 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       }>;
       const holdingsItems = (data.holdings || []) as InvestmentHolding[];
 
-      if (rawItems.length === 0 && holdingsItems.length === 0 && rawText.trim()) {
-        runClientDeterministicFallback();
-        return;
+      if (rawItems.length === 0 && holdingsItems.length === 0) {
+        if (runClientDeterministicFallback()) {
+          return;
+        }
       }
 
       const enriched = enrichParsedRows(rawItems);
@@ -843,9 +853,7 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       setParserEngine(engineMode);
       setStatementMetadata(data.metadata || null);
     } catch {
-      if (rawText.trim()) {
-        runClientDeterministicFallback();
-      } else {
+      if (!runClientDeterministicFallback()) {
         setParseError('Statement parsing failed. Please paste statement text or CSV lines.');
       }
     } finally {
@@ -1296,7 +1304,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setSbFeedback(null);
       setBankConfigFeedback(null);
 
-      fetch('/api/config')
+      fetch(resolveApiUrl('/api/config'))
         .then((r) => r.json())
         .then((data) => {
           setDefaultBankProvider(data.defaultBankProvider === 'plaid' ? 'plaid' : 'stripe');
@@ -1340,7 +1348,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     e.preventDefault();
     setBankConfigFeedback(null);
     try {
-      const response = await fetch('/api/bank/configure', {
+      const response = await fetch(resolveApiUrl('/api/bank/configure'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2016,7 +2024,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
     setErrorMsg('');
     setLoadingTier('portal');
     try {
-      const res = await fetch('/api/billing/customer-portal', {
+      const res = await fetch(resolveApiUrl('/api/billing/customer-portal'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2049,7 +2057,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
         .filter((a) => a.source === 'stripe' || a.id.startsWith('fca_'))
         .map((a) => a.id);
 
-      const res = await fetch('/api/billing/customer-portal', {
+      const res = await fetch(resolveApiUrl('/api/billing/customer-portal'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

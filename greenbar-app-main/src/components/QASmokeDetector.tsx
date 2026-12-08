@@ -36,6 +36,7 @@ import {
   QAThemeLayoutEnvironment,
   runFullQASmokeAudit,
 } from '../utils/qaSmokeAuditor';
+import { resolveApiUrl } from '../lib/supabase';
 
 interface QASmokeDetectorProps {
   visible: boolean;
@@ -177,7 +178,7 @@ export const QASmokeDetector: React.FC<QASmokeDetectorProps> = ({
 
       try {
         try {
-          const res = await fetch('/api/config');
+          const res = await fetch(resolveApiUrl('/api/config'));
           if (res.ok) {
             const data = await res.json();
             apiProbeRef.current = {
