@@ -231,8 +231,9 @@ export const QASmokeDetector: React.FC<QASmokeDetectorProps> = ({
     [inspectDomThemeAndCharts]
   );
 
-  // Run once on initial mount, or debounced (300ms) when accounts.length / transactions.length / holdings.length / goals.length / cloudVaultMode / entitlement / auditTriggerVersion changes
+  // Run once when visible, or debounced (300ms) when accounts.length / transactions.length / holdings.length / goals.length / cloudVaultMode / entitlement / auditTriggerVersion changes
   useEffect(() => {
+    if (!visible) return;
     if (!hasMountedRef.current) {
       hasMountedRef.current = true;
       void executeAudit(false);
@@ -244,6 +245,7 @@ export const QASmokeDetector: React.FC<QASmokeDetectorProps> = ({
     }, 300);
     return () => clearTimeout(timer);
   }, [
+    visible,
     accounts.length,
     transactions.length,
     holdings.length,

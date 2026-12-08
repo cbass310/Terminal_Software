@@ -52,6 +52,11 @@ export function formatCurrency(amount: number, showCents = true): string {
   return amount < 0 ? `-$${formatted}` : `$${formatted}`;
 }
 
+const SAFE_Y_AXIS_DOMAIN: [number, (dataMax: number) => number] = [
+  0,
+  (dataMax: number) => (Number.isFinite(dataMax) && dataMax > 0 ? Math.ceil(dataMax * 1.1) : 100),
+];
+
 interface CircularGaugeCardProps {
   title: string;
   primaryValue: string;
@@ -569,6 +574,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                     tickLine={false}
                   />
                   <YAxis
+                    domain={SAFE_Y_AXIS_DOMAIN}
                     tickFormatter={(v) => `$${v}`}
                     tick={{ fontSize: 11, fill: retroDark ? '#94a3b8' : '#64748b' }}
                     axisLine={false}

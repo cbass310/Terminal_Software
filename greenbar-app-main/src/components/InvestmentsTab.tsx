@@ -59,6 +59,11 @@ const ALLOCATION_COLORS: Record<AssetClass, string> = {
   Cash: '#64748B',
 };
 
+const PORTFOLIO_Y_DOMAIN: [number, (dataMax: number) => number] = [
+  0,
+  (dataMax: number) => (Number.isFinite(dataMax) && dataMax > 0 ? Math.ceil(dataMax * 1.1) : 1000),
+];
+
 export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
   holdings,
   accounts,
@@ -431,6 +436,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                   tickLine={false}
                 />
                 <YAxis
+                  domain={PORTFOLIO_Y_DOMAIN}
                   tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
                   tick={{ fontSize: 11, fill: darkMode ? '#94A3B8' : '#64748B' }}
                   axisLine={false}
@@ -488,37 +494,44 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
           <h2 className="text-base font-bold">Asset Allocation</h2>
           <p className={`text-xs ${subText} mb-3`}>Diversification by asset class</p>
 
-          <div className="h-44 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={portfolio.allocationBreakdown.filter((a) => a.value > 0)}
-                  dataKey="value"
-                  nameKey="assetClass"
-                  innerRadius={45}
-                  outerRadius={70}
-                  paddingAngle={2}
-                >
-                  {portfolio.allocationBreakdown
-                    .filter((a) => a.value > 0)
-                    .map((entry) => (
-                      <Cell
-                        key={entry.assetClass}
-                        fill={ALLOCATION_COLORS[entry.assetClass]}
-                      />
-                    ))}
-                </Pie>
-                <Tooltip
-                  formatter={(value) => formatCurrency(Number(value ?? 0))}
-                  contentStyle={{
-                    backgroundColor: darkMode ? '#171717' : '#FFFFFF',
-                    borderColor: darkMode ? '#2E2E2E' : '#E2E8F0',
-                    borderRadius: '0.5rem',
-                    fontSize: '12px',
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
+          <div className="h-44 w-full flex items-center justify-center">
+            {portfolio.allocationBreakdown.some((a) => a.value > 0) ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={portfolio.allocationBreakdown.filter((a) => a.value > 0)}
+                    dataKey="value"
+                    nameKey="assetClass"
+                    innerRadius={45}
+                    outerRadius={70}
+                    paddingAngle={2}
+                    isAnimationActive={false}
+                  >
+                    {portfolio.allocationBreakdown
+                      .filter((a) => a.value > 0)
+                      .map((entry) => (
+                        <Cell
+                          key={entry.assetClass}
+                          fill={ALLOCATION_COLORS[entry.assetClass]}
+                        />
+                      ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value) => formatCurrency(Number(value ?? 0))}
+                    contentStyle={{
+                      backgroundColor: darkMode ? '#171717' : '#FFFFFF',
+                      borderColor: darkMode ? '#2E2E2E' : '#E2E8F0',
+                      borderRadius: '0.5rem',
+                      fontSize: '12px',
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <p className={`text-xs ${subText} text-center px-4`}>
+                No investment holdings added yet.
+              </p>
+            )}
           </div>
 
           <div className="space-y-2 mt-2">

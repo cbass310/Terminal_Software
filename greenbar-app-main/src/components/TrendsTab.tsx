@@ -52,6 +52,16 @@ const CHART_COLORS_RETRO = [
   '#FF6E40',
 ];
 
+const CASHFLOW_Y_DOMAIN: [(dataMin: number) => number, (dataMax: number) => number] = [
+  (dataMin: number) => (Number.isFinite(dataMin) && dataMin < 0 ? Math.floor(dataMin * 1.1) : 0),
+  (dataMax: number) => (Number.isFinite(dataMax) && dataMax > 0 ? Math.ceil(dataMax * 1.1) : 100),
+];
+
+const NET_WORTH_Y_DOMAIN: [(dataMin: number) => number, (dataMax: number) => number] = [
+  (dataMin: number) => (Number.isFinite(dataMin) && dataMin < 0 ? Math.floor(dataMin * 1.1) : 0),
+  (dataMax: number) => (Number.isFinite(dataMax) && dataMax > 0 ? Math.ceil(dataMax * 1.1) : 1000),
+];
+
 export const TrendsTab: React.FC<TrendsTabProps> = ({
   accounts,
   transactions,
@@ -216,38 +226,44 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
               </div>
             </div>
 
-            <div className="h-56 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={categoryBreakdown}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={55}
-                    outerRadius={85}
-                    paddingAngle={2}
-                    isAnimationActive={false}
-                  >
-                    {categoryBreakdown.map((entry, index) => (
-                      <Cell
-                        key={entry.name}
-                        fill={palette[index % palette.length]}
-                      />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: retroDark ? '#09090b' : '#ffffff',
-                      borderColor: retroDark ? '#27272a' : '#e2e8f0',
-                      borderRadius: '8px',
-                      fontSize: '12px',
-                    }}
-                    formatter={(val: unknown) => formatCurrency(Number(val ?? 0))}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
+            <div className="h-56 w-full flex items-center justify-center">
+              {categoryBreakdown.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={categoryBreakdown}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={55}
+                      outerRadius={85}
+                      paddingAngle={2}
+                      isAnimationActive={false}
+                    >
+                      {categoryBreakdown.map((entry, index) => (
+                        <Cell
+                          key={entry.name}
+                          fill={palette[index % palette.length]}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: retroDark ? '#09090b' : '#ffffff',
+                        borderColor: retroDark ? '#27272a' : '#e2e8f0',
+                        borderRadius: '8px',
+                        fontSize: '12px',
+                      }}
+                      formatter={(val: unknown) => formatCurrency(Number(val ?? 0))}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <p className="text-xs text-slate-400 dark:text-zinc-500 text-center px-4">
+                  No category spending recorded for this period yet.
+                </p>
+              )}
             </div>
 
             <div className="mt-3 divide-y divide-slate-100 dark:divide-zinc-800/80 text-xs">
@@ -309,6 +325,7 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
                     tickLine={false}
                   />
                   <YAxis
+                    domain={CASHFLOW_Y_DOMAIN}
                     tickFormatter={(v) => `$${v}`}
                     tick={{ fontSize: 11, fill: retroDark ? '#a1a1aa' : '#64748b' }}
                     axisLine={false}
@@ -449,6 +466,7 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
                 tickLine={false}
               />
               <YAxis
+                domain={NET_WORTH_Y_DOMAIN}
                 tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
                 tick={{ fontSize: 11, fill: retroDark ? '#a1a1aa' : '#64748b' }}
                 axisLine={false}

@@ -355,14 +355,14 @@ export default function App() {
     return null;
   });
 
-  const showToast = (msg: string) => {
+  const showToast = React.useCallback((msg: string) => {
     setBannerMessage(msg);
     setTimeout(() => {
       setBannerMessage((prev) => (prev === msg ? null : prev));
     }, 4500);
-  };
+  }, []);
 
-  const handleHydrateFromCloud = (payload: CloudVaultLedgerPayload) => {
+  const handleHydrateFromCloud = React.useCallback((payload: CloudVaultLedgerPayload) => {
     setAccounts(Array.isArray(payload.accounts) ? payload.accounts : []);
     setTransactions(Array.isArray(payload.transactions) ? payload.transactions : []);
     setBudgets(Array.isArray(payload.budgets) ? payload.budgets : []);
@@ -376,9 +376,12 @@ export default function App() {
         : DEFAULT_USER_ENTITLEMENT
     );
     setAuditTriggerVersion((v) => v + 1);
-  };
+  }, []);
+
+  const initializedUserIdRef = React.useRef<string | null>(null);
 
   const handleSignOutCleanup = React.useCallback(() => {
+    initializedUserIdRef.current = null;
     clearUnscopedDemoStorage();
     setIsLocalDemoMode(false);
     setAccounts([]);
@@ -461,9 +464,13 @@ export default function App() {
     }
   }, []);
 
+  const activeUserId = cloudVault.user?.id || null;
+  const activeUserEmail = cloudVault.user?.email || '';
+  const activeUserFullName = cloudVault.user?.fullName || '';
+
   useEffect(() => {
     if (!pendingCheckoutPlan) return;
-    if (cloudVault.user && cloudVault.user.id) {
+    if (activeUserId) {
       const planToLaunch = pendingCheckoutPlan;
       try {
         sessionStorage.removeItem(PENDING_CHECKOUT_PLAN_KEY);
@@ -473,13 +480,13 @@ export default function App() {
       setPendingCheckoutPlan(null);
       setIsCloudVaultModalOpen(false);
       launchStripeCheckout(planToLaunch, {
-        id: cloudVault.user.id,
-        email: cloudVault.user.email,
+        id: activeUserId,
+        email: activeUserEmail,
       });
     } else {
       setIsCloudVaultModalOpen(true);
     }
-  }, [pendingCheckoutPlan, cloudVault.user]);
+  }, [pendingCheckoutPlan, activeUserId, activeUserEmail]);
 
   // Verify Stripe Checkout return URL parameters (?checkout=success&tier=...&session_id=...)
   useEffect(() => {
@@ -571,14 +578,14 @@ export default function App() {
 
   useEffect(() => {
     try {
-      const profileKey = cloudVault.user
-        ? `greenbar_user_profile_${cloudVault.user.id}`
+      const profileKey = activeUserId
+        ? `greenbar_user_profile_${activeUserId}`
         : STORAGE_KEYS.USER_PROFILE;
       localStorage.setItem(profileKey, JSON.stringify(userProfile));
     } catch {
       // ignore
     }
-  }, [userProfile, cloudVault.user]);
+  }, [userProfile, activeUserId]);
 
   // Persist Welcome Splash Screen state & auto-dismiss upon active authenticated session
   useEffect(() => {
@@ -589,31 +596,39 @@ export default function App() {
     }
   }, [showWelcomeScreen]);
 
+  // Run strictly ONCE per authenticated user ID transition
   useEffect(() => {
-    if (cloudVault.user) {
-      setIsLocalDemoMode(false);
-      clearUnscopedDemoStorage();
-      setShowWelcomeScreen(false);
-      setIsCloudVaultModalOpen(false);
-
-      // Load or initialize user-scoped profile for this authenticated user
-      const profileKey = `greenbar_user_profile_${cloudVault.user.id}`;
-      const fallbackName =
-        cloudVault.user.fullName ||
-        cloudVault.user.email.split('@')[0] ||
-        'Account';
-      const savedProfile = loadFromStorage<ConsumerUserProfile | null>(profileKey, null);
-      if (savedProfile) {
-        setUserProfile(savedProfile);
-      } else {
-        setUserProfile({
-          ...DEFAULT_USER_PROFILE,
-          fullName: fallbackName,
-          displayName: fallbackName,
-        });
-      }
+    if (!activeUserId) {
+      initializedUserIdRef.current = null;
+      return;
     }
-  }, [cloudVault.user]);
+    if (initializedUserIdRef.current === activeUserId) {
+      return;
+    }
+    initializedUserIdRef.current = activeUserId;
+
+    setIsLocalDemoMode(false);
+    clearUnscopedDemoStorage();
+    setShowWelcomeScreen(false);
+    setIsCloudVaultModalOpen(false);
+
+    // Load or initialize user-scoped profile for this authenticated user
+    const profileKey = `greenbar_user_profile_${activeUserId}`;
+    const fallbackName =
+      activeUserFullName ||
+      activeUserEmail.split('@')[0] ||
+      'Account';
+    const savedProfile = loadFromStorage<ConsumerUserProfile | null>(profileKey, null);
+    if (savedProfile) {
+      setUserProfile(savedProfile);
+    } else {
+      setUserProfile({
+        ...DEFAULT_USER_PROFILE,
+        fullName: fallbackName,
+        displayName: fallbackName,
+      });
+    }
+  }, [activeUserId, activeUserEmail, activeUserFullName]);
 
   // Persist QA Smoke Detector visibility & keyboard shortcuts (Ctrl+Shift+D and Ctrl+Shift+K)
   useEffect(() => {
@@ -642,12 +657,12 @@ export default function App() {
   }, []);
 
   // Strictly separated persistence:
-  // - When signed in (`cloudVault.user`), data is persisted ONLY under `greenbar_user_${user.id}` (never unscoped keys).
+  // - When signed in (`activeUserId`), data is persisted ONLY under `greenbar_user_${user.id}` (never unscoped keys).
   // - When signed out and explicitly in Local Demo Mode (`isLocalDemoMode`), sandbox changes are stored in `greenbar_demo_sandbox_v1`.
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.REFERRALS, JSON.stringify(referralOffers));
-      if (cloudVault.user) {
+      if (activeUserId) {
         return;
       }
       if (isLocalDemoMode) {
@@ -669,7 +684,7 @@ export default function App() {
       // ignore storage quota errors
     }
   }, [
-    cloudVault.user,
+    activeUserId,
     isLocalDemoMode,
     accounts,
     transactions,
