@@ -94,7 +94,6 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
 
   // 2. Income vs. Expenses Over Time (Bar chart with net surplus line)
   const incomeVsExpensesHistory = useMemo(() => {
-    // Compute actual Nov & Dec from live transactions and anchor 6-month historical context
     const calcMonth = (prefix: string) => {
       let inc = 0;
       let exp = 0;
@@ -110,24 +109,61 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
       };
     };
 
+    const jul = calcMonth('2026-07');
+    const aug = calcMonth('2026-08');
+    const sep = calcMonth('2026-09');
+    const oct = calcMonth('2026-10');
     const nov = calcMonth('2026-11');
     const dec = calcMonth('2026-12');
 
+    if (transactions.length === 0) {
+      return [
+        { month: 'Jul 2026', income: 0, expenses: 0, surplus: 0 },
+        { month: 'Aug 2026', income: 0, expenses: 0, surplus: 0 },
+        { month: 'Sep 2026', income: 0, expenses: 0, surplus: 0 },
+        { month: 'Oct 2026', income: 0, expenses: 0, surplus: 0 },
+        { month: 'Nov 2026', income: 0, expenses: 0, surplus: 0 },
+        { month: 'Dec 2026', income: 0, expenses: 0, surplus: 0 },
+      ];
+    }
+
+    const isSeededDemo = transactions.some((t) => t.id === 'tx-01' || t.id === 'tx-16');
+
     return [
-      { month: 'Jul 2026', income: 8900, expenses: 3820, surplus: 5080 },
-      { month: 'Aug 2026', income: 8900, expenses: 4150, surplus: 4750 },
-      { month: 'Sep 2026', income: 9300, expenses: 3940, surplus: 5360 },
-      { month: 'Oct 2026', income: 9300, expenses: 4290, surplus: 5010 },
+      {
+        month: 'Jul 2026',
+        income: jul.income || (isSeededDemo ? 8900 : 0),
+        expenses: jul.expenses || (isSeededDemo ? 3820 : 0),
+        surplus: jul.income || jul.expenses ? jul.surplus : isSeededDemo ? 5080 : 0,
+      },
+      {
+        month: 'Aug 2026',
+        income: aug.income || (isSeededDemo ? 8900 : 0),
+        expenses: aug.expenses || (isSeededDemo ? 4150 : 0),
+        surplus: aug.income || aug.expenses ? aug.surplus : isSeededDemo ? 4750 : 0,
+      },
+      {
+        month: 'Sep 2026',
+        income: sep.income || (isSeededDemo ? 9300 : 0),
+        expenses: sep.expenses || (isSeededDemo ? 3940 : 0),
+        surplus: sep.income || sep.expenses ? sep.surplus : isSeededDemo ? 5360 : 0,
+      },
+      {
+        month: 'Oct 2026',
+        income: oct.income || (isSeededDemo ? 9300 : 0),
+        expenses: oct.expenses || (isSeededDemo ? 4290 : 0),
+        surplus: oct.income || oct.expenses ? oct.surplus : isSeededDemo ? 5010 : 0,
+      },
       {
         month: 'Nov 2026',
-        income: nov.income || 9300,
-        expenses: nov.expenses || 3645.98,
+        income: nov.income,
+        expenses: nov.expenses,
         surplus: nov.surplus,
       },
       {
         month: 'Dec 2026',
-        income: dec.income || 4650,
-        expenses: dec.expenses || 4306.98,
+        income: dec.income,
+        expenses: dec.expenses,
         surplus: dec.surplus,
       },
     ];

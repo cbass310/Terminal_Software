@@ -920,40 +920,44 @@ export function computeCircularHealthMetrics(
 ): CircularHealthMetrics {
   const totalBudgetCategories = budgetStatuses.length;
   const categoriesUnderLimit = budgetStatuses.filter((b) => b.percentUsed <= 100).length;
-  const budgetHealthPercent =
-    totalBudgetCategories > 0
-      ? Number(((categoriesUnderLimit / totalBudgetCategories) * 100).toFixed(1))
-      : 100;
+  const rawBudgetHealth =
+    totalBudgetCategories > 0 ? (categoriesUnderLimit / totalBudgetCategories) * 100 : 0;
+  const budgetHealthPercent = Number.isFinite(rawBudgetHealth)
+    ? Number(Math.max(0, Math.min(100, rawBudgetHealth)).toFixed(1))
+    : 0;
 
   let monthlyIncome = 0;
   let monthlyExpenses = 0;
   for (const tx of transactions) {
     if (!tx.date.startsWith(currentMonthPrefix) || tx.category === 'Transfer') continue;
-    if (tx.type === 'income') monthlyIncome += tx.amount;
-    else monthlyExpenses += tx.amount;
+    const amt = Number.isFinite(tx.amount) ? tx.amount : 0;
+    if (tx.type === 'income') monthlyIncome += amt;
+    else monthlyExpenses += amt;
   }
 
   const monthlyNetSavings = Number((monthlyIncome - monthlyExpenses).toFixed(2));
   const rawSavingsRate =
     monthlyIncome > 0 ? ((monthlyIncome - monthlyExpenses) / monthlyIncome) * 100 : 0;
-  const monthlySavingsRatePercent = Number(Math.max(0, Math.min(100, rawSavingsRate)).toFixed(1));
+  const monthlySavingsRatePercent = Number.isFinite(rawSavingsRate)
+    ? Number(Math.max(0, Math.min(100, rawSavingsRate)).toFixed(1))
+    : 0;
 
   const nw = calculateNetWorth(accounts);
-  const cashToDebtRatio =
-    nw.creditDebtTotal > 0
-      ? Number((nw.cashTotal / nw.creditDebtTotal).toFixed(1))
+  const rawCashToDebt =
+    nw.creditDebtTotal > 0 ? nw.cashTotal / nw.creditDebtTotal : 0;
+  const cashToDebtRatio = Number.isFinite(rawCashToDebt)
+    ? Number(Math.max(0, rawCashToDebt).toFixed(1))
+    : 0;
+
+  const rawCashToDebtGauge =
+    nw.creditDebtTotal > 0 && nw.cashTotal + nw.creditDebtTotal > 0
+      ? Math.min(100, Math.max(5, (nw.cashTotal / (nw.cashTotal + nw.creditDebtTotal)) * 100))
       : nw.cashTotal > 0
-      ? 99.9
+      ? 100
       : 0;
-  // Normalize gauge: a 10x+ cash-to-debt ratio is 95-100% healthy
-  const cashToDebtGaugePercent =
-    nw.creditDebtTotal > 0
-      ? Number(
-          Math.min(100, Math.max(5, (nw.cashTotal / (nw.cashTotal + nw.creditDebtTotal)) * 100)).toFixed(
-            1
-          )
-        )
-      : 100;
+  const cashToDebtGaugePercent = Number.isFinite(rawCashToDebtGauge)
+    ? Number(rawCashToDebtGauge.toFixed(1))
+    : 0;
 
   return {
     budgetHealthPercent,
@@ -1043,17 +1047,36 @@ export function compute12MonthNetWorthTimeline(
   rawAssets[11] = Number.isFinite(live.totalAssets) ? live.totalAssets : 0;
   rawDebt[11] = Number.isFinite(live.totalDebt) ? live.totalDebt : 0;
 
+  const isCompletelyEmpty =
+    accounts.length === 0 &&
+    transactions.length === 0 &&
+    live.totalAssets === 0 &&
+    live.totalDebt === 0;
+
   for (let i = 10; i >= 0; i--) {
+    if (isCompletelyEmpty) {
+      rawAssets[i] = 0;
+      rawDebt[i] = 0;
+      continue;
+    }
     const nextMonthStat = monthStats[i + 1];
     // Use actual net surplus if transactions exist in (i + 1) and positive, otherwise baseline ~$1,650 monthly step
     const assetDelta =
       nextMonthStat.txCount > 0 && nextMonthStat.netSurplus !== 0
         ? Math.max(600, Math.min(4200, nextMonthStat.netSurplus))
-        : 1650;
-    const debtWave = i % 2 === 0 ? 85 : -65;
+        : live.totalAssets > 0
+        ? 1650
+        : 0;
+    const debtWave = live.totalDebt > 0 ? (i % 2 === 0 ? 85 : -65) : 0;
 
-    rawAssets[i] = Number(Math.max(1000, rawAssets[i + 1] - assetDelta).toFixed(2));
-    rawDebt[i] = Number(Math.max(250, rawDebt[i + 1] + debtWave).toFixed(2));
+    rawAssets[i] =
+      live.totalAssets > 0
+        ? Number(Math.max(0, rawAssets[i + 1] - assetDelta).toFixed(2))
+        : 0;
+    rawDebt[i] =
+      live.totalDebt > 0
+        ? Number(Math.max(0, rawDebt[i + 1] + debtWave).toFixed(2))
+        : 0;
   }
 
   // Second pass: linearly interpolate any 'Interpolated' gap months between surrounding 'Official Snapshot' anchors
@@ -1294,7 +1317,16 @@ export function computePortfolioSummary(
   });
 
   // 12-Month Portfolio Value vs Cost Basis vs S&P 500 Benchmark curve anchored at Dec 26
+  const hasHoldings = holdings.length > 0 && (totalPortfolioValue > 0 || totalCostBasis > 0);
   const benchmarkHistory = TWELVE_MONTH_SCHEDULE.map((sched, idx) => {
+    if (!hasHoldings) {
+      return {
+        month: sched.month,
+        portfolioValue: 0,
+        costBasis: 0,
+        sp500Benchmark: 0,
+      };
+    }
     const progress = (idx + 1) / 12;
     const baseCost = Number((totalCostBasis * (0.76 + 0.24 * progress)).toFixed(2));
     const seasonalWave = Math.sin(idx * 0.65) * 420;

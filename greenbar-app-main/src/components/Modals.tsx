@@ -939,10 +939,15 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                 Import into Account
               </label>
               <select
-                value={targetAccountId}
+                value={targetAccountId || accounts[0]?.id || 'new-imported-account'}
                 onChange={(e) => setTargetAccountId(e.target.value)}
                 className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
               >
+                {accounts.length === 0 && (
+                  <option value="new-imported-account">
+                    + Auto-Create Account from Imported Statement
+                  </option>
+                )}
                 {accounts.map((acc) => (
                   <option key={acc.id} value={acc.id}>
                     {acc.name} ({acc.institution})

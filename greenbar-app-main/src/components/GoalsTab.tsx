@@ -185,6 +185,22 @@ export const GoalsTab: React.FC<GoalsTabProps> = ({
       </div>
 
       {/* Goal Cards Grid */}
+      {computedGoals.length === 0 && (
+        <div className={`rounded-xl border p-8 text-center space-y-3 ${cardBg}`}>
+          <p className="text-sm font-bold">No financial goals created yet</p>
+          <p className={`text-xs max-w-md mx-auto ${subText}`}>
+            Click <strong>+ Create Goal</strong> above to set an emergency fund, savings target, or debt payoff plan, or click <strong>+ Add Account</strong> to link an account.
+          </p>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#00A86B] hover:bg-[#008f5a] text-white cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            + Create First Goal
+          </button>
+        </div>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {computedGoals.map((cg) => {
           const isDebtGoal = cg.goal.categoryType === 'Pay Off Debt';

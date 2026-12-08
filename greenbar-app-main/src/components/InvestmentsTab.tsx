@@ -606,6 +606,13 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/60 dark:divide-[#262626] text-xs">
+              {filteredHoldings.length === 0 && (
+                <tr>
+                  <td colSpan={9} className={`py-10 text-center ${subText}`}>
+                    No investment holdings added yet. Click <strong>+ Add Account</strong>, <strong>Import Brokerage CSV/PDF</strong>, or <strong>+ Add / Edit Holding</strong> above to track your portfolio.
+                  </td>
+                </tr>
+              )}
               {filteredHoldings.map((h) => {
                 const marketValue = Number((h.shares * h.currentPrice).toFixed(2));
                 const gainDollar = Number((marketValue - h.costBasis).toFixed(2));

@@ -243,6 +243,24 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
 
       {/* Horizontal Progress Bars for Every Budgeted Category */}
       <section className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-lg divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
+        {displayedBudgetStatuses.length === 0 && (
+          <div className="p-8 text-center space-y-3">
+            <p className="text-sm font-semibold text-[#0F172A] dark:text-slate-100">
+              No budget categories created yet
+            </p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              Create your first monthly rollover budget category or click <strong>+ Add Account</strong> in the top bar to link a bank or upload a PDF/CSV statement.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add First Budget Category
+            </button>
+          </div>
+        )}
         {displayedBudgetStatuses.map((b) => {
           const barWidth = Math.min(100, Math.max(2, b.percentUsed));
           const isEditingLimit = editingLimitId === b.id;

@@ -71,7 +71,8 @@ const CircularGaugeCard: React.FC<CircularGaugeCardProps> = ({
 }) => {
   const radius = 26;
   const circumference = 2 * Math.PI * radius;
-  const clamped = Math.max(0, Math.min(100, percent));
+  const safePercent = Number.isFinite(percent) ? percent : 0;
+  const clamped = Math.max(0, Math.min(100, safePercent));
   const strokeDashoffset = circumference - (clamped / 100) * circumference;
 
   return (
@@ -231,7 +232,11 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 
         <CircularGaugeCard
           title="Cash-to-Debt Ratio"
-          primaryValue={`${healthMetrics.cashToDebtRatio}x`}
+          primaryValue={`${
+            Number.isFinite(healthMetrics.cashToDebtRatio)
+              ? healthMetrics.cashToDebtRatio.toFixed(1)
+              : '0.0'
+          }x`}
           subtitle={`${formatCurrency(netWorthStats.cashTotal, false)} cash vs. ${formatCurrency(
             netWorthStats.creditDebtTotal,
             false
@@ -272,10 +277,28 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               <div>
                 <div className="text-xs text-slate-500 dark:text-slate-400">Total Debt</div>
                 <div className="mt-0.5 text-sm font-semibold text-red-600 dark:text-[#EF4444] tabular-nums">
-                  -{formatCurrency(netWorthStats.totalDebt)}
+                  {netWorthStats.totalDebt > 0
+                    ? `-${formatCurrency(netWorthStats.totalDebt)}`
+                    : formatCurrency(0)}
                 </div>
               </div>
             </div>
+
+            {accounts.length === 0 && (
+              <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-[#1E293B] flex flex-col gap-2">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  No accounts linked yet. Add your first account or upload a PDF/CSV bank statement to populate your dashboard.
+                </p>
+                <button
+                  type="button"
+                  onClick={onOpenBankLink}
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Add Account or Statement</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Collapsible Account Groups */}
@@ -309,24 +332,38 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 
               {openGroups.cash && (
                 <div className="px-4 pb-3 pt-1 space-y-2.5 bg-slate-50/50 dark:bg-[#0B111E]/50">
-                  {cashAccounts.map((acc) => (
-                    <div
-                      key={acc.id}
-                      className="flex items-center justify-between py-1.5 text-sm"
-                    >
-                      <div className="min-w-0 pr-3">
-                        <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
-                          {acc.name}
+                  {cashAccounts.length > 0 ? (
+                    cashAccounts.map((acc) => (
+                      <div
+                        key={acc.id}
+                        className="flex items-center justify-between py-1.5 text-sm"
+                      >
+                        <div className="min-w-0 pr-3">
+                          <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                            {acc.name}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">
+                            {acc.institution} · ••{acc.mask}
+                          </div>
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
-                          {acc.institution} · ••{acc.mask}
+                        <div className="font-semibold text-[#0F172A] dark:text-slate-100 tabular-nums shrink-0">
+                          {formatCurrency(acc.balance)}
                         </div>
                       </div>
-                      <div className="font-semibold text-[#0F172A] dark:text-slate-100 tabular-nums shrink-0">
-                        {formatCurrency(acc.balance)}
-                      </div>
+                    ))
+                  ) : (
+                    <div className="py-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                      <span>No checking or savings accounts linked</span>
+                      <button
+                        type="button"
+                        onClick={onOpenBankLink}
+                        className="inline-flex items-center gap-1 font-medium text-[#00A86B] dark:text-[#10B981] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Add Account
+                      </button>
                     </div>
-                  ))}
+                  )}
                 </div>
               )}
             </div>
@@ -354,30 +391,46 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   </span>
                 </div>
                 <span className="text-sm font-semibold text-red-600 dark:text-[#EF4444] tabular-nums">
-                  -{formatCurrency(netWorthStats.creditDebtTotal)}
+                  {netWorthStats.creditDebtTotal > 0
+                    ? `-${formatCurrency(netWorthStats.creditDebtTotal)}`
+                    : formatCurrency(0)}
                 </span>
               </button>
 
               {openGroups.credit && (
                 <div className="px-4 pb-3 pt-1 space-y-2.5 bg-slate-50/50 dark:bg-[#0B111E]/50">
-                  {creditAccounts.map((acc) => (
-                    <div
-                      key={acc.id}
-                      className="flex items-center justify-between py-1.5 text-sm"
-                    >
-                      <div className="min-w-0 pr-3">
-                        <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
-                          {acc.name}
+                  {creditAccounts.length > 0 ? (
+                    creditAccounts.map((acc) => (
+                      <div
+                        key={acc.id}
+                        className="flex items-center justify-between py-1.5 text-sm"
+                      >
+                        <div className="min-w-0 pr-3">
+                          <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                            {acc.name}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">
+                            {acc.institution} · ••{acc.mask}
+                          </div>
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
-                          {acc.institution} · ••{acc.mask}
+                        <div className="font-semibold text-[#0F172A] dark:text-slate-100 tabular-nums shrink-0">
+                          -{formatCurrency(acc.balance)}
                         </div>
                       </div>
-                      <div className="font-semibold text-[#0F172A] dark:text-slate-100 tabular-nums shrink-0">
-                        -{formatCurrency(acc.balance)}
-                      </div>
+                    ))
+                  ) : (
+                    <div className="py-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                      <span>No credit cards linked</span>
+                      <button
+                        type="button"
+                        onClick={onOpenBankLink}
+                        className="inline-flex items-center gap-1 font-medium text-[#00A86B] dark:text-[#10B981] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Add Account
+                      </button>
                     </div>
-                  ))}
+                  )}
                 </div>
               )}
             </div>
@@ -581,41 +634,58 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 </div>
 
                 <div className="space-y-4">
-                  {top4Budgets.map((b) => {
-                    const clampedWidth = Math.min(100, Math.max(4, b.percentUsed));
-                    return (
-                      <div key={b.id} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {b.category}
-                          </span>
-                          <div className="tabular-nums text-slate-600 dark:text-slate-300">
-                            <span className="font-semibold text-[#0F172A] dark:text-slate-100">
-                              {formatCurrency(b.spent, false)}
-                            </span>{' '}
-                            of {formatCurrency(b.effectiveLimit, false)}
-                            {b.overBy > 0 ? (
-                              <span className="ml-2 font-semibold text-red-600 dark:text-[#EF4444]">
-                                · Over by {formatCurrency(b.overBy)}
-                              </span>
-                            ) : (
-                              <span className="ml-1.5 text-slate-400 dark:text-slate-500">
-                                ({b.percentUsed}%)
-                              </span>
-                            )}
+                  {top4Budgets.length > 0 ? (
+                    top4Budgets.map((b) => {
+                      const safePct = Number.isFinite(b.percentUsed) ? b.percentUsed : 0;
+                      const clampedWidth = Math.min(100, Math.max(4, safePct));
+                      return (
+                        <div key={b.id} className="space-y-1.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-semibold text-slate-800 dark:text-slate-200">
+                              {b.category}
+                            </span>
+                            <div className="tabular-nums text-slate-600 dark:text-slate-300">
+                              <span className="font-semibold text-[#0F172A] dark:text-slate-100">
+                                {formatCurrency(b.spent, false)}
+                              </span>{' '}
+                              of {formatCurrency(b.effectiveLimit, false)}
+                              {b.overBy > 0 ? (
+                                <span className="ml-2 font-semibold text-red-600 dark:text-[#EF4444]">
+                                  · Over by {formatCurrency(b.overBy)}
+                                </span>
+                              ) : (
+                                <span className="ml-1.5 text-slate-400 dark:text-slate-500">
+                                  ({safePct}%)
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="w-full h-2.5 bg-slate-100 dark:bg-[#0B111E] rounded overflow-hidden">
+                            <div
+                              className={`h-full transition-all duration-500 ease-out ${getBarColorClass(
+                                b.colorState
+                              )}`}
+                              style={{ width: `${clampedWidth}%` }}
+                            />
                           </div>
                         </div>
-                        <div className="w-full h-2.5 bg-slate-100 dark:bg-[#0B111E] rounded overflow-hidden">
-                          <div
-                            className={`h-full transition-all duration-500 ease-out ${getBarColorClass(
-                              b.colorState
-                            )}`}
-                            style={{ width: `${clampedWidth}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+                      );
+                    })
+                  ) : (
+                    <div className="py-5 px-3 rounded-md bg-slate-50/70 dark:bg-[#0B111E]/60 border border-dashed border-[#E2E8F0] dark:border-[#1E293B] text-center space-y-2">
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        No budget categories created yet. Add an account or create your first rollover budget.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => onNavigateTab('budgets')}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#00A86B] dark:text-[#10B981] hover:underline cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Set Up Budgets
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -671,44 +741,58 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 
                 {/* Upcoming Bills List */}
                 <div className="divide-y divide-slate-100 dark:divide-[#1E293B]">
-                  {bills.map((bill) => (
-                    <div
-                      key={bill.id}
-                      className="py-2 flex items-center justify-between gap-2 text-xs"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => onToggleBillPaid(bill.id)}
-                          aria-label={`Mark ${bill.title} as ${bill.isPaid ? 'unpaid' : 'paid'}`}
-                          className={`w-4 h-4 rounded flex items-center justify-center transition-colors shrink-0 ${
-                            bill.isPaid
-                              ? 'text-[#00A86B] dark:text-[#10B981]'
-                              : 'text-slate-300 dark:text-slate-600 hover:text-slate-500'
-                          }`}
-                        >
-                          <CheckCircle2 className="w-4 h-4" />
-                        </button>
-                        <div className="min-w-0">
-                          <div
-                            className={`font-medium truncate ${
+                  {bills.length > 0 ? (
+                    bills.map((bill) => (
+                      <div
+                        key={bill.id}
+                        className="py-2 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => onToggleBillPaid(bill.id)}
+                            aria-label={`Mark ${bill.title} as ${bill.isPaid ? 'unpaid' : 'paid'}`}
+                            className={`w-4 h-4 rounded flex items-center justify-center transition-colors shrink-0 ${
                               bill.isPaid
-                                ? 'line-through text-slate-400 dark:text-slate-500'
-                                : 'text-slate-800 dark:text-slate-200'
+                                ? 'text-[#00A86B] dark:text-[#10B981]'
+                                : 'text-slate-300 dark:text-slate-600 hover:text-slate-500'
                             }`}
                           >
-                            {bill.title}
-                          </div>
-                          <div className="text-slate-500 dark:text-slate-400">
-                            Due {bill.dueDate} · {bill.autopay ? 'Autopay On' : 'Manual Pay'}
+                            <CheckCircle2 className="w-4 h-4" />
+                          </button>
+                          <div className="min-w-0">
+                            <div
+                              className={`font-medium truncate ${
+                                bill.isPaid
+                                  ? 'line-through text-slate-400 dark:text-slate-500'
+                                  : 'text-slate-800 dark:text-slate-200'
+                              }`}
+                            >
+                              {bill.title}
+                            </div>
+                            <div className="text-slate-500 dark:text-slate-400">
+                              Due {bill.dueDate} · {bill.autopay ? 'Autopay On' : 'Manual Pay'}
+                            </div>
                           </div>
                         </div>
+                        <div className="font-semibold text-[#0F172A] dark:text-slate-100 tabular-nums shrink-0">
+                          {formatCurrency(bill.amount)}
+                        </div>
                       </div>
-                      <div className="font-semibold text-[#0F172A] dark:text-slate-100 tabular-nums shrink-0">
-                        {formatCurrency(bill.amount)}
-                      </div>
+                    ))
+                  ) : (
+                    <div className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                      No upcoming bill reminders yet. Click{' '}
+                      <button
+                        type="button"
+                        onClick={onOpenBankLink}
+                        className="font-semibold text-[#00A86B] dark:text-[#10B981] hover:underline cursor-pointer"
+                      >
+                        + Add Account
+                      </button>{' '}
+                      to link an account or upload a statement.
                     </div>
-                  ))}
+                  )}
                 </div>
               </div>
             </section>
@@ -736,43 +820,59 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             </div>
 
             <div className="divide-y divide-slate-100 dark:divide-[#1E293B]">
-              {recentTransactions.map((tx) => (
-                <div
-                  key={tx.id}
-                  className="py-2.5 flex items-center justify-between gap-4 text-sm hover:bg-slate-50/70 dark:hover:bg-[#1E293B]/40 px-2 -mx-2 rounded transition-colors"
-                >
-                  <div className="flex items-center gap-4 min-w-0">
-                    <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0 w-20">
-                      {tx.date}
-                    </span>
-                    <div className="min-w-0">
-                      <div
-                        className="font-medium text-[#0F172A] dark:text-slate-100 truncate"
-                        title={`Raw bank text: ${tx.rawDescription}`}
-                      >
-                        {tx.cleanMerchant}
-                      </div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                        {tx.category} · {tx.accountName}
+              {recentTransactions.length > 0 ? (
+                recentTransactions.map((tx) => (
+                  <div
+                    key={tx.id}
+                    className="py-2.5 flex items-center justify-between gap-4 text-sm hover:bg-slate-50/70 dark:hover:bg-[#1E293B]/40 px-2 -mx-2 rounded transition-colors"
+                  >
+                    <div className="flex items-center gap-4 min-w-0">
+                      <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0 w-20">
+                        {tx.date}
+                      </span>
+                      <div className="min-w-0">
+                        <div
+                          className="font-medium text-[#0F172A] dark:text-slate-100 truncate"
+                          title={`Raw bank text: ${tx.rawDescription}`}
+                        >
+                          {tx.cleanMerchant}
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {tx.category} · {tx.accountName}
+                        </div>
                       </div>
                     </div>
+                    <div
+                      className={`font-semibold tabular-nums shrink-0 ${
+                        tx.type === 'income'
+                          ? 'text-[#00A86B] dark:text-[#10B981]'
+                          : 'text-[#0F172A] dark:text-slate-100'
+                      }`}
+                    >
+                      {tx.type === 'income'
+                        ? '+'
+                        : tx.category === 'Transfer'
+                        ? '-'
+                        : ''}
+                      {formatCurrency(tx.amount)}
+                    </div>
                   </div>
-                  <div
-                    className={`font-semibold tabular-nums shrink-0 ${
-                      tx.type === 'income'
-                        ? 'text-[#00A86B] dark:text-[#10B981]'
-                        : 'text-[#0F172A] dark:text-slate-100'
-                    }`}
+                ))
+              ) : (
+                <div className="py-6 text-center space-y-2.5">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    No transactions recorded yet. Click <strong>+ Add Account</strong> to link a bank or upload a PDF/CSV statement.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onOpenBankLink}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md transition-colors cursor-pointer"
                   >
-                    {tx.type === 'income'
-                      ? '+'
-                      : tx.category === 'Transfer'
-                      ? '-'
-                      : ''}
-                    {formatCurrency(tx.amount)}
-                  </div>
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>+ Add Account or Statement</span>
+                  </button>
                 </div>
-              ))}
+              )}
             </div>
           </section>
         </div>

@@ -178,7 +178,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       setNewTxError('Please enter a valid positive dollar amount.');
       return;
     }
-    const targetAcc = accounts.find((a) => a.id === newTxAccountId) || accounts[0];
+    const targetAcc =
+      accounts.find((a) => a.id === newTxAccountId) ||
+      accounts[0] || {
+        id: 'acc-manual-general',
+        name: 'General Cash Account',
+      };
     onAddTransaction({
       date: newTxDate,
       cleanMerchant: newTxMerchant.trim(),
@@ -335,7 +340,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               {filteredTransactions.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-500 dark:text-zinc-400">
-                    No transactions match your current filter. Try clearing your search query.
+                    {transactions.length === 0
+                      ? 'No transactions recorded yet. Click + Add Account in the top bar to link an account or upload a PDF/CSV statement, or click + Add Transaction.'
+                      : 'No transactions match your current filter. Try clearing your search query.'}
                   </td>
                 </tr>
               ) : (

@@ -57,7 +57,11 @@ import {
   normalizePartnerReferralOffers,
 } from './utils/referralOffers';
 import { generate12MonthMultiPdfStressDataset } from './utils/qaSmokeAuditor';
-import { useCloudVaultSync } from './hooks/useCloudVaultSync';
+import {
+  clearUnscopedDemoStorage,
+  getUserScopedStorageKey,
+  useCloudVaultSync,
+} from './hooks/useCloudVaultSync';
 import { resolveApiUrl } from './lib/supabase';
 import { OverviewTab } from './components/OverviewTab';
 import { TransactionsTab } from './components/TransactionsTab';
@@ -135,65 +139,145 @@ function loadFromStorage<T>(key: string, fallback: T): T {
   }
 }
 
+const DEMO_MODE_ACTIVE_KEY = 'greenbar_demo_mode_active_v1';
+const DEMO_SANDBOX_STORAGE_KEY = 'greenbar_demo_sandbox_v1';
+
+function hasActiveOrPendingSupabaseAuth(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const hash = window.location.hash || '';
+    if (
+      params.get('code') ||
+      hash.includes('access_token=') ||
+      hash.includes('refresh_token=')
+    ) {
+      return true;
+    }
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
+        const val = window.localStorage.getItem(k);
+        if (val && val.includes('access_token')) {
+          return true;
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return false;
+}
+
+function normalizeDemoGoals(rawGoals: FinancialGoal[]): FinancialGoal[] {
+  if (!Array.isArray(rawGoals) || rawGoals.length === 0) return INITIAL_GOALS;
+  return rawGoals.map((g) => {
+    if (g.id === 'goal-emergency-fund') {
+      return {
+        ...g,
+        goalType: 'savings',
+        targetAmount: g.targetAmount || 50000,
+        linkedAccountId: g.linkedAccountId || 'acc-hysa-savings',
+        linkedAccountIds:
+          Array.isArray(g.linkedAccountIds) && g.linkedAccountIds.length > 0
+            ? g.linkedAccountIds
+            : ['acc-hysa-savings'],
+      };
+    }
+    if (g.id === 'goal-crush-credit-debt' || g.categoryType === 'Pay Off Debt') {
+      const baseline =
+        (g.startingDebt && g.startingDebt > 3500 ? g.startingDebt : undefined) ||
+        (g.startingDebtAmount && g.startingDebtAmount > 3500 ? g.startingDebtAmount : undefined) ||
+        6000;
+      return {
+        ...g,
+        categoryType: 'Pay Off Debt',
+        goalType: 'debt_payoff',
+        targetAmount: 0,
+        startingDebt: baseline,
+        startingDebtAmount: baseline,
+        linkedAccountId: g.linkedAccountId || 'acc-amex-gold',
+        linkedAccountIds:
+          Array.isArray(g.linkedAccountIds) && g.linkedAccountIds.length > 0
+            ? g.linkedAccountIds
+            : ['acc-amex-gold', 'acc-visa-sig'],
+      };
+    }
+    return g;
+  });
+}
+
 export default function App() {
   const [activeTab, setActiveTab] = useState<GreenBarTab>('overview');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
-  const [accounts, setAccounts] = useState<Account[]>(() =>
-    loadFromStorage(STORAGE_KEYS.ACCOUNTS, INITIAL_ACCOUNTS)
-  );
-  const [transactions, setTransactions] = useState<Transaction[]>(() =>
-    loadFromStorage(STORAGE_KEYS.TRANSACTIONS, INITIAL_TRANSACTIONS)
-  );
-  const [budgets, setBudgets] = useState<BudgetCategory[]>(() =>
-    loadFromStorage(STORAGE_KEYS.BUDGETS, INITIAL_BUDGETS)
-  );
-  const [rules, setRules] = useState<MerchantRule[]>(() =>
-    loadFromStorage(STORAGE_KEYS.RULES, INITIAL_MERCHANT_RULES)
-  );
-  const [bills, setBills] = useState<BillReminder[]>(() =>
-    loadFromStorage(STORAGE_KEYS.BILLS, INITIAL_BILL_REMINDERS)
-  );
-  const [holdings, setHoldings] = useState<InvestmentHolding[]>(() =>
-    loadFromStorage(STORAGE_KEYS.HOLDINGS, INITIAL_HOLDINGS)
-  );
+  // Only start in Local Demo Mode if user is NOT authenticated/authenticating and explicitly entered Local Mode
+  const [isLocalDemoMode, setIsLocalDemoMode] = useState<boolean>(() => {
+    if (hasActiveOrPendingSupabaseAuth()) return false;
+    try {
+      return localStorage.getItem(DEMO_MODE_ACTIVE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const [accounts, setAccounts] = useState<Account[]>(() => {
+    if (!isLocalDemoMode) return [];
+    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
+      DEMO_SANDBOX_STORAGE_KEY,
+      null
+    );
+    return Array.isArray(sandbox?.accounts) ? sandbox.accounts : INITIAL_ACCOUNTS;
+  });
+  const [transactions, setTransactions] = useState<Transaction[]>(() => {
+    if (!isLocalDemoMode) return [];
+    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
+      DEMO_SANDBOX_STORAGE_KEY,
+      null
+    );
+    return Array.isArray(sandbox?.transactions) ? sandbox.transactions : INITIAL_TRANSACTIONS;
+  });
+  const [budgets, setBudgets] = useState<BudgetCategory[]>(() => {
+    if (!isLocalDemoMode) return [];
+    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
+      DEMO_SANDBOX_STORAGE_KEY,
+      null
+    );
+    return Array.isArray(sandbox?.budgets) ? sandbox.budgets : INITIAL_BUDGETS;
+  });
+  const [rules, setRules] = useState<MerchantRule[]>(() => {
+    if (!isLocalDemoMode) return [];
+    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
+      DEMO_SANDBOX_STORAGE_KEY,
+      null
+    );
+    return Array.isArray(sandbox?.rules) ? sandbox.rules : INITIAL_MERCHANT_RULES;
+  });
+  const [bills, setBills] = useState<BillReminder[]>(() => {
+    if (!isLocalDemoMode) return [];
+    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
+      DEMO_SANDBOX_STORAGE_KEY,
+      null
+    );
+    return Array.isArray(sandbox?.bills) ? sandbox.bills : INITIAL_BILL_REMINDERS;
+  });
+  const [holdings, setHoldings] = useState<InvestmentHolding[]>(() => {
+    if (!isLocalDemoMode) return [];
+    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
+      DEMO_SANDBOX_STORAGE_KEY,
+      null
+    );
+    return Array.isArray(sandbox?.investments) ? sandbox.investments : INITIAL_HOLDINGS;
+  });
   const [goals, setGoals] = useState<FinancialGoal[]>(() => {
-    const rawGoals = loadFromStorage(STORAGE_KEYS.GOALS, INITIAL_GOALS);
-    if (!Array.isArray(rawGoals) || rawGoals.length === 0) return INITIAL_GOALS;
-    return rawGoals.map((g) => {
-      if (g.id === 'goal-emergency-fund') {
-        return {
-          ...g,
-          goalType: 'savings',
-          targetAmount: g.targetAmount || 50000,
-          linkedAccountId: g.linkedAccountId || 'acc-hysa-savings',
-          linkedAccountIds:
-            Array.isArray(g.linkedAccountIds) && g.linkedAccountIds.length > 0
-              ? g.linkedAccountIds
-              : ['acc-hysa-savings'],
-        };
-      }
-      if (g.id === 'goal-crush-credit-debt' || g.categoryType === 'Pay Off Debt') {
-        const baseline =
-          (g.startingDebt && g.startingDebt > 3500 ? g.startingDebt : undefined) ||
-          (g.startingDebtAmount && g.startingDebtAmount > 3500 ? g.startingDebtAmount : undefined) ||
-          6000;
-        return {
-          ...g,
-          categoryType: 'Pay Off Debt',
-          goalType: 'debt_payoff',
-          targetAmount: 0,
-          startingDebt: baseline,
-          startingDebtAmount: baseline,
-          linkedAccountId: g.linkedAccountId || 'acc-amex-gold',
-          linkedAccountIds:
-            Array.isArray(g.linkedAccountIds) && g.linkedAccountIds.length > 0
-              ? g.linkedAccountIds
-              : ['acc-amex-gold', 'acc-visa-sig'],
-        };
-      }
-      return g;
-    });
+    if (!isLocalDemoMode) return [];
+    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
+      DEMO_SANDBOX_STORAGE_KEY,
+      null
+    );
+    return normalizeDemoGoals(
+      Array.isArray(sandbox?.goals) ? sandbox.goals : INITIAL_GOALS
+    );
   });
   const [appliedTransferTxIds, setAppliedTransferTxIds] = useState<string[]>([]);
 
@@ -214,12 +298,8 @@ export default function App() {
   const [showQASmokeDetector, setShowQASmokeDetector] = useState<boolean>(() =>
     loadFromStorage(STORAGE_KEYS.QA_SMOKE_VISIBLE, false)
   );
-  const [qaBackupSnapshot, setQaBackupSnapshot] = useState<QALedgerBackupSnapshot | null>(() =>
-    loadFromStorage<QALedgerBackupSnapshot | null>(STORAGE_KEYS.QA_BACKUP_SNAPSHOT, null)
-  );
-  const [entitlement, setEntitlement] = useState<UserEntitlement>(() =>
-    loadFromStorage<UserEntitlement>(STORAGE_KEYS.ENTITLEMENT, DEFAULT_USER_ENTITLEMENT)
-  );
+  const [qaBackupSnapshot, setQaBackupSnapshot] = useState<QALedgerBackupSnapshot | null>(null);
+  const [entitlement, setEntitlement] = useState<UserEntitlement>(DEFAULT_USER_ENTITLEMENT);
   const [stressTestActive, setStressTestActive] = useState<boolean>(false);
   const [auditTriggerVersion, setAuditTriggerVersion] = useState<number>(0);
 
@@ -239,6 +319,9 @@ export default function App() {
       }
     } catch {
       // ignore URL parse errors
+    }
+    if (hasActiveOrPendingSupabaseAuth()) {
+      return false;
     }
     return loadFromStorage(STORAGE_KEYS.WELCOME_GATE, true);
   });
@@ -280,18 +363,39 @@ export default function App() {
   };
 
   const handleHydrateFromCloud = (payload: CloudVaultLedgerPayload) => {
-    if (Array.isArray(payload.accounts)) setAccounts(payload.accounts);
-    if (Array.isArray(payload.transactions)) setTransactions(payload.transactions);
-    if (Array.isArray(payload.budgets)) setBudgets(payload.budgets);
-    if (Array.isArray(payload.goals)) setGoals(payload.goals);
-    if (Array.isArray(payload.investments)) setHoldings(payload.investments);
-    if (Array.isArray(payload.rules)) setRules(payload.rules);
-    if (Array.isArray(payload.bills)) setBills(payload.bills);
-    if (payload.entitlement && payload.entitlement.planTier) {
-      setEntitlement(payload.entitlement);
-    }
+    setAccounts(Array.isArray(payload.accounts) ? payload.accounts : []);
+    setTransactions(Array.isArray(payload.transactions) ? payload.transactions : []);
+    setBudgets(Array.isArray(payload.budgets) ? payload.budgets : []);
+    setGoals(Array.isArray(payload.goals) ? payload.goals : []);
+    setHoldings(Array.isArray(payload.investments) ? payload.investments : []);
+    setRules(Array.isArray(payload.rules) ? payload.rules : []);
+    setBills(Array.isArray(payload.bills) ? payload.bills : []);
+    setEntitlement(
+      payload.entitlement && payload.entitlement.planTier
+        ? payload.entitlement
+        : DEFAULT_USER_ENTITLEMENT
+    );
     setAuditTriggerVersion((v) => v + 1);
   };
+
+  const handleSignOutCleanup = React.useCallback(() => {
+    clearUnscopedDemoStorage();
+    setIsLocalDemoMode(false);
+    setAccounts([]);
+    setTransactions([]);
+    setBudgets([]);
+    setRules([]);
+    setBills([]);
+    setHoldings([]);
+    setGoals([]);
+    setAppliedTransferTxIds([]);
+    setQaBackupSnapshot(null);
+    setStressTestActive(false);
+    setEntitlement(DEFAULT_USER_ENTITLEMENT);
+    setUserProfile(DEFAULT_USER_PROFILE);
+    setShowWelcomeScreen(true);
+    setAuditTriggerVersion((v) => v + 1);
+  }, []);
 
   const cloudVault = useCloudVaultSync({
     accounts,
@@ -303,8 +407,41 @@ export default function App() {
     bills,
     entitlement,
     onHydrateFromCloud: handleHydrateFromCloud,
+    onSignOutCleanup: handleSignOutCleanup,
     onNotify: showToast,
   });
+
+  // Explicitly enter Local Demo Mode ONLY when user clicks "test-drive the live dashboard first (Local Mode)" while signed out
+  const handleEnterLocalDemoMode = () => {
+    if (cloudVault.user) {
+      setShowWelcomeScreen(false);
+      return;
+    }
+    setIsLocalDemoMode(true);
+    try {
+      localStorage.setItem(DEMO_MODE_ACTIVE_KEY, 'true');
+    } catch {
+      // ignore storage errors
+    }
+    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
+      DEMO_SANDBOX_STORAGE_KEY,
+      null
+    );
+    setAccounts(Array.isArray(sandbox?.accounts) ? sandbox.accounts : INITIAL_ACCOUNTS);
+    setTransactions(
+      Array.isArray(sandbox?.transactions) ? sandbox.transactions : INITIAL_TRANSACTIONS
+    );
+    setBudgets(Array.isArray(sandbox?.budgets) ? sandbox.budgets : INITIAL_BUDGETS);
+    setRules(Array.isArray(sandbox?.rules) ? sandbox.rules : INITIAL_MERCHANT_RULES);
+    setBills(Array.isArray(sandbox?.bills) ? sandbox.bills : INITIAL_BILL_REMINDERS);
+    setHoldings(Array.isArray(sandbox?.investments) ? sandbox.investments : INITIAL_HOLDINGS);
+    setGoals(
+      normalizeDemoGoals(Array.isArray(sandbox?.goals) ? sandbox.goals : INITIAL_GOALS)
+    );
+    setEntitlement(DEFAULT_USER_ENTITLEMENT);
+    setShowWelcomeScreen(false);
+    setAuditTriggerVersion((v) => v + 1);
+  };
 
   // Handle ?plan=pdf_drops or ?plan=pro_annual query parameters & post-sign-in Stripe Checkout redirect
   useEffect(() => {
@@ -434,11 +571,14 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(userProfile));
+      const profileKey = cloudVault.user
+        ? `greenbar_user_profile_${cloudVault.user.id}`
+        : STORAGE_KEYS.USER_PROFILE;
+      localStorage.setItem(profileKey, JSON.stringify(userProfile));
     } catch {
       // ignore
     }
-  }, [userProfile]);
+  }, [userProfile, cloudVault.user]);
 
   // Persist Welcome Splash Screen state & auto-dismiss upon active authenticated session
   useEffect(() => {
@@ -451,8 +591,27 @@ export default function App() {
 
   useEffect(() => {
     if (cloudVault.user) {
+      setIsLocalDemoMode(false);
+      clearUnscopedDemoStorage();
       setShowWelcomeScreen(false);
       setIsCloudVaultModalOpen(false);
+
+      // Load or initialize user-scoped profile for this authenticated user
+      const profileKey = `greenbar_user_profile_${cloudVault.user.id}`;
+      const fallbackName =
+        cloudVault.user.fullName ||
+        cloudVault.user.email.split('@')[0] ||
+        'Account';
+      const savedProfile = loadFromStorage<ConsumerUserProfile | null>(profileKey, null);
+      if (savedProfile) {
+        setUserProfile(savedProfile);
+      } else {
+        setUserProfile({
+          ...DEFAULT_USER_PROFILE,
+          fullName: fallbackName,
+          displayName: fallbackName,
+        });
+      }
     }
   }, [cloudVault.user]);
 
@@ -482,27 +641,36 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Persist local-first data
+  // Strictly separated persistence:
+  // - When signed in (`cloudVault.user`), data is persisted ONLY under `greenbar_user_${user.id}` (never unscoped keys).
+  // - When signed out and explicitly in Local Demo Mode (`isLocalDemoMode`), sandbox changes are stored in `greenbar_demo_sandbox_v1`.
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(accounts));
-      localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(transactions));
-      localStorage.setItem(STORAGE_KEYS.BUDGETS, JSON.stringify(budgets));
-      localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(rules));
-      localStorage.setItem(STORAGE_KEYS.BILLS, JSON.stringify(bills));
-      localStorage.setItem(STORAGE_KEYS.HOLDINGS, JSON.stringify(holdings));
-      localStorage.setItem(STORAGE_KEYS.GOALS, JSON.stringify(goals));
       localStorage.setItem(STORAGE_KEYS.REFERRALS, JSON.stringify(referralOffers));
-      localStorage.setItem(STORAGE_KEYS.ENTITLEMENT, JSON.stringify(entitlement));
-      if (qaBackupSnapshot) {
-        localStorage.setItem(STORAGE_KEYS.QA_BACKUP_SNAPSHOT, JSON.stringify(qaBackupSnapshot));
-      } else {
-        localStorage.removeItem(STORAGE_KEYS.QA_BACKUP_SNAPSHOT);
+      if (cloudVault.user) {
+        return;
+      }
+      if (isLocalDemoMode) {
+        localStorage.setItem(
+          DEMO_SANDBOX_STORAGE_KEY,
+          JSON.stringify({
+            accounts,
+            transactions,
+            budgets,
+            rules,
+            bills,
+            investments: holdings,
+            goals,
+            entitlement,
+          })
+        );
       }
     } catch {
       // ignore storage quota errors
     }
   }, [
+    cloudVault.user,
+    isLocalDemoMode,
     accounts,
     transactions,
     budgets,
@@ -512,7 +680,6 @@ export default function App() {
     goals,
     referralOffers,
     entitlement,
-    qaBackupSnapshot,
   ]);
 
   // Sync investment account balances whenever holdings change so Investments Holdings Sum === Investment Account Balances
@@ -798,6 +965,25 @@ export default function App() {
 
   // Investments Handlers
   const handleSaveHolding = (saved: InvestmentHolding) => {
+    setAccounts((prevAccs) => {
+      const hasInvestAcc = prevAccs.some((a) => a.id === saved.accountId);
+      if (hasInvestAcc) return prevAccs;
+      const mv = Number((saved.shares * saved.currentPrice).toFixed(2));
+      return [
+        ...prevAccs,
+        {
+          id: saved.accountId,
+          name: saved.accountName || 'Brokerage Portfolio',
+          institution: 'Manual Brokerage',
+          type: 'investment',
+          subtype: 'brokerage',
+          mask: '0001',
+          balance: mv,
+          lastSynced: 'Manual',
+          source: 'manual',
+        },
+      ];
+    });
     setHoldings((prev) => {
       const idx = prev.findIndex((h) => h.id === saved.id);
       const next =
@@ -961,9 +1147,45 @@ export default function App() {
     targetAccountId: string,
     importedHoldings?: InvestmentHolding[]
   ) => {
-    const targetAcc =
+    const isBrokerageDrop = Boolean(importedHoldings && importedHoldings.length > 0);
+    let targetAcc =
       accounts.find((a) => a.id === targetAccountId) || accounts[0];
-    if (!targetAcc) return;
+
+    if (!targetAcc) {
+      const netTxBalance = items.reduce(
+        (sum, it) => sum + (it.type === 'income' ? it.amount : -it.amount),
+        0
+      );
+      const holdingsSum = (importedHoldings || []).reduce(
+        (sum, h) => sum + Number((h.shares * h.currentPrice).toFixed(2)),
+        0
+      );
+      targetAcc = isBrokerageDrop
+        ? {
+            id: `acc-imported-brokerage-${Date.now()}`,
+            name: 'Imported Brokerage Account',
+            institution: 'Statement Import',
+            type: 'investment',
+            subtype: 'brokerage',
+            mask: '0001',
+            balance: Number(holdingsSum.toFixed(2)),
+            lastSynced: 'Statement Import',
+            source: 'manual',
+          }
+        : {
+            id: `acc-imported-cash-${Date.now()}`,
+            name: 'Imported Checking Account',
+            institution: 'Statement Import',
+            type: 'cash',
+            subtype: 'checking',
+            mask: '0001',
+            balance: Number(Math.max(0, netTxBalance).toFixed(2)),
+            lastSynced: 'Statement Import',
+            source: 'manual',
+          };
+      const createdAcc = targetAcc;
+      setAccounts((prev) => [...prev, createdAcc]);
+    }
 
     if (items.length > 0) {
       const imported: Transaction[] = items.map((item, idx) => ({
@@ -1063,6 +1285,7 @@ export default function App() {
 
   const handleWipeAllLocalData = async () => {
     const wasSignedIn = Boolean(cloudVault.user);
+    const activeUserId = cloudVault.user?.id;
     if (wasSignedIn) {
       await cloudVault.deleteCloudVault();
     }
@@ -1086,12 +1309,19 @@ export default function App() {
       // ignore disconnect network errors
     }
     try {
+      clearUnscopedDemoStorage();
+      if (activeUserId) {
+        localStorage.removeItem(getUserScopedStorageKey(activeUserId));
+        localStorage.removeItem(`greenbar_user_profile_${activeUserId}`);
+      }
       Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
     } catch {
       // ignore storage errors
     }
+    setIsLocalDemoMode(false);
     setAccounts([]);
     setTransactions([]);
+    setBudgets([]);
     setRules([]);
     setBills([]);
     setHoldings([]);
@@ -1184,8 +1414,9 @@ export default function App() {
   const handleSignOutAndReturnToWelcome = async () => {
     if (cloudVault.user) {
       await cloudVault.signOut();
+    } else {
+      handleSignOutCleanup();
     }
-    setShowWelcomeScreen(true);
     showToast('Signed out and returned to Welcome Screen');
   };
 
@@ -1217,7 +1448,7 @@ export default function App() {
             setAuthModalInitialTab('signup');
             setIsCloudVaultModalOpen(true);
           }}
-          onEnterLocalDashboard={() => setShowWelcomeScreen(false)}
+          onEnterLocalDashboard={handleEnterLocalDemoMode}
           user={cloudVault.user}
           onSignInWithGoogle={cloudVault.signInWithGoogle}
           onSignInWithApple={cloudVault.signInWithApple}
