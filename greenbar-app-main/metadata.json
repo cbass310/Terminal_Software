@@ -1,0 +1,6 @@
+{
+  "name": "MintClassic Personal Finance",
+  "description": "Take back control of your cashflow, rollover budgets, and net worth—without bloated $100/year subscriptions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

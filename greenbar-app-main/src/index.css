@@ -1,0 +1,218 @@
+@import "tailwindcss";
+@custom-variant dark (&:is(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    background-color: #F1F5F9;
+    color: #0F172A;
+    transition: background-color 200ms ease-out, color 200ms ease-out;
+  }
+
+  html.dark body {
+    background-color: #0B111E;
+    color: #F1F5F9;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono, .retro-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.mogul-canvas {
+  background-color: #F1F5F9;
+  color: #0F172A;
+  transition: background-color 200ms ease-out, color 200ms ease-out;
+}
+
+html.dark .mogul-canvas {
+  background-color: #0B111E;
+  color: #F1F5F9;
+}
+
+.mogul-header {
+  background-color: #FFFFFF;
+  border-color: #E2E8F0;
+  transition: background-color 200ms ease-out, border-color 200ms ease-out, color 200ms ease-out;
+}
+
+html.dark .mogul-header {
+  background-color: #111A2E;
+  border-color: #1E293B;
+}
+
+.mogul-subbar {
+  background-color: rgba(255, 255, 255, 0.85);
+  border-color: #E2E8F0;
+  transition: background-color 200ms ease-out, border-color 200ms ease-out;
+}
+
+html.dark .mogul-subbar {
+  background-color: #0B111E;
+  border-color: #1E293B;
+}
+
+/* Interactive Tactile Feedback: 150ms ease-out on cards, table rows, and buttons + active:scale-[0.98] */
+button:not(:disabled),
+a[data-testid^="referral-card-"] {
+  transition: all 150ms ease-out;
+}
+
+button:not(:disabled):active,
+a[data-testid^="referral-card-"]:active {
+  transform: scale(0.98);
+}
+
+tbody tr {
+  transition: all 150ms ease-out;
+}
+
+/* 1. GPU-Accelerated Page, Tab & Settings Sub-Page Fade-and-Lift Transition (200ms cubic-bezier(0.16, 1, 0.3, 1)) */
+@keyframes greenbarTabFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 2. Modal Backdrop Fade (150ms, opacity 0 -> 1) */
+@keyframes greenbarBackdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* 3. Modal Panel Scale & Lift (200ms cubic-bezier(0.16, 1, 0.3, 1), scale(0.96) translateY(6px) -> scale(1) translateY(0)) */
+@keyframes greenbarModalScaleFade {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* 4. Popover & Dropdown Menu (origin-top-right, 150ms cubic-bezier(0.16, 1, 0.3, 1)) */
+@keyframes greenbarPopoverDropdown {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.tab-fade-slide-enter {
+  will-change: transform, opacity;
+  animation: greenbarTabFadeSlide 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.modal-backdrop-enter {
+  will-change: opacity;
+  animation: greenbarBackdropFade 150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.modal-scale-fade-enter {
+  will-change: transform, opacity;
+  animation: greenbarModalScaleFade 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.popover-dropdown-enter {
+  transform-origin: top right;
+  will-change: transform, opacity;
+  animation: greenbarPopoverDropdown 150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.gauge-ring-progress {
+  transition: stroke-dashoffset 500ms ease-out, stroke 200ms ease-out;
+}
+
+.mogul-card {
+  background-color: #FFFFFF;
+  border-color: #E2E8F0;
+  transition: all 150ms ease-out, background-color 200ms ease-out, border-color 200ms ease-out, color 200ms ease-out;
+}
+
+/* Gridiron Mogul Noir Dark Mode: crisp monospace financial readouts & subtle glowing slate-navy borders */
+html.dark .tabular-nums {
+  font-family: var(--font-mono);
+  letter-spacing: 0.01em;
+}
+
+html.dark .mogul-card {
+  background-color: #111A2E;
+  border-color: #1E293B;
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.08), 0 8px 20px -6px rgba(0, 0, 0, 0.6);
+}
+
+/* Demo Mode — Hide your numbers: blurs/masks dollar figures across main dashboard views */
+.demo-hide-numbers main .tabular-nums,
+.demo-hide-numbers main .font-mono {
+  filter: blur(6px);
+  user-select: none;
+  transition: filter 150ms ease-out;
+}
+
+.demo-hide-numbers main .tabular-nums:hover,
+.demo-hide-numbers main .font-mono:hover {
+  filter: blur(0px);
+}
+
+/* Hide scrollbars cleanly while preserving horizontal scroll overflow protection */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Accessibility: Respect prefers-reduced-motion so users who prefer reduced motion get instant transitions */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .tab-fade-slide-enter,
+  .modal-backdrop-enter,
+  .modal-scale-fade-enter,
+  .popover-dropdown-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  button:not(:disabled):active,
+  a[data-testid^="referral-card-"]:active {
+    transform: none !important;
+  }
+}

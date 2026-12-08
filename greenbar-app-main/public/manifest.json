@@ -1,0 +1,18 @@
+{
+  "name": "GreenBar — Personal Finance, Rollover Budgets & Net Worth",
+  "short_name": "GreenBar",
+  "description": "Take back control of your cashflow, rollover budgets, and net worth—without bloated $100/year subscriptions.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1220",
+  "theme_color": "#00A86B",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M12 2L4 5.2V11.2C4 16.25 7.41 20.86 12 22C16.59 20.86 20 16.25 20 11.2V5.2L12 2Z' stroke='%2310B981' stroke-width='1.8' stroke-linejoin='round'/%3E%3Crect x='7.5' y='8' width='9' height='1.8' rx='0.9' fill='%2310B981'/%3E%3Crect x='7.5' y='11.2' width='7' height='1.8' rx='0.9' fill='%2310B981'/%3E%3Crect x='7.5' y='14.4' width='4.8' height='1.8' rx='0.9' fill='%23F59E0B'/%3E%3C/svg%3E",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

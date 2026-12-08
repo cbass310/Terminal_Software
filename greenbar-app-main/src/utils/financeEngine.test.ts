@@ -1,0 +1,585 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  calculateNetWorth,
+  cleanRawMerchantName,
+  computeBudgetStatuses,
+  isDuplicateTransaction,
+  matchMerchantRule,
+  calculateSavingsOptimization,
+  parseCSVStatementLinesLocally,
+  computePortfolioSummary,
+  extractBrokerageHoldingsDeterministically,
+  detectInvestmentTransferTransactions,
+  computeGoalProgressList,
+} from './financeEngine';
+import {
+  INITIAL_ACCOUNTS,
+  INITIAL_BUDGETS,
+  INITIAL_MERCHANT_RULES,
+  INITIAL_TRANSACTIONS,
+  INITIAL_HOLDINGS,
+  INITIAL_GOALS,
+  SAMPLE_BROKERAGE_CSV,
+  CURRENT_MONTH_PREFIX,
+  PREVIOUS_MONTH_PREFIX,
+} from './demoData';
+
+test('demo data has 5 accounts, 7 holdings, 3 goals, and 35 realistic transactions', () => {
+  assert.equal(INITIAL_ACCOUNTS.length, 5);
+  assert.equal(INITIAL_HOLDINGS.length, 7);
+  assert.equal(INITIAL_GOALS.length, 3);
+  assert.equal(INITIAL_TRANSACTIONS.length, 35);
+});
+
+test('calculateNetWorth computes assets, debt, and net worth accurately across Cash, Investments, and Credit', () => {
+  const nw = calculateNetWorth(INITIAL_ACCOUNTS);
+  assert.equal(nw.cashTotal, 60450.0);
+  assert.equal(nw.investmentTotal, 31500.0);
+  assert.equal(nw.creditDebtTotal, 3475.5);
+  assert.equal(nw.totalAssets, 91950.0);
+  assert.equal(nw.totalDebt, 3475.5);
+  assert.equal(nw.netWorth, 88474.5);
+});
+
+test('cleanRawMerchantName strips POS prefixes and store numbers', () => {
+  const cleaned = cleanRawMerchantName('POS DEBIT SQ *BLUE BOTTLE 0042');
+  assert.equal(cleaned, 'Blue Bottle');
+});
+
+test('matchMerchantRule matches saved rules at $0 cost', () => {
+  const match = matchMerchantRule(
+    'POS DEBIT SQ *BLUE BOTTLE 0042',
+    'Blue Bottle',
+    INITIAL_MERCHANT_RULES
+  );
+  assert.ok(match);
+  assert.equal(match.cleanMerchant, 'Blue Bottle Coffee');
+  assert.equal(match.category, 'Dining Out');
+});
+
+test('computeBudgetStatuses applies emerald (<80%), amber (80-100%), and crimson (>100%) color logic', () => {
+  const statuses = computeBudgetStatuses(
+    INITIAL_BUDGETS,
+    INITIAL_TRANSACTIONS,
+    CURRENT_MONTH_PREFIX,
+    PREVIOUS_MONTH_PREFIX
+  );
+
+  const housing = statuses.find((s) => s.category === 'Housing')!;
+  assert.equal(housing.spent, 2400);
+  assert.equal(housing.effectiveLimit, 2400);
+  assert.equal(housing.percentUsed, 100);
+  assert.equal(housing.colorState, 'amber');
+
+  const shopping = statuses.find((s) => s.category === 'Shopping')!;
+  assert.equal(shopping.colorState, 'amber');
+
+  const noRolloverBudgets = INITIAL_BUDGETS.map((b) =>
+    b.category === 'Shopping' ? { ...b, rolloverEnabled: false } : b
+  );
+  const statusesNoRoll = computeBudgetStatuses(
+    noRolloverBudgets,
+    INITIAL_TRANSACTIONS,
+    CURRENT_MONTH_PREFIX,
+    PREVIOUS_MONTH_PREFIX
+  );
+  const shoppingNoRoll = statusesNoRoll.find((s) => s.category === 'Shopping')!;
+  assert.equal(shoppingNoRoll.colorState, 'crimson');
+  assert.equal(shoppingNoRoll.overBy, 63.9);
+
+  const dining = statuses.find((s) => s.category === 'Dining Out')!;
+  assert.equal(dining.colorState, 'crimson');
+  assert.equal(dining.overBy, 72.5);
+
+  const entertainment = statuses.find((s) => s.category === 'Entertainment')!;
+  assert.equal(entertainment.colorState, 'emerald');
+});
+
+test('isDuplicateTransaction detects matching Date + Amount + Clean Merchant', () => {
+  const dup = isDuplicateTransaction(
+    {
+      date: '2026-12-06',
+      amount: 14.75,
+      cleanMerchant: 'Blue Bottle Coffee',
+    },
+    INITIAL_TRANSACTIONS
+  );
+  assert.equal(dup, true);
+
+  const nonDup = isDuplicateTransaction(
+    {
+      date: '2026-12-06',
+      amount: 29.99,
+      cleanMerchant: 'Blue Bottle Coffee',
+    },
+    INITIAL_TRANSACTIONS
+  );
+  assert.equal(nonDup, false);
+});
+
+test('parseCSVStatementLinesLocally applies rules first and flags duplicates', () => {
+  const csv = `Date,Description,Amount
+2026-12-06,POS DEBIT SQ *BLUE BOTTLE 0042,14.75
+2026-12-05,TST* NEW PLACE BISTRO,45.00`;
+
+  const res = parseCSVStatementLinesLocally(
+    csv,
+    INITIAL_MERCHANT_RULES,
+    ['Dining Out', 'Groceries', 'Shopping'],
+    INITIAL_TRANSACTIONS
+  );
+
+  assert.equal(res.parsedByRule.length, 1);
+  assert.equal(res.parsedByRule[0].cleanMerchant, 'Blue Bottle Coffee');
+  assert.equal(res.parsedByRule[0].isDuplicate, true);
+  assert.equal(res.unmatchedLines.length, 1);
+  assert.equal(res.unmatchedLines[0].rawDescription, 'TST* NEW PLACE BISTRO');
+});
+
+test('calculateSavingsOptimization calculates extra annual HYSA interest and cashback', () => {
+  const opt = calculateSavingsOptimization(INITIAL_ACCOUNTS, INITIAL_TRANSACTIONS, 4.75);
+  assert.equal(opt.totalCashBalance, 60450);
+  assert.ok(opt.totalExtraInterest > 900);
+  assert.ok(opt.extraCashback3Percent > 150);
+  assert.ok(opt.totalCombinedAnnualGain > 1100);
+});
+
+test('computeCircularHealthMetrics computes Budget Health %, Savings Rate %, and Cash-to-Debt Ratio', async () => {
+  const { computeCircularHealthMetrics } = await import('./financeEngine');
+  const { sanitizeReferralUrl } = await import('./referralOffers');
+
+  const statuses = computeBudgetStatuses(
+    INITIAL_BUDGETS,
+    INITIAL_TRANSACTIONS,
+    CURRENT_MONTH_PREFIX,
+    PREVIOUS_MONTH_PREFIX
+  );
+  const metrics = computeCircularHealthMetrics(
+    INITIAL_ACCOUNTS,
+    INITIAL_TRANSACTIONS,
+    statuses,
+    CURRENT_MONTH_PREFIX
+  );
+
+  assert.equal(metrics.categoriesUnderLimit, 6);
+  assert.equal(metrics.totalBudgetCategories, 7);
+  assert.equal(metrics.budgetHealthPercent, 85.7);
+  assert.ok(metrics.monthlySavingsRatePercent > 0);
+  assert.equal(metrics.cashToDebtRatio, 17.4);
+
+  assert.equal(sanitizeReferralUrl('javascript:alert(1)', 'hysa-marcus'), 'https://www.marcus.com');
+  assert.equal(
+    sanitizeReferralUrl('https://www.wealthfront.com/c/terminal-software-greenbar', 'hysa-wealthfront'),
+    'https://www.wealthfront.com'
+  );
+  assert.equal(
+    sanitizeReferralUrl('https://www.wealthfront.com/c/my-custom-referral', 'hysa-wealthfront'),
+    'https://www.wealthfront.com/c/my-custom-referral'
+  );
+});
+
+test('computePortfolioSummary and extractBrokerageHoldingsDeterministically reconcile $31,500 brokerage portfolio', () => {
+  const summary = computePortfolioSummary(INITIAL_HOLDINGS, INITIAL_ACCOUNTS);
+  assert.equal(summary.totalPortfolioValue, 31500.0);
+  assert.ok(summary.totalGainLossDollar > 6000);
+  assert.equal(summary.uninvestedCashBalance, 900.0);
+  assert.equal(summary.allocationBreakdown.length, 5);
+
+  const extracted = extractBrokerageHoldingsDeterministically(SAMPLE_BROKERAGE_CSV);
+  assert.equal(extracted.length, 5);
+  assert.equal(extracted[0].ticker, 'VOO');
+  assert.equal(extracted[0].assetClass, 'U.S. Equities');
+  assert.equal(extracted[3].ticker, 'BTC');
+  assert.equal(extracted[4].ticker, 'SGOV');
+  assert.equal(extracted[4].assetClass, 'Bonds/Treasuries');
+
+  const suggestions = detectInvestmentTransferTransactions(
+    [
+      ...INITIAL_TRANSACTIONS,
+      {
+        id: 'tx-vanguard-xfer',
+        date: '2026-12-07',
+        rawDescription: 'ACH TRANSFER VANGUARD BROKERAGE BUY',
+        cleanMerchant: 'Vanguard Brokerage',
+        amount: 750,
+        type: 'expense',
+        category: 'Transfer',
+        accountId: 'acc-chase-checking',
+        accountName: 'Chase Total Checking',
+      },
+    ],
+    INITIAL_ACCOUNTS
+  );
+  assert.equal(suggestions.length, 1);
+  assert.equal(suggestions[0].brokerageName, 'Vanguard');
+  assert.equal(suggestions[0].amount, 750);
+});
+
+test('computeGoalProgressList reconciles Emergency Fund (92.4%) and Crush Credit Card Debt ($3,475.50 remaining) from live accounts', () => {
+  const progressList = computeGoalProgressList(INITIAL_GOALS, INITIAL_ACCOUNTS);
+  assert.equal(progressList.length, 3);
+
+  const emergency = progressList.find((g) => g.goal.id === 'goal-emergency-fund')!;
+  assert.equal(emergency.currentAmount, 46200);
+  assert.equal(emergency.percentComplete, 92.4);
+  assert.equal(emergency.remainingAmount, 3800);
+  assert.equal(emergency.statusLabel, 'On Track');
+
+  const debtGoal = progressList.find((g) => g.goal.id === 'goal-crush-credit-debt')!;
+  assert.equal(debtGoal.remainingAmount, 3475.5);
+  assert.equal(debtGoal.currentAmount, 2524.5);
+  assert.equal(debtGoal.goal.startingDebtAmount, 6000);
+  assert.equal(debtGoal.percentComplete, 42.1);
+  assert.equal(debtGoal.linkedAccountNames.length, 2);
+
+  const vacationGoal = progressList.find((g) => g.goal.id === 'goal-vacation-japan')!;
+  assert.equal(vacationGoal.currentAmount, 2200);
+  assert.equal(vacationGoal.remainingAmount, 2800);
+  assert.equal(vacationGoal.monthsRemaining, 7);
+});
+
+test('runFullQASmokeAudit passes 18/18 assertions on default demo ledger (including Holdings, Goals, Cloud Vault 6c, and Stripe Checkout 6d checks) and detects math mismatches', async () => {
+  const { runFullQASmokeAudit, generate12MonthMultiPdfStressDataset } = await import(
+    './qaSmokeAuditor'
+  );
+  const { INITIAL_BILL_REMINDERS } = await import('./demoData');
+  const {
+    buildEntitlementForTier,
+    evaluateLiveBankMarginGuardrail,
+  } = await import('./financeEngine');
+
+  const report = runFullQASmokeAudit({
+    accounts: INITIAL_ACCOUNTS,
+    transactions: INITIAL_TRANSACTIONS,
+    budgets: INITIAL_BUDGETS,
+    rules: INITIAL_MERCHANT_RULES,
+    bills: INITIAL_BILL_REMINDERS,
+    holdings: INITIAL_HOLDINGS,
+    goals: INITIAL_GOALS,
+  });
+
+  assert.equal(report.overallStatus, 'ALL CHECKS PASS');
+  assert.equal(report.passedAssertions, 18);
+  assert.equal(report.totalAssertions, 18);
+  assert.equal(report.passedSuites, 6);
+  assert.equal(report.totalSuites, 6);
+  assert.equal(report.reconciliationMath.delta, 0);
+
+  const check1 = report.checks.find((c) => c.checkNumber === 1)!;
+  const assertion1c = check1.assertions.find((a) => a.id === '1c')!;
+  assert.equal(assertion1c.passed, true);
+  assert.equal(assertion1c.detail, 'All 2 account-linked goals match live account balances');
+
+  const check6 = report.checks.find((c) => c.checkNumber === 6)!;
+  const assertion6c = check6.assertions.find((a) => a.id === '6c')!;
+  assert.equal(assertion6c.passed, true);
+  assert.ok(assertion6c.detail.includes('Cloud Vault: Local-Only Mode'));
+  assert.ok(assertion6c.detail.includes('0 circular refs'));
+
+  const assertion6d = check6.assertions.find((a) => a.id === '6d')!;
+  assert.equal(assertion6d.passed, true);
+  assert.ok(assertion6d.detail.includes('Plan: Free Tier (free)'));
+  assert.ok(assertion6d.detail.includes('1/3 Live Banks Used'));
+  assert.ok(assertion6d.detail.includes('Stripe Checkout (/api/billing/*): Ready'));
+
+  // Verify 3-Bank Margin Guardrail across Free, Classic Pro ($4.99), and Live Sync Pass ($19.99/yr)
+  const freeGuardrail = evaluateLiveBankMarginGuardrail({
+    entitlement: buildEntitlementForTier('free'),
+    accounts: INITIAL_ACCOUNTS,
+    candidateInstitutionName: 'Bank of America',
+  });
+  assert.equal(freeGuardrail.canConnectInstitution, false);
+  assert.equal(freeGuardrail.reason, 'upgrade_required');
+  assert.equal(freeGuardrail.usedInstitutionsCount, 1); // Chase
+
+  const proGuardrail = evaluateLiveBankMarginGuardrail({
+    entitlement: buildEntitlementForTier('classic_pro'),
+    accounts: INITIAL_ACCOUNTS,
+    candidateInstitutionName: 'Bank of America',
+  });
+  assert.equal(proGuardrail.canConnectInstitution, false);
+  assert.equal(proGuardrail.reason, 'upgrade_required');
+
+  const livePassEnt = buildEntitlementForTier('live_sync_pass', {
+    stripeCustomerId: 'cus_greenbar_test',
+    stripeSubscriptionId: 'sub_greenbar_test',
+  });
+  const livePassGuardrail = evaluateLiveBankMarginGuardrail({
+    entitlement: livePassEnt,
+    accounts: INITIAL_ACCOUNTS,
+    candidateInstitutionName: 'Bank of America',
+  });
+  assert.equal(livePassGuardrail.canConnectInstitution, true);
+  assert.equal(livePassGuardrail.maxInstitutions, 3);
+  assert.equal(livePassGuardrail.usedInstitutionsCount, 1);
+  assert.equal(
+    livePassGuardrail.counterLabel,
+    'Live Bank Connections: 1 of 3 Institutions Used'
+  );
+
+  const stressData = generate12MonthMultiPdfStressDataset();
+  const stressReport = runFullQASmokeAudit({
+    ...stressData,
+    stressTestActive: true,
+    entitlement: livePassEnt,
+  });
+
+  assert.equal(stressReport.overallStatus, 'ALL CHECKS PASS');
+  assert.equal(stressReport.passedAssertions, 18);
+  assert.equal(stressReport.totalAssertions, 18);
+  const stressCheck1 = stressReport.checks.find((c) => c.checkNumber === 1)!;
+  const stressAssertion1c = stressCheck1.assertions.find((a) => a.id === '1c')!;
+  assert.equal(stressAssertion1c.passed, true);
+  assert.equal(stressAssertion1c.detail, 'All 2 account-linked goals match live account balances');
+  assert.deepEqual(stressReport.timelineClassification.interpolatedMonths, ['2026-02']);
+  assert.equal(stressReport.timelineClassification.officialSnapshots.length, 11);
+  assert.equal(stressReport.timelineClassification.backCalculatedMonths.length, 0);
+
+  const mismatchReport = runFullQASmokeAudit({
+    accounts: INITIAL_ACCOUNTS,
+    transactions: INITIAL_TRANSACTIONS,
+    budgets: INITIAL_BUDGETS,
+    rules: INITIAL_MERCHANT_RULES,
+    bills: INITIAL_BILL_REMINDERS,
+    holdings: INITIAL_HOLDINGS,
+    goals: INITIAL_GOALS,
+    displayedNetWorth: 99999.99,
+  });
+  assert.equal(mismatchReport.overallStatus, 'MATH MISMATCH');
+  assert.equal(mismatchReport.passedAssertions, 17);
+});
+
+test('Cloud Vault conflict resolution and ledger_payload serialization verify smart two-way sync', async () => {
+  const { verifyLedgerPayloadSerialization } = await import('../lib/supabase');
+  const {
+    isLocalLedgerCustomizedFromDemo,
+    resolveCloudVaultConflict,
+  } = await import('../hooks/useCloudVaultSync');
+  const { INITIAL_BILL_REMINDERS } = await import('./demoData');
+  const { compute12MonthNetWorthTimeline } = await import('./financeEngine');
+
+  const isDefaultDemoCustomized = isLocalLedgerCustomizedFromDemo({
+    accounts: INITIAL_ACCOUNTS,
+    transactions: INITIAL_TRANSACTIONS,
+    holdings: INITIAL_HOLDINGS,
+    goals: INITIAL_GOALS,
+    rules: INITIAL_MERCHANT_RULES,
+  });
+  assert.equal(isDefaultDemoCustomized, false);
+
+  const samplePayload = {
+    schemaVersion: 'GREENBAR-VAULT-1.0' as const,
+    updatedAt: '2026-12-07T08:00:00.000Z',
+    isCustomizedFromDemo: false,
+    accounts: INITIAL_ACCOUNTS,
+    transactions: INITIAL_TRANSACTIONS,
+    budgets: INITIAL_BUDGETS,
+    goals: INITIAL_GOALS,
+    investments: INITIAL_HOLDINGS,
+    rules: INITIAL_MERCHANT_RULES,
+    bills: INITIAL_BILL_REMINDERS,
+    netWorthSnapshots: compute12MonthNetWorthTimeline(INITIAL_ACCOUNTS, INITIAL_TRANSACTIONS),
+  };
+
+  const serCheck = verifyLedgerPayloadSerialization(samplePayload);
+  assert.equal(serCheck.valid, true);
+  assert.ok(serCheck.serializedBytes > 1000);
+
+  // 1. If cloud vault exists and local storage is still on default demo data -> hydrate_from_cloud
+  assert.equal(
+    resolveCloudVaultConflict({
+      cloudPayload: samplePayload,
+      cloudUpdatedAt: '2026-12-06T12:00:00.000Z',
+      localIsCustomized: false,
+      localUpdatedAt: '2026-12-07T08:00:00.000Z',
+    }),
+    'hydrate_from_cloud'
+  );
+
+  // 2. If guest imported statements locally before signing in (localIsCustomized && local newer) -> push_local_to_cloud
+  assert.equal(
+    resolveCloudVaultConflict({
+      cloudPayload: samplePayload,
+      cloudUpdatedAt: '2026-12-06T12:00:00.000Z',
+      localIsCustomized: true,
+      localUpdatedAt: '2026-12-07T08:00:00.000Z',
+    }),
+    'push_local_to_cloud'
+  );
+
+  // 3. If no cloud vault exists yet -> push_local_to_cloud
+  assert.equal(
+    resolveCloudVaultConflict({
+      cloudPayload: null,
+      cloudUpdatedAt: null,
+      localIsCustomized: false,
+      localUpdatedAt: null,
+    }),
+    'push_local_to_cloud'
+  );
+});
+
+test('parseStatementTextDeterministically extracts metadata, cleans merchants, and categorizes rows with zero latency', async () => {
+  const { parseStatementTextDeterministically } = await import('./financeEngine');
+  const rawStatement = `
+CHASE TOTAL CHECKING STATEMENT
+Account Number: ****-4821
+Statement Period: 2026-12-01 to 2026-12-31
+Beginning Balance: $11,240.00
+Ending Balance: $14,820.50
+
+2026-12-06 POS DEBIT SQ *BLUE BOTTLE #1234 -14.75
+2026-12-07 ACH DEPOSIT ACME CORP PAYROLL +4100.00
+2026-12-08 POS DEBIT SAFEWAY MARKET #0419 -84.20
+`;
+
+  const parsed = parseStatementTextDeterministically(
+    rawStatement,
+    INITIAL_MERCHANT_RULES,
+    ['Dining Out', 'Groceries', 'Income', 'Shopping', 'Uncategorized']
+  );
+
+  assert.equal(parsed.metadata.accountNumber, '****-4821');
+  assert.equal(parsed.metadata.statementPeriod, '2026-12-01 to 2026-12-31');
+  assert.equal(parsed.metadata.beginningBalance, 11240.0);
+  assert.equal(parsed.metadata.endingBalance, 14820.5);
+
+  assert.equal(parsed.transactions.length, 3);
+  assert.equal(parsed.transactions[0].cleanMerchant, 'Blue Bottle Coffee');
+  assert.equal(parsed.transactions[0].category, 'Dining Out');
+  assert.equal(parsed.transactions[0].matchedByRule, true);
+
+  assert.equal(parsed.transactions[1].type, 'income');
+  assert.equal(parsed.transactions[1].amount, 4100);
+  assert.equal(parsed.transactions[1].category, 'Income');
+
+  assert.equal(parsed.transactions[2].cleanMerchant, 'Safeway Market');
+  assert.equal(parsed.transactions[2].category, 'Groceries');
+  assert.equal(parsed.transactions[2].matchedByRule, false);
+});
+
+test('internal transfers (ACH TRANSFER, ONLINE TRANSFER, XFER, CREDIT CARD AUTOPAY) map to Transfer, preserve -/+ sign direction, and stay neutral to budgets and monthly totals', async () => {
+  const {
+    parseStatementTextDeterministically,
+    computeCircularHealthMetrics,
+  } = await import('./financeEngine');
+
+  const rawTransferLines = `
+2026-12-06 ACH TRANSFER TO MARCUS SAVINGS -$1,000.00
+2026-12-06 ONLINE TRANSFER FROM CHECKING +$1,000.00
+2026-12-07 XFER TO BROKERAGE -500.00
+2026-12-08 CREDIT CARD AUTOPAY AMEX -$1,842.65
+`;
+
+  const parsed = parseStatementTextDeterministically(rawTransferLines, INITIAL_MERCHANT_RULES);
+  assert.equal(parsed.transactions.length, 4);
+  assert.equal(parsed.unknownMerchantLines.length, 0);
+
+  assert.equal(parsed.transactions[0].category, 'Transfer');
+  assert.equal(parsed.transactions[0].type, 'expense');
+  assert.equal(parsed.transactions[0].amount, 1000);
+
+  assert.equal(parsed.transactions[1].category, 'Transfer');
+  assert.equal(parsed.transactions[1].type, 'income');
+  assert.equal(parsed.transactions[1].amount, 1000);
+
+  assert.equal(parsed.transactions[2].category, 'Transfer');
+  assert.equal(parsed.transactions[2].type, 'expense');
+  assert.equal(parsed.transactions[3].category, 'Transfer');
+  assert.equal(parsed.transactions[3].type, 'expense');
+
+  const baseStatuses = computeBudgetStatuses(
+    INITIAL_BUDGETS,
+    INITIAL_TRANSACTIONS,
+    CURRENT_MONTH_PREFIX,
+    PREVIOUS_MONTH_PREFIX
+  );
+  const baseMetrics = computeCircularHealthMetrics(
+    INITIAL_ACCOUNTS,
+    INITIAL_TRANSACTIONS,
+    baseStatuses,
+    CURRENT_MONTH_PREFIX
+  );
+
+  const txWithTransfers = [
+    ...INITIAL_TRANSACTIONS,
+    ...parsed.transactions.map((t, i) => ({
+      id: `xfer-test-${i}`,
+      date: t.date,
+      rawDescription: t.rawDescription,
+      cleanMerchant: t.cleanMerchant,
+      amount: t.amount,
+      type: t.type,
+      category: t.category,
+      accountId: INITIAL_ACCOUNTS[0].id,
+      accountName: INITIAL_ACCOUNTS[0].name,
+    })),
+  ];
+
+  const afterStatuses = computeBudgetStatuses(
+    INITIAL_BUDGETS,
+    txWithTransfers,
+    CURRENT_MONTH_PREFIX,
+    PREVIOUS_MONTH_PREFIX
+  );
+  const afterMetrics = computeCircularHealthMetrics(
+    INITIAL_ACCOUNTS,
+    txWithTransfers,
+    afterStatuses,
+    CURRENT_MONTH_PREFIX
+  );
+
+  assert.equal(afterMetrics.monthlyIncome, baseMetrics.monthlyIncome);
+  assert.equal(afterMetrics.monthlyExpenses, baseMetrics.monthlyExpenses);
+  assert.deepEqual(
+    afterStatuses.map((s) => s.spent),
+    baseStatuses.map((s) => s.spent)
+  );
+});
+
+test('launchStripeCheckout and buildStripePaymentLinkUrl construct exact live Stripe Payment Links with client_reference_id and prefilled_email', async () => {
+  const {
+    STRIPE_PAYMENT_LINKS,
+    buildStripePaymentLinkUrl,
+    launchStripeCheckout,
+  } = await import('./financeEngine');
+
+  assert.equal(
+    STRIPE_PAYMENT_LINKS.classic_pro,
+    'https://buy.stripe.com/bJe9AU5Vb9Mz29qgHE7kc00'
+  );
+  assert.equal(
+    STRIPE_PAYMENT_LINKS.live_sync_pass,
+    'https://buy.stripe.com/bJefZi3N3cYL6pG8b87kc01'
+  );
+
+  // Without user (guest mode)
+  assert.equal(
+    buildStripePaymentLinkUrl('classic_pro', null),
+    'https://buy.stripe.com/bJe9AU5Vb9Mz29qgHE7kc00'
+  );
+  assert.equal(
+    buildStripePaymentLinkUrl('live_sync_pass', null),
+    'https://buy.stripe.com/bJefZi3N3cYL6pG8b87kc01'
+  );
+
+  // With logged-in Supabase user (appends client_reference_id and prefilled_email)
+  const testUser = {
+    id: 'usr_supabase_9941_abcd',
+    email: 'alex.morgan@greenbar.app',
+  };
+
+  const classicUrl = buildStripePaymentLinkUrl('classic_pro', testUser);
+  assert.equal(
+    classicUrl,
+    'https://buy.stripe.com/bJe9AU5Vb9Mz29qgHE7kc00?client_reference_id=usr_supabase_9941_abcd&prefilled_email=alex.morgan%40greenbar.app'
+  );
+
+  const annualUrl = launchStripeCheckout('live_sync_pass', testUser);
+  assert.equal(
+    annualUrl,
+    'https://buy.stripe.com/bJefZi3N3cYL6pG8b87kc01?client_reference_id=usr_supabase_9941_abcd&prefilled_email=alex.morgan%40greenbar.app'
+  );
+});
+

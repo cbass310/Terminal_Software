@@ -1,0 +1,462 @@
+import React, { useState, useMemo } from 'react';
+import {
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  Tooltip,
+  ComposedChart,
+  Bar,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  AreaChart,
+  Area,
+  Legend,
+} from 'recharts';
+import { Account, Transaction } from '../types/finance';
+import {
+  calculateNetWorth,
+  compute12MonthNetWorthTimeline,
+  getTransactionCategoryAmounts,
+} from '../utils/financeEngine';
+import { CURRENT_MONTH_PREFIX } from '../utils/demoData';
+import { formatCurrency } from './OverviewTab';
+
+interface TrendsTabProps {
+  accounts: Account[];
+  transactions: Transaction[];
+  retroDark: boolean;
+}
+
+const CHART_COLORS_LIGHT = [
+  '#00A86B',
+  '#0284C7',
+  '#D97706',
+  '#7C3AED',
+  '#DC2626',
+  '#0D9488',
+  '#4F46E5',
+  '#EA580C',
+];
+
+const CHART_COLORS_RETRO = [
+  '#00FF88',
+  '#00E5FF',
+  '#FFB800',
+  '#B388FF',
+  '#FF3355',
+  '#1DE9B6',
+  '#82B1FF',
+  '#FF6E40',
+];
+
+export const TrendsTab: React.FC<TrendsTabProps> = ({
+  accounts,
+  transactions,
+  retroDark,
+}) => {
+  const [netWorthHorizon, setNetWorthHorizon] = useState<'6M' | '12M'>('6M');
+  const [spendMonthFilter, setSpendMonthFilter] = useState<'2026-12' | '2026-11' | 'ALL'>(
+    CURRENT_MONTH_PREFIX
+  );
+
+  const palette = retroDark ? CHART_COLORS_RETRO : CHART_COLORS_LIGHT;
+
+  // 1. Spending by Category (Donut chart)
+  const categoryBreakdown = useMemo(() => {
+    const totals: Record<string, number> = {};
+    let grandTotal = 0;
+
+    for (const tx of transactions) {
+      if (tx.type !== 'expense' || tx.category === 'Transfer') continue;
+      if (spendMonthFilter !== 'ALL' && !tx.date.startsWith(spendMonthFilter)) continue;
+
+      const entries = getTransactionCategoryAmounts(tx);
+      for (const e of entries) {
+        if (e.category === 'Transfer') continue;
+        totals[e.category] = (totals[e.category] || 0) + e.amount;
+        grandTotal += e.amount;
+      }
+    }
+
+    return Object.entries(totals)
+      .map(([name, value]) => ({
+        name,
+        value: Number(value.toFixed(2)),
+        share: grandTotal > 0 ? Number(((value / grandTotal) * 100).toFixed(1)) : 0,
+      }))
+      .sort((a, b) => b.value - a.value);
+  }, [transactions, spendMonthFilter]);
+
+  const totalCategorySpend = categoryBreakdown.reduce((s, c) => s + c.value, 0);
+
+  // 2. Income vs. Expenses Over Time (Bar chart with net surplus line)
+  const incomeVsExpensesHistory = useMemo(() => {
+    // Compute actual Nov & Dec from live transactions and anchor 6-month historical context
+    const calcMonth = (prefix: string) => {
+      let inc = 0;
+      let exp = 0;
+      for (const tx of transactions) {
+        if (!tx.date.startsWith(prefix) || tx.category === 'Transfer') continue;
+        if (tx.type === 'income') inc += tx.amount;
+        else exp += tx.amount;
+      }
+      return {
+        income: Number(inc.toFixed(2)),
+        expenses: Number(exp.toFixed(2)),
+        surplus: Number((inc - exp).toFixed(2)),
+      };
+    };
+
+    const nov = calcMonth('2026-11');
+    const dec = calcMonth('2026-12');
+
+    return [
+      { month: 'Jul 2026', income: 8900, expenses: 3820, surplus: 5080 },
+      { month: 'Aug 2026', income: 8900, expenses: 4150, surplus: 4750 },
+      { month: 'Sep 2026', income: 9300, expenses: 3940, surplus: 5360 },
+      { month: 'Oct 2026', income: 9300, expenses: 4290, surplus: 5010 },
+      {
+        month: 'Nov 2026',
+        income: nov.income || 9300,
+        expenses: nov.expenses || 3645.98,
+        surplus: nov.surplus,
+      },
+      {
+        month: 'Dec 2026',
+        income: dec.income || 4650,
+        expenses: dec.expenses || 4306.98,
+        surplus: dec.surplus,
+      },
+    ];
+  }, [transactions]);
+
+  // 3. Net Worth History over 6 / 12 months anchored to live net worth & statement timeline
+  const netWorthHistory = useMemo(() => {
+    const all12 = compute12MonthNetWorthTimeline(accounts, transactions);
+    return netWorthHorizon === '6M' ? all12.slice(6) : all12;
+  }, [accounts, transactions, netWorthHorizon]);
+
+  return (
+    <div className="tab-fade-slide-enter space-y-6">
+      {/* Row 1: Spending by Category (Donut Chart + Table) & Income vs. Expenses Over Time */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        {/* Spending by Category Donut (5 cols) */}
+        <section className="lg:col-span-5 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg p-5 flex flex-col justify-between transition-colors duration-200">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">
+                  Spending by Category
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                  Total: {formatCurrency(totalCategorySpend)}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-zinc-900 rounded-md">
+                {(
+                  [
+                    { id: '2026-12', label: 'Dec' },
+                    { id: '2026-11', label: 'Nov' },
+                    { id: 'ALL', label: 'All' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSpendMonthFilter(opt.id)}
+                    className={`px-2.5 py-1 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+                      spendMonthFilter === opt.id
+                        ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-[#00FF88] shadow-xs'
+                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="h-56 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={categoryBreakdown}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={55}
+                    outerRadius={85}
+                    paddingAngle={2}
+                    isAnimationActive={false}
+                  >
+                    {categoryBreakdown.map((entry, index) => (
+                      <Cell
+                        key={entry.name}
+                        fill={palette[index % palette.length]}
+                      />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: retroDark ? '#09090b' : '#ffffff',
+                      borderColor: retroDark ? '#27272a' : '#e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '12px',
+                    }}
+                    formatter={(val: unknown) => formatCurrency(Number(val ?? 0))}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="mt-3 divide-y divide-slate-100 dark:divide-zinc-800/80 text-xs">
+              {categoryBreakdown.map((item, idx) => (
+                <div
+                  key={item.name}
+                  className="py-1.5 flex items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-xs shrink-0"
+                      style={{ backgroundColor: palette[idx % palette.length] }}
+                    />
+                    <span className="font-medium text-slate-800 dark:text-zinc-200 truncate">
+                      {item.name}
+                    </span>
+                  </div>
+                  <div className="tabular-nums text-slate-600 dark:text-zinc-300 shrink-0">
+                    <span className="font-semibold text-slate-900 dark:text-zinc-100">
+                      {formatCurrency(item.value)}
+                    </span>{' '}
+                    · {item.share}%
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Income vs. Expenses Over Time (7 cols) */}
+        <section className="lg:col-span-7 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg p-5 flex flex-col justify-between">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">
+                  Income vs. Expenses Over Time
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                  Monthly cashflow bars with Net Surplus trend line
+                </p>
+              </div>
+            </div>
+
+            <div className="h-80 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart
+                  data={incomeVsExpensesHistory}
+                  margin={{ top: 12, right: 16, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke={retroDark ? '#27272a' : '#e2e8f0'}
+                  />
+                  <XAxis
+                    dataKey="month"
+                    tick={{ fontSize: 11, fill: retroDark ? '#a1a1aa' : '#64748b' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tickFormatter={(v) => `$${v}`}
+                    tick={{ fontSize: 11, fill: retroDark ? '#a1a1aa' : '#64748b' }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={62}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: retroDark ? '#09090b' : '#ffffff',
+                      borderColor: retroDark ? '#27272a' : '#e2e8f0',
+                      borderRadius: '8px',
+                      fontSize: '12px',
+                    }}
+                    formatter={(val: unknown, name: unknown) => [
+                      formatCurrency(Number(val ?? 0)),
+                      name === 'income'
+                        ? 'Income'
+                        : name === 'expenses'
+                        ? 'Expenses'
+                        : 'Net Surplus',
+                    ]}
+                  />
+                  <Legend wrapperStyle={{ fontSize: '12px' }} />
+                  <Bar
+                    dataKey="income"
+                    name="Income"
+                    fill={retroDark ? '#00FF88' : '#00A86B'}
+                    radius={[4, 4, 0, 0]}
+                    barSize={22}
+                    isAnimationActive={false}
+                  />
+                  <Bar
+                    dataKey="expenses"
+                    name="Expenses"
+                    fill={retroDark ? '#FF3355' : '#64748b'}
+                    radius={[4, 4, 0, 0]}
+                    barSize={22}
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="surplus"
+                    name="Net Surplus"
+                    stroke={retroDark ? '#FFB800' : '#D97706'}
+                    strokeWidth={2.5}
+                    dot={{ r: 4 }}
+                    isAnimationActive={false}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400 tabular-nums">
+            <span>
+              Nov 2026 Net Surplus:{' '}
+              <strong className="text-[#00A86B] dark:text-[#00FF88]">
+                {formatCurrency(incomeVsExpensesHistory[4]?.surplus || 0)}
+              </strong>
+            </span>
+            <span>
+              Dec 2026 Month-to-Date Surplus:{' '}
+              <strong className="text-[#00A86B] dark:text-[#00FF88]">
+                {formatCurrency(incomeVsExpensesHistory[5]?.surplus || 0)}
+              </strong>
+            </span>
+          </div>
+        </section>
+      </div>
+
+      {/* Row 2: Net Worth History over 6/12 Months */}
+      <section className="bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+          <div>
+            <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">
+              Net Worth History
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+              Historical progression of Total Assets, Credit Card Debt, and Net Worth
+            </p>
+          </div>
+
+          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-zinc-900 rounded-md">
+            <button
+              type="button"
+              onClick={() => setNetWorthHorizon('6M')}
+              className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+                netWorthHorizon === '6M'
+                  ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-[#00FF88] shadow-xs'
+                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+              }`}
+            >
+              6 Months
+            </button>
+            <button
+              type="button"
+              onClick={() => setNetWorthHorizon('12M')}
+              className={`px-3 py-1.5 text-xs font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+                netWorthHorizon === '12M'
+                  ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-[#00FF88] shadow-xs'
+                  : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900'
+              }`}
+            >
+              12 Months
+            </button>
+          </div>
+        </div>
+
+        <div className="h-72 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart
+              data={netWorthHistory}
+              margin={{ top: 10, right: 16, left: 0, bottom: 0 }}
+            >
+              <defs>
+                <linearGradient id="nwGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop
+                    offset="5%"
+                    stopColor={retroDark ? '#00FF88' : '#00A86B'}
+                    stopOpacity={0.25}
+                  />
+                  <stop
+                    offset="95%"
+                    stopColor={retroDark ? '#00FF88' : '#00A86B'}
+                    stopOpacity={0.0}
+                  />
+                </linearGradient>
+              </defs>
+              <CartesianGrid
+                strokeDasharray="3 3"
+                vertical={false}
+                stroke={retroDark ? '#27272a' : '#e2e8f0'}
+              />
+              <XAxis
+                dataKey="month"
+                tick={{ fontSize: 11, fill: retroDark ? '#a1a1aa' : '#64748b' }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <YAxis
+                tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
+                tick={{ fontSize: 11, fill: retroDark ? '#a1a1aa' : '#64748b' }}
+                axisLine={false}
+                tickLine={false}
+                width={56}
+              />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: retroDark ? '#09090b' : '#ffffff',
+                  borderColor: retroDark ? '#27272a' : '#e2e8f0',
+                  borderRadius: '8px',
+                  fontSize: '12px',
+                }}
+                formatter={(val: unknown, name: unknown) => [
+                  formatCurrency(Number(val ?? 0)),
+                  name === 'netWorth'
+                    ? 'Net Worth'
+                    : name === 'assets'
+                    ? 'Total Assets'
+                    : 'Total Debt',
+                ]}
+              />
+              <Area
+                type="monotone"
+                dataKey="netWorth"
+                name="netWorth"
+                stroke={retroDark ? '#00FF88' : '#00A86B'}
+                strokeWidth={2.5}
+                fill="url(#nwGradient)"
+                isAnimationActive={false}
+              />
+              <Area
+                type="monotone"
+                dataKey="debt"
+                name="debt"
+                stroke={retroDark ? '#FF3355' : '#DC2626'}
+                strokeWidth={1.5}
+                fill="none"
+                isAnimationActive={false}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
+    </div>
+  );
+};
