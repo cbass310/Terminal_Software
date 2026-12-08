@@ -8,10 +8,18 @@ export default defineConfig(() => {
   const apiBaseUrl =
     process.env.VITE_API_BASE_URL ||
     'https://greenbar-885390948582.us-west1.run.app';
+  const supabaseUrl =
+    process.env.VITE_SUPABASE_URL ||
+    'https://pkyvpckvpnfksykhuqew.supabase.co';
+  const supabaseAnonKey =
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    'sb_publishable_rIPmk2W6AcFPuVBfd1C0Aw_4JRJGJtc';
   return {
     base: '/greenbar/',
     define: {
       'import.meta.env.VITE_API_BASE_URL': JSON.stringify(apiBaseUrl),
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(supabaseAnonKey),
     },
     plugins: [
       react(),

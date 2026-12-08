@@ -105,9 +105,12 @@ function createOrReuseClient(
   }
 }
 
+export const DEFAULT_SUPABASE_URL = 'https://pkyvpckvpnfksykhuqew.supabase.co';
+export const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_rIPmk2W6AcFPuVBfd1C0Aw_4JRJGJtc';
+
 /**
- * Synchronously initializes or retrieves the Supabase client from VITE_SUPABASE_* env vars
- * or user-configured Quick-Connect keys in localStorage.
+ * Synchronously initializes or retrieves the Supabase client from VITE_SUPABASE_* env vars,
+ * user-configured Quick-Connect keys in localStorage, or the default public production credentials.
  */
 export function getSupabaseClient(): SupabaseClient | null {
   if (activeClient) return activeClient;
@@ -130,6 +133,11 @@ export function getSupabaseClient(): SupabaseClient | null {
   const stored = readRuntimeStorageConfig();
   if (stored) {
     return createOrReuseClient(stored.supabaseUrl, stored.supabaseAnonKey, 'ui_quick_connect');
+  }
+
+  // 3. Fall back to public production Supabase credentials
+  if (isValidSupabaseUrl(DEFAULT_SUPABASE_URL) && isValidAnonKey(DEFAULT_SUPABASE_ANON_KEY)) {
+    return createOrReuseClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY, 'env');
   }
 
   return null;

@@ -34,6 +34,8 @@ jobs:
         working-directory: ./greenbar-app-main
         env:
           VITE_API_BASE_URL: https://greenbar-885390948582.us-west1.run.app
+          VITE_SUPABASE_URL: https://pkyvpckvpnfksykhuqew.supabase.co
+          VITE_SUPABASE_ANON_KEY: sb_publishable_rIPmk2W6AcFPuVBfd1C0Aw_4JRJGJtc
         run: |
           npm install --legacy-peer-deps
           npm run build
