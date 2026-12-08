@@ -38,6 +38,7 @@ import {
   isDuplicateTransaction,
   launchStripeCheckout,
   MAX_LIVE_BANK_INSTITUTIONS,
+  parseRfc4180Csv,
   parseStatementTextDeterministically,
 } from '../utils/financeEngine';
 import { resolveApiUrl } from '../lib/supabase';
@@ -668,7 +669,9 @@ interface StatementDropModalProps {
   onImportTransactions: (
     items: ParsedStatementItem[],
     targetAccountId: string,
-    holdings?: InvestmentHolding[]
+    holdings?: InvestmentHolding[],
+    metadata?: ParsedStatementMetadata | null,
+    sourceFileName?: string
   ) => void;
 }
 
@@ -682,30 +685,78 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
   onImportTransactions,
 }) => {
   const [rawText, setRawText] = useState('');
+  const [uploadedFileText, setUploadedFileText] = useState('');
+  const [uploadedFileRowCount, setUploadedFileRowCount] = useState(0);
   const [uploadedFileName, setUploadedFileName] = useState('');
   const [fileBase64, setFileBase64] = useState('');
   const [fileMimeType, setFileMimeType] = useState('');
-  const [targetAccountId, setTargetAccountId] = useState(accounts[0]?.id || '');
+  const [targetAccountId, setTargetAccountId] = useState(
+    accounts[0]?.id || 'new-imported-account'
+  );
 
   const [isParsing, setIsParsing] = useState(false);
   const [parseError, setParseError] = useState('');
   const [previewItems, setPreviewItems] = useState<ParsedStatementItem[]>([]);
   const [previewHoldings, setPreviewHoldings] = useState<InvestmentHolding[]>([]);
   const [ruleMatchedCount, setRuleMatchedCount] = useState(0);
-  const [parserEngine, setParserEngine] = useState<StatementParseEngineMode>('Gemini Flash');
+  const [parserEngine, setParserEngine] = useState<StatementParseEngineMode>(
+    'Local Instant Engine (Zero-Latency Fallback)'
+  );
   const [statementMetadata, setStatementMetadata] = useState<ParsedStatementMetadata | null>(null);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    if (accounts.length === 0) {
+      setTargetAccountId('new-imported-account');
+    } else if (
+      !targetAccountId ||
+      (targetAccountId !== 'new-imported-account' &&
+        !accounts.some((a) => a.id === targetAccountId))
+    ) {
+      setTargetAccountId(accounts[0].id);
+    }
+  }, [isOpen, accounts, targetAccountId]);
+
   if (!isOpen) return null;
+
+  const handleClearUploadedFile = (e?: React.MouseEvent) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    setUploadedFileName('');
+    setUploadedFileText('');
+    setUploadedFileRowCount(0);
+    setFileBase64('');
+    setFileMimeType('');
+    setPreviewItems([]);
+    setPreviewHoldings([]);
+    setStatementMetadata(null);
+    setParseError('');
+  };
 
   const handleFileChange = (file: File | undefined) => {
     if (!file) return;
     setUploadedFileName(file.name);
     setParseError('');
+    setPreviewItems([]);
+    setPreviewHoldings([]);
+    setStatementMetadata(null);
 
-    if (file.name.endsWith('.csv') || file.type.includes('csv') || file.type.includes('text')) {
+    const lowerName = file.name.toLowerCase();
+    if (
+      lowerName.endsWith('.csv') ||
+      lowerName.endsWith('.txt') ||
+      file.type.includes('csv') ||
+      file.type.includes('text')
+    ) {
       const reader = new FileReader();
       reader.onload = () => {
-        setRawText(String(reader.result || ''));
+        const content = String(reader.result || '');
+        // Store CSV text in component state ONLY — never populate the right-hand paste textarea
+        setUploadedFileText(content);
+        const rows = parseRfc4180Csv(content);
+        setUploadedFileRowCount(Math.max(0, rows.length > 1 ? rows.length - 1 : rows.length));
         setFileBase64('');
         setFileMimeType('text/csv');
       };
@@ -715,6 +766,8 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       reader.onload = () => {
         const resultStr = String(reader.result || '');
         const base64Part = resultStr.includes(',') ? resultStr.split(',')[1] : resultStr;
+        setUploadedFileText('');
+        setUploadedFileRowCount(0);
         setFileBase64(base64Part);
         setFileMimeType(file.type || 'application/pdf');
       };
@@ -756,14 +809,27 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       };
     });
 
-  const runClientDeterministicFallback = (fallbackText?: string): boolean => {
+  const runClientDeterministicFallback = (fallbackText?: string): {
+    success: boolean;
+    warning?: string;
+  } => {
     const sourceText =
-      (fallbackText ?? rawText).trim() ||
+      (fallbackText ?? (uploadedFileText || rawText)).trim() ||
       (fileBase64 ? extractReadableTextFromPdfBase64(fileBase64) : '');
-    if (!sourceText) return false;
-    const localResult = parseStatementTextDeterministically(sourceText, rules, categories);
+    if (!sourceText) {
+      return { success: false };
+    }
+    const localResult = parseStatementTextDeterministically(
+      sourceText,
+      rules,
+      categories,
+      uploadedFileName || undefined
+    );
     if (localResult.transactions.length === 0 && (localResult.holdings || []).length === 0) {
-      return false;
+      return {
+        success: false,
+        warning: localResult.metadata.parseWarning,
+      };
     }
     const enriched = enrichParsedRows(localResult.transactions);
     setPreviewItems(enriched);
@@ -772,27 +838,36 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     setParserEngine('Local Instant Engine (Zero-Latency Fallback)');
     setStatementMetadata(localResult.metadata);
     setParseError('');
-    return true;
+    return { success: true };
   };
 
   const handleRunParse = async () => {
-    if (!rawText.trim() && !fileBase64) {
-      setParseError('Please drop a PDF/CSV file, paste statement text, or load a sample CSV.');
+    const hasUploadedText = Boolean(uploadedFileText.trim());
+    const hasPastedText = Boolean(rawText.trim());
+    const hasPdfBinary = Boolean(fileBase64 && fileMimeType === 'application/pdf');
+
+    if (!hasUploadedText && !hasPastedText && !hasPdfBinary) {
+      if (uploadedFileName) {
+        setParseError(`Uploaded file "${uploadedFileName}" appears to be empty (0 bytes).`);
+      } else {
+        setParseError('Please drop a PDF/CSV file, paste statement text, or load a sample CSV.');
+      }
       return;
     }
 
     setIsParsing(true);
     setParseError('');
 
-    const isPdfBinary = Boolean(fileBase64 && fileMimeType === 'application/pdf');
-
-    // 1. Instant Client-Side Parser First (0.02s latency) for pasted text or .csv files
-    if (!isPdfBinary && rawText.trim()) {
-      const localResult = parseStatementTextDeterministically(rawText, rules, categories);
-      if (
-        (localResult.transactions.length > 0 || localResult.holdings.length > 0) &&
-        localResult.unknownMerchantLines.length === 0
-      ) {
+    // 1. Parse CSV files and pasted statement/CSV text 100% locally in the browser (no backend round-trip required)
+    if (!hasPdfBinary && (hasUploadedText || hasPastedText)) {
+      const sourceText = hasUploadedText ? uploadedFileText : rawText;
+      const localResult = parseStatementTextDeterministically(
+        sourceText,
+        rules,
+        categories,
+        uploadedFileName || undefined
+      );
+      if (localResult.transactions.length > 0 || localResult.holdings.length > 0) {
         const enriched = enrichParsedRows(localResult.transactions);
         setPreviewItems(enriched);
         setPreviewHoldings(localResult.holdings || []);
@@ -802,6 +877,22 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
         setIsParsing(false);
         return;
       }
+
+      setParseError(
+        localResult.metadata.parseWarning ||
+          `Could not parse any valid transactions from ${
+            uploadedFileName ? `"${uploadedFileName}"` : 'the provided CSV text'
+          }. Expected columns for Date, Description, and Amount.`
+      );
+      setIsParsing(false);
+      return;
+    }
+
+    // 2. Binary PDF path: try local PDF text extraction first, then optional backend parser
+    const localPdfCheck = runClientDeterministicFallback();
+    if (localPdfCheck.success) {
+      setIsParsing(false);
+      return;
     }
 
     try {
@@ -809,7 +900,7 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          rawText,
+          rawText: '',
           fileBase64: fileBase64 || undefined,
           mimeType: fileMimeType || undefined,
           rules,
@@ -818,10 +909,12 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       });
       const data = await response.json().catch(() => null);
       if (!response.ok || !data) {
-        if (runClientDeterministicFallback()) {
-          return;
-        }
-        throw new Error('Unable to parse statement file. Try pasting statement text or CSV lines.');
+        throw new Error(
+          localPdfCheck.warning ||
+            `Could not extract readable transaction text from "${
+              uploadedFileName || 'PDF statement'
+            }". Please export a CSV statement from your bank instead.`
+        );
       }
 
       const rawItems = (data.transactions || []) as Array<{
@@ -836,9 +929,12 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       const holdingsItems = (data.holdings || []) as InvestmentHolding[];
 
       if (rawItems.length === 0 && holdingsItems.length === 0) {
-        if (runClientDeterministicFallback()) {
-          return;
-        }
+        throw new Error(
+          localPdfCheck.warning ||
+            `No transactions or holdings were detected in "${
+              uploadedFileName || 'PDF statement'
+            }". Try exporting a CSV file from your bank.`
+        );
       }
 
       const enriched = enrichParsedRows(rawItems);
@@ -852,10 +948,15 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       setRuleMatchedCount(data.ruleMatchedCount || 0);
       setParserEngine(engineMode);
       setStatementMetadata(data.metadata || null);
-    } catch {
-      if (!runClientDeterministicFallback()) {
-        setParseError('Statement parsing failed. Please paste statement text or CSV lines.');
-      }
+    } catch (err: unknown) {
+      setParseError(
+        err instanceof Error
+          ? err.message
+          : localPdfCheck.warning ||
+              `Unable to extract transactions from "${
+                uploadedFileName || 'statement'
+              }". Try exporting a CSV file from your bank.`
+      );
     } finally {
       setIsParsing(false);
     }
@@ -868,13 +969,20 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     if (selected.length === 0 && previewHoldings.length === 0) return;
     onImportTransactions(
       selected,
-      targetAccountId || accounts[0]?.id || '',
-      previewHoldings
+      targetAccountId || accounts[0]?.id || 'new-imported-account',
+      previewHoldings,
+      statementMetadata,
+      uploadedFileName || undefined
     );
     setPreviewItems([]);
     setPreviewHoldings([]);
     setRawText('');
+    setUploadedFileText('');
+    setUploadedFileRowCount(0);
     setUploadedFileName('');
+    setFileBase64('');
+    setFileMimeType('');
+    setStatementMetadata(null);
     onClose();
   };
 
@@ -917,19 +1025,52 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                 e.preventDefault();
                 handleFileChange(e.dataTransfer.files?.[0]);
               }}
-              className="border-2 border-dashed border-slate-300 dark:border-[#1E293B] hover:border-[#00A86B] dark:hover:border-[#10B981] rounded-lg p-5 text-center cursor-pointer transition-colors flex flex-col items-center justify-center flex-1"
+              className={`border-2 border-dashed rounded-lg p-5 text-center cursor-pointer transition-colors flex flex-col items-center justify-center flex-1 ${
+                uploadedFileName
+                  ? 'border-[#00A86B] dark:border-[#10B981] bg-emerald-50/40 dark:bg-emerald-950/20'
+                  : 'border-slate-300 dark:border-[#1E293B] hover:border-[#00A86B] dark:hover:border-[#10B981]'
+              }`}
             >
-              <Upload className="w-6 h-6 text-[#00A86B] dark:text-[#10B981] mb-2" />
-              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                {uploadedFileName || 'Drop .PDF or .CSV statement here, or click to browse'}
-              </span>
-              <span className="text-xs text-slate-400 mt-1">
-                Supports Chase, Amex, Wells Fargo, Vanguard, Fidelity, Schwab PDFs &amp; CSVs
-              </span>
+              {uploadedFileName ? (
+                <>
+                  <CheckCircle2 className="w-6 h-6 text-[#00A86B] dark:text-[#10B981] mb-1.5" />
+                  <span className="text-xs font-bold text-[#0F172A] dark:text-slate-100 break-all">
+                    {uploadedFileName}
+                  </span>
+                  <span className="text-[11px] font-medium text-[#00A86B] dark:text-[#10B981] mt-1">
+                    {fileMimeType === 'text/csv'
+                      ? `${uploadedFileRowCount} row${
+                          uploadedFileRowCount === 1 ? '' : 's'
+                        } ready to parse · Raw contents hidden`
+                      : 'PDF statement ready to parse'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleClearUploadedFile}
+                    className="mt-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold text-red-600 dark:text-[#EF4444] bg-white dark:bg-[#0B111E] border border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    Remove File
+                  </button>
+                </>
+              ) : (
+                <>
+                  <Upload className="w-6 h-6 text-[#00A86B] dark:text-[#10B981] mb-2" />
+                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    Drop .PDF or .CSV statement here, or click to browse
+                  </span>
+                  <span className="text-xs text-slate-400 mt-1">
+                    Supports Chase, Amex, Wells Fargo, Vanguard, Fidelity, Schwab PDFs &amp; CSVs
+                  </span>
+                </>
+              )}
               <input
                 type="file"
                 accept=".csv,.pdf,.txt"
-                onChange={(e) => handleFileChange(e.target.files?.[0])}
+                onChange={(e) => {
+                  handleFileChange(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
                 className="hidden"
               />
             </label>
@@ -953,6 +1094,11 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                     {acc.name} ({acc.institution})
                   </option>
                 ))}
+                {accounts.length > 0 && (
+                  <option value="new-imported-account">
+                    + Auto-Create Account from Imported Statement
+                  </option>
+                )}
               </select>
             </div>
           </div>
@@ -966,8 +1112,8 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    handleClearUploadedFile();
                     setRawText(SAMPLE_STATEMENT_CSV);
-                    setUploadedFileName('sample_december_statement.csv');
                   }}
                   className="text-xs font-semibold text-[#00A86B] dark:text-[#10B981] hover:underline cursor-pointer"
                 >
@@ -976,9 +1122,11 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    handleClearUploadedFile();
                     setRawText(SAMPLE_BROKERAGE_CSV);
-                    setUploadedFileName('vanguard_brokerage_holdings.csv');
-                    setTargetAccountId('acc-invest-vanguard');
+                    if (accounts.some((a) => a.id === 'acc-invest-vanguard')) {
+                      setTargetAccountId('acc-invest-vanguard');
+                    }
                   }}
                   className="text-xs font-semibold text-[#F59E0B] hover:underline cursor-pointer"
                 >
@@ -990,7 +1138,7 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
               rows={5}
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
-              placeholder={`Date,Description,Amount\n2026-12-06,POS DEBIT SQ *BLUE BOTTLE 0042,14.75\n2026-12-05,TST* TARTINE MANUFACTORY SF CA,38.40`}
+              placeholder={`Date,Description,Amount\n2026-12-06,Coffee Shop,6.50\n2026-12-05,Grocery Market,84.20`}
               className="w-full p-3 text-xs font-mono bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-md text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
             />
             <button

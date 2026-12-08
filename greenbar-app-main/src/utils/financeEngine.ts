@@ -585,6 +585,576 @@ export function calculateSavingsOptimization(
 }
 
 /**
+ * RFC-4180 compliant CSV parser that handles quoted fields, escaped quotes (""),
+ * commas inside descriptions/currencies, CRLF/LF line endings, and blank lines.
+ */
+export function parseRfc4180Csv(csvText: string): string[][] {
+  const cleanedText = (csvText || '').replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let currentRow: string[] = [];
+  let currentField = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < cleanedText.length; i++) {
+    const ch = cleanedText[i];
+
+    if (inQuotes) {
+      if (ch === '"') {
+        if (i + 1 < cleanedText.length && cleanedText[i + 1] === '"') {
+          currentField += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        currentField += ch;
+      }
+    } else {
+      if (ch === '"' && currentField.trim() === '') {
+        currentField = '';
+        inQuotes = true;
+      } else if (ch === ',') {
+        currentRow.push(currentField.trim());
+        currentField = '';
+      } else if (ch === '\r' || ch === '\n') {
+        if (ch === '\r' && i + 1 < cleanedText.length && cleanedText[i + 1] === '\n') {
+          i++;
+        }
+        currentRow.push(currentField.trim());
+        currentField = '';
+        if (currentRow.some((cell) => cell.length > 0)) {
+          rows.push(currentRow);
+        }
+        currentRow = [];
+      } else {
+        currentField += ch;
+      }
+    }
+  }
+
+  if (currentField.length > 0 || currentRow.length > 0) {
+    currentRow.push(currentField.trim());
+    if (currentRow.some((cell) => cell.length > 0)) {
+      rows.push(currentRow);
+    }
+  }
+
+  return rows;
+}
+
+/**
+ * Extracts the last 4 digits of an account from an Account Number string or filename.
+ */
+export function extractAccountLast4(
+  rawAccountStr?: string,
+  fallbackFileName?: string
+): string | undefined {
+  if (rawAccountStr) {
+    const digits = rawAccountStr.replace(/\D/g, '');
+    if (digits.length >= 4) {
+      return digits.slice(-4);
+    }
+    if (digits.length > 0) {
+      return digits.padStart(4, '0');
+    }
+  }
+  if (fallbackFileName) {
+    const withoutExt = fallbackFileName.replace(/\.[a-z0-9]+$/i, '');
+    const groups = withoutExt.match(/\d{4,}/g) || [];
+    const nonYearGroup = groups.find((g) => {
+      const n = parseInt(g, 10);
+      return !(g.length === 4 && n >= 2020 && n <= 2035);
+    });
+    const chosen = nonYearGroup || groups[groups.length - 1];
+    if (chosen) {
+      return chosen.slice(-4);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Normalizes a date string (YYYY-MM-DD, MM/DD/YYYY, MM/DD/YY, MM-DD-YY, or MM/DD) into YYYY-MM-DD.
+ */
+export function normalizeStatementDate(rawDate: string): string | null {
+  if (!rawDate) return null;
+  const trimmed = rawDate
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .replace(/\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?$/i, '')
+    .replace(/T\d{2}:\d{2}:\d{2}.*$/i, '')
+    .trim();
+
+  // YYYY-MM-DD or YYYY/MM/DD
+  const ymdMatch = trimmed.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (ymdMatch) {
+    const [, y, mStr, dStr] = ymdMatch;
+    const m = parseInt(mStr, 10);
+    const d = parseInt(dStr, 10);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+  }
+
+  // MM/DD/YYYY, MM/DD/YY, MM-DD-YYYY, MM-DD-YY
+  const mdyFull = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})$/);
+  if (mdyFull) {
+    const [, mStr, dStr, yRaw] = mdyFull;
+    const m = parseInt(mStr, 10);
+    const d = parseInt(dStr, 10);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      let year = yRaw;
+      if (yRaw.length === 2) {
+        const yy = parseInt(yRaw, 10);
+        year = yy >= 70 ? `19${yRaw}` : `20${yRaw}`;
+      }
+      return `${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+  }
+
+  // MM/DD without year
+  const mdOnly = trimmed.match(/^(\d{1,2})\/(\d{1,2})$/);
+  if (mdOnly) {
+    const [, mStr, dStr] = mdOnly;
+    const m = parseInt(mStr, 10);
+    const d = parseInt(dStr, 10);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      return `2026-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+  }
+
+  return null;
+}
+
+interface ParsedCurrencyValue {
+  signedValue: number;
+  absValue: number;
+  hasExplicitMinus: boolean;
+  hasExplicitPlus: boolean;
+  trailingType: 'debit' | 'credit' | null;
+}
+
+function parseCurrencyField(raw: string): ParsedCurrencyValue | null {
+  if (!raw) return null;
+  const trimmed = raw.trim().replace(/^["']|["']$/g, '').trim();
+  if (!trimmed) return null;
+
+  let trailingType: 'debit' | 'credit' | null = null;
+  if (/\b(?:DR|DEBIT)\s*$/i.test(trimmed)) {
+    trailingType = 'debit';
+  } else if (/\b(?:CR|CREDIT)\s*$/i.test(trimmed)) {
+    trailingType = 'credit';
+  }
+
+  const hasParenNegative = /^\(.*\)$/.test(trimmed) || /^\$\(.*\)$/.test(trimmed);
+  const hasMinusSign = trimmed.startsWith('-') || trimmed.includes('-');
+  const hasExplicitMinus = hasParenNegative || hasMinusSign || trailingType === 'debit';
+  const hasExplicitPlus = trimmed.startsWith('+') || trailingType === 'credit';
+
+  const numericStr = trimmed
+    .replace(/\b(?:USD|DR|CR|DEBIT|CREDIT)\b/gi, '')
+    .replace(/[$,\s()+]/g, '')
+    .replace(/^-/, '');
+
+  if (!/^\d+(?:\.\d+)?$/.test(numericStr)) {
+    return null;
+  }
+
+  const parsed = parseFloat(numericStr);
+  if (!Number.isFinite(parsed)) return null;
+
+  const absValue = Number(Math.abs(parsed).toFixed(2));
+  const signedValue = hasExplicitMinus ? -absValue : absValue;
+
+  return {
+    signedValue,
+    absValue,
+    hasExplicitMinus,
+    hasExplicitPlus,
+    trailingType,
+  };
+}
+
+interface CsvColumnMapping {
+  headerRowIndex: number;
+  headers: string[];
+  accountCol: number;
+  dateCol: number;
+  descCol: number;
+  typeCol: number;
+  amountCol: number;
+  debitCol: number;
+  creditCol: number;
+  balanceCol: number;
+  categoryCol: number;
+  isBrokerageHoldingsCsv: boolean;
+}
+
+function detectCsvColumnMapping(rows: string[][]): {
+  mapping: CsvColumnMapping | null;
+  unrecognizedHeaders?: string[];
+} {
+  const maxHeaderScan = Math.min(rows.length, 15);
+  let candidateHeaderRow: string[] | undefined;
+
+  for (let r = 0; r < maxHeaderScan; r++) {
+    const row = rows[r];
+    if (row.length < 2) continue;
+
+    const normCells = row.map((c) =>
+      c
+        .toLowerCase()
+        .replace(/[^a-z0-9#/]+/g, ' ')
+        .trim()
+    );
+
+    // Check if this is a Brokerage Holdings CSV header (Ticker, Asset Name, Shares, Cost Basis, Current Price)
+    const hasTicker = normCells.some((h) => h === 'ticker' || h === 'symbol');
+    const hasShares = normCells.some((h) => h === 'shares' || h === 'quantity' || h === 'qty');
+    if (hasTicker && hasShares) {
+      return {
+        mapping: {
+          headerRowIndex: r,
+          headers: row,
+          accountCol: -1,
+          dateCol: -1,
+          descCol: -1,
+          typeCol: -1,
+          amountCol: -1,
+          debitCol: -1,
+          creditCol: -1,
+          balanceCol: -1,
+          categoryCol: -1,
+          isBrokerageHoldingsCsv: true,
+        },
+      };
+    }
+
+    let accountCol = -1;
+    let primaryDateCol = -1;
+    let secondaryDateCol = -1;
+    let primaryDescCol = -1;
+    let secondaryDescCol = -1;
+    let typeCol = -1;
+    let amountCol = -1;
+    let debitCol = -1;
+    let creditCol = -1;
+    let balanceCol = -1;
+    let categoryCol = -1;
+
+    normCells.forEach((h, idx) => {
+      if (!h) return;
+
+      if (
+        accountCol === -1 &&
+        (h === 'account number' ||
+          h === 'account #' ||
+          h === 'account no' ||
+          h === 'account num' ||
+          h === 'account id' ||
+          h === 'acct number' ||
+          h === 'acct #' ||
+          h === 'acct no' ||
+          h === 'acct' ||
+          h === 'account' ||
+          h === 'account name' ||
+          h === 'card number' ||
+          h === 'card no' ||
+          h === 'card #')
+      ) {
+        accountCol = idx;
+        return;
+      }
+
+      if (
+        primaryDateCol === -1 &&
+        (h === 'transaction date' ||
+          h === 'trans date' ||
+          h === 'txn date' ||
+          h === 'date' ||
+          h === 'activity date')
+      ) {
+        primaryDateCol = idx;
+        return;
+      }
+
+      if (
+        secondaryDateCol === -1 &&
+        (h === 'posted date' ||
+          h === 'post date' ||
+          h === 'posting date' ||
+          h === 'effective date' ||
+          h === 'settlement date' ||
+          h === 'value date' ||
+          h.endsWith(' date'))
+      ) {
+        secondaryDateCol = idx;
+        return;
+      }
+
+      if (
+        primaryDescCol === -1 &&
+        (h === 'transaction description' ||
+          h === 'trans description' ||
+          h === 'txn description' ||
+          h === 'description' ||
+          h === 'desc' ||
+          h === 'merchant' ||
+          h === 'merchant name' ||
+          h === 'payee' ||
+          h === 'payee name' ||
+          h === 'original description')
+      ) {
+        primaryDescCol = idx;
+        return;
+      }
+
+      if (
+        secondaryDescCol === -1 &&
+        (h === 'name' ||
+          h === 'memo' ||
+          h === 'narrative' ||
+          h === 'details' ||
+          h === 'particulars' ||
+          h === 'reference' ||
+          h.includes('description') ||
+          h.includes('merchant') ||
+          h.includes('payee'))
+      ) {
+        secondaryDescCol = idx;
+        return;
+      }
+
+      if (
+        typeCol === -1 &&
+        (h === 'transaction type' ||
+          h === 'trans type' ||
+          h === 'txn type' ||
+          h === 'type' ||
+          h === 'debit/credit' ||
+          h === 'credit/debit' ||
+          h === 'debit credit' ||
+          h === 'dr/cr' ||
+          h === 'cr/dr' ||
+          h === 'direction' ||
+          h === 'indicator' ||
+          h === 'entry type')
+      ) {
+        typeCol = idx;
+        return;
+      }
+
+      if (
+        balanceCol === -1 &&
+        (h === 'balance' ||
+          h === 'running balance' ||
+          h === 'ending balance' ||
+          h === 'available balance' ||
+          h === 'current balance' ||
+          h === 'ledger balance' ||
+          h === 'account balance' ||
+          h === 'statement balance' ||
+          h === 'closing balance' ||
+          h.endsWith(' balance'))
+      ) {
+        balanceCol = idx;
+        return;
+      }
+
+      if (
+        debitCol === -1 &&
+        (h === 'debit' ||
+          h === 'debits' ||
+          h === 'debit amount' ||
+          h === 'withdrawal' ||
+          h === 'withdrawals' ||
+          h === 'withdrawal amount' ||
+          h === 'charge' ||
+          h === 'charges' ||
+          h === 'outflow' ||
+          h === 'money out')
+      ) {
+        debitCol = idx;
+        return;
+      }
+
+      if (
+        creditCol === -1 &&
+        (h === 'credit' ||
+          h === 'credits' ||
+          h === 'credit amount' ||
+          h === 'deposit' ||
+          h === 'deposits' ||
+          h === 'deposit amount' ||
+          h === 'inflow' ||
+          h === 'money in')
+      ) {
+        creditCol = idx;
+        return;
+      }
+
+      if (
+        amountCol === -1 &&
+        (h === 'transaction amount' ||
+          h === 'trans amount' ||
+          h === 'txn amount' ||
+          h === 'amount' ||
+          h === 'amt' ||
+          h === 'amount usd' ||
+          h === 'usd amount' ||
+          h === 'net amount' ||
+          h === 'dollar amount' ||
+          h.includes('amount'))
+      ) {
+        amountCol = idx;
+        return;
+      }
+
+      if (
+        categoryCol === -1 &&
+        (h === 'category' || h === 'transaction category' || h === 'spend category')
+      ) {
+        categoryCol = idx;
+      }
+    });
+
+    const dateCol = primaryDateCol !== -1 ? primaryDateCol : secondaryDateCol;
+    let descCol = primaryDescCol !== -1 ? primaryDescCol : secondaryDescCol;
+    const hasAmountOrSplit = amountCol !== -1 || debitCol !== -1 || creditCol !== -1;
+
+    if (dateCol !== -1 && hasAmountOrSplit) {
+      if (descCol === -1) {
+        const usedCols = new Set([
+          accountCol,
+          dateCol,
+          typeCol,
+          amountCol,
+          debitCol,
+          creditCol,
+          balanceCol,
+          categoryCol,
+        ]);
+        for (let c = 0; c < row.length; c++) {
+          if (!usedCols.has(c)) {
+            descCol = c;
+            break;
+          }
+        }
+      }
+      if (descCol !== -1) {
+        return {
+          mapping: {
+            headerRowIndex: r,
+            headers: row,
+            accountCol,
+            dateCol,
+            descCol,
+            typeCol,
+            amountCol,
+            debitCol,
+            creditCol,
+            balanceCol,
+            categoryCol,
+            isBrokerageHoldingsCsv: false,
+          },
+        };
+      }
+    }
+
+    // Track first row that looks like a header row (contains letters, no valid date cell)
+    if (
+      !candidateHeaderRow &&
+      row.length >= 2 &&
+      !row.some((cell) => normalizeStatementDate(cell) !== null) &&
+      row.some((cell) => /[a-zA-Z]/.test(cell))
+    ) {
+      candidateHeaderRow = row;
+    }
+  }
+
+  // Fallback for headerless CSV data rows: inspect the first row with a valid date
+  for (let r = 0; r < maxHeaderScan; r++) {
+    const row = rows[r];
+    if (row.length < 3) continue;
+    const dateIdx = row.findIndex((cell) => normalizeStatementDate(cell) !== null);
+    if (dateIdx === -1) continue;
+
+    // 6-column headerless bank export: Account, Description, Date, Type, Amount, Balance
+    if (
+      row.length >= 6 &&
+      dateIdx === 2 &&
+      /^(debit|credit|dr|cr|withdrawal|deposit|pos|ach|check)$/i.test(row[3].trim())
+    ) {
+      return {
+        mapping: {
+          headerRowIndex: -1,
+          headers: [],
+          accountCol: 0,
+          descCol: 1,
+          dateCol: 2,
+          typeCol: 3,
+          amountCol: 4,
+          debitCol: -1,
+          creditCol: -1,
+          balanceCol: 5,
+          categoryCol: -1,
+          isBrokerageHoldingsCsv: false,
+        },
+      };
+    }
+
+    // Standard headerless CSV starting with Date in col 0: Date, Description, ..., Amount
+    if (dateIdx === 0) {
+      const lastAmt = parseCurrencyField(row[row.length - 1]);
+      if (lastAmt !== null) {
+        return {
+          mapping: {
+            headerRowIndex: -1,
+            headers: [],
+            accountCol: -1,
+            dateCol: 0,
+            descCol: 1,
+            typeCol:
+              row.length >= 4 && /^(debit|credit|dr|cr)$/i.test(row[2].trim()) ? 2 : -1,
+            amountCol: row.length - 1,
+            debitCol: -1,
+            creditCol: -1,
+            balanceCol: -1,
+            categoryCol: -1,
+            isBrokerageHoldingsCsv: false,
+          },
+        };
+      }
+    }
+  }
+
+  return {
+    mapping: null,
+    unrecognizedHeaders: candidateHeaderRow,
+  };
+}
+
+function classifyTransactionTypeFromColumn(rawTypeCell: string): 'expense' | 'income' | null {
+  const norm = (rawTypeCell || '').trim().toLowerCase();
+  if (!norm) return null;
+  if (
+    /\b(debit|dr|withdrawal|purchase|sale|payment|check|fee|charge|pos|outflow|ach\s*debit|card)\b/i.test(
+      norm
+    )
+  ) {
+    return 'expense';
+  }
+  if (
+    /\b(credit|cr|deposit|refund|interest|dividend|payroll|inflow|ach\s*credit)\b/i.test(
+      norm
+    )
+  ) {
+    return 'income';
+  }
+  return null;
+}
+
+/**
  * Local CSV/Text statement line parser that checks saved Merchant Rules first at $0 cost.
  */
 export function parseCSVStatementLinesLocally(
@@ -596,11 +1166,7 @@ export function parseCSVStatementLinesLocally(
   parsedByRule: ParsedStatementItem[];
   unmatchedLines: Array<{ date: string; rawDescription: string; amount: number; type: 'expense' | 'income' }>;
 } {
-  const lines = csvText
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
-
+  const deterministic = parseStatementTextDeterministically(csvText, rules, activeCategories);
   const parsedByRule: ParsedStatementItem[] = [];
   const unmatchedLines: Array<{
     date: string;
@@ -609,111 +1175,49 @@ export function parseCSVStatementLinesLocally(
     type: 'expense' | 'income';
   }> = [];
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    // Skip header lines
-    if (/^(date|trans(action)?\s*date|posted)/i.test(line)) continue;
-
-    // Match common CSV pattern: Date, Description, Amount (or Date, Description, Category, Amount)
-    const parts = line
-      .split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/)
-      .map((p) => p.replace(/^"|"$/g, '').trim());
-
-    if (parts.length < 3) continue;
-
-    const rawDate = parts[0];
-    // Validate date (YYYY-MM-DD or MM/DD/YYYY)
-    let normalizedDate = '';
-    if (/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
-      normalizedDate = rawDate;
-    } else if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(rawDate)) {
-      const [m, d, y] = rawDate.split('/');
-      normalizedDate = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
-    } else {
-      continue;
-    }
-
-    const rawDescription = parts[1];
-    const amountRawStr = parts[parts.length - 1].replace(/[$,\s]/g, '');
-    const parsedNum = parseFloat(amountRawStr);
-    if (isNaN(parsedNum) || parsedNum === 0) continue;
-
-    // Determine income vs expense: if explicit type column or positive payroll/deposit keywords
-    const lowerDesc = rawDescription.toLowerCase();
-    const isIncomeKeyword =
-      lowerDesc.includes('payroll') ||
-      lowerDesc.includes('direct dep') ||
-      lowerDesc.includes('salary') ||
-      lowerDesc.includes('dividend') ||
-      lowerDesc.includes('refund');
-
-    const type: 'expense' | 'income' = isIncomeKeyword ? 'income' : 'expense';
-    const amount = Math.abs(Number(parsedNum.toFixed(2)));
-
-    const ruleMatch = matchMerchantRule(rawDescription, cleanRawMerchantName(rawDescription), rules);
-    if (ruleMatch) {
+  deterministic.transactions.forEach((tx, i) => {
+    if (tx.matchedByRule) {
       const isDup = isDuplicateTransaction(
-        { date: normalizedDate, amount, cleanMerchant: ruleMatch.cleanMerchant },
+        { date: tx.date, amount: tx.amount, cleanMerchant: tx.cleanMerchant },
         existingTransactions
       );
       parsedByRule.push({
         id: `stmt-rule-${i}-${Date.now()}`,
-        date: normalizedDate,
-        rawDescription,
-        cleanMerchant: ruleMatch.cleanMerchant,
-        amount,
-        type,
-        category: ruleMatch.category,
+        date: tx.date,
+        rawDescription: tx.rawDescription,
+        cleanMerchant: tx.cleanMerchant,
+        amount: tx.amount,
+        type: tx.type,
+        category: tx.category,
         matchedByRule: true,
         isDuplicate: isDup,
         selected: !isDup,
       });
     } else {
       unmatchedLines.push({
-        date: normalizedDate,
-        rawDescription,
-        amount,
-        type,
+        date: tx.date,
+        rawDescription: tx.rawDescription,
+        amount: tx.amount,
+        type: tx.type,
       });
     }
-  }
+  });
 
   return { parsedByRule, unmatchedLines };
 }
 
 /**
- * Normalizes a date string (YYYY-MM-DD, MM/DD/YYYY, MM/DD/YY, or MM/DD) into YYYY-MM-DD.
- */
-export function normalizeStatementDate(rawDate: string): string | null {
-  const trimmed = rawDate.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    return trimmed;
-  }
-  const mdyFull = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
-  if (mdyFull) {
-    const [, m, d, yRaw] = mdyFull;
-    const year = yRaw.length === 2 ? `20${yRaw}` : yRaw;
-    return `${year}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
-  }
-  const mdOnly = trimmed.match(/^(\d{1,2})\/(\d{1,2})$/);
-  if (mdOnly) {
-    const [, m, d] = mdOnly;
-    return `2026-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
-  }
-  return null;
-}
-
-/**
- * Deterministic Local Statement & CSV Parser Fallback:
- * Extracts Beginning Balance, Ending Balance, Statement Period, Account Number,
- * and every YYYY-MM-DD / MM/DD/YYYY / CSV transaction row, cleans merchant strings
- * (stripping POS DEBIT, SQ *, ACH DEPOSIT, store numbers #1234), and maps categories
- * using our local Merchant Rule Engine and keyword dictionary.
+ * Deterministic Local Statement & CSV Parser:
+ * Parses RFC-4180 CSV bank exports across major formats (including 6-column
+ * Account Number, Transaction Description, Transaction Date, Transaction Type, Transaction Amount, Balance;
+ * standard Date, Description, Amount; and Posted Date, Payee, Debit, Credit) as well as free-form
+ * PDF statement text lines. Extracts Beginning/Ending Balance, Statement Period, and Account Last 4.
  */
 export function parseStatementTextDeterministically(
   statementText: string,
   rules: MerchantRule[],
-  activeCategories: string[] = DEFAULT_CATEGORIES
+  activeCategories: string[] = DEFAULT_CATEGORIES,
+  sourceFileName?: string
 ): {
   metadata: ParsedStatementMetadata;
   transactions: Array<{
@@ -733,7 +1237,7 @@ export function parseStatementTextDeterministically(
   const categories = activeCategories.length > 0 ? activeCategories : DEFAULT_CATEGORIES;
   const text = (statementText || '').trim();
 
-  // 1. Extract Statement Header Metadata
+  // 1. Extract Statement Header Metadata from free-form text if present
   const metadata: ParsedStatementMetadata = {};
 
   const begMatch = text.match(
@@ -760,17 +1264,13 @@ export function parseStatementTextDeterministically(
   }
 
   const acctMatch = text.match(
-    /\b(?:Account(?:\s+Number|\s+#)?|Acct(?:\s+#)?)[:\s]*([*•X0-9-]{4,})/i
+    /\b(?:Account(?:\s+Number|\s+#)?|Acct(?:\s+#)?)[:\s]+([*•X0-9-]{4,})/i
   );
-  if (acctMatch) {
+  if (acctMatch && !/^Account\s+Number\s*,/i.test(acctMatch[0])) {
     metadata.accountNumber = acctMatch[1].trim();
+    const extracted4 = extractAccountLast4(metadata.accountNumber, sourceFileName);
+    if (extracted4) metadata.accountLast4 = extracted4;
   }
-
-  // 2. Extract Transaction Rows (supports CSV and free-form YYYY-MM-DD DESCRIPTION +/-AMOUNT lines)
-  const lines = text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
 
   const transactions: Array<{
     date: string;
@@ -784,62 +1284,33 @@ export function parseStatementTextDeterministically(
   }> = [];
   const unknownMerchantLines: string[] = [];
 
-  for (const line of lines) {
-    // Skip obvious header or metadata lines
-    if (
-      /^(date|trans(action)?\s*date|posted|beginning\s+balance|ending\s+balance|statement\s+period|account\s+number|chase\s+|summary|total|ticker\s*,)/i.test(
-        line
-      )
-    ) {
-      continue;
+  const appendTransaction = (params: {
+    normalizedDate: string;
+    rawDescription: string;
+    amount: number;
+    explicitType: 'expense' | 'income' | null;
+    hasExplicitMinus: boolean;
+    hasExplicitPlus: boolean;
+    csvHasSignedNegatives: boolean;
+    csvCategoryHint?: string;
+    sourceLine: string;
+  }) => {
+    const {
+      normalizedDate,
+      rawDescription,
+      amount,
+      explicitType,
+      hasExplicitMinus,
+      hasExplicitPlus,
+      csvHasSignedNegatives,
+      csvCategoryHint,
+      sourceLine,
+    } = params;
+
+    if (!normalizedDate || !rawDescription || !Number.isFinite(amount) || amount <= 0) {
+      return;
     }
 
-    let normalizedDate: string | null = null;
-    let rawDescription = '';
-    let amountStr = '';
-
-    // Pattern A: CSV row (comma-separated)
-    if (line.includes(',')) {
-      const parts = line
-        .split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/)
-        .map((p) => p.replace(/^"|"$/g, '').trim());
-      if (parts.length >= 3) {
-        normalizedDate = normalizeStatementDate(parts[0]);
-        if (normalizedDate) {
-          rawDescription = parts[1];
-          amountStr = parts[parts.length - 1];
-        }
-      }
-    }
-
-    // Pattern B: Whitespace-separated statement row: YYYY-MM-DD DESCRIPTION +/-AMOUNT
-    if (!normalizedDate) {
-      const stmtRowMatch = line.match(
-        /^(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s+(.+?)\s+([+-]?\$?\(?[0-9,]+(?:\.\d{1,2})?\)?)$/
-      );
-      if (stmtRowMatch) {
-        normalizedDate = normalizeStatementDate(stmtRowMatch[1]);
-        rawDescription = stmtRowMatch[2].trim();
-        amountStr = stmtRowMatch[3].trim();
-      }
-    }
-
-    if (!normalizedDate || !rawDescription || !amountStr) {
-      continue;
-    }
-
-    const trimmedAmt = amountStr.trim();
-    const hasExplicitPlus = trimmedAmt.startsWith('+');
-    const hasExplicitMinus =
-      trimmedAmt.startsWith('-') ||
-      trimmedAmt.includes('-') ||
-      (trimmedAmt.startsWith('(') && trimmedAmt.endsWith(')'));
-
-    const cleanAmtStr = trimmedAmt.replace(/[$,\s()]/g, '');
-    const parsedNum = parseFloat(cleanAmtStr);
-    if (Number.isNaN(parsedNum) || parsedNum === 0) continue;
-
-    const amount = Math.abs(Number(parsedNum.toFixed(2)));
     const fallbackClean = cleanRawMerchantName(rawDescription);
     const ruleHit = matchMerchantRule(rawDescription, fallbackClean, rules);
     const isTransfer =
@@ -848,54 +1319,325 @@ export function parseStatementTextDeterministically(
 
     const hasIncomeKeyword =
       !isTransfer &&
-      /\b(payroll|direct\s+dep|ach\s+deposit|ach\s+credit|salary|dividend|refund|interest\s+payment)\b/i.test(
+      /\b(payroll|direct\s+dep|ach\s+deposit|ach\s+credit|salary|dividend|refund|interest\s+payment|employer|deposit)\b/i.test(
         rawDescription
       );
 
     let type: 'expense' | 'income';
-    if (isTransfer) {
-      // Preserve - / + sign direction accurately for internal transfers:
-      // -$1,000.00 savings transfer stays 'expense' (negative sign direction), never 'income'.
+    if (explicitType) {
+      type = explicitType;
+    } else if (isTransfer) {
       type = hasExplicitPlus && !hasExplicitMinus ? 'income' : 'expense';
     } else if (hasExplicitMinus) {
       type = 'expense';
     } else if (hasExplicitPlus || hasIncomeKeyword || ruleHit?.category === 'Income') {
+      type = 'income';
+    } else if (csvHasSignedNegatives) {
+      // In a signed CSV where outflows are negative (-14.75) and inflows are unsigned positive (2500.00)
       type = 'income';
     } else {
       type = 'expense';
     }
 
     const cleanMerchant = ruleHit ? ruleHit.cleanMerchant : fallbackClean;
+
+    let matchedCsvCategory = '';
+    if (csvCategoryHint) {
+      const hintNorm = csvCategoryHint.trim().toLowerCase();
+      const foundCat = categories.find((c) => c.toLowerCase() === hintNorm);
+      if (foundCat) matchedCsvCategory = foundCat;
+    }
+
     const category = isTransfer
       ? 'Transfer'
       : ruleHit
       ? ruleHit.category
-      : inferCategoryFromMerchant(rawDescription, cleanMerchant, type, categories);
+      : matchedCsvCategory ||
+        inferCategoryFromMerchant(rawDescription, cleanMerchant, type, categories);
 
     const knownMerchant =
       Boolean(ruleHit) ||
       isTransfer ||
       hasIncomeKeyword ||
+      Boolean(matchedCsvCategory) ||
       hasKnownMerchantKeyword(rawDescription, cleanMerchant);
 
     if (!knownMerchant) {
-      unknownMerchantLines.push(line);
+      unknownMerchantLines.push(sourceLine);
     }
 
     transactions.push({
       date: normalizedDate,
       rawDescription,
       cleanMerchant,
-      amount,
+      amount: Number(amount.toFixed(2)),
       type,
       category,
       matchedByRule: Boolean(ruleHit),
       knownMerchant,
     });
+  };
+
+  // 2. Try RFC-4180 CSV Table Parsing First when comma-separated rows exist
+  const csvRows = parseRfc4180Csv(text);
+  const { mapping, unrecognizedHeaders } = detectCsvColumnMapping(csvRows);
+
+  if (mapping && !mapping.isBrokerageHoldingsCsv) {
+    if (mapping.headers.length > 0) {
+      metadata.detectedHeaders = mapping.headers;
+    }
+
+    const startRow = mapping.headerRowIndex >= 0 ? mapping.headerRowIndex + 1 : 0;
+
+    // Pre-scan single-amount column without typeCol to see if CSV uses signed negative convention
+    let csvHasSignedNegatives = false;
+    if (mapping.amountCol >= 0 && mapping.typeCol === -1) {
+      let negCount = 0;
+      let posCount = 0;
+      for (let r = startRow; r < csvRows.length; r++) {
+        const row = csvRows[r];
+        if (mapping.amountCol < row.length) {
+          const parsedAmt = parseCurrencyField(row[mapping.amountCol]);
+          if (parsedAmt && parsedAmt.absValue > 0) {
+            if (parsedAmt.hasExplicitMinus) negCount++;
+            else posCount++;
+          }
+        }
+      }
+      csvHasSignedNegatives = negCount > 0 && posCount > 0;
+    }
+
+    const rowBalances: Array<{ date: string; rowIndex: number; balance: number }> = [];
+    const parsedDates: string[] = [];
+
+    for (let r = startRow; r < csvRows.length; r++) {
+      const row = csvRows[r];
+      if (row.length < 2) continue;
+
+      // Extract Account Number / Last 4 if accountCol is present
+      if (mapping.accountCol >= 0 && mapping.accountCol < row.length) {
+        const rawAcct = row[mapping.accountCol].trim();
+        if (rawAcct && !metadata.accountLast4) {
+          const last4 = extractAccountLast4(rawAcct, sourceFileName);
+          if (last4) {
+            metadata.accountLast4 = last4;
+            metadata.accountNumber = `••••${last4}`;
+          } else if (!metadata.accountNumber) {
+            metadata.accountNumber = rawAcct;
+          }
+        }
+      }
+
+      const rawDateCell = mapping.dateCol >= 0 && mapping.dateCol < row.length ? row[mapping.dateCol] : '';
+      const normalizedDate = normalizeStatementDate(rawDateCell);
+      if (!normalizedDate) continue;
+
+      const rawDescription =
+        mapping.descCol >= 0 && mapping.descCol < row.length ? row[mapping.descCol].trim() : '';
+      if (!rawDescription) continue;
+
+      // Record balance if balanceCol is present
+      if (mapping.balanceCol >= 0 && mapping.balanceCol < row.length) {
+        const parsedBal = parseCurrencyField(row[mapping.balanceCol]);
+        if (parsedBal !== null) {
+          rowBalances.push({
+            date: normalizedDate,
+            rowIndex: r,
+            balance: parsedBal.signedValue,
+          });
+        }
+      }
+
+      let amount = 0;
+      let explicitType: 'expense' | 'income' | null = null;
+      let hasExplicitMinus = false;
+      let hasExplicitPlus = false;
+
+      if (mapping.typeCol >= 0 && mapping.typeCol < row.length) {
+        explicitType = classifyTransactionTypeFromColumn(row[mapping.typeCol]);
+      }
+
+      if (mapping.amountCol >= 0 && mapping.amountCol < row.length) {
+        const parsedAmt = parseCurrencyField(row[mapping.amountCol]);
+        if (parsedAmt && parsedAmt.absValue > 0) {
+          amount = parsedAmt.absValue;
+          hasExplicitMinus = parsedAmt.hasExplicitMinus;
+          hasExplicitPlus = parsedAmt.hasExplicitPlus;
+          if (!explicitType && parsedAmt.trailingType) {
+            explicitType = parsedAmt.trailingType === 'debit' ? 'expense' : 'income';
+          }
+        }
+      }
+
+      // Support split Debit / Credit columns (either standalone or when Amount cell is empty)
+      if (amount === 0 && (mapping.debitCol >= 0 || mapping.creditCol >= 0)) {
+        const debitVal =
+          mapping.debitCol >= 0 && mapping.debitCol < row.length
+            ? parseCurrencyField(row[mapping.debitCol])
+            : null;
+        const creditVal =
+          mapping.creditCol >= 0 && mapping.creditCol < row.length
+            ? parseCurrencyField(row[mapping.creditCol])
+            : null;
+
+        if (debitVal && debitVal.absValue > 0) {
+          amount = debitVal.absValue;
+          explicitType = 'expense';
+          hasExplicitMinus = true;
+        } else if (creditVal && creditVal.absValue > 0) {
+          amount = creditVal.absValue;
+          explicitType = 'income';
+          hasExplicitPlus = true;
+        }
+      }
+
+      if (amount <= 0) continue;
+
+      parsedDates.push(normalizedDate);
+
+      const csvCategoryHint =
+        mapping.categoryCol >= 0 && mapping.categoryCol < row.length
+          ? row[mapping.categoryCol]
+          : undefined;
+
+      appendTransaction({
+        normalizedDate,
+        rawDescription,
+        amount,
+        explicitType,
+        hasExplicitMinus,
+        hasExplicitPlus,
+        csvHasSignedNegatives,
+        csvCategoryHint,
+        sourceLine: row.join(','),
+      });
+    }
+
+    // Compute most recent Balance from the Balance column
+    if (rowBalances.length > 0) {
+      const firstDate = rowBalances[0].date;
+      const lastDate = rowBalances[rowBalances.length - 1].date;
+      const isDescendingOrder = firstDate >= lastDate;
+
+      let maxDate = rowBalances[0].date;
+      let minDate = rowBalances[0].date;
+      for (const b of rowBalances) {
+        if (b.date > maxDate) maxDate = b.date;
+        if (b.date < minDate) minDate = b.date;
+      }
+
+      const maxDateRows = rowBalances.filter((b) => b.date === maxDate);
+      const mostRecentRow = isDescendingOrder
+        ? maxDateRows[0]
+        : maxDateRows[maxDateRows.length - 1];
+      if (mostRecentRow && metadata.endingBalance === undefined) {
+        metadata.endingBalance = Number(mostRecentRow.balance.toFixed(2));
+      }
+
+      if (rowBalances.length > 1 && metadata.beginningBalance === undefined) {
+        const minDateRows = rowBalances.filter((b) => b.date === minDate);
+        const oldestRow = isDescendingOrder
+          ? minDateRows[minDateRows.length - 1]
+          : minDateRows[0];
+        if (oldestRow) {
+          metadata.beginningBalance = Number(oldestRow.balance.toFixed(2));
+        }
+      }
+    }
+
+    if (parsedDates.length > 0 && !metadata.statementPeriod) {
+      const sortedDates = [...parsedDates].sort();
+      const earliest = sortedDates[0];
+      const latest = sortedDates[sortedDates.length - 1];
+      metadata.statementPeriod = earliest === latest ? earliest : `${earliest} to ${latest}`;
+    }
+
+    if (transactions.length === 0) {
+      const dataRowCount = Math.max(0, csvRows.length - startRow);
+      metadata.parseWarning = `Recognized CSV headers (${mapping.headers.join(
+        ', '
+      )}), but 0 of ${dataRowCount} data rows contained a valid date (MM/DD/YY, MM/DD/YYYY, or YYYY-MM-DD) and non-zero amount.`;
+    }
+  }
+
+  // 3. Fallback to line-by-line statement text parser (for PDF extracted text or whitespace-delimited statement lines)
+  if (transactions.length === 0 && (!mapping || !mapping.isBrokerageHoldingsCsv)) {
+    const lines = text
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+
+    for (const line of lines) {
+      if (
+        /^(date|trans(action)?\s*date|posted|beginning\s+balance|ending\s+balance|statement\s+period|account\s+number|chase\s+|summary|total|ticker\s*,)/i.test(
+          line
+        )
+      ) {
+        continue;
+      }
+
+      let normalizedDate: string | null = null;
+      let rawDescription = '';
+      let amountStr = '';
+
+      // Whitespace-separated statement row: YYYY-MM-DD DESCRIPTION +/-AMOUNT
+      const stmtRowMatch = line.match(
+        /^(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?)\s+(.+?)\s+([+-]?\$?\(?[0-9,]+(?:\.\d{1,2})?\)?)$/
+      );
+      if (stmtRowMatch) {
+        normalizedDate = normalizeStatementDate(stmtRowMatch[1]);
+        rawDescription = stmtRowMatch[2].trim();
+        amountStr = stmtRowMatch[3].trim();
+      }
+
+      if (!normalizedDate || !rawDescription || !amountStr) {
+        continue;
+      }
+
+      const parsedAmt = parseCurrencyField(amountStr);
+      if (!parsedAmt || parsedAmt.absValue === 0) continue;
+
+      appendTransaction({
+        normalizedDate,
+        rawDescription,
+        amount: parsedAmt.absValue,
+        explicitType: parsedAmt.trailingType
+          ? parsedAmt.trailingType === 'debit'
+            ? 'expense'
+            : 'income'
+          : null,
+        hasExplicitMinus: parsedAmt.hasExplicitMinus,
+        hasExplicitPlus: parsedAmt.hasExplicitPlus,
+        csvHasSignedNegatives: false,
+        sourceLine: line,
+      });
+    }
+  }
+
+  // 4. Populate accountLast4 from filename if not yet extracted from statement body
+  if (!metadata.accountLast4) {
+    const fallback4 = extractAccountLast4(metadata.accountNumber, sourceFileName);
+    if (fallback4) {
+      metadata.accountLast4 = fallback4;
+      if (!metadata.accountNumber) {
+        metadata.accountNumber = `••••${fallback4}`;
+      }
+    }
   }
 
   const ruleMatchedCount = transactions.filter((t) => t.matchedByRule).length;
   const holdings = extractBrokerageHoldingsDeterministically(text);
+
+  if (transactions.length === 0 && holdings.length === 0 && !metadata.parseWarning) {
+    if (unrecognizedHeaders && unrecognizedHeaders.length > 0) {
+      metadata.detectedHeaders = unrecognizedHeaders;
+      metadata.parseWarning = `Unrecognized CSV headers: [${unrecognizedHeaders
+        .filter(Boolean)
+        .join(', ')}]. Expected columns for Date, Description, and Amount (or Debit/Credit).`;
+    } else if (csvRows.length > 0) {
+      metadata.parseWarning = `Could not find valid transaction rows across ${csvRows.length} line(s). Ensure your file has Date (MM/DD/YY, MM/DD/YYYY, or YYYY-MM-DD), Description, and Amount columns.`;
+    }
+  }
 
   return {
     metadata,

@@ -371,22 +371,34 @@ test('Cloud Vault conflict resolution and ledger_payload serialization verify sm
   const samplePayload = {
     schemaVersion: 'GREENBAR-VAULT-1.0' as const,
     updatedAt: '2026-12-07T08:00:00.000Z',
-    isCustomizedFromDemo: false,
-    accounts: INITIAL_ACCOUNTS,
-    transactions: INITIAL_TRANSACTIONS,
-    budgets: INITIAL_BUDGETS,
-    goals: INITIAL_GOALS,
-    investments: INITIAL_HOLDINGS,
+    isCustomizedFromDemo: true,
+    accounts: [
+      {
+        id: 'acc-user-real-1',
+        name: 'Primary Checking (••••4321)',
+        institution: 'Statement Import',
+        type: 'cash' as const,
+        subtype: 'checking' as const,
+        mask: '4321',
+        balance: 5420.15,
+        lastSynced: 'Statement Import',
+        source: 'manual' as const,
+      },
+    ],
+    transactions: [],
+    budgets: [],
+    goals: [],
+    investments: [],
     rules: INITIAL_MERCHANT_RULES,
-    bills: INITIAL_BILL_REMINDERS,
-    netWorthSnapshots: compute12MonthNetWorthTimeline(INITIAL_ACCOUNTS, INITIAL_TRANSACTIONS),
+    bills: [],
+    netWorthSnapshots: compute12MonthNetWorthTimeline([], []),
   };
 
   const serCheck = verifyLedgerPayloadSerialization(samplePayload);
   assert.equal(serCheck.valid, true);
-  assert.ok(serCheck.serializedBytes > 1000);
+  assert.ok(serCheck.serializedBytes > 400);
 
-  // 1. If cloud vault exists and local storage is still on default demo data -> hydrate_from_cloud
+  // 1. If cloud vault exists (non-demo user data) and local storage is not customized -> hydrate_from_cloud
   assert.equal(
     resolveCloudVaultConflict({
       cloudPayload: samplePayload,
@@ -582,4 +594,78 @@ test('launchStripeCheckout and buildStripePaymentLinkUrl construct exact live St
     'https://buy.stripe.com/bJefZi3N3cYL6pG8b87kc01?client_reference_id=usr_supabase_9941_abcd&prefilled_email=alex.morgan%40greenbar.app'
   );
 });
+
+test('parseStatementTextDeterministically handles 6-column bank CSVs, RFC-4180 quoted commas, 2-digit/4-digit dates, Debit/Credit types, last-4 account digits, and most recent Balance', async () => {
+  const { parseStatementTextDeterministically } = await import('./financeEngine');
+  const { SAMPLE_STATEMENT_CSV } = await import('./demoData');
+
+  const sixColCsv = `Account Number, Transaction Description, Transaction Date, Transaction Type, Transaction Amount, Balance
+009988774321, "COFFEE SHOP, DOWNTOWN #12", 12/08/26, Debit, 6.75, 5420.15
+009988774321, "GROCERY MARKET, INC.", 12/07/2026, Debit, 124.50, 5426.90
+009988774321, "EMPLOYER DIRECT DEP PAYROLL", 2026-12-01, Credit, 2800.00, 5551.40`;
+
+  const parsed = parseStatementTextDeterministically(
+    sixColCsv,
+    INITIAL_MERCHANT_RULES,
+    undefined,
+    'checking_export_2026.csv'
+  );
+
+  assert.equal(parsed.transactions.length, 3);
+  assert.equal(parsed.metadata.accountLast4, '4321');
+  assert.equal(parsed.metadata.accountNumber, '••••4321');
+  assert.equal(parsed.metadata.endingBalance, 5420.15);
+  assert.equal(parsed.metadata.beginningBalance, 5551.4);
+
+  // Row 1: 12/08/26 -> 2026-12-08, Debit 6.75 -> expense
+  assert.equal(parsed.transactions[0].date, '2026-12-08');
+  assert.equal(parsed.transactions[0].type, 'expense');
+  assert.equal(parsed.transactions[0].amount, 6.75);
+  assert.equal(parsed.transactions[0].category, 'Dining Out');
+
+  // Row 2: 12/07/2026 -> 2026-12-07, Debit 124.50 -> expense
+  assert.equal(parsed.transactions[1].date, '2026-12-07');
+  assert.equal(parsed.transactions[1].type, 'expense');
+  assert.equal(parsed.transactions[1].amount, 124.5);
+  assert.equal(parsed.transactions[1].category, 'Groceries');
+
+  // Row 3: 2026-12-01, Credit 2800.00 -> income
+  assert.equal(parsed.transactions[2].date, '2026-12-01');
+  assert.equal(parsed.transactions[2].type, 'income');
+  assert.equal(parsed.transactions[2].amount, 2800.0);
+  assert.equal(parsed.transactions[2].category, 'Income');
+
+  // VerifyPosted Date, Payee, Debit, Credit split columns
+  const splitDebitCreditCsv = `Posted Date,Payee,Debit,Credit
+12/06/26,"Neighborhood Bakery, LLC",18.25,
+12/01/26,"Payroll Deposit",,2200.00`;
+  const parsedSplit = parseStatementTextDeterministically(
+    splitDebitCreditCsv,
+    INITIAL_MERCHANT_RULES,
+    undefined,
+    'stmt_acct_7788.csv'
+  );
+  assert.equal(parsedSplit.transactions.length, 2);
+  assert.equal(parsedSplit.transactions[0].type, 'expense');
+  assert.equal(parsedSplit.transactions[0].amount, 18.25);
+  assert.equal(parsedSplit.transactions[1].type, 'income');
+  assert.equal(parsedSplit.transactions[1].amount, 2200.0);
+  assert.equal(parsedSplit.metadata.accountLast4, '7788');
+
+  // Verify generic SAMPLE_STATEMENT_CSV
+  const parsedSample = parseStatementTextDeterministically(
+    SAMPLE_STATEMENT_CSV,
+    INITIAL_MERCHANT_RULES
+  );
+  assert.equal(parsedSample.transactions.length, 5);
+  assert.equal(parsedSample.metadata.accountLast4, '0000');
+  assert.equal(parsedSample.metadata.endingBalance, 4250.0);
+
+  // Verify unrecognized headers return a descriptive parseWarning
+  const badCsv = `FooHeader,BarHeader,BazHeader\n1,2,3`;
+  const parsedBad = parseStatementTextDeterministically(badCsv, INITIAL_MERCHANT_RULES);
+  assert.equal(parsedBad.transactions.length, 0);
+  assert.ok(parsedBad.metadata.parseWarning?.includes('Unrecognized CSV headers'));
+});
+
 

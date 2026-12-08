@@ -138,6 +138,9 @@ export interface ParsedStatementMetadata {
   endingBalance?: number;
   statementPeriod?: string;
   accountNumber?: string;
+  accountLast4?: string;
+  detectedHeaders?: string[];
+  parseWarning?: string;
 }
 
 export interface ParsedStatementItem {

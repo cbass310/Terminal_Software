@@ -729,9 +729,9 @@ export const INITIAL_BILL_REMINDERS: BillReminder[] = [
   },
 ];
 
-export const SAMPLE_STATEMENT_CSV = `Date,Description,Amount
-2026-12-06,POS DEBIT SQ *BLUE BOTTLE 0042,14.75
-2026-12-06,TST* TARTINE MANUFACTORY SF CA,38.40
-2026-12-05,TRADER JOE'S #109 QPS SAN FRANCISCO,94.20
-2026-12-05,LYFT *RIDE FRI 8PM SAN FRANCISCO,27.80
-2026-12-04,UNIQLO USA POWELL ST #0412,118.50`;
+export const SAMPLE_STATEMENT_CSV = `Account Number,Transaction Description,Transaction Date,Transaction Type,Transaction Amount,Balance
+Sample Checking 0000,Coffee Shop,2026-12-06,Debit,6.50,4250.00
+Sample Checking 0000,Grocery Market,2026-12-05,Debit,84.20,4256.50
+Sample Checking 0000,City Electric Utility,2026-12-04,Debit,112.00,4340.70
+Sample Checking 0000,Local Transit Pass,2026-12-03,Debit,35.00,4452.70
+Sample Checking 0000,Sample Employer Payroll Direct Dep,2026-12-01,Credit,2400.00,4487.70`;

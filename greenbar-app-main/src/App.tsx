@@ -27,6 +27,7 @@ import {
   InvestmentHolding,
   MerchantRule,
   ParsedStatementItem,
+  ParsedStatementMetadata,
   PartnerReferralOffer,
   PlanTier,
   QALedgerBackupSnapshot,
@@ -49,6 +50,7 @@ import {
   computeBudgetStatuses,
   DEFAULT_CATEGORIES,
   DEFAULT_USER_ENTITLEMENT,
+  extractAccountLast4,
   getPlanTierBadgeLabel,
   launchStripeCheckout,
 } from './utils/financeEngine';
@@ -1160,13 +1162,25 @@ export default function App() {
   const handleImportStatementTransactions = (
     items: ParsedStatementItem[],
     targetAccountId: string,
-    importedHoldings?: InvestmentHolding[]
+    importedHoldings?: InvestmentHolding[],
+    metadata?: ParsedStatementMetadata | null,
+    sourceFileName?: string
   ) => {
     const isBrokerageDrop = Boolean(importedHoldings && importedHoldings.length > 0);
-    let targetAcc =
-      accounts.find((a) => a.id === targetAccountId) || accounts[0];
+    const shouldAutoCreate = targetAccountId === 'new-imported-account';
+    let targetAcc = shouldAutoCreate
+      ? undefined
+      : accounts.find((a) => a.id === targetAccountId) || accounts[0];
 
     if (!targetAcc) {
+      const extractedLast4 =
+        metadata?.accountLast4 ||
+        extractAccountLast4(metadata?.accountNumber, sourceFileName) ||
+        '0001';
+      const hasExtractedMask = Boolean(
+        metadata?.accountLast4 || extractAccountLast4(metadata?.accountNumber, sourceFileName)
+      );
+
       const netTxBalance = items.reduce(
         (sum, it) => sum + (it.type === 'income' ? it.amount : -it.amount),
         0
@@ -1175,26 +1189,37 @@ export default function App() {
         (sum, h) => sum + Number((h.shares * h.currentPrice).toFixed(2)),
         0
       );
+
+      const hasMostRecentBalance =
+        typeof metadata?.endingBalance === 'number' && Number.isFinite(metadata.endingBalance);
+      const initialCashBalance = hasMostRecentBalance
+        ? Number((metadata!.endingBalance as number).toFixed(2))
+        : Number(Math.max(0, netTxBalance).toFixed(2));
+
       targetAcc = isBrokerageDrop
         ? {
             id: `acc-imported-brokerage-${Date.now()}`,
-            name: 'Imported Brokerage Account',
+            name: hasExtractedMask
+              ? `Imported Brokerage (••••${extractedLast4})`
+              : 'Imported Brokerage Account',
             institution: 'Statement Import',
             type: 'investment',
             subtype: 'brokerage',
-            mask: '0001',
-            balance: Number(holdingsSum.toFixed(2)),
+            mask: extractedLast4,
+            balance: Number((hasMostRecentBalance ? (metadata!.endingBalance as number) : holdingsSum).toFixed(2)),
             lastSynced: 'Statement Import',
             source: 'manual',
           }
         : {
             id: `acc-imported-cash-${Date.now()}`,
-            name: 'Imported Checking Account',
+            name: hasExtractedMask
+              ? `Imported Checking (••••${extractedLast4})`
+              : 'Imported Checking Account',
             institution: 'Statement Import',
             type: 'cash',
             subtype: 'checking',
-            mask: '0001',
-            balance: Number(Math.max(0, netTxBalance).toFixed(2)),
+            mask: extractedLast4,
+            balance: initialCashBalance,
             lastSynced: 'Statement Import',
             source: 'manual',
           };
