@@ -227,7 +227,16 @@ export default function App() {
   const [showWelcomeScreen, setShowWelcomeScreen] = useState<boolean>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      if (params.get('autostart') === '1' || params.get('checkout')) return false;
+      const hash = window.location.hash || '';
+      if (
+        params.get('autostart') === '1' ||
+        params.get('checkout') ||
+        params.get('code') ||
+        hash.includes('access_token=') ||
+        hash.includes('refresh_token=')
+      ) {
+        return false;
+      }
     } catch {
       // ignore URL parse errors
     }
@@ -443,6 +452,7 @@ export default function App() {
   useEffect(() => {
     if (cloudVault.user) {
       setShowWelcomeScreen(false);
+      setIsCloudVaultModalOpen(false);
     }
   }, [cloudVault.user]);
 

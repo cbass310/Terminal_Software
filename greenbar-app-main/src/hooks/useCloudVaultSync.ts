@@ -371,30 +371,6 @@ export function useCloudVaultSync({
         return;
       }
 
-      // Check existing session
-      try {
-        const {
-          data: { session },
-        } = await client.auth.getSession();
-        if (!isMounted) return;
-
-        const mapped = mapSupabaseUser(session?.user ?? null);
-        setUser(mapped);
-
-        if (mapped) {
-          if (initialVaultPullCompletedForUserRef.current !== mapped.id) {
-            initialVaultPullCompletedForUserRef.current = mapped.id;
-            await reconcileVaultOnSignIn(mapped);
-          }
-        } else {
-          setSyncStatus('ready_signed_out');
-        }
-      } catch {
-        if (isMounted) {
-          setSyncStatus('ready_signed_out');
-        }
-      }
-
       // Listen for Sign-In, OAuth redirect, Magic Link, or Sign-Out events
       const { data: listener } = client.auth.onAuthStateChange(
         async (_event: string, session: Session | null) => {
@@ -415,6 +391,73 @@ export function useCloudVaultSync({
       );
 
       authSubscription = listener.subscription;
+
+      // Read and complete existing or returning OAuth session (?code= or #access_token=)
+      try {
+        const searchParams = new URLSearchParams(window.location.search);
+        const oauthCode = searchParams.get('code');
+        const rawHash = window.location.hash.startsWith('#')
+          ? window.location.hash.slice(1)
+          : window.location.hash;
+        const hashParams = new URLSearchParams(rawHash);
+        const hashAccessToken = hashParams.get('access_token');
+        const hashRefreshToken = hashParams.get('refresh_token');
+
+        let {
+          data: { session },
+        } = await client.auth.getSession();
+
+        // Explicit PKCE code exchange fallback if ?code= is in URL and session isn't hydrated yet
+        if (!session && oauthCode) {
+          const { data: codeData } = await client.auth.exchangeCodeForSession(oauthCode);
+          if (codeData?.session) {
+            session = codeData.session;
+          }
+        }
+
+        // Explicit implicit-flow hash token fallback if #access_token= is in URL and session isn't hydrated yet
+        if (!session && hashAccessToken && hashRefreshToken) {
+          const { data: tokenData } = await client.auth.setSession({
+            access_token: hashAccessToken,
+            refresh_token: hashRefreshToken,
+          });
+          if (tokenData?.session) {
+            session = tokenData.session;
+          }
+        }
+
+        // Clean OAuth callback params (?code= or #access_token=) from URL once processed
+        if (oauthCode || hashAccessToken) {
+          try {
+            searchParams.delete('code');
+            searchParams.delete('state');
+            const nextSearch = searchParams.toString();
+            const nextHash = hashAccessToken ? '' : window.location.hash;
+            const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${nextHash}`;
+            window.history.replaceState({}, '', cleanUrl);
+          } catch {
+            // ignore URL history errors
+          }
+        }
+
+        if (!isMounted) return;
+
+        const mapped = mapSupabaseUser(session?.user ?? null);
+        setUser(mapped);
+
+        if (mapped) {
+          if (initialVaultPullCompletedForUserRef.current !== mapped.id) {
+            initialVaultPullCompletedForUserRef.current = mapped.id;
+            await reconcileVaultOnSignIn(mapped);
+          }
+        } else {
+          setSyncStatus('ready_signed_out');
+        }
+      } catch {
+        if (isMounted) {
+          setSyncStatus('ready_signed_out');
+        }
+      }
     }
 
     setupSupabase();
@@ -487,10 +530,11 @@ export function useCloudVaultSync({
         error: 'Supabase Project URL & Anon Key are not configured yet. Connect your keys in Settings first.',
       };
     }
+    const authRedirectUrl = new URL(import.meta.env.BASE_URL, window.location.origin).toString();
     const { error } = await client.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: window.location.origin,
+        redirectTo: authRedirectUrl,
       },
     });
     if (error) {
@@ -507,10 +551,11 @@ export function useCloudVaultSync({
         error: 'Supabase Project URL & Anon Key are not configured yet. Connect your keys in Settings first.',
       };
     }
+    const authRedirectUrl = new URL(import.meta.env.BASE_URL, window.location.origin).toString();
     const { error } = await client.auth.signInWithOAuth({
       provider: 'apple',
       options: {
-        redirectTo: window.location.origin,
+        redirectTo: authRedirectUrl,
       },
     });
     if (error) {
@@ -553,11 +598,12 @@ export function useCloudVaultSync({
           error: 'Supabase Project URL & Anon Key are not configured yet.',
         };
       }
+      const authRedirectUrl = new URL(import.meta.env.BASE_URL, window.location.origin).toString();
       const { data, error } = await client.auth.signUp({
         email: email.trim(),
         password,
         options: {
-          emailRedirectTo: window.location.origin,
+          emailRedirectTo: authRedirectUrl,
         },
       });
       if (error) {
@@ -581,10 +627,11 @@ export function useCloudVaultSync({
           error: 'Supabase Project URL & Anon Key are not configured yet.',
         };
       }
+      const authRedirectUrl = new URL(import.meta.env.BASE_URL, window.location.origin).toString();
       const { error } = await client.auth.signInWithOtp({
         email: email.trim(),
         options: {
-          emailRedirectTo: window.location.origin,
+          emailRedirectTo: authRedirectUrl,
         },
       });
       if (error) {
