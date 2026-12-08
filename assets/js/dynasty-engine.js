@@ -1,9 +1,32 @@
 // /assets/js/dynasty-engine.js
-// Terminal Software - Unified Sports Dynasty Simulator Engine (Pass 2: Gameplay Depth, Chemistry & UI Polish)
+// Terminal Software - Unified Sports Dynasty Simulator Engine (All 5 Sports: Gridiron, Hardwood, Baseball, Hockey, NASCAR)
 // Pure Vanilla JS · Zero External Dependencies · GitHub Pages + Tailwind CDN + Supabase v2 Compatible
 
 (function (global) {
     'use strict';
+
+    const KNOWN_MANUFACTURERS = [
+        'chevrolet', 'chevy', 'ford', 'toyota', 'dodge', 'pontiac', 'plymouth', 'buick', 'oldsmobile', 'hudson', 'mercury'
+    ];
+
+    function normalizeManufacturerName(raw) {
+        if (!raw) return '';
+        const lower = String(raw).toLowerCase().trim();
+        if (lower === 'chevy' || lower === 'chevrolet') return 'Chevrolet';
+        return lower.charAt(0).toUpperCase() + lower.slice(1);
+    }
+
+    function detectManufacturerInString(str) {
+        if (!str || typeof str !== 'string') return '';
+        const tokens = str.replace(/[()[\],./-]/g, ' ').split(/\s+/);
+        for (let i = 0; i < tokens.length; i++) {
+            const lower = tokens[i].toLowerCase();
+            if (KNOWN_MANUFACTURERS.indexOf(lower) !== -1) {
+                return normalizeManufacturerName(lower);
+            }
+        }
+        return '';
+    }
 
     // --- 1. IP PROTECTION MASK & TEAM KEY PARSER ---
     // Strips the mascot (last word) from the database string so team names render as Year + City only
@@ -17,10 +40,19 @@
         return fullName.trim();
     }
 
-    // Parses keys like "1996 Chicago Bulls" or "1974 Cincinnati Bengals" into { year, yearNum, city, decade, decadeLabel, maskedName, fullKey }
+    // Parses keys like "1996 Chicago Bulls", "1998 New York Yankees", or "1998 Hendrick Chevrolet"
     function parseTeamKey(fullKey) {
         if (!fullKey || typeof fullKey !== 'string') {
-            return { year: '----', yearNum: 0, city: 'UNKNOWN', decade: 0, decadeLabel: '', maskedName: 'UNKNOWN', fullKey: '' };
+            return {
+                year: '----',
+                yearNum: 0,
+                city: 'UNKNOWN',
+                manufacturer: '',
+                decade: 0,
+                decadeLabel: '',
+                maskedName: 'UNKNOWN',
+                fullKey: ''
+            };
         }
         const maskedName = stripMascot(fullKey);
         const parts = maskedName.split(/\s+/);
@@ -31,11 +63,13 @@
         const yearNum = isYear ? parseInt(year, 10) : 0;
         const decade = isYear ? Math.floor(yearNum / 10) * 10 : 0;
         const decadeLabel = decade > 0 ? (decade + 's') : '';
+        const manufacturer = detectManufacturerInString(fullKey) || city;
 
         return {
             year: year,
             yearNum: yearNum,
             city: city,
+            manufacturer: manufacturer,
             decade: decade,
             decadeLabel: decadeLabel,
             maskedName: maskedName,
@@ -120,10 +154,25 @@
         }).length;
     }
 
-    // --- 2. FLEX / DUPLICATE POSITION MAPPING & FILTER PILLS ---
+    // --- 2. FLEX / DUPLICATE POSITION MAPPING & FILTER PILLS (ALL 5 SPORTS) ---
+    const DEFAULT_FLEX_MAP = {
+        WR: ['WR1', 'WR2'],
+        WR1: ['WR1', 'WR2'],
+        WR2: ['WR1', 'WR2'],
+        OF: ['OF1', 'OF2'],
+        OF1: ['OF1', 'OF2'],
+        OF2: ['OF1', 'OF2'],
+        D: ['D1', 'D2'],
+        D1: ['D1', 'D2'],
+        D2: ['D1', 'D2']
+    };
+
     function getEligibleSlots(position, config) {
         if (config && config.positionMap && Array.isArray(config.positionMap[position])) {
             return config.positionMap[position];
+        }
+        if (DEFAULT_FLEX_MAP[position]) {
+            return DEFAULT_FLEX_MAP[position];
         }
         return [position];
     }
@@ -152,6 +201,8 @@
             return config.filterGroupMap[playerPosition];
         }
         if (playerPosition === 'WR1' || playerPosition === 'WR2') return 'WR';
+        if (playerPosition === 'OF1' || playerPosition === 'OF2') return 'OF';
+        if (playerPosition === 'D1' || playerPosition === 'D2') return 'D';
         return playerPosition;
     }
 
@@ -175,19 +226,53 @@
         return trimmed.substring(0, 13);
     }
 
+    function normalizeSportId(sportId) {
+        const raw = String(sportId || 'gridiron').toLowerCase();
+        if (raw === 'diamond') return 'baseball';
+        if (raw === 'rink') return 'hockey';
+        if (raw === 'apex') return 'nascar';
+        return raw;
+    }
+
+    function getTotalGamesFromConfig(config) {
+        if (!config) return 17;
+        if (typeof config.seasonGames === 'number') return config.seasonGames;
+        if (typeof config.totalGames === 'number') return config.totalGames;
+        return 17;
+    }
+
+    function getExponentFromConfig(config) {
+        if (!config) return 2.0;
+        if (typeof config.curveExponent === 'number') return config.curveExponent;
+        if (typeof config.exponent === 'number') return config.exponent;
+        return 2.0;
+    }
+
     // --- 3. SALARY CAP ENGINE ---
     function isSalaryCapMode(mode) {
         return mode === 'cap' || mode === 'cap_normal' || mode === 'cap_hard';
     }
 
+    function getDefaultSalarySettings(sportId) {
+        const normSport = normalizeSportId(sportId);
+        if (normSport === 'hardwood') return { minSalary: 1, maxSalary: 30, maxStatRef: 18.5, normalCap: 95, hardCap: 75 };
+        if (normSport === 'baseball') return { minSalary: 1, maxSalary: 35, maxStatRef: 10.5, normalCap: 110, hardCap: 85 };
+        if (normSport === 'hockey')   return { minSalary: 1, maxSalary: 22, maxStatRef: 14.5, normalCap: 88, hardCap: 70 };
+        if (normSport === 'nascar')   return { minSalary: 1, maxSalary: 20, maxStatRef: 98.0, normalCap: 60, hardCap: 45 };
+        return { minSalary: 1, maxSalary: 25, maxStatRef: 22.0, normalCap: 85, hardCap: 68 };
+    }
+
     function getSalaryCapLimit(mode, config) {
+        const defaults = getDefaultSalarySettings(config && config.sportId);
         const sc = (config && config.salaryConfig) || {};
-        const defaultNormal = (config && config.sportId === 'hardwood') ? 95 : 85;
-        const defaultHard = (config && config.sportId === 'hardwood') ? 75 : 68;
         if (mode === 'cap_hard') {
-            return typeof sc.hardCap === 'number' ? sc.hardCap : defaultHard;
+            if (typeof sc.hardCap === 'number') return sc.hardCap;
+            if (config && typeof config.hardCap === 'number') return config.hardCap;
+            return defaults.hardCap;
         }
-        return typeof sc.normalCap === 'number' ? sc.normalCap : defaultNormal;
+        if (typeof sc.normalCap === 'number') return sc.normalCap;
+        if (config && typeof config.normalCap === 'number') return config.normalCap;
+        return defaults.normalCap;
     }
 
     function calculatePlayerSalary(playerOrStat, config) {
@@ -196,11 +281,11 @@
             ? Number(playerOrStat[statKey] || 0)
             : Number(playerOrStat || 0);
 
-        const isHardwood = config && config.sportId === 'hardwood';
+        const defaults = getDefaultSalarySettings(config && config.sportId);
         const sc = (config && config.salaryConfig) || {};
-        const minSalary = typeof sc.minSalary === 'number' ? sc.minSalary : 1;
-        const maxSalary = typeof sc.maxSalary === 'number' ? sc.maxSalary : (isHardwood ? 30 : 25);
-        const maxStatRef = typeof sc.maxStatRef === 'number' ? sc.maxStatRef : (isHardwood ? 18.5 : 22.0);
+        const minSalary = typeof sc.minSalary === 'number' ? sc.minSalary : defaults.minSalary;
+        const maxSalary = typeof sc.maxSalary === 'number' ? sc.maxSalary : defaults.maxSalary;
+        const maxStatRef = typeof sc.maxStatRef === 'number' ? sc.maxStatRef : defaults.maxStatRef;
 
         const ratio = Math.max(0, Math.min(1, rawStat / maxStatRef));
         const scaled = Math.round(minSalary + ratio * (maxSalary - minSalary));
@@ -209,8 +294,9 @@
 
     function calculateCapStatus(roster, mode, config) {
         const slots = (config && config.slots) || Object.keys(roster);
+        const defaults = getDefaultSalarySettings(config && config.sportId);
         const sc = (config && config.salaryConfig) || {};
-        const minSalary = typeof sc.minSalary === 'number' ? sc.minSalary : 1;
+        const minSalary = typeof sc.minSalary === 'number' ? sc.minSalary : defaults.minSalary;
         const totalCap = getSalaryCapLimit(mode, config);
 
         let spent = 0;
@@ -241,38 +327,45 @@
         };
     }
 
-    // --- 4. NEON CHEMISTRY LINKS (CITY & DECADE) ---
+    // --- 4. NEON CHEMISTRY LINKS (CITY / MANUFACTURER & DECADE) ---
     function extractPlayerOrigin(player) {
         if (!player || typeof player !== 'object') {
-            return { city: '', decade: 0, decadeLabel: '', year: '' };
+            return { city: '', manufacturer: '', decade: 0, decadeLabel: '', year: '' };
         }
-        if (player.city && player.decade) {
-            return {
-                city: String(player.city).trim(),
-                decade: Number(player.decade) || 0,
-                decadeLabel: player.decadeLabel || (player.decade + 's'),
-                year: player.year || ''
-            };
-        }
-        if (player.teamKey) {
-            const parsed = parseTeamKey(player.teamKey);
-            return {
-                city: parsed.city !== 'UNKNOWN' ? parsed.city : '',
-                decade: parsed.decade,
-                decadeLabel: parsed.decadeLabel,
-                year: parsed.year
-            };
-        }
+        const parsedFromKey = player.teamKey ? parseTeamKey(player.teamKey) : null;
+        const city = player.city
+            ? String(player.city).trim()
+            : (parsedFromKey && parsedFromKey.city !== 'UNKNOWN' ? parsedFromKey.city : '');
+        const manufacturer = player.manufacturer
+            ? normalizeManufacturerName(player.manufacturer)
+            : (parsedFromKey ? parsedFromKey.manufacturer : (detectManufacturerInString(city) || city));
+        const decade = Number(player.decade) || (parsedFromKey ? parsedFromKey.decade : 0);
+        const decadeLabel = player.decadeLabel || (decade > 0 ? (decade + 's') : '');
+        const year = player.year || (parsedFromKey ? parsedFromKey.year : '');
+
         return {
-            city: player.city ? String(player.city).trim() : '',
-            decade: Number(player.decade) || 0,
-            decadeLabel: player.decade ? (player.decade + 's') : '',
-            year: player.year || ''
+            city: city,
+            manufacturer: manufacturer,
+            decade: decade,
+            decadeLabel: decadeLabel,
+            year: year
         };
+    }
+
+    function usesManufacturerChemistry(config) {
+        if (!config) return false;
+        if (normalizeSportId(config.sportId) === 'nascar') return true;
+        if (config.chemistryLabels && config.chemistryLabels.mode === 'manufacturer') return true;
+        if (config.chemistryLabels && typeof config.chemistryLabels.primary === 'string' &&
+            config.chemistryLabels.primary.toLowerCase().indexOf('manufacturer') !== -1) {
+            return true;
+        }
+        return false;
     }
 
     function calculateRosterChemistry(roster, config) {
         const slots = (config && config.slots) || Object.keys(roster);
+        const isMfgMode = usesManufacturerChemistry(config);
         const links = [];
         let totalBonus = 0;
         let cityLinksCount = 0;
@@ -290,11 +383,14 @@
                 if (!playerB) continue;
                 const originB = extractPlayerOrigin(playerB);
 
-                const sameCity = Boolean(
-                    originA.city &&
-                    originB.city &&
-                    originA.city !== 'UNKNOWN' &&
-                    originA.city.toLowerCase() === originB.city.toLowerCase()
+                const primaryValA = isMfgMode ? (originA.manufacturer || originA.city) : originA.city;
+                const primaryValB = isMfgMode ? (originB.manufacturer || originB.city) : originB.city;
+
+                const samePrimary = Boolean(
+                    primaryValA &&
+                    primaryValB &&
+                    primaryValA !== 'UNKNOWN' &&
+                    primaryValA.toLowerCase() === primaryValB.toLowerCase()
                 );
                 const sameDecade = Boolean(
                     originA.decade > 0 &&
@@ -302,16 +398,16 @@
                     originA.decade === originB.decade
                 );
 
-                if (sameCity) {
+                if (samePrimary) {
                     totalBonus += 2;
                     cityLinksCount++;
                     links.push({
                         fromSlot: slotA,
                         toSlot: slotB,
-                        type: 'city',
+                        type: isMfgMode ? 'manufacturer' : 'city',
                         bonus: 2,
                         color: '#06b6d4',
-                        label: originA.city.toUpperCase() + ' (+2)'
+                        label: primaryValA.toUpperCase() + ' (+2)'
                     });
                 } else if (sameDecade) {
                     totalBonus += 1;
@@ -336,6 +432,7 @@
         return {
             totalBonus: totalBonus,
             cityLinksCount: cityLinksCount,
+            manufacturerLinksCount: isMfgMode ? cityLinksCount : 0,
             decadeLinksCount: decadeLinksCount,
             links: links,
             scoreBoost: scoreBoost
@@ -343,6 +440,13 @@
     }
 
     // --- 5. CONFIG-DRIVEN SCORING & LIVE PACE PROJECTION ---
+    function formatSeasonRecord(wins, losses, config) {
+        if (config && config.seasonUnit && config.seasonUnitFormat === 'unit') {
+            return wins + ' ' + config.seasonUnit;
+        }
+        return wins + '-' + losses;
+    }
+
     function calculateRosterScore(roster, config) {
         const slots = (config && config.slots) || Object.keys(roster);
         const statKey = (config && config.statKey) || 'av_score';
@@ -396,8 +500,8 @@
         }
 
         const maxExpectedScore = (config && config.maxExpectedScore) || 19.5;
-        const exponent = (config && config.exponent) || 2.0;
-        const totalGames = (config && config.totalGames) || 17;
+        const exponent = getExponentFromConfig(config);
+        const totalGames = getTotalGamesFromConfig(config);
 
         let winRatio = scoreStats.projectedFullScore / maxExpectedScore;
         if (winRatio > 1) winRatio = 1;
@@ -408,7 +512,8 @@
         const losses = totalGames - wins;
 
         return {
-            formatted: wins + '-' + losses,
+            formatted: formatSeasonRecord(wins, losses, config),
+            unitSummary: (config && config.seasonUnit) ? (wins + ' ' + config.seasonUnit) : (wins + '-' + losses),
             wins: wins,
             losses: losses,
             projectedFullScore: scoreStats.projectedFullScore,
@@ -419,14 +524,14 @@
 
     function simulateSeasonOutcome(totalScore, config, rngValue, rngDeltaValue) {
         const maxExpectedScore = (config && config.maxExpectedScore) || 19.5;
-        const exponent = (config && config.exponent) || 2.0;
-        const totalGames = (config && config.totalGames) || 17;
+        const exponent = getExponentFromConfig(config);
+        const totalGames = getTotalGamesFromConfig(config);
         const varianceThreshold = (config && config.variance && typeof config.variance.threshold === 'number')
             ? config.variance.threshold
             : 0.85;
         const varianceMaxDelta = (config && config.variance && typeof config.variance.maxDelta === 'number')
             ? config.variance.maxDelta
-            : 1;
+            : (totalGames >= 150 ? 5 : (totalGames >= 70 ? 4 : (totalGames >= 30 ? 2 : 1)));
 
         let winRatio = totalScore / maxExpectedScore;
         if (winRatio > 1) winRatio = 1;
@@ -450,7 +555,9 @@
 
         return {
             wins: wins,
-            losses: totalGames - wins
+            losses: totalGames - wins,
+            formatted: formatSeasonRecord(wins, totalGames - wins, config),
+            unitSummary: (config && config.seasonUnit) ? (wins + ' ' + config.seasonUnit) : (wins + '-' + (totalGames - wins))
         };
     }
 
@@ -590,7 +697,6 @@
         const safeStat = isNaN(totalScore) ? 0 : Math.round(totalScore * factor) / factor;
         const dbStatColumn = (config && config.dbStatColumn) || 'total_av';
 
-        // Map cap modes to 'classic' for DB table compatibility if needed, or preserve exact mode
         const payload = {
             user_email: sessionUser ? sessionUser.email : null,
             operator_handle: opHandle,
@@ -602,15 +708,44 @@
         return payload;
     }
 
-    // --- 8. INTERACTIVE SVG COURT & FIELD FORMATION + NEON CHEMISTRY LINKS ---
+    // --- 8. INTERACTIVE SVG TACTICAL FORMATIONS FOR ALL 5 SPORTS + NEON CHEMISTRY LINKS ---
     function getFormationCoordinates(sportId) {
-        if (sportId === 'hardwood') {
+        const normSport = normalizeSportId(sportId);
+        if (normSport === 'hardwood') {
             return {
-                PG: { left: '50%', top: '20%', x: 200, y: 64, label: 'POINT GUARD' },
+                PG: { left: '50%', top: '20%', x: 200, y: 64,  label: 'POINT GUARD' },
                 SG: { left: '81%', top: '39%', x: 324, y: 125, label: 'SHOOTING GUARD' },
                 SF: { left: '19%', top: '41%', x: 76,  y: 131, label: 'SMALL FORWARD' },
                 PF: { left: '29%', top: '74%', x: 116, y: 237, label: 'POWER FORWARD' },
                 C:  { left: '71%', top: '74%', x: 284, y: 237, label: 'CENTER' }
+            };
+        }
+        if (normSport === 'baseball') {
+            return {
+                OF1: { left: '23%', top: '21%', x: 92,  y: 67,  label: 'OUTFIELD 1 (LF/CF)' },
+                OF2: { left: '77%', top: '21%', x: 308, y: 67,  label: 'OUTFIELD 2 (RF/CF)' },
+                INF: { left: '50%', top: '37%', x: 200, y: 118, label: 'ALL-STAR INFIELDER' },
+                SP:  { left: '34%', top: '61%', x: 136, y: 195, label: 'STARTING PITCHER (ACE)' },
+                RP:  { left: '76%', top: '61%', x: 304, y: 195, label: 'RELIEF / CLOSER (BULLPEN)' },
+                C:   { left: '50%', top: '84%', x: 200, y: 269, label: 'CATCHER' }
+            };
+        }
+        if (normSport === 'hockey') {
+            return {
+                LW: { left: '21%', top: '24%', x: 84,  y: 77,  label: 'LEFT WING' },
+                C:  { left: '50%', top: '19%', x: 200, y: 61,  label: 'CENTER' },
+                RW: { left: '79%', top: '24%', x: 316, y: 77,  label: 'RIGHT WING' },
+                D1: { left: '29%', top: '54%', x: 116, y: 173, label: 'LEFT DEFENSEMAN' },
+                D2: { left: '71%', top: '54%', x: 284, y: 173, label: 'RIGHT DEFENSEMAN' },
+                G:  { left: '50%', top: '82%', x: 200, y: 262, label: 'GOALTENDER' }
+            };
+        }
+        if (normSport === 'nascar') {
+            return {
+                LEAD: { left: '28%', top: '28%', x: 112, y: 90,  label: 'LEAD FRANCHISE CAR' },
+                NO2:  { left: '72%', top: '28%', x: 288, y: 90,  label: 'NO. 2 TEAM CAR' },
+                NO3:  { left: '28%', top: '72%', x: 112, y: 230, label: 'NO. 3 TEAM CAR' },
+                CREW: { left: '72%', top: '72%', x: 288, y: 230, label: 'CREW CHIEF & PIT CREW' }
             };
         }
         return {
@@ -631,9 +766,9 @@
             const to = coords[link.toSlot];
             if (!from || !to) return;
 
-            const isCity = link.type === 'city';
-            const strokeColor = isCity ? '#06b6d4' : '#f59e0b';
-            const dashAttr = isCity ? '' : ' stroke-dasharray="7 5"';
+            const isPrimary = link.type === 'city' || link.type === 'manufacturer';
+            const strokeColor = isPrimary ? '#06b6d4' : '#f59e0b';
+            const dashAttr = isPrimary ? '' : ' stroke-dasharray="7 5"';
 
             // Outer neon glow
             svgLines +=
@@ -650,10 +785,11 @@
     }
 
     function getFormationSvgBackground(sportId, chemistryLinks) {
-        const coords = getFormationCoordinates(sportId);
+        const normSport = normalizeSportId(sportId);
+        const coords = getFormationCoordinates(normSport);
         const chemGroup = renderChemistrySvgLinks(chemistryLinks, coords);
 
-        if (sportId === 'hardwood') {
+        if (normSport === 'hardwood') {
             return (
                 '<svg viewBox="0 0 400 320" class="w-full h-full opacity-90 pointer-events-none" fill="none" xmlns="http://www.w3.org/2000/svg">' +
                     '<defs>' +
@@ -677,6 +813,96 @@
             );
         }
 
+        if (normSport === 'baseball') {
+            // Neon Emerald Baseball Diamond tactical diagram
+            return (
+                '<svg viewBox="0 0 400 320" class="w-full h-full opacity-90 pointer-events-none" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+                    '<defs>' +
+                        '<radialGradient id="diamondGlow" cx="50%" cy="62%" r="62%">' +
+                            '<stop offset="0%" stop-color="#10b981" stop-opacity="0.18"/>' +
+                            '<stop offset="100%" stop-color="#020617" stop-opacity="0"/>' +
+                        '</radialGradient>' +
+                    '</defs>' +
+                    '<rect x="4" y="4" width="392" height="312" rx="16" fill="url(#diamondGlow)" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>' +
+                    '<!-- Outfield Wall Arc -->' +
+                    '<path d="M 34 152 A 180 140 0 0 1 366 152" stroke="rgba(16,185,129,0.45)" stroke-width="2"/>' +
+                    '<path d="M 52 166 A 160 125 0 0 1 348 166" stroke="rgba(16,185,129,0.2)" stroke-width="1.2" stroke-dasharray="5 5"/>' +
+                    '<!-- Foul Lines -->' +
+                    '<line x1="200" y1="276" x2="34" y2="152" stroke="rgba(16,185,129,0.4)" stroke-width="1.5"/>' +
+                    '<line x1="200" y1="276" x2="366" y2="152" stroke="rgba(16,185,129,0.4)" stroke-width="1.5"/>' +
+                    '<!-- Infield Diamond -->' +
+                    '<polygon points="200,132 276,204 200,276 124,204" fill="rgba(16,185,129,0.06)" stroke="rgba(16,185,129,0.55)" stroke-width="1.8"/>' +
+                    '<!-- Bases & Mound -->' +
+                    '<rect x="196" y="128" width="8" height="8" transform="rotate(45 200 132)" fill="#10b981"/>' +
+                    '<rect x="272" y="200" width="8" height="8" transform="rotate(45 276 204)" fill="#10b981"/>' +
+                    '<rect x="120" y="200" width="8" height="8" transform="rotate(45 124 204)" fill="#10b981"/>' +
+                    '<circle cx="200" cy="204" r="12" fill="rgba(16,185,129,0.12)" stroke="rgba(16,185,129,0.5)" stroke-width="1.5"/>' +
+                    '<circle cx="200" cy="276" r="6" fill="#ffffff" fill-opacity="0.7"/>' +
+                    '<text x="374" y="298" fill="rgba(16,185,129,0.5)" font-family="Space Mono, monospace" font-size="8" text-anchor="end">DIAMOND MATRIX</text>' +
+                    chemGroup +
+                '</svg>'
+            );
+        }
+
+        if (normSport === 'hockey') {
+            // Neon Ice-Blue Hockey Rink tactical diagram
+            return (
+                '<svg viewBox="0 0 400 320" class="w-full h-full opacity-90 pointer-events-none" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+                    '<defs>' +
+                        '<radialGradient id="rinkGlow" cx="50%" cy="55%" r="62%">' +
+                            '<stop offset="0%" stop-color="#38bdf8" stop-opacity="0.18"/>' +
+                            '<stop offset="100%" stop-color="#020617" stop-opacity="0"/>' +
+                        '</radialGradient>' +
+                    '</defs>' +
+                    '<rect x="10" y="6" width="380" height="308" rx="48" fill="url(#rinkGlow)" stroke="rgba(56,189,248,0.35)" stroke-width="1.8"/>' +
+                    '<!-- Red Center Line & Blue Line -->' +
+                    '<line x1="14" y1="28" x2="386" y2="28" stroke="rgba(239,68,68,0.45)" stroke-width="2" stroke-dasharray="6 4"/>' +
+                    '<line x1="10" y1="118" x2="390" y2="118" stroke="rgba(56,189,248,0.5)" stroke-width="2.5"/>' +
+                    '<!-- Goal Line -->' +
+                    '<line x1="22" y1="278" x2="378" y2="278" stroke="rgba(239,68,68,0.4)" stroke-width="1.5"/>' +
+                    '<!-- Faceoff Circles -->' +
+                    '<circle cx="106" cy="195" r="38" stroke="rgba(56,189,248,0.35)" stroke-width="1.5"/>' +
+                    '<circle cx="106" cy="195" r="3" fill="#38bdf8"/>' +
+                    '<circle cx="294" cy="195" r="38" stroke="rgba(56,189,248,0.35)" stroke-width="1.5"/>' +
+                    '<circle cx="294" cy="195" r="3" fill="#38bdf8"/>' +
+                    '<!-- Goal Crease -->' +
+                    '<path d="M 176 278 A 24 24 0 0 1 224 278 Z" fill="rgba(56,189,248,0.16)" stroke="#38bdf8" stroke-width="1.8"/>' +
+                    '<rect x="184" y="278" width="32" height="10" stroke="rgba(255,255,255,0.45)" stroke-width="1.5"/>' +
+                    '<text x="364" y="112" fill="rgba(56,189,248,0.55)" font-family="Space Mono, monospace" font-size="8" text-anchor="end">BLUE LINE</text>' +
+                    chemGroup +
+                '</svg>'
+            );
+        }
+
+        if (normSport === 'nascar') {
+            // Neon Racing-Red 4-Bay Pit/Garage Grid diagram
+            return (
+                '<svg viewBox="0 0 400 320" class="w-full h-full opacity-90 pointer-events-none" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+                    '<defs>' +
+                        '<radialGradient id="apexGlow" cx="50%" cy="50%" r="62%">' +
+                            '<stop offset="0%" stop-color="#ef4444" stop-opacity="0.18"/>' +
+                            '<stop offset="100%" stop-color="#020617" stop-opacity="0"/>' +
+                        '</radialGradient>' +
+                    '</defs>' +
+                    '<rect x="4" y="4" width="392" height="312" rx="16" fill="url(#apexGlow)" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>' +
+                    '<!-- Pit Lane Center Divider & Telemetry Grid -->' +
+                    '<line x1="200" y1="16" x2="200" y2="304" stroke="rgba(239,68,68,0.4)" stroke-width="1.5" stroke-dasharray="6 6"/>' +
+                    '<line x1="16" y1="160" x2="384" y2="160" stroke="rgba(239,68,68,0.4)" stroke-width="1.5" stroke-dasharray="6 6"/>' +
+                    '<!-- 4 Garage / Pit Bays -->' +
+                    '<rect x="28" y="26" width="154" height="118" rx="12" fill="rgba(239,68,68,0.05)" stroke="rgba(239,68,68,0.38)" stroke-width="1.5"/>' +
+                    '<text x="38" y="42" fill="rgba(239,68,68,0.65)" font-family="Space Mono, monospace" font-size="8">BAY 01 // LEAD CAR</text>' +
+                    '<rect x="218" y="26" width="154" height="118" rx="12" fill="rgba(239,68,68,0.05)" stroke="rgba(239,68,68,0.38)" stroke-width="1.5"/>' +
+                    '<text x="228" y="42" fill="rgba(239,68,68,0.65)" font-family="Space Mono, monospace" font-size="8">BAY 02 // NO.2 CAR</text>' +
+                    '<rect x="28" y="176" width="154" height="118" rx="12" fill="rgba(239,68,68,0.05)" stroke="rgba(239,68,68,0.38)" stroke-width="1.5"/>' +
+                    '<text x="38" y="192" fill="rgba(239,68,68,0.65)" font-family="Space Mono, monospace" font-size="8">BAY 03 // NO.3 CAR</text>' +
+                    '<rect x="218" y="176" width="154" height="118" rx="12" fill="rgba(245,158,11,0.05)" stroke="rgba(245,158,11,0.4)" stroke-width="1.5"/>' +
+                    '<text x="228" y="192" fill="rgba(245,158,11,0.75)" font-family="Space Mono, monospace" font-size="8">WAR ROOM // PIT CREW</text>' +
+                    chemGroup +
+                '</svg>'
+            );
+        }
+
+        // Gridiron tactical football field diagram
         return (
             '<svg viewBox="0 0 400 320" class="w-full h-full opacity-90 pointer-events-none" fill="none" xmlns="http://www.w3.org/2000/svg">' +
                 '<defs>' +
@@ -703,39 +929,37 @@
 
     // --- MAIN ENGINE INITIALIZER ---
     function initDynastyEngine(userConfig) {
+        const rawConfig = userConfig || {};
         const config = Object.assign({
             sportId: 'gridiron',
             sportName: 'Gridiron',
             emoji: '🏈',
-            dataUrl: 'football_data.json',
+            dataUrl: rawConfig.dataFile || 'football_data.json',
             leaderboardTable: 'gridiron_leaderboard',
             iqModeKey: 'gridironiq',
             iqModeLabel: '🧠 GridironIQ',
             iqTabId: 'tab-gridironiq',
             slots: ['QB', 'RB', 'WR1', 'WR2', 'TE', 'DST'],
             filterPositions: ['QB', 'RB', 'WR', 'TE', 'DST'],
-            filterGroupMap: { WR1: 'WR', WR2: 'WR', WR: 'WR' },
-            positionMap: {
-                WR: ['WR1', 'WR2'],
-                WR1: ['WR1', 'WR2'],
-                WR2: ['WR1', 'WR2']
-            },
+            filterGroupMap: { WR1: 'WR', WR2: 'WR', WR: 'WR', OF1: 'OF', OF2: 'OF', OF: 'OF', D1: 'D', D2: 'D', D: 'D' },
+            positionMap: DEFAULT_FLEX_MAP,
             statKey: 'av_score',
             statLabel: 'AV',
             dbStatColumn: 'total_av',
             statPrecision: 0,
             weights: { QB: 0.38, DST: 0.22, RB: 0.14, WR1: 0.12, WR2: 0.09, TE: 0.05 },
             maxExpectedScore: 19.5,
-            exponent: 2.0,
-            totalGames: 17,
-            variance: { threshold: 0.85, maxDelta: 1 },
-            salaryConfig: {
-                minSalary: 1,
-                maxSalary: 25,
-                maxStatRef: 22.0,
-                normalCap: 85,
-                hardCap: 68
+            exponent: typeof rawConfig.curveExponent === 'number' ? rawConfig.curveExponent : 2.0,
+            totalGames: typeof rawConfig.seasonGames === 'number' ? rawConfig.seasonGames : 17,
+            seasonUnit: null,
+            chemistryLabels: {
+                primary: 'CITY +2',
+                secondary: 'DECADE +1',
+                primarySummary: 'CITY',
+                secondarySummary: 'ERA'
             },
+            variance: { threshold: 0.85, maxDelta: 1 },
+            salaryConfig: null,
             rosterTitle: 'Final Dynasty Roster',
             accentHex: '#f59e0b',
             classicHoverClass: 'hover:bg-yellow-400',
@@ -772,7 +996,12 @@
                 { minWins: 9, code: 'C', label: 'WILDCARD', message: 'PLAYOFF BUBBLE SQUAD', color: 'cyanAccent', glow: false },
                 { minWins: 0, code: 'F', label: 'BUST', message: 'FRONT OFFICE FIRED', color: 'redAccent', glow: false }
             ]
-        }, userConfig || {});
+        }, rawConfig);
+
+        // Normalize config aliases if caller passed dataFile, seasonGames, or curveExponent
+        if (rawConfig.dataFile && !rawConfig.dataUrl) config.dataUrl = rawConfig.dataFile;
+        if (typeof rawConfig.seasonGames === 'number' && typeof rawConfig.totalGames !== 'number') config.totalGames = rawConfig.seasonGames;
+        if (typeof rawConfig.curveExponent === 'number' && typeof rawConfig.exponent !== 'number') config.exponent = rawConfig.curveExponent;
 
         let activeMode = 'classic';
         let database = {};
@@ -902,10 +1131,17 @@
             if (!els.chemistryBonusBadge) return;
 
             const c = chem || calculateRosterChemistry(roster, config);
+            const isMfg = usesManufacturerChemistry(config);
+            const labels = config.chemistryLabels || {};
+            const primaryBadgeLabel = labels.primary || (isMfg ? 'MFG +2' : 'CITY +2');
+            const secondaryBadgeLabel = labels.secondary || 'DECADE +1';
+            const primaryWord = labels.primarySummary || (isMfg ? 'MFG' : 'CITY');
+            const secondaryWord = labels.secondarySummary || 'ERA';
+
             if (c.totalBonus > 0) {
                 const details = [];
-                if (c.cityLinksCount > 0) details.push(c.cityLinksCount + ' CITY');
-                if (c.decadeLinksCount > 0) details.push(c.decadeLinksCount + ' ERA');
+                if (c.cityLinksCount > 0) details.push(c.cityLinksCount + ' ' + primaryWord);
+                if (c.decadeLinksCount > 0) details.push(c.decadeLinksCount + ' ' + secondaryWord);
                 els.chemistryBonusBadge.innerHTML =
                     '<div class="flex items-center justify-between w-full gap-2">' +
                         '<span class="font-mono font-black text-xs text-neon flex items-center gap-1.5">' +
@@ -913,8 +1149,8 @@
                             '<span class="text-[9px] text-slate-400 font-normal">(' + details.join(' · ') + ')</span>' +
                         '</span>' +
                         '<span class="text-[9px] font-mono text-slate-400 flex items-center gap-2">' +
-                            '<span class="inline-flex items-center gap-1"><span class="w-2 h-0.5 bg-cyanAccent inline-block"></span>CITY +2</span>' +
-                            '<span class="inline-flex items-center gap-1"><span class="w-2 h-0.5 bg-amberAccent inline-block"></span>DECADE +1</span>' +
+                            '<span class="inline-flex items-center gap-1"><span class="w-2 h-0.5 bg-cyanAccent inline-block"></span>' + primaryBadgeLabel + '</span>' +
+                            '<span class="inline-flex items-center gap-1"><span class="w-2 h-0.5 bg-amberAccent inline-block"></span>' + secondaryBadgeLabel + '</span>' +
                         '</span>' +
                     '</div>';
                 els.chemistryBonusBadge.className = 'mt-2.5 px-3 py-1.5 rounded-xl bg-neon/5 border border-neon/30 flex items-center justify-between transition-all';
@@ -923,8 +1159,8 @@
                     '<div class="flex items-center justify-between w-full gap-2">' +
                         '<span class="font-mono font-bold text-[10px] text-slate-400">⚡ +0 CHEM</span>' +
                         '<span class="text-[9px] font-mono text-slate-500 flex items-center gap-2">' +
-                            '<span class="inline-flex items-center gap-1"><span class="w-2 h-0.5 bg-cyanAccent inline-block"></span>CITY +2</span>' +
-                            '<span class="inline-flex items-center gap-1"><span class="w-2 h-0.5 bg-amberAccent inline-block"></span>DECADE +1</span>' +
+                            '<span class="inline-flex items-center gap-1"><span class="w-2 h-0.5 bg-cyanAccent inline-block"></span>' + primaryBadgeLabel + '</span>' +
+                            '<span class="inline-flex items-center gap-1"><span class="w-2 h-0.5 bg-amberAccent inline-block"></span>' + secondaryBadgeLabel + '</span>' +
                         '</span>' +
                     '</div>';
                 els.chemistryBonusBadge.className = 'mt-2.5 px-3 py-1.5 rounded-xl bg-black/40 border border-white/5 flex items-center justify-between transition-all';
@@ -959,9 +1195,12 @@
                     const statVal = activeMode === config.iqModeKey ? '??' : player[config.statKey];
                     const shortName = compactPlayerName(player.name);
                     const origin = extractPlayerOrigin(player);
+                    const originTag = usesManufacturerChemistry(config) && origin.manufacturer
+                        ? (origin.year ? (origin.year + ' ' + origin.manufacturer) : origin.manufacturer)
+                        : (origin.year ? (origin.year + ' ' + origin.city) : '');
                     const subTag = isSalaryCapMode(activeMode) && typeof player.draftedSalary === 'number'
                         ? ('$' + player.draftedSalary + 'M')
-                        : (origin.year ? (origin.year + ' ' + origin.city) : '');
+                        : originTag;
 
                     nodesHtml +=
                         '<div data-slot="' + slot + '" title="' + slot + ': ' + player.name + ' (' + config.statLabel + ': ' + statVal + ')" style="left:' + pos.left + ';top:' + pos.top + ';" ' +
@@ -1144,7 +1383,13 @@
             const els = getElements();
             if (!els.positionFilterPills) return;
 
-            const pills = ['ALL'].concat(config.filterPositions || config.slots);
+            const defaultFilterPills = [];
+            config.slots.forEach(function (s) {
+                const norm = normalizeFilterPosition(s, config);
+                if (defaultFilterPills.indexOf(norm) === -1) defaultFilterPills.push(norm);
+            });
+
+            const pills = ['ALL'].concat(config.filterPositions || defaultFilterPills);
             const colorAccent = getModeAccentName();
 
             els.positionFilterPills.innerHTML = '';
@@ -1183,9 +1428,8 @@
             const capModeActive = isSalaryCapMode(activeMode);
             const capStatus = capModeActive ? calculateCapStatus(roster, activeMode, config) : null;
 
-            // Pre-check eligible prospects on this team so Salary Cap mode never soft-locks the user
             const eligibleForOpenSlots = players.filter(function (p) {
-                return isPositionAvailableInRoster(p.position, roster, config);
+                return isPositionAvailableInRoster(p.position || p.pos, roster, config);
             });
 
             let restructuredPlayerRef = null;
@@ -1194,7 +1438,6 @@
                     return calculatePlayerSalary(p, config) <= capStatus.maxAffordableForNextPick;
                 });
                 if (!anyAffordable) {
-                    // Restructure the lowest-salary eligible prospect to maxAffordableForNextPick so the player always has a legal pick
                     const sortedByCheapest = eligibleForOpenSlots.slice().sort(function (a, b) {
                         return calculatePlayerSalary(a, config) - calculatePlayerSalary(b, config);
                     });
@@ -1207,8 +1450,9 @@
             let delayIndex = 0;
 
             players.forEach(function (player) {
-                if (!isPositionAvailableInRoster(player.position, roster, config)) return;
-                if (!positionMatchesFilter(player.position, activePosFilter, config)) return;
+                const playerPos = player.position || player.pos || '';
+                if (!isPositionAvailableInRoster(playerPos, roster, config)) return;
+                if (!positionMatchesFilter(playerPos, activePosFilter, config)) return;
                 hasAvailablePlayers = true;
 
                 const rawStat = player[config.statKey];
@@ -1254,7 +1498,7 @@
                 }
 
                 btn.innerHTML =
-                    '<div><span class="font-bold text-white text-sm lg:text-base group-hover:text-' + colorAccent + ' transition-colors">' + player.name + '</span> <span class="text-slate-500 ml-2 font-mono text-[10px] lg:text-xs">' + player.position + '</span></div>' +
+                    '<div><span class="font-bold text-white text-sm lg:text-base group-hover:text-' + colorAccent + ' transition-colors">' + player.name + '</span> <span class="text-slate-500 ml-2 font-mono text-[10px] lg:text-xs">' + playerPos + '</span></div>' +
                     rightSideHtml;
 
                 els.playerButtonsContainer.appendChild(btn);
@@ -1271,7 +1515,8 @@
 
         function draftPlayer(player, sourceTeamKey, overrideSalary) {
             const els = getElements();
-            const assignedSlot = resolveSlotForPosition(player.position, roster, config);
+            const playerPos = player.position || player.pos || '';
+            const assignedSlot = resolveSlotForPosition(playerPos, roster, config);
             if (!assignedSlot) return;
 
             const rollKey = sourceTeamKey || currentRoll || player.teamKey || '';
@@ -1280,10 +1525,10 @@
                 ? overrideSalary
                 : calculatePlayerSalary(player, config);
 
-            // Clone player with origin & salary metadata for Chemistry links and Cap tracking
             const draftedRecord = Object.assign({}, player, {
                 teamKey: rollKey,
                 city: parsedOrigin.city !== 'UNKNOWN' ? parsedOrigin.city : (player.city || ''),
+                manufacturer: parsedOrigin.manufacturer || (player.manufacturer || ''),
                 year: parsedOrigin.year !== '----' ? parsedOrigin.year : (player.year || ''),
                 decade: parsedOrigin.decade || player.decade || 0,
                 decadeLabel: parsedOrigin.decadeLabel || (player.decade ? (player.decade + 's') : ''),
@@ -1295,10 +1540,7 @@
 
             const colorAccent = getModeAccentName();
 
-            // Update interactive SVG court/field formation + neon chemistry links + cap bar
             renderFormationBoard();
-
-            // Live projected record update after each draft pick (stays -- / -- in IQ mode)
             updateProjectedRecordUI();
 
             if (els.draftOptionsContainer) els.draftOptionsContainer.classList.add('hidden');
@@ -1337,7 +1579,6 @@
             const els = getElements();
             if (!els.scoutingReportBox) return;
 
-            // Pass 2: Post-Game IQ Stat Reveal — always reveal real AV/WS ratings on the post-game screen
             const report = generateScoutingReport(roster, config);
             const strengthStatStr = ' · ' + config.statLabel + ':' + report.strengthStat;
             const weaknessStatStr = ' · ' + config.statLabel + ':' + report.weaknessStat;
@@ -1401,7 +1642,7 @@
                     });
 
                     sortedPlayers.forEach(function (p) {
-                        const targetSlot = resolveSlotForPosition(p.position, rivalRoster, config);
+                        const targetSlot = resolveSlotForPosition(p.position || p.pos, rivalRoster, config);
                         if (targetSlot && !rivalRoster[targetSlot]) {
                             rivalRoster[targetSlot] = p;
                         }
@@ -1429,7 +1670,7 @@
                         tierBadge.className = 'absolute top-0 right-0 bg-' + outcomeColor + '/10 text-' + outcomeColor + ' font-black px-4 py-1 rounded-bl-xl tracking-widest text-xs border-b border-l border-' + outcomeColor + '/30';
                     }
 
-                    messageHtml = '<span class="text-slate-400">vs. Neural Net GM: <span class="text-white font-bold">' + stripMascot(rivalTeamName) + '</span></span>';
+                    messageHtml = '<div class="text-slate-400">vs. Neural Net GM: <span class="text-white font-bold">' + stripMascot(rivalTeamName) + '</span></div>';
 
                     if (gridTitle) gridTitle.innerText = 'Head-to-Head Roster Comparison';
                     if (rosterGrid) {
@@ -1457,13 +1698,19 @@
                     finalWins = outcome.wins;
                     finalLosses = outcome.losses;
 
-                    // Update Personal Best in localStorage (including Cap Mode)
                     savePersonalBestIfHigher(config.sportId, activeMode, finalWins, finalLosses, playerTotalScore);
                     updatePersonalBestBadgesUI();
 
                     const tier = resolveTierForWins(finalWins, config);
                     tierHTML = '<span class="text-' + tier.color + '">[' + tier.code + '] ' + tier.label + '</span>';
                     messageHtml = '<div class="text-' + tier.color + '">' + tier.message + '</div>';
+
+                    if (config.seasonUnit) {
+                        messageHtml +=
+                            '<div class="text-slate-400 font-mono text-xs tracking-widest uppercase">' +
+                                finalWins + ' ' + config.seasonUnit + ' / ' + getTotalGamesFromConfig(config) + ' Races' +
+                            '</div>';
+                    }
 
                     if (chem.totalBonus > 0) {
                         messageHtml +=
@@ -1477,9 +1724,13 @@
                         tierBadge.className = 'absolute top-0 right-0 bg-' + tier.color + '/10 text-' + tier.color + ' font-black px-4 py-1 rounded-bl-xl tracking-widest text-xs border-b border-l border-' + tier.color + '/30' + glowClass;
                     }
 
-                    if (headerText) headerText.innerText = 'FINAL SIMULATED RECORD';
+                    if (headerText) {
+                        headerText.innerText = config.seasonUnit
+                            ? ('FINAL SIMULATED RECORD (' + config.seasonUnit.toUpperCase() + ')')
+                            : 'FINAL SIMULATED RECORD';
+                    }
                     if (recordDisplay) {
-                        recordDisplay.innerText = finalWins + '-' + finalLosses;
+                        recordDisplay.innerText = outcome.formatted;
                         recordDisplay.className = 'text-6xl md:text-7xl lg:text-8xl font-black text-white tracking-tighter';
                     }
 
@@ -1492,7 +1743,6 @@
                         rosterGrid.className = 'grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3 font-mono text-[10px] sm:text-xs';
                         config.slots.forEach(function (slot) {
                             const p = roster[slot];
-                            // Pass 2: Post-Game IQ Stat Reveal — always reveal real AV/WS values on #screen-results
                             const statDisplay = p ? p[config.statKey] : 0;
                             const salarySuffix = (isSalaryCapMode(activeMode) && p && typeof p.draftedSalary === 'number')
                                 ? (' <span class="text-purpleAccent ml-1">$' + p.draftedSalary + 'M</span>')
@@ -1524,7 +1774,7 @@
                         if (authCard) authCard.classList.add('hidden');
                         if (messageDisplay) {
                             messageDisplay.innerHTML +=
-                                '<div class="mt-4 text-neon text-[10px] sm:text-xs font-mono tracking-widest uppercase flex justify-center items-center gap-2">' +
+                                '<div class="mt-2 text-neon text-[10px] sm:text-xs font-mono tracking-widest uppercase flex justify-center items-center gap-2">' +
                                     '<span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>' +
                                     'Score Synced to Global Ledger' +
                                 '</div>';
@@ -1552,7 +1802,6 @@
 
             const chem = calculateRosterChemistry(roster, config);
 
-            // Background gradient
             const bgGrad = ctx.createLinearGradient(0, 0, 1200, 675);
             bgGrad.addColorStop(0, '#020617');
             bgGrad.addColorStop(0.55, '#0f172a');
@@ -1560,19 +1809,16 @@
             ctx.fillStyle = bgGrad;
             ctx.fillRect(0, 0, 1200, 675);
 
-            // Subtle ambient glow
             const radial = ctx.createRadialGradient(950, 140, 20, 950, 140, 380);
             radial.addColorStop(0, accentColor + '28');
             radial.addColorStop(1, 'rgba(2,6,23,0)');
             ctx.fillStyle = radial;
             ctx.fillRect(0, 0, 1200, 675);
 
-            // Outer border frame
             ctx.strokeStyle = 'rgba(255,255,255,0.14)';
             ctx.lineWidth = 3;
             ctx.strokeRect(24, 24, 1152, 627);
 
-            // Header bar
             ctx.fillStyle = accentColor;
             ctx.font = 'bold 18px "Space Mono", monospace';
             ctx.fillText('TERMINAL SOFTWARE // DYNASTY TELEMETRY', 56, 74);
@@ -1582,7 +1828,6 @@
             ctx.font = '900 44px "Montserrat", sans-serif';
             ctx.fillText(sportHeading, 56, 126);
 
-            // Mode Pill
             const modeText = activeMode === 'duel'
                 ? '1V1 AI DUEL'
                 : (activeMode === config.iqModeKey
@@ -1599,7 +1844,6 @@
             ctx.fillText(modeText, 1025, 98);
             ctx.textAlign = 'left';
 
-            // Left Column: Big Final Record + Tier Badge + Chemistry + Scouting Summary
             ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
             ctx.fillRect(56, 162, 460, 420);
             ctx.strokeStyle = 'rgba(255,255,255,0.1)';
@@ -1612,9 +1856,9 @@
 
             const recordStr = activeMode === 'duel'
                 ? (finalWins === 1 ? 'VICTORY' : 'DEFEAT')
-                : (finalWins + '-' + finalLosses);
+                : formatSeasonRecord(finalWins, finalLosses, config);
             ctx.fillStyle = '#ffffff';
-            ctx.font = '900 90px "Montserrat", sans-serif';
+            ctx.font = '900 84px "Montserrat", sans-serif';
             ctx.fillText(recordStr, 88, 300);
 
             const tier = resolveTierForWins(finalWins, config);
@@ -1625,12 +1869,10 @@
             ctx.font = 'bold 21px "Space Mono", monospace';
             ctx.fillText(tierStr, 88, 344);
 
-            // Chemistry Badge on Canvas
             ctx.fillStyle = chem.totalBonus > 0 ? '#39ff14' : '#64748b';
             ctx.font = 'bold 16px "Space Mono", monospace';
             ctx.fillText('⚡ CHEMISTRY BONUS: +' + chem.totalBonus + ' CHEM', 88, 382);
 
-            // Scouting Report inside Left Column (with real revealed stats)
             const report = generateScoutingReport(roster, config);
             ctx.fillStyle = '#39ff14';
             ctx.font = 'bold 15px "Space Mono", monospace';
@@ -1646,7 +1888,6 @@
             ctx.font = '14px "Space Mono", monospace';
             ctx.fillText('  ' + report.weaknessDetail, 88, 530);
 
-            // Right Column: Starting Lineup (Always reveals real AV/WS post-game!)
             ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
             ctx.fillRect(544, 162, 596, 420);
             ctx.strokeStyle = 'rgba(255,255,255,0.1)';
@@ -1663,13 +1904,11 @@
                 const y = rowStartY + idx * rowHeight;
                 const p = roster[slot];
                 const pName = p ? p.name : 'EMPTY';
-                // Post-Game IQ Stat Reveal on exported PNG
                 const pStat = p ? p[config.statKey] : 0;
                 const salaryStr = (isSalaryCapMode(activeMode) && p && typeof p.draftedSalary === 'number')
                     ? (' ($' + p.draftedSalary + 'M)')
                     : '';
 
-                // Slot pill
                 ctx.fillStyle = accentColor + '24';
                 ctx.fillRect(576, y, 64, 34);
                 ctx.strokeStyle = accentColor;
@@ -1682,12 +1921,10 @@
                 ctx.fillText(slot, 608, y + 23);
                 ctx.textAlign = 'left';
 
-                // Player name
                 ctx.fillStyle = '#ffffff';
                 ctx.font = 'bold 21px "Montserrat", sans-serif';
                 ctx.fillText(pName, 660, y + 24);
 
-                // Stat badge (real stat revealed)
                 ctx.fillStyle = '#cbd5e1';
                 ctx.font = 'bold 16px "Space Mono", monospace';
                 ctx.textAlign = 'right';
@@ -1695,7 +1932,6 @@
                 ctx.textAlign = 'left';
             });
 
-            // Footer watermark
             ctx.fillStyle = '#64748b';
             ctx.font = 'bold 16px "Space Mono", monospace';
             ctx.fillText('BUILD YOUR DYNASTY -> ' + config.share.url, 56, 622);
@@ -1765,7 +2001,10 @@
         async function fetchLeaderboardData() {
             const els = getElements();
             const tabClassic = document.getElementById('tab-classic');
-            const tabIQ = document.getElementById(config.iqTabId) || document.getElementById('tab-gridironiq') || document.getElementById('tab-hoopiq');
+            const tabIQ = document.getElementById(config.iqTabId) ||
+                document.getElementById('tab-' + config.iqModeKey) ||
+                document.getElementById('tab-gridironiq') ||
+                document.getElementById('tab-hoopiq');
 
             if (tabClassic && tabIQ) {
                 if (currentLbMode === 'classic') {
@@ -1939,13 +2178,13 @@
 
             if (els.btnSpin) {
                 if (activeMode === config.iqModeKey) {
-                    els.btnSpin.className = 'bg-neon text-background font-black px-8 py-3 rounded-xl uppercase text-sm tracking-widest hover:bg-green-400 transition-colors shadow-[0_0_15px_rgba(57,255,20,0.4)]';
+                    els.btnSpin.className = 'bg-neon text-background font-black px-8 py-2.5 rounded-xl uppercase text-sm tracking-widest hover:bg-green-400 transition-colors shadow-[0_0_15px_rgba(57,255,20,0.4)]';
                 } else if (activeMode === 'duel') {
-                    els.btnSpin.className = 'bg-redAccent text-white font-black px-8 py-3 rounded-xl uppercase text-sm tracking-widest hover:bg-red-500 transition-colors shadow-[0_0_15px_rgba(239,68,68,0.4)]';
+                    els.btnSpin.className = 'bg-redAccent text-white font-black px-8 py-2.5 rounded-xl uppercase text-sm tracking-widest hover:bg-red-500 transition-colors shadow-[0_0_15px_rgba(239,68,68,0.4)]';
                 } else if (isSalaryCapMode(activeMode)) {
-                    els.btnSpin.className = 'bg-purpleAccent text-white font-black px-8 py-3 rounded-xl uppercase text-sm tracking-widest hover:bg-purple-500 transition-colors shadow-[0_0_15px_rgba(168,85,247,0.4)]';
+                    els.btnSpin.className = 'bg-purpleAccent text-white font-black px-8 py-2.5 rounded-xl uppercase text-sm tracking-widest hover:bg-purple-500 transition-colors shadow-[0_0_15px_rgba(168,85,247,0.4)]';
                 } else {
-                    els.btnSpin.className = 'bg-amberAccent text-background font-black px-8 py-3 rounded-xl uppercase text-sm tracking-widest ' + config.classicHoverClass + ' transition-colors ' + config.classicShadowClass;
+                    els.btnSpin.className = 'bg-amberAccent text-background font-black px-8 py-2.5 rounded-xl uppercase text-sm tracking-widest ' + config.classicHoverClass + ' transition-colors ' + config.classicShadowClass;
                 }
             }
         };
@@ -2028,7 +2267,7 @@
                 const modeName = activeMode === config.iqModeKey
                     ? config.iqModeLabel
                     : (activeMode === 'cap_hard' ? '💰 Hard Cap' : (isSalaryCapMode(activeMode) ? '💰 Normal Cap' : '💯 Classic'));
-                shareText = config.share.simTitle + '\n🏆 Record: ' + finalWins + '-' + finalLosses + '\n' + modeName + chemLine + '\n\n' + rosterLines + '\n\nCan you beat the math? ' + config.share.url;
+                shareText = config.share.simTitle + '\n🏆 Record: ' + formatSeasonRecord(finalWins, finalLosses, config) + '\n' + modeName + chemLine + '\n\n' + rosterLines + '\n\nCan you beat the math? ' + config.share.url;
             }
 
             if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -2109,7 +2348,7 @@
                 ? config.iqModeLabel
                 : (activeMode === 'cap_hard' ? '💰 Hard Cap' : (isSalaryCapMode(activeMode) ? '💰 Normal Cap' : '💯 Classic'));
             const rosterLines = formatRosterLines();
-            const shareText = config.share.challengeTitle + '\nMy Dynasty went ' + finalWins + '-' + finalLosses + ' (' + modeName + ').\n\n' + rosterLines + '\n\nThink you can draft a better ' + config.share.perfectTarget + ' squad? Prove it: ' + config.share.url;
+            const shareText = config.share.challengeTitle + '\nMy Dynasty went ' + formatSeasonRecord(finalWins, finalLosses, config) + ' (' + modeName + ').\n\n' + rosterLines + '\n\nThink you can draft a better ' + config.share.perfectTarget + ' squad? Prove it: ' + config.share.url;
 
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(shareText).then(function () {
@@ -2166,6 +2405,15 @@
             try {
                 const response = await fetch(config.dataUrl);
                 database = await response.json();
+                Object.keys(database).forEach(function (teamKey) {
+                    const list = database[teamKey];
+                    if (Array.isArray(list)) {
+                        list.forEach(function (p) {
+                            if (p && !p.position && p.pos) p.position = p.pos;
+                            if (p && !p.pos && p.position) p.pos = p.position;
+                        });
+                    }
+                });
                 availableTeams = Object.keys(database);
                 parsedTeamIndex = buildParsedTeamIndex(availableTeams);
 
@@ -2209,6 +2457,7 @@
             initDynastyEngine: initDynastyEngine,
             stripMascot: stripMascot,
             parseTeamKey: parseTeamKey,
+            detectManufacturerInString: detectManufacturerInString,
             buildParsedTeamIndex: buildParsedTeamIndex,
             pickRespinYearKey: pickRespinYearKey,
             pickRespinCityKey: pickRespinCityKey,
@@ -2225,6 +2474,9 @@
             calculateCapStatus: calculateCapStatus,
             extractPlayerOrigin: extractPlayerOrigin,
             calculateRosterChemistry: calculateRosterChemistry,
+            formatSeasonRecord: formatSeasonRecord,
+            getFormationCoordinates: getFormationCoordinates,
+            getFormationSvgBackground: getFormationSvgBackground,
             calculateRosterScore: calculateRosterScore,
             calculateProjectedRecord: calculateProjectedRecord,
             simulateSeasonOutcome: simulateSeasonOutcome,

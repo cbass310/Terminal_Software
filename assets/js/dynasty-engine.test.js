@@ -20,7 +20,10 @@ const {
     generateScoutingReport,
     readPersonalBest,
     savePersonalBestIfHigher,
-    buildLeaderboardPayload
+    buildLeaderboardPayload,
+    detectManufacturerInString,
+    getFormationCoordinates,
+    formatSeasonRecord
 } = require('./dynasty-engine.js');
 
 const GRIDIRON_CONFIG = {
@@ -94,6 +97,80 @@ const HARDWOOD_CONFIG = {
             PG: 'Turnover-Prone Point Guard Play',
             PF: 'Undersized Power Forward Rotation'
         }
+    }
+};
+
+const BASEBALL_CONFIG = {
+    sportId: 'baseball',
+    iqModeKey: 'diamondiq',
+    slots: ['C', 'INF', 'OF1', 'OF2', 'SP', 'RP'],
+    filterPositions: ['C', 'INF', 'OF', 'SP', 'RP'],
+    statKey: 'war_score',
+    statLabel: 'WAR',
+    dbStatColumn: 'total_war',
+    statPrecision: 1,
+    weights: null,
+    maxExpectedScore: 48.0,
+    curveExponent: 1.35,
+    seasonGames: 162,
+    salaryConfig: {
+        minSalary: 1,
+        maxSalary: 35,
+        maxStatRef: 11.0,
+        normalCap: 110,
+        hardCap: 85
+    }
+};
+
+const HOCKEY_CONFIG = {
+    sportId: 'hockey',
+    iqModeKey: 'rinkiq',
+    slots: ['C', 'LW', 'RW', 'D1', 'D2', 'G'],
+    filterPositions: ['C', 'LW', 'RW', 'D', 'G'],
+    statKey: 'ps_score',
+    statLabel: 'PS',
+    dbStatColumn: 'total_ps',
+    statPrecision: 1,
+    weights: null,
+    maxExpectedScore: 68.0,
+    curveExponent: 1.35,
+    seasonGames: 82,
+    salaryConfig: {
+        minSalary: 1,
+        maxSalary: 22,
+        maxStatRef: 15.0,
+        normalCap: 88,
+        hardCap: 70
+    }
+};
+
+const NASCAR_CONFIG = {
+    sportId: 'nascar',
+    iqModeKey: 'apexiq',
+    slots: ['LEAD', 'NO2', 'NO3', 'CREW'],
+    filterPositions: ['LEAD', 'NO2', 'NO3', 'CREW'],
+    statKey: 'rating_score',
+    statLabel: 'RTG',
+    dbStatColumn: 'total_rating',
+    statPrecision: 1,
+    weights: null,
+    maxExpectedScore: 360.0,
+    curveExponent: 1.4,
+    seasonGames: 36,
+    seasonUnit: 'Top-5s',
+    chemistryLabels: {
+        mode: 'manufacturer',
+        primary: 'MFG +2',
+        secondary: 'DECADE +1',
+        primarySummary: 'MFG',
+        secondarySummary: 'ERA'
+    },
+    salaryConfig: {
+        minSalary: 1,
+        maxSalary: 20,
+        maxStatRef: 98.0,
+        normalCap: 60,
+        hardCap: 45
     }
 };
 
@@ -270,3 +347,69 @@ test('Hardwood leaderboard payload saves hoopiq under mode "hoopiq" consistently
     assert.equal(payload.mode, 'hoopiq');
     assert.equal(payload.total_ws, 49.6);
 });
+
+test('Baseball (diamond) flex OF -> OF1/OF2 mapping, 162-game math, and $110M/$85M salary cap', () => {
+    const roster = { C: null, INF: null, OF1: null, OF2: null, SP: null, RP: null };
+    assert.equal(positionMatchesFilter('OF', 'OF', BASEBALL_CONFIG), true);
+    assert.equal(positionMatchesFilter('OF1', 'OF', BASEBALL_CONFIG), true);
+    assert.equal(positionMatchesFilter('SP', 'OF', BASEBALL_CONFIG), false);
+
+    assert.equal(resolveSlotForPosition('OF', roster, BASEBALL_CONFIG), 'OF1');
+    roster.OF1 = { name: 'Babe Ruth', pos: 'OF', war_score: 12.6 };
+    assert.equal(resolveSlotForPosition('OF', roster, BASEBALL_CONFIG), 'OF2');
+    roster.OF2 = { name: 'Mookie Betts', pos: 'OF', war_score: 8.6 };
+    assert.equal(isPositionAvailableInRoster('OF', roster, BASEBALL_CONFIG), false);
+
+    assert.equal(getSalaryCapLimit('cap_normal', BASEBALL_CONFIG), 110);
+    assert.equal(getSalaryCapLimit('cap_hard', BASEBALL_CONFIG), 85);
+
+    const coords = getFormationCoordinates('baseball');
+    assert.ok(coords.C && coords.INF && coords.OF1 && coords.OF2 && coords.SP && coords.RP);
+});
+
+test('Hockey (rink) flex D -> D1/D2 mapping, 82-game math, and $88M/$70M salary cap', () => {
+    const roster = { C: null, LW: null, RW: null, D1: null, D2: null, G: null };
+    assert.equal(positionMatchesFilter('D', 'D', HOCKEY_CONFIG), true);
+    assert.equal(positionMatchesFilter('D2', 'D', HOCKEY_CONFIG), true);
+    assert.equal(resolveSlotForPosition('D', roster, HOCKEY_CONFIG), 'D1');
+    roster.D1 = { name: 'Bobby Orr', pos: 'D', ps_score: 16.4 };
+    assert.equal(resolveSlotForPosition('D', roster, HOCKEY_CONFIG), 'D2');
+    roster.D2 = { name: 'Nicklas Lidstrom', pos: 'D', ps_score: 13.8 };
+    assert.equal(isPositionAvailableInRoster('D', roster, HOCKEY_CONFIG), false);
+
+    assert.equal(getSalaryCapLimit('cap_normal', HOCKEY_CONFIG), 88);
+    assert.equal(getSalaryCapLimit('cap_hard', HOCKEY_CONFIG), 70);
+
+    const coords = getFormationCoordinates('hockey');
+    assert.ok(coords.C && coords.LW && coords.RW && coords.D1 && coords.D2 && coords.G);
+});
+
+test('NASCAR (apex) manufacturer chemistry (+2 MFG / +1 DECADE), 4-bay layout, and Top-5s seasonUnit', () => {
+    assert.equal(detectManufacturerInString('1998 Hendrick Chevrolet Garage'), 'Chevrolet');
+    assert.equal(detectManufacturerInString('1987 RCR Chevrolet Garage'), 'Chevrolet');
+    assert.equal(detectManufacturerInString('1997 Roush Ford Garage'), 'Ford');
+    assert.equal(detectManufacturerInString('2019 Gibbs Toyota Garage'), 'Toyota');
+
+    const nascarRoster = {
+        LEAD: { name: 'Jeff Gordon', pos: 'LEAD', rating_score: 99.4, teamKey: '1998 Hendrick Chevrolet Garage' },
+        NO2: { name: 'Dale Earnhardt', pos: 'NO2', rating_score: 99.2, teamKey: '1987 RCR Chevrolet Garage' },
+        NO3: { name: 'Mark Martin', pos: 'NO3', rating_score: 96.1, teamKey: '1997 Roush Ford Garage' },
+        CREW: null
+    };
+
+    const chem = calculateRosterChemistry(nascarRoster, NASCAR_CONFIG);
+    // LEAD (1998 Chevrolet) + NO2 (1987 Chevrolet) -> Same Manufacturer (+2, Cyan)
+    // LEAD (1998 Chevrolet) + NO3 (1997 Ford) -> Same Decade 1990s (+1, Amber)
+    assert.equal(chem.cityLinksCount, 1);
+    assert.equal(chem.decadeLinksCount, 1);
+    assert.equal(chem.totalBonus, 3);
+    assert.equal(chem.links[0].label, 'CHEVROLET (+2)');
+
+    assert.equal(getSalaryCapLimit('cap_normal', NASCAR_CONFIG), 60);
+    assert.equal(getSalaryCapLimit('cap_hard', NASCAR_CONFIG), 45);
+    assert.equal(formatSeasonRecord(30, 6, NASCAR_CONFIG), '30-6');
+
+    const coords = getFormationCoordinates('nascar');
+    assert.ok(coords.LEAD && coords.NO2 && coords.NO3 && coords.CREW);
+});
+

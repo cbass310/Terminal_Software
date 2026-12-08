@@ -1,0 +1,1371 @@
+{
+  "1960 Pittsburgh Pirates": [
+    { "name": "Smoky Burgess", "position": "C", "war_score": 2.9 },
+    { "name": "Dick Groat", "position": "INF", "war_score": 6.2 },
+    { "name": "Bill Mazeroski", "position": "INF", "war_score": 4.3 },
+    { "name": "Roberto Clemente", "position": "OF", "war_score": 5.5 },
+    { "name": "Bob Skinner", "position": "OF", "war_score": 3.4 },
+    { "name": "Vern Law", "position": "SP", "war_score": 6.6 },
+    { "name": "Roy Face", "position": "RP", "war_score": 3.1 }
+  ],
+  "1961 New York Yankees": [
+    { "name": "Elston Howard", "position": "C", "war_score": 5.7 },
+    { "name": "Tony Kubek", "position": "INF", "war_score": 3.2 },
+    { "name": "Clete Boyer", "position": "INF", "war_score": 3.8 },
+    { "name": "Mickey Mantle", "position": "OF", "war_score": 10.4 },
+    { "name": "Roger Maris", "position": "OF", "war_score": 6.9 },
+    { "name": "Whitey Ford", "position": "SP", "war_score": 6.7 },
+    { "name": "Luis Arroyo", "position": "RP", "war_score": 4.1 }
+  ],
+  "1961 Cincinnati Reds": [
+    { "name": "Jerry Zimmerman", "position": "C", "war_score": 1.4 },
+    { "name": "Gene Freese", "position": "INF", "war_score": 3.2 },
+    { "name": "Gordy Coleman", "position": "INF", "war_score": 2.8 },
+    { "name": "Frank Robinson", "position": "OF", "war_score": 7.8 },
+    { "name": "Vada Pinson", "position": "OF", "war_score": 6.9 },
+    { "name": "Joey Jay", "position": "SP", "war_score": 5.4 },
+    { "name": "Bill Henry", "position": "RP", "war_score": 2.2 }
+  ],
+  "1962 San Francisco Giants": [
+    { "name": "Tom Haller", "position": "C", "war_score": 3.1 },
+    { "name": "Orlando Cepeda", "position": "INF", "war_score": 4.4 },
+    { "name": "Jim Davenport", "position": "INF", "war_score": 3.9 },
+    { "name": "Willie Mays", "position": "OF", "war_score": 10.5 },
+    { "name": "Felipe Alou", "position": "OF", "war_score": 5.7 },
+    { "name": "Jack Sanford", "position": "SP", "war_score": 5.2 },
+    { "name": "Stu Miller", "position": "RP", "war_score": 2.4 }
+  ],
+  "1962 Los Angeles Dodgers": [
+    { "name": "John Roseboro", "position": "C", "war_score": 2.6 },
+    { "name": "Maury Wills", "position": "INF", "war_score": 6.0 },
+    { "name": "Jim Gilliam", "position": "INF", "war_score": 3.1 },
+    { "name": "Tommy Davis", "position": "OF", "war_score": 6.1 },
+    { "name": "Willie Davis", "position": "OF", "war_score": 4.9 },
+    { "name": "Don Drysdale", "position": "SP", "war_score": 7.3 },
+    { "name": "Ron Perranoski", "position": "RP", "war_score": 3.4 }
+  ],
+  "1963 Los Angeles Dodgers": [
+    { "name": "John Roseboro", "position": "C", "war_score": 3.2 },
+    { "name": "Maury Wills", "position": "INF", "war_score": 4.6 },
+    { "name": "Ron Fairly", "position": "INF", "war_score": 3.3 },
+    { "name": "Tommy Davis", "position": "OF", "war_score": 4.2 },
+    { "name": "Frank Howard", "position": "OF", "war_score": 3.5 },
+    { "name": "Sandy Koufax", "position": "SP", "war_score": 10.7 },
+    { "name": "Ron Perranoski", "position": "RP", "war_score": 4.3 }
+  ],
+  "1964 St. Louis Cardinals": [
+    { "name": "Tim McCarver", "position": "C", "war_score": 3.8 },
+    { "name": "Ken Boyer", "position": "INF", "war_score": 6.1 },
+    { "name": "Bill White", "position": "INF", "war_score": 5.9 },
+    { "name": "Curt Flood", "position": "OF", "war_score": 4.4 },
+    { "name": "Lou Brock", "position": "OF", "war_score": 5.8 },
+    { "name": "Bob Gibson", "position": "SP", "war_score": 6.2 },
+    { "name": "Barney Schultz", "position": "RP", "war_score": 2.3 }
+  ],
+  "1964 Philadelphia Phillies": [
+    { "name": "Clay Dalrymple", "position": "C", "war_score": 2.1 },
+    { "name": "Dick Allen", "position": "INF", "war_score": 8.8 },
+    { "name": "Tony Taylor", "position": "INF", "war_score": 2.9 },
+    { "name": "Johnny Callison", "position": "OF", "war_score": 6.7 },
+    { "name": "Tony Gonzalez", "position": "OF", "war_score": 2.4 },
+    { "name": "Jim Bunning", "position": "SP", "war_score": 6.8 },
+    { "name": "Jack Baldschun", "position": "RP", "war_score": 2.5 }
+  ],
+  "1965 Minnesota Twins": [
+    { "name": "Earl Battey", "position": "C", "war_score": 4.2 },
+    { "name": "Zoilo Versalles", "position": "INF", "war_score": 7.2 },
+    { "name": "Harmon Killebrew", "position": "INF", "war_score": 4.3 },
+    { "name": "Tony Oliva", "position": "OF", "war_score": 7.0 },
+    { "name": "Jimmie Hall", "position": "OF", "war_score": 4.5 },
+    { "name": "Mudcat Grant", "position": "SP", "war_score": 5.9 },
+    { "name": "Eddie Fisher", "position": "RP", "war_score": 3.1 }
+  ],
+  "1965 Los Angeles Dodgers": [
+    { "name": "John Roseboro", "position": "C", "war_score": 2.9 },
+    { "name": "Maury Wills", "position": "INF", "war_score": 5.1 },
+    { "name": "Jim Lefebvre", "position": "INF", "war_score": 3.7 },
+    { "name": "Willie Davis", "position": "OF", "war_score": 3.4 },
+    { "name": "Lou Johnson", "position": "OF", "war_score": 3.1 },
+    { "name": "Sandy Koufax", "position": "SP", "war_score": 8.1 },
+    { "name": "Ron Perranoski", "position": "RP", "war_score": 2.8 }
+  ],
+  "1966 Baltimore Orioles": [
+    { "name": "Andy Etchebarren", "position": "C", "war_score": 2.5 },
+    { "name": "Brooks Robinson", "position": "INF", "war_score": 6.2 },
+    { "name": "Boog Powell", "position": "INF", "war_score": 4.8 },
+    { "name": "Frank Robinson", "position": "OF", "war_score": 7.7 },
+    { "name": "Paul Blair", "position": "OF", "war_score": 3.3 },
+    { "name": "Jim Palmer", "position": "SP", "war_score": 3.6 },
+    { "name": "Stu Miller", "position": "RP", "war_score": 3.4 }
+  ],
+  "1967 Boston RedSox": [
+    { "name": "Mike Ryan", "position": "C", "war_score": 1.2 },
+    { "name": "Rico Petrocelli", "position": "INF", "war_score": 4.9 },
+    { "name": "George Scott", "position": "INF", "war_score": 5.2 },
+    { "name": "Carl Yastrzemski", "position": "OF", "war_score": 11.5 },
+    { "name": "Reggie Smith", "position": "OF", "war_score": 4.4 },
+    { "name": "Jim Lonborg", "position": "SP", "war_score": 5.6 },
+    { "name": "John Wyatt", "position": "RP", "war_score": 2.6 }
+  ],
+  "1967 St. Louis Cardinals": [
+    { "name": "Tim McCarver", "position": "C", "war_score": 5.1 },
+    { "name": "Orlando Cepeda", "position": "INF", "war_score": 6.8 },
+    { "name": "Julian Javier", "position": "INF", "war_score": 3.4 },
+    { "name": "Curt Flood", "position": "OF", "war_score": 5.2 },
+    { "name": "Lou Brock", "position": "OF", "war_score": 4.9 },
+    { "name": "Nelson Briles", "position": "SP", "war_score": 4.6 },
+    { "name": "Joe Hoerner", "position": "RP", "war_score": 2.9 }
+  ],
+  "1968 Detroit Tigers": [
+    { "name": "Bill Freehan", "position": "C", "war_score": 7.0 },
+    { "name": "Dick McAuliffe", "position": "INF", "war_score": 5.6 },
+    { "name": "Norm Cash", "position": "INF", "war_score": 3.9 },
+    { "name": "Willie Horton", "position": "OF", "war_score": 5.4 },
+    { "name": "Jim Northrup", "position": "OF", "war_score": 4.7 },
+    { "name": "Denny McLain", "position": "SP", "war_score": 7.4 },
+    { "name": "John Hiller", "position": "RP", "war_score": 2.8 }
+  ],
+  "1968 St. Louis Cardinals": [
+    { "name": "Tim McCarver", "position": "C", "war_score": 2.3 },
+    { "name": "Mike Shannon", "position": "INF", "war_score": 3.1 },
+    { "name": "Orlando Cepeda", "position": "INF", "war_score": 2.4 },
+    { "name": "Curt Flood", "position": "OF", "war_score": 5.8 },
+    { "name": "Lou Brock", "position": "OF", "war_score": 5.5 },
+    { "name": "Bob Gibson", "position": "SP", "war_score": 11.2 },
+    { "name": "Joe Hoerner", "position": "RP", "war_score": 3.5 }
+  ],
+  "1969 New York Mets": [
+    { "name": "Jerry Grote", "position": "C", "war_score": 3.6 },
+    { "name": "Bud Harrelson", "position": "INF", "war_score": 2.8 },
+    { "name": "Ed Charles", "position": "INF", "war_score": 1.9 },
+    { "name": "Tommie Agee", "position": "OF", "war_score": 6.1 },
+    { "name": "Cleon Jones", "position": "OF", "war_score": 7.0 },
+    { "name": "Tom Seaver", "position": "SP", "war_score": 7.3 },
+    { "name": "Tug McGraw", "position": "RP", "war_score": 3.2 }
+  ],
+  "1969 Baltimore Orioles": [
+    { "name": "Elrod Hendricks", "position": "C", "war_score": 2.2 },
+    { "name": "Boog Powell", "position": "INF", "war_score": 6.4 },
+    { "name": "Brooks Robinson", "position": "INF", "war_score": 5.0 },
+    { "name": "Frank Robinson", "position": "OF", "war_score": 7.9 },
+    { "name": "Paul Blair", "position": "OF", "war_score": 6.2 },
+    { "name": "Mike Cuellar", "position": "SP", "war_score": 6.8 },
+    { "name": "Eddie Watt", "position": "RP", "war_score": 2.7 }
+  ],
+  "1969 Chicago Cubs": [
+    { "name": "Randy Hundley", "position": "C", "war_score": 3.8 },
+    { "name": "Ron Santo", "position": "INF", "war_score": 7.1 },
+    { "name": "Ernie Banks", "position": "INF", "war_score": 3.1 },
+    { "name": "Billy Williams", "position": "OF", "war_score": 6.2 },
+    { "name": "Jim Hickman", "position": "OF", "war_score": 2.3 },
+    { "name": "Ferguson Jenkins", "position": "SP", "war_score": 7.5 },
+    { "name": "Phil Regan", "position": "RP", "war_score": 2.4 }
+  ],
+  "1970 Baltimore Orioles": [
+    { "name": "Andy Etchebarren", "position": "C", "war_score": 2.0 },
+    { "name": "Boog Powell", "position": "INF", "war_score": 5.1 },
+    { "name": "Brooks Robinson", "position": "INF", "war_score": 5.5 },
+    { "name": "Frank Robinson", "position": "OF", "war_score": 6.3 },
+    { "name": "Don Buford", "position": "OF", "war_score": 4.9 },
+    { "name": "Jim Palmer", "position": "SP", "war_score": 6.3 },
+    { "name": "Pete Richert", "position": "RP", "war_score": 2.6 }
+  ],
+  "1970 Cincinnati Reds": [
+    { "name": "Johnny Bench", "position": "C", "war_score": 7.4 },
+    { "name": "Tony Perez", "position": "INF", "war_score": 7.3 },
+    { "name": "Tommy Helms", "position": "INF", "war_score": 1.8 },
+    { "name": "Pete Rose", "position": "OF", "war_score": 6.1 },
+    { "name": "Bobby Tolan", "position": "OF", "war_score": 5.9 },
+    { "name": "Gary Nolan", "position": "SP", "war_score": 4.5 },
+    { "name": "Wayne Granger", "position": "RP", "war_score": 2.8 }
+  ],
+  "1971 Pittsburgh Pirates": [
+    { "name": "Manny Sanguillen", "position": "C", "war_score": 4.3 },
+    { "name": "Willie Stargell", "position": "OF", "war_score": 7.5 },
+    { "name": "Roberto Clemente", "position": "OF", "war_score": 7.3 },
+    { "name": "Richie Hebner", "position": "INF", "war_score": 3.4 },
+    { "name": "Dave Cash", "position": "INF", "war_score": 3.1 },
+    { "name": "Dock Ellis", "position": "SP", "war_score": 4.6 },
+    { "name": "Dave Giusti", "position": "RP", "war_score": 3.2 }
+  ],
+  "1971 Oakland Athletics": [
+    { "name": "Dave Duncan", "position": "C", "war_score": 2.4 },
+    { "name": "Sal Bando", "position": "INF", "war_score": 6.5 },
+    { "name": "Bert Campaneris", "position": "INF", "war_score": 3.7 },
+    { "name": "Reggie Jackson", "position": "OF", "war_score": 6.2 },
+    { "name": "Rick Monday", "position": "OF", "war_score": 3.4 },
+    { "name": "Vida Blue", "position": "SP", "war_score": 9.0 },
+    { "name": "Rollie Fingers", "position": "RP", "war_score": 2.9 }
+  ],
+  "1972 Oakland Athletics": [
+    { "name": "Gene Tenace", "position": "C", "war_score": 2.1 },
+    { "name": "Sal Bando", "position": "INF", "war_score": 5.2 },
+    { "name": "Mike Epstein", "position": "INF", "war_score": 3.9 },
+    { "name": "Reggie Jackson", "position": "OF", "war_score": 5.6 },
+    { "name": "Joe Rudi", "position": "OF", "war_score": 5.9 },
+    { "name": "Catfish Hunter", "position": "SP", "war_score": 6.9 },
+    { "name": "Rollie Fingers", "position": "RP", "war_score": 3.4 }
+  ],
+  "1972 Philadelphia Phillies": [
+    { "name": "Bob Boone", "position": "C", "war_score": 1.1 },
+    { "name": "Don Money", "position": "INF", "war_score": 3.4 },
+    { "name": "Larry Bowa", "position": "INF", "war_score": 2.7 },
+    { "name": "Greg Luzinski", "position": "OF", "war_score": 3.8 },
+    { "name": "Willie Montanez", "position": "OF", "war_score": 2.5 },
+    { "name": "Steve Carlton", "position": "SP", "war_score": 11.5 },
+    { "name": "Mac Scarce", "position": "RP", "war_score": 1.8 }
+  ],
+  "1973 Oakland Athletics": [
+    { "name": "Gene Tenace", "position": "C", "war_score": 4.9 },
+    { "name": "Sal Bando", "position": "INF", "war_score": 6.9 },
+    { "name": "Bert Campaneris", "position": "INF", "war_score": 4.1 },
+    { "name": "Reggie Jackson", "position": "OF", "war_score": 7.6 },
+    { "name": "Joe Rudi", "position": "OF", "war_score": 4.2 },
+    { "name": "Ken Holtzman", "position": "SP", "war_score": 5.7 },
+    { "name": "Darold Knowles", "position": "RP", "war_score": 2.6 }
+  ],
+  "1973 California Angels": [
+    { "name": "Jeff Torborg", "position": "C", "war_score": 1.0 },
+    { "name": "Bob Oliver", "position": "INF", "war_score": 2.2 },
+    { "name": "Sandy Alomar", "position": "INF", "war_score": 1.9 },
+    { "name": "Frank Robinson", "position": "OF", "war_score": 4.3 },
+    { "name": "Vada Pinson", "position": "OF", "war_score": 1.7 },
+    { "name": "Nolan Ryan", "position": "SP", "war_score": 7.7 },
+    { "name": "Bill Singer", "position": "SP", "war_score": 6.4 },
+    { "name": "Rich Hand", "position": "RP", "war_score": 1.6 }
+  ],
+  "1974 Los Angeles Dodgers": [
+    { "name": "Steve Yeager", "position": "C", "war_score": 3.5 },
+    { "name": "Steve Garvey", "position": "INF", "war_score": 4.4 },
+    { "name": "Ron Cey", "position": "INF", "war_score": 5.3 },
+    { "name": "Jimmy Wynn", "position": "OF", "war_score": 7.7 },
+    { "name": "Bill Buckner", "position": "OF", "war_score": 3.6 },
+    { "name": "Andy Messersmith", "position": "SP", "war_score": 6.7 },
+    { "name": "Mike Marshall", "position": "RP", "war_score": 3.7 }
+  ],
+  "1975 Cincinnati Reds": [
+    { "name": "Johnny Bench", "position": "C", "war_score": 7.4 },
+    { "name": "Joe Morgan", "position": "INF", "war_score": 11.0 },
+    { "name": "Pete Rose", "position": "INF", "war_score": 6.1 },
+    { "name": "George Foster", "position": "OF", "war_score": 4.9 },
+    { "name": "Ken Griffey Sr.", "position": "OF", "war_score": 4.2 },
+    { "name": "Don Gullett", "position": "SP", "war_score": 4.7 },
+    { "name": "Rawly Eastwick", "position": "RP", "war_score": 2.9 }
+  ],
+  "1975 Boston RedSox": [
+    { "name": "Carlton Fisk", "position": "C", "war_score": 4.4 },
+    { "name": "Rico Petrocelli", "position": "INF", "war_score": 2.3 },
+    { "name": "Carl Yastrzemski", "position": "INF", "war_score": 4.2 },
+    { "name": "Fred Lynn", "position": "OF", "war_score": 7.4 },
+    { "name": "Jim Rice", "position": "OF", "war_score": 5.0 },
+    { "name": "Luis Tiant", "position": "SP", "war_score": 4.1 },
+    { "name": "Dick Drago", "position": "RP", "war_score": 2.2 }
+  ],
+  "1976 Cincinnati Reds": [
+    { "name": "Johnny Bench", "position": "C", "war_score": 4.7 },
+    { "name": "Joe Morgan", "position": "INF", "war_score": 9.6 },
+    { "name": "Pete Rose", "position": "INF", "war_score": 7.0 },
+    { "name": "George Foster", "position": "OF", "war_score": 6.6 },
+    { "name": "Cesar Geronimo", "position": "OF", "war_score": 4.8 },
+    { "name": "Gary Nolan", "position": "SP", "war_score": 4.2 },
+    { "name": "Rawly Eastwick", "position": "RP", "war_score": 3.5 }
+  ],
+  "1977 New York Yankees": [
+    { "name": "Thurman Munson", "position": "C", "war_score": 5.4 },
+    { "name": "Graig Nettles", "position": "INF", "war_score": 6.5 },
+    { "name": "Willie Randolph", "position": "INF", "war_score": 5.3 },
+    { "name": "Reggie Jackson", "position": "OF", "war_score": 5.1 },
+    { "name": "Mickey Rivers", "position": "OF", "war_score": 4.2 },
+    { "name": "Ron Guidry", "position": "SP", "war_score": 5.6 },
+    { "name": "Sparky Lyle", "position": "RP", "war_score": 4.1 }
+  ],
+  "1977 Kansas City Royals": [
+    { "name": "Darrell Porter", "position": "C", "war_score": 4.8 },
+    { "name": "George Brett", "position": "INF", "war_score": 7.2 },
+    { "name": "Frank White", "position": "INF", "war_score": 3.6 },
+    { "name": "Al Cowens", "position": "OF", "war_score": 5.9 },
+    { "name": "Amos Otis", "position": "OF", "war_score": 4.5 },
+    { "name": "Dennis Leonard", "position": "SP", "war_score": 6.1 },
+    { "name": "Doug Bird", "position": "RP", "war_score": 2.9 }
+  ],
+  "1978 New York Yankees": [
+    { "name": "Thurman Munson", "position": "C", "war_score": 4.1 },
+    { "name": "Graig Nettles", "position": "INF", "war_score": 6.3 },
+    { "name": "Bucky Dent", "position": "INF", "war_score": 2.1 },
+    { "name": "Reggie Jackson", "position": "OF", "war_score": 4.0 },
+    { "name": "Lou Piniella", "position": "OF", "war_score": 3.7 },
+    { "name": "Ron Guidry", "position": "SP", "war_score": 9.6 },
+    { "name": "Goose Gossage", "position": "RP", "war_score": 4.5 }
+  ],
+  "1979 Pittsburgh Pirates": [
+    { "name": "Ed Ott", "position": "C", "war_score": 2.3 },
+    { "name": "Willie Stargell", "position": "INF", "war_score": 2.5 },
+    { "name": "Phil Garner", "position": "INF", "war_score": 4.6 },
+    { "name": "Dave Parker", "position": "OF", "war_score": 6.7 },
+    { "name": "Omar Moreno", "position": "OF", "war_score": 4.1 },
+    { "name": "Bert Blyleven", "position": "SP", "war_score": 5.2 },
+    { "name": "Kent Tekulve", "position": "RP", "war_score": 4.2 }
+  ],
+  "1979 Baltimore Orioles": [
+    { "name": "Rick Dempsey", "position": "C", "war_score": 2.6 },
+    { "name": "Eddie Murray", "position": "INF", "war_score": 5.8 },
+    { "name": "Doug DeCinces", "position": "INF", "war_score": 3.7 },
+    { "name": "Ken Singleton", "position": "OF", "war_score": 6.3 },
+    { "name": "Al Bumbry", "position": "OF", "war_score": 3.9 },
+    { "name": "Mike Flanagan", "position": "SP", "war_score": 6.6 },
+    { "name": "Don Stanhouse", "position": "RP", "war_score": 2.4 }
+  ],
+  "1979 Montreal Expos": [
+    { "name": "Gary Carter", "position": "C", "war_score": 6.6 },
+    { "name": "Larry Parrish", "position": "INF", "war_score": 6.0 },
+    { "name": "Rodney Scott", "position": "INF", "war_score": 2.9 },
+    { "name": "Andre Dawson", "position": "OF", "war_score": 5.3 },
+    { "name": "Warren Cromartie", "position": "OF", "war_score": 3.8 },
+    { "name": "Steve Rogers", "position": "SP", "war_score": 5.1 },
+    { "name": "Elias Sosa", "position": "RP", "war_score": 3.3 }
+  ],
+  "1980 Philadelphia Phillies": [
+    { "name": "Bob Boone", "position": "C", "war_score": 3.0 },
+    { "name": "Mike Schmidt", "position": "INF", "war_score": 8.9 },
+    { "name": "Manny Trillo", "position": "INF", "war_score": 4.5 },
+    { "name": "Bake McBride", "position": "OF", "war_score": 4.2 },
+    { "name": "Garry Maddox", "position": "OF", "war_score": 3.1 },
+    { "name": "Steve Carlton", "position": "SP", "war_score": 10.2 },
+    { "name": "Tug McGraw", "position": "RP", "war_score": 3.8 }
+  ],
+  "1980 Kansas City Royals": [
+    { "name": "John Wathan", "position": "C", "war_score": 3.9 },
+    { "name": "George Brett", "position": "INF", "war_score": 9.4 },
+    { "name": "Frank White", "position": "INF", "war_score": 3.5 },
+    { "name": "Willie Wilson", "position": "OF", "war_score": 8.5 },
+    { "name": "Hal McRae", "position": "OF", "war_score": 3.3 },
+    { "name": "Larry Gura", "position": "SP", "war_score": 5.5 },
+    { "name": "Dan Quisenberry", "position": "RP", "war_score": 4.2 }
+  ],
+  "1980 Houston Astros": [
+    { "name": "Alan Ashby", "position": "C", "war_score": 1.8 },
+    { "name": "Joe Morgan", "position": "INF", "war_score": 3.8 },
+    { "name": "Art Howe", "position": "INF", "war_score": 2.9 },
+    { "name": "Cesar Cedeno", "position": "OF", "war_score": 5.6 },
+    { "name": "Jose Cruz", "position": "OF", "war_score": 5.2 },
+    { "name": "J.R. Richard", "position": "SP", "war_score": 5.4 },
+    { "name": "Joe Sambito", "position": "RP", "war_score": 3.6 }
+  ],
+  "1981 Los Angeles Dodgers": [
+    { "name": "Mike Scioscia", "position": "C", "war_score": 2.4 },
+    { "name": "Ron Cey", "position": "INF", "war_score": 3.9 },
+    { "name": "Davey Lopes", "position": "INF", "war_score": 2.1 },
+    { "name": "Dusty Baker", "position": "OF", "war_score": 4.1 },
+    { "name": "Pedro Guerrero", "position": "OF", "war_score": 3.7 },
+    { "name": "Fernando Valenzuela", "position": "SP", "war_score": 4.8 },
+    { "name": "Steve Howe", "position": "RP", "war_score": 2.5 }
+  ],
+  "1982 Milwaukee Brewers": [
+    { "name": "Ted Simmons", "position": "C", "war_score": 2.6 },
+    { "name": "Robin Yount", "position": "INF", "war_score": 10.5 },
+    { "name": "Paul Molitor", "position": "INF", "war_score": 6.4 },
+    { "name": "Cecil Cooper", "position": "INF", "war_score": 5.4 },
+    { "name": "Ben Oglivie", "position": "OF", "war_score": 3.7 },
+    { "name": "Gorman Thomas", "position": "OF", "war_score": 3.4 },
+    { "name": "Pete Vuckovich", "position": "SP", "war_score": 4.8 },
+    { "name": "Rollie Fingers", "position": "RP", "war_score": 2.7 }
+  ],
+  "1982 St. Louis Cardinals": [
+    { "name": "Darrell Porter", "position": "C", "war_score": 2.9 },
+    { "name": "Keith Hernandez", "position": "INF", "war_score": 5.5 },
+    { "name": "Ozzie Smith", "position": "INF", "war_score": 4.7 },
+    { "name": "Lonnie Smith", "position": "OF", "war_score": 6.2 },
+    { "name": "George Hendrick", "position": "OF", "war_score": 3.1 },
+    { "name": "Joaquin Andujar", "position": "SP", "war_score": 6.1 },
+    { "name": "Bruce Sutter", "position": "RP", "war_score": 3.9 }
+  ],
+  "1983 Baltimore Orioles": [
+    { "name": "Rick Dempsey", "position": "C", "war_score": 2.1 },
+    { "name": "Cal Ripken Jr.", "position": "INF", "war_score": 8.2 },
+    { "name": "Eddie Murray", "position": "INF", "war_score": 6.9 },
+    { "name": "John Lowenstein", "position": "OF", "war_score": 3.3 },
+    { "name": "Gary Roenicke", "position": "OF", "war_score": 2.7 },
+    { "name": "Scott McGregor", "position": "SP", "war_score": 5.4 },
+    { "name": "Tippy Martinez", "position": "RP", "war_score": 3.7 }
+  ],
+  "1983 Chicago WhiteSox": [
+    { "name": "Carlton Fisk", "position": "C", "war_score": 5.2 },
+    { "name": "Greg Walker", "position": "INF", "war_score": 2.4 },
+    { "name": "Julio Cruz", "position": "INF", "war_score": 3.1 },
+    { "name": "Ron Kittle", "position": "OF", "war_score": 3.6 },
+    { "name": "Harold Baines", "position": "OF", "war_score": 3.4 },
+    { "name": "LaMarr Hoyt", "position": "SP", "war_score": 5.1 },
+    { "name": "Salome Barojas", "position": "RP", "war_score": 2.1 }
+  ],
+  "1984 Detroit Tigers": [
+    { "name": "Lance Parrish", "position": "C", "war_score": 4.5 },
+    { "name": "Alan Trammell", "position": "INF", "war_score": 6.7 },
+    { "name": "Lou Whitaker", "position": "INF", "war_score": 5.2 },
+    { "name": "Kirk Gibson", "position": "OF", "war_score": 5.5 },
+    { "name": "Chet Lemon", "position": "OF", "war_score": 6.2 },
+    { "name": "Jack Morris", "position": "SP", "war_score": 4.6 },
+    { "name": "Willie Hernandez", "position": "RP", "war_score": 4.8 }
+  ],
+  "1984 San Diego Padres": [
+    { "name": "Terry Kennedy", "position": "C", "war_score": 2.1 },
+    { "name": "Graig Nettles", "position": "INF", "war_score": 3.5 },
+    { "name": "Garry Templeton", "position": "INF", "war_score": 2.6 },
+    { "name": "Tony Gwynn", "position": "OF", "war_score": 6.8 },
+    { "name": "Kevin McReynolds", "position": "OF", "war_score": 4.1 },
+    { "name": "Eric Show", "position": "SP", "war_score": 4.3 },
+    { "name": "Goose Gossage", "position": "RP", "war_score": 3.1 }
+  ],
+  "1984 Chicago Cubs": [
+    { "name": "Jody Davis", "position": "C", "war_score": 3.9 },
+    { "name": "Ryne Sandberg", "position": "INF", "war_score": 8.6 },
+    { "name": "Leon Durham", "position": "INF", "war_score": 3.8 },
+    { "name": "Gary Matthews", "position": "OF", "war_score": 4.1 },
+    { "name": "Bob Dernier", "position": "OF", "war_score": 3.7 },
+    { "name": "Rick Sutcliffe", "position": "SP", "war_score": 5.9 },
+    { "name": "Lee Smith", "position": "RP", "war_score": 2.6 }
+  ],
+  "1985 Kansas City Royals": [
+    { "name": "Jim Sundberg", "position": "C", "war_score": 2.5 },
+    { "name": "George Brett", "position": "INF", "war_score": 8.3 },
+    { "name": "Frank White", "position": "INF", "war_score": 2.9 },
+    { "name": "Willie Wilson", "position": "OF", "war_score": 4.7 },
+    { "name": "Lonnie Smith", "position": "OF", "war_score": 2.4 },
+    { "name": "Bret Saberhagen", "position": "SP", "war_score": 7.2 },
+    { "name": "Dan Quisenberry", "position": "RP", "war_score": 4.1 }
+  ],
+  "1985 St. Louis Cardinals": [
+    { "name": "Darrell Porter", "position": "C", "war_score": 1.8 },
+    { "name": "Tommy Herr", "position": "INF", "war_score": 6.2 },
+    { "name": "Ozzie Smith", "position": "INF", "war_score": 6.4 },
+    { "name": "Willie McGee", "position": "OF", "war_score": 8.2 },
+    { "name": "Vince Coleman", "position": "OF", "war_score": 4.3 },
+    { "name": "John Tudor", "position": "SP", "war_score": 8.2 },
+    { "name": "Todd Worrell", "position": "RP", "war_score": 2.5 }
+  ],
+  "1986 New York Mets": [
+    { "name": "Gary Carter", "position": "C", "war_score": 4.5 },
+    { "name": "Keith Hernandez", "position": "INF", "war_score": 5.5 },
+    { "name": "Ray Knight", "position": "INF", "war_score": 2.8 },
+    { "name": "Darryl Strawberry", "position": "OF", "war_score": 4.9 },
+    { "name": "Lenny Dykstra", "position": "OF", "war_score": 4.6 },
+    { "name": "Dwight Gooden", "position": "SP", "war_score": 5.6 },
+    { "name": "Jesse Orosco", "position": "RP", "war_score": 2.9 }
+  ],
+  "1986 Boston RedSox": [
+    { "name": "Rich Gedman", "position": "C", "war_score": 2.7 },
+    { "name": "Wade Boggs", "position": "INF", "war_score": 8.2 },
+    { "name": "Marty Barrett", "position": "INF", "war_score": 3.4 },
+    { "name": "Jim Rice", "position": "OF", "war_score": 5.1 },
+    { "name": "Dwight Evans", "position": "OF", "war_score": 4.8 },
+    { "name": "Roger Clemens", "position": "SP", "war_score": 8.8 },
+    { "name": "Calvin Schiraldi", "position": "RP", "war_score": 2.6 }
+  ],
+  "1987 Minnesota Twins": [
+    { "name": "Tim Laudner", "position": "C", "war_score": 1.4 },
+    { "name": "Kent Hrbek", "position": "INF", "war_score": 4.7 },
+    { "name": "Gary Gaetti", "position": "INF", "war_score": 4.4 },
+    { "name": "Kirby Puckett", "position": "OF", "war_score": 5.9 },
+    { "name": "Tom Brunansky", "position": "OF", "war_score": 3.5 },
+    { "name": "Frank Viola", "position": "SP", "war_score": 7.6 },
+    { "name": "Jeff Reardon", "position": "RP", "war_score": 2.3 }
+  ],
+  "1987 Toronto BlueJays": [
+    { "name": "Ernie Whitt", "position": "C", "war_score": 3.6 },
+    { "name": "Tony Fernandez", "position": "INF", "war_score": 5.5 },
+    { "name": "Fred McGriff", "position": "INF", "war_score": 3.1 },
+    { "name": "George Bell", "position": "OF", "war_score": 5.0 },
+    { "name": "Jesse Barfield", "position": "OF", "war_score": 4.6 },
+    { "name": "Jimmy Key", "position": "SP", "war_score": 7.3 },
+    { "name": "Tom Henke", "position": "RP", "war_score": 3.8 }
+  ],
+  "1988 Los Angeles Dodgers": [
+    { "name": "Mike Scioscia", "position": "C", "war_score": 2.6 },
+    { "name": "Steve Sax", "position": "INF", "war_score": 3.5 },
+    { "name": "Alfredo Griffin", "position": "INF", "war_score": 1.1 },
+    { "name": "Kirk Gibson", "position": "OF", "war_score": 6.5 },
+    { "name": "John Shelby", "position": "OF", "war_score": 2.9 },
+    { "name": "Orel Hershiser", "position": "SP", "war_score": 7.2 },
+    { "name": "Jay Howell", "position": "RP", "war_score": 2.9 }
+  ],
+  "1989 Oakland Athletics": [
+    { "name": "Terry Steinbach", "position": "C", "war_score": 2.9 },
+    { "name": "Mark McGwire", "position": "INF", "war_score": 4.6 },
+    { "name": "Carney Lansford", "position": "INF", "war_score": 4.9 },
+    { "name": "Rickey Henderson", "position": "OF", "war_score": 8.8 },
+    { "name": "Dave Henderson", "position": "OF", "war_score": 3.7 },
+    { "name": "Dave Stewart", "position": "SP", "war_score": 4.9 },
+    { "name": "Dennis Eckersley", "position": "RP", "war_score": 3.9 }
+  ],
+  "1989 San Francisco Giants": [
+    { "name": "Terry Kennedy", "position": "C", "war_score": 1.7 },
+    { "name": "Will Clark", "position": "INF", "war_score": 8.6 },
+    { "name": "Matt Williams", "position": "INF", "war_score": 2.4 },
+    { "name": "Kevin Mitchell", "position": "OF", "war_score": 6.9 },
+    { "name": "Brett Butler", "position": "OF", "war_score": 4.5 },
+    { "name": "Rick Reuschel", "position": "SP", "war_score": 5.3 },
+    { "name": "Steve Bedrosian", "position": "RP", "war_score": 2.2 }
+  ],
+  "1990 Cincinnati Reds": [
+    { "name": "Joe Oliver", "position": "C", "war_score": 1.6 },
+    { "name": "Barry Larkin", "position": "INF", "war_score": 5.8 },
+    { "name": "Chris Sabo", "position": "INF", "war_score": 5.2 },
+    { "name": "Eric Davis", "position": "OF", "war_score": 3.8 },
+    { "name": "Paul O'Neill", "position": "OF", "war_score": 4.1 },
+    { "name": "Jose Rijo", "position": "SP", "war_score": 5.6 },
+    { "name": "Randy Myers", "position": "RP", "war_score": 3.7 }
+  ],
+  "1990 Oakland Athletics": [
+    { "name": "Terry Steinbach", "position": "C", "war_score": 2.2 },
+    { "name": "Mark McGwire", "position": "INF", "war_score": 5.9 },
+    { "name": "Walt Weiss", "position": "INF", "war_score": 3.1 },
+    { "name": "Rickey Henderson", "position": "OF", "war_score": 9.9 },
+    { "name": "Jose Canseco", "position": "OF", "war_score": 5.6 },
+    { "name": "Bob Welch", "position": "SP", "war_score": 5.4 },
+    { "name": "Dennis Eckersley", "position": "RP", "war_score": 4.4 }
+  ],
+  "1991 Minnesota Twins": [
+    { "name": "Brian Harper", "position": "C", "war_score": 3.4 },
+    { "name": "Chuck Knoblauch", "position": "INF", "war_score": 3.2 },
+    { "name": "Kent Hrbek", "position": "INF", "war_score": 3.8 },
+    { "name": "Kirby Puckett", "position": "OF", "war_score": 5.2 },
+    { "name": "Shane Mack", "position": "OF", "war_score": 4.9 },
+    { "name": "Jack Morris", "position": "SP", "war_score": 5.4 },
+    { "name": "Rick Aguilera", "position": "RP", "war_score": 3.1 }
+  ],
+  "1991 Atlanta Braves": [
+    { "name": "Greg Olson", "position": "C", "war_score": 2.1 },
+    { "name": "Terry Pendleton", "position": "INF", "war_score": 6.1 },
+    { "name": "Sid Bream", "position": "INF", "war_score": 2.3 },
+    { "name": "Ron Gant", "position": "OF", "war_score": 5.4 },
+    { "name": "David Justice", "position": "OF", "war_score": 3.9 },
+    { "name": "Tom Glavine", "position": "SP", "war_score": 6.6 },
+    { "name": "Alejandro Pena", "position": "RP", "war_score": 2.4 }
+  ],
+  "1991 Pittsburgh Pirates": [
+    { "name": "Mike LaValliere", "position": "C", "war_score": 3.3 },
+    { "name": "Jay Bell", "position": "INF", "war_score": 4.8 },
+    { "name": "Steve Buechele", "position": "INF", "war_score": 2.5 },
+    { "name": "Barry Bonds", "position": "OF", "war_score": 8.0 },
+    { "name": "Andy Van Slyke", "position": "OF", "war_score": 4.7 },
+    { "name": "John Smiley", "position": "SP", "war_score": 4.5 },
+    { "name": "Bill Landrum", "position": "RP", "war_score": 2.2 }
+  ],
+  "1992 Toronto BlueJays": [
+    { "name": "Pat Borders", "position": "C", "war_score": 2.1 },
+    { "name": "Roberto Alomar", "position": "INF", "war_score": 6.6 },
+    { "name": "John Olerud", "position": "INF", "war_score": 3.7 },
+    { "name": "Joe Carter", "position": "OF", "war_score": 2.9 },
+    { "name": "Devon White", "position": "OF", "war_score": 6.2 },
+    { "name": "Jack Morris", "position": "SP", "war_score": 4.1 },
+    { "name": "Tom Henke", "position": "RP", "war_score": 2.8 }
+  ],
+  "1993 Toronto BlueJays": [
+    { "name": "Pat Borders", "position": "C", "war_score": 1.8 },
+    { "name": "John Olerud", "position": "INF", "war_score": 7.7 },
+    { "name": "Roberto Alomar", "position": "INF", "war_score": 6.1 },
+    { "name": "Paul Molitor", "position": "INF", "war_score": 5.5 },
+    { "name": "Devon White", "position": "OF", "war_score": 6.3 },
+    { "name": "Joe Carter", "position": "OF", "war_score": 2.5 },
+    { "name": "Pat Hentgen", "position": "SP", "war_score": 4.6 },
+    { "name": "Duane Ward", "position": "RP", "war_score": 3.1 }
+  ],
+  "1993 Philadelphia Phillies": [
+    { "name": "Darren Daulton", "position": "C", "war_score": 5.3 },
+    { "name": "John Kruk", "position": "INF", "war_score": 4.9 },
+    { "name": "Dave Hollins", "position": "INF", "war_score": 3.2 },
+    { "name": "Lenny Dykstra", "position": "OF", "war_score": 6.6 },
+    { "name": "Pete Incaviglia", "position": "OF", "war_score": 1.9 },
+    { "name": "Curt Schilling", "position": "SP", "war_score": 4.5 },
+    { "name": "Mitch Williams", "position": "RP", "war_score": 2.3 }
+  ],
+  "1993 San Francisco Giants": [
+    { "name": "Kirt Manwaring", "position": "C", "war_score": 3.8 },
+    { "name": "Matt Williams", "position": "INF", "war_score": 6.9 },
+    { "name": "Robby Thompson", "position": "INF", "war_score": 6.4 },
+    { "name": "Barry Bonds", "position": "OF", "war_score": 9.9 },
+    { "name": "Darren Lewis", "position": "OF", "war_score": 3.1 },
+    { "name": "John Burkett", "position": "SP", "war_score": 4.7 },
+    { "name": "Rod Beck", "position": "RP", "war_score": 3.4 }
+  ],
+  "1994 Montreal Expos": [
+    { "name": "Darrin Fletcher", "position": "C", "war_score": 2.2 },
+    { "name": "Wil Cordero", "position": "INF", "war_score": 3.6 },
+    { "name": "Sean Berry", "position": "INF", "war_score": 2.7 },
+    { "name": "Moises Alou", "position": "OF", "war_score": 5.2 },
+    { "name": "Larry Walker", "position": "OF", "war_score": 4.8 },
+    { "name": "Marquis Grissom", "position": "OF", "war_score": 4.5 },
+    { "name": "Ken Hill", "position": "SP", "war_score": 5.1 },
+    { "name": "John Wetteland", "position": "RP", "war_score": 2.8 }
+  ],
+  "1995 Atlanta Braves": [
+    { "name": "Javy Lopez", "position": "C", "war_score": 3.5 },
+    { "name": "Chipper Jones", "position": "INF", "war_score": 4.2 },
+    { "name": "Fred McGriff", "position": "INF", "war_score": 3.8 },
+    { "name": "David Justice", "position": "OF", "war_score": 3.6 },
+    { "name": "Marquis Grissom", "position": "OF", "war_score": 3.9 },
+    { "name": "Greg Maddux", "position": "SP", "war_score": 9.7 },
+    { "name": "Mark Wohlers", "position": "RP", "war_score": 3.4 }
+  ],
+  "1995 Cleveland Indians": [
+    { "name": "Tony Pena", "position": "C", "war_score": 1.5 },
+    { "name": "Jim Thome", "position": "INF", "war_score": 4.9 },
+    { "name": "Carlos Baerga", "position": "INF", "war_score": 3.3 },
+    { "name": "Albert Belle", "position": "OF", "war_score": 7.0 },
+    { "name": "Kenny Lofton", "position": "OF", "war_score": 5.8 },
+    { "name": "Manny Ramirez", "position": "OF", "war_score": 4.6 },
+    { "name": "Dennis Martinez", "position": "SP", "war_score": 4.8 },
+    { "name": "Jose Mesa", "position": "RP", "war_score": 3.5 }
+  ],
+  "1995 Seattle Mariners": [
+    { "name": "Dan Wilson", "position": "C", "war_score": 3.2 },
+    { "name": "Edgar Martinez", "position": "INF", "war_score": 7.0 },
+    { "name": "Tino Martinez", "position": "INF", "war_score": 4.6 },
+    { "name": "Ken Griffey Jr.", "position": "OF", "war_score": 5.2 },
+    { "name": "Jay Buhner", "position": "OF", "war_score": 4.1 },
+    { "name": "Randy Johnson", "position": "SP", "war_score": 8.6 },
+    { "name": "Norm Charlton", "position": "RP", "war_score": 2.4 }
+  ],
+  "1996 New York Yankees": [
+    { "name": "Joe Girardi", "position": "C", "war_score": 2.4 },
+    { "name": "Derek Jeter", "position": "INF", "war_score": 4.2 },
+    { "name": "Wade Boggs", "position": "INF", "war_score": 3.1 },
+    { "name": "Bernie Williams", "position": "OF", "war_score": 5.4 },
+    { "name": "Paul O'Neill", "position": "OF", "war_score": 4.3 },
+    { "name": "Andy Pettitte", "position": "SP", "war_score": 5.9 },
+    { "name": "Mariano Rivera", "position": "RP", "war_score": 5.0 }
+  ],
+  "1996 Texas Rangers": [
+    { "name": "Ivan Rodriguez", "position": "C", "war_score": 6.4 },
+    { "name": "Dean Palmer", "position": "INF", "war_score": 4.3 },
+    { "name": "Will Clark", "position": "INF", "war_score": 3.1 },
+    { "name": "Juan Gonzalez", "position": "OF", "war_score": 4.8 },
+    { "name": "Rusty Greer", "position": "OF", "war_score": 5.1 },
+    { "name": "Ken Hill", "position": "SP", "war_score": 6.5 },
+    { "name": "Mike Henneman", "position": "RP", "war_score": 2.1 }
+  ],
+  "1997 Florida Marlins": [
+    { "name": "Charles Johnson", "position": "C", "war_score": 4.6 },
+    { "name": "Bobby Bonilla", "position": "INF", "war_score": 3.8 },
+    { "name": "Edgar Renteria", "position": "INF", "war_score": 2.7 },
+    { "name": "Gary Sheffield", "position": "OF", "war_score": 5.2 },
+    { "name": "Moises Alou", "position": "OF", "war_score": 4.5 },
+    { "name": "Kevin Brown", "position": "SP", "war_score": 7.7 },
+    { "name": "Robb Nen", "position": "RP", "war_score": 2.6 }
+  ],
+  "1997 Colorado Rockies": [
+    { "name": "Jeff Reed", "position": "C", "war_score": 2.3 },
+    { "name": "Vinny Castilla", "position": "INF", "war_score": 4.4 },
+    { "name": "Andres Galarraga", "position": "INF", "war_score": 4.6 },
+    { "name": "Larry Walker", "position": "OF", "war_score": 9.8 },
+    { "name": "Ellis Burks", "position": "OF", "war_score": 3.9 },
+    { "name": "Pedro Astacio", "position": "SP", "war_score": 3.5 },
+    { "name": "Jerry Dipoto", "position": "RP", "war_score": 2.1 }
+  ],
+  "1998 New York Yankees": [
+    { "name": "Jorge Posada", "position": "C", "war_score": 3.8 },
+    { "name": "Derek Jeter", "position": "INF", "war_score": 7.5 },
+    { "name": "Scott Brosius", "position": "INF", "war_score": 5.3 },
+    { "name": "Bernie Williams", "position": "OF", "war_score": 5.3 },
+    { "name": "Paul O'Neill", "position": "OF", "war_score": 4.9 },
+    { "name": "David Cone", "position": "SP", "war_score": 5.6 },
+    { "name": "Mariano Rivera", "position": "RP", "war_score": 4.3 }
+  ],
+  "1998 San Diego Padres": [
+    { "name": "Carlos Hernandez", "position": "C", "war_score": 1.8 },
+    { "name": "Ken Caminiti", "position": "INF", "war_score": 4.2 },
+    { "name": "Wally Joyner", "position": "INF", "war_score": 3.5 },
+    { "name": "Greg Vaughn", "position": "OF", "war_score": 6.4 },
+    { "name": "Tony Gwynn", "position": "OF", "war_score": 3.8 },
+    { "name": "Kevin Brown", "position": "SP", "war_score": 8.6 },
+    { "name": "Trevor Hoffman", "position": "RP", "war_score": 4.4 }
+  ],
+  "1998 Houston Astros": [
+    { "name": "Brad Ausmus", "position": "C", "war_score": 2.6 },
+    { "name": "Craig Biggio", "position": "INF", "war_score": 6.7 },
+    { "name": "Jeff Bagwell", "position": "INF", "war_score": 6.3 },
+    { "name": "Moises Alou", "position": "OF", "war_score": 6.0 },
+    { "name": "Derek Bell", "position": "OF", "war_score": 4.1 },
+    { "name": "Randy Johnson", "position": "SP", "war_score": 4.9 },
+    { "name": "Billy Wagner", "position": "RP", "war_score": 3.2 }
+  ],
+  "1999 Boston RedSox": [
+    { "name": "Jason Varitek", "position": "C", "war_score": 2.8 },
+    { "name": "Nomar Garciaparra", "position": "INF", "war_score": 6.7 },
+    { "name": "John Valentin", "position": "INF", "war_score": 2.9 },
+    { "name": "Troy O'Leary", "position": "OF", "war_score": 3.5 },
+    { "name": "Trot Nixon", "position": "OF", "war_score": 2.7 },
+    { "name": "Pedro Martinez", "position": "SP", "war_score": 9.8 },
+    { "name": "Derek Lowe", "position": "RP", "war_score": 4.0 }
+  ],
+  "1999 Arizona Diamondbacks": [
+    { "name": "Damian Miller", "position": "C", "war_score": 2.9 },
+    { "name": "Matt Williams", "position": "INF", "war_score": 5.5 },
+    { "name": "Jay Bell", "position": "INF", "war_score": 4.8 },
+    { "name": "Luis Gonzalez", "position": "OF", "war_score": 5.7 },
+    { "name": "Steve Finley", "position": "OF", "war_score": 5.2 },
+    { "name": "Randy Johnson", "position": "SP", "war_score": 9.3 },
+    { "name": "Matt Mantei", "position": "RP", "war_score": 2.4 }
+  ],
+  "2000 New York Yankees": [
+    { "name": "Jorge Posada", "position": "C", "war_score": 5.5 },
+    { "name": "Derek Jeter", "position": "INF", "war_score": 6.0 },
+    { "name": "Tino Martinez", "position": "INF", "war_score": 2.3 },
+    { "name": "Bernie Williams", "position": "OF", "war_score": 5.6 },
+    { "name": "David Justice", "position": "OF", "war_score": 3.4 },
+    { "name": "Roger Clemens", "position": "SP", "war_score": 4.8 },
+    { "name": "Mariano Rivera", "position": "RP", "war_score": 3.7 }
+  ],
+  "2000 New York Mets": [
+    { "name": "Mike Piazza", "position": "C", "war_score": 5.8 },
+    { "name": "Edgardo Alfonzo", "position": "INF", "war_score": 6.4 },
+    { "name": "Robin Ventura", "position": "INF", "war_score": 3.2 },
+    { "name": "Jay Payton", "position": "OF", "war_score": 3.1 },
+    { "name": "Benny Agbayani", "position": "OF", "war_score": 2.9 },
+    { "name": "Al Leiter", "position": "SP", "war_score": 5.5 },
+    { "name": "Armando Benitez", "position": "RP", "war_score": 3.6 }
+  ],
+  "2001 Seattle Mariners": [
+    { "name": "Dan Wilson", "position": "C", "war_score": 2.5 },
+    { "name": "Bret Boone", "position": "INF", "war_score": 8.8 },
+    { "name": "John Olerud", "position": "INF", "war_score": 5.1 },
+    { "name": "Ichiro Suzuki", "position": "OF", "war_score": 7.7 },
+    { "name": "Mike Cameron", "position": "OF", "war_score": 5.9 },
+    { "name": "Freddy Garcia", "position": "SP", "war_score": 6.5 },
+    { "name": "Kazuhiro Sasaki", "position": "RP", "war_score": 2.9 }
+  ],
+  "2001 Arizona Diamondbacks": [
+    { "name": "Damian Miller", "position": "C", "war_score": 2.5 },
+    { "name": "Craig Counsell", "position": "INF", "war_score": 3.8 },
+    { "name": "Mark Grace", "position": "INF", "war_score": 2.9 },
+    { "name": "Luis Gonzalez", "position": "OF", "war_score": 7.9 },
+    { "name": "Reggie Sanders", "position": "OF", "war_score": 3.6 },
+    { "name": "Randy Johnson", "position": "SP", "war_score": 10.1 },
+    { "name": "Curt Schilling", "position": "SP", "war_score": 8.8 },
+    { "name": "Byung-Hyun Kim", "position": "RP", "war_score": 3.4 }
+  ],
+  "2001 San Francisco Giants": [
+    { "name": "Benito Santiago", "position": "C", "war_score": 1.9 },
+    { "name": "Rich Aurilia", "position": "INF", "war_score": 6.7 },
+    { "name": "Jeff Kent", "position": "INF", "war_score": 5.4 },
+    { "name": "Barry Bonds", "position": "OF", "war_score": 11.5 },
+    { "name": "Marvin Benard", "position": "OF", "war_score": 1.6 },
+    { "name": "Russ Ortiz", "position": "SP", "war_score": 4.9 },
+    { "name": "Robb Nen", "position": "RP", "war_score": 2.8 }
+  ],
+  "2002 Anaheim Angels": [
+    { "name": "Bengie Molina", "position": "C", "war_score": 1.9 },
+    { "name": "Troy Glaus", "position": "INF", "war_score": 4.7 },
+    { "name": "Adam Kennedy", "position": "INF", "war_score": 4.2 },
+    { "name": "Darin Erstad", "position": "OF", "war_score": 6.2 },
+    { "name": "Garret Anderson", "position": "OF", "war_score": 5.1 },
+    { "name": "Jarrod Washburn", "position": "SP", "war_score": 5.3 },
+    { "name": "Troy Percival", "position": "RP", "war_score": 3.5 }
+  ],
+  "2002 Oakland Athletics": [
+    { "name": "Ramon Hernandez", "position": "C", "war_score": 2.6 },
+    { "name": "Miguel Tejada", "position": "INF", "war_score": 5.7 },
+    { "name": "Eric Chavez", "position": "INF", "war_score": 5.5 },
+    { "name": "Terrence Long", "position": "OF", "war_score": 2.3 },
+    { "name": "David Justice", "position": "OF", "war_score": 2.5 },
+    { "name": "Barry Zito", "position": "SP", "war_score": 7.2 },
+    { "name": "Tim Hudson", "position": "SP", "war_score": 6.8 },
+    { "name": "Billy Koch", "position": "RP", "war_score": 2.8 }
+  ],
+  "2003 Florida Marlins": [
+    { "name": "Ivan Rodriguez", "position": "C", "war_score": 5.0 },
+    { "name": "Mike Lowell", "position": "INF", "war_score": 4.8 },
+    { "name": "Luis Castillo", "position": "INF", "war_score": 4.9 },
+    { "name": "Juan Pierre", "position": "OF", "war_score": 4.3 },
+    { "name": "Miguel Cabrera", "position": "OF", "war_score": 1.8 },
+    { "name": "Josh Beckett", "position": "SP", "war_score": 3.9 },
+    { "name": "Ugueth Urbina", "position": "RP", "war_score": 2.4 }
+  ],
+  "2004 Boston RedSox": [
+    { "name": "Jason Varitek", "position": "C", "war_score": 4.9 },
+    { "name": "David Ortiz", "position": "INF", "war_score": 5.2 },
+    { "name": "Mark Bellhorn", "position": "INF", "war_score": 3.7 },
+    { "name": "Manny Ramirez", "position": "OF", "war_score": 6.1 },
+    { "name": "Johnny Damon", "position": "OF", "war_score": 5.7 },
+    { "name": "Curt Schilling", "position": "SP", "war_score": 8.4 },
+    { "name": "Keith Foulke", "position": "RP", "war_score": 3.8 }
+  ],
+  "2004 St. Louis Cardinals": [
+    { "name": "Mike Matheny", "position": "C", "war_score": 1.5 },
+    { "name": "Albert Pujols", "position": "INF", "war_score": 8.5 },
+    { "name": "Scott Rolen", "position": "INF", "war_score": 9.2 },
+    { "name": "Jim Edmonds", "position": "OF", "war_score": 7.2 },
+    { "name": "Larry Walker", "position": "OF", "war_score": 2.9 },
+    { "name": "Chris Carpenter", "position": "SP", "war_score": 4.6 },
+    { "name": "Jason Isringhausen", "position": "RP", "war_score": 3.2 }
+  ],
+  "2005 Chicago WhiteSox": [
+    { "name": "A.J. Pierzynski", "position": "C", "war_score": 2.8 },
+    { "name": "Paul Konerko", "position": "INF", "war_score": 4.4 },
+    { "name": "Tadahito Iguchi", "position": "INF", "war_score": 4.2 },
+    { "name": "Jermaine Dye", "position": "OF", "war_score": 3.6 },
+    { "name": "Aaron Rowand", "position": "OF", "war_score": 3.8 },
+    { "name": "Mark Buehrle", "position": "SP", "war_score": 6.0 },
+    { "name": "Dustin Hermanson", "position": "RP", "war_score": 2.7 }
+  ],
+  "2005 Houston Astros": [
+    { "name": "Brad Ausmus", "position": "C", "war_score": 3.1 },
+    { "name": "Morgan Ensberg", "position": "INF", "war_score": 6.3 },
+    { "name": "Craig Biggio", "position": "INF", "war_score": 3.2 },
+    { "name": "Lance Berkman", "position": "OF", "war_score": 4.9 },
+    { "name": "Willy Taveras", "position": "OF", "war_score": 2.8 },
+    { "name": "Roger Clemens", "position": "SP", "war_score": 7.8 },
+    { "name": "Roy Oswalt", "position": "SP", "war_score": 6.9 },
+    { "name": "Brad Lidge", "position": "RP", "war_score": 3.1 }
+  ],
+  "2006 St. Louis Cardinals": [
+    { "name": "Yadier Molina", "position": "C", "war_score": 1.3 },
+    { "name": "Albert Pujols", "position": "INF", "war_score": 8.5 },
+    { "name": "Scott Rolen", "position": "INF", "war_score": 5.6 },
+    { "name": "Chris Duncan", "position": "OF", "war_score": 2.7 },
+    { "name": "Jim Edmonds", "position": "OF", "war_score": 2.9 },
+    { "name": "Chris Carpenter", "position": "SP", "war_score": 6.1 },
+    { "name": "Adam Wainwright", "position": "RP", "war_score": 2.4 }
+  ],
+  "2006 Detroit Tigers": [
+    { "name": "Ivan Rodriguez", "position": "C", "war_score": 4.4 },
+    { "name": "Carlos Guillen", "position": "INF", "war_score": 6.0 },
+    { "name": "Brandon Inge", "position": "INF", "war_score": 4.9 },
+    { "name": "Curtis Granderson", "position": "OF", "war_score": 4.6 },
+    { "name": "Magglio Ordonez", "position": "OF", "war_score": 3.8 },
+    { "name": "Justin Verlander", "position": "SP", "war_score": 4.5 },
+    { "name": "Joel Zumaya", "position": "RP", "war_score": 3.6 }
+  ],
+  "2007 Boston RedSox": [
+    { "name": "Jason Varitek", "position": "C", "war_score": 2.7 },
+    { "name": "Dustin Pedroia", "position": "INF", "war_score": 4.8 },
+    { "name": "Mike Lowell", "position": "INF", "war_score": 5.3 },
+    { "name": "David Ortiz", "position": "INF", "war_score": 6.4 },
+    { "name": "J.D. Drew", "position": "OF", "war_score": 3.5 },
+    { "name": "Manny Ramirez", "position": "OF", "war_score": 3.0 },
+    { "name": "Josh Beckett", "position": "SP", "war_score": 6.5 },
+    { "name": "Jonathan Papelbon", "position": "RP", "war_score": 3.5 }
+  ],
+  "2007 Colorado Rockies": [
+    { "name": "Chris Yorvit Torrealba", "position": "C", "war_score": 1.8 },
+    { "name": "Todd Helton", "position": "INF", "war_score": 6.1 },
+    { "name": "Troy Tulowitzki", "position": "INF", "war_score": 6.8 },
+    { "name": "Matt Holliday", "position": "OF", "war_score": 6.9 },
+    { "name": "Brad Hawpe", "position": "OF", "war_score": 4.1 },
+    { "name": "Jeff Francis", "position": "SP", "war_score": 4.4 },
+    { "name": "Brian Fuentes", "position": "RP", "war_score": 2.3 }
+  ],
+  "2008 Philadelphia Phillies": [
+    { "name": "Carlos Ruiz", "position": "C", "war_score": 1.7 },
+    { "name": "Chase Utley", "position": "INF", "war_score": 9.0 },
+    { "name": "Ryan Howard", "position": "INF", "war_score": 4.2 },
+    { "name": "Jimmy Rollins", "position": "INF", "war_score": 5.1 },
+    { "name": "Shane Victorino", "position": "OF", "war_score": 5.3 },
+    { "name": "Jayson Werth", "position": "OF", "war_score": 4.6 },
+    { "name": "Cole Hamels", "position": "SP", "war_score": 5.3 },
+    { "name": "Brad Lidge", "position": "RP", "war_score": 3.5 }
+  ],
+  "2008 Tampa Bay Rays": [
+    { "name": "Dioner Navarro", "position": "C", "war_score": 2.4 },
+    { "name": "Evan Longoria", "position": "INF", "war_score": 5.6 },
+    { "name": "Carlos Pena", "position": "INF", "war_score": 5.5 },
+    { "name": "B.J. Upton", "position": "OF", "war_score": 4.9 },
+    { "name": "Carl Crawford", "position": "OF", "war_score": 3.3 },
+    { "name": "James Shields", "position": "SP", "war_score": 4.6 },
+    { "name": "J.P. Howell", "position": "RP", "war_score": 3.2 }
+  ],
+  "2009 New York Yankees": [
+    { "name": "Jorge Posada", "position": "C", "war_score": 3.3 },
+    { "name": "Mark Teixeira", "position": "INF", "war_score": 5.4 },
+    { "name": "Derek Jeter", "position": "INF", "war_score": 6.6 },
+    { "name": "Alex Rodriguez", "position": "INF", "war_score": 4.2 },
+    { "name": "Johnny Damon", "position": "OF", "war_score": 3.2 },
+    { "name": "Nick Swisher", "position": "OF", "war_score": 3.5 },
+    { "name": "CC Sabathia", "position": "SP", "war_score": 6.2 },
+    { "name": "Mariano Rivera", "position": "RP", "war_score": 3.8 }
+  ],
+  "2010 San Francisco Giants": [
+    { "name": "Buster Posey", "position": "C", "war_score": 3.9 },
+    { "name": "Aubrey Huff", "position": "INF", "war_score": 5.7 },
+    { "name": "Pablo Sandoval", "position": "INF", "war_score": 2.1 },
+    { "name": "Andres Torres", "position": "OF", "war_score": 5.3 },
+    { "name": "Cody Ross", "position": "OF", "war_score": 2.4 },
+    { "name": "Tim Lincecum", "position": "SP", "war_score": 4.3 },
+    { "name": "Brian Wilson", "position": "RP", "war_score": 3.4 }
+  ],
+  "2010 Texas Rangers": [
+    { "name": "Bengie Molina", "position": "C", "war_score": 1.4 },
+    { "name": "Michael Young", "position": "INF", "war_score": 3.1 },
+    { "name": "Ian Kinsler", "position": "INF", "war_score": 4.2 },
+    { "name": "Josh Hamilton", "position": "OF", "war_score": 8.7 },
+    { "name": "Nelson Cruz", "position": "OF", "war_score": 4.6 },
+    { "name": "C.J. Wilson", "position": "SP", "war_score": 5.3 },
+    { "name": "Neftali Feliz", "position": "RP", "war_score": 2.9 }
+  ],
+  "2011 St. Louis Cardinals": [
+    { "name": "Yadier Molina", "position": "C", "war_score": 4.4 },
+    { "name": "Albert Pujols", "position": "INF", "war_score": 5.3 },
+    { "name": "David Freese", "position": "INF", "war_score": 2.4 },
+    { "name": "Matt Holliday", "position": "OF", "war_score": 4.7 },
+    { "name": "Lance Berkman", "position": "OF", "war_score": 4.5 },
+    { "name": "Chris Carpenter", "position": "SP", "war_score": 4.1 },
+    { "name": "Jason Motte", "position": "RP", "war_score": 2.7 }
+  ],
+  "2011 Philadelphia Phillies": [
+    { "name": "Carlos Ruiz", "position": "C", "war_score": 3.4 },
+    { "name": "Chase Utley", "position": "INF", "war_score": 4.3 },
+    { "name": "Placido Polanco", "position": "INF", "war_score": 3.7 },
+    { "name": "Shane Victorino", "position": "OF", "war_score": 5.8 },
+    { "name": "Hunter Pence", "position": "OF", "war_score": 5.1 },
+    { "name": "Roy Halladay", "position": "SP", "war_score": 8.8 },
+    { "name": "Cliff Lee", "position": "SP", "war_score": 8.5 },
+    { "name": "Ryan Madson", "position": "RP", "war_score": 2.6 }
+  ],
+  "2012 San Francisco Giants": [
+    { "name": "Buster Posey", "position": "C", "war_score": 7.6 },
+    { "name": "Brandon Belt", "position": "INF", "war_score": 3.6 },
+    { "name": "Brandon Crawford", "position": "INF", "war_score": 3.2 },
+    { "name": "Melky Cabrera", "position": "OF", "war_score": 4.7 },
+    { "name": "Angel Pagan", "position": "OF", "war_score": 4.9 },
+    { "name": "Matt Cain", "position": "SP", "war_score": 4.8 },
+    { "name": "Sergio Romo", "position": "RP", "war_score": 2.7 }
+  ],
+  "2012 Detroit Tigers": [
+    { "name": "Alex Avila", "position": "C", "war_score": 2.5 },
+    { "name": "Miguel Cabrera", "position": "INF", "war_score": 7.1 },
+    { "name": "Prince Fielder", "position": "INF", "war_score": 4.7 },
+    { "name": "Austin Jackson", "position": "OF", "war_score": 5.4 },
+    { "name": "Andy Dirks", "position": "OF", "war_score": 3.1 },
+    { "name": "Justin Verlander", "position": "SP", "war_score": 8.1 },
+    { "name": "Joaquin Benoit", "position": "RP", "war_score": 2.2 }
+  ],
+  "2013 Boston RedSox": [
+    { "name": "Jarrod Saltalamacchia", "position": "C", "war_score": 2.9 },
+    { "name": "Dustin Pedroia", "position": "INF", "war_score": 6.7 },
+    { "name": "David Ortiz", "position": "INF", "war_score": 4.9 },
+    { "name": "Shane Victorino", "position": "OF", "war_score": 6.1 },
+    { "name": "Jacoby Ellsbury", "position": "OF", "war_score": 5.8 },
+    { "name": "Jon Lester", "position": "SP", "war_score": 4.6 },
+    { "name": "Koji Uehara", "position": "RP", "war_score": 3.9 }
+  ],
+  "2013 Pittsburgh Pirates": [
+    { "name": "Russell Martin", "position": "C", "war_score": 4.4 },
+    { "name": "Pedro Alvarez", "position": "INF", "war_score": 3.4 },
+    { "name": "Neil Walker", "position": "INF", "war_score": 3.7 },
+    { "name": "Andrew McCutchen", "position": "OF", "war_score": 7.8 },
+    { "name": "Starling Marte", "position": "OF", "war_score": 5.4 },
+    { "name": "Francisco Liriano", "position": "SP", "war_score": 3.9 },
+    { "name": "Mark Melancon", "position": "RP", "war_score": 3.1 }
+  ],
+  "2014 San Francisco Giants": [
+    { "name": "Buster Posey", "position": "C", "war_score": 5.5 },
+    { "name": "Joe Panik", "position": "INF", "war_score": 2.4 },
+    { "name": "Pablo Sandoval", "position": "INF", "war_score": 3.6 },
+    { "name": "Hunter Pence", "position": "OF", "war_score": 4.7 },
+    { "name": "Gregor Blanco", "position": "OF", "war_score": 2.8 },
+    { "name": "Madison Bumgarner", "position": "SP", "war_score": 4.7 },
+    { "name": "Santiago Casilla", "position": "RP", "war_score": 2.6 }
+  ],
+  "2014 Los Angeles Angels": [
+    { "name": "Chris Iannetta", "position": "C", "war_score": 2.9 },
+    { "name": "Howie Kendrick", "position": "INF", "war_score": 5.4 },
+    { "name": "Erick Aybar", "position": "INF", "war_score": 4.2 },
+    { "name": "Mike Trout", "position": "OF", "war_score": 7.7 },
+    { "name": "Kole Calhoun", "position": "OF", "war_score": 4.0 },
+    { "name": "Garrett Richards", "position": "SP", "war_score": 4.4 },
+    { "name": "Huston Street", "position": "RP", "war_score": 2.5 }
+  ],
+  "2015 Kansas City Royals": [
+    { "name": "Salvador Perez", "position": "C", "war_score": 2.6 },
+    { "name": "Eric Hosmer", "position": "INF", "war_score": 4.1 },
+    { "name": "Mike Moustakas", "position": "INF", "war_score": 4.4 },
+    { "name": "Lorenzo Cain", "position": "OF", "war_score": 7.1 },
+    { "name": "Alex Gordon", "position": "OF", "war_score": 3.2 },
+    { "name": "Edinson Volquez", "position": "SP", "war_score": 3.8 },
+    { "name": "Wade Davis", "position": "RP", "war_score": 4.1 }
+  ],
+  "2015 Toronto BlueJays": [
+    { "name": "Russell Martin", "position": "C", "war_score": 3.5 },
+    { "name": "Josh Donaldson", "position": "INF", "war_score": 7.1 },
+    { "name": "Edwin Encarnacion", "position": "INF", "war_score": 4.7 },
+    { "name": "Jose Bautista", "position": "OF", "war_score": 5.3 },
+    { "name": "Kevin Pillar", "position": "OF", "war_score": 5.2 },
+    { "name": "David Price", "position": "SP", "war_score": 4.4 },
+    { "name": "Roberto Osuna", "position": "RP", "war_score": 2.6 }
+  ],
+  "2016 Chicago Cubs": [
+    { "name": "Willson Contreras", "position": "C", "war_score": 3.2 },
+    { "name": "Kris Bryant", "position": "INF", "war_score": 7.3 },
+    { "name": "Anthony Rizzo", "position": "INF", "war_score": 5.4 },
+    { "name": "Dexter Fowler", "position": "OF", "war_score": 4.4 },
+    { "name": "Jason Heyward", "position": "OF", "war_score": 1.6 },
+    { "name": "Kyle Hendricks", "position": "SP", "war_score": 5.9 },
+    { "name": "Aroldis Chapman", "position": "RP", "war_score": 3.1 }
+  ],
+  "2016 Cleveland Indians": [
+    { "name": "Yan Gomes", "position": "C", "war_score": 1.2 },
+    { "name": "Francisco Lindor", "position": "INF", "war_score": 5.6 },
+    { "name": "Jose Ramirez", "position": "INF", "war_score": 4.6 },
+    { "name": "Tyler Naquin", "position": "OF", "war_score": 2.5 },
+    { "name": "Rajai Davis", "position": "OF", "war_score": 2.2 },
+    { "name": "Corey Kluber", "position": "SP", "war_score": 6.4 },
+    { "name": "Andrew Miller", "position": "RP", "war_score": 4.2 }
+  ],
+  "2017 Houston Astros": [
+    { "name": "Brian McCann", "position": "C", "war_score": 2.2 },
+    { "name": "Jose Altuve", "position": "INF", "war_score": 8.1 },
+    { "name": "Carlos Correa", "position": "INF", "war_score": 6.7 },
+    { "name": "George Springer", "position": "OF", "war_score": 4.6 },
+    { "name": "Josh Reddick", "position": "OF", "war_score": 4.0 },
+    { "name": "Justin Verlander", "position": "SP", "war_score": 6.7 },
+    { "name": "Ken Giles", "position": "RP", "war_score": 2.6 }
+  ],
+  "2017 Los Angeles Dodgers": [
+    { "name": "Austin Barnes", "position": "C", "war_score": 3.1 },
+    { "name": "Justin Turner", "position": "INF", "war_score": 5.7 },
+    { "name": "Corey Seager", "position": "INF", "war_score": 5.8 },
+    { "name": "Cody Bellinger", "position": "OF", "war_score": 4.2 },
+    { "name": "Chris Taylor", "position": "OF", "war_score": 4.7 },
+    { "name": "Clayton Kershaw", "position": "SP", "war_score": 5.2 },
+    { "name": "Kenley Jansen", "position": "RP", "war_score": 4.1 }
+  ],
+  "2018 Boston RedSox": [
+    { "name": "Christian Vazquez", "position": "C", "war_score": 1.1 },
+    { "name": "Xander Bogaerts", "position": "INF", "war_score": 3.8 },
+    { "name": "Mitch Moreland", "position": "INF", "war_score": 2.2 },
+    { "name": "Mookie Betts", "position": "OF", "war_score": 10.7 },
+    { "name": "J.D. Martinez", "position": "OF", "war_score": 6.5 },
+    { "name": "Chris Sale", "position": "SP", "war_score": 6.7 },
+    { "name": "Craig Kimbrel", "position": "RP", "war_score": 2.8 }
+  ],
+  "2018 Milwaukee Brewers": [
+    { "name": "Manny Pina", "position": "C", "war_score": 1.9 },
+    { "name": "Travis Shaw", "position": "INF", "war_score": 3.5 },
+    { "name": "Jesus Aguilar", "position": "INF", "war_score": 3.2 },
+    { "name": "Christian Yelich", "position": "OF", "war_score": 7.3 },
+    { "name": "Lorenzo Cain", "position": "OF", "war_score": 6.9 },
+    { "name": "Jhoulys Chacin", "position": "SP", "war_score": 3.1 },
+    { "name": "Josh Hader", "position": "RP", "war_score": 3.4 }
+  ],
+  "2019 Washington Nationals": [
+    { "name": "Kurt Suzuki", "position": "C", "war_score": 1.7 },
+    { "name": "Anthony Rendon", "position": "INF", "war_score": 6.8 },
+    { "name": "Trea Turner", "position": "INF", "war_score": 3.6 },
+    { "name": "Juan Soto", "position": "OF", "war_score": 5.5 },
+    { "name": "Adam Eaton", "position": "OF", "war_score": 3.1 },
+    { "name": "Max Scherzer", "position": "SP", "war_score": 6.3 },
+    { "name": "Stephen Strasburg", "position": "SP", "war_score": 6.5 },
+    { "name": "Sean Doolittle", "position": "RP", "war_score": 1.8 }
+  ],
+  "2019 Houston Astros": [
+    { "name": "Robinson Chirinos", "position": "C", "war_score": 2.6 },
+    { "name": "Alex Bregman", "position": "INF", "war_score": 8.9 },
+    { "name": "Yuli Gurriel", "position": "INF", "war_score": 4.2 },
+    { "name": "George Springer", "position": "OF", "war_score": 6.5 },
+    { "name": "Michael Brantley", "position": "OF", "war_score": 5.6 },
+    { "name": "Gerrit Cole", "position": "SP", "war_score": 7.4 },
+    { "name": "Justin Verlander", "position": "SP", "war_score": 7.4 },
+    { "name": "Roberto Osuna", "position": "RP", "war_score": 2.5 }
+  ],
+  "2019 Minnesota Twins": [
+    { "name": "Mitch Garver", "position": "C", "war_score": 4.1 },
+    { "name": "Jorge Polanco", "position": "INF", "war_score": 5.1 },
+    { "name": "Nelson Cruz", "position": "INF", "war_score": 4.3 },
+    { "name": "Max Kepler", "position": "OF", "war_score": 4.2 },
+    { "name": "Eddie Rosario", "position": "OF", "war_score": 2.1 },
+    { "name": "Jose Berrios", "position": "SP", "war_score": 4.4 },
+    { "name": "Taylor Rogers", "position": "RP", "war_score": 2.8 }
+  ],
+  "2020 Los Angeles Dodgers": [
+    { "name": "Will Smith", "position": "C", "war_score": 4.5 },
+    { "name": "Corey Seager", "position": "INF", "war_score": 5.8 },
+    { "name": "Max Muncy", "position": "INF", "war_score": 2.8 },
+    { "name": "Mookie Betts", "position": "OF", "war_score": 8.6 },
+    { "name": "Cody Bellinger", "position": "OF", "war_score": 4.2 },
+    { "name": "Clayton Kershaw", "position": "SP", "war_score": 5.6 },
+    { "name": "Kenley Jansen", "position": "RP", "war_score": 2.9 }
+  ],
+  "2020 Tampa Bay Rays": [
+    { "name": "Mike Zunino", "position": "C", "war_score": 1.6 },
+    { "name": "Brandon Lowe", "position": "INF", "war_score": 5.9 },
+    { "name": "Willy Adames", "position": "INF", "war_score": 4.1 },
+    { "name": "Kevin Kiermaier", "position": "OF", "war_score": 3.7 },
+    { "name": "Randy Arozarena", "position": "OF", "war_score": 3.8 },
+    { "name": "Blake Snell", "position": "SP", "war_score": 4.5 },
+    { "name": "Nick Anderson", "position": "RP", "war_score": 3.4 }
+  ],
+  "2021 Atlanta Braves": [
+    { "name": "Travis d'Arnaud", "position": "C", "war_score": 1.7 },
+    { "name": "Freddie Freeman", "position": "INF", "war_score": 5.3 },
+    { "name": "Austin Riley", "position": "INF", "war_score": 6.3 },
+    { "name": "Ozzie Albies", "position": "INF", "war_score": 3.9 },
+    { "name": "Ronald Acuna Jr.", "position": "OF", "war_score": 4.3 },
+    { "name": "Jorge Soler", "position": "OF", "war_score": 2.4 },
+    { "name": "Max Fried", "position": "SP", "war_score": 5.5 },
+    { "name": "Will Smith", "position": "RP", "war_score": 2.1 }
+  ],
+  "2021 San Francisco Giants": [
+    { "name": "Buster Posey", "position": "C", "war_score": 3.5 },
+    { "name": "Brandon Crawford", "position": "INF", "war_score": 6.2 },
+    { "name": "Brandon Belt", "position": "INF", "war_score": 3.4 },
+    { "name": "Mike Yastrzemski", "position": "OF", "war_score": 2.7 },
+    { "name": "LaMonte Wade Jr.", "position": "OF", "war_score": 2.3 },
+    { "name": "Kevin Gausman", "position": "SP", "war_score": 5.3 },
+    { "name": "Tyler Rogers", "position": "RP", "war_score": 3.4 }
+  ],
+  "2021 Chicago WhiteSox": [
+    { "name": "Yasmani Grandal", "position": "C", "war_score": 3.7 },
+    { "name": "Tim Anderson", "position": "INF", "war_score": 4.8 },
+    { "name": "Jose Abreu", "position": "INF", "war_score": 3.4 },
+    { "name": "Luis Robert", "position": "OF", "war_score": 3.8 },
+    { "name": "Adam Engel", "position": "OF", "war_score": 2.1 },
+    { "name": "Lance Lynn", "position": "SP", "war_score": 5.5 },
+    { "name": "Liam Hendriks", "position": "RP", "war_score": 3.2 }
+  ],
+  "2022 Houston Astros": [
+    { "name": "Martin Maldonado", "position": "C", "war_score": 1.1 },
+    { "name": "Jose Altuve", "position": "INF", "war_score": 5.2 },
+    { "name": "Alex Bregman", "position": "INF", "war_score": 4.6 },
+    { "name": "Jeremy Pena", "position": "INF", "war_score": 4.9 },
+    { "name": "Yordan Alvarez", "position": "OF", "war_score": 6.8 },
+    { "name": "Kyle Tucker", "position": "OF", "war_score": 5.4 },
+    { "name": "Justin Verlander", "position": "SP", "war_score": 6.1 },
+    { "name": "Ryan Pressly", "position": "RP", "war_score": 2.5 }
+  ],
+  "2022 New York Yankees": [
+    { "name": "Jose Trevino", "position": "C", "war_score": 2.3 },
+    { "name": "Anthony Rizzo", "position": "INF", "war_score": 2.4 },
+    { "name": "DJ LeMahieu", "position": "INF", "war_score": 3.9 },
+    { "name": "Aaron Judge", "position": "OF", "war_score": 10.8 },
+    { "name": "Giancarlo Stanton", "position": "OF", "war_score": 1.6 },
+    { "name": "Nestor Cortes", "position": "SP", "war_score": 4.4 },
+    { "name": "Clay Holmes", "position": "RP", "war_score": 2.4 }
+  ],
+  "2022 New York Mets": [
+    { "name": "Tomas Nido", "position": "C", "war_score": 1.2 },
+    { "name": "Francisco Lindor", "position": "INF", "war_score": 5.6 },
+    { "name": "Jeff McNeil", "position": "INF", "war_score": 5.8 },
+    { "name": "Pete Alonso", "position": "INF", "war_score": 4.4 },
+    { "name": "Brandon Nimmo", "position": "OF", "war_score": 5.1 },
+    { "name": "Starling Marte", "position": "OF", "war_score": 3.8 },
+    { "name": "Max Scherzer", "position": "SP", "war_score": 5.2 },
+    { "name": "Edwin Diaz", "position": "RP", "war_score": 3.2 }
+  ],
+  "2022 St. Louis Cardinals": [
+    { "name": "Andrew Knizner", "position": "C", "war_score": 1.1 },
+    { "name": "Paul Goldschmidt", "position": "INF", "war_score": 7.7 },
+    { "name": "Nolan Arenado", "position": "INF", "war_score": 7.9 },
+    { "name": "Tommy Edman", "position": "INF", "war_score": 6.3 },
+    { "name": "Lars Nootbaar", "position": "OF", "war_score": 2.9 },
+    { "name": "Tyler O'Neill", "position": "OF", "war_score": 1.8 },
+    { "name": "Miles Mikolas", "position": "SP", "war_score": 4.3 },
+    { "name": "Ryan Helsley", "position": "RP", "war_score": 3.4 }
+  ],
+  "2022 Seattle Mariners": [
+    { "name": "Cal Raleigh", "position": "C", "war_score": 3.9 },
+    { "name": "Ty France", "position": "INF", "war_score": 3.1 },
+    { "name": "Eugenio Suarez", "position": "INF", "war_score": 4.0 },
+    { "name": "Julio Rodriguez", "position": "OF", "war_score": 6.2 },
+    { "name": "Mitch Haniger", "position": "OF", "war_score": 1.7 },
+    { "name": "Luis Castillo", "position": "SP", "war_score": 4.8 },
+    { "name": "Paul Sewald", "position": "RP", "war_score": 2.6 }
+  ],
+  "2023 Texas Rangers": [
+    { "name": "Jonah Heim", "position": "C", "war_score": 2.8 },
+    { "name": "Corey Seager", "position": "INF", "war_score": 6.9 },
+    { "name": "Marcus Semien", "position": "INF", "war_score": 7.4 },
+    { "name": "Adolis Garcia", "position": "OF", "war_score": 4.2 },
+    { "name": "Evan Carter", "position": "OF", "war_score": 2.1 },
+    { "name": "Nathan Eovaldi", "position": "SP", "war_score": 3.7 },
+    { "name": "Jose Leclerc", "position": "RP", "war_score": 2.2 }
+  ],
+  "2023 Atlanta Braves": [
+    { "name": "Sean Murphy", "position": "C", "war_score": 3.8 },
+    { "name": "Matt Olson", "position": "INF", "war_score": 7.4 },
+    { "name": "Austin Riley", "position": "INF", "war_score": 6.1 },
+    { "name": "Ronald Acuna Jr.", "position": "OF", "war_score": 8.4 },
+    { "name": "Michael Harris II", "position": "OF", "war_score": 4.1 },
+    { "name": "Spencer Strider", "position": "SP", "war_score": 4.4 },
+    { "name": "Raisel Iglesias", "position": "RP", "war_score": 2.3 }
+  ],
+  "2023 Baltimore Orioles": [
+    { "name": "Adley Rutschman", "position": "C", "war_score": 4.3 },
+    { "name": "Gunnar Henderson", "position": "INF", "war_score": 6.2 },
+    { "name": "Ryan Mountcastle", "position": "INF", "war_score": 2.4 },
+    { "name": "Cedric Mullins", "position": "OF", "war_score": 3.1 },
+    { "name": "Anthony Santander", "position": "OF", "war_score": 3.0 },
+    { "name": "Kyle Bradish", "position": "SP", "war_score": 4.9 },
+    { "name": "Felix Bautista", "position": "RP", "war_score": 3.0 }
+  ],
+  "2023 Arizona Diamondbacks": [
+    { "name": "Gabriel Moreno", "position": "C", "war_score": 4.3 },
+    { "name": "Ketel Marte", "position": "INF", "war_score": 4.9 },
+    { "name": "Christian Walker", "position": "INF", "war_score": 3.9 },
+    { "name": "Corbin Carroll", "position": "OF", "war_score": 5.4 },
+    { "name": "Lourdes Gurriel Jr.", "position": "OF", "war_score": 3.0 },
+    { "name": "Zac Gallen", "position": "SP", "war_score": 4.4 },
+    { "name": "Paul Sewald", "position": "RP", "war_score": 2.3 }
+  ],
+  "2023 Tampa Bay Rays": [
+    { "name": "Christian Bethancourt", "position": "C", "war_score": 1.3 },
+    { "name": "Yandy Diaz", "position": "INF", "war_score": 5.3 },
+    { "name": "Isaac Paredes", "position": "INF", "war_score": 4.2 },
+    { "name": "Randy Arozarena", "position": "OF", "war_score": 3.5 },
+    { "name": "Josh Lowe", "position": "OF", "war_score": 3.8 },
+    { "name": "Zach Eflin", "position": "SP", "war_score": 3.5 },
+    { "name": "Pete Fairbanks", "position": "RP", "war_score": 2.4 }
+  ],
+  "2024 Los Angeles Dodgers": [
+    { "name": "Will Smith", "position": "C", "war_score": 3.5 },
+    { "name": "Freddie Freeman", "position": "INF", "war_score": 4.7 },
+    { "name": "Mookie Betts", "position": "INF", "war_score": 4.8 },
+    { "name": "Shohei Ohtani", "position": "OF", "war_score": 9.2 },
+    { "name": "Teoscar Hernandez", "position": "OF", "war_score": 4.3 },
+    { "name": "Jack Flaherty", "position": "SP", "war_score": 3.8 },
+    { "name": "Evan Phillips", "position": "RP", "war_score": 2.1 }
+  ],
+  "2024 New York Yankees": [
+    { "name": "Austin Wells", "position": "C", "war_score": 2.5 },
+    { "name": "Anthony Volpe", "position": "INF", "war_score": 3.4 },
+    { "name": "Jazz Chisholm Jr.", "position": "INF", "war_score": 3.2 },
+    { "name": "Aaron Judge", "position": "OF", "war_score": 10.8 },
+    { "name": "Juan Soto", "position": "OF", "war_score": 7.9 },
+    { "name": "Gerrit Cole", "position": "SP", "war_score": 3.1 },
+    { "name": "Luke Weaver", "position": "RP", "war_score": 2.6 }
+  ],
+  "2024 Cleveland Guardians": [
+    { "name": "Bo Naylor", "position": "C", "war_score": 1.6 },
+    { "name": "Jose Ramirez", "position": "INF", "war_score": 6.8 },
+    { "name": "Andres Gimenez", "position": "INF", "war_score": 4.0 },
+    { "name": "Steven Kwan", "position": "OF", "war_score": 3.9 },
+    { "name": "Lane Thomas", "position": "OF", "war_score": 2.1 },
+    { "name": "Tanner Bibee", "position": "SP", "war_score": 3.7 },
+    { "name": "Emmanuel Clase", "position": "RP", "war_score": 4.5 }
+  ],
+  "2024 Philadelphia Phillies": [
+    { "name": "J.T. Realmuto", "position": "C", "war_score": 2.7 },
+    { "name": "Bryce Harper", "position": "INF", "war_score": 4.8 },
+    { "name": "Trea Turner", "position": "INF", "war_score": 3.8 },
+    { "name": "Brandon Marsh", "position": "OF", "war_score": 3.1 },
+    { "name": "Nick Castellanos", "position": "OF", "war_score": 1.8 },
+    { "name": "Zack Wheeler", "position": "SP", "war_score": 7.3 },
+    { "name": "Jeff Hoffman", "position": "RP", "war_score": 2.5 }
+  ],
+  "2024 San Diego Padres": [
+    { "name": "Luis Campusano", "position": "C", "war_score": 1.4 },
+    { "name": "Manny Machado", "position": "INF", "war_score": 4.2 },
+    { "name": "Jake Cronenworth", "position": "INF", "war_score": 2.5 },
+    { "name": "Jackson Merrill", "position": "OF", "war_score": 4.4 },
+    { "name": "Jurickson Profar", "position": "OF", "war_score": 3.6 },
+    { "name": "Dylan Cease", "position": "SP", "war_score": 4.8 },
+    { "name": "Robert Suarez", "position": "RP", "war_score": 2.7 }
+  ],
+  "2024 Kansas City Royals": [
+    { "name": "Salvador Perez", "position": "C", "war_score": 3.2 },
+    { "name": "Bobby Witt Jr.", "position": "INF", "war_score": 9.4 },
+    { "name": "Maikel Garcia", "position": "INF", "war_score": 1.8 },
+    { "name": "MJ Melendez", "position": "OF", "war_score": 1.5 },
+    { "name": "Kyle Isbel", "position": "OF", "war_score": 2.2 },
+    { "name": "Cole Ragans", "position": "SP", "war_score": 4.9 },
+    { "name": "Seth Lugo", "position": "SP", "war_score": 5.3 },
+    { "name": "Lucas Erceg", "position": "RP", "war_score": 2.4 }
+  ],
+  "2024 Detroit Tigers": [
+    { "name": "Jake Rogers", "position": "C", "war_score": 1.8 },
+    { "name": "Colt Keith", "position": "INF", "war_score": 2.1 },
+    { "name": "Matt Vierling", "position": "INF", "war_score": 3.1 },
+    { "name": "Riley Greene", "position": "OF", "war_score": 5.4 },
+    { "name": "Parker Meadows", "position": "OF", "war_score": 2.5 },
+    { "name": "Tarik Skubal", "position": "SP", "war_score": 6.3 },
+    { "name": "Tyler Holton", "position": "RP", "war_score": 3.2 }
+  ],
+  "2024 Milwaukee Brewers": [
+    { "name": "William Contreras", "position": "C", "war_score": 4.9 },
+    { "name": "Willy Adames", "position": "INF", "war_score": 3.1 },
+    { "name": "Brice Turang", "position": "INF", "war_score": 4.6 },
+    { "name": "Jackson Chourio", "position": "OF", "war_score": 3.8 },
+    { "name": "Sal Frelick", "position": "OF", "war_score": 2.7 },
+    { "name": "Freddy Peralta", "position": "SP", "war_score": 3.5 },
+    { "name": "Devin Williams", "position": "RP", "war_score": 2.4 }
+  ],
+  "2024 Baltimore Orioles": [
+    { "name": "Adley Rutschman", "position": "C", "war_score": 3.4 },
+    { "name": "Gunnar Henderson", "position": "INF", "war_score": 9.1 },
+    { "name": "Jordan Westburg", "position": "INF", "war_score": 3.2 },
+    { "name": "Anthony Santander", "position": "OF", "war_score": 2.9 },
+    { "name": "Colton Cowser", "position": "OF", "war_score": 3.1 },
+    { "name": "Corbin Burnes", "position": "SP", "war_score": 4.5 },
+    { "name": "Seranthony Dominguez", "position": "RP", "war_score": 1.9 }
+  ],
+  "2024 New York Mets": [
+    { "name": "Francisco Alvarez", "position": "C", "war_score": 2.1 },
+    { "name": "Francisco Lindor", "position": "INF", "war_score": 7.0 },
+    { "name": "Mark Vientos", "position": "INF", "war_score": 3.1 },
+    { "name": "Brandon Nimmo", "position": "OF", "war_score": 2.6 },
+    { "name": "Harrison Bader", "position": "OF", "war_score": 1.7 },
+    { "name": "Sean Manaea", "position": "SP", "war_score": 3.9 },
+    { "name": "Edwin Diaz", "position": "RP", "war_score": 2.3 }
+  ],
+  "2025 Los Angeles Dodgers": [
+    { "name": "Will Smith", "position": "C", "war_score": 3.9 },
+    { "name": "Mookie Betts", "position": "INF", "war_score": 6.4 },
+    { "name": "Freddie Freeman", "position": "INF", "war_score": 4.8 },
+    { "name": "Shohei Ohtani", "position": "OF", "war_score": 9.5 },
+    { "name": "Teoscar Hernandez", "position": "OF", "war_score": 4.1 },
+    { "name": "Yoshinobu Yamamoto", "position": "SP", "war_score": 4.6 },
+    { "name": "Tanner Scott", "position": "RP", "war_score": 3.1 }
+  ],
+  "2025 New York Mets": [
+    { "name": "Francisco Alvarez", "position": "C", "war_score": 3.2 },
+    { "name": "Francisco Lindor", "position": "INF", "war_score": 6.8 },
+    { "name": "Pete Alonso", "position": "INF", "war_score": 3.9 },
+    { "name": "Juan Soto", "position": "OF", "war_score": 8.4 },
+    { "name": "Brandon Nimmo", "position": "OF", "war_score": 3.5 },
+    { "name": "Kodai Senga", "position": "SP", "war_score": 4.2 },
+    { "name": "Edwin Diaz", "position": "RP", "war_score": 3.3 }
+  ],
+  "2025 Pittsburgh Pirates": [
+    { "name": "Joey Bart", "position": "C", "war_score": 2.2 },
+    { "name": "Oneil Cruz", "position": "INF", "war_score": 4.5 },
+    { "name": "Ke'Bryan Hayes", "position": "INF", "war_score": 2.8 },
+    { "name": "Bryan Reynolds", "position": "OF", "war_score": 3.7 },
+    { "name": "Jack Suwinski", "position": "OF", "war_score": 1.6 },
+    { "name": "Paul Skenes", "position": "SP", "war_score": 7.4 },
+    { "name": "David Bednar", "position": "RP", "war_score": 2.1 }
+  ],
+  "2025 Cincinnati Reds": [
+    { "name": "Tyler Stephenson", "position": "C", "war_score": 3.1 },
+    { "name": "Elly De La Cruz", "position": "INF", "war_score": 6.6 },
+    { "name": "Matt McLain", "position": "INF", "war_score": 3.9 },
+    { "name": "TJ Friedl", "position": "OF", "war_score": 2.7 },
+    { "name": "Spencer Steer", "position": "OF", "war_score": 2.8 },
+    { "name": "Hunter Greene", "position": "SP", "war_score": 5.8 },
+    { "name": "Alexis Diaz", "position": "RP", "war_score": 2.0 }
+  ],
+  "2025 Washington Nationals": [
+    { "name": "Keibert Ruiz", "position": "C", "war_score": 1.4 },
+    { "name": "CJ Abrams", "position": "INF", "war_score": 4.2 },
+    { "name": "Luis Garcia Jr.", "position": "INF", "war_score": 3.6 },
+    { "name": "James Wood", "position": "OF", "war_score": 4.9 },
+    { "name": "Dylan Crews", "position": "OF", "war_score": 3.4 },
+    { "name": "MacKenzie Gore", "position": "SP", "war_score": 3.7 },
+    { "name": "Kyle Finnegan", "position": "RP", "war_score": 1.9 }
+  ],
+  "2025 Miami Marlins": [
+    { "name": "Nick Fortes", "position": "C", "war_score": 1.1 },
+    { "name": "Xavier Edwards", "position": "INF", "war_score": 3.4 },
+    { "name": "Jake Burger", "position": "INF", "war_score": 2.2 },
+    { "name": "Jesus Sanchez", "position": "OF", "war_score": 2.3 },
+    { "name": "Kyle Stowers", "position": "OF", "war_score": 1.5 },
+    { "name": "Sandy Alcantara", "position": "SP", "war_score": 4.9 },
+    { "name": "Calvin Faucher", "position": "RP", "war_score": 1.8 }
+  ],
+  "2025 Oakland Athletics": [
+    { "name": "Shea Langeliers", "position": "C", "war_score": 2.9 },
+    { "name": "Zack Gelof", "position": "INF", "war_score": 2.6 },
+    { "name": "Jacob Wilson", "position": "INF", "war_score": 2.4 },
+    { "name": "Brent Rooker", "position": "OF", "war_score": 5.4 },
+    { "name": "Lawrence Butler", "position": "OF", "war_score": 4.1 },
+    { "name": "JP Sears", "position": "SP", "war_score": 2.7 },
+    { "name": "Mason Miller", "position": "RP", "war_score": 3.6 }
+  ]
+}

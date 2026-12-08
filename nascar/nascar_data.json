@@ -1,0 +1,1110 @@
+{
+  "1970 Dodge K&K": [
+    { "name": "Bobby Isaac", "position": "LEAD", "rating_score": 96.4 },
+    { "name": "Dave Marcis", "position": "NO2", "rating_score": 76.8 },
+    { "name": "Dick Brooks", "position": "NO3", "rating_score": 74.2 },
+    { "name": "Charlie Glotzbach", "position": "NO2", "rating_score": 81.5 },
+    { "name": "Harry Hyde", "position": "CREW", "rating_score": 95.8 }
+  ],
+  "1970 Plymouth Petty": [
+    { "name": "Richard Petty", "position": "LEAD", "rating_score": 94.8 },
+    { "name": "Pete Hamilton", "position": "NO2", "rating_score": 88.2 },
+    { "name": "Jim Paschal", "position": "NO3", "rating_score": 71.4 },
+    { "name": "Dale Inman", "position": "CREW", "rating_score": 96.5 },
+    { "name": "Maurice Petty", "position": "CREW", "rating_score": 91.0 }
+  ],
+  "1971 Plymouth Petty": [
+    { "name": "Richard Petty", "position": "LEAD", "rating_score": 99.1 },
+    { "name": "Buddy Baker", "position": "NO2", "rating_score": 87.6 },
+    { "name": "Ron Grable", "position": "NO3", "rating_score": 56.4 },
+    { "name": "Dale Inman", "position": "CREW", "rating_score": 98.4 }
+  ],
+  "1971 Mercury HolmanMoody": [
+    { "name": "Bobby Allison", "position": "LEAD", "rating_score": 94.2 },
+    { "name": "Fred Lorenzen", "position": "NO2", "rating_score": 78.5 },
+    { "name": "Cecil Gordon", "position": "NO3", "rating_score": 63.8 },
+    { "name": "Ralph Moody", "position": "CREW", "rating_score": 92.6 }
+  ],
+  "1972 Plymouth Petty": [
+    { "name": "Richard Petty", "position": "LEAD", "rating_score": 97.6 },
+    { "name": "Buddy Baker", "position": "NO2", "rating_score": 85.4 },
+    { "name": "Marty Robbins", "position": "NO3", "rating_score": 54.8 },
+    { "name": "Dale Inman", "position": "CREW", "rating_score": 97.2 }
+  ],
+  "1972 Chevrolet JuniorJohnson": [
+    { "name": "Bobby Allison", "position": "LEAD", "rating_score": 96.8 },
+    { "name": "Donnie Allison", "position": "NO2", "rating_score": 79.4 },
+    { "name": "Dean Dalton", "position": "NO3", "rating_score": 58.2 },
+    { "name": "Junior Johnson", "position": "CREW", "rating_score": 96.4 },
+    { "name": "Herb Nab", "position": "CREW", "rating_score": 91.8 }
+  ],
+  "1973 Mercury WoodBros": [
+    { "name": "David Pearson", "position": "LEAD", "rating_score": 97.9 },
+    { "name": "Cale Yarborough", "position": "NO2", "rating_score": 89.5 },
+    { "name": "J.D. McDuffie", "position": "NO3", "rating_score": 64.5 },
+    { "name": "Leonard Wood", "position": "CREW", "rating_score": 97.5 },
+    { "name": "Glen Wood", "position": "CREW", "rating_score": 93.2 }
+  ],
+  "1973 Chevrolet DeWitt": [
+    { "name": "Benny Parsons", "position": "LEAD", "rating_score": 92.4 },
+    { "name": "Coo Coo Marlin", "position": "NO2", "rating_score": 73.6 },
+    { "name": "Henley Gray", "position": "NO3", "rating_score": 55.9 },
+    { "name": "Travis Carter", "position": "CREW", "rating_score": 89.4 }
+  ],
+  "1974 Dodge Petty": [
+    { "name": "Richard Petty", "position": "LEAD", "rating_score": 97.8 },
+    { "name": "Richie Panch", "position": "NO2", "rating_score": 69.2 },
+    { "name": "Marty Robbins", "position": "NO3", "rating_score": 57.1 },
+    { "name": "Dale Inman", "position": "CREW", "rating_score": 97.4 }
+  ],
+  "1974 Chevrolet JuniorJohnson": [
+    { "name": "Cale Yarborough", "position": "LEAD", "rating_score": 95.6 },
+    { "name": "Richard Childress", "position": "NO2", "rating_score": 71.8 },
+    { "name": "Walter Ballard", "position": "NO3", "rating_score": 61.4 },
+    { "name": "Herb Nab", "position": "CREW", "rating_score": 93.8 },
+    { "name": "Junior Johnson", "position": "CREW", "rating_score": 95.2 }
+  ],
+  "1975 Dodge Petty": [
+    { "name": "Richard Petty", "position": "LEAD", "rating_score": 98.5 },
+    { "name": "Dave Marcis", "position": "NO2", "rating_score": 84.6 },
+    { "name": "Bruce Hill", "position": "NO3", "rating_score": 60.5 },
+    { "name": "Dale Inman", "position": "CREW", "rating_score": 98.0 }
+  ],
+  "1975 Mercury Penske": [
+    { "name": "Bobby Allison", "position": "LEAD", "rating_score": 90.4 },
+    { "name": "Donnie Allison", "position": "NO2", "rating_score": 77.9 },
+    { "name": "Neil Bonnett", "position": "NO3", "rating_score": 67.3 },
+    { "name": "Roger Penske", "position": "CREW", "rating_score": 91.5 }
+  ],
+  "1976 Chevrolet JuniorJohnson": [
+    { "name": "Cale Yarborough", "position": "LEAD", "rating_score": 97.4 },
+    { "name": "Benny Parsons", "position": "NO2", "rating_score": 88.7 },
+    { "name": "Frank Warren", "position": "NO3", "rating_score": 58.9 },
+    { "name": "Herb Nab", "position": "CREW", "rating_score": 95.6 },
+    { "name": "Tim Brewer", "position": "CREW", "rating_score": 91.2 }
+  ],
+  "1976 Mercury WoodBros": [
+    { "name": "David Pearson", "position": "LEAD", "rating_score": 96.9 },
+    { "name": "Lennie Pond", "position": "NO2", "rating_score": 78.4 },
+    { "name": "D.K. Ulrich", "position": "NO3", "rating_score": 62.1 },
+    { "name": "Leonard Wood", "position": "CREW", "rating_score": 96.8 }
+  ],
+  "1977 Chevrolet JuniorJohnson": [
+    { "name": "Cale Yarborough", "position": "LEAD", "rating_score": 98.2 },
+    { "name": "Skip Manning", "position": "NO2", "rating_score": 72.5 },
+    { "name": "Baxter Price", "position": "NO3", "rating_score": 54.6 },
+    { "name": "Tim Brewer", "position": "CREW", "rating_score": 96.7 },
+    { "name": "Junior Johnson", "position": "CREW", "rating_score": 96.1 }
+  ],
+  "1977 Chevrolet DiGard": [
+    { "name": "Darrell Waltrip", "position": "LEAD", "rating_score": 93.8 },
+    { "name": "Ricky Rudd", "position": "NO2", "rating_score": 74.9 },
+    { "name": "Tighe Scott", "position": "NO3", "rating_score": 65.2 },
+    { "name": "Buddy Parrott", "position": "CREW", "rating_score": 92.9 }
+  ],
+  "1978 Oldsmobile JuniorJohnson": [
+    { "name": "Cale Yarborough", "position": "LEAD", "rating_score": 97.9 },
+    { "name": "Lennie Pond", "position": "NO2", "rating_score": 79.1 },
+    { "name": "Roger Hamby", "position": "NO3", "rating_score": 57.8 },
+    { "name": "Tim Brewer", "position": "CREW", "rating_score": 96.9 }
+  ],
+  "1978 Ford BudMoore": [
+    { "name": "Bobby Allison", "position": "LEAD", "rating_score": 93.1 },
+    { "name": "Buddy Baker", "position": "NO2", "rating_score": 83.4 },
+    { "name": "Dick Brooks", "position": "NO3", "rating_score": 71.2 },
+    { "name": "Bud Moore", "position": "CREW", "rating_score": 94.0 },
+    { "name": "Waddell Wilson", "position": "CREW", "rating_score": 91.6 }
+  ],
+  "1979 Oldsmobile Petty": [
+    { "name": "Richard Petty", "position": "LEAD", "rating_score": 95.4 },
+    { "name": "Kyle Petty", "position": "NO2", "rating_score": 66.2 },
+    { "name": "Buddy Baker", "position": "NO3", "rating_score": 84.5 },
+    { "name": "Dale Inman", "position": "CREW", "rating_score": 96.0 }
+  ],
+  "1979 Chevrolet Osterlund": [
+    { "name": "Dale Earnhardt", "position": "LEAD", "rating_score": 89.6 },
+    { "name": "Joe Millikan", "position": "NO2", "rating_score": 75.8 },
+    { "name": "Harry Gant", "position": "NO3", "rating_score": 68.9 },
+    { "name": "Jake Elder", "position": "CREW", "rating_score": 93.4 },
+    { "name": "Doug Richert", "position": "CREW", "rating_score": 87.5 }
+  ],
+  "1980 Chevrolet Osterlund": [
+    { "name": "Dale Earnhardt", "position": "LEAD", "rating_score": 96.2 },
+    { "name": "Jody Ridley", "position": "NO2", "rating_score": 76.4 },
+    { "name": "Cecil Gordon", "position": "NO3", "rating_score": 57.5 },
+    { "name": "Doug Richert", "position": "CREW", "rating_score": 94.8 },
+    { "name": "Jake Elder", "position": "CREW", "rating_score": 91.2 }
+  ],
+  "1980 Chevrolet JuniorJohnson": [
+    { "name": "Cale Yarborough", "position": "LEAD", "rating_score": 95.1 },
+    { "name": "Benny Parsons", "position": "NO2", "rating_score": 89.2 },
+    { "name": "Richard Childress", "position": "NO3", "rating_score": 69.8 },
+    { "name": "Tim Brewer", "position": "CREW", "rating_score": 94.4 }
+  ],
+  "1981 Buick JuniorJohnson": [
+    { "name": "Darrell Waltrip", "position": "LEAD", "rating_score": 98.4 },
+    { "name": "Harry Gant", "position": "NO2", "rating_score": 86.7 },
+    { "name": "Lake Speed", "position": "NO3", "rating_score": 65.4 },
+    { "name": "Tim Brewer", "position": "CREW", "rating_score": 97.6 },
+    { "name": "Junior Johnson", "position": "CREW", "rating_score": 96.5 }
+  ],
+  "1981 Buick Ranier": [
+    { "name": "Bobby Allison", "position": "LEAD", "rating_score": 95.3 },
+    { "name": "Buddy Baker", "position": "NO2", "rating_score": 82.8 },
+    { "name": "Dave Marcis", "position": "NO3", "rating_score": 68.5 },
+    { "name": "Waddell Wilson", "position": "CREW", "rating_score": 94.7 }
+  ],
+  "1981 Pontiac Petty": [
+    { "name": "Richard Petty", "position": "LEAD", "rating_score": 88.9 },
+    { "name": "Kyle Petty", "position": "NO2", "rating_score": 69.4 },
+    { "name": "Tommy Gale", "position": "NO3", "rating_score": 54.2 },
+    { "name": "Dale Inman", "position": "CREW", "rating_score": 91.8 }
+  ],
+  "1982 Buick JuniorJohnson": [
+    { "name": "Darrell Waltrip", "position": "LEAD", "rating_score": 98.6 },
+    { "name": "Harry Gant", "position": "NO2", "rating_score": 87.9 },
+    { "name": "Morgan Shepherd", "position": "NO3", "rating_score": 71.6 },
+    { "name": "Jeff Hammond", "position": "CREW", "rating_score": 96.4 },
+    { "name": "Junior Johnson", "position": "CREW", "rating_score": 96.0 }
+  ],
+  "1982 Buick DiGard": [
+    { "name": "Bobby Allison", "position": "LEAD", "rating_score": 95.8 },
+    { "name": "Terry Labonte", "position": "NO2", "rating_score": 86.5 },
+    { "name": "Jimmy Means", "position": "NO3", "rating_score": 56.9 },
+    { "name": "Gary Nelson", "position": "CREW", "rating_score": 94.9 }
+  ],
+  "1983 Buick DiGard": [
+    { "name": "Bobby Allison", "position": "LEAD", "rating_score": 96.7 },
+    { "name": "Ricky Rudd", "position": "NO2", "rating_score": 83.4 },
+    { "name": "Ron Bouchard", "position": "NO3", "rating_score": 69.5 },
+    { "name": "Gary Nelson", "position": "CREW", "rating_score": 96.1 }
+  ],
+  "1983 Chevrolet JuniorJohnson": [
+    { "name": "Darrell Waltrip", "position": "LEAD", "rating_score": 95.2 },
+    { "name": "Neil Bonnett", "position": "NO2", "rating_score": 85.6 },
+    { "name": "Delma Cowart", "position": "NO3", "rating_score": 53.4 },
+    { "name": "Jeff Hammond", "position": "CREW", "rating_score": 94.5 }
+  ],
+  "1983 Ford BudMoore": [
+    { "name": "Dale Earnhardt", "position": "LEAD", "rating_score": 88.4 },
+    { "name": "Geoff Bodine", "position": "NO2", "rating_score": 79.8 },
+    { "name": "Dick Brooks", "position": "NO3", "rating_score": 62.7 },
+    { "name": "Bud Moore", "position": "CREW", "rating_score": 90.8 }
+  ],
+  "1984 Chevrolet Hagan": [
+    { "name": "Terry Labonte", "position": "LEAD", "rating_score": 94.9 },
+    { "name": "Harry Gant", "position": "NO2", "rating_score": 91.4 },
+    { "name": "Clark Dwyer", "position": "NO3", "rating_score": 58.6 },
+    { "name": "Dale Inman", "position": "CREW", "rating_score": 95.8 }
+  ],
+  "1984 Chevrolet Hendrick": [
+    { "name": "Geoff Bodine", "position": "LEAD", "rating_score": 87.8 },
+    { "name": "Ron Bouchard", "position": "NO2", "rating_score": 72.1 },
+    { "name": "Greg Sacks", "position": "NO3", "rating_score": 64.9 },
+    { "name": "Harry Hyde", "position": "CREW", "rating_score": 91.5 }
+  ],
+  "1984 Pontiac Curb": [
+    { "name": "Richard Petty", "position": "LEAD", "rating_score": 86.2 },
+    { "name": "Cale Yarborough", "position": "NO2", "rating_score": 88.5 },
+    { "name": "J.D. McDuffie", "position": "NO3", "rating_score": 55.2 },
+    { "name": "Mike Curb", "position": "CREW", "rating_score": 81.4 }
+  ],
+  "1985 Ford Melling": [
+    { "name": "Bill Elliott", "position": "LEAD", "rating_score": 98.7 },
+    { "name": "Kyle Petty", "position": "NO2", "rating_score": 77.4 },
+    { "name": "Eddie Bierschwale", "position": "NO3", "rating_score": 56.1 },
+    { "name": "Ernie Elliott", "position": "CREW", "rating_score": 98.2 }
+  ],
+  "1985 Chevrolet JuniorJohnson": [
+    { "name": "Darrell Waltrip", "position": "LEAD", "rating_score": 95.6 },
+    { "name": "Neil Bonnett", "position": "NO2", "rating_score": 89.4 },
+    { "name": "Buddy Arrington", "position": "NO3", "rating_score": 60.8 },
+    { "name": "Jeff Hammond", "position": "CREW", "rating_score": 95.4 },
+    { "name": "Tim Brewer", "position": "CREW", "rating_score": 92.1 }
+  ],
+  "1986 Chevrolet RCR": [
+    { "name": "Dale Earnhardt", "position": "LEAD", "rating_score": 97.5 },
+    { "name": "Ricky Rudd", "position": "NO2", "rating_score": 85.9 },
+    { "name": "Michael Waltrip", "position": "NO3", "rating_score": 62.4 },
+    { "name": "Kirk Shelmerdine", "position": "CREW", "rating_score": 96.8 }
+  ],
+  "1986 Chevrolet Hendrick": [
+    { "name": "Tim Richmond", "position": "LEAD", "rating_score": 96.4 },
+    { "name": "Geoff Bodine", "position": "NO2", "rating_score": 84.8 },
+    { "name": "Benny Parsons", "position": "NO3", "rating_score": 74.2 },
+    { "name": "Harry Hyde", "position": "CREW", "rating_score": 95.9 },
+    { "name": "Gary Nelson", "position": "CREW", "rating_score": 90.6 }
+  ],
+  "1987 Chevrolet RCR": [
+    { "name": "Dale Earnhardt", "position": "LEAD", "rating_score": 99.3 },
+    { "name": "Terry Labonte", "position": "NO2", "rating_score": 88.2 },
+    { "name": "Dale Jarrett", "position": "NO3", "rating_score": 64.7 },
+    { "name": "Kirk Shelmerdine", "position": "CREW", "rating_score": 98.5 }
+  ],
+  "1987 Ford Melling": [
+    { "name": "Bill Elliott", "position": "LEAD", "rating_score": 96.9 },
+    { "name": "Ricky Rudd", "position": "NO2", "rating_score": 86.4 },
+    { "name": "Derrike Cope", "position": "NO3", "rating_score": 61.5 },
+    { "name": "Ernie Elliott", "position": "CREW", "rating_score": 96.2 }
+  ],
+  "1988 Ford Melling": [
+    { "name": "Bill Elliott", "position": "LEAD", "rating_score": 96.5 },
+    { "name": "Davey Allison", "position": "NO2", "rating_score": 87.8 },
+    { "name": "Brad Noffsinger", "position": "NO3", "rating_score": 57.3 },
+    { "name": "Ernie Elliott", "position": "CREW", "rating_score": 96.0 }
+  ],
+  "1988 Pontiac BlueMax": [
+    { "name": "Rusty Wallace", "position": "LEAD", "rating_score": 95.7 },
+    { "name": "Phil Parsons", "position": "NO2", "rating_score": 78.6 },
+    { "name": "Rick Wilson", "position": "NO3", "rating_score": 66.8 },
+    { "name": "Barry Dodson", "position": "CREW", "rating_score": 95.1 }
+  ],
+  "1989 Pontiac BlueMax": [
+    { "name": "Rusty Wallace", "position": "LEAD", "rating_score": 96.8 },
+    { "name": "Ricky Rudd", "position": "NO2", "rating_score": 84.5 },
+    { "name": "Hut Stricklin", "position": "NO3", "rating_score": 65.2 },
+    { "name": "Barry Dodson", "position": "CREW", "rating_score": 96.3 }
+  ],
+  "1989 Chevrolet Hendrick": [
+    { "name": "Darrell Waltrip", "position": "LEAD", "rating_score": 93.4 },
+    { "name": "Ken Schrader", "position": "NO2", "rating_score": 86.9 },
+    { "name": "Geoff Bodine", "position": "NO3", "rating_score": 83.2 },
+    { "name": "Jeff Hammond", "position": "CREW", "rating_score": 92.8 },
+    { "name": "Waddell Wilson", "position": "CREW", "rating_score": 89.5 }
+  ],
+  "1989 Ford Roush": [
+    { "name": "Mark Martin", "position": "LEAD", "rating_score": 92.6 },
+    { "name": "Alan Kulwicki", "position": "NO2", "rating_score": 84.1 },
+    { "name": "Larry Pearson", "position": "NO3", "rating_score": 63.4 },
+    { "name": "Robin Pemberton", "position": "CREW", "rating_score": 91.9 }
+  ],
+  "1990 Chevrolet RCR": [
+    { "name": "Dale Earnhardt", "position": "LEAD", "rating_score": 98.8 },
+    { "name": "Ricky Rudd", "position": "NO2", "rating_score": 86.2 },
+    { "name": "Rob Moroso", "position": "NO3", "rating_score": 61.8 },
+    { "name": "Kirk Shelmerdine", "position": "CREW", "rating_score": 98.1 }
+  ],
+  "1990 Ford Roush": [
+    { "name": "Mark Martin", "position": "LEAD", "rating_score": 96.4 },
+    { "name": "Geoff Bodine", "position": "NO2", "rating_score": 91.2 },
+    { "name": "Chad Little", "position": "NO3", "rating_score": 58.9 },
+    { "name": "Robin Pemberton", "position": "CREW", "rating_score": 95.3 }
+  ],
+  "1991 Chevrolet RCR": [
+    { "name": "Dale Earnhardt", "position": "LEAD", "rating_score": 97.6 },
+    { "name": "Ernie Irvan", "position": "NO2", "rating_score": 89.4 },
+    { "name": "Stanley Smith", "position": "NO3", "rating_score": 55.4 },
+    { "name": "Kirk Shelmerdine", "position": "CREW", "rating_score": 97.0 }
+  ],
+  "1991 Oldsmobile LeoJackson": [
+    { "name": "Harry Gant", "position": "LEAD", "rating_score": 94.8 },
+    { "name": "Rick Mast", "position": "NO2", "rating_score": 71.5 },
+    { "name": "Mickey Gibbs", "position": "NO3", "rating_score": 54.6 },
+    { "name": "Andy Petree", "position": "CREW", "rating_score": 93.7 }
+  ],
+  "1991 Ford Yates": [
+    { "name": "Davey Allison", "position": "LEAD", "rating_score": 95.7 },
+    { "name": "Dale Jarrett", "position": "NO2", "rating_score": 78.6 },
+    { "name": "Hut Stricklin", "position": "NO3", "rating_score": 68.4 },
+    { "name": "Larry McReynolds", "position": "CREW", "rating_score": 95.2 }
+  ],
+  "1992 Ford AKRacing": [
+    { "name": "Alan Kulwicki", "position": "LEAD", "rating_score": 96.5 },
+    { "name": "Brett Bodine", "position": "NO2", "rating_score": 76.2 },
+    { "name": "Dick Trickle", "position": "NO3", "rating_score": 67.8 },
+    { "name": "Paul Andrews", "position": "CREW", "rating_score": 95.9 }
+  ],
+  "1992 Ford JuniorJohnson": [
+    { "name": "Bill Elliott", "position": "LEAD", "rating_score": 96.1 },
+    { "name": "Sterling Marlin", "position": "NO2", "rating_score": 85.4 },
+    { "name": "Jimmy Hensley", "position": "NO3", "rating_score": 64.9 },
+    { "name": "Tim Brewer", "position": "CREW", "rating_score": 95.6 },
+    { "name": "Mike Beam", "position": "CREW", "rating_score": 88.2 }
+  ],
+  "1992 Ford Yates": [
+    { "name": "Davey Allison", "position": "LEAD", "rating_score": 96.8 },
+    { "name": "Morgan Shepherd", "position": "NO2", "rating_score": 81.4 },
+    { "name": "Wally Dallenbach", "position": "NO3", "rating_score": 61.2 },
+    { "name": "Larry McReynolds", "position": "CREW", "rating_score": 96.4 }
+  ],
+  "1993 Chevrolet RCR": [
+    { "name": "Dale Earnhardt", "position": "LEAD", "rating_score": 98.2 },
+    { "name": "Dale Jarrett", "position": "NO2", "rating_score": 90.6 },
+    { "name": "Neil Bonnett", "position": "NO3", "rating_score": 63.5 },
+    { "name": "Andy Petree", "position": "CREW", "rating_score": 97.4 }
+  ],
+  "1993 Pontiac Penske": [
+    { "name": "Rusty Wallace", "position": "LEAD", "rating_score": 97.9 },
+    { "name": "Kyle Petty", "position": "NO2", "rating_score": 87.8 },
+    { "name": "Bobby Hillin", "position": "NO3", "rating_score": 59.4 },
+    { "name": "Buddy Parrott", "position": "CREW", "rating_score": 96.8 }
+  ],
+  "1993 Ford Roush": [
+    { "name": "Mark Martin", "position": "LEAD", "rating_score": 95.4 },
+    { "name": "Wally Dallenbach", "position": "NO2", "rating_score": 68.7 },
+    { "name": "P.J. Jones", "position": "NO3", "rating_score": 57.1 },
+    { "name": "Steve Hmiel", "position": "CREW", "rating_score": 94.2 }
+  ],
+  "1994 Chevrolet RCR": [
+    { "name": "Dale Earnhardt", "position": "LEAD", "rating_score": 98.7 },
+    { "name": "Sterling Marlin", "position": "NO2", "rating_score": 84.9 },
+    { "name": "Loy Allen", "position": "NO3", "rating_score": 54.8 },
+    { "name": "Andy Petree", "position": "CREW", "rating_score": 97.8 }
+  ],
+  "1994 Ford Penske": [
+    { "name": "Rusty Wallace", "position": "LEAD", "rating_score": 96.6 },
+    { "name": "Ernie Irvan", "position": "NO2", "rating_score": 95.1 },
+    { "name": "Jeremy Mayfield", "position": "NO3", "rating_score": 60.4 },
+    { "name": "Buddy Parrott", "position": "CREW", "rating_score": 95.7 }
+  ],
+  "1995 Chevrolet Hendrick": [
+    { "name": "Jeff Gordon", "position": "LEAD", "rating_score": 98.5 },
+    { "name": "Terry Labonte", "position": "NO2", "rating_score": 90.8 },
+    { "name": "Ken Schrader", "position": "NO3", "rating_score": 75.4 },
+    { "name": "Ray Evernham", "position": "CREW", "rating_score": 98.6 },
+    { "name": "Gary DeHart", "position": "CREW", "rating_score": 91.5 }
+  ],
+  "1995 Chevrolet MorganMcClure": [
+    { "name": "Sterling Marlin", "position": "LEAD", "rating_score": 92.8 },
+    { "name": "Bobby Hamilton", "position": "NO2", "rating_score": 77.6 },
+    { "name": "Randy LaJoie", "position": "NO3", "rating_score": 58.2 },
+    { "name": "Tony Glover", "position": "CREW", "rating_score": 92.1 }
+  ],
+  "1996 Chevrolet Hendrick": [
+    { "name": "Terry Labonte", "position": "LEAD", "rating_score": 97.4 },
+    { "name": "Jeff Gordon", "position": "NO2", "rating_score": 98.1 },
+    { "name": "Ken Schrader", "position": "NO3", "rating_score": 76.2 },
+    { "name": "Gary DeHart", "position": "CREW", "rating_score": 96.9 },
+    { "name": "Ray Evernham", "position": "CREW", "rating_score": 98.2 }
+  ],
+  "1996 Ford Yates": [
+    { "name": "Dale Jarrett", "position": "LEAD", "rating_score": 95.9 },
+    { "name": "Ernie Irvan", "position": "NO2", "rating_score": 88.6 },
+    { "name": "Johnny Benson", "position": "NO3", "rating_score": 69.4 },
+    { "name": "Todd Parrott", "position": "CREW", "rating_score": 95.6 },
+    { "name": "Larry McReynolds", "position": "CREW", "rating_score": 92.4 }
+  ],
+  "1997 Chevrolet Hendrick": [
+    { "name": "Jeff Gordon", "position": "LEAD", "rating_score": 98.9 },
+    { "name": "Terry Labonte", "position": "NO2", "rating_score": 89.5 },
+    { "name": "Ricky Craven", "position": "NO3", "rating_score": 74.1 },
+    { "name": "Ray Evernham", "position": "CREW", "rating_score": 98.8 }
+  ],
+  "1997 Ford Roush": [
+    { "name": "Mark Martin", "position": "LEAD", "rating_score": 96.2 },
+    { "name": "Jeff Burton", "position": "NO2", "rating_score": 93.4 },
+    { "name": "Ted Musgrave", "position": "NO3", "rating_score": 78.6 },
+    { "name": "Chad Little", "position": "NO3", "rating_score": 63.1 },
+    { "name": "Jimmy Fennig", "position": "CREW", "rating_score": 95.8 },
+    { "name": "Buddy Parrott", "position": "CREW", "rating_score": 93.6 }
+  ],
+  "1998 Chevrolet Hendrick": [
+    { "name": "Jeff Gordon", "position": "LEAD", "rating_score": 99.8 },
+    { "name": "Terry Labonte", "position": "NO2", "rating_score": 87.4 },
+    { "name": "Wally Dallenbach", "position": "NO3", "rating_score": 66.8 },
+    { "name": "Ray Evernham", "position": "CREW", "rating_score": 99.6 }
+  ],
+  "1998 Ford Roush": [
+    { "name": "Mark Martin", "position": "LEAD", "rating_score": 97.6 },
+    { "name": "Jeff Burton", "position": "NO2", "rating_score": 92.8 },
+    { "name": "Johnny Benson", "position": "NO3", "rating_score": 73.5 },
+    { "name": "Kevin Lepage", "position": "NO3", "rating_score": 65.4 },
+    { "name": "Jimmy Fennig", "position": "CREW", "rating_score": 97.1 }
+  ],
+  "1998 Ford Penske": [
+    { "name": "Rusty Wallace", "position": "LEAD", "rating_score": 93.7 },
+    { "name": "Jeremy Mayfield", "position": "NO2", "rating_score": 89.2 },
+    { "name": "Kenny Irwin", "position": "NO3", "rating_score": 68.1 },
+    { "name": "Paul Andrews", "position": "CREW", "rating_score": 91.8 },
+    { "name": "Robin Pemberton", "position": "CREW", "rating_score": 92.6 }
+  ],
+  "1999 Ford Yates": [
+    { "name": "Dale Jarrett", "position": "LEAD", "rating_score": 98.4 },
+    { "name": "Kenny Irwin", "position": "NO2", "rating_score": 74.6 },
+    { "name": "Elliott Sadler", "position": "NO3", "rating_score": 65.9 },
+    { "name": "Todd Parrott", "position": "CREW", "rating_score": 97.9 }
+  ],
+  "1999 Pontiac Gibbs": [
+    { "name": "Bobby Labonte", "position": "LEAD", "rating_score": 96.7 },
+    { "name": "Tony Stewart", "position": "NO2", "rating_score": 94.5 },
+    { "name": "Ward Burton", "position": "NO3", "rating_score": 85.2 },
+    { "name": "Jimmy Makar", "position": "CREW", "rating_score": 96.4 },
+    { "name": "Greg Zipadelli", "position": "CREW", "rating_score": 94.8 }
+  ],
+  "2000 Pontiac Gibbs": [
+    { "name": "Bobby Labonte", "position": "LEAD", "rating_score": 97.8 },
+    { "name": "Tony Stewart", "position": "NO2", "rating_score": 95.1 },
+    { "name": "John Andretti", "position": "NO3", "rating_score": 71.4 },
+    { "name": "Jimmy Makar", "position": "CREW", "rating_score": 97.6 },
+    { "name": "Greg Zipadelli", "position": "CREW", "rating_score": 94.9 }
+  ],
+  "2000 Chevrolet RCR": [
+    { "name": "Dale Earnhardt", "position": "LEAD", "rating_score": 96.2 },
+    { "name": "Mike Skinner", "position": "NO2", "rating_score": 81.8 },
+    { "name": "Dave Marcis", "position": "NO3", "rating_score": 56.4 },
+    { "name": "Kevin Hamlin", "position": "CREW", "rating_score": 93.8 },
+    { "name": "Larry McReynolds", "position": "CREW", "rating_score": 88.5 }
+  ],
+  "2000 Ford Yates": [
+    { "name": "Dale Jarrett", "position": "LEAD", "rating_score": 94.8 },
+    { "name": "Ricky Rudd", "position": "NO2", "rating_score": 93.4 },
+    { "name": "David Gilliland", "position": "NO3", "rating_score": 61.2 },
+    { "name": "Todd Parrott", "position": "CREW", "rating_score": 94.6 },
+    { "name": "Michael McSwain", "position": "CREW", "rating_score": 92.8 }
+  ],
+  "2001 Chevrolet Hendrick": [
+    { "name": "Jeff Gordon", "position": "LEAD", "rating_score": 98.4 },
+    { "name": "Jerry Nadeau", "position": "NO2", "rating_score": 78.6 },
+    { "name": "Terry Labonte", "position": "NO3", "rating_score": 73.1 },
+    { "name": "Robbie Loomis", "position": "CREW", "rating_score": 97.5 },
+    { "name": "Gary DeHart", "position": "CREW", "rating_score": 84.2 }
+  ],
+  "2001 Chevrolet DEI": [
+    { "name": "Dale Earnhardt Jr.", "position": "LEAD", "rating_score": 93.8 },
+    { "name": "Michael Waltrip", "position": "NO2", "rating_score": 83.4 },
+    { "name": "Steve Park", "position": "NO3", "rating_score": 86.2 },
+    { "name": "Tony Eury Sr.", "position": "CREW", "rating_score": 93.2 },
+    { "name": "Paul Andrews", "position": "CREW", "rating_score": 88.4 }
+  ],
+  "2001 Dodge Ganassi": [
+    { "name": "Sterling Marlin", "position": "LEAD", "rating_score": 94.2 },
+    { "name": "Jason Leffler", "position": "NO2", "rating_score": 58.7 },
+    { "name": "Jimmy Spencer", "position": "NO3", "rating_score": 72.9 },
+    { "name": "Tony Glover", "position": "CREW", "rating_score": 93.5 }
+  ],
+  "2002 Pontiac Gibbs": [
+    { "name": "Tony Stewart", "position": "LEAD", "rating_score": 97.4 },
+    { "name": "Bobby Labonte", "position": "NO2", "rating_score": 85.9 },
+    { "name": "Mike Bliss", "position": "NO3", "rating_score": 57.6 },
+    { "name": "Greg Zipadelli", "position": "CREW", "rating_score": 97.1 },
+    { "name": "Jimmy Makar", "position": "CREW", "rating_score": 89.4 }
+  ],
+  "2002 Ford Roush": [
+    { "name": "Mark Martin", "position": "LEAD", "rating_score": 96.1 },
+    { "name": "Kurt Busch", "position": "NO2", "rating_score": 94.8 },
+    { "name": "Matt Kenseth", "position": "NO3", "rating_score": 93.5 },
+    { "name": "Jeff Burton", "position": "NO3", "rating_score": 84.2 },
+    { "name": "Ben Leslie", "position": "CREW", "rating_score": 94.4 },
+    { "name": "Jimmy Fennig", "position": "CREW", "rating_score": 95.6 }
+  ],
+  "2002 Dodge Evernham": [
+    { "name": "Bill Elliott", "position": "LEAD", "rating_score": 90.4 },
+    { "name": "Jeremy Mayfield", "position": "NO2", "rating_score": 76.8 },
+    { "name": "Casey Atwood", "position": "NO3", "rating_score": 59.4 },
+    { "name": "Ray Evernham", "position": "CREW", "rating_score": 93.8 },
+    { "name": "Mike Ford", "position": "CREW", "rating_score": 89.2 }
+  ],
+  "2003 Ford Roush": [
+    { "name": "Matt Kenseth", "position": "LEAD", "rating_score": 97.2 },
+    { "name": "Kurt Busch", "position": "NO2", "rating_score": 89.6 },
+    { "name": "Greg Biffle", "position": "NO3", "rating_score": 79.4 },
+    { "name": "Robbie Reiser", "position": "CREW", "rating_score": 96.8 },
+    { "name": "Jimmy Fennig", "position": "CREW", "rating_score": 91.2 }
+  ],
+  "2003 Dodge Penske": [
+    { "name": "Ryan Newman", "position": "LEAD", "rating_score": 96.4 },
+    { "name": "Rusty Wallace", "position": "NO2", "rating_score": 84.8 },
+    { "name": "Brendan Gaughan", "position": "NO3", "rating_score": 63.5 },
+    { "name": "Matt Borland", "position": "CREW", "rating_score": 95.9 }
+  ],
+  "2003 Chevrolet RCR": [
+    { "name": "Kevin Harvick", "position": "LEAD", "rating_score": 91.5 },
+    { "name": "Robby Gordon", "position": "NO2", "rating_score": 82.6 },
+    { "name": "Jeff Green", "position": "NO3", "rating_score": 66.1 },
+    { "name": "Todd Berrier", "position": "CREW", "rating_score": 90.4 }
+  ],
+  "2004 Ford Roush": [
+    { "name": "Kurt Busch", "position": "LEAD", "rating_score": 97.5 },
+    { "name": "Mark Martin", "position": "NO2", "rating_score": 93.2 },
+    { "name": "Matt Kenseth", "position": "NO3", "rating_score": 90.8 },
+    { "name": "Carl Edwards", "position": "NO3", "rating_score": 81.4 },
+    { "name": "Jimmy Fennig", "position": "CREW", "rating_score": 97.3 }
+  ],
+  "2004 Chevrolet Hendrick": [
+    { "name": "Jimmie Johnson", "position": "LEAD", "rating_score": 98.2 },
+    { "name": "Jeff Gordon", "position": "NO2", "rating_score": 97.1 },
+    { "name": "Brian Vickers", "position": "NO3", "rating_score": 73.8 },
+    { "name": "Chad Knaus", "position": "CREW", "rating_score": 98.4 },
+    { "name": "Robbie Loomis", "position": "CREW", "rating_score": 95.2 }
+  ],
+  "2004 Dodge Penske": [
+    { "name": "Ryan Newman", "position": "LEAD", "rating_score": 91.8 },
+    { "name": "Rusty Wallace", "position": "NO2", "rating_score": 85.4 },
+    { "name": "Travis Kvapil", "position": "NO3", "rating_score": 61.9 },
+    { "name": "Matt Borland", "position": "CREW", "rating_score": 91.0 }
+  ],
+  "2005 Chevrolet Gibbs": [
+    { "name": "Tony Stewart", "position": "LEAD", "rating_score": 98.1 },
+    { "name": "Bobby Labonte", "position": "NO2", "rating_score": 76.4 },
+    { "name": "Jason Leffler", "position": "NO3", "rating_score": 56.8 },
+    { "name": "Denny Hamlin", "position": "NO2", "rating_score": 82.5 },
+    { "name": "Greg Zipadelli", "position": "CREW", "rating_score": 97.7 }
+  ],
+  "2005 Ford Roush": [
+    { "name": "Greg Biffle", "position": "LEAD", "rating_score": 96.8 },
+    { "name": "Carl Edwards", "position": "NO2", "rating_score": 95.6 },
+    { "name": "Mark Martin", "position": "NO3", "rating_score": 92.9 },
+    { "name": "Doug Richert", "position": "CREW", "rating_score": 95.4 },
+    { "name": "Bob Osborne", "position": "CREW", "rating_score": 94.8 }
+  ],
+  "2006 Chevrolet Hendrick": [
+    { "name": "Jimmie Johnson", "position": "LEAD", "rating_score": 98.6 },
+    { "name": "Jeff Gordon", "position": "NO2", "rating_score": 93.4 },
+    { "name": "Kyle Busch", "position": "NO3", "rating_score": 88.7 },
+    { "name": "Chad Knaus", "position": "CREW", "rating_score": 98.8 },
+    { "name": "Steve Letarte", "position": "CREW", "rating_score": 92.1 }
+  ],
+  "2006 Dodge Evernham": [
+    { "name": "Kasey Kahne", "position": "LEAD", "rating_score": 95.2 },
+    { "name": "Scott Riggs", "position": "NO2", "rating_score": 74.6 },
+    { "name": "Jeremy Mayfield", "position": "NO3", "rating_score": 60.2 },
+    { "name": "Kenny Francis", "position": "CREW", "rating_score": 94.3 }
+  ],
+  "2007 Chevrolet Hendrick": [
+    { "name": "Jimmie Johnson", "position": "LEAD", "rating_score": 99.6 },
+    { "name": "Jeff Gordon", "position": "NO2", "rating_score": 98.4 },
+    { "name": "Kyle Busch", "position": "NO3", "rating_score": 90.2 },
+    { "name": "Casey Mears", "position": "NO3", "rating_score": 75.8 },
+    { "name": "Chad Knaus", "position": "CREW", "rating_score": 99.5 },
+    { "name": "Steve Letarte", "position": "CREW", "rating_score": 96.2 }
+  ],
+  "2007 Chevrolet RCR": [
+    { "name": "Clint Bowyer", "position": "LEAD", "rating_score": 93.6 },
+    { "name": "Jeff Burton", "position": "NO2", "rating_score": 90.8 },
+    { "name": "Kevin Harvick", "position": "NO3", "rating_score": 89.4 },
+    { "name": "Gil Martin", "position": "CREW", "rating_score": 92.5 },
+    { "name": "Todd Berrier", "position": "CREW", "rating_score": 90.1 }
+  ],
+  "2008 Ford Roush": [
+    { "name": "Carl Edwards", "position": "LEAD", "rating_score": 98.3 },
+    { "name": "Greg Biffle", "position": "NO2", "rating_score": 93.7 },
+    { "name": "Matt Kenseth", "position": "NO3", "rating_score": 89.2 },
+    { "name": "David Ragan", "position": "NO3", "rating_score": 78.4 },
+    { "name": "Bob Osborne", "position": "CREW", "rating_score": 97.6 }
+  ],
+  "2008 Toyota Gibbs": [
+    { "name": "Kyle Busch", "position": "LEAD", "rating_score": 97.2 },
+    { "name": "Tony Stewart", "position": "NO2", "rating_score": 91.5 },
+    { "name": "Denny Hamlin", "position": "NO3", "rating_score": 90.8 },
+    { "name": "Steve Addington", "position": "CREW", "rating_score": 95.8 },
+    { "name": "Mike Ford", "position": "CREW", "rating_score": 91.4 }
+  ],
+  "2009 Chevrolet Hendrick": [
+    { "name": "Jimmie Johnson", "position": "LEAD", "rating_score": 99.1 },
+    { "name": "Mark Martin", "position": "NO2", "rating_score": 96.4 },
+    { "name": "Jeff Gordon", "position": "NO3", "rating_score": 94.8 },
+    { "name": "Dale Earnhardt Jr.", "position": "NO3", "rating_score": 69.5 },
+    { "name": "Chad Knaus", "position": "CREW", "rating_score": 99.3 },
+    { "name": "Alan Gustafson", "position": "CREW", "rating_score": 95.7 }
+  ],
+  "2010 Chevrolet Hendrick": [
+    { "name": "Jimmie Johnson", "position": "LEAD", "rating_score": 98.4 },
+    { "name": "Jeff Gordon", "position": "NO2", "rating_score": 89.2 },
+    { "name": "Mark Martin", "position": "NO3", "rating_score": 81.6 },
+    { "name": "Dale Earnhardt Jr.", "position": "NO3", "rating_score": 71.4 },
+    { "name": "Chad Knaus", "position": "CREW", "rating_score": 98.6 }
+  ],
+  "2010 Toyota Gibbs": [
+    { "name": "Denny Hamlin", "position": "LEAD", "rating_score": 97.6 },
+    { "name": "Kyle Busch", "position": "NO2", "rating_score": 92.8 },
+    { "name": "Joey Logano", "position": "NO3", "rating_score": 76.5 },
+    { "name": "Mike Ford", "position": "CREW", "rating_score": 96.4 },
+    { "name": "Dave Rogers", "position": "CREW", "rating_score": 91.2 }
+  ],
+  "2010 Chevrolet RCR": [
+    { "name": "Kevin Harvick", "position": "LEAD", "rating_score": 96.9 },
+    { "name": "Clint Bowyer", "position": "NO2", "rating_score": 88.4 },
+    { "name": "Jeff Burton", "position": "NO3", "rating_score": 84.1 },
+    { "name": "Gil Martin", "position": "CREW", "rating_score": 95.8 }
+  ],
+  "2011 Chevrolet SHR": [
+    { "name": "Tony Stewart", "position": "LEAD", "rating_score": 98.7 },
+    { "name": "Ryan Newman", "position": "NO2", "rating_score": 85.4 },
+    { "name": "David Gilliland", "position": "NO3", "rating_score": 61.2 },
+    { "name": "Darian Grubb", "position": "CREW", "rating_score": 97.9 },
+    { "name": "Tony Gibson", "position": "CREW", "rating_score": 86.5 }
+  ],
+  "2011 Ford Roush": [
+    { "name": "Carl Edwards", "position": "LEAD", "rating_score": 98.5 },
+    { "name": "Matt Kenseth", "position": "NO2", "rating_score": 94.6 },
+    { "name": "Greg Biffle", "position": "NO3", "rating_score": 82.9 },
+    { "name": "David Ragan", "position": "NO3", "rating_score": 74.8 },
+    { "name": "Bob Osborne", "position": "CREW", "rating_score": 97.8 },
+    { "name": "Jimmy Fennig", "position": "CREW", "rating_score": 94.2 }
+  ],
+  "2012 Dodge Penske": [
+    { "name": "Brad Keselowski", "position": "LEAD", "rating_score": 98.2 },
+    { "name": "Sam Hornish Jr.", "position": "NO2", "rating_score": 72.4 },
+    { "name": "A.J. Allmendinger", "position": "NO3", "rating_score": 68.9 },
+    { "name": "Paul Wolfe", "position": "CREW", "rating_score": 97.9 }
+  ],
+  "2012 Toyota MWR": [
+    { "name": "Clint Bowyer", "position": "LEAD", "rating_score": 95.8 },
+    { "name": "Martin Truex Jr.", "position": "NO2", "rating_score": 88.6 },
+    { "name": "Mark Martin", "position": "NO3", "rating_score": 82.4 },
+    { "name": "Brian Pattie", "position": "CREW", "rating_score": 94.5 },
+    { "name": "Chad Johnston", "position": "CREW", "rating_score": 88.2 }
+  ],
+  "2012 Ford Roush": [
+    { "name": "Greg Biffle", "position": "LEAD", "rating_score": 94.9 },
+    { "name": "Matt Kenseth", "position": "NO2", "rating_score": 93.8 },
+    { "name": "Carl Edwards", "position": "NO3", "rating_score": 83.2 },
+    { "name": "Matt Puccia", "position": "CREW", "rating_score": 93.6 },
+    { "name": "Jimmy Fennig", "position": "CREW", "rating_score": 94.1 }
+  ],
+  "2013 Chevrolet Hendrick": [
+    { "name": "Jimmie Johnson", "position": "LEAD", "rating_score": 98.9 },
+    { "name": "Dale Earnhardt Jr.", "position": "NO2", "rating_score": 91.8 },
+    { "name": "Jeff Gordon", "position": "NO3", "rating_score": 90.6 },
+    { "name": "Kasey Kahne", "position": "NO3", "rating_score": 87.2 },
+    { "name": "Chad Knaus", "position": "CREW", "rating_score": 99.0 },
+    { "name": "Steve Letarte", "position": "CREW", "rating_score": 92.4 }
+  ],
+  "2013 Toyota Gibbs": [
+    { "name": "Matt Kenseth", "position": "LEAD", "rating_score": 98.1 },
+    { "name": "Kyle Busch", "position": "NO2", "rating_score": 95.4 },
+    { "name": "Denny Hamlin", "position": "NO3", "rating_score": 79.6 },
+    { "name": "Jason Ratcliff", "position": "CREW", "rating_score": 97.4 },
+    { "name": "Dave Rogers", "position": "CREW", "rating_score": 93.8 }
+  ],
+  "2014 Chevrolet SHR": [
+    { "name": "Kevin Harvick", "position": "LEAD", "rating_score": 98.8 },
+    { "name": "Kurt Busch", "position": "NO2", "rating_score": 86.2 },
+    { "name": "Danica Patrick", "position": "NO3", "rating_score": 61.8 },
+    { "name": "Tony Stewart", "position": "NO3", "rating_score": 74.5 },
+    { "name": "Rodney Childers", "position": "CREW", "rating_score": 98.6 }
+  ],
+  "2014 Ford Penske": [
+    { "name": "Joey Logano", "position": "LEAD", "rating_score": 96.8 },
+    { "name": "Brad Keselowski", "position": "NO2", "rating_score": 97.2 },
+    { "name": "Ryan Blaney", "position": "NO3", "rating_score": 67.4 },
+    { "name": "Todd Gordon", "position": "CREW", "rating_score": 96.5 },
+    { "name": "Paul Wolfe", "position": "CREW", "rating_score": 96.9 }
+  ],
+  "2014 Chevrolet Hendrick": [
+    { "name": "Jeff Gordon", "position": "LEAD", "rating_score": 97.4 },
+    { "name": "Dale Earnhardt Jr.", "position": "NO2", "rating_score": 94.8 },
+    { "name": "Jimmie Johnson", "position": "NO3", "rating_score": 91.2 },
+    { "name": "Alan Gustafson", "position": "CREW", "rating_score": 96.7 },
+    { "name": "Steve Letarte", "position": "CREW", "rating_score": 94.1 }
+  ],
+  "2015 Toyota Gibbs": [
+    { "name": "Kyle Busch", "position": "LEAD", "rating_score": 98.4 },
+    { "name": "Matt Kenseth", "position": "NO2", "rating_score": 95.9 },
+    { "name": "Carl Edwards", "position": "NO3", "rating_score": 92.8 },
+    { "name": "Denny Hamlin", "position": "NO3", "rating_score": 91.6 },
+    { "name": "Adam Stevens", "position": "CREW", "rating_score": 98.2 },
+    { "name": "Jason Ratcliff", "position": "CREW", "rating_score": 95.4 }
+  ],
+  "2015 Ford Penske": [
+    { "name": "Joey Logano", "position": "LEAD", "rating_score": 97.8 },
+    { "name": "Brad Keselowski", "position": "NO2", "rating_score": 93.5 },
+    { "name": "Ryan Blaney", "position": "NO3", "rating_score": 73.2 },
+    { "name": "Todd Gordon", "position": "CREW", "rating_score": 97.5 }
+  ],
+  "2015 Chevrolet SHR": [
+    { "name": "Kevin Harvick", "position": "LEAD", "rating_score": 98.6 },
+    { "name": "Kurt Busch", "position": "NO2", "rating_score": 91.4 },
+    { "name": "Danica Patrick", "position": "NO3", "rating_score": 60.5 },
+    { "name": "Rodney Childers", "position": "CREW", "rating_score": 98.4 },
+    { "name": "Tony Gibson", "position": "CREW", "rating_score": 90.8 }
+  ],
+  "2016 Chevrolet Hendrick": [
+    { "name": "Jimmie Johnson", "position": "LEAD", "rating_score": 97.9 },
+    { "name": "Chase Elliott", "position": "NO2", "rating_score": 88.4 },
+    { "name": "Kasey Kahne", "position": "NO3", "rating_score": 79.2 },
+    { "name": "Alex Bowman", "position": "NO3", "rating_score": 68.5 },
+    { "name": "Chad Knaus", "position": "CREW", "rating_score": 98.1 },
+    { "name": "Alan Gustafson", "position": "CREW", "rating_score": 89.6 }
+  ],
+  "2016 Toyota Gibbs": [
+    { "name": "Carl Edwards", "position": "LEAD", "rating_score": 96.2 },
+    { "name": "Kyle Busch", "position": "NO2", "rating_score": 95.8 },
+    { "name": "Denny Hamlin", "position": "NO3", "rating_score": 94.1 },
+    { "name": "Dave Rogers", "position": "CREW", "rating_score": 94.9 },
+    { "name": "Mike Wheeler", "position": "CREW", "rating_score": 93.2 }
+  ],
+  "2017 Toyota FurnitureRow": [
+    { "name": "Martin Truex Jr.", "position": "LEAD", "rating_score": 99.4 },
+    { "name": "Erik Jones", "position": "NO2", "rating_score": 81.4 },
+    { "name": "Regan Smith", "position": "NO3", "rating_score": 66.8 },
+    { "name": "Cole Pearn", "position": "CREW", "rating_score": 99.2 }
+  ],
+  "2017 Chevrolet Ganassi": [
+    { "name": "Kyle Larson", "position": "LEAD", "rating_score": 96.1 },
+    { "name": "Jamie McMurray", "position": "NO2", "rating_score": 84.6 },
+    { "name": "Dylan Kwasniewski", "position": "NO3", "rating_score": 55.2 },
+    { "name": "Chad Johnston", "position": "CREW", "rating_score": 93.8 }
+  ],
+  "2018 Ford Penske": [
+    { "name": "Joey Logano", "position": "LEAD", "rating_score": 97.6 },
+    { "name": "Brad Keselowski", "position": "NO2", "rating_score": 94.2 },
+    { "name": "Ryan Blaney", "position": "NO3", "rating_score": 89.8 },
+    { "name": "Todd Gordon", "position": "CREW", "rating_score": 97.4 },
+    { "name": "Paul Wolfe", "position": "CREW", "rating_score": 94.6 }
+  ],
+  "2018 Ford SHR": [
+    { "name": "Kevin Harvick", "position": "LEAD", "rating_score": 99.1 },
+    { "name": "Clint Bowyer", "position": "NO2", "rating_score": 91.5 },
+    { "name": "Kurt Busch", "position": "NO3", "rating_score": 92.4 },
+    { "name": "Aric Almirola", "position": "NO3", "rating_score": 90.2 },
+    { "name": "Rodney Childers", "position": "CREW", "rating_score": 98.9 }
+  ],
+  "2019 Toyota Gibbs": [
+    { "name": "Kyle Busch", "position": "LEAD", "rating_score": 98.6 },
+    { "name": "Martin Truex Jr.", "position": "NO2", "rating_score": 97.9 },
+    { "name": "Denny Hamlin", "position": "NO3", "rating_score": 96.8 },
+    { "name": "Erik Jones", "position": "NO3", "rating_score": 85.4 },
+    { "name": "Adam Stevens", "position": "CREW", "rating_score": 98.4 },
+    { "name": "Cole Pearn", "position": "CREW", "rating_score": 98.1 }
+  ],
+  "2019 Chevrolet Hendrick": [
+    { "name": "Chase Elliott", "position": "LEAD", "rating_score": 93.8 },
+    { "name": "Alex Bowman", "position": "NO2", "rating_score": 86.9 },
+    { "name": "William Byron", "position": "NO3", "rating_score": 84.2 },
+    { "name": "Jimmie Johnson", "position": "NO3", "rating_score": 76.4 },
+    { "name": "Alan Gustafson", "position": "CREW", "rating_score": 93.4 },
+    { "name": "Chad Knaus", "position": "CREW", "rating_score": 88.5 }
+  ],
+  "2020 Chevrolet Hendrick": [
+    { "name": "Chase Elliott", "position": "LEAD", "rating_score": 98.1 },
+    { "name": "Alex Bowman", "position": "NO2", "rating_score": 89.6 },
+    { "name": "William Byron", "position": "NO3", "rating_score": 85.4 },
+    { "name": "Jimmie Johnson", "position": "NO3", "rating_score": 74.2 },
+    { "name": "Alan Gustafson", "position": "CREW", "rating_score": 97.8 },
+    { "name": "Greg Ives", "position": "CREW", "rating_score": 89.2 }
+  ],
+  "2020 Ford SHR": [
+    { "name": "Kevin Harvick", "position": "LEAD", "rating_score": 99.2 },
+    { "name": "Aric Almirola", "position": "NO2", "rating_score": 86.8 },
+    { "name": "Clint Bowyer", "position": "NO3", "rating_score": 82.5 },
+    { "name": "Cole Custer", "position": "NO3", "rating_score": 73.4 },
+    { "name": "Rodney Childers", "position": "CREW", "rating_score": 99.0 }
+  ],
+  "2020 Toyota Gibbs": [
+    { "name": "Denny Hamlin", "position": "LEAD", "rating_score": 98.4 },
+    { "name": "Martin Truex Jr.", "position": "NO2", "rating_score": 93.6 },
+    { "name": "Kyle Busch", "position": "NO3", "rating_score": 89.8 },
+    { "name": "Erik Jones", "position": "NO3", "rating_score": 78.9 },
+    { "name": "Chris Gabehart", "position": "CREW", "rating_score": 98.2 },
+    { "name": "James Small", "position": "CREW", "rating_score": 92.4 }
+  ],
+  "2020 Ford Penske": [
+    { "name": "Joey Logano", "position": "LEAD", "rating_score": 96.4 },
+    { "name": "Brad Keselowski", "position": "NO2", "rating_score": 96.8 },
+    { "name": "Ryan Blaney", "position": "NO3", "rating_score": 91.2 },
+    { "name": "Paul Wolfe", "position": "CREW", "rating_score": 96.5 },
+    { "name": "Jeremy Bullins", "position": "CREW", "rating_score": 95.8 }
+  ],
+  "2021 Chevrolet Hendrick": [
+    { "name": "Kyle Larson", "position": "LEAD", "rating_score": 99.7 },
+    { "name": "Chase Elliott", "position": "NO2", "rating_score": 95.2 },
+    { "name": "Alex Bowman", "position": "NO3", "rating_score": 91.6 },
+    { "name": "William Byron", "position": "NO3", "rating_score": 90.4 },
+    { "name": "Cliff Daniels", "position": "CREW", "rating_score": 99.5 },
+    { "name": "Alan Gustafson", "position": "CREW", "rating_score": 94.8 }
+  ],
+  "2021 Toyota Gibbs": [
+    { "name": "Martin Truex Jr.", "position": "LEAD", "rating_score": 97.1 },
+    { "name": "Denny Hamlin", "position": "NO2", "rating_score": 96.9 },
+    { "name": "Kyle Busch", "position": "NO3", "rating_score": 92.4 },
+    { "name": "Christopher Bell", "position": "NO3", "rating_score": 84.6 },
+    { "name": "Chris Gabehart", "position": "CREW", "rating_score": 96.8 },
+    { "name": "James Small", "position": "CREW", "rating_score": 96.2 }
+  ],
+  "2021 Ford Penske": [
+    { "name": "Ryan Blaney", "position": "LEAD", "rating_score": 94.6 },
+    { "name": "Brad Keselowski", "position": "NO2", "rating_score": 92.8 },
+    { "name": "Joey Logano", "position": "NO3", "rating_score": 91.5 },
+    { "name": "Todd Gordon", "position": "CREW", "rating_score": 94.4 },
+    { "name": "Paul Wolfe", "position": "CREW", "rating_score": 92.1 }
+  ],
+  "2021 Toyota 23XI": [
+    { "name": "Bubba Wallace", "position": "LEAD", "rating_score": 78.4 },
+    { "name": "Ty Dillon", "position": "NO2", "rating_score": 59.6 },
+    { "name": "Kurt Busch", "position": "NO3", "rating_score": 86.5 },
+    { "name": "Mike Wheeler", "position": "CREW", "rating_score": 79.8 },
+    { "name": "Bootie Barker", "position": "CREW", "rating_score": 82.4 }
+  ],
+  "2022 Ford Penske": [
+    { "name": "Joey Logano", "position": "LEAD", "rating_score": 97.9 },
+    { "name": "Ryan Blaney", "position": "NO2", "rating_score": 92.6 },
+    { "name": "Austin Cindric", "position": "NO3", "rating_score": 83.4 },
+    { "name": "Paul Wolfe", "position": "CREW", "rating_score": 97.6 },
+    { "name": "Jonathan Hassler", "position": "CREW", "rating_score": 91.8 }
+  ],
+  "2022 Chevrolet Trackhouse": [
+    { "name": "Ross Chastain", "position": "LEAD", "rating_score": 96.2 },
+    { "name": "Daniel Suarez", "position": "NO2", "rating_score": 88.9 },
+    { "name": "Kimi Raikkonen", "position": "NO3", "rating_score": 61.5 },
+    { "name": "Phil Surgen", "position": "CREW", "rating_score": 95.4 },
+    { "name": "Travis Mack", "position": "CREW", "rating_score": 87.6 }
+  ],
+  "2022 Chevrolet Hendrick": [
+    { "name": "Chase Elliott", "position": "LEAD", "rating_score": 96.8 },
+    { "name": "Kyle Larson", "position": "NO2", "rating_score": 94.9 },
+    { "name": "William Byron", "position": "NO3", "rating_score": 91.8 },
+    { "name": "Alex Bowman", "position": "NO3", "rating_score": 86.2 },
+    { "name": "Alan Gustafson", "position": "CREW", "rating_score": 96.4 },
+    { "name": "Cliff Daniels", "position": "CREW", "rating_score": 95.1 }
+  ],
+  "2022 Toyota Gibbs": [
+    { "name": "Christopher Bell", "position": "LEAD", "rating_score": 95.6 },
+    { "name": "Denny Hamlin", "position": "NO2", "rating_score": 94.2 },
+    { "name": "Kyle Busch", "position": "NO3", "rating_score": 88.5 },
+    { "name": "Martin Truex Jr.", "position": "NO3", "rating_score": 86.8 },
+    { "name": "Adam Stevens", "position": "CREW", "rating_score": 95.4 },
+    { "name": "Chris Gabehart", "position": "CREW", "rating_score": 94.6 }
+  ],
+  "2022 Chevrolet RCR": [
+    { "name": "Tyler Reddick", "position": "LEAD", "rating_score": 92.8 },
+    { "name": "Austin Dillon", "position": "NO2", "rating_score": 81.2 },
+    { "name": "Cody Ware", "position": "NO3", "rating_score": 53.8 },
+    { "name": "Randall Burnett", "position": "CREW", "rating_score": 91.9 }
+  ],
+  "2023 Ford Penske": [
+    { "name": "Ryan Blaney", "position": "LEAD", "rating_score": 97.6 },
+    { "name": "Joey Logano", "position": "NO2", "rating_score": 89.4 },
+    { "name": "Austin Cindric", "position": "NO3", "rating_score": 71.8 },
+    { "name": "Jonathan Hassler", "position": "CREW", "rating_score": 97.2 },
+    { "name": "Paul Wolfe", "position": "CREW", "rating_score": 90.6 }
+  ],
+  "2023 Chevrolet Hendrick": [
+    { "name": "William Byron", "position": "LEAD", "rating_score": 97.8 },
+    { "name": "Kyle Larson", "position": "NO2", "rating_score": 97.4 },
+    { "name": "Chase Elliott", "position": "NO3", "rating_score": 82.1 },
+    { "name": "Alex Bowman", "position": "NO3", "rating_score": 78.6 },
+    { "name": "Rudy Fugle", "position": "CREW", "rating_score": 97.5 },
+    { "name": "Cliff Daniels", "position": "CREW", "rating_score": 97.6 }
+  ],
+  "2023 Toyota Gibbs": [
+    { "name": "Martin Truex Jr.", "position": "LEAD", "rating_score": 95.4 },
+    { "name": "Denny Hamlin", "position": "NO2", "rating_score": 95.9 },
+    { "name": "Christopher Bell", "position": "NO3", "rating_score": 94.8 },
+    { "name": "Ty Gibbs", "position": "NO3", "rating_score": 79.4 },
+    { "name": "Chris Gabehart", "position": "CREW", "rating_score": 96.1 },
+    { "name": "Adam Stevens", "position": "CREW", "rating_score": 95.2 }
+  ],
+  "2023 Ford RFK": [
+    { "name": "Chris Buescher", "position": "LEAD", "rating_score": 94.5 },
+    { "name": "Brad Keselowski", "position": "NO2", "rating_score": 91.2 },
+    { "name": "Travis Pastrana", "position": "NO3", "rating_score": 62.4 },
+    { "name": "Scott Graves", "position": "CREW", "rating_score": 94.1 },
+    { "name": "Matt McCall", "position": "CREW", "rating_score": 90.4 }
+  ],
+  "2023 Toyota 23XI": [
+    { "name": "Tyler Reddick", "position": "LEAD", "rating_score": 93.8 },
+    { "name": "Bubba Wallace", "position": "NO2", "rating_score": 87.6 },
+    { "name": "Kamui Kobayashi", "position": "NO3", "rating_score": 57.9 },
+    { "name": "Billy Scott", "position": "CREW", "rating_score": 93.2 },
+    { "name": "Bootie Barker", "position": "CREW", "rating_score": 87.1 }
+  ],
+  "2024 Ford Penske": [
+    { "name": "Joey Logano", "position": "LEAD", "rating_score": 97.5 },
+    { "name": "Ryan Blaney", "position": "NO2", "rating_score": 96.8 },
+    { "name": "Austin Cindric", "position": "NO3", "rating_score": 84.2 },
+    { "name": "Paul Wolfe", "position": "CREW", "rating_score": 97.8 },
+    { "name": "Jonathan Hassler", "position": "CREW", "rating_score": 96.4 }
+  ],
+  "2024 Chevrolet Hendrick": [
+    { "name": "Kyle Larson", "position": "LEAD", "rating_score": 98.4 },
+    { "name": "William Byron", "position": "NO2", "rating_score": 96.2 },
+    { "name": "Chase Elliott", "position": "NO3", "rating_score": 93.8 },
+    { "name": "Alex Bowman", "position": "NO3", "rating_score": 88.9 },
+    { "name": "Cliff Daniels", "position": "CREW", "rating_score": 98.2 },
+    { "name": "Rudy Fugle", "position": "CREW", "rating_score": 95.8 }
+  ],
+  "2024 Toyota 23XI": [
+    { "name": "Tyler Reddick", "position": "LEAD", "rating_score": 96.9 },
+    { "name": "Bubba Wallace", "position": "NO2", "rating_score": 86.4 },
+    { "name": "Corey Heim", "position": "NO3", "rating_score": 68.5 },
+    { "name": "Billy Scott", "position": "CREW", "rating_score": 96.1 }
+  ],
+  "2024 Toyota Gibbs": [
+    { "name": "Christopher Bell", "position": "LEAD", "rating_score": 96.7 },
+    { "name": "Denny Hamlin", "position": "NO2", "rating_score": 95.8 },
+    { "name": "Ty Gibbs", "position": "NO3", "rating_score": 85.2 },
+    { "name": "Martin Truex Jr.", "position": "NO3", "rating_score": 86.1 },
+    { "name": "Adam Stevens", "position": "CREW", "rating_score": 96.4 },
+    { "name": "Chris Gabehart", "position": "CREW", "rating_score": 95.6 }
+  ],
+  "2024 Ford SHR": [
+    { "name": "Chase Briscoe", "position": "LEAD", "rating_score": 86.9 },
+    { "name": "Josh Berry", "position": "NO2", "rating_score": 74.8 },
+    { "name": "Noah Gragson", "position": "NO3", "rating_score": 73.2 },
+    { "name": "Ryan Preece", "position": "NO3", "rating_score": 71.5 },
+    { "name": "Richard Boswell", "position": "CREW", "rating_score": 85.4 },
+    { "name": "Rodney Childers", "position": "CREW", "rating_score": 88.6 }
+  ],
+  "2025 Chevrolet Trackhouse": [
+    { "name": "Ross Chastain", "position": "LEAD", "rating_score": 92.6 },
+    { "name": "Shane van Gisbergen", "position": "NO2", "rating_score": 87.4 },
+    { "name": "Daniel Suarez", "position": "NO3", "rating_score": 84.1 },
+    { "name": "Phil Surgen", "position": "CREW", "rating_score": 91.8 },
+    { "name": "Stephen Doran", "position": "CREW", "rating_score": 86.5 }
+  ],
+  "1956 Mercury Kiekhaefer": [
+    { "name": "Buck Baker", "position": "LEAD", "rating_score": 97.4 },
+    { "name": "Speedy Thompson", "position": "NO2", "rating_score": 94.2 },
+    { "name": "Herb Thomas", "position": "NO3", "rating_score": 91.8 },
+    { "name": "Fonty Flock", "position": "NO3", "rating_score": 83.6 },
+    { "name": "Carl Kiekhaefer", "position": "CREW", "rating_score": 98.1 }
+  ],
+  "1957 Chevrolet Yunick": [
+    { "name": "Paul Goldsmith", "position": "LEAD", "rating_score": 88.4 },
+    { "name": "Herb Thomas", "position": "NO2", "rating_score": 82.1 },
+    { "name": "Banjo Matthews", "position": "NO3", "rating_score": 74.5 },
+    { "name": "Smokey Yunick", "position": "CREW", "rating_score": 97.9 }
+  ],
+  "1959 Plymouth Petty": [
+    { "name": "Lee Petty", "position": "LEAD", "rating_score": 97.8 },
+    { "name": "Richard Petty", "position": "NO2", "rating_score": 76.4 },
+    { "name": "Bob Welborn", "position": "NO3", "rating_score": 79.2 },
+    { "name": "Maurice Petty", "position": "CREW", "rating_score": 93.5 }
+  ],
+  "1963 Ford WoodBros": [
+    { "name": "Tiny Lund", "position": "LEAD", "rating_score": 91.6 },
+    { "name": "Marvin Panch", "position": "NO2", "rating_score": 89.4 },
+    { "name": "Glen Wood", "position": "NO3", "rating_score": 78.5 },
+    { "name": "Leonard Wood", "position": "CREW", "rating_score": 96.8 }
+  ],
+  "1964 Plymouth Petty": [
+    { "name": "Richard Petty", "position": "LEAD", "rating_score": 97.9 },
+    { "name": "Jim Paschal", "position": "NO2", "rating_score": 88.6 },
+    { "name": "Paul Lewis", "position": "NO3", "rating_score": 69.4 },
+    { "name": "Dale Inman", "position": "CREW", "rating_score": 97.5 }
+  ],
+  "1965 Ford HolmanMoody": [
+    { "name": "Fred Lorenzen", "position": "LEAD", "rating_score": 94.8 },
+    { "name": "Dick Hutcherson", "position": "NO2", "rating_score": 91.2 },
+    { "name": "Cale Yarborough", "position": "NO3", "rating_score": 82.6 },
+    { "name": "Herb Nab", "position": "CREW", "rating_score": 95.1 },
+    { "name": "Ralph Moody", "position": "CREW", "rating_score": 94.6 }
+  ],
+  "1967 Plymouth Petty": [
+    { "name": "Richard Petty", "position": "LEAD", "rating_score": 99.9 },
+    { "name": "Jim Paschal", "position": "NO2", "rating_score": 87.9 },
+    { "name": "Earl Brooks", "position": "NO3", "rating_score": 56.2 },
+    { "name": "Dale Inman", "position": "CREW", "rating_score": 99.6 },
+    { "name": "Maurice Petty", "position": "CREW", "rating_score": 95.8 }
+  ],
+  "1968 Ford HolmanMoody": [
+    { "name": "David Pearson", "position": "LEAD", "rating_score": 98.8 },
+    { "name": "Bobby Allison", "position": "NO2", "rating_score": 88.4 },
+    { "name": "Mario Andretti", "position": "NO3", "rating_score": 74.1 },
+    { "name": "Jake Elder", "position": "CREW", "rating_score": 98.2 }
+  ],
+  "1969 Ford HolmanMoody": [
+    { "name": "David Pearson", "position": "LEAD", "rating_score": 98.5 },
+    { "name": "Donnie Allison", "position": "NO2", "rating_score": 86.2 },
+    { "name": "Swede Savage", "position": "NO3", "rating_score": 64.8 },
+    { "name": "Jake Elder", "position": "CREW", "rating_score": 97.6 },
+    { "name": "Ralph Moody", "position": "CREW", "rating_score": 93.4 }
+  ],
+  "1985 Ford BudMoore": [
+    { "name": "Ricky Rudd", "position": "LEAD", "rating_score": 89.6 },
+    { "name": "Dick Trickle", "position": "NO2", "rating_score": 71.4 },
+    { "name": "Connie Saylor", "position": "NO3", "rating_score": 55.8 },
+    { "name": "Bud Moore", "position": "CREW", "rating_score": 91.5 }
+  ],
+  "1996 Pontiac Bahari": [
+    { "name": "Johnny Benson", "position": "LEAD", "rating_score": 78.6 },
+    { "name": "Michael Waltrip", "position": "NO2", "rating_score": 79.4 },
+    { "name": "Todd Bodine", "position": "NO3", "rating_score": 68.2 },
+    { "name": "Doug Hewitt", "position": "CREW", "rating_score": 79.1 }
+  ],
+  "2001 Dodge Evernham": [
+    { "name": "Bill Elliott", "position": "LEAD", "rating_score": 84.8 },
+    { "name": "Casey Atwood", "position": "NO2", "rating_score": 67.5 },
+    { "name": "Ron Hornaday Jr.", "position": "NO3", "rating_score": 58.9 },
+    { "name": "Ray Evernham", "position": "CREW", "rating_score": 91.4 },
+    { "name": "Mike Ford", "position": "CREW", "rating_score": 83.2 }
+  ],
+  "2007 Toyota MWR": [
+    { "name": "Michael Waltrip", "position": "LEAD", "rating_score": 56.4 },
+    { "name": "Dale Jarrett", "position": "NO2", "rating_score": 59.8 },
+    { "name": "David Reutimann", "position": "NO3", "rating_score": 58.2 },
+    { "name": "Larry Carter", "position": "CREW", "rating_score": 62.5 }
+  ],
+  "2021 Chevrolet RCR": [
+    { "name": "Tyler Reddick", "position": "LEAD", "rating_score": 88.6 },
+    { "name": "Austin Dillon", "position": "NO2", "rating_score": 85.4 },
+    { "name": "Kaz Grala", "position": "NO3", "rating_score": 66.8 },
+    { "name": "Randall Burnett", "position": "CREW", "rating_score": 88.9 },
+    { "name": "Justin Alexander", "position": "CREW", "rating_score": 84.2 }
+  ],
+  "2025 Chevrolet Hendrick": [
+    { "name": "Kyle Larson", "position": "LEAD", "rating_score": 98.2 },
+    { "name": "William Byron", "position": "NO2", "rating_score": 96.6 },
+    { "name": "Chase Elliott", "position": "NO3", "rating_score": 94.5 },
+    { "name": "Alex Bowman", "position": "NO3", "rating_score": 89.4 },
+    { "name": "Cliff Daniels", "position": "CREW", "rating_score": 98.1 },
+    { "name": "Rudy Fugle", "position": "CREW", "rating_score": 96.2 }
+  ],
+  "2025 Toyota Gibbs": [
+    { "name": "Christopher Bell", "position": "LEAD", "rating_score": 97.2 },
+    { "name": "Denny Hamlin", "position": "NO2", "rating_score": 95.4 },
+    { "name": "Chase Briscoe", "position": "NO3", "rating_score": 89.8 },
+    { "name": "Ty Gibbs", "position": "NO3", "rating_score": 88.1 },
+    { "name": "Adam Stevens", "position": "CREW", "rating_score": 96.8 },
+    { "name": "James Small", "position": "CREW", "rating_score": 91.2 }
+  ],
+  "2025 Ford Penske": [
+    { "name": "Ryan Blaney", "position": "LEAD", "rating_score": 97.1 },
+    { "name": "Joey Logano", "position": "NO2", "rating_score": 96.4 },
+    { "name": "Austin Cindric", "position": "NO3", "rating_score": 84.6 },
+    { "name": "Jonathan Hassler", "position": "CREW", "rating_score": 96.6 },
+    { "name": "Paul Wolfe", "position": "CREW", "rating_score": 96.9 }
+  ],
+  "2025 Toyota 23XI": [
+    { "name": "Tyler Reddick", "position": "LEAD", "rating_score": 96.5 },
+    { "name": "Bubba Wallace", "position": "NO2", "rating_score": 88.2 },
+    { "name": "Riley Herbst", "position": "NO3", "rating_score": 71.4 },
+    { "name": "Billy Scott", "position": "CREW", "rating_score": 95.8 },
+    { "name": "Charles Denike", "position": "CREW", "rating_score": 87.4 }
+  ],
+  "2025 Ford RFK": [
+    { "name": "Chris Buescher", "position": "LEAD", "rating_score": 92.8 },
+    { "name": "Brad Keselowski", "position": "NO2", "rating_score": 90.4 },
+    { "name": "Ryan Preece", "position": "NO3", "rating_score": 78.6 },
+    { "name": "Scott Graves", "position": "CREW", "rating_score": 92.1 },
+    { "name": "Jeremy Bullins", "position": "CREW", "rating_score": 89.8 }
+  ],
+  "2025 Chevrolet RCR": [
+    { "name": "Kyle Busch", "position": "LEAD", "rating_score": 89.2 },
+    { "name": "Austin Dillon", "position": "NO2", "rating_score": 78.4 },
+    { "name": "Jesse Love", "position": "NO3", "rating_score": 69.5 },
+    { "name": "Randall Burnett", "position": "CREW", "rating_score": 88.6 },
+    { "name": "Richard Boswell", "position": "CREW", "rating_score": 81.2 }
+  ],
+  "2025 Chevrolet Spire": [
+    { "name": "Michael McDowell", "position": "LEAD", "rating_score": 84.2 },
+    { "name": "Carson Hocevar", "position": "NO2", "rating_score": 83.6 },
+    { "name": "Justin Haley", "position": "NO3", "rating_score": 77.8 },
+    { "name": "Rodney Childers", "position": "CREW", "rating_score": 92.4 },
+    { "name": "Luke Lambert", "position": "CREW", "rating_score": 84.5 }
+  ],
+  "2025 Ford FrontRow": [
+    { "name": "Todd Gilliland", "position": "LEAD", "rating_score": 81.6 },
+    { "name": "Noah Gragson", "position": "NO2", "rating_score": 79.4 },
+    { "name": "Zane Smith", "position": "NO3", "rating_score": 75.8 },
+    { "name": "Chris Lawson", "position": "CREW", "rating_score": 80.9 },
+    { "name": "Drew Blickensderfer", "position": "CREW", "rating_score": 81.4 }
+  ],
+  "2025 Toyota LegacyMC": [
+    { "name": "Erik Jones", "position": "LEAD", "rating_score": 78.9 },
+    { "name": "John Hunter Nemechek", "position": "NO2", "rating_score": 73.4 },
+    { "name": "Jimmie Johnson", "position": "NO3", "rating_score": 61.2 },
+    { "name": "Ben Beshore", "position": "CREW", "rating_score": 77.6 }
+  ],
+  "2025 Chevrolet Kaulig": [
+    { "name": "AJ Allmendinger", "position": "LEAD", "rating_score": 83.4 },
+    { "name": "Ty Dillon", "position": "NO2", "rating_score": 65.8 },
+    { "name": "Daniel Hemric", "position": "NO3", "rating_score": 69.2 },
+    { "name": "Trent Owens", "position": "CREW", "rating_score": 82.1 }
+  ]
+}
+
+
+
+

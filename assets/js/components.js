@@ -61,7 +61,7 @@ function injectGEOSchema() {
         };
     } 
     // 3. GEO Video Game Schema for SCT & Games Hub
-    else if (path.includes('squared-circle-tycoon.html') || path.includes('games.html') || path.includes('/gridiron/') || path.includes('/sportsbook/') || path.includes('/hardwood/')) {
+    else if (path.includes('squared-circle-tycoon.html') || path.includes('games.html') || ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/'].some(dir => path.includes(dir))) {
         schema = {
             "@context": "https://schema.org",
             "@graph": [
@@ -170,7 +170,7 @@ function updateAuthStatus() {
     const mobileAuth = document.getElementById('mobile-auth-container');
     
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = window.location.pathname.includes('/gridiron/') || window.location.pathname.includes('/sportsbook/') || window.location.pathname.includes('/hardwood/') || window.location.pathname.includes('/Terminal_Tetris/') || window.location.pathname.includes('/tutorials/');
+    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     // Check if user is logged in by scanning for Supabase auth token
@@ -200,7 +200,7 @@ function renderGlobalComponents() {
     const footer = document.getElementById('global-footer');
 
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = window.location.pathname.includes('/gridiron/') || window.location.pathname.includes('/sportsbook/') || window.location.pathname.includes('/hardwood/') || window.location.pathname.includes('/Terminal_Tetris/') || window.location.pathname.includes('/tutorials/');
+    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     // 1. NAVBAR HTML
@@ -378,7 +378,7 @@ function injectTerminalAICopilot() {
     if (document.getElementById('terminal-ai-modal')) return;
 
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = window.location.pathname.includes('/gridiron/') || window.location.pathname.includes('/sportsbook/') || window.location.pathname.includes('/hardwood/') || window.location.pathname.includes('/Terminal_Tetris/') || window.location.pathname.includes('/tutorials/');
+    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     // 1. Create and inject the modal HTML structure

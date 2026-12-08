@@ -1,0 +1,1181 @@
+{
+  "1960 Montreal Canadiens": [
+    { "name": "Jean Beliveau", "position": "C", "ps_score": 11.4 },
+    { "name": "Henri Richard", "position": "C", "ps_score": 9.8 },
+    { "name": "Dickie Moore", "position": "LW", "ps_score": 8.6 },
+    { "name": "Bernie Geoffrion", "position": "RW", "ps_score": 9.4 },
+    { "name": "Doug Harvey", "position": "D", "ps_score": 11.2 },
+    { "name": "Tom Johnson", "position": "D", "ps_score": 7.1 },
+    { "name": "Jacques Plante", "position": "G", "ps_score": 13.8 }
+  ],
+  "1961 Chicago Blackhawks": [
+    { "name": "Stan Mikita", "position": "C", "ps_score": 8.9 },
+    { "name": "Bobby Hull", "position": "LW", "ps_score": 10.6 },
+    { "name": "Bill Hay", "position": "C", "ps_score": 7.4 },
+    { "name": "Eric Nesterenko", "position": "RW", "ps_score": 5.2 },
+    { "name": "Pierre Pilote", "position": "D", "ps_score": 11.5 },
+    { "name": "Elmer Vasko", "position": "D", "ps_score": 6.8 },
+    { "name": "Glenn Hall", "position": "G", "ps_score": 13.2 }
+  ],
+  "1962 Toronto MapleLeafs": [
+    { "name": "Dave Keon", "position": "C", "ps_score": 9.6 },
+    { "name": "Frank Mahovlich", "position": "LW", "ps_score": 11.2 },
+    { "name": "George Armstrong", "position": "RW", "ps_score": 7.1 },
+    { "name": "Bob Nevin", "position": "RW", "ps_score": 6.4 },
+    { "name": "Tim Horton", "position": "D", "ps_score": 10.8 },
+    { "name": "Allan Stanley", "position": "D", "ps_score": 8.2 },
+    { "name": "Johnny Bower", "position": "G", "ps_score": 12.6 }
+  ],
+  "1963 Toronto MapleLeafs": [
+    { "name": "Dave Keon", "position": "C", "ps_score": 8.8 },
+    { "name": "Frank Mahovlich", "position": "LW", "ps_score": 11.5 },
+    { "name": "George Armstrong", "position": "RW", "ps_score": 6.5 },
+    { "name": "Red Kelly", "position": "C", "ps_score": 7.9 },
+    { "name": "Tim Horton", "position": "D", "ps_score": 10.1 },
+    { "name": "Carl Brewer", "position": "D", "ps_score": 7.8 },
+    { "name": "Johnny Bower", "position": "G", "ps_score": 11.4 }
+  ],
+  "1964 Detroit RedWings": [
+    { "name": "Alex Delvecchio", "position": "C", "ps_score": 8.4 },
+    { "name": "Norm Ullman", "position": "C", "ps_score": 8.9 },
+    { "name": "Parker MacDonald", "position": "LW", "ps_score": 5.8 },
+    { "name": "Gordie Howe", "position": "RW", "ps_score": 12.1 },
+    { "name": "Bill Gadsby", "position": "D", "ps_score": 7.6 },
+    { "name": "Marcel Pronovost", "position": "D", "ps_score": 6.9 },
+    { "name": "Terry Sawchuk", "position": "G", "ps_score": 10.5 }
+  ],
+  "1965 Montreal Canadiens": [
+    { "name": "Jean Beliveau", "position": "C", "ps_score": 9.1 },
+    { "name": "Henri Richard", "position": "C", "ps_score": 7.8 },
+    { "name": "John Ferguson", "position": "LW", "ps_score": 6.2 },
+    { "name": "Claude Provost", "position": "RW", "ps_score": 8.5 },
+    { "name": "J.C. Tremblay", "position": "D", "ps_score": 8.9 },
+    { "name": "Jacques Laperriere", "position": "D", "ps_score": 9.4 },
+    { "name": "Gump Worsley", "position": "G", "ps_score": 10.2 }
+  ],
+  "1966 Chicago Blackhawks": [
+    { "name": "Stan Mikita", "position": "C", "ps_score": 11.8 },
+    { "name": "Bobby Hull", "position": "LW", "ps_score": 15.1 },
+    { "name": "Ken Wharram", "position": "RW", "ps_score": 7.6 },
+    { "name": "Chico Maki", "position": "RW", "ps_score": 6.4 },
+    { "name": "Pierre Pilote", "position": "D", "ps_score": 10.9 },
+    { "name": "Pat Stapleton", "position": "D", "ps_score": 7.8 },
+    { "name": "Glenn Hall", "position": "G", "ps_score": 11.6 }
+  ],
+  "1967 Toronto MapleLeafs": [
+    { "name": "Dave Keon", "position": "C", "ps_score": 8.7 },
+    { "name": "Frank Mahovlich", "position": "LW", "ps_score": 7.9 },
+    { "name": "George Armstrong", "position": "RW", "ps_score": 5.8 },
+    { "name": "Jim Pappin", "position": "RW", "ps_score": 6.9 },
+    { "name": "Tim Horton", "position": "D", "ps_score": 9.5 },
+    { "name": "Allan Stanley", "position": "D", "ps_score": 6.4 },
+    { "name": "Terry Sawchuk", "position": "G", "ps_score": 9.8 }
+  ],
+  "1967 Chicago Blackhawks": [
+    { "name": "Stan Mikita", "position": "C", "ps_score": 15.5 },
+    { "name": "Bobby Hull", "position": "LW", "ps_score": 12.9 },
+    { "name": "Ken Wharram", "position": "RW", "ps_score": 9.2 },
+    { "name": "Doug Mohns", "position": "LW", "ps_score": 8.4 },
+    { "name": "Pierre Pilote", "position": "D", "ps_score": 11.1 },
+    { "name": "Pat Stapleton", "position": "D", "ps_score": 8.1 },
+    { "name": "Denis DeJordy", "position": "G", "ps_score": 10.7 }
+  ],
+  "1968 Montreal Canadiens": [
+    { "name": "Jean Beliveau", "position": "C", "ps_score": 9.6 },
+    { "name": "Dick Duff", "position": "LW", "ps_score": 5.4 },
+    { "name": "Yvan Cournoyer", "position": "RW", "ps_score": 8.9 },
+    { "name": "Bobby Rousseau", "position": "RW", "ps_score": 8.2 },
+    { "name": "J.C. Tremblay", "position": "D", "ps_score": 10.4 },
+    { "name": "Serge Savard", "position": "D", "ps_score": 6.8 },
+    { "name": "Gump Worsley", "position": "G", "ps_score": 11.9 }
+  ],
+  "1968 New York Rangers": [
+    { "name": "Jean Ratelle", "position": "C", "ps_score": 10.6 },
+    { "name": "Vic Hadfield", "position": "LW", "ps_score": 6.9 },
+    { "name": "Rod Gilbert", "position": "RW", "ps_score": 10.4 },
+    { "name": "Bob Nevin", "position": "RW", "ps_score": 7.5 },
+    { "name": "Jim Neilson", "position": "D", "ps_score": 9.1 },
+    { "name": "Harry Howell", "position": "D", "ps_score": 7.8 },
+    { "name": "Ed Giacomin", "position": "G", "ps_score": 13.5 }
+  ],
+  "1969 St. Louis Blues": [
+    { "name": "Red Berenson", "position": "C", "ps_score": 10.8 },
+    { "name": "Ab McDonald", "position": "LW", "ps_score": 6.4 },
+    { "name": "Gary Sabourin", "position": "RW", "ps_score": 6.8 },
+    { "name": "Al Arbour", "position": "D", "ps_score": 6.2 },
+    { "name": "Barclay Plager", "position": "D", "ps_score": 7.5 },
+    { "name": "Jacques Plante", "position": "G", "ps_score": 11.4 },
+    { "name": "Glenn Hall", "position": "G", "ps_score": 10.9 }
+  ],
+  "1969 Boston Bruins": [
+    { "name": "Phil Esposito", "position": "C", "ps_score": 15.8 },
+    { "name": "Johnny Bucyk", "position": "LW", "ps_score": 8.9 },
+    { "name": "Ken Hodge", "position": "RW", "ps_score": 11.2 },
+    { "name": "Bobby Orr", "position": "D", "ps_score": 13.7 },
+    { "name": "Ted Green", "position": "D", "ps_score": 8.4 },
+    { "name": "Dallas Smith", "position": "D", "ps_score": 7.6 },
+    { "name": "Gerry Cheevers", "position": "G", "ps_score": 10.4 }
+  ],
+  "1970 Boston Bruins": [
+    { "name": "Phil Esposito", "position": "C", "ps_score": 13.4 },
+    { "name": "Johnny Bucyk", "position": "LW", "ps_score": 9.1 },
+    { "name": "John McKenzie", "position": "RW", "ps_score": 8.8 },
+    { "name": "Bobby Orr", "position": "D", "ps_score": 18.9 },
+    { "name": "Dallas Smith", "position": "D", "ps_score": 7.9 },
+    { "name": "Don Awrey", "position": "D", "ps_score": 5.8 },
+    { "name": "Gerry Cheevers", "position": "G", "ps_score": 10.1 }
+  ],
+  "1971 Boston Bruins": [
+    { "name": "Phil Esposito", "position": "C", "ps_score": 18.2 },
+    { "name": "Johnny Bucyk", "position": "LW", "ps_score": 13.1 },
+    { "name": "Ken Hodge", "position": "RW", "ps_score": 12.6 },
+    { "name": "Wayne Cashman", "position": "LW", "ps_score": 9.5 },
+    { "name": "Bobby Orr", "position": "D", "ps_score": 19.8 },
+    { "name": "Dallas Smith", "position": "D", "ps_score": 10.4 },
+    { "name": "Eddie Johnston", "position": "G", "ps_score": 11.2 }
+  ],
+  "1971 Montreal Canadiens": [
+    { "name": "Jean Beliveau", "position": "C", "ps_score": 9.4 },
+    { "name": "Frank Mahovlich", "position": "LW", "ps_score": 10.8 },
+    { "name": "Yvan Cournoyer", "position": "RW", "ps_score": 9.9 },
+    { "name": "Pete Mahovlich", "position": "C", "ps_score": 8.5 },
+    { "name": "J.C. Tremblay", "position": "D", "ps_score": 11.6 },
+    { "name": "Jacques Laperriere", "position": "D", "ps_score": 7.4 },
+    { "name": "Ken Dryden", "position": "G", "ps_score": 6.8 }
+  ],
+  "1972 New York Rangers": [
+    { "name": "Jean Ratelle", "position": "C", "ps_score": 13.4 },
+    { "name": "Vic Hadfield", "position": "LW", "ps_score": 12.8 },
+    { "name": "Rod Gilbert", "position": "RW", "ps_score": 11.9 },
+    { "name": "Walt Tkaczuk", "position": "C", "ps_score": 7.8 },
+    { "name": "Brad Park", "position": "D", "ps_score": 12.9 },
+    { "name": "Dale Rolfe", "position": "D", "ps_score": 7.1 },
+    { "name": "Ed Giacomin", "position": "G", "ps_score": 10.2 }
+  ],
+  "1972 Minnesota NorthStars": [
+    { "name": "Jude Drouin", "position": "C", "ps_score": 6.9 },
+    { "name": "Danny Grant", "position": "LW", "ps_score": 6.4 },
+    { "name": "Bill Goldsworthy", "position": "RW", "ps_score": 8.5 },
+    { "name": "Ted Harris", "position": "D", "ps_score": 6.1 },
+    { "name": "Barry Gibbs", "position": "D", "ps_score": 7.4 },
+    { "name": "Gump Worsley", "position": "G", "ps_score": 11.5 },
+    { "name": "Cesare Maniago", "position": "G", "ps_score": 10.8 }
+  ],
+  "1973 Montreal Canadiens": [
+    { "name": "Jacques Lemaire", "position": "C", "ps_score": 11.8 },
+    { "name": "Frank Mahovlich", "position": "LW", "ps_score": 11.2 },
+    { "name": "Yvan Cournoyer", "position": "RW", "ps_score": 10.9 },
+    { "name": "Guy Lafleur", "position": "RW", "ps_score": 7.4 },
+    { "name": "Guy Lapointe", "position": "D", "ps_score": 12.5 },
+    { "name": "Serge Savard", "position": "D", "ps_score": 9.8 },
+    { "name": "Ken Dryden", "position": "G", "ps_score": 14.2 }
+  ],
+  "1974 Philadelphia Flyers": [
+    { "name": "Bobby Clarke", "position": "C", "ps_score": 12.1 },
+    { "name": "Bill Barber", "position": "LW", "ps_score": 8.9 },
+    { "name": "Rick MacLeish", "position": "C", "ps_score": 9.4 },
+    { "name": "Reggie Leach", "position": "RW", "ps_score": 6.8 },
+    { "name": "Ed Van Impe", "position": "D", "ps_score": 6.2 },
+    { "name": "Jim Watson", "position": "D", "ps_score": 7.5 },
+    { "name": "Bernie Parent", "position": "G", "ps_score": 16.5 }
+  ],
+  "1975 Philadelphia Flyers": [
+    { "name": "Bobby Clarke", "position": "C", "ps_score": 14.3 },
+    { "name": "Bill Barber", "position": "LW", "ps_score": 9.6 },
+    { "name": "Reggie Leach", "position": "RW", "ps_score": 10.4 },
+    { "name": "Rick MacLeish", "position": "C", "ps_score": 9.1 },
+    { "name": "Jim Watson", "position": "D", "ps_score": 8.4 },
+    { "name": "Andre Dupont", "position": "D", "ps_score": 7.9 },
+    { "name": "Bernie Parent", "position": "G", "ps_score": 14.8 }
+  ],
+  "1975 Buffalo Sabres": [
+    { "name": "Gilbert Perreault", "position": "C", "ps_score": 11.4 },
+    { "name": "Rick Martin", "position": "LW", "ps_score": 11.8 },
+    { "name": "Rene Robert", "position": "RW", "ps_score": 11.2 },
+    { "name": "Danny Gare", "position": "RW", "ps_score": 7.5 },
+    { "name": "Jerry Korab", "position": "D", "ps_score": 8.9 },
+    { "name": "Jim Schoenfeld", "position": "D", "ps_score": 6.8 },
+    { "name": "Gerry Desjardins", "position": "G", "ps_score": 8.4 }
+  ],
+  "1975 Los Angeles Kings": [
+    { "name": "Marcel Dionne", "position": "C", "ps_score": 12.6 },
+    { "name": "Butch Goring", "position": "C", "ps_score": 8.4 },
+    { "name": "d'Arcy Rota", "position": "LW", "ps_score": 5.9 },
+    { "name": "Mike Murphy", "position": "RW", "ps_score": 7.8 },
+    { "name": "Bob Murdoch", "position": "D", "ps_score": 8.6 },
+    { "name": "Terry Harper", "position": "D", "ps_score": 7.4 },
+    { "name": "Rogatien Vachon", "position": "G", "ps_score": 13.8 }
+  ],
+  "1976 Montreal Canadiens": [
+    { "name": "Pete Mahovlich", "position": "C", "ps_score": 11.6 },
+    { "name": "Steve Shutt", "position": "LW", "ps_score": 10.4 },
+    { "name": "Guy Lafleur", "position": "RW", "ps_score": 15.6 },
+    { "name": "Yvan Cournoyer", "position": "RW", "ps_score": 8.2 },
+    { "name": "Larry Robinson", "position": "D", "ps_score": 13.2 },
+    { "name": "Guy Lapointe", "position": "D", "ps_score": 11.8 },
+    { "name": "Ken Dryden", "position": "G", "ps_score": 14.5 }
+  ],
+  "1977 Montreal Canadiens": [
+    { "name": "Jacques Lemaire", "position": "C", "ps_score": 9.9 },
+    { "name": "Steve Shutt", "position": "LW", "ps_score": 13.8 },
+    { "name": "Guy Lafleur", "position": "RW", "ps_score": 16.4 },
+    { "name": "Bob Gainey", "position": "LW", "ps_score": 5.8 },
+    { "name": "Larry Robinson", "position": "D", "ps_score": 14.9 },
+    { "name": "Serge Savard", "position": "D", "ps_score": 11.4 },
+    { "name": "Ken Dryden", "position": "G", "ps_score": 14.1 }
+  ],
+  "1978 Montreal Canadiens": [
+    { "name": "Jacques Lemaire", "position": "C", "ps_score": 11.4 },
+    { "name": "Steve Shutt", "position": "LW", "ps_score": 10.8 },
+    { "name": "Guy Lafleur", "position": "RW", "ps_score": 16.1 },
+    { "name": "Yvon Lambert", "position": "LW", "ps_score": 6.4 },
+    { "name": "Larry Robinson", "position": "D", "ps_score": 13.5 },
+    { "name": "Guy Lapointe", "position": "D", "ps_score": 10.6 },
+    { "name": "Ken Dryden", "position": "G", "ps_score": 13.8 }
+  ],
+  "1978 Toronto MapleLeafs": [
+    { "name": "Darryl Sittler", "position": "C", "ps_score": 13.8 },
+    { "name": "Errol Thompson", "position": "LW", "ps_score": 5.9 },
+    { "name": "Lanny McDonald", "position": "RW", "ps_score": 11.2 },
+    { "name": "Tiger Williams", "position": "LW", "ps_score": 6.2 },
+    { "name": "Borje Salming", "position": "D", "ps_score": 12.6 },
+    { "name": "Ian Turnbull", "position": "D", "ps_score": 9.4 },
+    { "name": "Mike Palmateer", "position": "G", "ps_score": 12.4 }
+  ],
+  "1979 New York Islanders": [
+    { "name": "Bryan Trottier", "position": "C", "ps_score": 15.2 },
+    { "name": "Clark Gillies", "position": "LW", "ps_score": 10.4 },
+    { "name": "Mike Bossy", "position": "RW", "ps_score": 15.6 },
+    { "name": "Bob Bourne", "position": "C", "ps_score": 7.8 },
+    { "name": "Denis Potvin", "position": "D", "ps_score": 15.1 },
+    { "name": "Stefan Persson", "position": "D", "ps_score": 9.2 },
+    { "name": "Billy Smith", "position": "G", "ps_score": 8.9 }
+  ],
+  "1980 New York Islanders": [
+    { "name": "Bryan Trottier", "position": "C", "ps_score": 12.4 },
+    { "name": "Clark Gillies", "position": "LW", "ps_score": 7.6 },
+    { "name": "Mike Bossy", "position": "RW", "ps_score": 12.8 },
+    { "name": "Butch Goring", "position": "C", "ps_score": 6.9 },
+    { "name": "Denis Potvin", "position": "D", "ps_score": 8.5 },
+    { "name": "Stefan Persson", "position": "D", "ps_score": 8.1 },
+    { "name": "Billy Smith", "position": "G", "ps_score": 8.6 }
+  ],
+  "1980 Philadelphia Flyers": [
+    { "name": "Bobby Clarke", "position": "C", "ps_score": 8.6 },
+    { "name": "Bill Barber", "position": "LW", "ps_score": 9.8 },
+    { "name": "Reggie Leach", "position": "RW", "ps_score": 10.9 },
+    { "name": "Ken Linseman", "position": "C", "ps_score": 8.9 },
+    { "name": "Behn Wilson", "position": "D", "ps_score": 8.4 },
+    { "name": "Bob Dailey", "position": "D", "ps_score": 7.6 },
+    { "name": "Pete Peeters", "position": "G", "ps_score": 10.4 }
+  ],
+  "1981 New York Islanders": [
+    { "name": "Bryan Trottier", "position": "C", "ps_score": 11.9 },
+    { "name": "Clark Gillies", "position": "LW", "ps_score": 9.2 },
+    { "name": "Mike Bossy", "position": "RW", "ps_score": 15.4 },
+    { "name": "John Tonelli", "position": "LW", "ps_score": 6.8 },
+    { "name": "Denis Potvin", "position": "D", "ps_score": 12.4 },
+    { "name": "Stefan Persson", "position": "D", "ps_score": 8.7 },
+    { "name": "Billy Smith", "position": "G", "ps_score": 8.5 }
+  ],
+  "1981 St. Louis Blues": [
+    { "name": "Bernie Federko", "position": "C", "ps_score": 10.6 },
+    { "name": "Brian Sutter", "position": "LW", "ps_score": 8.8 },
+    { "name": "Wayne Babych", "position": "RW", "ps_score": 11.4 },
+    { "name": "Blake Dunlop", "position": "C", "ps_score": 9.1 },
+    { "name": "Rick Lapointe", "position": "D", "ps_score": 6.5 },
+    { "name": "Jack Brownschidle", "position": "D", "ps_score": 6.8 },
+    { "name": "Mike Liut", "position": "G", "ps_score": 11.8 }
+  ],
+  "1982 New York Islanders": [
+    { "name": "Bryan Trottier", "position": "C", "ps_score": 14.2 },
+    { "name": "John Tonelli", "position": "LW", "ps_score": 10.4 },
+    { "name": "Mike Bossy", "position": "RW", "ps_score": 16.8 },
+    { "name": "Clark Gillies", "position": "LW", "ps_score": 8.9 },
+    { "name": "Denis Potvin", "position": "D", "ps_score": 11.6 },
+    { "name": "Tomas Jonsson", "position": "D", "ps_score": 7.4 },
+    { "name": "Billy Smith", "position": "G", "ps_score": 9.8 }
+  ],
+  "1982 Vancouver Canucks": [
+    { "name": "Thomas Gradin", "position": "C", "ps_score": 9.4 },
+    { "name": "Stan Smyl", "position": "RW", "ps_score": 8.6 },
+    { "name": "Darcy Rota", "position": "LW", "ps_score": 5.8 },
+    { "name": "Ivan Boldirev", "position": "C", "ps_score": 7.9 },
+    { "name": "Harold Snepsts", "position": "D", "ps_score": 5.4 },
+    { "name": "Kevin McCarthy", "position": "D", "ps_score": 6.9 },
+    { "name": "Richard Brodeur", "position": "G", "ps_score": 10.6 }
+  ],
+  "1983 Boston Bruins": [
+    { "name": "Barry Pederson", "position": "C", "ps_score": 12.1 },
+    { "name": "Keith Crowder", "position": "LW", "ps_score": 8.4 },
+    { "name": "Rick Middleton", "position": "RW", "ps_score": 12.6 },
+    { "name": "Mike Krushelnyski", "position": "C", "ps_score": 7.5 },
+    { "name": "Ray Bourque", "position": "D", "ps_score": 13.8 },
+    { "name": "Brad Park", "position": "D", "ps_score": 7.2 },
+    { "name": "Pete Peeters", "position": "G", "ps_score": 14.2 }
+  ],
+  "1984 Edmonton Oilers": [
+    { "name": "Wayne Gretzky", "position": "C", "ps_score": 19.6 },
+    { "name": "Mark Messier", "position": "LW", "ps_score": 11.2 },
+    { "name": "Jari Kurri", "position": "RW", "ps_score": 12.4 },
+    { "name": "Glenn Anderson", "position": "RW", "ps_score": 9.1 },
+    { "name": "Paul Coffey", "position": "D", "ps_score": 14.8 },
+    { "name": "Kevin Lowe", "position": "D", "ps_score": 6.4 },
+    { "name": "Grant Fuhr", "position": "G", "ps_score": 9.8 }
+  ],
+  "1984 Quebec Nordiques": [
+    { "name": "Peter Stastny", "position": "C", "ps_score": 12.9 },
+    { "name": "Michel Goulet", "position": "LW", "ps_score": 14.6 },
+    { "name": "Marian Stastny", "position": "RW", "ps_score": 6.8 },
+    { "name": "Dale Hunter", "position": "C", "ps_score": 7.9 },
+    { "name": "Mario Marois", "position": "D", "ps_score": 8.2 },
+    { "name": "normand Rochefort", "position": "D", "ps_score": 6.5 },
+    { "name": "Dan Bouchard", "position": "G", "ps_score": 8.9 }
+  ],
+  "1985 Edmonton Oilers": [
+    { "name": "Wayne Gretzky", "position": "C", "ps_score": 19.8 },
+    { "name": "Mark Messier", "position": "LW", "ps_score": 8.4 },
+    { "name": "Jari Kurri", "position": "RW", "ps_score": 15.6 },
+    { "name": "Mike Krushelnyski", "position": "LW", "ps_score": 10.2 },
+    { "name": "Paul Coffey", "position": "D", "ps_score": 15.4 },
+    { "name": "Charlie Huddy", "position": "D", "ps_score": 8.9 },
+    { "name": "Grant Fuhr", "position": "G", "ps_score": 9.2 }
+  ],
+  "1985 Winnipeg Jets": [
+    { "name": "Dale Hawerchuk", "position": "C", "ps_score": 14.4 },
+    { "name": "Brian Mullen", "position": "LW", "ps_score": 7.8 },
+    { "name": "Paul MacLean", "position": "RW", "ps_score": 11.2 },
+    { "name": "Thomas Steen", "position": "C", "ps_score": 8.6 },
+    { "name": "Randy Carlyle", "position": "D", "ps_score": 8.8 },
+    { "name": "Dave Babych", "position": "D", "ps_score": 8.4 },
+    { "name": "Brian Hayward", "position": "G", "ps_score": 9.5 }
+  ],
+  "1986 Montreal Canadiens": [
+    { "name": "Bobby Smith", "position": "C", "ps_score": 8.8 },
+    { "name": "Mats Naslund", "position": "LW", "ps_score": 12.4 },
+    { "name": "Claude Lemieux", "position": "RW", "ps_score": 4.8 },
+    { "name": "Kjell Dahlin", "position": "RW", "ps_score": 8.1 },
+    { "name": "Chris Chelios", "position": "D", "ps_score": 8.6 },
+    { "name": "Larry Robinson", "position": "D", "ps_score": 11.2 },
+    { "name": "Patrick Roy", "position": "G", "ps_score": 9.6 }
+  ],
+  "1986 Hartford Whalers": [
+    { "name": "Ron Francis", "position": "C", "ps_score": 8.6 },
+    { "name": "Sylvain Turgeon", "position": "LW", "ps_score": 9.4 },
+    { "name": "Kevin Dineen", "position": "RW", "ps_score": 7.9 },
+    { "name": "Ray Ferraro", "position": "C", "ps_score": 8.2 },
+    { "name": "Ulf Samuelsson", "position": "D", "ps_score": 6.4 },
+    { "name": "Dave Babych", "position": "D", "ps_score": 7.8 },
+    { "name": "Mike Liut", "position": "G", "ps_score": 8.5 }
+  ],
+  "1987 Edmonton Oilers": [
+    { "name": "Wayne Gretzky", "position": "C", "ps_score": 18.8 },
+    { "name": "Mark Messier", "position": "LW", "ps_score": 11.9 },
+    { "name": "Jari Kurri", "position": "RW", "ps_score": 12.6 },
+    { "name": "Esa Tikkanen", "position": "LW", "ps_score": 8.9 },
+    { "name": "Paul Coffey", "position": "D", "ps_score": 9.8 },
+    { "name": "Kevin Lowe", "position": "D", "ps_score": 7.2 },
+    { "name": "Grant Fuhr", "position": "G", "ps_score": 8.8 }
+  ],
+  "1987 Philadelphia Flyers": [
+    { "name": "Dave Poulin", "position": "C", "ps_score": 8.4 },
+    { "name": "Brian Propp", "position": "LW", "ps_score": 8.9 },
+    { "name": "Tim Kerr", "position": "RW", "ps_score": 12.8 },
+    { "name": "Pelle Eklund", "position": "C", "ps_score": 7.2 },
+    { "name": "Mark Howe", "position": "D", "ps_score": 11.4 },
+    { "name": "Brad McCrimmon", "position": "D", "ps_score": 8.6 },
+    { "name": "Ron Hextall", "position": "G", "ps_score": 13.6 }
+  ],
+  "1988 Edmonton Oilers": [
+    { "name": "Wayne Gretzky", "position": "C", "ps_score": 16.4 },
+    { "name": "Mark Messier", "position": "LW", "ps_score": 12.8 },
+    { "name": "Jari Kurri", "position": "RW", "ps_score": 11.4 },
+    { "name": "Craig Simpson", "position": "LW", "ps_score": 11.6 },
+    { "name": "Kevin Lowe", "position": "D", "ps_score": 7.8 },
+    { "name": "Steve Smith", "position": "D", "ps_score": 8.5 },
+    { "name": "Grant Fuhr", "position": "G", "ps_score": 12.2 }
+  ],
+  "1988 Washington Capitals": [
+    { "name": "Dale Hunter", "position": "C", "ps_score": 6.8 },
+    { "name": "Michal Pivonka", "position": "LW", "ps_score": 6.4 },
+    { "name": "Mike Gartner", "position": "RW", "ps_score": 9.6 },
+    { "name": "Bengt-Ake Gustafsson", "position": "RW", "ps_score": 6.2 },
+    { "name": "Scott Stevens", "position": "D", "ps_score": 11.9 },
+    { "name": "Larry Murphy", "position": "D", "ps_score": 10.4 },
+    { "name": "Pete Peeters", "position": "G", "ps_score": 8.2 }
+  ],
+  "1989 Calgary Flames": [
+    { "name": "Joe Nieuwendyk", "position": "C", "ps_score": 11.4 },
+    { "name": "Gary Roberts", "position": "LW", "ps_score": 6.9 },
+    { "name": "Hakan Loob", "position": "RW", "ps_score": 10.2 },
+    { "name": "Joe Mullen", "position": "RW", "ps_score": 13.6 },
+    { "name": "Al MacInnis", "position": "D", "ps_score": 12.8 },
+    { "name": "Gary Suter", "position": "D", "ps_score": 9.8 },
+    { "name": "Mike Vernon", "position": "G", "ps_score": 11.8 }
+  ],
+  "1989 Los Angeles Kings": [
+    { "name": "Wayne Gretzky", "position": "C", "ps_score": 17.8 },
+    { "name": "Luc Robitaille", "position": "LW", "ps_score": 11.6 },
+    { "name": "Bernie Nicholls", "position": "C", "ps_score": 16.5 },
+    { "name": "Dave Taylor", "position": "RW", "ps_score": 7.4 },
+    { "name": "Steve Duchesne", "position": "D", "ps_score": 11.9 },
+    { "name": "Tim Watters", "position": "D", "ps_score": 5.8 },
+    { "name": "Kelly Hrudey", "position": "G", "ps_score": 8.4 }
+  ],
+  "1990 Edmonton Oilers": [
+    { "name": "Mark Messier", "position": "C", "ps_score": 15.2 },
+    { "name": "Esa Tikkanen", "position": "LW", "ps_score": 7.9 },
+    { "name": "Jari Kurri", "position": "RW", "ps_score": 10.6 },
+    { "name": "Glenn Anderson", "position": "RW", "ps_score": 8.4 },
+    { "name": "Steve Smith", "position": "D", "ps_score": 7.8 },
+    { "name": "Kevin Lowe", "position": "D", "ps_score": 6.5 },
+    { "name": "Bill Ranford", "position": "G", "ps_score": 9.8 }
+  ],
+  "1990 Boston Bruins": [
+    { "name": "Craig Janney", "position": "C", "ps_score": 8.4 },
+    { "name": "Dave Poulin", "position": "C", "ps_score": 5.9 },
+    { "name": "Cam Neely", "position": "RW", "ps_score": 12.8 },
+    { "name": "ubaldo Burridge", "position": "LW", "ps_score": 7.4 },
+    { "name": "Ray Bourque", "position": "D", "ps_score": 14.6 },
+    { "name": "Glen Wesley", "position": "D", "ps_score": 7.8 },
+    { "name": "Andy Moog", "position": "G", "ps_score": 11.2 }
+  ],
+  "1991 Pittsburgh Penguins": [
+    { "name": "Mario Lemieux", "position": "C", "ps_score": 6.8 },
+    { "name": "Kevin Stevens", "position": "LW", "ps_score": 10.6 },
+    { "name": "Mark Recchi", "position": "RW", "ps_score": 13.4 },
+    { "name": "John Cullen", "position": "C", "ps_score": 10.2 },
+    { "name": "Paul Coffey", "position": "D", "ps_score": 11.8 },
+    { "name": "Larry Murphy", "position": "D", "ps_score": 8.9 },
+    { "name": "Tom Barrasso", "position": "G", "ps_score": 9.5 }
+  ],
+  "1991 St. Louis Blues": [
+    { "name": "Adam Oates", "position": "C", "ps_score": 12.4 },
+    { "name": "Geoff Courtnall", "position": "LW", "ps_score": 7.8 },
+    { "name": "Brett Hull", "position": "RW", "ps_score": 17.5 },
+    { "name": "Paul Cavallini", "position": "D", "ps_score": 7.9 },
+    { "name": "Scott Stevens", "position": "D", "ps_score": 9.6 },
+    { "name": "Jeff Brown", "position": "D", "ps_score": 9.2 },
+    { "name": "Vincent Riendeau", "position": "G", "ps_score": 10.4 }
+  ],
+  "1992 Pittsburgh Penguins": [
+    { "name": "Mario Lemieux", "position": "C", "ps_score": 15.9 },
+    { "name": "Kevin Stevens", "position": "LW", "ps_score": 13.8 },
+    { "name": "Jaromir Jagr", "position": "RW", "ps_score": 8.6 },
+    { "name": "Joe Mullen", "position": "RW", "ps_score": 9.4 },
+    { "name": "Larry Murphy", "position": "D", "ps_score": 10.8 },
+    { "name": "Paul Coffey", "position": "D", "ps_score": 9.2 },
+    { "name": "Tom Barrasso", "position": "G", "ps_score": 9.7 }
+  ],
+  "1992 Chicago Blackhawks": [
+    { "name": "Jeremy Roenick", "position": "C", "ps_score": 12.8 },
+    { "name": "Michel Goulet", "position": "LW", "ps_score": 7.4 },
+    { "name": "Steve Larmer", "position": "RW", "ps_score": 9.6 },
+    { "name": "Brent Sutter", "position": "C", "ps_score": 6.5 },
+    { "name": "Chris Chelios", "position": "D", "ps_score": 11.4 },
+    { "name": "Steve Smith", "position": "D", "ps_score": 7.8 },
+    { "name": "Ed Belfour", "position": "G", "ps_score": 11.2 }
+  ],
+  "1993 Montreal Canadiens": [
+    { "name": "Vincent Damphousse", "position": "C", "ps_score": 10.8 },
+    { "name": "Brian Bellows", "position": "LW", "ps_score": 9.6 },
+    { "name": "Kirk Muller", "position": "LW", "ps_score": 9.4 },
+    { "name": "Stephan Lebeau", "position": "RW", "ps_score": 8.9 },
+    { "name": "Eric Desjardins", "position": "D", "ps_score": 8.4 },
+    { "name": "Mathieu Schneider", "position": "D", "ps_score": 7.6 },
+    { "name": "Patrick Roy", "position": "G", "ps_score": 11.5 }
+  ],
+  "1993 Pittsburgh Penguins": [
+    { "name": "Mario Lemieux", "position": "C", "ps_score": 17.2 },
+    { "name": "Kevin Stevens", "position": "LW", "ps_score": 12.6 },
+    { "name": "Rick Tocchet", "position": "RW", "ps_score": 11.8 },
+    { "name": "Jaromir Jagr", "position": "RW", "ps_score": 9.9 },
+    { "name": "Larry Murphy", "position": "D", "ps_score": 11.4 },
+    { "name": "Ulf Samuelsson", "position": "D", "ps_score": 6.8 },
+    { "name": "Tom Barrasso", "position": "G", "ps_score": 11.6 }
+  ],
+  "1993 Buffalo Sabres": [
+    { "name": "Pat LaFontaine", "position": "C", "ps_score": 15.6 },
+    { "name": "Dave Andreychuk", "position": "LW", "ps_score": 9.4 },
+    { "name": "Alexander Mogilny", "position": "RW", "ps_score": 15.8 },
+    { "name": "Dale Hawerchuk", "position": "C", "ps_score": 9.8 },
+    { "name": "Grant Ledyard", "position": "D", "ps_score": 6.4 },
+    { "name": "Doug Bodger", "position": "D", "ps_score": 8.2 },
+    { "name": "Grant Fuhr", "position": "G", "ps_score": 7.8 }
+  ],
+  "1994 New York Rangers": [
+    { "name": "Mark Messier", "position": "C", "ps_score": 10.9 },
+    { "name": "Adam Graves", "position": "LW", "ps_score": 11.8 },
+    { "name": "Alexei Kovalev", "position": "RW", "ps_score": 7.6 },
+    { "name": "Steve Larmer", "position": "RW", "ps_score": 7.9 },
+    { "name": "Brian Leetch", "position": "D", "ps_score": 13.7 },
+    { "name": "Sergei Zubov", "position": "D", "ps_score": 12.4 },
+    { "name": "Mike Richter", "position": "G", "ps_score": 11.8 }
+  ],
+  "1994 Vancouver Canucks": [
+    { "name": "Trevor Linden", "position": "C", "ps_score": 8.4 },
+    { "name": "Geoff Courtnall", "position": "LW", "ps_score": 7.9 },
+    { "name": "Pavel Bure", "position": "RW", "ps_score": 14.2 },
+    { "name": "Cliff Ronning", "position": "C", "ps_score": 7.8 },
+    { "name": "Jeff Brown", "position": "D", "ps_score": 8.1 },
+    { "name": "Jyrki Lumme", "position": "D", "ps_score": 8.8 },
+    { "name": "Kirk McLean", "position": "G", "ps_score": 9.6 }
+  ],
+  "1995 New Jersey Devils": [
+    { "name": "Neal Broten", "position": "C", "ps_score": 5.8 },
+    { "name": "Stephane Richer", "position": "LW", "ps_score": 6.4 },
+    { "name": "John MacLean", "position": "RW", "ps_score": 5.9 },
+    { "name": "Claude Lemieux", "position": "RW", "ps_score": 4.8 },
+    { "name": "Scott Stevens", "position": "D", "ps_score": 7.6 },
+    { "name": "Scott Niedermayer", "position": "D", "ps_score": 6.9 },
+    { "name": "Martin Brodeur", "position": "G", "ps_score": 9.8 }
+  ],
+  "1996 Colorado Avalanche": [
+    { "name": "Joe Sakic", "position": "C", "ps_score": 14.4 },
+    { "name": "Peter Forsberg", "position": "C", "ps_score": 13.2 },
+    { "name": "Valeri Kamensky", "position": "LW", "ps_score": 10.6 },
+    { "name": "Claude Lemieux", "position": "RW", "ps_score": 9.4 },
+    { "name": "Sandis Ozolinsh", "position": "D", "ps_score": 10.8 },
+    { "name": "Adam Foote", "position": "D", "ps_score": 7.2 },
+    { "name": "Patrick Roy", "position": "G", "ps_score": 11.4 }
+  ],
+  "1996 Detroit RedWings": [
+    { "name": "Sergei Fedorov", "position": "C", "ps_score": 13.8 },
+    { "name": "Steve Yzerman", "position": "C", "ps_score": 12.1 },
+    { "name": "Vyacheslav Kozlov", "position": "LW", "ps_score": 9.8 },
+    { "name": "Dino Ciccarelli", "position": "RW", "ps_score": 6.9 },
+    { "name": "Nicklas Lidstrom", "position": "D", "ps_score": 12.9 },
+    { "name": "Paul Coffey", "position": "D", "ps_score": 12.4 },
+    { "name": "Chris Osgood", "position": "G", "ps_score": 12.6 }
+  ],
+  "1996 Florida Panthers": [
+    { "name": "Stu Barnes", "position": "C", "ps_score": 7.4 },
+    { "name": "Ray Sheppard", "position": "LW", "ps_score": 7.8 },
+    { "name": "Scott Mellanby", "position": "RW", "ps_score": 8.9 },
+    { "name": "Rob Niedermayer", "position": "C", "ps_score": 6.8 },
+    { "name": "Robert Svehla", "position": "D", "ps_score": 9.6 },
+    { "name": "Gord Murphy", "position": "D", "ps_score": 7.2 },
+    { "name": "John Vanbiesbrouck", "position": "G", "ps_score": 11.9 }
+  ],
+  "1997 Detroit RedWings": [
+    { "name": "Steve Yzerman", "position": "C", "ps_score": 10.8 },
+    { "name": "Brendan Shanahan", "position": "LW", "ps_score": 12.4 },
+    { "name": "Sergei Fedorov", "position": "RW", "ps_score": 9.6 },
+    { "name": "Igor Larionov", "position": "C", "ps_score": 7.4 },
+    { "name": "Nicklas Lidstrom", "position": "D", "ps_score": 12.6 },
+    { "name": "Vladimir Konstantinov", "position": "D", "ps_score": 10.4 },
+    { "name": "Mike Vernon", "position": "G", "ps_score": 8.9 }
+  ],
+  "1997 Anaheim MightyDucks": [
+    { "name": "Steve Rucchin", "position": "C", "ps_score": 8.4 },
+    { "name": "Paul Kariya", "position": "LW", "ps_score": 13.9 },
+    { "name": "Teemu Selanne", "position": "RW", "ps_score": 15.2 },
+    { "name": "Dmitri Mironov", "position": "D", "ps_score": 8.8 },
+    { "name": "Bobby Dollas", "position": "D", "ps_score": 6.5 },
+    { "name": "J.J. Daigneault", "position": "D", "ps_score": 5.4 },
+    { "name": "Guy Hebert", "position": "G", "ps_score": 13.6 }
+  ],
+  "1998 Detroit RedWings": [
+    { "name": "Steve Yzerman", "position": "C", "ps_score": 9.6 },
+    { "name": "Brendan Shanahan", "position": "LW", "ps_score": 8.4 },
+    { "name": "Martin Lapointe", "position": "RW", "ps_score": 5.8 },
+    { "name": "Vyacheslav Kozlov", "position": "LW", "ps_score": 7.9 },
+    { "name": "Nicklas Lidstrom", "position": "D", "ps_score": 13.8 },
+    { "name": "Larry Murphy", "position": "D", "ps_score": 10.9 },
+    { "name": "Chris Osgood", "position": "G", "ps_score": 12.4 }
+  ],
+  "1998 Buffalo Sabres": [
+    { "name": "Michael Peca", "position": "C", "ps_score": 6.8 },
+    { "name": "Miroslav Satan", "position": "LW", "ps_score": 7.4 },
+    { "name": "Donald Audette", "position": "RW", "ps_score": 6.9 },
+    { "name": "Matthew Barnaby", "position": "RW", "ps_score": 5.4 },
+    { "name": "Alexei Zhitnik", "position": "D", "ps_score": 9.8 },
+    { "name": "Jason Woolley", "position": "D", "ps_score": 7.2 },
+    { "name": "Dominik Hasek", "position": "G", "ps_score": 18.6 }
+  ],
+  "1999 Dallas Stars": [
+    { "name": "Mike Modano", "position": "C", "ps_score": 11.8 },
+    { "name": "Jere Lehtinen", "position": "LW", "ps_score": 7.9 },
+    { "name": "Brett Hull", "position": "RW", "ps_score": 9.6 },
+    { "name": "Joe Nieuwendyk", "position": "C", "ps_score": 8.4 },
+    { "name": "Sergei Zubov", "position": "D", "ps_score": 11.4 },
+    { "name": "Derian Hatcher", "position": "D", "ps_score": 8.9 },
+    { "name": "Ed Belfour", "position": "G", "ps_score": 12.8 }
+  ],
+  "1999 Phoenix Coyotes": [
+    { "name": "Jeremy Roenick", "position": "C", "ps_score": 8.9 },
+    { "name": "Keith Tkachuk", "position": "LW", "ps_score": 10.6 },
+    { "name": "Rick Tocchet", "position": "RW", "ps_score": 7.4 },
+    { "name": "Greg Adams", "position": "LW", "ps_score": 6.2 },
+    { "name": "Teppo Numminen", "position": "D", "ps_score": 10.4 },
+    { "name": "Oleg Tverdovsky", "position": "D", "ps_score": 8.8 },
+    { "name": "Nikolai Khabibulin", "position": "G", "ps_score": 13.5 }
+  ],
+  "2000 New Jersey Devils": [
+    { "name": "Jason Arnott", "position": "C", "ps_score": 7.8 },
+    { "name": "Patrik Elias", "position": "LW", "ps_score": 10.6 },
+    { "name": "Petr Sykora", "position": "RW", "ps_score": 9.2 },
+    { "name": "Scott Gomez", "position": "C", "ps_score": 8.4 },
+    { "name": "Scott Stevens", "position": "D", "ps_score": 8.9 },
+    { "name": "Brian Rafalski", "position": "D", "ps_score": 9.6 },
+    { "name": "Martin Brodeur", "position": "G", "ps_score": 13.8 }
+  ],
+  "2001 Colorado Avalanche": [
+    { "name": "Joe Sakic", "position": "C", "ps_score": 16.4 },
+    { "name": "Alex Tanguay", "position": "LW", "ps_score": 10.2 },
+    { "name": "Milan Hejduk", "position": "RW", "ps_score": 11.4 },
+    { "name": "Peter Forsberg", "position": "C", "ps_score": 11.8 },
+    { "name": "Ray Bourque", "position": "D", "ps_score": 11.6 },
+    { "name": "Rob Blake", "position": "D", "ps_score": 10.5 },
+    { "name": "Patrick Roy", "position": "G", "ps_score": 13.2 }
+  ],
+  "2002 Detroit RedWings": [
+    { "name": "Sergei Fedorov", "position": "C", "ps_score": 9.8 },
+    { "name": "Brendan Shanahan", "position": "LW", "ps_score": 11.6 },
+    { "name": "Brett Hull", "position": "RW", "ps_score": 9.4 },
+    { "name": "Steve Yzerman", "position": "C", "ps_score": 7.6 },
+    { "name": "Nicklas Lidstrom", "position": "D", "ps_score": 12.8 },
+    { "name": "Chris Chelios", "position": "D", "ps_score": 10.6 },
+    { "name": "Dominik Hasek", "position": "G", "ps_score": 13.9 }
+  ],
+  "2002 Toronto MapleLeafs": [
+    { "name": "Mats Sundin", "position": "C", "ps_score": 11.8 },
+    { "name": "Gary Roberts", "position": "LW", "ps_score": 7.6 },
+    { "name": "Alexander Mogilny", "position": "RW", "ps_score": 8.4 },
+    { "name": "Darcy Tucker", "position": "LW", "ps_score": 7.9 },
+    { "name": "Bryan McCabe", "position": "D", "ps_score": 9.8 },
+    { "name": "Tomas Kaberle", "position": "D", "ps_score": 9.2 },
+    { "name": "Curtis Joseph", "position": "G", "ps_score": 10.6 }
+  ],
+  "2003 New Jersey Devils": [
+    { "name": "Joe Nieuwendyk", "position": "C", "ps_score": 6.8 },
+    { "name": "Patrik Elias", "position": "LW", "ps_score": 8.9 },
+    { "name": "Jamie Langenbrunner", "position": "RW", "ps_score": 8.2 },
+    { "name": "Jeff Friesen", "position": "LW", "ps_score": 7.9 },
+    { "name": "Scott Niedermayer", "position": "D", "ps_score": 10.8 },
+    { "name": "Brian Rafalski", "position": "D", "ps_score": 9.6 },
+    { "name": "Martin Brodeur", "position": "G", "ps_score": 15.2 }
+  ],
+  "2003 Minnesota Wild": [
+    { "name": "Cliff Ronning", "position": "C", "ps_score": 6.9 },
+    { "name": "Pascal Dupuis", "position": "LW", "ps_score": 7.4 },
+    { "name": "Marian Gaborik", "position": "RW", "ps_score": 9.8 },
+    { "name": "Andrew Brunette", "position": "LW", "ps_score": 6.4 },
+    { "name": "Filip Kuba", "position": "D", "ps_score": 7.8 },
+    { "name": "Nick Schultz", "position": "D", "ps_score": 6.5 },
+    { "name": "Dwayne Roloson", "position": "G", "ps_score": 10.4 }
+  ],
+  "2004 Tampa Bay Lightning": [
+    { "name": "Brad Richards", "position": "C", "ps_score": 10.4 },
+    { "name": "Fredrik Modin", "position": "LW", "ps_score": 9.2 },
+    { "name": "Martin St. Louis", "position": "RW", "ps_score": 14.8 },
+    { "name": "Cory Stillman", "position": "LW", "ps_score": 10.6 },
+    { "name": "Dan Boyle", "position": "D", "ps_score": 9.6 },
+    { "name": "Pavel Kubina", "position": "D", "ps_score": 8.4 },
+    { "name": "Nikolai Khabibulin", "position": "G", "ps_score": 11.8 }
+  ],
+  "2004 Calgary Flames": [
+    { "name": "Craig Conroy", "position": "C", "ps_score": 7.4 },
+    { "name": "Shean Donovan", "position": "LW", "ps_score": 6.8 },
+    { "name": "Jarome Iginla", "position": "RW", "ps_score": 12.6 },
+    { "name": "Martin Gelinas", "position": "LW", "ps_score": 5.9 },
+    { "name": "Jordan Leopold", "position": "D", "ps_score": 8.4 },
+    { "name": "Robyn Regehr", "position": "D", "ps_score": 7.2 },
+    { "name": "Miikka Kiprusoff", "position": "G", "ps_score": 11.9 }
+  ],
+  "2006 Carolina Hurricanes": [
+    { "name": "Eric Staal", "position": "C", "ps_score": 12.6 },
+    { "name": "Cory Stillman", "position": "LW", "ps_score": 8.4 },
+    { "name": "Justin Williams", "position": "RW", "ps_score": 8.8 },
+    { "name": "Rod Brind'Amour", "position": "C", "ps_score": 8.6 },
+    { "name": "Frantisek Kaberle", "position": "D", "ps_score": 7.9 },
+    { "name": "Bret Hedican", "position": "D", "ps_score": 6.4 },
+    { "name": "Cam Ward", "position": "G", "ps_score": 7.8 }
+  ],
+  "2006 Ottawa Senators": [
+    { "name": "Jason Spezza", "position": "C", "ps_score": 10.6 },
+    { "name": "Dany Heatley", "position": "LW", "ps_score": 13.8 },
+    { "name": "Daniel Alfredsson", "position": "RW", "ps_score": 13.4 },
+    { "name": "Mike Fisher", "position": "C", "ps_score": 6.8 },
+    { "name": "Wade Redden", "position": "D", "ps_score": 10.2 },
+    { "name": "Zdeno Chara", "position": "D", "ps_score": 9.8 },
+    { "name": "Dominik Hasek", "position": "G", "ps_score": 10.4 }
+  ],
+  "2006 San Jose Sharks": [
+    { "name": "Joe Thornton", "position": "C", "ps_score": 13.6 },
+    { "name": "Patrick Marleau", "position": "LW", "ps_score": 9.8 },
+    { "name": "Jonathan Cheechoo", "position": "RW", "ps_score": 14.2 },
+    { "name": "Milan Michalek", "position": "LW", "ps_score": 6.4 },
+    { "name": "Tom Preissing", "position": "D", "ps_score": 8.6 },
+    { "name": "Scott Hannan", "position": "D", "ps_score": 6.9 },
+    { "name": "Vesa Toskala", "position": "G", "ps_score": 8.8 }
+  ],
+  "2007 Anaheim Ducks": [
+    { "name": "Andy McDonald", "position": "C", "ps_score": 9.4 },
+    { "name": "Chris Kunitz", "position": "LW", "ps_score": 7.8 },
+    { "name": "Teemu Selanne", "position": "RW", "ps_score": 13.4 },
+    { "name": "Ryan Getzlaf", "position": "C", "ps_score": 7.6 },
+    { "name": "Scott Niedermayer", "position": "D", "ps_score": 11.4 },
+    { "name": "Chris Pronger", "position": "D", "ps_score": 10.2 },
+    { "name": "Jean-Sebastien Giguere", "position": "G", "ps_score": 11.6 }
+  ],
+  "2007 Nashville Predators": [
+    { "name": "David Legwand", "position": "C", "ps_score": 7.9 },
+    { "name": "Paul Kariya", "position": "LW", "ps_score": 8.8 },
+    { "name": "JP Dumont", "position": "RW", "ps_score": 7.6 },
+    { "name": "Steve Sullivan", "position": "RW", "ps_score": 7.4 },
+    { "name": "Kimmo Timonen", "position": "D", "ps_score": 10.6 },
+    { "name": "Ryan Suter", "position": "D", "ps_score": 6.8 },
+    { "name": "Tomas Vokoun", "position": "G", "ps_score": 10.8 }
+  ],
+  "2007 Atlanta Thrashers": [
+    { "name": "Bobby Holik", "position": "C", "ps_score": 5.4 },
+    { "name": "Ilya Kovalchuk", "position": "LW", "ps_score": 10.2 },
+    { "name": "Marian Hossa", "position": "RW", "ps_score": 13.2 },
+    { "name": "Vyacheslav Kozlov", "position": "LW", "ps_score": 9.4 },
+    { "name": "Alexei Zhitnik", "position": "D", "ps_score": 7.2 },
+    { "name": "Greg de Vries", "position": "D", "ps_score": 6.4 },
+    { "name": "Kari Lehtonen", "position": "G", "ps_score": 12.4 }
+  ],
+  "2008 Detroit RedWings": [
+    { "name": "Pavel Datsyuk", "position": "C", "ps_score": 13.4 },
+    { "name": "Henrik Zetterberg", "position": "LW", "ps_score": 13.2 },
+    { "name": "Tomas Holmstrom", "position": "RW", "ps_score": 6.8 },
+    { "name": "Johan Franzen", "position": "LW", "ps_score": 6.4 },
+    { "name": "Nicklas Lidstrom", "position": "D", "ps_score": 13.8 },
+    { "name": "Brian Rafalski", "position": "D", "ps_score": 10.4 },
+    { "name": "Chris Osgood", "position": "G", "ps_score": 10.2 }
+  ],
+  "2009 Pittsburgh Penguins": [
+    { "name": "Evgeni Malkin", "position": "C", "ps_score": 13.8 },
+    { "name": "Sidney Crosby", "position": "C", "ps_score": 12.6 },
+    { "name": "Ruslan Fedotenko", "position": "LW", "ps_score": 5.8 },
+    { "name": "Bill Guerin", "position": "RW", "ps_score": 6.4 },
+    { "name": "Sergei Gonchar", "position": "D", "ps_score": 6.9 },
+    { "name": "Kris Letang", "position": "D", "ps_score": 7.8 },
+    { "name": "Marc-Andre Fleury", "position": "G", "ps_score": 11.4 }
+  ],
+  "2009 Washington Capitals": [
+    { "name": "Nicklas Backstrom", "position": "C", "ps_score": 10.6 },
+    { "name": "Alex Ovechkin", "position": "LW", "ps_score": 16.4 },
+    { "name": "Alexander Semin", "position": "RW", "ps_score": 9.8 },
+    { "name": "Brooks Laich", "position": "LW", "ps_score": 6.8 },
+    { "name": "Mike Green", "position": "D", "ps_score": 13.9 },
+    { "name": "Tom Poti", "position": "D", "ps_score": 5.9 },
+    { "name": "Semyon Varlamov", "position": "G", "ps_score": 7.6 }
+  ],
+  "2010 Chicago Blackhawks": [
+    { "name": "Jonathan Toews", "position": "C", "ps_score": 9.4 },
+    { "name": "Patrick Sharp", "position": "LW", "ps_score": 8.8 },
+    { "name": "Patrick Kane", "position": "RW", "ps_score": 10.6 },
+    { "name": "Marian Hossa", "position": "RW", "ps_score": 7.8 },
+    { "name": "Duncan Keith", "position": "D", "ps_score": 12.8 },
+    { "name": "Brent Seabrook", "position": "D", "ps_score": 8.4 },
+    { "name": "Antti Niemi", "position": "G", "ps_score": 9.2 }
+  ],
+  "2011 Boston Bruins": [
+    { "name": "David Krejci", "position": "C", "ps_score": 7.8 },
+    { "name": "Milan Lucic", "position": "LW", "ps_score": 8.6 },
+    { "name": "Nathan Horton", "position": "RW", "ps_score": 7.4 },
+    { "name": "Patrice Bergeron", "position": "C", "ps_score": 8.2 },
+    { "name": "Zdeno Chara", "position": "D", "ps_score": 12.4 },
+    { "name": "Dennis Seidenberg", "position": "D", "ps_score": 8.8 },
+    { "name": "Tim Thomas", "position": "G", "ps_score": 16.2 }
+  ],
+  "2011 Vancouver Canucks": [
+    { "name": "Henrik Sedin", "position": "C", "ps_score": 11.4 },
+    { "name": "Daniel Sedin", "position": "LW", "ps_score": 13.8 },
+    { "name": "Ryan Kesler", "position": "C", "ps_score": 11.2 },
+    { "name": "Alex Burrows", "position": "RW", "ps_score": 7.8 },
+    { "name": "Christian Ehrhoff", "position": "D", "ps_score": 10.4 },
+    { "name": "Alexander Edler", "position": "D", "ps_score": 7.6 },
+    { "name": "Roberto Luongo", "position": "G", "ps_score": 14.2 }
+  ],
+  "2012 Los Angeles Kings": [
+    { "name": "Anze Kopitar", "position": "C", "ps_score": 9.4 },
+    { "name": "Dustin Brown", "position": "LW", "ps_score": 7.8 },
+    { "name": "Justin Williams", "position": "RW", "ps_score": 7.9 },
+    { "name": "Jeff Carter", "position": "C", "ps_score": 5.8 },
+    { "name": "Drew Doughty", "position": "D", "ps_score": 8.4 },
+    { "name": "Slava Voynov", "position": "D", "ps_score": 6.8 },
+    { "name": "Jonathan Quick", "position": "G", "ps_score": 15.8 }
+  ],
+  "2013 Chicago Blackhawks": [
+    { "name": "Jonathan Toews", "position": "C", "ps_score": 7.8 },
+    { "name": "Brandon Saad", "position": "LW", "ps_score": 5.6 },
+    { "name": "Patrick Kane", "position": "RW", "ps_score": 9.2 },
+    { "name": "Marian Hossa", "position": "RW", "ps_score": 6.4 },
+    { "name": "Duncan Keith", "position": "D", "ps_score": 7.6 },
+    { "name": "Niklas Hjalmarsson", "position": "D", "ps_score": 6.8 },
+    { "name": "Corey Crawford", "position": "G", "ps_score": 9.4 }
+  ],
+  "2014 Los Angeles Kings": [
+    { "name": "Anze Kopitar", "position": "C", "ps_score": 9.8 },
+    { "name": "Marian Gaborik", "position": "LW", "ps_score": 6.4 },
+    { "name": "Justin Williams", "position": "RW", "ps_score": 6.8 },
+    { "name": "Jeff Carter", "position": "C", "ps_score": 7.9 },
+    { "name": "Drew Doughty", "position": "D", "ps_score": 9.6 },
+    { "name": "Jake Muzzin", "position": "D", "ps_score": 8.2 },
+    { "name": "Jonathan Quick", "position": "G", "ps_score": 10.6 }
+  ],
+  "2014 New York Rangers": [
+    { "name": "Derek Stepan", "position": "C", "ps_score": 7.4 },
+    { "name": "Rick Nash", "position": "LW", "ps_score": 6.8 },
+    { "name": "Martin St. Louis", "position": "RW", "ps_score": 8.6 },
+    { "name": "Mats Zuccarello", "position": "RW", "ps_score": 7.8 },
+    { "name": "Ryan McDonagh", "position": "D", "ps_score": 10.8 },
+    { "name": "Dan Girardi", "position": "D", "ps_score": 7.2 },
+    { "name": "Henrik Lundqvist", "position": "G", "ps_score": 13.4 }
+  ],
+  "2015 Chicago Blackhawks": [
+    { "name": "Jonathan Toews", "position": "C", "ps_score": 8.8 },
+    { "name": "Brandon Saad", "position": "LW", "ps_score": 7.4 },
+    { "name": "Patrick Kane", "position": "RW", "ps_score": 9.1 },
+    { "name": "Marian Hossa", "position": "RW", "ps_score": 7.9 },
+    { "name": "Duncan Keith", "position": "D", "ps_score": 10.4 },
+    { "name": "Brent Seabrook", "position": "D", "ps_score": 8.2 },
+    { "name": "Corey Crawford", "position": "G", "ps_score": 12.2 }
+  ],
+  "2015 Montreal Canadiens": [
+    { "name": "Tomas Plekanec", "position": "C", "ps_score": 8.2 },
+    { "name": "Max Pacioretty", "position": "LW", "ps_score": 11.4 },
+    { "name": "Brendan Gallagher", "position": "RW", "ps_score": 7.6 },
+    { "name": "Alex Galchenyuk", "position": "C", "ps_score": 6.4 },
+    { "name": "P.K. Subban", "position": "D", "ps_score": 12.6 },
+    { "name": "Andrei Markov", "position": "D", "ps_score": 10.4 },
+    { "name": "Carey Price", "position": "G", "ps_score": 17.8 }
+  ],
+  "2016 Pittsburgh Penguins": [
+    { "name": "Sidney Crosby", "position": "C", "ps_score": 11.4 },
+    { "name": "Carl Hagelin", "position": "LW", "ps_score": 6.2 },
+    { "name": "Phil Kessel", "position": "RW", "ps_score": 8.4 },
+    { "name": "Evgeni Malkin", "position": "C", "ps_score": 7.9 },
+    { "name": "Kris Letang", "position": "D", "ps_score": 12.2 },
+    { "name": "Trevor Daley", "position": "D", "ps_score": 6.8 },
+    { "name": "Matt Murray", "position": "G", "ps_score": 7.4 }
+  ],
+  "2016 San Jose Sharks": [
+    { "name": "Joe Thornton", "position": "C", "ps_score": 10.8 },
+    { "name": "Patrick Marleau", "position": "LW", "ps_score": 6.4 },
+    { "name": "Joe Pavelski", "position": "RW", "ps_score": 11.6 },
+    { "name": "Logan Couture", "position": "C", "ps_score": 6.8 },
+    { "name": "Brent Burns", "position": "D", "ps_score": 13.8 },
+    { "name": "Marc-Edouard Vlasic", "position": "D", "ps_score": 8.9 },
+    { "name": "Martin Jones", "position": "G", "ps_score": 12.4 }
+  ],
+  "2017 Pittsburgh Penguins": [
+    { "name": "Sidney Crosby", "position": "C", "ps_score": 12.8 },
+    { "name": "Jake Guentzel", "position": "LW", "ps_score": 6.4 },
+    { "name": "Phil Kessel", "position": "RW", "ps_score": 8.6 },
+    { "name": "Evgeni Malkin", "position": "C", "ps_score": 9.8 },
+    { "name": "Justin Schultz", "position": "D", "ps_score": 10.6 },
+    { "name": "Ian Cole", "position": "D", "ps_score": 6.8 },
+    { "name": "Matt Murray", "position": "G", "ps_score": 10.4 }
+  ],
+  "2017 Nashville Predators": [
+    { "name": "Ryan Johansen", "position": "C", "ps_score": 7.6 },
+    { "name": "Filip Forsberg", "position": "LW", "ps_score": 8.9 },
+    { "name": "Viktor Arvidsson", "position": "RW", "ps_score": 9.8 },
+    { "name": "Roman Josi", "position": "D", "ps_score": 9.4 },
+    { "name": "P.K. Subban", "position": "D", "ps_score": 7.8 },
+    { "name": "Ryan Ellis", "position": "D", "ps_score": 9.2 },
+    { "name": "Pekka Rinne", "position": "G", "ps_score": 11.8 }
+  ],
+  "2018 Washington Capitals": [
+    { "name": "Evgeny Kuznetsov", "position": "C", "ps_score": 10.2 },
+    { "name": "Alex Ovechkin", "position": "LW", "ps_score": 13.6 },
+    { "name": "T.J. Oshie", "position": "RW", "ps_score": 6.4 },
+    { "name": "Nicklas Backstrom", "position": "C", "ps_score": 8.4 },
+    { "name": "John Carlson", "position": "D", "ps_score": 11.4 },
+    { "name": "Dmitry Orlov", "position": "D", "ps_score": 7.8 },
+    { "name": "Braden Holtby", "position": "G", "ps_score": 9.6 }
+  ],
+  "2018 Vegas GoldenKnights": [
+    { "name": "William Karlsson", "position": "C", "ps_score": 12.6 },
+    { "name": "Jonathan Marchessault", "position": "LW", "ps_score": 10.4 },
+    { "name": "Reilly Smith", "position": "RW", "ps_score": 8.2 },
+    { "name": "David Perron", "position": "LW", "ps_score": 7.9 },
+    { "name": "Colin Miller", "position": "D", "ps_score": 8.6 },
+    { "name": "Nate Schmidt", "position": "D", "ps_score": 7.8 },
+    { "name": "Marc-Andre Fleury", "position": "G", "ps_score": 11.2 }
+  ],
+  "2018 Winnipeg Jets": [
+    { "name": "Mark Scheifele", "position": "C", "ps_score": 8.6 },
+    { "name": "Kyle Connor", "position": "LW", "ps_score": 8.9 },
+    { "name": "Blake Wheeler", "position": "RW", "ps_score": 11.4 },
+    { "name": "Patrik Laine", "position": "RW", "ps_score": 11.8 },
+    { "name": "Dustin Byfuglien", "position": "D", "ps_score": 9.8 },
+    { "name": "Josh Morrissey", "position": "D", "ps_score": 7.6 },
+    { "name": "Connor Hellebuyck", "position": "G", "ps_score": 14.8 }
+  ],
+  "2019 St. Louis Blues": [
+    { "name": "Ryan O'Reilly", "position": "C", "ps_score": 9.8 },
+    { "name": "Jaden Schwartz", "position": "LW", "ps_score": 5.4 },
+    { "name": "Vladimir Tarasenko", "position": "RW", "ps_score": 9.6 },
+    { "name": "Brayden Schenn", "position": "C", "ps_score": 6.8 },
+    { "name": "Alex Pietrangelo", "position": "D", "ps_score": 9.4 },
+    { "name": "Colton Parayko", "position": "D", "ps_score": 8.6 },
+    { "name": "Jordan Binnington", "position": "G", "ps_score": 9.2 }
+  ],
+  "2019 Tampa Bay Lightning": [
+    { "name": "Brayden Point", "position": "C", "ps_score": 12.8 },
+    { "name": "Steven Stamkos", "position": "LW", "ps_score": 12.6 },
+    { "name": "Nikita Kucherov", "position": "RW", "ps_score": 16.2 },
+    { "name": "Yanni Gourde", "position": "LW", "ps_score": 6.8 },
+    { "name": "Victor Hedman", "position": "D", "ps_score": 10.6 },
+    { "name": "Ryan McDonagh", "position": "D", "ps_score": 10.4 },
+    { "name": "Andrei Vasilevskiy", "position": "G", "ps_score": 13.6 }
+  ],
+  "2019 Columbus BlueJackets": [
+    { "name": "Pierre-Luc Dubois", "position": "C", "ps_score": 7.9 },
+    { "name": "Artemi Panarin", "position": "LW", "ps_score": 11.4 },
+    { "name": "Cam Atkinson", "position": "RW", "ps_score": 10.6 },
+    { "name": "Josh Anderson", "position": "RW", "ps_score": 6.8 },
+    { "name": "Seth Jones", "position": "D", "ps_score": 9.2 },
+    { "name": "Zach Werenski", "position": "D", "ps_score": 8.4 },
+    { "name": "Sergei Bobrovsky", "position": "G", "ps_score": 11.8 }
+  ],
+  "2020 Tampa Bay Lightning": [
+    { "name": "Brayden Point", "position": "C", "ps_score": 8.9 },
+    { "name": "Ondrej Palat", "position": "LW", "ps_score": 6.4 },
+    { "name": "Nikita Kucherov", "position": "RW", "ps_score": 11.8 },
+    { "name": "Alex Killorn", "position": "LW", "ps_score": 7.6 },
+    { "name": "Victor Hedman", "position": "D", "ps_score": 10.8 },
+    { "name": "Mikhail Sergachev", "position": "D", "ps_score": 7.8 },
+    { "name": "Andrei Vasilevskiy", "position": "G", "ps_score": 11.4 }
+  ],
+  "2020 Dallas Stars": [
+    { "name": "Tyler Seguin", "position": "C", "ps_score": 7.4 },
+    { "name": "Jamie Benn", "position": "LW", "ps_score": 6.2 },
+    { "name": "Alexander Radulov", "position": "RW", "ps_score": 6.8 },
+    { "name": "Denis Gurianov", "position": "RW", "ps_score": 6.4 },
+    { "name": "Miro Heiskanen", "position": "D", "ps_score": 9.6 },
+    { "name": "John Klingberg", "position": "D", "ps_score": 7.2 },
+    { "name": "Anton Khudobin", "position": "G", "ps_score": 9.8 }
+  ],
+  "2021 Tampa Bay Lightning": [
+    { "name": "Brayden Point", "position": "C", "ps_score": 8.4 },
+    { "name": "Ondrej Palat", "position": "LW", "ps_score": 7.6 },
+    { "name": "Steven Stamkos", "position": "RW", "ps_score": 6.9 },
+    { "name": "Yanni Gourde", "position": "C", "ps_score": 6.4 },
+    { "name": "Victor Hedman", "position": "D", "ps_score": 8.8 },
+    { "name": "Mikhail Sergachev", "position": "D", "ps_score": 7.4 },
+    { "name": "Andrei Vasilevskiy", "position": "G", "ps_score": 11.8 }
+  ],
+  "2021 New York Islanders": [
+    { "name": "Mathew Barzal", "position": "C", "ps_score": 7.8 },
+    { "name": "Brock Nelson", "position": "C", "ps_score": 6.9 },
+    { "name": "Anthony Beauvillier", "position": "LW", "ps_score": 5.8 },
+    { "name": "Josh Bailey", "position": "RW", "ps_score": 6.2 },
+    { "name": "Adam Pelech", "position": "D", "ps_score": 8.4 },
+    { "name": "Ryan Pulock", "position": "D", "ps_score": 7.6 },
+    { "name": "Semyon Varlamov", "position": "G", "ps_score": 10.6 }
+  ],
+  "2022 Colorado Avalanche": [
+    { "name": "Nathan MacKinnon", "position": "C", "ps_score": 11.4 },
+    { "name": "Gabriel Landeskog", "position": "LW", "ps_score": 8.8 },
+    { "name": "Mikko Rantanen", "position": "RW", "ps_score": 11.9 },
+    { "name": "Nazem Kadri", "position": "C", "ps_score": 10.2 },
+    { "name": "Cale Makar", "position": "D", "ps_score": 14.6 },
+    { "name": "Devon Toews", "position": "D", "ps_score": 11.3 },
+    { "name": "Darcy Kuemper", "position": "G", "ps_score": 11.8 }
+  ],
+  "2022 Florida Panthers": [
+    { "name": "Aleksander Barkov", "position": "C", "ps_score": 11.8 },
+    { "name": "Jonathan Huberdeau", "position": "LW", "ps_score": 13.6 },
+    { "name": "Sam Reinhart", "position": "RW", "ps_score": 10.4 },
+    { "name": "Carter Verhaeghe", "position": "LW", "ps_score": 7.8 },
+    { "name": "Aaron Ekblad", "position": "D", "ps_score": 10.6 },
+    { "name": "MacKenzie Weegar", "position": "D", "ps_score": 9.4 },
+    { "name": "Sergei Bobrovsky", "position": "G", "ps_score": 10.8 }
+  ],
+  "2022 Calgary Flames": [
+    { "name": "Elias Lindholm", "position": "C", "ps_score": 11.8 },
+    { "name": "Johnny Gaudreau", "position": "LW", "ps_score": 14.8 },
+    { "name": "Matthew Tkachuk", "position": "RW", "ps_score": 13.6 },
+    { "name": "Andrew Mangiapane", "position": "LW", "ps_score": 8.4 },
+    { "name": "Rasmus Andersson", "position": "D", "ps_score": 9.6 },
+    { "name": "Noah Hanifin", "position": "D", "ps_score": 9.2 },
+    { "name": "Jacob Markstrom", "position": "G", "ps_score": 14.2 }
+  ],
+  "2023 Vegas GoldenKnights": [
+    { "name": "Jack Eichel", "position": "C", "ps_score": 8.8 },
+    { "name": "Reilly Smith", "position": "LW", "ps_score": 7.2 },
+    { "name": "Jonathan Marchessault", "position": "RW", "ps_score": 8.4 },
+    { "name": "Chandler Stephenson", "position": "C", "ps_score": 7.9 },
+    { "name": "Alex Pietrangelo", "position": "D", "ps_score": 9.2 },
+    { "name": "Shea Theodore", "position": "D", "ps_score": 7.8 },
+    { "name": "Adin Hill", "position": "G", "ps_score": 7.4 }
+  ],
+  "2023 Boston Bruins": [
+    { "name": "Patrice Bergeron", "position": "C", "ps_score": 8.8 },
+    { "name": "Brad Marchand", "position": "LW", "ps_score": 8.9 },
+    { "name": "David Pastrnak", "position": "RW", "ps_score": 16.4 },
+    { "name": "Pavel Zacha", "position": "C", "ps_score": 7.6 },
+    { "name": "Hampus Lindholm", "position": "D", "ps_score": 11.8 },
+    { "name": "Charlie McAvoy", "position": "D", "ps_score": 9.6 },
+    { "name": "Linus Ullmark", "position": "G", "ps_score": 14.6 }
+  ],
+  "2023 Edmonton Oilers": [
+    { "name": "Connor McDavid", "position": "C", "ps_score": 18.8 },
+    { "name": "Leon Draisaitl", "position": "C", "ps_score": 15.6 },
+    { "name": "Ryan Nugent-Hopkins", "position": "LW", "ps_score": 12.4 },
+    { "name": "Zach Hyman", "position": "RW", "ps_score": 10.6 },
+    { "name": "Darnell Nurse", "position": "D", "ps_score": 9.2 },
+    { "name": "Evan Bouchard", "position": "D", "ps_score": 7.8 },
+    { "name": "Stuart Skinner", "position": "G", "ps_score": 10.4 }
+  ],
+  "2023 Seattle Kraken": [
+    { "name": "Matty Beniers", "position": "C", "ps_score": 7.6 },
+    { "name": "Jared McCann", "position": "LW", "ps_score": 10.4 },
+    { "name": "Jordan Eberle", "position": "RW", "ps_score": 7.8 },
+    { "name": "Oliver Bjorkstrand", "position": "RW", "ps_score": 6.4 },
+    { "name": "Vince Dunn", "position": "D", "ps_score": 11.2 },
+    { "name": "Adam Larsson", "position": "D", "ps_score": 8.6 },
+    { "name": "Philipp Grubauer", "position": "G", "ps_score": 6.8 }
+  ],
+  "2023 New Jersey Devils": [
+    { "name": "Jack Hughes", "position": "C", "ps_score": 12.6 },
+    { "name": "Nico Hischier", "position": "C", "ps_score": 10.2 },
+    { "name": "Tomas Tatar", "position": "LW", "ps_score": 7.4 },
+    { "name": "Jesper Bratt", "position": "RW", "ps_score": 9.6 },
+    { "name": "Dougie Hamilton", "position": "D", "ps_score": 12.8 },
+    { "name": "John Marino", "position": "D", "ps_score": 6.8 },
+    { "name": "Vitek Vanecek", "position": "G", "ps_score": 10.4 }
+  ],
+  "2024 Florida Panthers": [
+    { "name": "Aleksander Barkov", "position": "C", "ps_score": 10.4 },
+    { "name": "Carter Verhaeghe", "position": "LW", "ps_score": 9.6 },
+    { "name": "Sam Reinhart", "position": "RW", "ps_score": 13.8 },
+    { "name": "Matthew Tkachuk", "position": "RW", "ps_score": 10.2 },
+    { "name": "Gustav Forsling", "position": "D", "ps_score": 11.8 },
+    { "name": "Brandon Montour", "position": "D", "ps_score": 7.4 },
+    { "name": "Sergei Bobrovsky", "position": "G", "ps_score": 12.6 }
+  ],
+  "2024 Edmonton Oilers": [
+    { "name": "Connor McDavid", "position": "C", "ps_score": 15.4 },
+    { "name": "Leon Draisaitl", "position": "C", "ps_score": 12.8 },
+    { "name": "Zach Hyman", "position": "LW", "ps_score": 12.2 },
+    { "name": "Ryan Nugent-Hopkins", "position": "RW", "ps_score": 7.9 },
+    { "name": "Evan Bouchard", "position": "D", "ps_score": 13.2 },
+    { "name": "Mattias Ekholm", "position": "D", "ps_score": 10.6 },
+    { "name": "Stuart Skinner", "position": "G", "ps_score": 10.8 }
+  ],
+  "2024 New York Rangers": [
+    { "name": "Vincent Trocheck", "position": "C", "ps_score": 9.4 },
+    { "name": "Artemi Panarin", "position": "LW", "ps_score": 14.8 },
+    { "name": "Alexis Lafreniere", "position": "RW", "ps_score": 7.6 },
+    { "name": "Chris Kreider", "position": "LW", "ps_score": 9.8 },
+    { "name": "Adam Fox", "position": "D", "ps_score": 11.4 },
+    { "name": "K'Andre Miller", "position": "D", "ps_score": 7.2 },
+    { "name": "Igor Shesterkin", "position": "G", "ps_score": 11.6 }
+  ],
+  "2024 Dallas Stars": [
+    { "name": "Wyatt Johnston", "position": "C", "ps_score": 9.2 },
+    { "name": "Jason Robertson", "position": "LW", "ps_score": 9.8 },
+    { "name": "Joe Pavelski", "position": "RW", "ps_score": 8.2 },
+    { "name": "Roope Hintz", "position": "C", "ps_score": 8.6 },
+    { "name": "Miro Heiskanen", "position": "D", "ps_score": 9.8 },
+    { "name": "Thomas Harley", "position": "D", "ps_score": 9.4 },
+    { "name": "Jake Oettinger", "position": "G", "ps_score": 9.6 }
+  ],
+  "2024 Vancouver Canucks": [
+    { "name": "J.T. Miller", "position": "C", "ps_score": 12.6 },
+    { "name": "Elias Pettersson", "position": "C", "ps_score": 10.4 },
+    { "name": "Nils Hoglander", "position": "LW", "ps_score": 6.8 },
+    { "name": "Brock Boeser", "position": "RW", "ps_score": 10.2 },
+    { "name": "Quinn Hughes", "position": "D", "ps_score": 14.2 },
+    { "name": "Filip Hronek", "position": "D", "ps_score": 8.8 },
+    { "name": "Thatcher Demko", "position": "G", "ps_score": 11.8 }
+  ],
+  "2024 Winnipeg Jets": [
+    { "name": "Mark Scheifele", "position": "C", "ps_score": 8.9 },
+    { "name": "Kyle Connor", "position": "LW", "ps_score": 8.6 },
+    { "name": "Nikolaj Ehlers", "position": "RW", "ps_score": 7.9 },
+    { "name": "Sean Monahan", "position": "C", "ps_score": 6.8 },
+    { "name": "Josh Morrissey", "position": "D", "ps_score": 11.6 },
+    { "name": "Dylan DeMelo", "position": "D", "ps_score": 9.2 },
+    { "name": "Connor Hellebuyck", "position": "G", "ps_score": 15.4 }
+  ],
+  "2024 Carolina Hurricanes": [
+    { "name": "Sebastian Aho", "position": "C", "ps_score": 11.2 },
+    { "name": "Jake Guentzel", "position": "LW", "ps_score": 9.4 },
+    { "name": "Seth Jarvis", "position": "RW", "ps_score": 9.6 },
+    { "name": "Andrei Svechnikov", "position": "LW", "ps_score": 6.8 },
+    { "name": "Jaccob Slavin", "position": "D", "ps_score": 8.9 },
+    { "name": "Brent Burns", "position": "D", "ps_score": 8.4 },
+    { "name": "Pyotr Kochetkov", "position": "G", "ps_score": 8.6 }
+  ],
+  "2024 Toronto MapleLeafs": [
+    { "name": "Auston Matthews", "position": "C", "ps_score": 15.8 },
+    { "name": "Matthew Knies", "position": "LW", "ps_score": 5.4 },
+    { "name": "William Nylander", "position": "RW", "ps_score": 11.8 },
+    { "name": "Mitch Marner", "position": "RW", "ps_score": 9.8 },
+    { "name": "Morgan Rielly", "position": "D", "ps_score": 7.8 },
+    { "name": "Jake McCabe", "position": "D", "ps_score": 6.9 },
+    { "name": "Ilya Samsonov", "position": "G", "ps_score": 6.4 }
+  ],
+  "2024 Nashville Predators": [
+    { "name": "Ryan O'Reilly", "position": "C", "ps_score": 8.4 },
+    { "name": "Filip Forsberg", "position": "LW", "ps_score": 12.6 },
+    { "name": "Gustav Nyquist", "position": "RW", "ps_score": 8.8 },
+    { "name": "Tommy Novak", "position": "C", "ps_score": 5.8 },
+    { "name": "Roman Josi", "position": "D", "ps_score": 13.8 },
+    { "name": "Ryan McDonagh", "position": "D", "ps_score": 7.4 },
+    { "name": "Juuse Saros", "position": "G", "ps_score": 11.4 }
+  ],
+  "2025 Winnipeg Jets": [
+    { "name": "Mark Scheifele", "position": "C", "ps_score": 11.8 },
+    { "name": "Kyle Connor", "position": "LW", "ps_score": 12.9 },
+    { "name": "Nikolaj Ehlers", "position": "RW", "ps_score": 8.8 },
+    { "name": "Gabriel Vilardi", "position": "RW", "ps_score": 8.2 },
+    { "name": "Josh Morrissey", "position": "D", "ps_score": 11.4 },
+    { "name": "Neal Pionk", "position": "D", "ps_score": 8.6 },
+    { "name": "Connor Hellebuyck", "position": "G", "ps_score": 16.4 }
+  ],
+  "2025 Washington Capitals": [
+    { "name": "Dylan Strome", "position": "C", "ps_score": 9.8 },
+    { "name": "Alex Ovechkin", "position": "LW", "ps_score": 11.6 },
+    { "name": "Tom Wilson", "position": "RW", "ps_score": 8.4 },
+    { "name": "Aliaksei Protas", "position": "LW", "ps_score": 8.2 },
+    { "name": "John Carlson", "position": "D", "ps_score": 10.6 },
+    { "name": "Jakob Chychrun", "position": "D", "ps_score": 9.8 },
+    { "name": "Logan Thompson", "position": "G", "ps_score": 12.8 }
+  ],
+  "2025 Minnesota Wild": [
+    { "name": "Marco Rossi", "position": "C", "ps_score": 8.4 },
+    { "name": "Kirill Kaprizov", "position": "LW", "ps_score": 13.8 },
+    { "name": "Matt Boldy", "position": "RW", "ps_score": 10.2 },
+    { "name": "Joel Eriksson Ek", "position": "C", "ps_score": 6.8 },
+    { "name": "Brock Faber", "position": "D", "ps_score": 9.4 },
+    { "name": "Jared Spurgeon", "position": "D", "ps_score": 7.6 },
+    { "name": "Filip Gustavsson", "position": "G", "ps_score": 12.6 }
+  ],
+  "2025 Vegas GoldenKnights": [
+    { "name": "Jack Eichel", "position": "C", "ps_score": 12.4 },
+    { "name": "Ivan Barbashev", "position": "LW", "ps_score": 8.2 },
+    { "name": "Mark Stone", "position": "RW", "ps_score": 8.8 },
+    { "name": "Tomas Hertl", "position": "C", "ps_score": 7.9 },
+    { "name": "Shea Theodore", "position": "D", "ps_score": 10.8 },
+    { "name": "Noah Hanifin", "position": "D", "ps_score": 8.6 },
+    { "name": "Adin Hill", "position": "G", "ps_score": 10.2 }
+  ],
+  "2025 Utah HockeyClub": [
+    { "name": "Logan Cooley", "position": "C", "ps_score": 7.9 },
+    { "name": "Clayton Keller", "position": "LW", "ps_score": 10.8 },
+    { "name": "Dylan Guenther", "position": "RW", "ps_score": 8.6 },
+    { "name": "Nick Schmaltz", "position": "RW", "ps_score": 7.4 },
+    { "name": "Mikhail Sergachev", "position": "D", "ps_score": 9.4 },
+    { "name": "Sean Durzi", "position": "D", "ps_score": 6.2 },
+    { "name": "Karel Vejmelka", "position": "G", "ps_score": 9.8 }
+  ],
+  "2025 Columbus BlueJackets": [
+    { "name": "Sean Monahan", "position": "C", "ps_score": 8.2 },
+    { "name": "Dmitri Voronkov", "position": "LW", "ps_score": 7.6 },
+    { "name": "Kirill Marchenko", "position": "RW", "ps_score": 10.4 },
+    { "name": "Kent Johnson", "position": "LW", "ps_score": 7.4 },
+    { "name": "Zach Werenski", "position": "D", "ps_score": 13.8 },
+    { "name": "Ivan Provorov", "position": "D", "ps_score": 7.2 },
+    { "name": "Elvis Merzlikins", "position": "G", "ps_score": 8.4 }
+  ]
+}
