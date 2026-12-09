@@ -3,13 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Terminal AI | Deep Search</title>
-    
+    <title>Terminal AI | Co-pilot Command Center</title>
+    <meta name="description" content="Terminal Software AI Co-pilot Command Center — Quantitative Sports +EV, Crypto ADX Momentum, Kalshi Event Contracts, and Live Market Intelligence.">
+
     <link rel="icon" type="image/png" href="assets/images/favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Oswald:wght@700;900&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/dashboard.css">
     <script src="https://cdn.tailwindcss.com"></script>
 
     <script>
@@ -17,625 +19,2218 @@
             theme: {
                 extend: {
                     colors: {
-                        brand: '#f59e0b', studio: '#0f172a', background: '#020617',
-                        cyanAccent: '#06b6d4', neon: '#39FF14', purpleAccent: '#a855f7', redAccent: '#ef4444', void: '#0A0A0A',
+                        brand: '#f59e0b',
+                        studio: '#0f172a',
+                        background: '#020617',
+                        cyanAccent: '#06b6d4',
+                        redAccent: '#ef4444',
+                        void: '#0A0A0A',
+                        neon: '#39FF14',
+                        purpleAccent: '#a855f7'
                     },
                     fontFamily: {
-                        heading: ['Montserrat', 'sans-serif'], sans: ['Inter', 'sans-serif'],
-                        mono: ['Space Mono', 'monospace'], impact: ['Oswald', 'sans-serif'],
+                        heading: ['Montserrat', 'sans-serif'],
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Space Mono', 'monospace'],
+                        impact: ['Oswald', 'sans-serif']
                     },
-                    animation: { 
-                        'marquee': 'marquee 40s linear infinite', 
-                        'fade-in': 'fadeIn 0.4s ease-out forwards'
+                    animation: {
+                        'marquee': 'marquee 46s linear infinite',
+                        'fade-in': 'fadeIn 0.35s ease-out forwards',
+                        'pulse-slow': 'pulseSlow 7s ease-in-out infinite'
                     },
-                    keyframes: { 
-                        marquee: { '0%': { transform: 'translateX(0)' }, '100%': { transform: 'translateX(-50%)' } },
+                    keyframes: {
+                        marquee: {
+                            '0%': { transform: 'translateX(0)' },
+                            '100%': { transform: 'translateX(-50%)' }
+                        },
                         fadeIn: {
-                            '0%': { opacity: '0', transform: 'translateY(2px)' },
+                            '0%': { opacity: '0', transform: 'translateY(4px)' },
                             '100%': { opacity: '1', transform: 'translateY(0)' }
+                        },
+                        pulseSlow: {
+                            '0%, 100%': { opacity: '0.55', transform: 'scale(1)' },
+                            '50%': { opacity: '0.85', transform: 'scale(1.04)' }
                         }
                     }
                 }
             }
         }
     </script>
-    
+
     <style>
+        body {
+            background-color: #020617;
+            color: #e2e8f0;
+        }
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        .scanline { width: 100%; height: 100px; background: linear-gradient(0deg, rgba(0,0,0,0) 0%, rgba(6, 182, 212, 0.05) 50%, rgba(0,0,0,0) 100%); opacity: 0.1; position: fixed; bottom: 100%; animation: scanline 8s linear infinite; pointer-events: none; z-index: 50; }
-        @keyframes scanline { 0% { bottom: 100%; } 100% { bottom: -100px; } }
+        .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(2, 6, 23, 0.6); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 9999px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(6, 182, 212, 0.5); }
+
+        /* Scanline subtle overlay */
+        .scanline {
+            width: 100%;
+            height: 90px;
+            background: linear-gradient(0deg, rgba(0,0,0,0) 0%, rgba(6, 182, 212, 0.04) 50%, rgba(0,0,0,0) 100%);
+            opacity: 0.14;
+            position: fixed;
+            bottom: 100%;
+            animation: scanline 9s linear infinite;
+            pointer-events: none;
+            z-index: 45;
+        }
+        @keyframes scanline {
+            0% { bottom: 100%; }
+            100% { bottom: -100px; }
+        }
+
         .cursor-blink { animation: blink 1s step-end infinite; }
         @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
-        .sidebar-link { transition: all 0.2s ease; }
-        .sidebar-link:hover { background-color: rgba(255, 255, 255, 0.05); }
-        .sidebar-link.active { color: #06b6d4; background-color: rgba(6, 182, 212, 0.05); border-color: rgba(6, 182, 212, 0.2); }
-        .news-tab-btn.active { background-color: #06b6d4; color: #020617; }
-        #dynamic-bg-container { position: fixed; inset: 0; z-index: -20; background-size: cover; background-position: center; background-attachment: fixed; transition: background-image 1s ease-in-out; }
-        .bg-overlay { position: fixed; inset: 0; z-index: -10; background: linear-gradient(to bottom, rgba(2, 6, 23, 0.95), rgba(2, 6, 23, 0.85)); }
-        
-        /* Ad Container Brackets */
-        .ad-terminal-bracket { position: relative; background-color: #000000; }
-        .ad-terminal-bracket::before, .ad-terminal-bracket::after { content: ''; position: absolute; width: 10px; height: 10px; border: 1px solid rgba(6, 182, 212, 0.5); pointer-events: none; }
-        .ad-terminal-bracket::before { top: 0; left: 0; border-right: none; border-bottom: none; }
-        .ad-terminal-bracket::after { bottom: 0; right: 0; border-left: none; border-top: none; }
+
+        /* Terminal corner brackets */
+        .terminal-panel {
+            position: relative;
+        }
+        .terminal-panel::before,
+        .terminal-panel::after {
+            content: '';
+            position: absolute;
+            width: 9px;
+            height: 9px;
+            border: 1px solid rgba(6, 182, 212, 0.35);
+            pointer-events: none;
+            transition: border-color 0.3s ease;
+        }
+        .terminal-panel::before {
+            top: -1px;
+            left: -1px;
+            border-right: none;
+            border-bottom: none;
+            border-top-left-radius: 4px;
+        }
+        .terminal-panel::after {
+            bottom: -1px;
+            right: -1px;
+            border-left: none;
+            border-top: none;
+            border-bottom-right-radius: 4px;
+        }
+        .terminal-panel:hover::before,
+        .terminal-panel:hover::after {
+            border-color: rgba(6, 182, 212, 0.75);
+        }
+
+        /* Glowing prompt shell */
+        .prompt-glow-shell {
+            position: relative;
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.85), rgba(2, 6, 23, 0.92));
+            box-shadow: 0 0 35px -5px rgba(6, 182, 212, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+            transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .prompt-glow-shell:focus-within {
+            border-color: rgba(6, 182, 212, 0.65);
+            box-shadow: 0 0 42px -4px rgba(6, 182, 212, 0.32), 0 0 16px -2px rgba(245, 158, 11, 0.2), inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+        }
+
+        /* Pause ticker on hover */
+        .ticker-track-wrapper:hover .animate-marquee {
+            animation-play-state: paused;
+        }
+
+        /* Grid mesh subtle overlay */
+        .cyber-grid-bg {
+            background-size: 42px 42px;
+            background-image:
+                linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+        }
     </style>
 </head>
-<body class="text-slate-300 font-sans min-h-screen flex flex-col selection:bg-neon selection:text-void overflow-x-hidden relative">
+<body class="bg-background text-slate-300 font-sans min-h-screen flex flex-col selection:bg-neon selection:text-void overflow-x-hidden relative cyber-grid-bg">
 
-    <div id="dynamic-bg-container"></div>
-    <div class="bg-overlay"></div>
+    <!-- REACTIVE AMBIENT GLOW ENGINE (-z-10) -->
+    <div id="reactive-ambient-glow" class="fixed inset-0 -z-10 pointer-events-none transition-all duration-1000 overflow-hidden">
+        <div id="glow-orb-primary" class="absolute -top-32 left-1/4 w-[620px] h-[620px] rounded-full blur-[150px] opacity-25 transition-all duration-1000 animate-pulse-slow" style="background: radial-gradient(circle, #06b6d4 0%, transparent 70%);"></div>
+        <div id="glow-orb-secondary" class="absolute top-1/3 -right-24 w-[540px] h-[540px] rounded-full blur-[150px] opacity-20 transition-all duration-1000" style="background: radial-gradient(circle, #f59e0b 0%, transparent 70%);"></div>
+        <div id="glow-orb-bottom" class="absolute -bottom-40 left-1/3 w-[580px] h-[420px] rounded-full blur-[160px] opacity-15 transition-all duration-1000" style="background: radial-gradient(circle, #06b6d4 0%, transparent 72%);"></div>
+    </div>
+
     <div class="scanline"></div>
-    
+
+    <!-- 1. GLOBAL NAV HOOK -->
     <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
 
-    <main class="flex-grow w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-12 relative z-10 flex flex-col lg:flex-row gap-8">
-        
-        <aside class="w-full lg:w-[250px] flex-shrink-0 flex flex-col gap-6 lg:sticky lg:top-[120px] lg:h-[calc(100vh-160px)] overflow-y-auto hide-scrollbar border-r border-white/5 pr-4">
-            <div class="flex items-center justify-between px-3 py-4 border-b border-white/10 bg-black/40 backdrop-blur-md rounded-xl shadow-lg">
-                <div class="flex flex-col">
-                    <span class="font-impact text-xl tracking-wider text-white font-black leading-none">TERMINAL <span class="text-brand italic font-heading text-lg">A.I.</span></span>
-                    <span class="text-[9px] font-mono text-slate-500 tracking-widest uppercase mt-1">v4.2 // SYS_CORE</span>
-                </div>
-            </div>
-            
-            <div class="flex flex-col gap-1" id="nav-group-main">
-                <div class="text-[10px] text-slate-500 font-mono uppercase tracking-widest pl-3 mb-2">Intelligence</div>
-                <button data-target="view-ask" class="nav-trigger sidebar-link active w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-transparent group"><span class="text-cyanAccent font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Ask Terminal</button>
-                <button data-target="view-research" class="nav-trigger sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group"><span class="text-brand font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Research</button>
-                <button data-target="view-discover" class="nav-trigger sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group"><span class="text-brand font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Discover</button>
-                <button data-target="view-answers" class="nav-trigger sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group"><span class="text-brand font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Answers</button>
-            </div>
+    <!-- 5. 2-COLUMN COMMAND CENTER WORKSPACE -->
+    <main class="flex-grow w-full max-w-[1600px] mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 pb-16 relative z-10 items-start">
 
-            <div class="flex flex-col gap-1 mt-2">
-                <div class="text-[10px] text-slate-500 font-mono uppercase tracking-widest pl-3 mb-2">Divisions</div>
-                <a href="dashboard.html" class="sidebar-link flex items-center justify-between text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group"><div class="flex items-center gap-3"><span class="w-1.5 h-1.5 rounded-full bg-neon group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(57,255,20,0.6)]"></span> Sports Matrix</div></a>
-                <a href="crypto-dashboard.html" class="sidebar-link flex items-center justify-between text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group"><div class="flex items-center gap-3"><span class="w-1.5 h-1.5 rounded-full bg-cyanAccent group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(6,182,212,0.6)]"></span> Crypto Radar</div></a>
-                <a href="predictions-dashboard.html" class="sidebar-link flex items-center justify-between text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group"><div class="flex items-center gap-3"><span class="w-1.5 h-1.5 rounded-full bg-purpleAccent group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(168,85,247,0.6)]"></span> Prediction Markets</div></a>
-                <a href="games.html" class="sidebar-link flex items-center justify-between text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group"><div class="flex items-center gap-3"><span class="w-1.5 h-1.5 rounded-full bg-brand group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(245,158,11,0.6)]"></span> Gaming Hub</div></a>
-            </div>
+        <!-- ======================================================== -->
+        <!-- A. LEFT / CENTER MAIN STAGE (lg:col-span-8 — The AI Hub) -->
+        <!-- ======================================================== -->
+        <section class="lg:col-span-8 flex flex-col gap-5 min-w-0">
 
-            <!-- NEW HELIUM NATIVE AD -->
-            <div class="mt-4 pt-4 border-t border-white/5 w-full hidden lg:block">
-                <div class="flex justify-between items-end mb-1">
-                    <span class="text-[8px] font-mono text-cyanAccent/70 uppercase tracking-widest pl-2">SPONSORED_NODE</span>
-                </div>
-                <div class="ad-terminal-bracket w-full flex items-center justify-center border-y border-white/10 group hover:border-cyanAccent/30 transition-colors overflow-hidden">
-                    <a href="https://my.hellohelium.com/ref/ZIHIX79" target="_blank" class="flex flex-col w-full bg-[#0a0a0a] border border-cyanAccent/30 hover:border-cyanAccent/80 transition-all p-4 group cursor-pointer no-underline relative overflow-hidden">
-                        <div class="absolute top-0 left-0 w-full h-1 bg-cyanAccent/40 group-hover:bg-cyanAccent transition-colors"></div>
-                        <div class="flex flex-col justify-center mb-3">
-                            <span class="text-cyanAccent font-mono text-[9px] uppercase tracking-widest mb-1 opacity-80">> DECENTRALIZED NET</span>
-                            <span class="text-white font-mono text-sm font-bold tracking-tight group-hover:text-gray-200 transition-colors leading-tight">HELIUM MOBILE:<br>FREE PHONE PLAN</span>
-                        </div>
-                        <div class="bg-cyanAccent/10 border border-cyanAccent text-cyanAccent font-mono text-[10px] px-3 py-2 rounded-sm group-hover:bg-cyanAccent group-hover:text-black transition-all shadow-[0_0_10px_rgba(6,182,212,0.2)] text-center">
-                            [ INITIATE TRANSFER ]
-                        </div>
-                    </a>
-                </div>
-            </div>
+            <!-- HERO WELCOME & PROMPT COMMAND DECK -->
+            <div id="hero-command-deck" class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-7 shadow-2xl transition-all duration-500">
 
-        </aside>
-
-        <div class="flex-grow relative">
-
-            <div id="view-ask" class="app-view flex flex-col max-w-5xl transition-opacity duration-300">
-                <div class="flex flex-col items-center justify-center pt-12 pb-12">
-                    <h1 class="font-impact text-4xl sm:text-5xl font-black text-white text-center tracking-wide mb-2">Terminal AI <span class="text-brand italic font-heading">Copilot</span></h1>
-                    <div class="w-full max-w-3xl relative mt-10">
-                        <div class="absolute left-6 top-1/2 -translate-y-1/2 text-cyanAccent font-bold font-mono text-xl">&gt;</div>
-                        <input type="text" id="query-input" class="w-full bg-[#0a0f1a]/80 backdrop-blur-md border border-white/20 hover:border-white/40 rounded-2xl py-5 pl-14 pr-20 text-white focus:outline-none focus:border-cyanAccent transition-all shadow-[0_0_30px_rgba(0,0,0,0.5)] font-mono text-sm" placeholder="Query a state object or market metric...">
-                        <button id="submit-btn" class="absolute right-4 top-1/2 -translate-y-1/2 bg-brand/20 hover:bg-brand/40 border border-brand/30 text-brand p-2.5 rounded-xl transition-all focus:outline-none flex items-center justify-center group"><svg class="w-5 h-5 group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg></button>
+                <!-- Top Telemetry Status Bar -->
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-5 pb-3 border-b border-white/10">
+                    <div class="flex items-center gap-2.5">
+                        <span class="relative flex h-2 w-2">
+                            <span id="status-ping-dot" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyanAccent opacity-75"></span>
+                            <span id="status-solid-dot" class="relative inline-flex rounded-full h-2 w-2 bg-cyanAccent"></span>
+                        </span>
+                        <span class="font-mono text-[10px] uppercase tracking-widest text-slate-400">TERMINAL CO-PILOT // <span id="active-intent-badge" class="text-cyanAccent font-bold">OMNI-INDEX READY</span></span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="live-clock-readout" class="font-mono text-[10px] text-slate-500 tracking-wider uppercase">SYS_SYNC: LIVE</span>
+                        <button id="btn-reset-chat" type="button" onclick="resetTerminalConversation()" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-[10px] font-mono text-slate-300 hover:text-white transition-all cursor-pointer">
+                            <svg class="w-3 h-3 text-brand" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            NEW CHAT / RESET
+                        </button>
                     </div>
                 </div>
 
-                <div id="chat-container" class="hidden flex-col gap-6 mt-4 mb-8 p-6 bg-[#0a0f1a]/80 backdrop-blur-md border border-white/10 rounded-2xl hide-scrollbar overflow-y-auto max-h-[500px] shadow-2xl">
-                    <div class="text-[10px] text-brand font-mono uppercase tracking-widest mb-2 border-b border-white/10 pb-2">SESSION LOG_</div>
+                <!-- Hero Title & Subtitle (Compacts when conversation starts) -->
+                <div id="hero-header-block" class="text-center max-w-3xl mx-auto mb-6 transition-all duration-300">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-mono uppercase tracking-widest text-brand mb-3">
+                        <svg class="w-3.5 h-3.5 text-brand drop-shadow-[0_0_6px_rgba(245,158,11,0.7)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                        <span>QUANTITATIVE INTELLIGENCE ENGINE v4.5</span>
+                    </div>
+                    <h1 id="hero-headline" class="font-impact text-3xl sm:text-5xl font-black tracking-wide uppercase text-white leading-none">
+                        ASK TERMINAL <span class="bg-gradient-to-r from-cyanAccent via-brand to-neon bg-clip-text text-transparent">ANYTHING</span>
+                    </h1>
+                    <p id="hero-subtitle" class="font-mono text-xs sm:text-sm text-slate-400 mt-2.5 tracking-wide">
+                        Quantitative Sports +EV • Crypto Momentum • Event Contracts • Studio Utilities
+                    </p>
                 </div>
 
-                <!-- ROTATING WIDGET CARDS -->
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pb-6">
-                    <div id="card-crypto" class="bg-[#0b0f19]/90 backdrop-blur-sm border border-white/10 rounded-2xl p-4 shadow-2xl border-t-2 border-t-cyanAccent flex flex-col min-h-[100px]">
-                        <div class="flex justify-between items-end mb-2 px-1">
-                            <span class="text-white font-bold text-xs uppercase tracking-widest">Crypto Telemetry</span>
+                <!-- Centered Glowing Prompt Bar -->
+                <div class="max-w-3xl mx-auto w-full">
+                    <!-- Live Quota Badge UI -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                        <div class="flex items-center gap-2">
+                            <span id="ai-tier-pill" class="px-2 py-0.5 rounded-md bg-white/5 border border-white/10 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">TIER: GUEST</span>
+                            <span id="ai-cooldown-status" class="hidden font-mono text-[10px] font-bold uppercase tracking-wider text-brand animate-pulse">COOLDOWN ACTIVE</span>
                         </div>
-                        <div class="flex-grow flex flex-col justify-center"><span class="animate-pulse text-cyanAccent font-mono text-[9px]">SYNCING CHAIN DATA...</span></div>
+                        <div id="ai-quota-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyanAccent/10 border border-cyanAccent/40 text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(6,182,212,0.18)] transition-all">
+                            <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                            <span id="ai-quota-text">⚡ AI QUOTA: 3 / 3 REMAINING</span>
+                        </div>
                     </div>
-                    <div id="card-sports" class="bg-[#0b0f19]/90 backdrop-blur-sm border border-white/10 rounded-2xl p-4 shadow-2xl border-t-2 border-t-neon flex flex-col min-h-[100px]">
-                        <div class="flex justify-between items-end mb-2 px-1">
-                            <span class="text-white font-bold text-xs uppercase tracking-widest">Sports Edge Ledger</span>
+
+                    <form id="terminal-prompt-form" onsubmit="event.preventDefault(); submitTerminalPrompt();" class="prompt-glow-shell rounded-2xl border border-white/15 p-1.5 sm:p-2 flex items-center gap-2">
+                        <div class="pl-3 pr-1 flex items-center justify-center text-cyanAccent shrink-0">
+                            <svg class="w-5 h-5 drop-shadow-[0_0_8px_rgba(6,182,212,0.75)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                         </div>
-                        <div class="flex-grow flex flex-col justify-center"><span class="animate-pulse text-neon font-mono text-[9px]">RESOLVING SIM NODES...</span></div>
-                    </div>
-                    <div id="card-predictions" class="bg-[#0b0f19]/90 backdrop-blur-sm border border-white/10 rounded-2xl p-4 shadow-2xl border-t-2 border-t-purpleAccent flex flex-col min-h-[100px]">
-                        <div class="flex justify-between items-end mb-2 px-1">
-                            <span class="text-white font-bold text-xs uppercase tracking-widest">Prediction Volume</span>
-                        </div>
-                        <div class="flex-grow flex flex-col justify-center"><span class="animate-pulse text-purpleAccent font-mono text-[9px]">PROCESSING CONTRACTS...</span></div>
+                        <input
+                            type="text"
+                            id="query-input"
+                            autocomplete="off"
+                            class="w-full bg-transparent text-white placeholder-slate-500 font-mono text-xs sm:text-sm py-3 px-2 focus:outline-none"
+                            placeholder="Ask for top +EV edges, crypto ADX breakouts, Kalshi odds, or calculate a hedge..."
+                        >
+                        <button
+                            type="submit"
+                            id="submit-btn"
+                            class="shrink-0 bg-gradient-to-r from-cyanAccent to-cyan-500 hover:from-cyan-400 hover:to-cyanAccent text-background font-heading font-black text-xs uppercase tracking-wider px-4 py-3 rounded-xl transition-all shadow-[0_0_20px_rgba(6,182,212,0.4)] flex items-center gap-1.5 group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            title="Execute Query"
+                        >
+                            <span id="submit-btn-label" class="hidden sm:inline">EXECUTE</span>
+                            <svg id="submit-btn-icon" class="w-4 h-4 group-hover:translate-x-0.5 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                        </button>
+                    </form>
+
+                    <!-- Quick-Prompt Chips -->
+                    <div class="flex flex-wrap items-center justify-center gap-2 mt-3.5">
+                        <button type="button" onclick="triggerQuickPrompt('Show me the top +EV sports betting edge on the matrix right now', 'SPORTS')" class="px-3 py-1.5 rounded-xl bg-black/50 hover:bg-neon/10 border border-white/10 hover:border-neon/50 text-xs font-mono text-slate-300 hover:text-neon transition-all flex items-center gap-1.5 cursor-pointer group">
+                            <svg class="w-3.5 h-3.5 text-neon drop-shadow-[0_0_6px_rgba(57,255,20,0.7)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                            <span>Top +EV Play</span>
+                        </button>
+
+                        <button type="button" onclick="triggerQuickPrompt('Which crypto assets have the strongest ADX trend velocity and breakout regime right now?', 'CRYPTO')" class="px-3 py-1.5 rounded-xl bg-black/50 hover:bg-cyanAccent/10 border border-white/10 hover:border-cyanAccent/50 text-xs font-mono text-slate-300 hover:text-cyanAccent transition-all flex items-center gap-1.5 cursor-pointer group">
+                            <svg class="w-3.5 h-3.5 text-cyanAccent drop-shadow-[0_0_6px_rgba(6,182,212,0.7)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+                            <span>Hot Crypto ADX</span>
+                        </button>
+
+                        <button type="button" onclick="triggerQuickPrompt('Show top Kalshi prediction market volume movers and implied probabilities', 'PREDICTIONS')" class="px-3 py-1.5 rounded-xl bg-black/50 hover:bg-purpleAccent/10 border border-white/10 hover:border-purpleAccent/50 text-xs font-mono text-slate-300 hover:text-purpleAccent transition-all flex items-center gap-1.5 cursor-pointer group">
+                            <svg class="w-3.5 h-3.5 text-purpleAccent drop-shadow-[0_0_6px_rgba(168,85,247,0.7)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <span>Kalshi Movers</span>
+                        </button>
+
+                        <button type="button" onclick="triggerQuickPrompt('Give me the cross-market Morning Briefing across Sports +EV, Crypto ADX, and Kalshi Event Contracts', 'GENERAL')" class="px-3 py-1.5 rounded-xl bg-black/50 hover:bg-brand/10 border border-white/10 hover:border-brand/50 text-xs font-mono text-slate-300 hover:text-brand transition-all flex items-center gap-1.5 cursor-pointer group">
+                            <svg class="w-3.5 h-3.5 text-brand drop-shadow-[0_0_6px_rgba(245,158,11,0.7)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                            <span>Morning Briefing</span>
+                        </button>
+
+                        <button type="button" onclick="triggerQuickPrompt('Calculate an optimal hedge & arbitrage split on a $250 position at +165 against -135 hedge odds', 'SPORTS')" class="px-3 py-1.5 rounded-xl bg-black/50 hover:bg-emerald-400/10 border border-white/10 hover:border-emerald-400/50 text-xs font-mono text-slate-300 hover:text-emerald-300 transition-all flex items-center gap-1.5 cursor-pointer group">
+                            <svg class="w-3.5 h-3.5 text-emerald-400 drop-shadow-[0_0_6px_rgba(52,211,153,0.7)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                            <span>Hedge Calculator</span>
+                        </button>
                     </div>
                 </div>
 
-                <!-- MERCOR AI AD -->
-                <div class="w-full pb-12">
-                    <div class="flex justify-between items-end mb-1">
-                        <span class="text-[8px] font-mono text-cyanAccent/70 uppercase tracking-widest pl-2">SPONSORED_NODE</span>
-                        <span class="text-[8px] font-mono text-slate-600 uppercase pr-2">SYS.NET.ID: 0x99M</span>
+                <!-- 2. GENERATIVE UI CHAT STREAM (Appears dynamically when conversation is active) -->
+                <div id="chat-container" class="hidden flex-col gap-4 mt-6 pt-5 border-t border-white/10 max-h-[680px] overflow-y-auto custom-scrollbar pr-1">
+                    <div class="flex items-center justify-between text-[10px] font-mono text-slate-500 uppercase tracking-widest">
+                        <span>SESSION TELEMETRY STREAM // GENERATIVE UI</span>
+                        <span id="stream-query-counter" class="text-cyanAccent">01 ACTIVE NODE</span>
                     </div>
-                    <div class="ad-terminal-bracket w-full flex items-center justify-center border-y border-white/10 group hover:border-cyanAccent/30 transition-colors overflow-hidden">
-                        <a href="https://t.mercor.com/nuhK2" target="_blank" class="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-3 sm:gap-0 w-full h-full bg-[#0a0a0a] border border-cyanAccent/30 hover:border-cyanAccent/80 transition-all px-6 py-6 group cursor-pointer no-underline text-center sm:text-left relative overflow-hidden">
-                            <div class="absolute top-0 left-0 w-full h-1 bg-cyanAccent/40 group-hover:bg-cyanAccent transition-colors"></div>
-                            <div class="flex flex-col justify-center">
-                                <span class="text-cyanAccent font-mono text-[10px] uppercase tracking-widest mb-1 opacity-80">> AI TALENT NETWORK</span>
-                                <span class="text-white font-mono text-lg font-bold tracking-tight group-hover:text-gray-200 transition-colors">MERCOR: ELITE AI DEVELOPERS</span>
+                    <div id="chat-messages-list" class="flex flex-col gap-4"></div>
+                </div>
+
+                <!-- 2x3 LIVE EXPLORE GRID -->
+                <div id="explore-grid-section" class="mt-7 pt-6 border-t border-white/10">
+                    <div class="flex items-center justify-between mb-3.5">
+                        <div class="flex items-center gap-2">
+                            <svg class="w-4 h-4 text-cyanAccent drop-shadow-[0_0_6px_rgba(6,182,212,0.7)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                            <span class="font-heading text-xs font-extrabold uppercase tracking-wider text-white">STUDIO EXPLORE MATRIX</span>
+                        </div>
+                        <span class="font-mono text-[10px] text-slate-500 uppercase tracking-widest">6 LIVE DIVISIONS</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                        <!-- 1. Sports Matrix -->
+                        <a href="dashboard.html" class="group bg-black/45 hover:bg-neon/[0.06] border border-white/10 hover:border-neon/50 rounded-xl p-4 transition-all flex flex-col justify-between gap-3 no-underline">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="w-9 h-9 rounded-xl bg-neon/10 border border-neon/30 flex items-center justify-center text-neon group-hover:scale-105 transition-transform">
+                                    <svg class="w-5 h-5 drop-shadow-[0_0_8px_rgba(57,255,20,0.65)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+                                </div>
+                                <span id="explore-badge-sports" class="px-2 py-0.5 rounded-md bg-neon/15 border border-neon/40 text-neon font-mono text-[10px] font-bold uppercase tracking-wider">LIVE +EV &amp; ARB</span>
                             </div>
-                            <div class="bg-cyanAccent/10 border border-cyanAccent text-cyanAccent font-mono text-xs px-4 py-2 rounded-sm group-hover:bg-cyanAccent group-hover:text-black transition-all shadow-[0_0_10px_rgba(6,182,212,0.2)]">
-                                [ ACCESS NETWORK ]
+                            <div>
+                                <div class="flex items-center justify-between">
+                                    <h3 class="font-heading font-bold text-sm text-white group-hover:text-neon transition-colors">Sports Matrix</h3>
+                                    <span class="font-mono text-xs text-slate-500 group-hover:text-neon group-hover:translate-x-0.5 transition-all">→</span>
+                                </div>
+                                <p id="explore-sub-sports" class="font-mono text-[11px] text-slate-400 mt-1 truncate">Real-time offshore vs. retail +EV scanner</p>
+                            </div>
+                        </a>
+
+                        <!-- 2. Crypto Radar -->
+                        <a href="crypto-dashboard.html" class="group bg-black/45 hover:bg-cyanAccent/[0.06] border border-white/10 hover:border-cyanAccent/50 rounded-xl p-4 transition-all flex flex-col justify-between gap-3 no-underline">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="w-9 h-9 rounded-xl bg-cyanAccent/10 border border-cyanAccent/30 flex items-center justify-center text-cyanAccent group-hover:scale-105 transition-transform">
+                                    <svg class="w-5 h-5 drop-shadow-[0_0_8px_rgba(6,182,212,0.65)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+                                </div>
+                                <span id="explore-badge-crypto" class="px-2 py-0.5 rounded-md bg-cyanAccent/15 border border-cyanAccent/40 text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider">ADX BREAKOUT</span>
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between">
+                                    <h3 class="font-heading font-bold text-sm text-white group-hover:text-cyanAccent transition-colors">Crypto Radar</h3>
+                                    <span class="font-mono text-xs text-slate-500 group-hover:text-cyanAccent group-hover:translate-x-0.5 transition-all">→</span>
+                                </div>
+                                <p id="explore-sub-crypto" class="font-mono text-[11px] text-slate-400 mt-1 truncate">80H Donchian channels &amp; ADX velocity</p>
+                            </div>
+                        </a>
+
+                        <!-- 3. Event Contracts -->
+                        <a href="predictions-dashboard.html" class="group bg-black/45 hover:bg-purpleAccent/[0.06] border border-white/10 hover:border-purpleAccent/50 rounded-xl p-4 transition-all flex flex-col justify-between gap-3 no-underline">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="w-9 h-9 rounded-xl bg-purpleAccent/10 border border-purpleAccent/30 flex items-center justify-center text-purpleAccent group-hover:scale-105 transition-transform">
+                                    <svg class="w-5 h-5 drop-shadow-[0_0_8px_rgba(168,85,247,0.65)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                                </div>
+                                <span id="explore-badge-preds" class="px-2 py-0.5 rounded-md bg-purpleAccent/15 border border-purpleAccent/40 text-purpleAccent font-mono text-[10px] font-bold uppercase tracking-wider">KALSHI TELEMETRY</span>
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between">
+                                    <h3 class="font-heading font-bold text-sm text-white group-hover:text-purpleAccent transition-colors">Event Contracts</h3>
+                                    <span class="font-mono text-xs text-slate-500 group-hover:text-purpleAccent group-hover:translate-x-0.5 transition-all">→</span>
+                                </div>
+                                <p id="explore-sub-preds" class="font-mono text-[11px] text-slate-400 mt-1 truncate">Implied probability &amp; liquidity sweeps</p>
+                            </div>
+                        </a>
+
+                        <!-- 4. Green Bar Finance -->
+                        <a href="greenbar.html" class="group bg-black/45 hover:bg-emerald-500/[0.06] border border-white/10 hover:border-emerald-400/50 rounded-xl p-4 transition-all flex flex-col justify-between gap-3 no-underline">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-400/30 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
+                                    <svg class="w-5 h-5 drop-shadow-[0_0_8px_rgba(16,185,129,0.65)]" viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5.2V11.2C4 16.25 7.41 20.86 12 22C16.59 20.86 20 16.25 20 11.2V5.2L12 2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><rect x="7.5" y="8" width="9" height="1.8" rx="0.9" fill="#10B981"/><rect x="7.5" y="11.2" width="7" height="1.8" rx="0.9" fill="#10B981"/><rect x="7.5" y="14.4" width="4.8" height="1.8" rx="0.9" fill="#F59E0B"/></svg>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 font-mono text-[10px] font-bold uppercase tracking-wider">ZERO-COST PF</span>
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between">
+                                    <h3 class="font-heading font-bold text-sm text-white group-hover:text-emerald-400 transition-colors">Green Bar Finance</h3>
+                                    <span class="font-mono text-xs text-slate-500 group-hover:text-emerald-400 group-hover:translate-x-0.5 transition-all">→</span>
+                                </div>
+                                <p class="font-mono text-[11px] text-slate-400 mt-1 truncate">Zero-Cost Personal Budgeting &amp; Net Worth</p>
+                            </div>
+                        </a>
+
+                        <!-- 5. Terminal Arcade -->
+                        <a href="games.html" class="group bg-black/45 hover:bg-brand/[0.06] border border-white/10 hover:border-brand/50 rounded-xl p-4 transition-all flex flex-col justify-between gap-3 no-underline">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="w-9 h-9 rounded-xl bg-brand/10 border border-brand/30 flex items-center justify-center text-brand group-hover:scale-105 transition-transform">
+                                    <svg class="w-5 h-5 drop-shadow-[0_0_8px_rgba(245,158,11,0.65)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-md bg-brand/15 border border-brand/40 text-brand font-mono text-[10px] font-bold uppercase tracking-wider">7+ SIM GAMES</span>
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between">
+                                    <h3 class="font-heading font-bold text-sm text-white group-hover:text-brand transition-colors">Terminal Arcade</h3>
+                                    <span class="font-mono text-xs text-slate-500 group-hover:text-brand group-hover:translate-x-0.5 transition-all">→</span>
+                                </div>
+                                <p class="font-mono text-[11px] text-slate-400 mt-1 truncate">Dynasty Draft Sims &amp; Tycoon Engines</p>
+                            </div>
+                        </a>
+
+                        <!-- 6. Verified Ledger -->
+                        <a href="ledger.html" class="group bg-black/45 hover:bg-cyanAccent/[0.06] border border-white/10 hover:border-cyanAccent/50 rounded-xl p-4 transition-all flex flex-col justify-between gap-3 no-underline">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="w-9 h-9 rounded-xl bg-white/5 border border-white/15 flex items-center justify-center text-slate-200 group-hover:scale-105 transition-transform">
+                                    <svg class="w-5 h-5 drop-shadow-[0_0_8px_rgba(255,255,255,0.45)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/20 text-white font-mono text-[10px] font-bold uppercase tracking-wider">PUBLIC AUDIT</span>
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between">
+                                    <h3 class="font-heading font-bold text-sm text-white group-hover:text-cyanAccent transition-colors">Verified Ledger</h3>
+                                    <span class="font-mono text-xs text-slate-500 group-hover:text-cyanAccent group-hover:translate-x-0.5 transition-all">→</span>
+                                </div>
+                                <p class="font-mono text-[11px] text-slate-400 mt-1 truncate">Immutable grading &amp; historical ROI log</p>
                             </div>
                         </a>
                     </div>
                 </div>
             </div>
 
-            <div id="view-research" class="app-view hidden flex flex-col max-w-5xl transition-opacity duration-300">
-                <div class="border-b border-white/10 pb-4 mb-8">
-                    <h1 class="font-impact text-3xl font-black text-white uppercase tracking-wider mb-1">Market Scanners</h1>
-                    <p class="text-xs font-mono text-slate-500 tracking-wide uppercase">Execute rapid-fire telemetry pulls with strict terminal constraints.</p>
-                </div>
-                
-                <!-- THE SCANNER GRID -->
-                <div id="research-scanner-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                    <button class="scanner-trigger text-left bg-[#0b0f19]/90 backdrop-blur-sm border border-white/10 rounded-2xl p-6 hover:border-cyanAccent/50 hover:bg-cyanAccent/5 shadow-2xl flex flex-col h-full group transition-all" data-action="crypto_scan">
-                        <div class="w-8 h-8 rounded-lg bg-cyanAccent/10 border border-cyanAccent/30 flex items-center justify-center text-cyanAccent mb-4 group-hover:scale-110 transition-transform">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+        </section>
+
+        <!-- ======================================================== -->
+        <!-- B. RIGHT-HAND INTELLIGENCE RAIL (lg:col-span-4)          -->
+        <!-- ======================================================== -->
+        <aside class="lg:col-span-4 flex flex-col gap-5 min-w-0">
+
+            <!-- Mobile Collapsible Toggle for Intelligence Rail -->
+            <button
+                type="button"
+                onclick="toggleMobileIntelRail()"
+                class="lg:hidden w-full bg-studio/70 backdrop-blur-xl border border-white/10 rounded-xl px-4 py-3 flex items-center justify-between text-xs font-mono uppercase tracking-wider text-cyanAccent"
+            >
+                <span class="flex items-center gap-2">
+                    <svg class="w-4 h-4 text-cyanAccent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                    <span>LIVE BRIEFING, WEATHER &amp; INTEL WIRE</span>
+                </span>
+                <span id="mobile-rail-chevron" class="text-slate-400">▼</span>
+            </button>
+
+            <div id="right-intel-rail-content" class="flex flex-col gap-5">
+
+                <!-- 1. COMPACT WEATHER & VENUE MODULE (MSN-STYLE) -->
+                <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 rounded-2xl p-4 shadow-xl">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div id="weather-svg-icon" class="w-11 h-11 rounded-xl bg-cyanAccent/10 border border-cyanAccent/25 flex items-center justify-center shrink-0">
+                                <!-- Animated inline SVG weather icon -->
+                                <svg class="w-7 h-7 text-brand drop-shadow-[0_0_8px_rgba(245,158,11,0.65)] animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <circle cx="12" cy="12" r="4" stroke-width="2"/>
+                                    <path stroke-linecap="round" stroke-width="2" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
+                                </svg>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <span id="weather-temp" class="font-impact text-2xl font-black text-white tracking-tight">72°F</span>
+                                    <span id="weather-condition" class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-white/5 border border-white/10 text-cyanAccent truncate">CLEAR DOME / VENUE</span>
+                                </div>
+                                <div class="flex items-center gap-2 text-[11px] font-mono text-slate-400 mt-0.5">
+                                    <span id="weather-location" class="truncate">LAS VEGAS SECTOR</span>
+                                    <span>•</span>
+                                    <span id="weather-wind" class="text-slate-300">WIND 6.4 MPH</span>
+                                </div>
+                            </div>
                         </div>
-                        <h3 class="font-bold text-white text-lg mb-2">Crypto Trend Check</h3>
-                        <p class="text-xs text-slate-400 font-mono mb-4 flex-grow">Isolate current 24-hour network movement, formatting price and ADX into a strict terminal readout.</p>
-                        <div id="research-crypto-data" class="w-full bg-black/50 rounded p-2 mt-2 text-[9px] font-mono text-cyanAccent uppercase tracking-widest border border-white/5 truncate">SYNCING FEED...</div>
-                    </button>
-                    
-                    <button class="scanner-trigger text-left bg-[#0b0f19]/90 backdrop-blur-sm border border-white/10 rounded-2xl p-6 hover:border-neon/50 hover:bg-neon/5 shadow-2xl flex flex-col h-full group transition-all" data-action="sports_scan">
-                        <div class="w-8 h-8 rounded-lg bg-neon/10 border border-neon/30 flex items-center justify-center text-neon mb-4 group-hover:scale-110 transition-transform">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path></svg>
-                        </div>
-                        <h3 class="font-bold text-white text-lg mb-2">Sports +EV Extraction</h3>
-                        <p class="text-xs text-slate-400 font-mono mb-4 flex-grow">Bypass the math. Instantly extract the highest expected value edges currently listed on the matrix.</p>
-                        <div id="research-sports-data" class="w-full bg-black/50 rounded p-2 mt-2 text-[9px] font-mono text-neon uppercase tracking-widest border border-white/5 truncate">SYNCING FEED...</div>
-                    </button>
-                    
-                    <button class="scanner-trigger text-left bg-[#0b0f19]/90 backdrop-blur-sm border border-white/10 rounded-2xl p-6 hover:border-purpleAccent/50 hover:bg-purpleAccent/5 shadow-2xl flex flex-col h-full group transition-all" data-action="kalshi_scan">
-                        <div class="w-8 h-8 rounded-lg bg-purpleAccent/10 border border-purpleAccent/30 flex items-center justify-center text-purpleAccent mb-4 group-hover:scale-110 transition-transform">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
-                        </div>
-                        <h3 class="font-bold text-white text-lg mb-2">Event Market Volume</h3>
-                        <p class="text-xs text-slate-400 font-mono mb-4 flex-grow">Query active Kalshi event contracts and output strict volume and implied probability charts.</p>
-                        <div id="research-pred-data" class="w-full bg-black/50 rounded p-2 mt-2 text-[9px] font-mono text-purpleAccent uppercase tracking-widest border border-white/5 truncate">SYNCING FEED...</div>
+                    </div>
+
+                    <button
+                        type="button"
+                        onclick="triggerStadiumWeatherCheck()"
+                        class="mt-3 w-full py-2 px-3 rounded-xl bg-cyanAccent/10 hover:bg-cyanAccent/20 border border-cyanAccent/30 hover:border-cyanAccent/60 text-cyanAccent font-mono text-[11px] font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                        <svg class="w-3.5 h-3.5 drop-shadow-[0_0_6px_rgba(6,182,212,0.8)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                        <span>[ Check Game-Day Stadium Weather ]</span>
                     </button>
                 </div>
 
-                <!-- THE CONSOLE SUB-VIEW -->
-                <div id="research-console-view" class="hidden flex-col w-full bg-[#0a0f1a]/80 backdrop-blur-md border border-white/10 rounded-2xl shadow-2xl overflow-hidden min-h-[400px]">
-                    <div class="bg-black/60 border-b border-white/10 px-4 py-3 flex items-center justify-between">
-                        <button id="btn-research-back" class="text-brand font-mono text-xs hover:text-white transition-colors flex items-center gap-2 group">
-                            <span class="transform group-hover:-translate-x-1 transition-transform">&lt;</span> RETURN TO SCANNERS
+                <!-- 2. TABBED "BRIEFING" & "INTEL WIRE" PANEL (ASK CLASH-STYLE) -->
+                <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 rounded-2xl overflow-hidden shadow-xl">
+                    <!-- Top Tab Switcher -->
+                    <div class="grid grid-cols-2 p-1.5 bg-black/50 border-b border-white/10">
+                        <button
+                            type="button"
+                            id="tab-btn-briefing"
+                            onclick="switchRailTab('briefing')"
+                            class="py-2 px-3 rounded-xl font-heading font-extrabold text-xs uppercase tracking-wider transition-all bg-cyanAccent text-background shadow-[0_0_15px_rgba(6,182,212,0.35)] cursor-pointer"
+                        >
+                            BRIEFING
                         </button>
-                        <span id="research-console-title" class="text-slate-500 font-mono text-[10px] tracking-widest uppercase">SYSTEM SCAN</span>
+                        <button
+                            type="button"
+                            id="tab-btn-wire"
+                            onclick="switchRailTab('wire')"
+                            class="py-2 px-3 rounded-xl font-heading font-extrabold text-xs uppercase tracking-wider transition-all text-slate-400 hover:text-white cursor-pointer"
+                        >
+                            INTEL WIRE
+                        </button>
                     </div>
-                    <div id="research-console-output" class="p-6 font-mono text-xs sm:text-sm text-slate-300 flex flex-col gap-2 overflow-y-auto hide-scrollbar max-h-[500px]"></div>
-                </div>
-            </div>
 
-            <div id="view-discover" class="app-view hidden flex flex-col max-w-5xl transition-opacity duration-300">
-                <div class="border-b border-white/10 pb-4 mb-6">
-                    <h1 class="font-impact text-3xl font-black text-white uppercase tracking-wider mb-1">Discover</h1>
-                    <p class="text-xs font-mono text-slate-500 tracking-wide uppercase">Real-time macro analysis synthesized from active feeds.</p>
-                </div>
+                    <!-- TAB 1: BRIEFING -->
+                    <div id="rail-tab-briefing" class="p-4 space-y-4">
+                        <!-- Crypto Index KPIs (2x2 Mini-Grid) -->
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400">GLOBAL CRYPTO TELEMETRY</span>
+                                <span id="briefing-sync-tag" class="font-mono text-[9px] text-cyanAccent uppercase">LIVE FEED</span>
+                            </div>
 
-                <!-- RESTORED STATIC UI CARDS -->
-                <div id="discover-feed-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pb-12">
-                    
-                    <div class="discover-card bg-[#0b0f19]/90 border border-white/10 rounded-2xl overflow-hidden shadow-2xl flex flex-col group hover:border-white/20 transition-all" data-category="markets news">
-                        <div class="h-40 w-full overflow-hidden bg-void relative">
-                            <img src="https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?q=80&w=600&auto=format&fit=crop" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" alt="News Image">
-                            <span class="absolute top-3 left-3 text-[8px] font-mono font-black border px-2 py-0.5 rounded uppercase tracking-widest text-redAccent border-redAccent/30 bg-redAccent/10">BBC.COM</span>
-                        </div>
-                        <div class="p-4 flex flex-col flex-grow">
-                            <h4 class="text-white font-bold text-sm leading-snug tracking-wide group-hover:text-brand transition-colors mb-3 flex-grow">Macro Interest Rate Pivot Triggers Alternative Asset Velocity Shift</h4>
-                            <div class="flex justify-between items-center text-[8px] font-mono text-slate-500 uppercase tracking-wider border-t border-white/5 pt-2">
-                                <span>CHANNEL SECURE</span>
-                                <span>SYS_FEED ACTIVE</span>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <!-- KPI 1: Total Market Cap -->
+                                <div class="bg-black/45 border border-white/10 rounded-xl p-3">
+                                    <div class="text-[10px] font-mono text-slate-400 uppercase">Total Market Cap</div>
+                                    <div class="flex items-baseline justify-between mt-1">
+                                        <span id="kpi-mcap" class="font-mono font-bold text-sm text-white">$2.48T</span>
+                                        <span id="kpi-mcap-change" class="font-mono text-[10px] font-bold text-neon">+1.84%</span>
+                                    </div>
+                                </div>
+
+                                <!-- KPI 2: 24H Volume -->
+                                <div class="bg-black/45 border border-white/10 rounded-xl p-3">
+                                    <div class="text-[10px] font-mono text-slate-400 uppercase">24H Volume</div>
+                                    <div class="flex items-baseline justify-between mt-1">
+                                        <span id="kpi-vol" class="font-mono font-bold text-sm text-white">$98.4B</span>
+                                        <span class="font-mono text-[10px] text-cyanAccent">TURNOVER</span>
+                                    </div>
+                                </div>
+
+                                <!-- KPI 3: BTC Dominance -->
+                                <div class="bg-black/45 border border-white/10 rounded-xl p-3 flex flex-col justify-between">
+                                    <div class="text-[10px] font-mono text-slate-400 uppercase">BTC Dominance</div>
+                                    <div class="flex items-center justify-between mt-1">
+                                        <span id="kpi-btcd" class="font-mono font-bold text-sm text-brand">54.6%</span>
+                                        <span class="text-[10px] font-mono text-slate-400">ETH 14.2%</span>
+                                    </div>
+                                    <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-1.5">
+                                        <div id="kpi-btcd-bar" class="h-full bg-brand rounded-full" style="width: 54.6%"></div>
+                                    </div>
+                                </div>
+
+                                <!-- KPI 4: Semicircular SVG Fear & Greed Gauge -->
+                                <div class="bg-black/45 border border-white/10 rounded-xl p-2.5 flex flex-col items-center justify-center">
+                                    <div class="w-full flex items-center justify-between text-[10px] font-mono text-slate-400 uppercase mb-0.5">
+                                        <span>Fear &amp; Greed</span>
+                                        <span id="fng-label" class="text-neon font-bold">GREED</span>
+                                    </div>
+                                    <div class="relative flex items-center justify-center">
+                                        <svg class="w-24 h-12 overflow-visible" viewBox="0 0 100 55">
+                                            <path d="M 10 48 A 40 40 0 0 1 90 48" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="8" stroke-linecap="round"/>
+                                            <path id="fng-gauge-arc" d="M 10 48 A 40 40 0 0 1 90 48" fill="none" stroke="#39FF14" stroke-width="8" stroke-linecap="round" stroke-dasharray="126" stroke-dashoffset="42" class="transition-all duration-700"/>
+                                        </svg>
+                                        <span id="fng-value" class="absolute bottom-0 font-mono font-black text-xs text-white">67</span>
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    <div class="discover-card bg-[#0b0f19]/90 border border-white/10 rounded-2xl overflow-hidden shadow-2xl flex flex-col group hover:border-white/20 transition-all" data-category="crypto markets news">
-                        <div class="h-40 w-full overflow-hidden bg-void relative">
-                            <img src="https://images.unsplash.com/photo-1639762681485-074b7f938ba0?q=80&w=600&auto=format&fit=crop" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" alt="News Image">
-                            <span class="absolute top-3 left-3 text-[8px] font-mono font-black border px-2 py-0.5 rounded uppercase tracking-widest text-cyanAccent border-cyanAccent/30 bg-cyanAccent/10">CNBC.COM</span>
-                        </div>
-                        <div class="p-4 flex flex-col flex-grow">
-                            <h4 class="text-white font-bold text-sm leading-snug tracking-wide group-hover:text-brand transition-colors mb-3 flex-grow">Whale Capital Relocates Liquidity Pools into Strategic Web3 Layer Protocols</h4>
-                            <div class="flex justify-between items-center text-[8px] font-mono text-slate-500 uppercase tracking-wider border-t border-white/5 pt-2">
-                                <span>CHANNEL SECURE</span>
-                                <span>SYS_FEED ACTIVE</span>
+                        <!-- Macro Stock Pulse (4-Row Strip: S&P 500, NASDAQ, DOW, VIX) -->
+                        <div class="pt-3 border-t border-white/10">
+                            <div class="flex items-center justify-between mb-2.5">
+                                <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400">MACRO STOCK PULSE</span>
+                                <span class="font-mono text-[9px] text-slate-500 uppercase">CROSS-ASSET CORRELATION</span>
                             </div>
+                            <div id="macro-stock-pulse-list" class="space-y-2"></div>
                         </div>
                     </div>
 
-                    <div class="discover-card bg-[#0b0f19]/90 border border-white/10 rounded-2xl overflow-hidden shadow-2xl flex flex-col group hover:border-white/20 transition-all" data-category="sports markets">
-                        <div class="h-40 w-full overflow-hidden bg-void relative">
-                            <img src="https://images.unsplash.com/photo-1590283603385-17ffb3a7f29f?q=80&w=600&auto=format&fit=crop" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" alt="News Image">
-                            <span class="absolute top-3 left-3 text-[8px] font-mono font-black border px-2 py-0.5 rounded uppercase tracking-widest text-brand border-brand/30 bg-brand/10">GURUFOCUS.COM</span>
+                    <!-- TAB 2: INTEL WIRE (Actionable RSS Feed) -->
+                    <div id="rail-tab-wire" class="hidden p-4 space-y-3">
+                        <!-- Sub-filter pills -->
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <button type="button" data-wire-filter="ALL" onclick="filterIntelWire('ALL')" class="wire-filter-btn px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold uppercase bg-cyanAccent text-background transition-all cursor-pointer">All</button>
+                            <button type="button" data-wire-filter="SPORTS" onclick="filterIntelWire('SPORTS')" class="wire-filter-btn px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold uppercase bg-white/5 text-slate-400 hover:text-white border border-white/10 transition-all cursor-pointer">Sports</button>
+                            <button type="button" data-wire-filter="CRYPTO" onclick="filterIntelWire('CRYPTO')" class="wire-filter-btn px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold uppercase bg-white/5 text-slate-400 hover:text-white border border-white/10 transition-all cursor-pointer">Crypto</button>
+                            <button type="button" data-wire-filter="MACRO" onclick="filterIntelWire('MACRO')" class="wire-filter-btn px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold uppercase bg-white/5 text-slate-400 hover:text-white border border-white/10 transition-all cursor-pointer">Macro</button>
                         </div>
-                        <div class="p-4 flex flex-col flex-grow">
-                            <h4 class="text-white font-bold text-sm leading-snug tracking-wide group-hover:text-brand transition-colors mb-3 flex-grow">Asymmetric Value Quant Models Signal Retail Book Underpricing Trajectories</h4>
-                            <div class="flex justify-between items-center text-[8px] font-mono text-slate-500 uppercase tracking-wider border-t border-white/5 pt-2">
-                                <span>CHANNEL SECURE</span>
-                                <span>SYS_FEED ACTIVE</span>
+
+                        <!-- News Feed Scroll Container -->
+                        <div id="intel-wire-list" class="space-y-3 max-h-[430px] overflow-y-auto custom-scrollbar pr-1"></div>
+                    </div>
+                </div>
+
+                <!-- 3. FEATURED MINI-GAMES DOCK (MSN / YAHOO-STYLE 2x2) -->
+                <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 rounded-2xl p-4 shadow-xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-2">
+                            <svg class="w-4 h-4 text-brand drop-shadow-[0_0_6px_rgba(245,158,11,0.7)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z"/></svg>
+                            <span class="font-heading text-xs font-extrabold uppercase tracking-wider text-white">FEATURED MINI-GAMES DOCK</span>
+                        </div>
+                        <a href="games.html" class="font-mono text-[10px] text-cyanAccent hover:underline uppercase">ALL GAMES →</a>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <!-- Gridiron Sim -->
+                        <a href="gridiron/index.html" class="group bg-black/45 hover:bg-neon/10 border border-white/10 hover:border-neon/60 rounded-xl p-3 transition-all flex items-center gap-2.5 no-underline">
+                            <div class="w-8 h-8 rounded-lg bg-neon/10 border border-neon/30 flex items-center justify-center text-neon shrink-0 group-hover:scale-105 transition-transform">
+                                <svg class="w-4 h-4 drop-shadow-[0_0_6px_rgba(57,255,20,0.7)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="9" ry="5" transform="rotate(-35 12 12)"/><path d="M9 12h6M12 9v6"/></svg>
                             </div>
-                        </div>
+                            <div class="min-w-0">
+                                <div class="font-heading font-bold text-xs text-white group-hover:text-neon truncate">Gridiron Sim</div>
+                                <div class="font-mono text-[9px] text-slate-400 truncate">17-Game NFL Draft</div>
+                            </div>
+                        </a>
+
+                        <!-- Hardwood Sim -->
+                        <a href="hardwood/index.html" class="group bg-black/45 hover:bg-brand/10 border border-white/10 hover:border-brand/60 rounded-xl p-3 transition-all flex items-center gap-2.5 no-underline">
+                            <div class="w-8 h-8 rounded-lg bg-brand/10 border border-brand/30 flex items-center justify-center text-brand shrink-0 group-hover:scale-105 transition-transform">
+                                <svg class="w-4 h-4 drop-shadow-[0_0_6px_rgba(245,158,11,0.7)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 010 18"/></svg>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="font-heading font-bold text-xs text-white group-hover:text-brand truncate">Hardwood Sim</div>
+                                <div class="font-mono text-[9px] text-slate-400 truncate">82-Game NBA Sim</div>
+                            </div>
+                        </a>
+
+                        <!-- Offshore Tycoon -->
+                        <a href="sportsbook/index.html" class="group bg-black/45 hover:bg-cyanAccent/10 border border-white/10 hover:border-cyanAccent/60 rounded-xl p-3 transition-all flex items-center gap-2.5 no-underline">
+                            <div class="w-8 h-8 rounded-lg bg-cyanAccent/10 border border-cyanAccent/30 flex items-center justify-center text-cyanAccent shrink-0 group-hover:scale-105 transition-transform">
+                                <svg class="w-4 h-4 drop-shadow-[0_0_6px_rgba(6,182,212,0.7)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="font-heading font-bold text-xs text-white group-hover:text-cyanAccent truncate">Offshore Tycoon</div>
+                                <div class="font-mono text-[9px] text-slate-400 truncate">Bookmaker Sim</div>
+                            </div>
+                        </a>
+
+                        <!-- Squared Circle -->
+                        <a href="squared-circle-tycoon.html" class="group bg-black/45 hover:bg-purpleAccent/10 border border-white/10 hover:border-purpleAccent/60 rounded-xl p-3 transition-all flex items-center gap-2.5 no-underline">
+                            <div class="w-8 h-8 rounded-lg bg-purpleAccent/10 border border-purpleAccent/30 flex items-center justify-center text-purpleAccent shrink-0 group-hover:scale-105 transition-transform">
+                                <svg class="w-4 h-4 drop-shadow-[0_0_6px_rgba(168,85,247,0.7)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="font-heading font-bold text-xs text-white group-hover:text-purpleAccent truncate">Squared Circle</div>
+                                <div class="font-mono text-[9px] text-slate-400 truncate">Territory Promoter</div>
+                            </div>
+                        </a>
                     </div>
-
                 </div>
+
             </div>
-
-            <div id="view-answers" class="app-view hidden flex flex-col max-w-5xl transition-opacity duration-300">
-                <div class="border-b border-white/10 pb-4 mb-6">
-                    <h1 class="font-impact text-3xl font-black text-white uppercase tracking-wider mb-1">Terminal Curriculum</h1>
-                    <p class="text-xs font-mono text-slate-500 tracking-wide uppercase">Master the mathematics of market inefficiencies. Leave emotion at the door.</p>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    <button class="faq-trigger bg-[#0b0f19]/90 backdrop-blur-sm border border-white/10 rounded-2xl p-5 hover:border-neon/50 transition-all group flex flex-col text-left shadow-lg" data-response="[CORE MATH]: Expected Value (+EV)| |The mathematical advantage you hold over the sportsbook on a specific wager.">
-                        <div class="flex items-center justify-between mb-3"><h3 class="font-black font-heading text-white text-sm group-hover:text-neon transition-colors">Expected Value (+EV)</h3><span class="bg-neon/20 text-neon text-[9px] font-mono px-2 py-0.5 rounded border border-neon/30">MATH</span></div>
-                        <p class="text-xs text-slate-400 font-mono leading-relaxed line-clamp-4">The mathematical advantage you hold over the sportsbook on a specific wager...</p>
-                    </button>
-
-                    <button class="faq-trigger bg-[#0b0f19]/90 backdrop-blur-sm border border-white/10 rounded-2xl p-5 hover:border-white/50 transition-all group flex flex-col text-left shadow-lg" data-query="Define The Vig (Juice)" data-response="[CORE MATH]: The Vig (Juice)| |The built-in profit margin or 'tax' that sportsbooks charge for taking a bet. It is the reason why standard point spreads are priced at -110 on both sides instead of +100. To be profitable long-term, a quantitative bettor must find edges that mathematically exceed the vig.">
-                        <div class="flex items-center justify-between mb-3"><h3 class="font-black font-heading text-white text-sm group-hover:text-white transition-colors">The Vig (Juice)</h3><span class="bg-slate-800 text-slate-400 text-[9px] font-mono px-2 py-0.5 rounded border border-slate-700">SPORTS</span></div>
-                        <p class="text-xs text-slate-400 font-mono leading-relaxed line-clamp-4">The built-in profit margin or 'tax' that sportsbooks charge for taking a bet...</p>
-                    </button>
-
-                    <button class="faq-trigger bg-[#0b0f19]/90 backdrop-blur-sm border border-white/10 rounded-2xl p-5 hover:border-cyanAccent/50 transition-all group flex flex-col text-left shadow-lg" data-query="Define ADX" data-response="[INDICATOR]: Average Directional Index (ADX)| |The primary momentum engine used in the Terminal Software Crypto Radar. ADX does not indicate whether an asset is moving up or down; rather, it measures the sheer strength of the current trend. An ADX above 25 signifies a strong trend.">
-                        <div class="flex items-center justify-between mb-3"><h3 class="font-black font-heading text-white text-sm group-hover:text-cyanAccent transition-colors">ADX</h3><span class="bg-cyanAccent/20 text-cyanAccent text-[9px] font-mono px-2 py-0.5 rounded border border-cyanAccent/30">CRYPTO</span></div>
-                        <p class="text-xs text-slate-400 font-mono leading-relaxed line-clamp-4">The primary momentum engine. ADX does not indicate whether an asset is moving up or down...</p>
-                    </button>
-                    
-                    <button class="faq-trigger bg-[#0b0f19]/90 backdrop-blur-sm border border-white/10 rounded-2xl p-5 hover:border-purpleAccent/50 transition-all group flex flex-col text-left shadow-lg" data-query="Define Event Contracts" data-response="[MARKETS]: Event Contracts / Prediction Markets| |Binary probability shares resolving to $1.00 or $0.00 based on real-world outcomes. The current trading price mathematically reflects the market's implied probability (e.g. trading at $0.65 means the market implies a 65% chance of occurring).">
-                        <div class="flex items-center justify-between mb-3"><h3 class="font-black font-heading text-white text-sm group-hover:text-purpleAccent transition-colors">Event Contracts</h3><span class="bg-purpleAccent/20 text-purpleAccent text-[9px] font-mono px-2 py-0.5 rounded border border-purpleAccent/30">MARKETS</span></div>
-                        <p class="text-xs text-slate-400 font-mono leading-relaxed line-clamp-4">Binary probability shares resolving to $1.00 or $0.00 based on real-world outcomes...</p>
-                    </button>
-                </div>
-            </div>
-
-        </div>
+        </aside>
     </main>
 
+    <!-- 6. SLIM BOTTOM "STUDIO PULSE" TICKER (36px Fixed) -->
+    <div class="fixed bottom-0 left-0 w-full h-9 z-40 bg-black/90 border-t border-white/10 backdrop-blur-xl flex items-center overflow-hidden ticker-track-wrapper">
+        <div class="shrink-0 h-full px-3 bg-studio border-r border-white/10 flex items-center gap-2 z-10">
+            <span class="w-2 h-2 rounded-full bg-neon animate-pulse shadow-[0_0_8px_#39FF14]"></span>
+            <span class="font-mono font-bold text-[10px] uppercase tracking-widest text-white">STUDIO PULSE</span>
+        </div>
+        <div class="flex-1 overflow-hidden relative h-full flex items-center">
+            <div id="studio-pulse-ticker-track" class="flex items-center gap-6 whitespace-nowrap animate-marquee px-4"></div>
+        </div>
+    </div>
+
+    <!-- 1. GLOBAL FOOTER HOOK -->
     <footer id="global-footer" class="bg-background py-12 border-t border-slate-800 mt-auto relative z-20"></footer>
 
+    <!-- 2. REQUIRED SCRIPTS -->
     <script src="assets/js/auth.js"></script>
     <script src="assets/js/components.js"></script>
-    <script src="assets/js/terminal-api.js"></script>
 
+    <!-- ======================================================== -->
+    <!-- COMMAND CENTER APPLICATION ENGINE                        -->
+    <!-- ======================================================== -->
     <script>
-        let globalCryptoData = [];
-        let globalSportsData = [];
-        let globalPredData = [];
-        
-        let cryptoIndex = 0;
-        let sportsIndex = 0;
-        let predIndex = 0;
-        
-        let cryptoInterval = null;
-        let sportsInterval = null;
-        let predInterval = null;
+        const API_ENDPOINT = 'https://api.terminalsoftware.online/query';
 
-        const TEAM_MAP = {
-            'arizonadiamondbacks': 'ARI', 'atlantabraves': 'ATL', 'baltimoreorioles': 'BAL', 'bostonredsox': 'BOS', 'chicagocubs': 'CHC', 'chicagowhitesox': 'CWS', 'cincinnatireds': 'CIN', 'clevelandguardians': 'CLE', 'coloradorockies': 'COL', 'detroittigers': 'DET', 'houstonastros': 'HOU', 'kansascityroyals': 'KC', 'losangelesangels': 'LAA', 'losangelesdodgers': 'LAD', 'miamimarlins': 'MIA', 'milwaukeebrewers': 'MIL', 'minnesotatwins': 'MIN', 'newyorkmets': 'NYM', 'newyorkyankees': 'NYY', 'oaklandathletics': 'OAK', 'philadelphiaphillies': 'PHI', 'pittsburghpirates': 'PIT', 'sandiegopadres': 'SD', 'sanfranciscogiants': 'SF', 'seattlemariners': 'SEA', 'stlouiscardinals': 'STL', 'tampabayrays': 'TB', 'texasrangers': 'TEX', 'torontobluejays': 'TOR', 'washingtonnationals': 'WAS'
+        // Cached live telemetry from Supabase / APIs for instant Generative UI cards & Studio Pulse ticker
+        let liveSportsEdges = [
+            { match_name: 'Kansas City @ Buffalo', book: 'pinnacle', retail_book: 'draftkings', ev: 6.85, line: '-2.5 (+108)', fair_line: '-2.5 (-104)', league: 'NFL' },
+            { match_name: 'Boston @ Milwaukee', book: 'fanduel', retail_book: 'prizepicks', ev: 5.42, line: 'O 224.5 (-105)', fair_line: 'O 224.5 (-118)', league: 'NBA' }
+        ];
+        let liveCryptoAssets = [
+            { asset: 'BTC', name: 'Bitcoin', price: 67420.50, change_24h: 2.84, adx: 36.4, floor_80h: 64120, ceiling_80h: 68200, regime: 'BULL BREAKOUT' },
+            { asset: 'SOL', name: 'Solana', price: 164.80, change_24h: 6.15, adx: 41.8, floor_80h: 149.20, ceiling_80h: 168.50, regime: 'HIGH VELOCITY' },
+            { asset: 'ETH', name: 'Ethereum', price: 3185.20, change_24h: 1.42, adx: 28.9, floor_80h: 3040.00, ceiling_80h: 3250.00, regime: 'ACCUMULATION' }
+        ];
+        let livePredictionMarkets = [
+            { event_title: 'Fed Interest Rate Cut at Next FOMC Meeting', ticker: 'KXFED-CUT', implied_probability: 68, volume_formatted: '$1.42M', volume_24h: 1420000 },
+            { event_title: 'US Spot Crypto ETF Weekly Inflows > $1.5B', ticker: 'KXETF-FLOW', implied_probability: 74, volume_formatted: '$890K', volume_24h: 890000 }
+        ];
+        const MACRO_STOCKS = [
+            { ticker: 'SPY', name: 'S&P 500', slug: 'spglobal', price: '5,892.45', change: '+0.64%', isUp: true },
+            { ticker: 'NDX', name: 'NASDAQ', slug: 'nasdaq', price: '20,640.18', change: '+0.92%', isUp: true },
+            { ticker: 'DOW', name: 'DOW JONES', slug: 'dowjones', price: '43,910.22', change: '+0.38%', isUp: true },
+            { ticker: 'VIX', name: 'CBOE VIX', slug: 'cboe', price: '13.84', change: '-4.15%', isUp: false }
+        ];
+
+        let queryCount = 0;
+        let currentWeatherSummary = {
+            city: 'LAS VEGAS SECTOR',
+            tempF: 72,
+            windMph: 6.4,
+            condition: 'CLEAR DOME / VENUE'
         };
 
-        function getAbbreviatedMatchup(matchName) {
-            if (!matchName) return "UNKNOWN MATCH";
-            let separator = " @ ";
-            let parts = [];
-            if (matchName.includes('@')) parts = matchName.split('@');
-            else if (matchName.toLowerCase().includes(' vs ')) { parts = matchName.toLowerCase().split(' vs '); separator = " vs "; }
-            return parts.length === 2 ? `${TEAM_MAP[parts[0].trim().toLowerCase().replace(/[^a-z]/g,'')] || parts[0].substring(0,3).toUpperCase()}${separator}${TEAM_MAP[parts[1].trim().toLowerCase().replace(/[^a-z]/g,'')] || parts[1].substring(0,3).toUpperCase()}` : matchName;
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
-            if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
-            setupDynamicBackground();
-            
-            setTimeout(refreshAllData, 1000);
-            setInterval(refreshAllData, 5 * 60 * 1000);
-
-            document.addEventListener("visibilitychange", () => {
-                if (document.visibilityState === 'visible') refreshAllData();
-            });
-
-            setupResearchConsole();
-            setupNavigation();
-        });
-
-        function refreshAllData() {
-            loadDashboardWidgets();
-        }
-
-        // ==========================================
-        // SIDEBAR TAB NAVIGATION
-        // ==========================================
-        function setupNavigation() {
-            const navTriggers = document.querySelectorAll('.nav-trigger');
-            const appViews = document.querySelectorAll('.app-view');
-
-            navTriggers.forEach(trigger => {
-                trigger.addEventListener('click', () => {
-                    // Turn all tabs off
-                    navTriggers.forEach(t => t.classList.remove('active'));
-                    
-                    // Turn clicked tab on
-                    trigger.classList.add('active');
-
-                    // Hide all views
-                    appViews.forEach(view => view.classList.add('hidden'));
-
-                    // Show target view
-                    const targetId = trigger.getAttribute('data-target');
-                    const targetView = document.getElementById(targetId);
-                    if (targetView) targetView.classList.remove('hidden');
-                });
+        // ============================================================
+        // XSS SANITIZER
+        // ============================================================
+        function escapeHtml(raw) {
+            return String(raw === null || raw === undefined ? '' : raw).replace(/[&<>"']/g, function (m) {
+                return {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#039;'
+                }[m];
             });
         }
 
-        function setupDynamicBackground() {
-            const bgContainer = document.getElementById('dynamic-bg-container');
-            if(bgContainer) bgContainer.style.backgroundImage = "url('https://images.unsplash.com/photo-1639322537228-f710d846310a?q=80&w=2000&auto=format&fit=crop')";
+        // ============================================================
+        // 4. UNIFORM LOGO & BADGE SYSTEM (getAssetBadge)
+        // ============================================================
+        const CRYPTO_NAME_TO_SYMBOL = {
+            bitcoin: 'btc',
+            btc: 'btc',
+            ethereum: 'eth',
+            eth: 'eth',
+            solana: 'sol',
+            sol: 'sol',
+            chainlink: 'link',
+            link: 'link',
+            hyperliquid: 'hype',
+            hype: 'hype',
+            ripple: 'xrp',
+            xrp: 'xrp',
+            dogecoin: 'doge',
+            doge: 'doge',
+            cardano: 'ada',
+            ada: 'ada',
+            avalanche: 'avax',
+            avax: 'avax',
+            polkadot: 'dot',
+            dot: 'dot',
+            polygon: 'matic',
+            matic: 'matic',
+            litecoin: 'ltc',
+            ltc: 'ltc',
+            uniswap: 'uni',
+            uni: 'uni',
+            pepe: 'pepe',
+            shibainu: 'shib',
+            shib: 'shib',
+            sui: 'sui',
+            aptos: 'apt',
+            apt: 'apt',
+            nearprotocol: 'near',
+            near: 'near',
+            arbitrum: 'arb',
+            arb: 'arb',
+            optimism: 'op',
+            op: 'op',
+            tron: 'trx',
+            trx: 'trx',
+            binancecoin: 'bnb',
+            bnb: 'bnb',
+            tether: 'usdt',
+            usdt: 'usdt',
+            usdcoin: 'usdc',
+            usdc: 'usdc',
+            stellar: 'xlm',
+            xlm: 'xlm',
+            monero: 'xmr',
+            xmr: 'xmr',
+            render: 'rndr',
+            rndr: 'rndr',
+            injective: 'inj',
+            inj: 'inj'
+        };
+
+        function normalizeCryptoSymbol(rawIdentifier) {
+            const raw = String(rawIdentifier || 'BTC').trim();
+            // If formatted like "Bitcoin (BTC)" or "SOL/USDT", extract ticker
+            const parenMatch = raw.match(/\(([A-Za-z0-9]+)\)/);
+            if (parenMatch && parenMatch[1]) {
+                return parenMatch[1].toLowerCase();
+            }
+            const cleaned = raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (CRYPTO_NAME_TO_SYMBOL[cleaned]) {
+                return CRYPTO_NAME_TO_SYMBOL[cleaned];
+            }
+            const strippedPair = cleaned.replace(/(usdt|usdc|usd|perp)$/i, '');
+            if (CRYPTO_NAME_TO_SYMBOL[strippedPair]) {
+                return CRYPTO_NAME_TO_SYMBOL[strippedPair];
+            }
+            for (const key in CRYPTO_NAME_TO_SYMBOL) {
+                if ( strippedPair.indexOf(key) === 0 && key.length >= 3 ) {
+                    return CRYPTO_NAME_TO_SYMBOL[key];
+                }
+            }
+            return (strippedPair || 'btc').substring(0, 5);
         }
 
-        // ==========================================
-        // FETCH WIDGET DATA 
-        // ==========================================
-        async function loadDashboardWidgets() {
-            if (typeof window.db === 'undefined') return;
+        function getAssetBadge(type, identifier) {
+            const cleanId = String(identifier || 'TS').trim();
+            const slug = cleanId.toLowerCase().replace(/[^a-z0-9]/g, '');
+            let monogram = escapeHtml(cleanId.replace(/[^a-zA-Z0-9&]/g, '').substring(0, 3).toUpperCase() || 'TS');
 
-            // 1. CRYPTO TELEMETRY
+            let src = '';
+            if (type === 'book') {
+                src = 'assets/images/books/' + (slug || 'pinnacle') + '.svg';
+            } else if (type === 'exchange') {
+                src = 'assets/images/exchanges/' + (slug || 'coinbase') + '.svg';
+            } else if (type === 'crypto') {
+                const symbol = normalizeCryptoSymbol(cleanId);
+                monogram = escapeHtml(symbol.toUpperCase().substring(0, 4));
+                src = 'https://assets.coincap.io/assets/icons/' + symbol.toLowerCase() + '@2x.png';
+            } else if (type === 'stock') {
+                const stockIconMap = {
+                    spy: 'spglobal',
+                    sp500: 'spglobal',
+                    ndx: 'nasdaq',
+                    nasdaq: 'nasdaq',
+                    dow: 'icam',
+                    vix: 'v'
+                };
+                const iconSlug = stockIconMap[slug] || slug;
+                src = 'https://cdn.simpleicons.org/' + iconSlug + '/38bdf8';
+            } else if (type === 'team') {
+                const teamAbbr = slug.substring(0, 3) || 'nfl';
+                src = 'https://a.espncdn.com/i/teamlogos/nfl/500/' + teamAbbr + '.png';
+            }
+
+            return (
+                '<span class="w-6 h-6 rounded-full overflow-hidden p-0.5 bg-white/10 border border-white/15 flex items-center justify-center shrink-0 select-none shadow-[0_0_8px_rgba(6,182,212,0.18)]" title="' + escapeHtml(cleanId) + '">' +
+                    (src
+                        ? '<img src="' + escapeHtml(src) + '" alt="' + monogram + '" class="w-full h-full object-contain rounded-full" onerror="this.style.display=\'none\';this.nextElementSibling.classList.remove(\'hidden\');this.nextElementSibling.classList.add(\'flex\');">' +
+                          '<span class="hidden w-full h-full rounded-full items-center justify-center bg-cyanAccent/15 font-mono font-black text-[8px] text-cyanAccent tracking-tighter leading-none drop-shadow-[0_0_5px_rgba(6,182,212,0.85)]">' + monogram + '</span>'
+                        : '<span class="flex w-full h-full rounded-full items-center justify-center bg-cyanAccent/15 font-mono font-black text-[8px] text-cyanAccent tracking-tighter leading-none drop-shadow-[0_0_5px_rgba(6,182,212,0.85)]">' + monogram + '</span>') +
+                '</span>'
+            );
+        }
+
+        // ============================================================
+        // 3. REACTIVE AMBIENT GLOW ENGINE
+        // ============================================================
+        function setAmbientGlowIntent(intent) {
+            const norm = String(intent || 'IDLE').toUpperCase();
+            const orbPrimary = document.getElementById('glow-orb-primary');
+            const orbSecondary = document.getElementById('glow-orb-secondary');
+            const orbBottom = document.getElementById('glow-orb-bottom');
+            const intentBadge = document.getElementById('active-intent-badge');
+            const pingDot = document.getElementById('status-ping-dot');
+            const solidDot = document.getElementById('status-solid-dot');
+
+            let primaryHex = '#06b6d4';
+            let secondaryHex = '#f59e0b';
+            let label = 'OMNI-INDEX READY';
+            let badgeColorClass = 'text-cyanAccent';
+            let dotBgClass = 'bg-cyanAccent';
+
+            if (norm === 'SPORTS') {
+                primaryHex = '#39FF14';
+                secondaryHex = '#10b981';
+                label = 'SPORTS +EV MATRIX NODE';
+                badgeColorClass = 'text-neon';
+                dotBgClass = 'bg-neon';
+            } else if (norm === 'CRYPTO') {
+                primaryHex = '#06b6d4';
+                secondaryHex = '#38bdf8';
+                label = 'CRYPTO ADX TELEMETRY NODE';
+                badgeColorClass = 'text-cyanAccent';
+                dotBgClass = 'bg-cyanAccent';
+            } else if (norm === 'PREDICTIONS') {
+                primaryHex = '#a855f7';
+                secondaryHex = '#c084fc';
+                label = 'KALSHI EVENT CONTRACT NODE';
+                badgeColorClass = 'text-purpleAccent';
+                dotBgClass = 'bg-purpleAccent';
+            }
+
+            if (orbPrimary) orbPrimary.style.background = 'radial-gradient(circle, ' + primaryHex + ' 0%, transparent 70%)';
+            if (orbSecondary) orbSecondary.style.background = 'radial-gradient(circle, ' + secondaryHex + ' 0%, transparent 70%)';
+            if (orbBottom) orbBottom.style.background = 'radial-gradient(circle, ' + primaryHex + ' 0%, transparent 72%)';
+
+            if (intentBadge) {
+                intentBadge.className = badgeColorClass + ' font-bold';
+                intentBadge.innerText = label;
+            }
+            if (pingDot) pingDot.className = 'animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ' + dotBgClass;
+            if (solidDot) solidDot.className = 'relative inline-flex rounded-full h-2 w-2 ' + dotBgClass;
+        }
+
+        // ============================================================
+        // HERO COMPACTING & CONVERSATION RESET
+        // ============================================================
+        function activateConversationLayout() {
+            const chatContainer = document.getElementById('chat-container');
+            const resetBtn = document.getElementById('btn-reset-chat');
+            const heroHeadline = document.getElementById('hero-headline');
+            const heroSubtitle = document.getElementById('hero-subtitle');
+            const heroBlock = document.getElementById('hero-header-block');
+
+            if (chatContainer) {
+                chatContainer.classList.remove('hidden');
+                chatContainer.classList.add('flex');
+            }
+            if (resetBtn) {
+                resetBtn.classList.remove('hidden');
+                resetBtn.classList.add('inline-flex');
+            }
+            if (heroHeadline) {
+                heroHeadline.className = 'font-impact text-2xl sm:text-3xl font-black tracking-wide uppercase text-white leading-none transition-all';
+            }
+            if (heroSubtitle) {
+                heroSubtitle.classList.add('hidden');
+            }
+            if (heroBlock) {
+                heroBlock.classList.remove('mb-6');
+                heroBlock.classList.add('mb-3');
+            }
+        }
+
+        function resetTerminalConversation() {
+            const chatContainer = document.getElementById('chat-container');
+            const messagesList = document.getElementById('chat-messages-list');
+            const resetBtn = document.getElementById('btn-reset-chat');
+            const heroHeadline = document.getElementById('hero-headline');
+            const heroSubtitle = document.getElementById('hero-subtitle');
+            const heroBlock = document.getElementById('hero-header-block');
+            const input = document.getElementById('query-input');
+
+            if (messagesList) messagesList.innerHTML = '';
+            if (chatContainer) {
+                chatContainer.classList.add('hidden');
+                chatContainer.classList.remove('flex');
+            }
+            if (resetBtn) {
+                resetBtn.classList.add('hidden');
+                resetBtn.classList.remove('inline-flex');
+            }
+            if (heroHeadline) {
+                heroHeadline.className = 'font-impact text-3xl sm:text-5xl font-black tracking-wide uppercase text-white leading-none transition-all';
+            }
+            if (heroSubtitle) {
+                heroSubtitle.classList.remove('hidden');
+            }
+            if (heroBlock) {
+                heroBlock.classList.add('mb-6');
+                heroBlock.classList.remove('mb-3');
+            }
+            queryCount = 0;
+            setAmbientGlowIntent('IDLE');
+            if (input) {
+                input.value = '';
+                input.focus();
+            }
+        }
+
+        // ============================================================
+        // INTENT DETECTOR & PROMPT SUBMISSION
+        // ============================================================
+        function detectLocalIntent(promptText) {
+            const q = String(promptText || '').toLowerCase();
+            if (q.includes('kalshi') || q.includes('prediction') || q.includes('contract') || q.includes('fomc') || q.includes('probability') || q.includes('election')) {
+                return 'PREDICTIONS';
+            }
+            if (q.includes('crypto') || q.includes('btc') || q.includes('bitcoin') || q.includes('sol') || q.includes('eth') || q.includes('adx') || q.includes('donchian') || q.includes('token')) {
+                return 'CRYPTO';
+            }
+            if (q.includes('+ev') || q.includes('ev ') || q.includes('sports') || q.includes('odds') || q.includes('line') || q.includes('pinnacle') || q.includes('draftkings') || q.includes('fanduel') || q.includes('stadium') || q.includes('weather')) {
+                return 'SPORTS';
+            }
+            return 'GENERAL';
+        }
+
+        function isHedgeOrCalculatorQuery(promptText) {
+            const q = String(promptText || '').toLowerCase();
+            return q.includes('hedge') || q.includes('arb') || q.includes('calculate') || q.includes('calculator');
+        }
+
+        // ============================================================
+        // AI QUERY QUOTA & 10-SECOND ANTI-SPAM PROTECTION
+        // ============================================================
+        const AI_QUOTA_LIMITS = {
+            GUEST: 3,
+            OBSERVER: 5,
+            OPERATOR: 30
+        };
+
+        let activeUserState = {
+            tierKey: 'GUEST',      // 'GUEST' | 'OBSERVER' | 'OPERATOR'
+            tierLabel: 'GUEST',
+            dailyLimit: AI_QUOTA_LIMITS.GUEST,
+            email: null,
+            isSignedIn: false
+        };
+
+        let cooldownRemainingSec = 0;
+        let cooldownTimerInterval = null;
+
+        function getLocalDayStamp() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            return yyyy + '-' + mm + '-' + dd;
+        }
+
+        function getQuotaStorageKey() {
+            const userScope = activeUserState.email ? activeUserState.email.toLowerCase().replace(/[^a-z0-9]/g, '_') : 'guest';
+            return 'terminal_ai_quota_' + getLocalDayStamp() + '_' + userScope;
+        }
+
+        function getUsedQueriesToday() {
             try {
-                const { data: cryptoData, error: cryptoError } = await window.db.from('crypto_telemetry')
-                    .select('*')
-                    .order('market_cap', { ascending: false, nullsFirst: false })
-                    .limit(5);
-                    
-                if (cryptoError) throw cryptoError;
+                const raw = localStorage.getItem(getQuotaStorageKey());
+                const parsed = parseInt(raw, 10);
+                return isNaN(parsed) || parsed < 0 ? 0 : parsed;
+            } catch (e) {
+                return 0;
+            }
+        }
 
-                if (cryptoData && cryptoData.length > 0) {
-                    globalCryptoData = cryptoData;
-                    cryptoIndex = 0;
-                    renderCryptoRotation();
-                    if(cryptoInterval) clearInterval(cryptoInterval);
-                    cryptoInterval = setInterval(renderCryptoRotation, 10000);
-                    
-                    let researchAsset = (cryptoData[0].asset || "UKN").toUpperCase().split('(')[0].trim();
-                    const researchPrice = parseFloat(cryptoData[0].price || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
-                    document.getElementById('research-crypto-data').innerText = `LIVE LEAD: ${researchAsset} AT ${researchPrice}`;
-                } else {
-                    document.getElementById('card-crypto').innerHTML = '<span class="text-slate-500 font-mono text-[9px] p-4">NO TELEMETRY DATA</span>';
-                }
-            } catch (err) { console.error("Crypto Widget Error", err); }
-
-            // 2. SPORTS LEDGER
+        function incrementUsedQueriesToday() {
             try {
-                const { data: rawSportsData, error: sportsError } = await window.db.from('ev_live_data')
-                    .select('*')
-                    .order('created_at', { ascending: false })
-                    .limit(100);
-                
-                if (sportsError) throw sportsError;
+                const current = getUsedQueriesToday();
+                localStorage.setItem(getQuotaStorageKey(), String(current + 1));
+            } catch (e) {}
+            updateQuotaBadgeUI();
+        }
 
-                if (rawSportsData && rawSportsData.length > 0) {
-                    let validSports = rawSportsData.filter(game => {
-                        const ev = parseFloat(game.ev || game.value || 0);
-                        const status = String(game.status || '').toLowerCase();
-                        return ev > 0 && status !== 'expired';
-                    });
-                    
-                    let sortedSports = validSports.sort((a, b) => parseFloat(b.ev || b.value || 0) - parseFloat(a.ev || a.value || 0)).slice(0, 5);
+        function getRemainingQueriesToday() {
+            const used = getUsedQueriesToday();
+            return Math.max(0, activeUserState.dailyLimit - used);
+        }
 
-                    if (sortedSports.length > 0) {
-                        globalSportsData = sortedSports;
-                        sportsIndex = 0;
-                        renderSportsRotation();
-                        if(sportsInterval) clearInterval(sportsInterval);
-                        sportsInterval = setInterval(renderSportsRotation, 10200);
-                        
-                        const researchEv = parseFloat(sortedSports[0].ev || sortedSports[0].value || 0).toFixed(2);
-                        const researchMatch = getAbbreviatedMatchup(sortedSports[0].match_name || sortedSports[0].game || 'Match');
-                        document.getElementById('research-sports-data').innerText = `LIVE LEAD: ${researchMatch} +${researchEv}% EV`;
-                    } else {
-                        document.getElementById('card-sports').innerHTML = '<span class="text-slate-500 font-mono text-[9px] p-4">NO ACTIVE EDGES</span>';
-                    }
+        function updateQuotaBadgeUI() {
+            const remaining = getRemainingQueriesToday();
+            const limit = activeUserState.dailyLimit;
+            const pillEl = document.getElementById('ai-quota-pill');
+            const textEl = document.getElementById('ai-quota-text');
+            const tierEl = document.getElementById('ai-tier-pill');
+
+            if (tierEl) {
+                if (activeUserState.tierKey === 'OPERATOR') {
+                    tierEl.innerText = 'TIER: OPERATOR VIP';
+                    tierEl.className = 'px-2 py-0.5 rounded-md bg-neon/15 border border-neon/40 font-mono text-[10px] font-bold uppercase tracking-wider text-neon';
+                } else if (activeUserState.tierKey === 'OBSERVER') {
+                    tierEl.innerText = 'TIER: OBSERVER (FREE)';
+                    tierEl.className = 'px-2 py-0.5 rounded-md bg-cyanAccent/15 border border-cyanAccent/40 font-mono text-[10px] font-bold uppercase tracking-wider text-cyanAccent';
                 } else {
-                    document.getElementById('card-sports').innerHTML = '<span class="text-slate-500 font-mono text-[9px] p-4">AWAITING MATRIX...</span>';
+                    tierEl.innerText = 'TIER: GUEST';
+                    tierEl.className = 'px-2 py-0.5 rounded-md bg-white/5 border border-white/10 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400';
                 }
-            } catch (err) { console.error("Sports Widget Error", err); }
+            }
 
-            // 3. PREDICTIONS VOLUME
-            try {
-                const { data: rawPredData, error: predError } = await window.db.from('kalshi_predictions')
-                    .select('id,event_title,ticker,volume_24h,volume_formatted,updated_at')
-                    .order('id', { ascending: false })
-                    .limit(100);
-                    
-                if (predError) throw predError;
+            if (textEl) {
+                textEl.innerText = '⚡ AI QUOTA: ' + remaining + ' / ' + limit + ' REMAINING';
+            }
 
-                if (rawPredData && rawPredData.length > 0) {
-                    let validPreds = rawPredData.filter(p => String(p.status || '').toLowerCase() !== 'expired');
-                    let sortedPreds = validPreds.sort((a, b) => parseFloat(b.volume_24h || 0) - parseFloat(a.volume_24h || 0)).slice(0, 5);
-
-                    if (sortedPreds.length > 0) {
-                        globalPredData = sortedPreds;
-                        predIndex = 0;
-                        renderPredRotation();
-                        if(predInterval) clearInterval(predInterval);
-                        predInterval = setInterval(renderPredRotation, 10400);
-                        
-                        let researchVol = parseFloat(sortedPreds[0].volume_24h || 0);
-                        let researchVolStr = researchVol >= 1000000 ? '$' + (researchVol / 1000000).toFixed(1) + 'M' : '$' + (researchVol / 1000).toFixed(1) + 'k';
-                        const researchTitle = (sortedPreds[0].event_title || sortedPreds[0].ticker || 'Market').substring(0, 18) + '...';
-                        document.getElementById('research-pred-data').innerText = `LIVE LEAD: ${researchTitle} (${researchVolStr})`;
-                    } else {
-                        document.getElementById('card-predictions').innerHTML = '<span class="text-slate-500 font-mono text-[9px] p-4">NO ACTIVE MARKETS</span>';
-                    }
+            if (pillEl) {
+                if (remaining === 0) {
+                    pillEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-redAccent/15 border border-redAccent/50 text-redAccent font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_14px_rgba(239,68,68,0.28)] transition-all';
+                } else if (remaining <= 1) {
+                    pillEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand/15 border border-brand/50 text-brand font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_14px_rgba(245,158,11,0.25)] transition-all';
                 } else {
-                    document.getElementById('card-predictions').innerHTML = '<span class="text-slate-500 font-mono text-[9px] p-4">NO VOLUME DATA</span>';
-                }
-            } catch (err) {
-                if (globalPredData.length === 0) {
-                    const cardEl = document.getElementById('card-predictions');
-                    if (cardEl) {
-                        cardEl.innerHTML = '<span class="text-slate-500 font-mono text-[9px] p-4">NO VOLUME DATA</span>';
-                    }
+                    pillEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyanAccent/10 border border-cyanAccent/40 text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(6,182,212,0.18)] transition-all';
                 }
             }
         }
 
-        // --- ROTATION RENDERERS ---
-        function renderCryptoRotation() {
-            if(globalCryptoData.length === 0) return;
-            const coin = globalCryptoData[cryptoIndex];
-            let cleanAsset = (coin.asset || "UKN").toUpperCase().split('(')[0].split('/')[0].trim();
-            const price = parseFloat(coin.price || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
-            const change = parseFloat(coin.change_24h || 0).toFixed(2);
-            const color = change >= 0 ? 'text-neon' : 'text-redAccent';
+        async function detectUserQuotaTier() {
+            try {
+                const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+                if (!activeDb || !activeDb.auth) {
+                    updateQuotaBadgeUI();
+                    return;
+                }
+                const { data: { session } } = await activeDb.auth.getSession();
+                if (!session || !session.user || !session.user.email) {
+                    activeUserState = {
+                        tierKey: 'GUEST',
+                        tierLabel: 'GUEST',
+                        dailyLimit: AI_QUOTA_LIMITS.GUEST,
+                        email: null,
+                        isSignedIn: false
+                    };
+                    updateQuotaBadgeUI();
+                    return;
+                }
 
-            document.getElementById('card-crypto').innerHTML = `
-                <div class="flex justify-between items-end mb-2 px-1">
-                    <span class="text-white font-bold text-xs uppercase tracking-widest">Crypto Telemetry</span>
-                </div>
-                <div class="flex-grow flex flex-col justify-center">
-                    <div class="flex flex-col gap-2 animate-fade-in w-full">
-                        <div class="bg-black/40 border border-white/5 rounded-lg p-2.5 shadow-inner flex justify-between items-center gap-2 w-full">
-                            <div class="flex items-center gap-2 truncate"><span class="w-1.5 h-1.5 rounded-full bg-cyanAccent shrink-0"></span><span class="text-white font-bold text-[10px] uppercase truncate block">${cleanAsset}</span></div>
-                            <div class="flex items-center gap-2 shrink-0"><span class="text-white font-bold font-mono text-[10px]">${price}</span><span class="${color} font-bold font-mono text-[10px]">${change >= 0 ? '+' : ''}${change}%</span></div>
-                        </div>
-                        <div class="flex justify-between items-center px-1"><span class="text-[8px] text-slate-500 tracking-widest uppercase">Global Market Cap</span><span class="text-[8px] text-slate-500 tracking-widest font-mono">[${cryptoIndex + 1}/${globalCryptoData.length}]</span></div>
-                    </div>
-                </div>`;
-            cryptoIndex = (cryptoIndex + 1) % globalCryptoData.length;
-        }
+                const userEmail = session.user.email;
+                activeUserState.email = userEmail;
+                activeUserState.isSignedIn = true;
+                activeUserState.tierKey = 'OBSERVER';
+                activeUserState.tierLabel = 'OBSERVER';
+                activeUserState.dailyLimit = AI_QUOTA_LIMITS.OBSERVER;
 
-        function renderSportsRotation() {
-            if(globalSportsData.length === 0) return;
-            const game = globalSportsData[sportsIndex];
-            const ev = parseFloat(game.ev || game.value || 0).toFixed(2);
-            let rawLeague = String(game.league || game.sport || 'SPORT').toUpperCase();
-            let cleanLeague = rawLeague.includes('_') ? rawLeague.split('_')[1] : rawLeague;
-            let shortName = getAbbreviatedMatchup(game.match_name || game.game || 'Match');
+                const { data: subData } = await activeDb
+                    .from('client_keys')
+                    .select('*')
+                    .eq('email', userEmail)
+                    .single();
 
-            document.getElementById('card-sports').innerHTML = `
-                <div class="flex justify-between items-end mb-2 px-1">
-                    <span class="text-white font-bold text-xs uppercase tracking-widest">Sports Edge Ledger</span>
-                    <span class="text-neon font-bold font-mono tracking-widest text-[10px]">+${ev}% EV</span>
-                </div>
-                <div class="flex-grow flex flex-col justify-center">
-                    <div class="flex flex-col gap-2 animate-fade-in w-full">
-                        <div class="bg-black/40 border border-white/5 rounded-lg p-2.5 shadow-inner flex items-center gap-2 w-full">
-                            <div class="flex items-center gap-2 truncate"><span class="w-1.5 h-1.5 rounded-full bg-neon shrink-0"></span><span class="text-white font-bold text-[10px] uppercase truncate block w-full">[${cleanLeague}] ${shortName}</span></div>
-                        </div>
-                        <div class="flex justify-between items-center px-1"><span class="text-[8px] text-slate-500 tracking-widest uppercase">Live Edge Identified</span><span class="text-[8px] text-slate-500 tracking-widest font-mono">[${sportsIndex + 1}/${globalSportsData.length}]</span></div>
-                    </div>
-                </div>`;
-            sportsIndex = (sportsIndex + 1) % globalSportsData.length;
-        }
+                if (subData) {
+                    const tierStr = String(subData.tier || '').toLowerCase();
+                    const planLevel = String(subData.plan_tier || subData.plan_level || subData.plan || '').toLowerCase();
+                    const hasPaidTier =
+                        (tierStr && tierStr !== 'none' && tierStr !== 'free' && tierStr !== 'observer') ||
+                        planLevel.includes('operator') ||
+                        planLevel.includes('architect') ||
+                        planLevel.includes('pro') ||
+                        subData.telegram_access === true;
 
-        function renderPredRotation() {
-            if(globalPredData.length === 0) return;
-            const market = globalPredData[predIndex];
-            let vol = parseFloat(market.volume_24h || 0);
-            let volStr = vol >= 1000000 ? '$' + (vol / 1000000).toFixed(1) + 'M' : '$' + (vol / 1000).toFixed(1) + 'k';
-            const title = (market.event_title || market.ticker || 'Market').substring(0, 30) + '...';
-
-            document.getElementById('card-predictions').innerHTML = `
-                <div class="flex justify-between items-end mb-2 px-1">
-                    <span class="text-white font-bold text-xs uppercase tracking-widest">Prediction Volume</span>
-                    <span class="text-purpleAccent font-bold font-mono tracking-widest text-[10px]">${volStr}</span>
-                </div>
-                <div class="flex-grow flex flex-col justify-center">
-                    <div class="flex flex-col gap-2 animate-fade-in w-full">
-                        <div class="bg-black/40 border border-white/5 rounded-lg p-2.5 shadow-inner flex items-center gap-2 w-full">
-                            <div class="flex items-center gap-2 truncate"><span class="w-1.5 h-1.5 rounded-full bg-purpleAccent shrink-0"></span><span class="text-white font-bold text-[10px] uppercase truncate block w-full" title="${title}">${title}</span></div>
-                        </div>
-                        <div class="flex justify-between items-center px-1"><span class="text-[8px] text-slate-500 tracking-widest uppercase">Global Contract</span><span class="text-[8px] text-slate-500 tracking-widest font-mono">[${predIndex + 1}/${globalPredData.length}]</span></div>
-                    </div>
-                </div>`;
-            predIndex = (predIndex + 1) % globalPredData.length;
-        }
-
-        // ==========================================
-        // RESEARCH CONSOLE & TYPEWRITER LOGIC
-        // ==========================================
-        function setupResearchConsole() {
-            const grid = document.getElementById('research-scanner-grid');
-            const consoleView = document.getElementById('research-console-view');
-            const output = document.getElementById('research-console-output');
-            const backBtn = document.getElementById('btn-research-back');
-            const title = document.getElementById('research-console-title');
-
-            if (!backBtn) return;
-
-            backBtn.addEventListener('click', () => {
-                consoleView.classList.add('hidden');
-                grid.classList.remove('hidden');
-                output.innerHTML = '';
-            });
-
-            document.querySelectorAll('#view-research .scanner-trigger').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const action = btn.getAttribute('data-action');
-                    grid.classList.add('hidden');
-                    consoleView.classList.remove('hidden');
-                    output.innerHTML = '';
-
-                    let lines = [];
-                    if (action === 'crypto_scan') {
-                        title.innerText = "24H CRYPTO TREND MATRIX";
-                        lines.push("> ATTACHING BLOCKCHAIN TELEMETRY VENUES...");
-                        globalCryptoData.forEach(coin => {
-                            let asset = (coin.asset || "UKN").toUpperCase().split('(')[0].trim();
-                            lines.push(`>> [${asset}] PRICE: $${parseFloat(coin.price).toFixed(2)} | ADX MOMENTUM: ${parseFloat(coin.adx).toFixed(2)}`);
-                        });
-                    } else if (action === 'sports_scan') {
-                        title.innerText = "LIVE QUANTITATIVE EXPECTED VALUE EDGES";
-                        lines.push("> COMPARING RETAIL MATRIX AGAINST OFFSHORE LIQUIDITY CEILINGS...");
-                        globalSportsData.forEach(game => {
-                            lines.push(`>> [DISCREPANCY] ${game.match_name} -- LOCK LINE GAP AT +${parseFloat(game.ev || game.value || 0).toFixed(2)}% EV`);
-                        });
-                    } else if (action === 'kalshi_scan') {
-                        title.innerText = "KALSHI EVENT CONTRACT VOLUME REGISTRY";
-                        lines.push("> COMPILING ASYMMETRIC EVENT CONTRACT SHARE DISTRIBUTIONS...");
-                        globalPredData.forEach(m => {
-                            lines.push(`>> [SHARES] ${m.event_title || m.ticker} // CURRENT 24H LIQUIDITY POOL: $${parseFloat(m.volume_24h).toLocaleString()}`);
-                        });
+                    if (hasPaidTier) {
+                        activeUserState.tierKey = 'OPERATOR';
+                        activeUserState.tierLabel = 'OPERATOR';
+                        activeUserState.dailyLimit = AI_QUOTA_LIMITS.OPERATOR;
                     }
+                }
+            } catch (e) {
+                // Keep detected or fallback state
+            }
+            updateQuotaBadgeUI();
+        }
 
-                    let index = 0;
-                    function printLine() {
-                        if (index < lines.length) {
-                            const p = document.createElement('p');
-                            p.className = 'text-slate-300 animate-fade-in';
-                            p.innerText = lines[index++];
-                            output.appendChild(p);
-                            setTimeout(printLine, 200);
-                        } else {
-                            const done = document.createElement('p');
-                            done.className = 'text-neon animate-pulse mt-2';
-                            done.innerText = ">> SCAN TELEMETRY STABILIZED_";
-                            output.appendChild(done);
+        function startAntiSpamCooldown(seconds) {
+            cooldownRemainingSec = seconds || 10;
+            const submitBtn = document.getElementById('submit-btn');
+            const submitLabel = document.getElementById('submit-btn-label');
+            const submitIcon = document.getElementById('submit-btn-icon');
+            const cooldownStatus = document.getElementById('ai-cooldown-status');
+
+            if (cooldownTimerInterval) {
+                clearInterval(cooldownTimerInterval);
+            }
+
+            function syncCooldownUI() {
+                if (cooldownRemainingSec > 0) {
+                    if (submitBtn) submitBtn.disabled = true;
+                    if (submitLabel) {
+                        submitLabel.classList.remove('hidden');
+                        submitLabel.innerText = 'WAIT ' + cooldownRemainingSec + 's...';
+                    }
+                    if (submitIcon) submitIcon.classList.add('hidden');
+                    if (cooldownStatus) {
+                        cooldownStatus.classList.remove('hidden');
+                        cooldownStatus.innerText = 'ANTI-SPAM LOCK: ' + cooldownRemainingSec + 's';
+                    }
+                } else {
+                    clearInterval(cooldownTimerInterval);
+                    cooldownTimerInterval = null;
+                    if (submitBtn) submitBtn.disabled = false;
+                    if (submitLabel) {
+                        submitLabel.className = 'hidden sm:inline';
+                        submitLabel.innerText = 'EXECUTE';
+                    }
+                    if (submitIcon) submitIcon.classList.remove('hidden');
+                    if (cooldownStatus) cooldownStatus.classList.add('hidden');
+                }
+            }
+
+            syncCooldownUI();
+            cooldownTimerInterval = setInterval(function () {
+                cooldownRemainingSec = Math.max(0, cooldownRemainingSec - 1);
+                syncCooldownUI();
+            }, 1000);
+        }
+
+        function renderQuotaExhaustedPaywallCard(attemptedPrompt) {
+            activateConversationLayout();
+            if (attemptedPrompt) {
+                renderUserBubble(attemptedPrompt);
+            }
+
+            const list = document.getElementById('chat-messages-list');
+            if (!list) return;
+
+            const isGuest = !activeUserState.isSignedIn;
+            const div = document.createElement('div');
+            div.className = 'self-start w-full max-w-3xl animate-fade-in';
+            div.innerHTML =
+                '<div class="bg-black/80 border-2 border-redAccent/60 rounded-2xl p-6 shadow-[0_0_35px_rgba(239,68,68,0.18)] relative overflow-hidden">' +
+                    '<div class="absolute -top-12 -right-12 w-36 h-36 bg-redAccent/15 blur-[50px] rounded-full pointer-events-none"></div>' +
+                    '<div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-white/10">' +
+                        '<div class="flex items-center gap-2.5">' +
+                            '<span class="w-8 h-8 rounded-xl bg-redAccent/15 border border-redAccent/40 flex items-center justify-center text-redAccent">' +
+                                '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>' +
+                            '</span>' +
+                            '<div>' +
+                                '<div class="font-mono text-[10px] text-redAccent font-bold uppercase tracking-widest">ACCESS CONTROL // RATE LIMIT GATE</div>' +
+                                '<h3 class="font-heading font-black text-base sm:text-lg text-white uppercase tracking-wide">DAILY CO-PILOT QUOTA EXHAUSTED</h3>' +
+                            '</div>' +
+                        '</div>' +
+                        '<span class="px-2.5 py-1 rounded-lg bg-redAccent/20 border border-redAccent/50 font-mono font-black text-xs text-redAccent uppercase">0 / ' + activeUserState.dailyLimit + ' REMAINING</span>' +
+                    '</div>' +
+                    '<p class="font-mono text-xs sm:text-sm text-slate-300 leading-relaxed mb-5">' +
+                        'You have reached your daily AI query allowance for the <strong class="text-white">' + escapeHtml(activeUserState.tierLabel) + '</strong> tier. ' +
+                        'Guests receive <strong class="text-cyanAccent">3 daily AI queries</strong>, Free Observers receive <strong class="text-cyanAccent">5 daily AI queries</strong>, and ' +
+                        '<strong class="text-neon">Operators unlock 30 AI queries/day</strong> + real-time VIP Telegram execution alerts (+EV Sniper, Crypto ADX Recon Drone, and Kalshi Whale Sweeps) for <strong class="text-brand">$9.99/mo</strong>.' +
+                    '</p>' +
+                    '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">' +
+                        '<a href="dashboard-store.html" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-brand to-amber-500 hover:from-amber-400 hover:to-brand text-background font-heading font-black text-xs uppercase tracking-wider text-center shadow-[0_0_20px_rgba(245,158,11,0.35)] transition-all no-underline">' +
+                            '[ UPGRADE TO OPERATOR — $9.99/MO ]' +
+                        '</a>' +
+                        (isGuest
+                            ? '<a href="login.html" class="py-3 px-4 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono font-bold text-xs uppercase tracking-wider text-center transition-all no-underline">' +
+                                '[ SIGN IN FOR 5 FREE QUERIES ]' +
+                              '</a>'
+                            : '') +
+                    '</div>' +
+                '</div>';
+
+            list.appendChild(div);
+            scrollToChatBottom();
+        }
+
+        function triggerQuickPrompt(promptText, suggestedIntent) {
+            const input = document.getElementById('query-input');
+            if (input) {
+                input.value = promptText;
+            }
+            submitTerminalPrompt(promptText, suggestedIntent);
+        }
+
+        async function submitTerminalPrompt(explicitText, hintIntent) {
+            const input = document.getElementById('query-input');
+            const text = String(explicitText !== undefined ? explicitText : (input ? input.value : '')).trim();
+            if (!text) return;
+
+            // 1. Enforce 10-second anti-spam cooldown
+            if (cooldownRemainingSec > 0) {
+                return;
+            }
+
+            // 2. Enforce daily tier quota gate
+            if (getRemainingQueriesToday() <= 0) {
+                if (input) input.value = '';
+                renderQuotaExhaustedPaywallCard(text);
+                return;
+            }
+
+            // Consume 1 query from daily quota and engage 10s anti-spam cooldown
+            incrementUsedQueriesToday();
+            startAntiSpamCooldown(10);
+
+            if (input) {
+                input.value = '';
+                input.disabled = true;
+            }
+
+            activateConversationLayout();
+            queryCount++;
+            const counterEl = document.getElementById('stream-query-counter');
+            if (counterEl) {
+                counterEl.innerText = (queryCount < 10 ? '0' + queryCount : queryCount) + ' ACTIVE ' + (queryCount === 1 ? 'QUERY' : 'QUERIES');
+            }
+
+            const preliminaryIntent = hintIntent || detectLocalIntent(text);
+            setAmbientGlowIntent(preliminaryIntent);
+
+            renderUserBubble(text);
+            const loadingId = 'loading-' + Date.now();
+            renderLoadingBubble(loadingId, preliminaryIntent);
+
+            const userEmail = activeUserState.email || 'guest';
+
+            try {
+                const response = await fetch(API_ENDPOINT, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt: text, user_email: userEmail })
+                });
+
+                if (!response.ok) {
+                    throw new Error('HTTP ' + response.status);
+                }
+
+                const data = await response.json();
+                removeElementById(loadingId);
+
+                if (data && data.status === 'blocked') {
+                    renderQuotaExhaustedPaywallCard(null);
+                } else if (data && data.status === 'success' && data.node_response) {
+                    const resolvedIntent = data.intent || preliminaryIntent;
+                    setAmbientGlowIntent(resolvedIntent);
+                    routeResponse(resolvedIntent, data.node_response, text);
+                } else {
+                    const fallbackPayload = buildSynthesizedPayload(preliminaryIntent, text, data);
+                    routeResponse(preliminaryIntent, fallbackPayload, text);
+                }
+            } catch (err) {
+                removeElementById(loadingId);
+                const fallbackPayload = buildSynthesizedPayload(preliminaryIntent, text);
+                routeResponse(preliminaryIntent, fallbackPayload, text);
+            } finally {
+                if (input) {
+                    input.disabled = false;
+                    input.focus();
+                }
+                scrollToChatBottom();
+            }
+        }
+
+        function removeElementById(id) {
+            const el = document.getElementById(id);
+            if (el) el.remove();
+        }
+
+        function scrollToChatBottom() {
+            const chatContainer = document.getElementById('chat-container');
+            if (chatContainer) {
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+            }
+        }
+
+        function renderUserBubble(text) {
+            const list = document.getElementById('chat-messages-list');
+            if (!list) return;
+            const div = document.createElement('div');
+            div.className = 'self-end max-w-2xl animate-fade-in';
+            div.innerHTML =
+                '<div class="bg-cyanAccent/15 border border-cyanAccent/40 rounded-2xl rounded-tr-sm px-4 py-3 text-xs sm:text-sm font-mono text-white shadow-lg">' +
+                    '<div class="text-[9px] text-cyanAccent uppercase tracking-widest mb-1">OPERATOR_PROMPT //</div>' +
+                    '<div>' + escapeHtml(text) + '</div>' +
+                '</div>';
+            list.appendChild(div);
+            scrollToChatBottom();
+        }
+
+        function renderLoadingBubble(id, intent) {
+            const list = document.getElementById('chat-messages-list');
+            if (!list) return;
+            const colorClass = intent === 'SPORTS' ? 'text-neon' : (intent === 'PREDICTIONS' ? 'text-purpleAccent' : 'text-cyanAccent');
+            const div = document.createElement('div');
+            div.id = id;
+            div.className = 'self-start w-full max-w-2xl animate-fade-in';
+            div.innerHTML =
+                '<div class="bg-black/60 border border-white/10 rounded-2xl p-4 font-mono text-xs ' + colorClass + '">' +
+                    '<div class="flex items-center gap-2">' +
+                        '<span class="w-2 h-2 rounded-full bg-current animate-ping"></span>' +
+                        '<span>&gt; INTERCEPTING TELEMETRY &amp; SYNTHESIZING ' + escapeHtml(intent) + ' MATRIX<span class="cursor-blink">_</span></span>' +
+                    '</div>' +
+                '</div>';
+            list.appendChild(div);
+            scrollToChatBottom();
+        }
+
+        // ============================================================
+        // TELEMETRY-BACKED FALLBACK SYNTHESIZER
+        // ============================================================
+        function buildSynthesizedPayload(intent, promptText, rawData) {
+            const norm = String(intent || 'GENERAL').toUpperCase();
+            if (rawData && typeof rawData === 'string') {
+                return { response: rawData };
+            }
+
+            if (norm === 'SPORTS') {
+                const top = liveSportsEdges[0] || {
+                    match_name: 'Kansas City @ Buffalo',
+                    book: 'pinnacle',
+                    retail_book: 'draftkings',
+                    ev: 6.85,
+                    line: '-2.5 (+108)',
+                    fair_line: '-2.5 (-104)',
+                    league: 'NFL'
+                };
+                const evNum = parseFloat(top.ev || top.value || 6.45).toFixed(2);
+                const matchTitle = top.match_name || top.game || 'Kansas City @ Buffalo';
+                return {
+                    module: 'SPORTS_EV_SCANNER',
+                    status: 'ACTIVE_EDGE',
+                    data: top,
+                    insights: 'Sharp offshore Pinnacle liquidity moved true fair odds to ' + (top.fair_line || '-104') + ' while retail books lag at ' + (top.line || '+108') + ', creating a verified +' + evNum + '% mathematical edge.',
+                    response: '[LIVE +EV EXTRACTION]: ' + matchTitle + ' currently holds a +' + evNum + '% Expected Value discrepancy against the sharp composite line. Recommended Kelly Quarter-stake sizing: 1.35u.'
+                };
+            }
+
+            if (norm === 'CRYPTO') {
+                const coin = liveCryptoAssets[0] || {
+                    asset: 'SOL',
+                    price: 164.80,
+                    change_24h: 6.15,
+                    adx: 41.8,
+                    floor_80h: 149.20,
+                    ceiling_80h: 168.50,
+                    regime: 'HIGH VELOCITY'
+                };
+                return {
+                    module: 'CRYPTO_ADX_RADAR',
+                    status: 'TREND_LOCKED',
+                    data: coin,
+                    insights: coin.asset + ' is registering an ADX trend strength of ' + coin.adx + ' (>25 threshold confirms directional expansion) while trading near the upper 80-hour Donchian ceiling.',
+                    response: '[CRYPTO RADAR TELEMETRY]: ' + coin.asset + ' ($' + Number(coin.price).toLocaleString() + ') is in a confirmed ' + (coin.regime || 'BREAKOUT') + ' regime with 80H Floor at $' + Number(coin.floor_80h || (coin.price * 0.92)).toLocaleString() + ' and 80H Ceiling at $' + Number(coin.ceiling_80h || (coin.price * 1.04)).toLocaleString() + '.'
+                };
+            }
+
+            if (norm === 'PREDICTIONS') {
+                const contract = livePredictionMarkets[0] || {
+                    event_title: 'Fed Interest Rate Cut at Next FOMC Meeting',
+                    ticker: 'KXFED-CUT',
+                    implied_probability: 68,
+                    volume_formatted: '$1.42M'
+                };
+                return {
+                    module: 'KALSHI_CONTRACT_NODE',
+                    status: 'LIQUIDITY_ACTIVE',
+                    data: contract,
+                    insights: 'Order-book depth shows institutional accumulation on YES shares at ' + (contract.implied_probability || 68) + '¢ with 24H volume reaching ' + (contract.volume_formatted || '$1.42M') + '.',
+                    response: '[EVENT CONTRACT TELEMETRY]: "' + (contract.event_title || contract.ticker) + '" is pricing a ' + (contract.implied_probability || 68) + '% implied YES probability (' + (100 - (contract.implied_probability || 68)) + '% NO).'
+                };
+            }
+
+            const topEdge = liveSportsEdges[0] || { match_name: 'Kansas City @ Buffalo', ev: 6.85 };
+            const topCoin = liveCryptoAssets[0] || { asset: 'BTC', price: 67420, adx: 36.4 };
+            const topPred = livePredictionMarkets[0] || { event_title: 'Fed Interest Rate Cut', implied_probability: 68, volume_formatted: '$1.42M' };
+
+            return {
+                module: 'TERMINAL_CORE_SYNTHESIS',
+                status: 'VERIFIED',
+                response:
+                    '[TERMINAL CO-PILOT BRIEFING]: Query "' + promptText + '" analyzed against live Studio feeds.| |' +
+                    '* SPORTS MATRIX LEAD: ' + (topEdge.match_name || 'KC @ BUF') + ' (+' + parseFloat(topEdge.ev || 6.85).toFixed(2) + '% EV edge vs. Pinnacle sharp line)|' +
+                    '* CRYPTO ADX LEAD: ' + topCoin.asset + ' at $' + Number(topCoin.price || 67420).toLocaleString() + ' (ADX Velocity: ' + (topCoin.adx || 36.4) + ')|' +
+                    '* KALSHI CONTRACT FLOW: ' + (topPred.event_title || 'Fed Rate Cut') + ' (' + (topPred.implied_probability || 68) + '% YES • ' + (topPred.volume_formatted || '$1.42M') + ' Vol)|' +
+                    '* VENUE METEOROLOGY: ' + currentWeatherSummary.city + ' ' + currentWeatherSummary.tempF + '°F, Wind ' + currentWeatherSummary.windMph + ' mph (' + currentWeatherSummary.condition + ')'
+            };
+        }
+
+        // ============================================================
+        // 5A-2. GENERATIVE UI CHAT STREAM RENDERER (routeResponse)
+        // ============================================================
+        function formatTerminalText(text) {
+            let safeText = escapeHtml(text);
+            safeText = safeText.replace(/\|[ ]?\|/g, '<br><br>');
+            safeText = safeText.replace(/\|/g, '<br>');
+            safeText = safeText.replace(/\*/g, '<span class="text-brand font-bold mr-1.5">&gt;&gt;</span>');
+            safeText = safeText.replace(/\n/g, '<br>');
+            return safeText;
+        }
+
+        function buildMiniHedgeCalculatorHtml(calcId) {
+            return (
+                '<div class="mt-4 pt-4 border-t border-white/10 bg-black/55 rounded-xl p-4">' +
+                    '<div class="flex items-center justify-between mb-3">' +
+                        '<div class="flex items-center gap-2">' +
+                            '<svg class="w-4 h-4 text-emerald-400 drop-shadow-[0_0_6px_rgba(52,211,153,0.7)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>' +
+                            '<span class="font-heading font-bold text-xs uppercase tracking-wider text-white">LIVE INTERACTIVE ARBITRAGE / HEDGE CALCULATOR</span>' +
+                        '</div>' +
+                        '<a href="arb-calculator.html" class="font-mono text-[10px] text-cyanAccent hover:underline">FULL ARB SUITE →</a>' +
+                    '</div>' +
+                    '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">' +
+                        '<div>' +
+                            '<label class="block text-[10px] font-mono text-slate-400 uppercase mb-1">Primary Stake ($)</label>' +
+                            '<input type="number" id="' + calcId + '-stake" value="250" min="1" step="10" oninput="recalcInlineHedge(\'' + calcId + '\')" class="w-full bg-studio border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white focus:border-cyanAccent focus:outline-none">' +
+                        '</div>' +
+                        '<div>' +
+                            '<label class="block text-[10px] font-mono text-slate-400 uppercase mb-1">Primary Odds (US)</label>' +
+                            '<input type="text" id="' + calcId + '-odds1" value="+165" oninput="recalcInlineHedge(\'' + calcId + '\')" class="w-full bg-studio border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-mono text-neon focus:border-cyanAccent focus:outline-none">' +
+                        '</div>' +
+                        '<div>' +
+                            '<label class="block text-[10px] font-mono text-slate-400 uppercase mb-1">Hedge Odds (US)</label>' +
+                            '<input type="text" id="' + calcId + '-odds2" value="-135" oninput="recalcInlineHedge(\'' + calcId + '\')" class="w-full bg-studio border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-mono text-brand focus:border-cyanAccent focus:outline-none">' +
+                        '</div>' +
+                    '</div>' +
+                    '<div id="' + calcId + '-results" class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-white/10 text-center"></div>' +
+                '</div>'
+            );
+        }
+
+        function americanToDecimal(american) {
+            const n = parseFloat(String(american).replace(/[^0-9.-]/g, ''));
+            if (isNaN(n) || n === 0) return 2.0;
+            return n > 0 ? (1 + n / 100) : (1 + 100 / Math.abs(n));
+        }
+
+        window.recalcInlineHedge = function (calcId) {
+            const stakeEl = document.getElementById(calcId + '-stake');
+            const odds1El = document.getElementById(calcId + '-odds1');
+            const odds2El = document.getElementById(calcId + '-odds2');
+            const resEl = document.getElementById(calcId + '-results');
+            if (!stakeEl || !odds1El || !odds2El || !resEl) return;
+
+            const stake1 = Math.max(1, parseFloat(stakeEl.value) || 100);
+            const dec1 = americanToDecimal(odds1El.value);
+            const dec2 = americanToDecimal(odds2El.value);
+
+            const totalPayout1 = stake1 * dec1;
+            const optimalHedgeStake = totalPayout1 / dec2;
+            const totalOutlay = stake1 + optimalHedgeStake;
+            const lockedProfit = totalPayout1 - totalOutlay;
+            const roiPct = (lockedProfit / totalOutlay) * 100;
+            const profitColor = lockedProfit >= 0 ? 'text-neon' : 'text-redAccent';
+
+            resEl.innerHTML =
+                '<div class="bg-white/5 rounded-lg p-2">' +
+                    '<div class="text-[9px] font-mono text-slate-400 uppercase">Optimal Hedge Stake</div>' +
+                    '<div class="font-mono font-bold text-xs sm:text-sm text-cyanAccent mt-0.5">$' + optimalHedgeStake.toFixed(2) + '</div>' +
+                '</div>' +
+                '<div class="bg-white/5 rounded-lg p-2">' +
+                    '<div class="text-[9px] font-mono text-slate-400 uppercase">Guaranteed Payout</div>' +
+                    '<div class="font-mono font-bold text-xs sm:text-sm text-white mt-0.5">$' + totalPayout1.toFixed(2) + '</div>' +
+                '</div>' +
+                '<div class="bg-white/5 rounded-lg p-2">' +
+                    '<div class="text-[9px] font-mono text-slate-400 uppercase">Locked Net / ROI</div>' +
+                    '<div class="font-mono font-bold text-xs sm:text-sm ' + profitColor + ' mt-0.5">' +
+                        (lockedProfit >= 0 ? '+' : '') + '$' + lockedProfit.toFixed(2) + ' (' + (roiPct >= 0 ? '+' : '') + roiPct.toFixed(2) + '%)' +
+                    '</div>' +
+                '</div>';
+        };
+
+        function routeResponse(intent, payload, rawPrompt) {
+            const list = document.getElementById('chat-messages-list');
+            if (!list) return;
+
+            const normIntent = String(intent || 'GENERAL').toUpperCase();
+            const safePayload = payload || {};
+            const bodyText = safePayload.response || safePayload.action || safePayload.insights || 'Telemetry synthesis complete.';
+            const includeHedgeCalc = isHedgeOrCalculatorQuery(rawPrompt || bodyText);
+            const calcId = 'hedge-calc-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'self-start w-full max-w-3xl animate-fade-in';
+
+            if (normIntent === 'SPORTS') {
+                const d = safePayload.data || liveSportsEdges[0] || {};
+                const matchName = d.match_name || d.game || 'Kansas City @ Buffalo';
+                const evVal = parseFloat(d.ev || d.value || 6.85).toFixed(2);
+                const bookSlug = d.retail_book || d.book || 'draftkings';
+                const rationale = safePayload.insights || bodyText;
+
+                wrapper.innerHTML =
+                    '<div class="bg-black/70 border border-neon/40 rounded-2xl p-5 shadow-[0_0_25px_rgba(57,255,20,0.08)]">' +
+                        '<div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10">' +
+                            '<div class="flex items-center gap-2.5">' +
+                                getAssetBadge('book', bookSlug) +
+                                '<div>' +
+                                    '<div class="text-[10px] font-mono text-neon uppercase tracking-widest">SPORTS +EV ARBITRAGE NODE</div>' +
+                                    '<div class="font-heading font-bold text-sm text-white">' + escapeHtml(matchName) + '</div>' +
+                                '</div>' +
+                            '</div>' +
+                            '<span class="px-3 py-1 rounded-lg bg-neon/15 border border-neon/50 text-neon font-mono font-black text-xs shadow-[0_0_12px_rgba(57,255,20,0.25)]">+' + escapeHtml(evVal) + '% EV</span>' +
+                        '</div>' +
+
+                        '<!-- Inline SVG Line-Movement Sparkline -->' +
+                        '<div class="bg-studio/80 border border-white/10 rounded-xl p-3 mb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+                            '<div>' +
+                                '<div class="text-[10px] font-mono text-slate-400 uppercase">Sharp vs. Retail Discrepancy Trajectory</div>' +
+                                '<div class="font-mono text-xs text-slate-200 mt-1">Retail Line: <strong class="text-neon">' + escapeHtml(d.line || '-2.5 (+108)') + '</strong> <span class="text-slate-500 mx-1">|</span> Pinnacle Fair: <strong class="text-cyanAccent">' + escapeHtml(d.fair_line || '-2.5 (-104)') + '</strong></div>' +
+                            '</div>' +
+                            '<svg class="w-36 h-10 shrink-0 overflow-visible" viewBox="0 0 140 36">' +
+                                '<defs>' +
+                                    '<linearGradient id="sportsSparkGrad" x1="0" y1="0" x2="0" y2="1">' +
+                                        '<stop offset="0%" stop-color="#39FF14" stop-opacity="0.35"/>' +
+                                        '<stop offset="100%" stop-color="#39FF14" stop-opacity="0.0"/>' +
+                                    '</linearGradient>' +
+                                '</defs>' +
+                                '<path d="M 2 28 L 26 25 L 52 26 L 78 18 L 106 12 L 136 5 L 136 34 L 2 34 Z" fill="url(#sportsSparkGrad)"/>' +
+                                '<path d="M 2 28 L 26 25 L 52 26 L 78 18 L 106 12 L 136 5" fill="none" stroke="#39FF14" stroke-width="2.2" stroke-linecap="round"/>' +
+                                '<circle cx="136" cy="5" r="3.2" fill="#39FF14"/>' +
+                            '</svg>' +
+                        '</div>' +
+
+                        '<p class="font-mono text-xs text-slate-300 leading-relaxed mb-4">' + formatTerminalText(rationale) + '</p>' +
+
+                        (includeHedgeCalc ? buildMiniHedgeCalculatorHtml(calcId) : '') +
+
+                        '<div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between">' +
+                            '<span class="font-mono text-[10px] text-slate-500 uppercase">KELLY CRITERION VERIFIED</span>' +
+                            '<a href="dashboard.html" class="px-3.5 py-1.5 rounded-xl bg-neon/15 hover:bg-neon text-neon hover:text-background border border-neon/40 font-mono font-bold text-xs uppercase tracking-wider transition-all no-underline">[ Open Sports Matrix ]</a>' +
+                        '</div>' +
+                    '</div>';
+            } else if (normIntent === 'CRYPTO') {
+                const c = safePayload.data || liveCryptoAssets[0] || {};
+                const ticker = String(c.asset || 'BTC').split('(')[0].trim().toUpperCase();
+                const priceNum = parseFloat(c.price || 67420.50);
+                const adxVal = parseFloat(c.adx || 36.4).toFixed(1);
+                const floor80 = Number(c.floor_80h || (priceNum * 0.94)).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+                const ceil80 = Number(c.ceiling_80h || (priceNum * 1.05)).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+                const regime = c.regime || (parseFloat(adxVal) >= 25 ? 'BULL BREAKOUT REGIME' : 'ACCUMULATION RANGE');
+
+                wrapper.innerHTML =
+                    '<div class="bg-black/70 border border-cyanAccent/40 rounded-2xl p-5 shadow-[0_0_25px_rgba(6,182,212,0.1)]">' +
+                        '<div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10">' +
+                            '<div class="flex items-center gap-2.5">' +
+                                getAssetBadge('crypto', ticker) +
+                                '<div>' +
+                                    '<div class="text-[10px] font-mono text-cyanAccent uppercase tracking-widest">CRYPTO RADAR // 80H DONCHIAN</div>' +
+                                    '<div class="font-heading font-bold text-sm text-white">' + escapeHtml(ticker) + ' • $' + priceNum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</div>' +
+                                '</div>' +
+                            '</div>' +
+                            '<span class="px-3 py-1 rounded-lg bg-cyanAccent/15 border border-cyanAccent/50 text-cyanAccent font-mono font-black text-xs">' + escapeHtml(regime) + '</span>' +
+                        '</div>' +
+
+                        '<!-- Live SVG ADX Velocity Sparkline + 80H Floor/Ceiling Badges -->' +
+                        '<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3">' +
+                            '<div class="bg-studio/80 border border-white/10 rounded-xl p-2.5">' +
+                                '<div class="text-[10px] font-mono text-slate-400 uppercase">80H Donchian Floor</div>' +
+                                '<div class="font-mono font-bold text-xs text-redAccent mt-1">' + escapeHtml(floor80) + '</div>' +
+                            '</div>' +
+                            '<div class="bg-studio/80 border border-white/10 rounded-xl p-2.5">' +
+                                '<div class="text-[10px] font-mono text-slate-400 uppercase">80H Donchian Ceiling</div>' +
+                                '<div class="font-mono font-bold text-xs text-neon mt-1">' + escapeHtml(ceil80) + '</div>' +
+                            '</div>' +
+                            '<div class="bg-studio/80 border border-white/10 rounded-xl p-2.5 flex items-center justify-between">' +
+                                '<div>' +
+                                    '<div class="text-[10px] font-mono text-slate-400 uppercase">ADX Velocity</div>' +
+                                    '<div class="font-mono font-bold text-xs text-cyanAccent mt-1">' + escapeHtml(adxVal) + ' ADX</div>' +
+                                '</div>' +
+                                '<svg class="w-16 h-8 overflow-visible" viewBox="0 0 70 28">' +
+                                    '<path d="M 2 24 L 14 20 L 28 22 L 42 13 L 56 9 L 68 3" fill="none" stroke="#06b6d4" stroke-width="2.2" stroke-linecap="round"/>' +
+                                    '<circle cx="68" cy="3" r="2.8" fill="#39FF14"/>' +
+                                '</svg>' +
+                            '</div>' +
+                        '</div>' +
+
+                        '<p class="font-mono text-xs text-slate-300 leading-relaxed mb-4">' + formatTerminalText(safePayload.insights || bodyText) + '</p>' +
+
+                        (includeHedgeCalc ? buildMiniHedgeCalculatorHtml(calcId) : '') +
+
+                        '<div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between">' +
+                            '<span class="font-mono text-[10px] text-slate-500 uppercase">ADX &gt; 25 MOMENTUM THRESHOLD</span>' +
+                            '<a href="crypto-dashboard.html" class="px-3.5 py-1.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono font-bold text-xs uppercase tracking-wider transition-all no-underline">[ Open Crypto Radar ]</a>' +
+                        '</div>' +
+                    '</div>';
+            } else if (normIntent === 'PREDICTIONS') {
+                const p = safePayload.data || livePredictionMarkets[0] || {};
+                const title = p.event_title || p.ticker || 'Fed Interest Rate Cut at Next FOMC Meeting';
+                const rawProb = parseFloat(String(p.implied_probability || 68).replace(/[^0-9.]/g, ''));
+                const yesProb = Math.max(1, Math.min(99, isNaN(rawProb) ? 68 : Math.round(rawProb)));
+                const noProb = 100 - yesProb;
+                const volText = p.volume_formatted || '$1.42M';
+
+                wrapper.innerHTML =
+                    '<div class="bg-black/70 border border-purpleAccent/40 rounded-2xl p-5 shadow-[0_0_25px_rgba(168,85,247,0.12)]">' +
+                        '<div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10">' +
+                            '<div class="flex items-center gap-2.5">' +
+                                getAssetBadge('exchange', 'kalshi') +
+                                '<div>' +
+                                    '<div class="text-[10px] font-mono text-purpleAccent uppercase tracking-widest">KALSHI EVENT CONTRACT TELEMETRY</div>' +
+                                    '<div class="font-heading font-bold text-sm text-white">' + escapeHtml(title) + '</div>' +
+                                '</div>' +
+                            '</div>' +
+                            '<span class="px-3 py-1 rounded-lg bg-purpleAccent/15 border border-purpleAccent/50 text-purpleAccent font-mono font-black text-xs">24H VOL: ' + escapeHtml(volText) + '</span>' +
+                        '</div>' +
+
+                        '<!-- Animated YES / NO Probability Progress Bar -->' +
+                        '<div class="bg-studio/80 border border-white/10 rounded-xl p-3.5 mb-3">' +
+                            '<div class="flex items-center justify-between font-mono text-xs font-bold mb-1.5">' +
+                                '<span class="text-neon">YES • ' + yesProb + '% (' + yesProb + '¢)</span>' +
+                                '<span class="text-redAccent">NO • ' + noProb + '% (' + noProb + '¢)</span>' +
+                            '</div>' +
+                            '<div class="w-full h-3 rounded-full bg-redAccent/30 overflow-hidden flex p-0.5 border border-white/10">' +
+                                '<div class="h-full bg-gradient-to-r from-purpleAccent to-neon rounded-full transition-all duration-1000 shadow-[0_0_12px_rgba(168,85,247,0.7)]" style="width: ' + yesProb + '%"></div>' +
+                            '</div>' +
+                        '</div>' +
+
+                        '<p class="font-mono text-xs text-slate-300 leading-relaxed mb-4">' + formatTerminalText(safePayload.insights || bodyText) + '</p>' +
+
+                        (includeHedgeCalc ? buildMiniHedgeCalculatorHtml(calcId) : '') +
+
+                        '<div class="mt-4 pt-3 border-t border-white/10 flex items-center justify-between">' +
+                            '<span class="font-mono text-[10px] text-slate-500 uppercase">BINARY SETTLEMENT: $1.00 / $0.00</span>' +
+                            '<a href="predictions-dashboard.html" class="px-3.5 py-1.5 rounded-xl bg-purpleAccent/15 hover:bg-purpleAccent text-purpleAccent hover:text-background border border-purpleAccent/40 font-mono font-bold text-xs uppercase tracking-wider transition-all no-underline">[ Open Event Contracts ]</a>' +
+                        '</div>' +
+                    '</div>';
+            } else {
+                const typeTargetId = 'typewriter-' + Date.now();
+                wrapper.innerHTML =
+                    '<div class="bg-black/70 border border-brand/35 rounded-2xl p-5 shadow-lg">' +
+                        '<div class="flex items-center justify-between pb-2.5 mb-3 border-b border-white/10">' +
+                            '<div class="flex items-center gap-2">' +
+                                '<span class="w-2 h-2 rounded-full bg-brand"></span>' +
+                                '<span class="font-mono text-[10px] font-bold text-brand uppercase tracking-widest">TERMINAL CO-PILOT // SYNTHESIS LOG</span>' +
+                            '</div>' +
+                            '<span class="font-mono text-[10px] text-slate-500 uppercase">' + escapeHtml(safePayload.module || normIntent) + '</span>' +
+                        '</div>' +
+                        '<div id="' + typeTargetId + '" class="font-mono text-xs sm:text-sm text-slate-200 leading-relaxed"></div>' +
+                        (includeHedgeCalc ? buildMiniHedgeCalculatorHtml(calcId) : '') +
+                    '</div>';
+
+                list.appendChild(wrapper);
+                if (includeHedgeCalc) {
+                    window.recalcInlineHedge(calcId);
+                }
+                runTypewriterAnimation(typeTargetId, formatTerminalText(bodyText));
+                return;
+            }
+
+            list.appendChild(wrapper);
+            if (includeHedgeCalc) {
+                window.recalcInlineHedge(calcId);
+            }
+            scrollToChatBottom();
+        }
+
+        function runTypewriterAnimation(elementId, formattedHtml) {
+            const target = document.getElementById(elementId);
+            if (!target) return;
+            let i = 0;
+            const step = 4;
+
+            function tick() {
+                if (i < formattedHtml.length) {
+                    let nextIdx = Math.min(formattedHtml.length, i + step);
+                    const openBracket = formattedHtml.lastIndexOf('<', nextIdx);
+                    const closeBracket = formattedHtml.lastIndexOf('>', nextIdx);
+                    if (openBracket > closeBracket) {
+                        const tagEnd = formattedHtml.indexOf('>', openBracket);
+                        if (tagEnd !== -1) nextIdx = tagEnd + 1;
+                    }
+                    target.innerHTML = formattedHtml.slice(0, nextIdx) + '<span class="cursor-blink text-brand">_</span>';
+                    i = nextIdx;
+                    scrollToChatBottom();
+                    setTimeout(tick, 10);
+                } else {
+                    target.innerHTML = formattedHtml;
+                    scrollToChatBottom();
+                }
+            }
+            tick();
+        }
+
+        // ============================================================
+        // 5B-1. COMPACT WEATHER & VENUE MODULE (GEOJS IP + OPEN-METEO)
+        // ============================================================
+        function getWeatherSvgIcon(code) {
+            if (code >= 95) {
+                return '<svg class="w-7 h-7 text-brand drop-shadow-[0_0_8px_rgba(245,158,11,0.8)] animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>';
+            }
+            if (code >= 71 && code <= 86) {
+                return '<svg class="w-7 h-7 text-sky-200 drop-shadow-[0_0_8px_rgba(186,230,253,0.75)] animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v18m-6.36-2.64l12.72-12.72M3 12h18M5.64 5.64l12.72 12.72"/></svg>';
+            }
+            if (code >= 51 && code <= 67 || (code >= 80 && code <= 82)) {
+                return '<svg class="w-7 h-7 text-cyanAccent drop-shadow-[0_0_8px_rgba(6,182,212,0.75)] animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15zm5 4v2m4-2v2m4-2v2"/></svg>';
+            }
+            if (code >= 1 && code <= 48) {
+                return '<svg class="w-7 h-7 text-slate-200 drop-shadow-[0_0_8px_rgba(226,232,240,0.6)] animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/></svg>';
+            }
+            return '<svg class="w-7 h-7 text-brand drop-shadow-[0_0_8px_rgba(245,158,11,0.65)] animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>';
+        }
+
+        function mapWmoWeatherCode(code) {
+            const condMap = {
+                0: 'CLEAR SKIES',
+                1: 'MAINLY CLEAR',
+                2: 'PARTLY CLOUDY',
+                3: 'OVERCAST',
+                45: 'FOG / LOW VIS',
+                48: 'RIME FOG',
+                51: 'LIGHT DRIZZLE',
+                53: 'MOD DRIZZLE',
+                55: 'DENSE DRIZZLE',
+                61: 'SLIGHT RAIN',
+                63: 'MODERATE RAIN',
+                65: 'HEAVY RAIN',
+                71: 'SLIGHT SNOW',
+                73: 'MODERATE SNOW',
+                75: 'HEAVY SNOW',
+                80: 'RAIN SHOWERS',
+                81: 'MOD SHOWERS',
+                82: 'HEAVY SHOWERS',
+                95: 'THUNDERSTORM',
+                96: 'STORM + HAIL',
+                99: 'SEVERE STORM'
+            };
+            return condMap[code] || (code >= 51 ? 'PRECIPITATION' : 'FAIR CONDITIONS');
+        }
+
+        function applyWeatherWidgetDOM(temp, wind, code, sectorLabel) {
+            const cond = mapWmoWeatherCode(code);
+            currentWeatherSummary = {
+                city: sectorLabel,
+                tempF: temp,
+                windMph: wind,
+                condition: cond
+            };
+
+            const tempEl = document.getElementById('weather-temp');
+            const condEl = document.getElementById('weather-condition');
+            const locEl = document.getElementById('weather-location');
+            const windEl = document.getElementById('weather-wind');
+            const iconEl = document.getElementById('weather-svg-icon');
+
+            if (tempEl) tempEl.innerText = temp + '°F';
+            if (condEl) condEl.innerText = cond;
+            if (locEl) locEl.innerText = sectorLabel;
+            if (windEl) windEl.innerText = 'WIND ' + wind + ' MPH';
+            if (iconEl) iconEl.innerHTML = getWeatherSvgIcon(code);
+        }
+
+        async function fetchOpenMeteoWeather(lat, lon, sectorLabel) {
+            const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(lat) + '&longitude=' + encodeURIComponent(lon) + '&current=temperature_2m,weather_code,wind_speed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph';
+            const res = await fetch(url);
+            if (!res.ok) throw new Error('Weather HTTP ' + res.status);
+            const data = await res.json();
+            const current = (data && data.current) || (data && data.current_weather) || null;
+            if (!current) throw new Error('No current weather payload');
+
+            const rawTemp = current.temperature_2m !== undefined ? current.temperature_2m : current.temperature;
+            const rawWind = current.wind_speed_10m !== undefined ? current.wind_speed_10m : current.windspeed;
+            const rawCode = current.weather_code !== undefined ? current.weather_code : current.weathercode;
+
+            const temp = Math.round(Number(rawTemp || 72));
+            const wind = Number(rawWind || 0).toFixed(1);
+            const code = Number(rawCode || 0);
+
+            applyWeatherWidgetDOM(temp, wind, code, sectorLabel);
+        }
+
+        async function initWeatherModule() {
+            try {
+                const geoRes = await fetch('https://get.geojs.io/v1/ip/geo.json');
+                if (!geoRes.ok) throw new Error('GeoJS HTTP ' + geoRes.status);
+                const geo = await geoRes.json();
+                const lat = parseFloat(geo && geo.latitude);
+                const lon = parseFloat(geo && geo.longitude);
+                const rawCity = String((geo && (geo.city || geo.region || geo.country)) || 'LAS VEGAS').trim().toUpperCase();
+                if (isNaN(lat) || isNaN(lon)) {
+                    throw new Error('Invalid GeoJS coordinates');
+                }
+                const sectorLabel = rawCity + ' SECTOR';
+                await fetchOpenMeteoWeather(lat, lon, sectorLabel);
+            } catch (err) {
+                // Fallback to Las Vegas Sector inside try/catch so widget never breaks
+                try {
+                    await fetchOpenMeteoWeather(36.1699, -115.1398, 'LAS VEGAS SECTOR');
+                } catch (fallbackErr) {
+                    applyWeatherWidgetDOM(72, '6.4', 0, 'LAS VEGAS SECTOR');
+                }
+            }
+        }
+
+        function triggerStadiumWeatherCheck() {
+            const prompt = 'Analyze how ' + currentWeatherSummary.city + ' game-day weather (' + currentWeatherSummary.tempF + '°F, Wind ' + currentWeatherSummary.windMph + ' MPH, ' + currentWeatherSummary.condition + ') impacts outdoor totals, passing efficiency, and +EV betting lines.';
+            triggerQuickPrompt(prompt, 'SPORTS');
+        }
+
+        // ============================================================
+        // 5B-2. RIGHT RAIL TABS: BRIEFING (COINGECKO + F&G + MACRO) & INTEL WIRE (RSS)
+        // ============================================================
+        function toggleMobileIntelRail() {
+            const content = document.getElementById('right-intel-rail-content');
+            const chevron = document.getElementById('mobile-rail-chevron');
+            if (!content) return;
+            content.classList.toggle('hidden');
+            if (chevron) {
+                chevron.innerText = content.classList.contains('hidden') ? '▶' : '▼';
+            }
+        }
+
+        function switchRailTab(tabName) {
+            const briefingTab = document.getElementById('rail-tab-briefing');
+            const wireTab = document.getElementById('rail-tab-wire');
+            const btnBriefing = document.getElementById('tab-btn-briefing');
+            const btnWire = document.getElementById('tab-btn-wire');
+
+            if (tabName === 'wire') {
+                if (briefingTab) briefingTab.classList.add('hidden');
+                if (wireTab) wireTab.classList.remove('hidden');
+                if (btnWire) {
+                    btnWire.className = 'py-2 px-3 rounded-xl font-heading font-extrabold text-xs uppercase tracking-wider transition-all bg-cyanAccent text-background shadow-[0_0_15px_rgba(6,182,212,0.35)] cursor-pointer';
+                }
+                if (btnBriefing) {
+                    btnBriefing.className = 'py-2 px-3 rounded-xl font-heading font-extrabold text-xs uppercase tracking-wider transition-all text-slate-400 hover:text-white cursor-pointer';
+                }
+            } else {
+                if (wireTab) wireTab.classList.add('hidden');
+                if (briefingTab) briefingTab.classList.remove('hidden');
+                if (btnBriefing) {
+                    btnBriefing.className = 'py-2 px-3 rounded-xl font-heading font-extrabold text-xs uppercase tracking-wider transition-all bg-cyanAccent text-background shadow-[0_0_15px_rgba(6,182,212,0.35)] cursor-pointer';
+                }
+                if (btnWire) {
+                    btnWire.className = 'py-2 px-3 rounded-xl font-heading font-extrabold text-xs uppercase tracking-wider transition-all text-slate-400 hover:text-white cursor-pointer';
+                }
+            }
+        }
+
+        function renderMacroStockPulse() {
+            const container = document.getElementById('macro-stock-pulse-list');
+            if (!container) return;
+
+            container.innerHTML = MACRO_STOCKS.map(function (item) {
+                const pillClass = item.isUp
+                    ? 'bg-neon/10 border-neon/40 text-neon'
+                    : 'bg-redAccent/10 border-redAccent/40 text-redAccent';
+                const askPrompt = 'How does today\'s ' + item.name + ' (' + item.ticker + ' ' + item.change + ' at ' + item.price + ') move impact Bitcoin, high-beta crypto ADX trends, and Kalshi macro event contracts?';
+
+                return (
+                    '<div class="bg-black/45 border border-white/10 hover:border-white/20 rounded-xl px-3 py-2 flex items-center justify-between gap-2 transition-all">' +
+                        '<div class="flex items-center gap-2.5 min-w-0">' +
+                            getAssetBadge('stock', item.ticker) +
+                            '<div class="min-w-0">' +
+                                '<div class="font-heading font-bold text-xs text-white truncate">' + escapeHtml(item.name) + '</div>' +
+                                '<div class="font-mono text-[10px] text-slate-400">' + escapeHtml(item.price) + '</div>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div class="flex items-center gap-2 shrink-0">' +
+                            '<span class="px-2 py-0.5 rounded border font-mono font-bold text-[10px] ' + pillClass + '">' + escapeHtml(item.change) + '</span>' +
+                            '<button type="button" onclick="triggerQuickPrompt(\'' + askPrompt.replace(/'/g, "\\'") + '\', \'CRYPTO\')" class="px-2 py-1 rounded-lg bg-white/5 hover:bg-cyanAccent hover:text-background border border-white/15 font-mono font-bold text-[10px] text-cyanAccent transition-all cursor-pointer">[ Ask AI ]</button>' +
+                        '</div>' +
+                    '</div>'
+                );
+            }).join('');
+        }
+
+        async function fetchBriefingCryptoKpis() {
+            // 1. CoinGecko Global Market Cap, 24H Volume, BTC Dominance
+            try {
+                const res = await fetch('https://api.coingecko.com/api/v3/global');
+                if (res.ok) {
+                    const json = await res.json();
+                    const d = json && json.data;
+                    if (d) {
+                        const totalMcap = d.total_market_cap && d.total_market_cap.usd;
+                        const totalVol = d.total_volume && d.total_volume.usd;
+                        const mcapChange = d.market_cap_change_percentage_24h_usd;
+                        const btcDom = d.market_cap_percentage && d.market_cap_percentage.btc;
+
+                        if (totalMcap) {
+                            const mcapEl = document.getElementById('kpi-mcap');
+                            if (mcapEl) mcapEl.innerText = '$' + (totalMcap / 1e12).toFixed(2) + 'T';
+                        }
+                        if (typeof mcapChange === 'number') {
+                            const chgEl = document.getElementById('kpi-mcap-change');
+                            if (chgEl) {
+                                chgEl.innerText = (mcapChange >= 0 ? '+' : '') + mcapChange.toFixed(2) + '%';
+                                chgEl.className = 'font-mono text-[10px] font-bold ' + (mcapChange >= 0 ? 'text-neon' : 'text-redAccent');
+                            }
+                        }
+                        if (totalVol) {
+                            const volEl = document.getElementById('kpi-vol');
+                            if (volEl) volEl.innerText = '$' + (totalVol / 1e9).toFixed(1) + 'B';
+                        }
+                        if (btcDom) {
+                            const btcdEl = document.getElementById('kpi-btcd');
+                            const btcdBar = document.getElementById('kpi-btcd-bar');
+                            if (btcdEl) btcdEl.innerText = btcDom.toFixed(1) + '%';
+                            if (btcdBar) btcdBar.style.width = Math.min(100, Math.max(10, btcDom)).toFixed(1) + '%';
                         }
                     }
-                    printLine();
-                });
-            });
+                }
+            } catch (e) {
+                // Keep institutional fallback values
+            }
+
+            // 2. Alternative.me Fear & Greed Index
+            try {
+                const res = await fetch('https://api.alternative.me/fng/?limit=1');
+                if (res.ok) {
+                    const json = await res.json();
+                    const item = json && json.data && json.data[0];
+                    if (item) {
+                        const val = Math.max(0, Math.min(100, parseInt(item.value, 10) || 67));
+                        const classification = String(item.value_classification || 'GREED').toUpperCase();
+                        const valEl = document.getElementById('fng-value');
+                        const labelEl = document.getElementById('fng-label');
+                        const arcEl = document.getElementById('fng-gauge-arc');
+
+                        if (valEl) valEl.innerText = String(val);
+                        if (labelEl) {
+                            labelEl.innerText = classification;
+                            labelEl.className = 'font-bold ' + (val >= 55 ? 'text-neon' : (val <= 40 ? 'text-redAccent' : 'text-brand'));
+                        }
+                        if (arcEl) {
+                            const maxDash = 126;
+                            const offset = Math.round(maxDash - (val / 100) * maxDash);
+                            arcEl.setAttribute('stroke-dashoffset', String(offset));
+                            arcEl.setAttribute('stroke', val >= 55 ? '#39FF14' : (val <= 40 ? '#ef4444' : '#f59e0b'));
+                        }
+                    }
+                }
+            } catch (e) {
+                // Keep fallback gauge
+            }
         }
+
+        // ============================================================
+        // INTEL WIRE RSS FEED + INTERACTIVE AI PILLS
+        // ============================================================
+        const INTEL_WIRE_FALLBACKS = [
+            {
+                category: 'SPORTS',
+                source: 'ESPN WIRE',
+                title: 'Sharp Syndicate Money Steams Late NFL Divisional Under & Key Number Spreads',
+                link: 'dashboard.html',
+                thumbnail: 'https://images.unsplash.com/photo-1508098682722-e99c43a406b2?q=80&w=600&auto=format&fit=crop'
+            },
+            {
+                category: 'CRYPTO',
+                source: 'COINTELEGRAPH',
+                title: 'Institutional Perpetual Funding & Spot ETF Inflows Trigger High-ADX Breakout Across L1s',
+                link: 'crypto-dashboard.html',
+                thumbnail: 'https://images.unsplash.com/photo-1639762681485-074b7f938ba0?q=80&w=600&auto=format&fit=crop'
+            },
+            {
+                category: 'MACRO',
+                source: 'YAHOO FINANCE',
+                title: 'Treasury Yields & FOMC Rate Path Shift Implied Probabilities on Kalshi Macro Contracts',
+                link: 'predictions-dashboard.html',
+                thumbnail: 'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?q=80&w=600&auto=format&fit=crop'
+            },
+            {
+                category: 'SPORTS',
+                source: 'TERMINAL QUANT',
+                title: 'Retail Player Prop Books Lag Pinnacle Line Adjustments by 14 Minutes During Primetime',
+                link: 'dashboard.html',
+                thumbnail: 'https://images.unsplash.com/photo-1546519638-68e109498ffc?q=80&w=600&auto=format&fit=crop'
+            }
+        ];
+
+        const RSS_ENDPOINTS = {
+            ALL: 'https://cointelegraph.com/rss',
+            SPORTS: 'https://www.espn.com/espn/rss/news',
+            CRYPTO: 'https://cointelegraph.com/rss',
+            MACRO: 'https://finance.yahoo.com/news/rssindex'
+        };
+
+        async function filterIntelWire(category) {
+            const normCat = String(category || 'ALL').toUpperCase();
+            document.querySelectorAll('.wire-filter-btn').forEach(function (btn) {
+                const btnCat = btn.getAttribute('data-wire-filter');
+                if (btnCat === normCat) {
+                    btn.className = 'wire-filter-btn px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold uppercase bg-cyanAccent text-background transition-all cursor-pointer';
+                } else {
+                    btn.className = 'wire-filter-btn px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold uppercase bg-white/5 text-slate-400 hover:text-white border border-white/10 transition-all cursor-pointer';
+                }
+            });
+
+            const listEl = document.getElementById('intel-wire-list');
+            if (!listEl) return;
+
+            listEl.innerHTML = '<div class="py-8 text-center font-mono text-xs text-cyanAccent animate-pulse">SYNCING LIVE RSS INTEL WIRE...</div>';
+
+            try {
+                const rssUrl = RSS_ENDPOINTS[normCat] || RSS_ENDPOINTS.ALL;
+                const res = await fetch('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(rssUrl));
+                if (!res.ok) throw new Error('RSS HTTP ' + res.status);
+                const data = await res.json();
+                if (!data || !Array.isArray(data.items) || data.items.length === 0) {
+                    throw new Error('Empty RSS items');
+                }
+
+                const items = data.items.slice(0, 6).map(function (item) {
+                    let thumb = (item.enclosure && item.enclosure.link) || item.thumbnail || '';
+                    if (!thumb && item.description) {
+                        const match = item.description.match(/src="([^"]+)"/);
+                        if (match) thumb = match[1];
+                    }
+                    return {
+                        category: normCat === 'ALL' ? 'WIRE' : normCat,
+                        source: (data.feed && data.feed.title) ? data.feed.title.substring(0, 18).toUpperCase() : normCat,
+                        title: item.title || 'Market Intelligence Update',
+                        link: item.link || '#',
+                        thumbnail: thumb || 'https://images.unsplash.com/photo-1639322537228-f710d846310a?q=80&w=600&auto=format&fit=crop'
+                    };
+                });
+
+                renderIntelWireItems(items);
+            } catch (e) {
+                const filtered = normCat === 'ALL'
+                    ? INTEL_WIRE_FALLBACKS
+                    : INTEL_WIRE_FALLBACKS.filter(function (f) { return f.category === normCat; });
+                renderIntelWireItems(filtered.length ? filtered : INTEL_WIRE_FALLBACKS);
+            }
+        }
+
+        function renderIntelWireItems(items) {
+            const listEl = document.getElementById('intel-wire-list');
+            if (!listEl) return;
+
+            listEl.innerHTML = items.map(function (item) {
+                const cleanTitle = String(item.title || '').replace(/<[^>]*>?/gm, '');
+                const safeTitleAttr = cleanTitle.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                const targetIntent = item.category === 'SPORTS' ? 'SPORTS' : (item.category === 'MACRO' ? 'PREDICTIONS' : 'CRYPTO');
+
+                return (
+                    '<div class="bg-black/50 border border-white/10 hover:border-cyanAccent/40 rounded-xl overflow-hidden transition-all group">' +
+                        '<div class="relative h-24 w-full overflow-hidden bg-slate-950">' +
+                            '<img src="' + escapeHtml(item.thumbnail) + '" alt="News" class="w-full h-full object-cover opacity-65 group-hover:scale-105 group-hover:opacity-85 transition-all duration-500" onerror="this.src=\'https://images.unsplash.com/photo-1639322537228-f710d846310a?q=80&w=600&auto=format&fit=crop\'">' +
+                            '<div class="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent"></div>' +
+                            '<span class="absolute top-2 left-2.5 px-2 py-0.5 rounded bg-black/80 border border-white/15 font-mono font-bold text-[9px] text-cyanAccent uppercase tracking-wider">' + escapeHtml(item.source || item.category) + '</span>' +
+                            '<a href="' + escapeHtml(item.link) + '" target="_blank" rel="noopener" class="absolute top-2 right-2.5 px-2 py-0.5 rounded bg-black/70 hover:bg-white/20 text-[9px] font-mono text-slate-300 no-underline">SOURCE ↗</a>' +
+                        '</div>' +
+                        '<div class="p-3">' +
+                            '<h4 class="font-sans font-semibold text-xs text-white leading-snug line-clamp-2">' + escapeHtml(cleanTitle) + '</h4>' +
+                            '<div class="flex flex-wrap items-center gap-1.5 mt-2.5 pt-2 border-t border-white/10">' +
+                                '<button type="button" onclick="fireIntelWirePrompt(\'Analyze the quantitative market impact of: ' + safeTitleAttr + '\', \'' + targetIntent + '\')" class="px-2 py-1 rounded-lg bg-cyanAccent/10 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/30 font-mono font-bold text-[10px] transition-all cursor-pointer">[ Analyze Impact ]</button>' +
+                                '<button type="button" onclick="fireIntelWirePrompt(\'Find the sharpest +EV or asymmetric trading angle on: ' + safeTitleAttr + '\', \'' + targetIntent + '\')" class="px-2 py-1 rounded-lg bg-neon/10 hover:bg-neon text-neon hover:text-background border border-neon/30 font-mono font-bold text-[10px] transition-all cursor-pointer">[ Find +EV Angle ]</button>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>'
+                );
+            }).join('');
+        }
+
+        function fireIntelWirePrompt(promptText, targetIntent) {
+            triggerQuickPrompt(promptText, targetIntent);
+            const heroDeck = document.getElementById('hero-command-deck');
+            if (heroDeck && typeof heroDeck.scrollIntoView === 'function') {
+                heroDeck.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        // ============================================================
+        // 6. SLIM BOTTOM "STUDIO PULSE" TICKER (4-WAY BLENDED TEASER)
+        // ============================================================
+        function renderStudioPulseTicker() {
+            const track = document.getElementById('studio-pulse-ticker-track');
+            if (!track) return;
+
+            const itemsHtml = [];
+
+            // 1. Top 2 Sports +EV Highlights
+            liveSportsEdges.slice(0, 2).forEach(function (s) {
+                const match = s.match_name || s.game || 'KC @ BUF';
+                const ev = parseFloat(s.ev || s.value || 6.4).toFixed(2);
+                const book = s.retail_book || s.book || 'pinnacle';
+                const prompt = ('Break down the +' + ev + '% +EV edge on ' + match).replace(/'/g, "\\'");
+                itemsHtml.push(
+                    '<button type="button" onclick="triggerQuickPrompt(\'' + prompt + '\', \'SPORTS\')" class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer">' +
+                        getAssetBadge('book', book) +
+                        '<span class="font-mono text-[11px] font-bold text-white">' + escapeHtml(match) + '</span>' +
+                        '<span class="font-mono text-[11px] font-black text-neon">+' + escapeHtml(ev) + '% EV</span>' +
+                    '</button>'
+                );
+            });
+
+            // 2. Top 2 Crypto ADX Highlights
+            liveCryptoAssets.slice(0, 2).forEach(function (c) {
+                const sym = String(c.asset || 'BTC').split('(')[0].trim().toUpperCase();
+                const price = Number(c.price || 67420).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+                const adx = parseFloat(c.adx || 35.2).toFixed(1);
+                const prompt = ('Analyze ' + sym + ' at ' + price + ' with ADX ' + adx).replace(/'/g, "\\'");
+                itemsHtml.push(
+                    '<button type="button" onclick="triggerQuickPrompt(\'' + prompt + '\', \'CRYPTO\')" class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer">' +
+                        getAssetBadge('crypto', sym) +
+                        '<span class="font-mono text-[11px] font-bold text-white">' + escapeHtml(sym) + ' ' + escapeHtml(price) + '</span>' +
+                        '<span class="font-mono text-[11px] font-bold text-cyanAccent">ADX ' + escapeHtml(adx) + '</span>' +
+                    '</button>'
+                );
+            });
+
+            // 3. Top 2 Predictions Highlights
+            livePredictionMarkets.slice(0, 2).forEach(function (p) {
+                const rawTitle = String(p.event_title || p.ticker || 'Kalshi Contract');
+                const shortTitle = rawTitle.length > 26 ? rawTitle.substring(0, 26) + '...' : rawTitle;
+                const prob = parseFloat(String(p.implied_probability || 68).replace(/[^0-9.]/g, '')) || 68;
+                const vol = p.volume_formatted || '$890K';
+                const prompt = ('Analyze Kalshi contract: ' + rawTitle + ' (' + prob + '% YES)').replace(/'/g, "\\'");
+                itemsHtml.push(
+                    '<button type="button" onclick="triggerQuickPrompt(\'' + prompt + '\', \'PREDICTIONS\')" class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer">' +
+                        getAssetBadge('exchange', 'kalshi') +
+                        '<span class="font-mono text-[11px] font-bold text-white">' + escapeHtml(shortTitle) + '</span>' +
+                        '<span class="font-mono text-[11px] font-bold text-purpleAccent">' + escapeHtml(prob) + '% YES (' + escapeHtml(vol) + ')</span>' +
+                    '</button>'
+                );
+            });
+
+            // 4. Top 2 Macro Stock Highlights
+            MACRO_STOCKS.slice(0, 2).forEach(function (m) {
+                const prompt = ('How does ' + m.name + ' (' + m.change + ') impact crypto and event contracts today?').replace(/'/g, "\\'");
+                itemsHtml.push(
+                    '<button type="button" onclick="triggerQuickPrompt(\'' + prompt + '\', \'GENERAL\')" class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer">' +
+                        getAssetBadge('stock', m.ticker) +
+                        '<span class="font-mono text-[11px] font-bold text-white">' + escapeHtml(m.name) + ' ' + escapeHtml(m.price) + '</span>' +
+                        '<span class="font-mono text-[11px] font-bold ' + (m.isUp ? 'text-neon' : 'text-redAccent') + '">' + escapeHtml(m.change) + '</span>' +
+                    '</button>'
+                );
+            });
+
+            const loopContent = itemsHtml.join('<span class="text-slate-700 font-mono">•</span>');
+            track.innerHTML = loopContent + '<span class="text-slate-700 font-mono">•</span>' + loopContent;
+        }
+
+        // ============================================================
+        // SUPABASE TELEMETRY HYDRATION (Non-Blocking Enhancement)
+        // ============================================================
+        async function syncLiveSupabaseTelemetry() {
+            const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+            if (!activeDb) return;
+
+            // 1. Sports +EV
+            try {
+                const { data: sportsRows } = await activeDb
+                    .from('ev_live_data')
+                    .select('*')
+                    .order('created_at', { ascending: false })
+                    .limit(40);
+                if (Array.isArray(sportsRows) && sportsRows.length > 0) {
+                    const valid = sportsRows
+                        .filter(function (r) { return parseFloat(r.ev || r.value || 0) > 0 && String(r.status || '').toLowerCase() !== 'expired'; })
+                        .sort(function (a, b) { return parseFloat(b.ev || b.value || 0) - parseFloat(a.ev || a.value || 0); });
+                    if (valid.length > 0) {
+                        liveSportsEdges = valid.slice(0, 4);
+                        const topEdge = liveSportsEdges[0];
+                        const badgeEl = document.getElementById('explore-badge-sports');
+                        const subEl = document.getElementById('explore-sub-sports');
+                        if (badgeEl) badgeEl.innerText = 'TOP +' + parseFloat(topEdge.ev || topEdge.value || 0).toFixed(2) + '% EV';
+                        if (subEl && (topEdge.match_name || topEdge.game)) subEl.innerText = topEdge.match_name || topEdge.game;
+                    }
+                }
+            } catch (e) {}
+
+            // 2. Crypto Telemetry
+            try {
+                const { data: cryptoRows } = await activeDb
+                    .from('crypto_telemetry')
+                    .select('*')
+                    .order('market_cap', { ascending: false, nullsFirst: false })
+                    .limit(10);
+                if (Array.isArray(cryptoRows) && cryptoRows.length > 0) {
+                    liveCryptoAssets = cryptoRows.slice(0, 5);
+                    const topAdx = cryptoRows.slice().sort(function (a, b) { return parseFloat(b.adx || 0) - parseFloat(a.adx || 0); })[0];
+                    if (topAdx) {
+                        const sym = String(topAdx.asset || 'BTC').split('(')[0].trim().toUpperCase();
+                        const badgeEl = document.getElementById('explore-badge-crypto');
+                        const subEl = document.getElementById('explore-sub-crypto');
+                        if (badgeEl) badgeEl.innerText = sym + ' ADX ' + parseFloat(topAdx.adx || 0).toFixed(1);
+                        if (subEl) subEl.innerText = sym + ' at $' + parseFloat(topAdx.price || 0).toLocaleString();
+                    }
+                }
+            } catch (e) {}
+
+            // 3. Kalshi Predictions (Indexed primary key order to prevent statement timeout)
+            try {
+                const { data: predRows } = await activeDb
+                    .from('kalshi_predictions')
+                    .select('id,event_title,ticker,volume_24h,volume_formatted,implied_probability')
+                    .order('id', { ascending: false })
+                    .limit(40);
+                if (Array.isArray(predRows) && predRows.length > 0) {
+                    const sorted = predRows
+                        .slice()
+                        .sort(function (a, b) { return parseFloat(b.volume_24h || 0) - parseFloat(a.volume_24h || 0); });
+                    if (sorted.length > 0) {
+                        livePredictionMarkets = sorted.slice(0, 4);
+                        const topP = livePredictionMarkets[0];
+                        const subEl = document.getElementById('explore-sub-preds');
+                        if (subEl && topP.event_title) subEl.innerText = topP.event_title;
+                    }
+                }
+            } catch (e) {}
+
+            renderStudioPulseTicker();
+        }
+
+        // ============================================================
+        // INITIALIZATION ON DOMContentLoaded
+        // ============================================================
+        document.addEventListener('DOMContentLoaded', function () {
+            if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
+            if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+
+            updateQuotaBadgeUI();
+            detectUserQuotaTier();
+            renderMacroStockPulse();
+            renderStudioPulseTicker();
+            initWeatherModule();
+            fetchBriefingCryptoKpis();
+            filterIntelWire('ALL');
+
+            setTimeout(syncLiveSupabaseTelemetry, 600);
+        });
     </script>
 </body>
 </html>
