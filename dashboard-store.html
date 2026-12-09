@@ -185,10 +185,10 @@
                 <h1 class="font-heading text-5xl md:text-6xl font-black uppercase tracking-tight text-white mb-4">
                     Provision <span id="header-accent" class="text-neon transition-colors duration-500">Access</span>
                 </h1>
-                <p class="text-slate-400 font-mono text-sm uppercase tracking-widest mb-6">Unlock the Operator Dashboard or API Firehose.</p>
+                <p class="text-slate-400 font-mono text-sm uppercase tracking-widest mb-6">Unlock the Operator Dashboard &amp; GreenBar Personal Finance.</p>
                 
                 <p class="geo-summary text-base font-medium text-slate-300 max-w-3xl mx-auto border-l-4 border-brand pl-4 text-left" data-nosnippet="false">
-                    <strong>Terminal Software operates a dual-tier model:</strong> Retail bettors can subscribe to our Operator Dashboards for visual +EV and Arbitrage data. Quantitative developers can access our raw JSON feeds directly via the RapidAPI institutional firehose.
+                    <strong>Terminal Software operates with zero paywalls on live data:</strong> Access the Operator Dashboards across Sports, Crypto, and Event Contracts for free, upgrade to real-time Telegram alerts, or power your household finances with GreenBar Personal Finance.
                 </p>
             </div>
 
@@ -226,10 +226,13 @@
                                     <span class="text-slate-400 font-bold uppercase text-sm mb-1">/mo</span>
                                 </div>
                                 <p class="text-sm text-slate-400 leading-relaxed mb-4">Full visual access to the unified Operator Dashboard. Modules included:</p>
-                                <ul class="space-y-2 font-mono text-xs text-slate-500">
-                                    <li class="flex gap-2 items-center"><span class="text-neon font-black">✓</span> +EV Edge Ledger</li>
-                                    <li class="flex gap-2 items-center"><span class="text-neon font-black">✓</span> Arbitrage Scanner</li>
-                                    <li class="flex gap-2 items-center"><span class="text-neon font-black">✓</span> DFS Prop Engine</li>
+                                <ul class="space-y-2 font-mono text-xs text-slate-400">
+                                    <li class="flex gap-2 items-center"><span class="text-neon font-black">✓</span> Live Sportsboard</li>
+                                    <li class="flex gap-2 items-center"><span class="text-neon font-black">✓</span> Settled Bet Ledger</li>
+                                    <li class="flex gap-2 items-center"><span class="text-neon font-black">✓</span> Performance Tracker</li>
+                                    <li class="hidden gap-2 items-center"><span class="text-neon font-black">✓</span> +EV Edge Ledger</li>
+                                    <li class="hidden gap-2 items-center"><span class="text-neon font-black">✓</span> Arbitrage Scanner</li>
+                                    <li class="hidden gap-2 items-center"><span class="text-neon font-black">✓</span> DFS Prop Engine</li>
                                 </ul>
                             </div>
                             <div class="mt-auto pt-8 border-t border-white/10">
@@ -308,7 +311,7 @@
                     </div>
                 </div>
 
-                <div>
+                <div class="hidden" data-paused-api-tiers="sports">
                     <div class="flex items-center gap-3 mb-8">
                         <span class="w-2 h-2 rounded-full bg-slate-500"></span>
                         <h2 class="font-heading text-2xl font-black text-slate-300 uppercase tracking-widest">Institutional API Tiers</h2>
@@ -452,7 +455,7 @@
                     </div>
                 </div>
 
-                <div>
+                <div class="hidden" data-paused-api-tiers="crypto">
                     <div class="flex items-center gap-3 mb-8">
                         <span class="w-2 h-2 rounded-full bg-slate-500"></span>
                         <h2 class="font-heading text-2xl font-black text-slate-300 uppercase tracking-widest">Institutional API Tiers</h2>
@@ -598,6 +601,98 @@
                 </div>
 
             </div>
+
+            <!-- GREENBAR PERSONAL FINANCE SECTION (100% SYNCED WITH store.html) -->
+            <section id="greenbar-store-section" class="mt-20 pt-16 border-t border-white/10">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
+                    <div>
+                        <h2 class="font-heading text-3xl font-black text-white uppercase tracking-widest flex items-center gap-4 m-0">
+                            <span class="w-8 h-1 bg-emerald-400 rounded-full shadow-[0_0_12px_rgba(57,255,20,0.6)]"></span>
+                            GreenBar Personal Finance
+                        </h2>
+                        <p class="text-slate-400 font-mono text-xs uppercase tracking-widest mt-2 pl-12">Sovereign Budgeting, Statement Parsing &amp; Automated Bank Sync</p>
+                    </div>
+                    <a href="greenbar.html" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-400/30 hover:border-neon text-emerald-300 hover:text-neon font-mono text-[10px] font-bold uppercase tracking-widest transition-all w-max">
+                        <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>
+                        Explore GreenBar Overview &rarr;
+                    </a>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 max-w-7xl mx-auto">
+                    <!-- Card 1: GreenBar Core -->
+                    <div class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-8 flex flex-col relative group hover:border-emerald-400/40 transition-all duration-300 shadow-xl">
+                        <div class="mb-8">
+                            <p class="text-emerald-400 font-mono font-bold uppercase tracking-widest text-xs mb-2">Free Access</p>
+                            <h3 class="font-impact text-3xl font-black uppercase tracking-wide text-white mb-4">GreenBar Core</h3>
+                            <div class="flex items-end gap-1.5 mb-6">
+                                <span class="font-heading text-5xl font-black text-white">$0</span>
+                                <span class="text-slate-400 font-mono font-bold uppercase text-xs mb-1.5">/ Forever</span>
+                            </div>
+                            <p class="text-sm text-slate-300 leading-relaxed mb-5">Personal finance dashboard, manual transaction tracking, budgeting tools, and net worth overview.</p>
+                            <ul class="space-y-2.5 font-mono text-xs text-slate-400">
+                                <li><span class="text-emerald-400 font-bold">&gt;</span> Personal Finance Dashboard</li>
+                                <li><span class="text-emerald-400 font-bold">&gt;</span> Manual Transaction Tracking</li>
+                                <li><span class="text-emerald-400 font-bold">&gt;</span> Budgeting &amp; Net Worth Overview</li>
+                            </ul>
+                        </div>
+                        <div class="mt-auto pt-8 border-t border-white/10">
+                            <a href="/greenbar/" onclick="gtag('event', 'begin_checkout', {'event_category': 'greenbar', 'event_label': 'greenbar_core_free'});" class="block text-center w-full bg-white/10 text-white hover:bg-emerald-400 hover:text-background rounded-xl font-bold py-4 border border-white/20 hover:border-emerald-400 transition-all duration-300 uppercase tracking-widest text-sm">
+                                Launch GreenBar Free
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Card 2: Unlimited PDF & CSV Imports -->
+                    <div class="bg-white/5 backdrop-blur-md border border-emerald-400/40 rounded-2xl p-8 flex flex-col relative group hover:border-emerald-400 hover:shadow-[0_0_30px_rgba(16,185,129,0.18)] transition-all duration-300 shadow-xl">
+                        <div class="mb-8">
+                            <p class="text-emerald-400 font-mono font-bold uppercase tracking-widest text-xs mb-2">Power Importer</p>
+                            <h3 class="font-impact text-3xl font-black uppercase tracking-wide text-white mb-4">Unlimited PDF &amp; CSV Imports</h3>
+                            <div class="flex items-end gap-1.5 mb-6">
+                                <span class="font-heading text-5xl font-black text-emerald-400">$5</span>
+                                <span class="text-slate-400 font-mono font-bold uppercase text-xs mb-1.5">One-Time</span>
+                            </div>
+                            <p class="text-sm text-slate-300 leading-relaxed mb-5">Unlock unlimited PDF and CSV bank/credit card statement uploads with automated parsing and categorization.</p>
+                            <ul class="space-y-2.5 font-mono text-xs text-slate-300">
+                                <li><span class="text-emerald-400 font-bold">&gt;</span> Unlimited PDF &amp; CSV Statement Imports</li>
+                                <li><span class="text-emerald-400 font-bold">&gt;</span> Automated Transaction Categorization</li>
+                                <li><span class="text-emerald-400 font-bold">&gt;</span> Zero Manual Data Entry</li>
+                            </ul>
+                        </div>
+                        <div class="mt-auto pt-8 border-t border-emerald-400/20">
+                            <a href="/greenbar/?plan=pdf_drops" onclick="gtag('event', 'begin_checkout', {'event_category': 'greenbar', 'event_label': 'greenbar_pdf_csv_5'});" class="block text-center w-full bg-emerald-400/15 text-emerald-300 hover:bg-emerald-400 hover:text-background rounded-xl font-black py-4 border border-emerald-400/50 transition-all duration-300 uppercase tracking-widest text-sm shadow-[0_0_20px_rgba(16,185,129,0.2)]">
+                                Upgrade in GreenBar App
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Card 3: Automated Bank Sync (Best Value) -->
+                    <div class="bg-white/5 backdrop-blur-md border-2 border-neon/70 rounded-2xl p-8 flex flex-col relative group hover:shadow-[0_0_35px_rgba(57,255,20,0.2)] transition-all duration-300 shadow-2xl">
+                        <div class="absolute -top-4 left-1/2 -translate-x-1/2 bg-neon text-background font-black uppercase tracking-widest text-[10px] px-4 py-1.5 rounded-full shadow-[0_0_15px_rgba(57,255,20,0.5)] whitespace-nowrap">
+                            Best Value
+                        </div>
+                        <div class="mb-8">
+                            <p class="text-neon font-mono font-bold uppercase tracking-widest text-xs mb-2">Full Automation</p>
+                            <h3 class="font-impact text-3xl font-black uppercase tracking-wide text-white mb-4">Automated Bank Sync</h3>
+                            <div class="flex items-end gap-1.5 mb-6">
+                                <span class="font-heading text-5xl font-black text-neon">$20</span>
+                                <span class="text-slate-400 font-mono font-bold uppercase text-xs mb-1.5">/ yr</span>
+                            </div>
+                            <p class="text-sm text-slate-300 leading-relaxed mb-5">Direct, automated bank syncing so balances, spending, and cash flow update automatically—plus everything in Unlimited PDF &amp; CSV Imports.</p>
+                            <ul class="space-y-2.5 font-mono text-xs text-slate-200">
+                                <li><span class="text-neon font-bold">&gt;</span> Automated Live Bank Syncing</li>
+                                <li><span class="text-neon font-bold">&gt;</span> Unlimited PDF &amp; CSV Statement Imports</li>
+                                <li><span class="text-neon font-bold">&gt;</span> Real-Time Cash Flow &amp; Net Worth Tracking</li>
+                                <li><span class="text-neon font-bold">&gt;</span> Full Year Access ($1.67/mo equivalent)</li>
+                            </ul>
+                        </div>
+                        <div class="mt-auto pt-8 border-t border-neon/20">
+                            <a href="/greenbar/?plan=pro_annual" onclick="gtag('event', 'begin_checkout', {'event_category': 'greenbar', 'event_label': 'greenbar_bank_sync_20yr'});" class="block text-center w-full bg-neon text-background hover:bg-white rounded-xl font-black py-4 transition-all duration-300 uppercase tracking-widest text-sm shadow-[0_0_20px_rgba(57,255,20,0.4)]">
+                                Activate in GreenBar App ($20/yr)
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </section>
 
         </div>
 

@@ -230,14 +230,13 @@ function renderGlobalComponents() {
                             </a>
                             <a href="${root}greenbar.html" class="block px-5 py-3 text-[10px] font-bold text-[#00FF41] hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between">
                                 GreenBar Personal Finance
-                                <span class="text-[8px] font-mono bg-[#00A86B]/20 text-[#00FF41] px-1.5 py-0.5 rounded border border-[#00A86B]/40">V1.0</span>
                             </a>
+                            <a href="${root}education.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-b border-white/5">Education Hub</a>
                             <a href="${root}b2b.html" class="block px-5 py-3 text-[10px] font-bold text-brand hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between">
                                 B2B Consultations
                             </a>
-                            <a href="${root}api.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-b border-white/5">Developer API</a>
-                            <a href="${root}education.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-b border-white/5">Education Hub</a>
                             <a href="${root}games.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest">Terminal Arcade</a>
+                            <a href="${root}api.html" class="hidden px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-t border-white/5">Developer API</a>
                         </div>
                     </div>
 
@@ -289,10 +288,10 @@ function renderGlobalComponents() {
                         Operator Dashboard
                     </a>
                     <a href="${root}greenbar.html" class="block px-6 py-2 text-sm text-[#00FF41] hover:text-white transition">- GreenBar Personal Finance</a>
-                    <a href="${root}b2b.html" class="block px-6 py-2 text-sm text-brand hover:text-white transition">- B2B Consultations</a>
-                    <a href="${root}api.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Developer API</a>
                     <a href="${root}education.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Education Hub</a>
+                    <a href="${root}b2b.html" class="block px-6 py-2 text-sm text-brand hover:text-white transition">- B2B Consultations</a>
                     <a href="${root}games.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Terminal Arcade</a>
+                    <a href="${root}api.html" class="hidden px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Developer API</a>
                 </div>
                 
                 <div class="pt-2 pb-2 border-b border-white/5 my-2">

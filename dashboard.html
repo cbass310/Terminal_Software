@@ -182,18 +182,20 @@
                     <span class="flex items-center gap-3"><span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Live Sportsboard</span>
                     <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.85)] shrink-0"></span>
                 </button>
-                <button id="tab-sports-ev" onclick="switchTab('sports-ev')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
-                    <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> +EV Ledger
-                </button>
-                <button id="tab-sports-matrix" onclick="switchTab('sports-matrix')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
-                    <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Live Odds Matrix
-                </button>
-                <button id="tab-sports-arb" onclick="switchTab('sports-arb')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
-                    <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Arbitrage Scanner
-                </button>
-                <button id="tab-sports-dfs" onclick="switchTab('sports-dfs')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
-                    <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> DFS Prop Engine
-                </button>
+                <div class="hidden flex-col gap-1" data-paused-sports-links>
+                    <button id="tab-sports-ev" onclick="switchTab('sports-ev')" class="hidden sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
+                        <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> +EV Ledger
+                    </button>
+                    <button id="tab-sports-matrix" onclick="switchTab('sports-matrix')" class="hidden sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
+                        <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Live Odds Matrix
+                    </button>
+                    <button id="tab-sports-arb" onclick="switchTab('sports-arb')" class="hidden sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
+                        <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Arbitrage Scanner
+                    </button>
+                    <button id="tab-sports-dfs" onclick="switchTab('sports-dfs')" class="hidden sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
+                        <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> DFS Prop Engine
+                    </button>
+                </div>
                 
                 <a href="ledger.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> View Settled Ledger
