@@ -1,0 +1,1334 @@
+// assets/js/live-bridge.js
+// Terminal Software — $0 Temporary Live Sportsboard, Odds & Ledger Bridge
+// Standalone module designed for one-line switchback when paid Odds API reactivates.
+
+const TEMP_BRIDGE_DEFAULT = true;
+
+(function (globalScope) {
+    'use strict';
+
+    if (typeof window !== 'undefined') {
+        window.TEMP_BRIDGE_DEFAULT = TEMP_BRIDGE_DEFAULT;
+    }
+
+    const BRIDGE_LEAGUES = [
+        { id: 'nfl', label: 'NFL', sport: 'football', league: 'nfl', path: 'football/nfl' },
+        { id: 'nba', label: 'NBA', sport: 'basketball', league: 'nba', path: 'basketball/nba' },
+        { id: 'nhl', label: 'NHL', sport: 'hockey', league: 'nhl', path: 'hockey/nhl' },
+        { id: 'ncaaf', label: 'NCAAF', sport: 'football', league: 'college-football', path: 'football/college-football' },
+        { id: 'ncaab', label: 'NCAAB', sport: 'basketball', league: 'mens-college-basketball', path: 'basketball/mens-college-basketball' },
+        { id: 'mlb', label: 'MLB', sport: 'baseball', league: 'mlb', path: 'baseball/mlb' },
+        { id: 'wnba', label: 'WNBA', sport: 'basketball', league: 'wnba', path: 'basketball/wnba' },
+        { id: 'mls', label: 'MLS', sport: 'soccer', league: 'usa.1', path: 'soccer/usa.1' }
+    ];
+
+    const POLL_INTERVAL_MS = 60000;
+
+    // =========================================================================
+    // 1. PURE LOGIC & DATA TRANSFORMATION HELPERS (TESTABLE VIA node:test)
+    // =========================================================================
+
+    function escapeBridgeHtml(unsafe) {
+        if (unsafe === null || unsafe === undefined) return '';
+        return String(unsafe)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    function normalizeAmericanOdds(raw) {
+        if (raw === null || raw === undefined || raw === '') return null;
+        const cleaned = String(raw).trim().toUpperCase();
+        if (cleaned === 'EVEN' || cleaned === 'PK' || cleaned === 'PICK') return '+100';
+        const num = parseInt(cleaned.replace(/[^0-9+-]/g, ''), 10);
+        if (isNaN(num) || num === 0) return null;
+        return num > 0 ? `+${num}` : `${num}`;
+    }
+
+    function americanToImpliedProbability(americanInput) {
+        const normalized = normalizeAmericanOdds(americanInput);
+        if (!normalized) return null;
+        const odds = parseInt(normalized, 10);
+        if (isNaN(odds) || odds === 0) return null;
+        let prob = 0;
+        if (odds < 0) {
+            prob = (Math.abs(odds) / (Math.abs(odds) + 100)) * 100;
+        } else {
+            prob = (100 / (odds + 100)) * 100;
+        }
+        return `${prob.toFixed(1)}%`;
+    }
+
+    function formatMoneylineDisplay(americanInput, formatMode = 'american') {
+        const normalized = normalizeAmericanOdds(americanInput);
+        if (!normalized) return '—';
+        if (formatMode === 'implied') {
+            return americanToImpliedProbability(normalized) || '—';
+        }
+        return normalized;
+    }
+
+    function sanitizeOddsProvider(rawProvider) {
+        const name = String(rawProvider || '').trim();
+        if (!name) return 'Consensus';
+        // Strict white-label rule: never display ESPN branding anywhere on the board
+        if (/espn/i.test(name)) return 'Consensus';
+        return name;
+    }
+
+    function parseSpreadPair(detailsStr, awayAbbr, homeAbbr) {
+        const details = String(detailsStr || '').trim();
+        if (!details) return { primary: null, awaySpread: null, homeSpread: null };
+        if (/^even$/i.test(details) || /^pk$/i.test(details)) {
+            return {
+                primary: 'PK',
+                awaySpread: `${awayAbbr} PK`,
+                homeSpread: `${homeAbbr} PK`
+            };
+        }
+        const match = details.match(/^([A-Za-z0-9.&]+)\s+([+-]?\d+(?:\.\d+)?)$/);
+        if (!match) {
+            return { primary: details, awaySpread: details, homeSpread: null };
+        }
+        const teamToken = match[1].toUpperCase();
+        const spreadNum = parseFloat(match[2]);
+        if (isNaN(spreadNum)) {
+            return { primary: details, awaySpread: details, homeSpread: null };
+        }
+        const fmt = (n) => (n > 0 ? `+${n}` : `${n}`);
+        if (teamToken === String(awayAbbr || '').toUpperCase()) {
+            return {
+                primary: `${awayAbbr} ${fmt(spreadNum)}`,
+                awaySpread: `${awayAbbr} ${fmt(spreadNum)}`,
+                homeSpread: `${homeAbbr} ${fmt(-spreadNum)}`
+            };
+        }
+        if (teamToken === String(homeAbbr || '').toUpperCase()) {
+            return {
+                primary: `${homeAbbr} ${fmt(spreadNum)}`,
+                awaySpread: `${awayAbbr} ${fmt(-spreadNum)}`,
+                homeSpread: `${homeAbbr} ${fmt(spreadNum)}`
+            };
+        }
+        return {
+            primary: `${teamToken} ${fmt(spreadNum)}`,
+            awaySpread: `${teamToken} ${fmt(spreadNum)}`,
+            homeSpread: null
+        };
+    }
+
+    function parseScoreboardEvent(event, leagueConfig, nowMs = Date.now()) {
+        if (!event || !leagueConfig) return null;
+        const comp = Array.isArray(event.competitions) ? event.competitions[0] : null;
+        const statusType = event.status?.type || comp?.status?.type || {};
+        const state = statusType.state || 'pre'; // 'in', 'pre', 'post'
+        const startTimeMs = event.date ? new Date(event.date).getTime() : nowMs;
+        const timeDiff = startTimeMs - nowMs;
+
+        const maxPastMs = 36 * 60 * 60 * 1000;
+        const maxFutureMs = 72 * 60 * 60 * 1000;
+
+        // Auto-hide off-season or stale events
+        if (state === 'post' && Math.abs(timeDiff) > maxPastMs) return null;
+        if (state === 'pre' && (timeDiff < -12 * 3600 * 1000 || timeDiff > maxFutureMs)) return null;
+
+        if (!comp || !Array.isArray(comp.competitors)) return null;
+
+        const homeComp = comp.competitors.find(c => c.homeAway === 'home');
+        const awayComp = comp.competitors.find(c => c.homeAway === 'away');
+        if (!homeComp || !awayComp) return null;
+
+        const oddsObj = Array.isArray(comp.odds) && comp.odds.length > 0 ? comp.odds[0] : null;
+
+        const awayAbbr = String(awayComp.team?.abbreviation || (awayComp.team?.shortDisplayName || awayComp.team?.name || 'AWY').substring(0, 3)).toUpperCase();
+        const homeAbbr = String(homeComp.team?.abbreviation || (homeComp.team?.shortDisplayName || homeComp.team?.name || 'HME').substring(0, 3)).toUpperCase();
+
+        const rawAwayML = oddsObj?.awayTeamOdds?.moneyLine
+            ?? oddsObj?.moneyline?.away?.close?.odds
+            ?? oddsObj?.moneyline?.away?.open?.odds
+            ?? null;
+        const rawHomeML = oddsObj?.homeTeamOdds?.moneyLine
+            ?? oddsObj?.moneyline?.home?.close?.odds
+            ?? oddsObj?.moneyline?.home?.open?.odds
+            ?? null;
+
+        const awayML = normalizeAmericanOdds(rawAwayML);
+        const homeML = normalizeAmericanOdds(rawHomeML);
+        const spreadDetails = oddsObj?.details ? String(oddsObj.details).trim() : null;
+        const overUnder = (oddsObj && oddsObj.overUnder !== undefined && oddsObj.overUnder !== null && !isNaN(parseFloat(oddsObj.overUnder)))
+            ? parseFloat(oddsObj.overUnder)
+            : null;
+        const provider = oddsObj ? sanitizeOddsProvider(oddsObj.provider?.name) : null;
+
+        const awaySpreadOdds = normalizeAmericanOdds(
+            oddsObj?.awayTeamOdds?.spreadOdds ?? oddsObj?.pointSpread?.away?.close?.odds ?? '-110'
+        ) || '-110';
+        const homeSpreadOdds = normalizeAmericanOdds(
+            oddsObj?.homeTeamOdds?.spreadOdds ?? oddsObj?.pointSpread?.home?.close?.odds ?? '-110'
+        ) || '-110';
+        const overOdds = normalizeAmericanOdds(oddsObj?.overOdds ?? oddsObj?.total?.over?.close?.odds ?? '-110') || '-110';
+        const underOdds = normalizeAmericanOdds(oddsObj?.underOdds ?? oddsObj?.total?.under?.close?.odds ?? '-110') || '-110';
+
+        const priority = state === 'in' ? 1 : (state === 'pre' ? 2 : 3);
+        const statusShort = statusType.shortDetail || statusType.detail || (state === 'in' ? 'LIVE' : state === 'post' ? 'FINAL' : 'SCHED');
+
+        return {
+            id: String(event.id || `${leagueConfig.id}_${awayAbbr}_${homeAbbr}`),
+            leagueId: leagueConfig.id,
+            leagueLabel: leagueConfig.label,
+            sportSlug: leagueConfig.sport,
+            leagueSlug: leagueConfig.league,
+            state,
+            priority,
+            isLive: state === 'in',
+            startTimeMs,
+            statusShort,
+            statusDetail: statusType.detail || statusShort,
+            venue: comp.venue?.fullName || '',
+            broadcast: comp.broadcasts?.[0]?.names?.[0] || comp.geoBroadcasts?.[0]?.media?.shortName || '',
+            matchName: `${awayAbbr} @ ${homeAbbr}`,
+            away: {
+                abbr: awayAbbr,
+                shortName: awayComp.team?.shortDisplayName || awayComp.team?.name || awayAbbr,
+                displayName: awayComp.team?.displayName || awayComp.team?.name || awayAbbr,
+                logo: awayComp.team?.logo || (awayComp.team?.logos && awayComp.team.logos[0]?.href) || '',
+                record: awayComp.records?.[0]?.summary || '',
+                score: state === 'pre' ? '—' : String(awayComp.score ?? '0'),
+                winner: Boolean(awayComp.winner),
+                moneyline: awayML
+            },
+            home: {
+                abbr: homeAbbr,
+                shortName: homeComp.team?.shortDisplayName || homeComp.team?.name || homeAbbr,
+                displayName: homeComp.team?.displayName || homeComp.team?.name || homeAbbr,
+                logo: homeComp.team?.logo || (homeComp.team?.logos && homeComp.team.logos[0]?.href) || '',
+                record: homeComp.records?.[0]?.summary || '',
+                score: state === 'pre' ? '—' : String(homeComp.score ?? '0'),
+                winner: Boolean(homeComp.winner),
+                moneyline: homeML
+            },
+            odds: {
+                details: spreadDetails,
+                overUnder,
+                provider,
+                awayML,
+                homeML,
+                awaySpreadOdds,
+                homeSpreadOdds,
+                overOdds,
+                underOdds
+            }
+        };
+    }
+
+    function sortBridgeGames(games) {
+        return (Array.isArray(games) ? games.slice() : []).sort((a, b) => {
+            if (a.priority !== b.priority) return a.priority - b.priority;
+            if (a.state === 'post' && b.state === 'post') {
+                return b.startTimeMs - a.startTimeMs; // Most recent finals first
+            }
+            return a.startTimeMs - b.startTimeMs; // Earliest upcoming/live first
+        });
+    }
+
+    function filterBridgeGames(games, filters = {}) {
+        const { league = 'all', liveOnly = false, search = '' } = filters;
+        const q = String(search || '').trim().toLowerCase();
+        return (Array.isArray(games) ? games : []).filter(game => {
+            if (league && league !== 'all' && game.leagueId !== league) return false;
+            if (liveOnly && !game.isLive) return false;
+            if (q) {
+                const haystack = `${game.leagueLabel} ${game.matchName} ${game.away.displayName} ${game.away.shortName} ${game.away.abbr} ${game.home.displayName} ${game.home.shortName} ${game.home.abbr} ${game.odds?.details || ''}`.toLowerCase();
+                if (!haystack.includes(q)) return false;
+            }
+            return true;
+        });
+    }
+
+    function buildBetSidesForGame(game) {
+        if (!game) return [];
+        const sides = [];
+        const awayAbbr = game.away.abbr;
+        const homeAbbr = game.home.abbr;
+
+        if (game.odds?.awayML) {
+            sides.push({
+                label: `${awayAbbr} ML`,
+                target: `${awayAbbr} ML`,
+                odds: game.odds.awayML,
+                market: 'MONEYLINE'
+            });
+        } else {
+            sides.push({
+                label: `${awayAbbr} ML`,
+                target: `${awayAbbr} ML`,
+                odds: '-110',
+                market: 'MONEYLINE'
+            });
+        }
+
+        if (game.odds?.homeML) {
+            sides.push({
+                label: `${homeAbbr} ML`,
+                target: `${homeAbbr} ML`,
+                odds: game.odds.homeML,
+                market: 'MONEYLINE'
+            });
+        } else {
+            sides.push({
+                label: `${homeAbbr} ML`,
+                target: `${homeAbbr} ML`,
+                odds: '-110',
+                market: 'MONEYLINE'
+            });
+        }
+
+        if (game.odds?.details) {
+            const pair = parseSpreadPair(game.odds.details, awayAbbr, homeAbbr);
+            if (pair.awaySpread) {
+                sides.push({
+                    label: pair.awaySpread,
+                    target: pair.awaySpread,
+                    odds: game.odds.awaySpreadOdds || '-110',
+                    market: 'SPREAD'
+                });
+            }
+            if (pair.homeSpread && pair.homeSpread !== pair.awaySpread) {
+                sides.push({
+                    label: pair.homeSpread,
+                    target: pair.homeSpread,
+                    odds: game.odds.homeSpreadOdds || '-110',
+                    market: 'SPREAD'
+                });
+            }
+        }
+
+        if (game.odds?.overUnder !== null && game.odds?.overUnder !== undefined) {
+            sides.push({
+                label: `OVER ${game.odds.overUnder}`,
+                target: `OVER ${game.odds.overUnder}`,
+                odds: game.odds.overOdds || '-110',
+                market: 'TOTAL'
+            });
+            sides.push({
+                label: `UNDER ${game.odds.overUnder}`,
+                target: `UNDER ${game.odds.overUnder}`,
+                odds: game.odds.underOdds || '-110',
+                market: 'TOTAL'
+            });
+        }
+
+        return sides;
+    }
+
+    function formatPreGameTime(startTimeMs, fallbackText) {
+        if (!startTimeMs) return fallbackText || 'SCHED';
+        try {
+            const dt = new Date(startTimeMs);
+            const now = new Date();
+            const isToday = dt.toDateString() === now.toDateString();
+            const timeStr = dt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+            if (isToday) return timeStr;
+            const dayStr = dt.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
+            return `${dayStr} ${timeStr}`;
+        } catch (e) {
+            return fallbackText || 'SCHED';
+        }
+    }
+
+    // Export pure helpers for Node unit testing
+    const bridgeExports = {
+        TEMP_BRIDGE_DEFAULT,
+        BRIDGE_LEAGUES,
+        normalizeAmericanOdds,
+        americanToImpliedProbability,
+        formatMoneylineDisplay,
+        sanitizeOddsProvider,
+        parseSpreadPair,
+        parseScoreboardEvent,
+        sortBridgeGames,
+        filterBridgeGames,
+        buildBetSidesForGame
+    };
+
+    if (typeof module === 'object' && module.exports) {
+        module.exports = bridgeExports;
+        if (typeof window === 'undefined') return;
+    }
+
+    // =========================================================================
+    // 2. BROWSER RUNTIME STATE & LIVE TELEMETRY FETCHING
+    // =========================================================================
+
+    const state = {
+        games: [],
+        gamesById: new Map(),
+        activeLeagues: [], // [{ id, label, count }]
+        selectedLeague: 'all',
+        liveOnly: false,
+        oddsFormat: 'american', // 'american' | 'implied'
+        searchQuery: '',
+        isLoading: true,
+        lastUpdatedMs: 0,
+        pollTimer: null,
+        modalGame: null,
+        modalSides: [],
+        modalSelectedSideIdx: 0
+    };
+
+    function getBridgeToast(msg, type = 'success') {
+        if (typeof window.showToast === 'function') {
+            window.showToast(msg, type);
+            return;
+        }
+        const existing = document.getElementById('terminal-toast');
+        if (existing) existing.remove();
+        const toast = document.createElement('div');
+        toast.id = 'terminal-toast';
+        const color = type === 'success'
+            ? 'border-neon text-neon shadow-[0_0_15px_rgba(57,255,20,0.2)]'
+            : 'border-redAccent text-redAccent shadow-[0_0_15px_rgba(239,68,68,0.2)]';
+        toast.className = `fixed top-24 left-1/2 -translate-x-1/2 z-[250] bg-black/90 backdrop-blur-xl border ${color} px-6 py-3 rounded-full font-mono text-xs font-black uppercase tracking-widest transition-all duration-300`;
+        toast.textContent = msg;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 3200);
+    }
+
+    async function fetchBridgeScoreboards(isSilent = false) {
+        if (!isSilent && state.games.length === 0) {
+            state.isLoading = true;
+            renderBridgeBoard();
+        }
+
+        const results = await Promise.allSettled(
+            BRIDGE_LEAGUES.map(async (lg) => {
+                const url = `https://site.api.espn.com/apis/site/v2/sports/${lg.path}/scoreboard`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const json = await res.json();
+                return { leagueConfig: lg, events: Array.isArray(json.events) ? json.events : [] };
+            })
+        );
+
+        const nowMs = Date.now();
+        const parsed = [];
+        const leagueCounts = new Map();
+
+        results.forEach(item => {
+            if (item.status !== 'fulfilled' || !item.value) return;
+            const { leagueConfig, events } = item.value;
+            events.forEach(ev => {
+                const game = parseScoreboardEvent(ev, leagueConfig, nowMs);
+                if (!game) return;
+                parsed.push(game);
+                leagueCounts.set(leagueConfig.id, (leagueCounts.get(leagueConfig.id) || 0) + 1);
+            });
+        });
+
+        const sorted = sortBridgeGames(parsed);
+        state.games = sorted;
+        state.gamesById = new Map(sorted.map(g => [g.id, g]));
+        state.activeLeagues = BRIDGE_LEAGUES
+            .filter(lg => (leagueCounts.get(lg.id) || 0) > 0)
+            .map(lg => ({ id: lg.id, label: lg.label, count: leagueCounts.get(lg.id) || 0 }));
+
+        // Preserve user's selected league if it is still active; otherwise fall back to 'all'
+        if (state.selectedLeague !== 'all' && !leagueCounts.has(state.selectedLeague)) {
+            state.selectedLeague = 'all';
+        }
+
+        state.isLoading = false;
+        state.lastUpdatedMs = nowMs;
+
+        syncLeagueDropdownOptions();
+        updateLiveSyncPill();
+        renderBridgeBoard();
+        updateBridgeBottomTicker();
+    }
+
+    function syncLeagueDropdownOptions() {
+        const selectEl = document.getElementById('bridge-league-filter');
+        if (!selectEl) return;
+
+        const totalCount = state.games.length;
+        let html = `<option value="all">ALL SPORTS (${totalCount})</option>`;
+        state.activeLeagues.forEach(lg => {
+            const selectedAttr = state.selectedLeague === lg.id ? 'selected' : '';
+            html += `<option value="${escapeBridgeHtml(lg.id)}" ${selectedAttr}>${escapeBridgeHtml(lg.label)} (${lg.count})</option>`;
+        });
+        selectEl.innerHTML = html;
+        selectEl.value = state.selectedLeague;
+    }
+
+    function updateLiveSyncPill() {
+        const textEl = document.getElementById('bridge-sync-text');
+        const liveCountEl = document.getElementById('bridge-live-only-count');
+        const total = state.games.length;
+        const liveCount = state.games.filter(g => g.isLive).length;
+
+        if (textEl) {
+            if (state.isLoading && total === 0) {
+                textEl.textContent = 'LIVE TELEMETRY FEED // SYNCING SLATE...';
+            } else {
+                textEl.textContent = `LIVE TELEMETRY FEED // ${total} GAMES ACTIVE`;
+            }
+        }
+        if (liveCountEl) {
+            liveCountEl.textContent = String(liveCount);
+        }
+    }
+
+    function updateBridgeBottomTicker() {
+        if (typeof window.currentActiveTab !== 'undefined' && window.currentActiveTab && window.currentActiveTab !== 'live-bridge') {
+            return;
+        }
+        const wrapper = document.getElementById('global-ticker-wrapper');
+        const container = document.getElementById('ticker-container');
+        if (!wrapper || !container || state.games.length === 0) return;
+
+        wrapper.classList.remove('hidden');
+        const items = state.games.slice(0, 14).map(game => {
+            const statusChip = game.isLive
+                ? `<span class="text-redAccent font-black">LIVE</span>`
+                : `<span class="text-cyanAccent">${escapeBridgeHtml(game.state === 'post' ? 'FINAL' : formatPreGameTime(game.startTimeMs, game.statusShort))}</span>`;
+            const spreadPart = game.odds?.details ? `<span class="text-slate-500">|</span> <span class="text-neon">${escapeBridgeHtml(game.odds.details)}</span>` : '';
+            const totalPart = game.odds?.overUnder !== null ? `<span class="text-slate-500">|</span> <span class="text-slate-300">O/U ${escapeBridgeHtml(String(game.odds.overUnder))}</span>` : '';
+            return `<div class="inline-flex items-center gap-2.5 px-6 font-mono text-xs uppercase tracking-widest whitespace-nowrap shrink-0">
+                <span class="px-1.5 py-0.5 rounded bg-white/10 text-neon text-[9px] font-black">${escapeBridgeHtml(game.leagueLabel)}</span>
+                <span class="text-white font-bold">${escapeBridgeHtml(game.away.abbr)} ${escapeBridgeHtml(game.away.score)} @ ${escapeBridgeHtml(game.home.abbr)} ${escapeBridgeHtml(game.home.score)}</span>
+                <span class="text-slate-500">|</span>
+                ${statusChip}
+                ${spreadPart}
+                ${totalPart}
+            </div>`;
+        });
+        const rowHtml = items.join(`<span class="text-slate-600 font-bold px-2 shrink-0">•</span>`);
+        container.innerHTML = `<div class="flex items-center shrink-0 w-max">${rowHtml}<span class="text-slate-600 font-bold px-8 shrink-0">•</span>${rowHtml}</div>`;
+    }
+
+    // =========================================================================
+    // 3. CARD RENDERING & TOOLBAR INTERACTIONS
+    // =========================================================================
+
+    function renderTeamLogoBadge(teamObj, accentTextClass) {
+        const safeAbbr = escapeBridgeHtml((teamObj.abbr || 'TM').substring(0, 3));
+        const fallbackSpan = `<span class=\\'font-mono font-black text-[9px] ${accentTextClass}\\'>${safeAbbr}</span>`;
+        if (teamObj.logo) {
+            return `
+                <div class="w-7 h-7 rounded-full bg-white/10 border border-white/15 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
+                    <img src="${escapeBridgeHtml(teamObj.logo)}" alt="${safeAbbr}" class="w-full h-full object-contain" onerror="this.outerHTML='${fallbackSpan}'">
+                </div>
+            `;
+        }
+        return `
+            <div class="w-7 h-7 rounded-full bg-white/10 border border-white/15 p-1 flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
+                <span class="font-mono font-black text-[9px] ${accentTextClass}">${safeAbbr}</span>
+            </div>
+        `;
+    }
+
+    function buildAskAIPromptForGame(game) {
+        const statusDesc = game.isLive
+            ? `LIVE (${game.statusShort}), score ${game.away.shortName} ${game.away.score} - ${game.home.shortName} ${game.home.score}`
+            : game.state === 'post'
+                ? `FINAL (${game.away.shortName} ${game.away.score} - ${game.home.shortName} ${game.home.score})`
+                : `UPCOMING (${formatPreGameTime(game.startTimeMs, game.statusShort)})`;
+        const spreadTxt = game.odds?.details ? `Spread: ${game.odds.details}` : 'Spread: N/A';
+        const totalTxt = game.odds?.overUnder !== null ? `Total: O/U ${game.odds.overUnder}` : 'Total: N/A';
+        const mlTxt = `Moneylines: ${game.away.abbr} ${game.odds?.awayML || 'N/A'} / ${game.home.abbr} ${game.odds?.homeML || 'N/A'}`;
+        return `Analyze the ${game.leagueLabel} matchup ${game.away.displayName} @ ${game.home.displayName} [${statusDesc}]. Market lines — ${spreadTxt}, ${totalTxt}, ${mlTxt}. Break down implied win probabilities, key pace/matchup edges, and actionable value angles.`;
+    }
+
+    function createBridgeMatchupCard(game) {
+        const safeId = escapeBridgeHtml(game.id);
+        const leagueBadge = (typeof window.getLeagueBadgeHtml === 'function')
+            ? window.getLeagueBadgeHtml(game.leagueLabel, game.sportSlug)
+            : `<span class="px-2 py-0.5 rounded-lg bg-white/10 border border-white/15 text-white font-mono text-[9px] font-black uppercase tracking-widest">${escapeBridgeHtml(game.leagueLabel)}</span>`;
+
+        let statusBadge = '';
+        if (game.isLive) {
+            const liveDetail = String(game.statusShort || 'LIVE').replace(/^in progress\s*/i, '').trim();
+            statusBadge = `
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-redAccent/20 border border-redAccent/50 text-redAccent font-mono text-[9px] font-black uppercase tracking-widest animate-pulse">
+                    <span class="w-1.5 h-1.5 rounded-full bg-redAccent"></span>
+                    LIVE • ${escapeBridgeHtml(liveDetail)}
+                </span>
+            `;
+        } else if (game.state === 'pre') {
+            statusBadge = `
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-neon/10 border border-neon/35 text-neon font-mono text-[9px] font-black uppercase tracking-widest">
+                    ${escapeBridgeHtml(formatPreGameTime(game.startTimeMs, game.statusShort))}
+                </span>
+            `;
+        } else {
+            statusBadge = `
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-slate-400 font-mono text-[9px] font-bold uppercase tracking-widest">
+                    ${escapeBridgeHtml(game.statusShort || 'FINAL')}
+                </span>
+            `;
+        }
+
+        const awayMLDisplay = formatMoneylineDisplay(game.away.moneyline, state.oddsFormat);
+        const homeMLDisplay = formatMoneylineDisplay(game.home.moneyline, state.oddsFormat);
+
+        const awayScoreClass = (game.state === 'post' && game.away.winner) || game.isLive ? 'text-white' : 'text-slate-300';
+        const homeScoreClass = (game.state === 'post' && game.home.winner) || game.isLive ? 'text-white' : 'text-slate-300';
+
+        const spreadPill = game.odds?.details
+            ? `<span class="px-2 py-1 rounded-lg bg-black/60 border border-white/10 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap"><span class="text-slate-500 mr-1">SPR</span>${escapeBridgeHtml(game.odds.details)}</span>`
+            : `<span class="px-2 py-1 rounded-lg bg-black/40 border border-white/5 font-mono text-[10px] text-slate-500 whitespace-nowrap">SPR —</span>`;
+
+        const totalPill = game.odds?.overUnder !== null && game.odds?.overUnder !== undefined
+            ? `<span class="px-2 py-1 rounded-lg bg-black/60 border border-white/10 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap"><span class="text-slate-500 mr-1">O/U</span>${escapeBridgeHtml(String(game.odds.overUnder))}</span>`
+            : `<span class="px-2 py-1 rounded-lg bg-black/40 border border-white/5 font-mono text-[10px] text-slate-500 whitespace-nowrap">O/U —</span>`;
+
+        const providerPill = game.odds?.provider
+            ? `<span class="ml-auto font-mono text-[8px] font-bold uppercase tracking-widest text-slate-500 px-1.5 py-0.5 rounded bg-white/5 border border-white/5 truncate max-w-[90px]" title="Market Line Source">${escapeBridgeHtml(game.odds.provider)}</span>`
+            : '';
+
+        const mlHeaderLabel = state.oddsFormat === 'implied' ? 'IMP %' : 'ML';
+
+        return `
+            <article
+                data-bridge-game-id="${safeId}"
+                onclick="openBridgeGameIntel('${safeId}')"
+                class="group bg-white/5 hover:bg-white/[0.08] backdrop-blur-md border ${game.isLive ? 'border-redAccent/35 hover:border-redAccent/70' : 'border-white/10 hover:border-neon/50'} rounded-2xl p-4 transition-all duration-200 shadow-xl hover:shadow-[0_0_25px_rgba(57,255,20,0.08)] cursor-pointer flex flex-col justify-between gap-3.5 relative overflow-hidden"
+            >
+                <!-- Header: League Badge + Status Badge -->
+                <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+                    <div class="flex items-center gap-2 min-w-0">
+                        ${leagueBadge}
+                    </div>
+                    ${statusBadge}
+                </div>
+
+                <!-- Column Micro-Header -->
+                <div class="flex items-center justify-between text-[8px] font-mono uppercase tracking-widest text-slate-500 -mb-2 px-0.5">
+                    <span>MATCHUP</span>
+                    <div class="flex items-center gap-5">
+                        <span class="w-12 text-right">${mlHeaderLabel}</span>
+                        <span class="w-8 text-right">PTS</span>
+                    </div>
+                </div>
+
+                <!-- Away & Home Team Rows -->
+                <div class="space-y-2.5">
+                    <!-- Away Team -->
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                            ${renderTeamLogoBadge(game.away, 'text-cyanAccent')}
+                            <div class="min-w-0">
+                                <div class="font-heading font-black text-xs sm:text-sm text-white uppercase tracking-wide truncate leading-tight">
+                                    ${escapeBridgeHtml(game.away.shortName)}
+                                </div>
+                                <div class="font-mono text-[9px] text-slate-400 uppercase tracking-wider leading-tight">
+                                    ${escapeBridgeHtml(game.away.abbr)}${game.away.record ? ` • ${escapeBridgeHtml(game.away.record)}` : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-5 shrink-0">
+                            <span class="w-12 text-right font-mono text-[11px] font-bold ${awayMLDisplay !== '—' ? 'text-cyanAccent' : 'text-slate-600'} tabular-nums">
+                                ${escapeBridgeHtml(awayMLDisplay)}
+                            </span>
+                            <span class="w-8 text-right font-mono text-base font-black ${awayScoreClass} tabular-nums">
+                                ${escapeBridgeHtml(game.away.score)}
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Home Team -->
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                            ${renderTeamLogoBadge(game.home, 'text-neon')}
+                            <div class="min-w-0">
+                                <div class="font-heading font-black text-xs sm:text-sm text-white uppercase tracking-wide truncate leading-tight">
+                                    ${escapeBridgeHtml(game.home.shortName)}
+                                </div>
+                                <div class="font-mono text-[9px] text-slate-400 uppercase tracking-wider leading-tight">
+                                    ${escapeBridgeHtml(game.home.abbr)}${game.home.record ? ` • ${escapeBridgeHtml(game.home.record)}` : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-5 shrink-0">
+                            <span class="w-12 text-right font-mono text-[11px] font-bold ${homeMLDisplay !== '—' ? 'text-cyanAccent' : 'text-slate-600'} tabular-nums">
+                                ${escapeBridgeHtml(homeMLDisplay)}
+                            </span>
+                            <span class="w-8 text-right font-mono text-base font-black ${homeScoreClass} tabular-nums">
+                                ${escapeBridgeHtml(game.home.score)}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer: Odds Strip + Action Buttons -->
+                <div class="pt-3 border-t border-white/10 space-y-2.5">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        ${spreadPill}
+                        ${totalPill}
+                        ${providerPill}
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <button
+                            type="button"
+                            onclick="event.stopPropagation(); openBridgeLogPlayModal('${safeId}');"
+                            class="py-2 px-2.5 rounded-xl bg-neon/10 hover:bg-neon text-neon hover:text-background border border-neon/40 font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer text-center shadow-[0_0_12px_rgba(57,255,20,0.08)]"
+                        >
+                            [ + LOG PLAY ]
+                        </button>
+                        <button
+                            type="button"
+                            onclick="event.stopPropagation(); triggerBridgeAskAI('${safeId}');"
+                            class="py-2 px-2.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer text-center shadow-[0_0_12px_rgba(6,182,212,0.1)]"
+                        >
+                            [ ASK AI ]
+                        </button>
+                    </div>
+                </div>
+            </article>
+        `;
+    }
+
+    function renderBridgeBoard() {
+        const gridEl = document.getElementById('live-bridge-grid');
+        if (!gridEl) return;
+
+        if (state.isLoading && state.games.length === 0) {
+            gridEl.innerHTML = `
+                <div class="col-span-full text-center py-20 bg-white/5 border border-white/10 rounded-2xl">
+                    <div class="inline-block w-10 h-10 border-4 border-white/10 border-t-neon rounded-full animate-spin mb-5"></div>
+                    <p class="font-mono font-bold text-neon text-xs uppercase tracking-widest animate-pulse">Synchronizing Multi-League Live Sportsboard...</p>
+                </div>
+            `;
+            return;
+        }
+
+        const filtered = filterBridgeGames(state.games, {
+            league: state.selectedLeague,
+            liveOnly: state.liveOnly,
+            search: state.searchQuery
+        });
+
+        if (filtered.length === 0) {
+            const hasActiveFilter = state.liveOnly || Boolean(state.searchQuery.trim()) || state.selectedLeague !== 'all';
+            const reason = state.liveOnly
+                ? 'NO GAMES ARE CURRENTLY IN PROGRESS FOR THIS FILTER.'
+                : state.searchQuery
+                    ? `NO MATCHUPS MATCHED "${escapeBridgeHtml(state.searchQuery.toUpperCase())}".`
+                    : 'NO ACTIVE GAMES IN CURRENT SLATE WINDOW.';
+
+            gridEl.innerHTML = `
+                <div class="col-span-full border border-dashed border-white/20 bg-white/5 backdrop-blur-md rounded-2xl p-12 text-center shadow-lg">
+                    <p class="text-slate-300 font-mono font-bold text-xs tracking-widest uppercase mb-4">${reason}</p>
+                    <button
+                        type="button"
+                        onclick="${hasActiveFilter ? 'resetBridgeFilters()' : 'refreshLiveBridge()'}"
+                        class="px-5 py-2.5 rounded-xl bg-neon/15 hover:bg-neon text-neon hover:text-background border border-neon/40 font-mono text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer"
+                    >
+                        ${hasActiveFilter ? 'Reset Board Filters' : 'Refresh Live Feed'}
+                    </button>
+                </div>
+            `;
+            return;
+        }
+
+        gridEl.innerHTML = filtered.map(createBridgeMatchupCard).join('');
+    }
+
+    // Toolbar Event Handlers
+    window.setBridgeLeagueFilter = function (leagueId) {
+        state.selectedLeague = leagueId || 'all';
+        renderBridgeBoard();
+    };
+
+    window.toggleBridgeLiveOnly = function () {
+        state.liveOnly = !state.liveOnly;
+        const btn = document.getElementById('bridge-live-only-btn');
+        if (btn) {
+            if (state.liveOnly) {
+                btn.className = 'px-3.5 py-2 rounded-full font-mono text-[10px] font-black uppercase tracking-widest border transition-all cursor-pointer flex items-center gap-2 bg-redAccent/20 text-redAccent border-redAccent/60 shadow-[0_0_14px_rgba(239,68,68,0.25)]';
+            } else {
+                btn.className = 'px-3.5 py-2 rounded-full font-mono text-[10px] font-bold uppercase tracking-widest border transition-all cursor-pointer flex items-center gap-2 bg-black/60 text-slate-300 border-white/15 hover:border-white/35 hover:text-white';
+            }
+        }
+        renderBridgeBoard();
+    };
+
+    window.setBridgeOddsFormat = function (formatMode) {
+        state.oddsFormat = formatMode === 'implied' ? 'implied' : 'american';
+        const btnAm = document.getElementById('bridge-odds-american');
+        const btnImp = document.getElementById('bridge-odds-implied');
+        const activeCls = 'px-3 py-1.5 rounded-full font-mono text-[10px] font-black uppercase tracking-widest bg-neon text-background shadow-[0_0_12px_rgba(57,255,20,0.3)] transition-all cursor-pointer';
+        const inactiveCls = 'px-3 py-1.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-white transition-all cursor-pointer';
+        if (btnAm && btnImp) {
+            btnAm.className = state.oddsFormat === 'american' ? activeCls : inactiveCls;
+            btnImp.className = state.oddsFormat === 'implied' ? activeCls : inactiveCls;
+        }
+        renderBridgeBoard();
+    };
+
+    window.setBridgeSearchQuery = function (val) {
+        state.searchQuery = String(val || '');
+        renderBridgeBoard();
+    };
+
+    window.resetBridgeFilters = function () {
+        state.selectedLeague = 'all';
+        state.liveOnly = false;
+        state.searchQuery = '';
+        const selectEl = document.getElementById('bridge-league-filter');
+        if (selectEl) selectEl.value = 'all';
+        const searchEl = document.getElementById('bridge-search-input');
+        if (searchEl) searchEl.value = '';
+        const liveBtn = document.getElementById('bridge-live-only-btn');
+        if (liveBtn) {
+            liveBtn.className = 'px-3.5 py-2 rounded-full font-mono text-[10px] font-bold uppercase tracking-widest border transition-all cursor-pointer flex items-center gap-2 bg-black/60 text-slate-300 border-white/15 hover:border-white/35 hover:text-white';
+        }
+        renderBridgeBoard();
+    };
+
+    window.triggerBridgeAskAI = function (gameId) {
+        const game = state.gamesById.get(String(gameId));
+        if (!game) return;
+        const prompt = buildAskAIPromptForGame(game);
+        if (typeof window.openTerminalAIWithPrompt === 'function') {
+            window.openTerminalAIWithPrompt(prompt);
+        } else {
+            window.location.href = `terminal-ai.html?q=${encodeURIComponent(prompt)}`;
+        }
+    };
+
+    // =========================================================================
+    // 4. WHITE-LABELED GAME INTEL MODAL (WITH [ + LOG PLAY ] & [ ASK AI ])
+    // =========================================================================
+
+    window.openBridgeGameIntel = async function (gameId) {
+        const game = state.gamesById.get(String(gameId));
+        if (!game) return;
+
+        const modal = document.getElementById('espn-game-modal');
+        const content = document.getElementById('espn-game-content');
+        if (!modal || !content) return;
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        content.innerHTML = `
+            <div class="bg-[#0b1120]/95 border border-white/15 rounded-3xl p-8 shadow-[0_0_60px_rgba(0,0,0,0.9)] text-center relative overflow-hidden">
+                <div class="inline-block w-10 h-10 border-4 border-white/10 border-t-neon rounded-full animate-spin mb-4"></div>
+                <p class="font-mono font-bold text-neon text-xs uppercase tracking-widest animate-pulse">Loading Game Intel &amp; Live Box Score...</p>
+            </div>
+        `;
+        setTimeout(() => {
+            modal.classList.remove('opacity-0');
+            content.classList.remove('scale-95');
+        }, 10);
+
+        let summaryData = null;
+        try {
+            const summaryUrl = `https://site.api.espn.com/apis/site/v2/sports/${game.sportSlug}/${game.leagueSlug}/summary?event=${encodeURIComponent(game.id)}`;
+            const res = await fetch(summaryUrl);
+            if (res.ok) summaryData = await res.json();
+        } catch (err) {
+            // Fall back cleanly to scoreboard snapshot data
+        }
+
+        const headerComp = summaryData?.header?.competitions?.[0];
+        const competitors = headerComp?.competitors || [];
+        const awayComp = competitors.find(c => c.homeAway === 'away') || {};
+        const homeComp = competitors.find(c => c.homeAway === 'home') || {};
+
+        const venueName = summaryData?.gameInfo?.venue?.fullName || game.venue || 'Official Venue';
+        const venueCity = summaryData?.gameInfo?.venue?.address?.city || '';
+        const broadcast = headerComp?.broadcasts?.[0]?.media?.shortName || game.broadcast || '';
+        const statusDetail = headerComp?.status?.type?.detail || game.statusDetail || game.statusShort;
+
+        // Linescore Table
+        const awayLines = Array.isArray(awayComp.linescores) ? awayComp.linescores : [];
+        const homeLines = Array.isArray(homeComp.linescores) ? homeComp.linescores : [];
+        const periodCount = Math.max(awayLines.length, homeLines.length);
+        let linescoreHtml = '';
+
+        if (periodCount > 0) {
+            const periodPrefix = game.sportSlug === 'baseball' ? '' : (game.sportSlug === 'hockey' ? 'P' : 'Q');
+            let periodHeaders = '';
+            let awayCells = '';
+            let homeCells = '';
+            for (let i = 0; i < periodCount; i++) {
+                const pLabel = game.sportSlug === 'baseball' ? `${i + 1}` : (i >= 4 ? `OT${i > 4 ? i - 3 : ''}` : `${periodPrefix}${i + 1}`);
+                periodHeaders += `<th class="px-2.5 py-2 text-center text-slate-400 font-mono text-[10px]">${pLabel}</th>`;
+                awayCells += `<td class="px-2.5 py-2 text-center text-slate-300 font-mono text-xs tabular-nums">${escapeBridgeHtml(String(awayLines[i]?.displayValue ?? awayLines[i]?.value ?? '-'))}</td>`;
+                homeCells += `<td class="px-2.5 py-2 text-center text-slate-300 font-mono text-xs tabular-nums">${escapeBridgeHtml(String(homeLines[i]?.displayValue ?? homeLines[i]?.value ?? '-'))}</td>`;
+            }
+            linescoreHtml = `
+                <div class="bg-black/50 border border-white/10 rounded-2xl p-4 mb-5 overflow-x-auto custom-scrollbar">
+                    <div class="text-[9px] font-mono font-bold text-slate-500 uppercase tracking-widest mb-2.5">Linescore Breakdown</div>
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-white/10">
+                                <th class="py-2 pr-4 font-mono text-[10px] text-slate-500 uppercase">Team</th>
+                                ${periodHeaders}
+                                <th class="px-3 py-2 text-right font-mono text-[10px] text-neon uppercase">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <td class="py-2.5 pr-4 font-heading font-black text-white text-xs uppercase whitespace-nowrap">${escapeBridgeHtml(game.away.abbr)}</td>
+                                ${awayCells}
+                                <td class="px-3 py-2.5 text-right font-mono font-black text-white text-sm tabular-nums">${escapeBridgeHtml(game.away.score)}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 pr-4 font-heading font-black text-white text-xs uppercase whitespace-nowrap">${escapeBridgeHtml(game.home.abbr)}</td>
+                                ${homeCells}
+                                <td class="px-3 py-2.5 text-right font-mono font-black text-white text-sm tabular-nums">${escapeBridgeHtml(game.home.score)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        // Team Telemetry Stats Comparison
+        let teamStatsHtml = '';
+        const boxTeams = summaryData?.boxscore?.teams || [];
+        if (boxTeams.length === 2) {
+            const awayStatsArr = boxTeams.find(t => t.team?.abbreviation === game.away.abbr)?.statistics || boxTeams[0]?.statistics || [];
+            const homeStatsArr = boxTeams.find(t => t.team?.abbreviation === game.home.abbr)?.statistics || boxTeams[1]?.statistics || [];
+            const homeMap = {};
+            homeStatsArr.forEach(s => { homeMap[s.name || s.label] = s.displayValue || s.value; });
+
+            const statPairs = [];
+            awayStatsArr.forEach(s => {
+                const key = s.name || s.label;
+                const label = s.label || s.abbreviation || s.name;
+                const aVal = String(s.displayValue ?? s.value ?? '');
+                const hVal = String(homeMap[key] ?? '');
+                if (label && aVal && hVal && statPairs.length < 6) {
+                    statPairs.push({ label, aVal, hVal });
+                }
+            });
+
+            if (statPairs.length > 0) {
+                const bars = statPairs.map(sp => {
+                    const aNum = parseFloat(sp.aVal.replace(/[^0-9.-]/g, '')) || 0;
+                    const hNum = parseFloat(sp.hVal.replace(/[^0-9.-]/g, '')) || 0;
+                    const total = (Math.abs(aNum) + Math.abs(hNum)) || 1;
+                    const aPct = Math.min(92, Math.max(8, Math.round((Math.abs(aNum) / total) * 100)));
+                    const hPct = 100 - aPct;
+                    return `
+                        <div class="space-y-1">
+                            <div class="flex justify-between items-center font-mono text-[11px]">
+                                <span class="text-cyanAccent font-bold tabular-nums">${escapeBridgeHtml(sp.aVal)}</span>
+                                <span class="text-[9px] text-slate-400 uppercase tracking-widest">${escapeBridgeHtml(sp.label)}</span>
+                                <span class="text-neon font-bold tabular-nums">${escapeBridgeHtml(sp.hVal)}</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden flex gap-0.5">
+                                <div class="h-full bg-cyanAccent rounded-l-full" style="width: ${aPct}%"></div>
+                                <div class="h-full bg-neon rounded-r-full" style="width: ${hPct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                teamStatsHtml = `
+                    <div class="bg-black/50 border border-white/10 rounded-2xl p-4">
+                        <div class="flex justify-between items-center mb-3">
+                            <span class="text-[9px] font-mono font-bold text-cyanAccent uppercase tracking-widest">${escapeBridgeHtml(game.away.abbr)}</span>
+                            <span class="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest">Team Telemetry</span>
+                            <span class="text-[9px] font-mono font-bold text-neon uppercase tracking-widest">${escapeBridgeHtml(game.home.abbr)}</span>
+                        </div>
+                        <div class="space-y-3">${bars}</div>
+                    </div>
+                `;
+            }
+        }
+
+        // Top Performers
+        let leadersHtml = '';
+        const leaderGroups = summaryData?.leaders || [];
+        const performerCards = [];
+        leaderGroups.forEach(group => {
+            const tAbbr = group.team?.abbreviation || '';
+            (group.leaders || []).slice(0, 2).forEach(cat => {
+                const top = cat.leaders?.[0];
+                if (!top || !top.athlete) return;
+                performerCards.push({
+                    teamAbbr: tAbbr,
+                    category: cat.displayName || cat.name || 'Leader',
+                    name: top.athlete.displayName || top.athlete.shortName || 'Player',
+                    headshot: top.athlete.headshot?.href || '',
+                    stat: top.displayValue || ''
+                });
+            });
+        });
+
+        if (performerCards.length > 0) {
+            const pItems = performerCards.slice(0, 4).map(p => `
+                <div class="bg-white/5 border border-white/10 rounded-xl p-2.5 flex items-center gap-2.5">
+                    ${p.headshot
+                        ? `<img src="${escapeBridgeHtml(p.headshot)}" alt="${escapeBridgeHtml(p.name)}" class="w-9 h-9 rounded-full object-cover bg-black/60 border border-white/15 shrink-0" onerror="this.style.display='none'">`
+                        : `<div class="w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center font-mono text-[9px] font-bold text-neon shrink-0">${escapeBridgeHtml(p.teamAbbr)}</div>`
+                    }
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="font-heading font-black text-white text-xs truncate">${escapeBridgeHtml(p.name)}</span>
+                            <span class="text-[8px] font-mono text-cyanAccent uppercase px-1.5 py-0.5 rounded bg-cyanAccent/10 border border-cyanAccent/20 shrink-0">${escapeBridgeHtml(p.teamAbbr)}</span>
+                        </div>
+                        <div class="text-[9px] font-mono text-slate-400 uppercase tracking-wider truncate">${escapeBridgeHtml(p.category)}: <span class="text-neon font-bold">${escapeBridgeHtml(p.stat)}</span></div>
+                    </div>
+                </div>
+            `).join('');
+
+            leadersHtml = `
+                <div class="bg-black/50 border border-white/10 rounded-2xl p-4">
+                    <div class="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest mb-3">Top Performers</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${pItems}</div>
+                </div>
+            `;
+        }
+
+        const statsAndLeadersGrid = (teamStatsHtml || leadersHtml)
+            ? `<div class="grid grid-cols-1 ${teamStatsHtml && leadersHtml ? 'lg:grid-cols-2' : ''} gap-4 mb-5">${teamStatsHtml}${leadersHtml}</div>`
+            : '';
+
+        const awayMLStr = formatMoneylineDisplay(game.away.moneyline, state.oddsFormat);
+        const homeMLStr = formatMoneylineDisplay(game.home.moneyline, state.oddsFormat);
+        const safeId = escapeBridgeHtml(game.id);
+
+        content.innerHTML = `
+            <div class="bg-[#0b1120]/95 border border-white/15 rounded-3xl p-5 sm:p-7 shadow-[0_0_70px_rgba(0,0,0,0.95)] relative overflow-hidden text-left">
+                <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-48 bg-neon/10 blur-3xl rounded-full pointer-events-none"></div>
+
+                <!-- White-Labeled Top Bar -->
+                <div class="flex items-center justify-between border-b border-white/10 pb-3.5 mb-5 relative z-10 gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="px-2.5 py-1 rounded-lg bg-neon/10 border border-neon/30 text-neon font-mono text-[9px] font-black uppercase tracking-widest shrink-0">GAME INTEL // ${escapeBridgeHtml(game.leagueLabel)}</span>
+                        <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest truncate">${escapeBridgeHtml(venueName)}${venueCity ? ` • ${escapeBridgeHtml(venueCity)}` : ''}${broadcast ? ` • ${escapeBridgeHtml(broadcast)}` : ''}</span>
+                    </div>
+                    <button type="button" onclick="closeESPNGameModal()" aria-label="Close Game Intel" class="p-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <!-- Matchup Scoreboard Header -->
+                <div class="grid grid-cols-3 items-center gap-2 sm:gap-4 bg-black/50 border border-white/10 rounded-2xl p-4 sm:p-6 mb-4 relative z-10">
+                    <div class="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
+                        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/10 border border-white/15 p-2 flex items-center justify-center shrink-0">
+                            ${game.away.logo ? `<img src="${escapeBridgeHtml(game.away.logo)}" alt="${escapeBridgeHtml(game.away.abbr)}" class="w-full h-full object-contain">` : `<span class="font-mono font-black text-sm text-white">${escapeBridgeHtml(game.away.abbr)}</span>`}
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="font-heading font-black text-white text-xs sm:text-base uppercase tracking-wider truncate">${escapeBridgeHtml(game.away.displayName)}</h3>
+                            <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">${escapeBridgeHtml(game.away.record || 'AWAY')}</span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col items-center justify-center">
+                        <div class="flex items-center gap-3 sm:gap-5">
+                            <span class="font-impact text-3xl sm:text-5xl text-white tabular-nums">${escapeBridgeHtml(game.away.score)}</span>
+                            <span class="font-mono text-xs text-slate-600 uppercase">VS</span>
+                            <span class="font-impact text-3xl sm:text-5xl text-white tabular-nums">${escapeBridgeHtml(game.home.score)}</span>
+                        </div>
+                        <span class="mt-2 px-2.5 py-0.5 rounded-full ${game.isLive ? 'bg-redAccent/20 border border-redAccent/40 text-redAccent animate-pulse' : 'bg-white/10 border border-white/15 text-cyanAccent'} font-mono text-[9px] font-black uppercase tracking-widest">
+                            ${escapeBridgeHtml(statusDetail)}
+                        </span>
+                    </div>
+
+                    <div class="flex flex-col-reverse sm:flex-row items-center justify-end gap-3 text-center sm:text-right">
+                        <div class="min-w-0">
+                            <h3 class="font-heading font-black text-white text-xs sm:text-base uppercase tracking-wider truncate">${escapeBridgeHtml(game.home.displayName)}</h3>
+                            <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">${escapeBridgeHtml(game.home.record || 'HOME')}</span>
+                        </div>
+                        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/10 border border-white/15 p-2 flex items-center justify-center shrink-0">
+                            ${game.home.logo ? `<img src="${escapeBridgeHtml(game.home.logo)}" alt="${escapeBridgeHtml(game.home.abbr)}" class="w-full h-full object-contain">` : `<span class="font-mono font-black text-sm text-white">${escapeBridgeHtml(game.home.abbr)}</span>`}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Market Odds Strip -->
+                <div class="bg-black/40 border border-white/10 rounded-2xl px-4 py-3 mb-5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] relative z-10">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-slate-200"><strong class="text-slate-500 mr-1">SPREAD:</strong>${escapeBridgeHtml(game.odds?.details || '—')}</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-slate-200"><strong class="text-slate-500 mr-1">TOTAL:</strong>${game.odds?.overUnder !== null ? `O/U ${escapeBridgeHtml(String(game.odds.overUnder))}` : '—'}</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-cyanAccent"><strong class="text-slate-500 mr-1">${state.oddsFormat === 'implied' ? 'IMP %:' : 'ML:'}</strong>${escapeBridgeHtml(game.away.abbr)} ${escapeBridgeHtml(awayMLStr)} / ${escapeBridgeHtml(game.home.abbr)} ${escapeBridgeHtml(homeMLStr)}</span>
+                    </div>
+                    ${game.odds?.provider ? `<span class="text-[9px] text-slate-500 uppercase tracking-widest">LINE: ${escapeBridgeHtml(game.odds.provider)}</span>` : ''}
+                </div>
+
+                ${linescoreHtml}
+                ${statsAndLeadersGrid}
+
+                <!-- Action Footer: + Log Play, Ask AI, Close -->
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-white/10 relative z-10">
+                    <button
+                        type="button"
+                        onclick="closeESPNGameModal(); setTimeout(() => openBridgeLogPlayModal('${safeId}'), 260);"
+                        class="w-full sm:w-auto px-5 py-3 rounded-xl bg-neon/15 hover:bg-neon text-neon hover:text-background border border-neon/50 font-heading font-black text-xs uppercase tracking-widest shadow-[0_0_20px_rgba(57,255,20,0.18)] transition-all cursor-pointer text-center"
+                    >
+                        [ + LOG PLAY ]
+                    </button>
+                    <button
+                        type="button"
+                        onclick="closeESPNGameModal(); triggerBridgeAskAI('${safeId}');"
+                        class="w-full sm:w-auto flex-1 py-3 px-5 rounded-xl bg-gradient-to-r from-cyanAccent/20 via-neon/15 to-brand/20 hover:from-cyanAccent/35 hover:to-neon/30 border border-cyanAccent/50 text-white font-heading font-black text-xs uppercase tracking-widest shadow-[0_0_20px_rgba(6,182,212,0.2)] transition-all cursor-pointer text-center"
+                    >
+                        [ ⚡ Ask AI to Analyze Matchup ]
+                    </button>
+                    <button type="button" onclick="closeESPNGameModal()" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 font-mono text-xs font-bold uppercase tracking-widest transition-all cursor-pointer">
+                        Close
+                    </button>
+                </div>
+            </div>
+        `;
+    };
+
+    // =========================================================================
+    // 5. LEDGER BRIDGE MODAL (INSERTS DIRECTLY INTO user_bet_ledger)
+    // =========================================================================
+
+    function ensureBridgeLogModalExists() {
+        if (document.getElementById('bridge-log-play-modal')) return;
+
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = `
+            <div id="bridge-log-play-modal" onclick="if(event.target === this) closeBridgeLogPlayModal()" class="fixed inset-0 z-[220] hidden items-center justify-center bg-background/90 backdrop-blur-md p-4">
+                <div class="bg-studio border border-white/15 rounded-3xl p-6 sm:p-7 w-full max-w-md shadow-[0_0_50px_rgba(0,0,0,0.85)] relative overflow-hidden">
+                    <div class="pointer-events-none absolute -top-20 right-0 w-60 h-60 rounded-full bg-neon/10 blur-[80px]"></div>
+
+                    <div class="flex items-start justify-between gap-3 border-b border-white/10 pb-4 mb-5 relative z-10">
+                        <div>
+                            <span id="bridge-modal-league-tag" class="font-mono text-[9px] font-black uppercase tracking-widest text-neon">LIVE SPORTSBOARD // LEDGER</span>
+                            <h3 class="font-heading text-xl font-black text-white uppercase tracking-widest leading-tight mt-0.5">Log Play</h3>
+                            <p id="bridge-modal-matchup-display" class="font-mono text-xs text-cyanAccent font-bold mt-1">AWAY @ HOME</p>
+                        </div>
+                        <button type="button" onclick="closeBridgeLogPlayModal()" aria-label="Close Log Play Modal" class="p-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+
+                    <div class="space-y-4 relative z-10">
+                        <!-- Quick-Select Target Pills -->
+                        <div>
+                            <label class="block text-[10px] font-mono font-bold text-slate-400 mb-2 uppercase tracking-widest">Select Side / Market</label>
+                            <div id="bridge-modal-sides-grid" class="grid grid-cols-2 gap-2"></div>
+                        </div>
+
+                        <!-- Target Text (Editable) -->
+                        <div>
+                            <label for="bridge-modal-target-input" class="block text-[10px] font-mono font-bold text-slate-400 mb-1.5 uppercase tracking-widest">Pick / Target</label>
+                            <input type="text" id="bridge-modal-target-input" class="w-full bg-background border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-neon focus:ring-1 focus:ring-neon font-mono font-bold transition-all" placeholder="e.g. BOS -5.5">
+                        </div>
+
+                        <!-- Odds & Stake Row -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="bridge-modal-odds-input" class="block text-[10px] font-mono font-bold text-slate-400 mb-1.5 uppercase tracking-widest">Fill Odds</label>
+                                <input type="text" id="bridge-modal-odds-input" class="w-full bg-background border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-neon focus:ring-1 focus:ring-neon font-mono font-bold transition-all" placeholder="-110">
+                            </div>
+                            <div>
+                                <label for="bridge-modal-stake-input" class="block text-[10px] font-mono font-bold text-slate-400 mb-1.5 uppercase tracking-widest">Stake ($)</label>
+                                <input type="number" id="bridge-modal-stake-input" min="1" step="any" value="100" class="w-full bg-background border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-neon focus:ring-1 focus:ring-neon font-mono font-bold transition-all">
+                            </div>
+                        </div>
+
+                        <!-- Quick Stake Presets -->
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-[9px] text-slate-500 uppercase tracking-widest">Quick:</span>
+                            <button type="button" onclick="document.getElementById('bridge-modal-stake-input').value = 25" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 font-mono text-[10px] text-slate-300 cursor-pointer">$25</button>
+                            <button type="button" onclick="document.getElementById('bridge-modal-stake-input').value = 50" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 font-mono text-[10px] text-slate-300 cursor-pointer">$50</button>
+                            <button type="button" onclick="document.getElementById('bridge-modal-stake-input').value = 100" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 font-mono text-[10px] text-slate-300 cursor-pointer">$100</button>
+                            <button type="button" onclick="document.getElementById('bridge-modal-stake-input').value = 250" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 font-mono text-[10px] text-slate-300 cursor-pointer">$250</button>
+                        </div>
+
+                        <div id="bridge-modal-error" class="hidden px-3 py-2 rounded-xl bg-redAccent/15 border border-redAccent/40 font-mono text-[11px] text-red-300 font-bold"></div>
+                    </div>
+
+                    <div class="flex gap-3 mt-6 pt-4 border-t border-white/10 relative z-10">
+                        <button type="button" onclick="closeBridgeLogPlayModal()" class="flex-1 bg-white/5 hover:bg-white/10 text-white font-bold py-3 rounded-xl transition-all border border-white/10 text-xs uppercase tracking-widest cursor-pointer">Cancel</button>
+                        <button type="button" id="bridge-modal-submit-btn" onclick="submitBridgeLoggedPlay()" class="flex-1 bg-neon text-background hover:bg-green-400 font-black py-3 rounded-xl transition-all shadow-[0_0_15px_rgba(57,255,20,0.25)] hover:shadow-[0_0_25px_rgba(57,255,20,0.5)] text-xs uppercase tracking-widest cursor-pointer">Confirm Log</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(wrapper.firstElementChild);
+    }
+
+    function renderBridgeModalSides() {
+        const grid = document.getElementById('bridge-modal-sides-grid');
+        if (!grid) return;
+
+        grid.innerHTML = state.modalSides.map((side, idx) => {
+            const isSelected = idx === state.modalSelectedSideIdx;
+            const cls = isSelected
+                ? 'bg-neon/15 border-neon text-white shadow-[0_0_14px_rgba(57,255,20,0.2)]'
+                : 'bg-background/80 border-white/10 text-slate-300 hover:border-white/30 hover:text-white';
+            return `
+                <button
+                    type="button"
+                    onclick="selectBridgeModalSide(${idx})"
+                    class="px-3 py-2 rounded-xl border ${cls} transition-all cursor-pointer text-left flex items-center justify-between gap-2"
+                >
+                    <span class="font-mono text-[11px] font-bold truncate">${escapeBridgeHtml(side.label)}</span>
+                    <span class="font-mono text-[10px] font-black ${isSelected ? 'text-neon' : 'text-cyanAccent'} shrink-0">${escapeBridgeHtml(side.odds)}</span>
+                </button>
+            `;
+        }).join('');
+    }
+
+    window.selectBridgeModalSide = function (idx) {
+        if (!state.modalSides[idx]) return;
+        state.modalSelectedSideIdx = idx;
+        const side = state.modalSides[idx];
+        const targetInput = document.getElementById('bridge-modal-target-input');
+        const oddsInput = document.getElementById('bridge-modal-odds-input');
+        if (targetInput) targetInput.value = side.target;
+        if (oddsInput) oddsInput.value = side.odds;
+        renderBridgeModalSides();
+    };
+
+    window.openBridgeLogPlayModal = function (gameId) {
+        ensureBridgeLogModalExists();
+        const game = state.gamesById.get(String(gameId));
+        if (!game) return;
+
+        state.modalGame = game;
+        state.modalSides = buildBetSidesForGame(game);
+        state.modalSelectedSideIdx = 0;
+
+        const leagueTag = document.getElementById('bridge-modal-league-tag');
+        const matchupEl = document.getElementById('bridge-modal-matchup-display');
+        const stakeEl = document.getElementById('bridge-modal-stake-input');
+        const errEl = document.getElementById('bridge-modal-error');
+
+        if (leagueTag) leagueTag.textContent = `${game.leagueLabel} // USER BET LEDGER`;
+        if (matchupEl) matchupEl.textContent = `${game.matchName} (${game.away.shortName} @ ${game.home.shortName})`;
+        if (stakeEl) {
+            const savedBankroll = localStorage.getItem('ts_default_bankroll');
+            stakeEl.value = (savedBankroll && parseFloat(savedBankroll) > 0) ? savedBankroll : '100';
+        }
+        if (errEl) {
+            errEl.textContent = '';
+            errEl.classList.add('hidden');
+        }
+
+        renderBridgeModalSides();
+        if (state.modalSides.length > 0) {
+            window.selectBridgeModalSide(0);
+        }
+
+        const modal = document.getElementById('bridge-log-play-modal');
+        if (modal) {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+    };
+
+    window.closeBridgeLogPlayModal = function () {
+        const modal = document.getElementById('bridge-log-play-modal');
+        if (modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+    };
+
+    window.submitBridgeLoggedPlay = async function () {
+        const errEl = document.getElementById('bridge-modal-error');
+        const submitBtn = document.getElementById('bridge-modal-submit-btn');
+        const showModalError = (msg) => {
+            if (!errEl) return;
+            errEl.textContent = msg;
+            errEl.classList.remove('hidden');
+        };
+
+        if (errEl) errEl.classList.add('hidden');
+
+        if (!state.modalGame) return showModalError('No active matchup selected.');
+
+        const selectedTarget = String(document.getElementById('bridge-modal-target-input')?.value || '').trim();
+        const fillOddsRaw = String(document.getElementById('bridge-modal-odds-input')?.value || '').trim();
+        const actualStake = parseFloat(document.getElementById('bridge-modal-stake-input')?.value);
+
+        if (!selectedTarget) return showModalError('Please select or enter a pick target.');
+        if (!fillOddsRaw) return showModalError('Please enter valid American odds (e.g. -110).');
+        if (isNaN(actualStake) || actualStake <= 0) return showModalError('Please enter a valid stake amount greater than $0.');
+
+        const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+        if (!activeDb || !activeDb.auth) {
+            return showModalError('Database client unavailable. Refresh and try again.');
+        }
+
+        const originalBtnText = submitBtn ? submitBtn.textContent : 'Confirm Log';
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'LOGGING...';
+        }
+
+        try {
+            let resolvedEmail = (typeof window.userEmail === 'string' && window.userEmail) ? window.userEmail : '';
+            if (!resolvedEmail) {
+                const { data: { session } } = await activeDb.auth.getSession();
+                resolvedEmail = session?.user?.email || '';
+            }
+
+            if (!resolvedEmail) {
+                showModalError('Please sign in to log plays to your verified ledger.');
+                if (typeof window.openAuthModal === 'function') {
+                    setTimeout(() => window.openAuthModal('signin'), 350);
+                }
+                return;
+            }
+
+            const selectedSide = state.modalSides[state.modalSelectedSideIdx];
+            const selectedOdds = selectedSide ? selectedSide.odds : fillOddsRaw;
+            const fillOdds = fillOddsRaw || selectedOdds;
+            const matchName = state.modalGame.matchName;
+
+            const { error } = await activeDb.from('user_bet_ledger').insert([{
+                user_email: resolvedEmail,
+                match_name: matchName,
+                target: selectedTarget,
+                edge_type: 'LIVE_ODDS',
+                edge_pct: 0,
+                stake: parseFloat(actualStake),
+                odds: selectedOdds,
+                fill_odds: fillOdds,
+                book_limited: false
+            }]);
+
+            if (error) throw error;
+
+            window.closeBridgeLogPlayModal();
+            getBridgeToast(`✅ Logged ${selectedTarget} (${fillOdds}) — View in Ledger & Tracker`, 'success');
+        } catch (err) {
+            console.error('Bridge Ledger Insert Error:', err);
+            showModalError(err.message || 'Failed to save play to ledger.');
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = originalBtnText;
+            }
+        }
+    };
+
+    // =========================================================================
+    // 6. INITIALIZATION & SILENT 60-SECOND AUTO-REFRESH
+    // =========================================================================
+
+    function initLiveBridge() {
+        const bridgeView = document.getElementById('view-live-bridge');
+        if (!bridgeView) return;
+
+        ensureBridgeLogModalExists();
+        fetchBridgeScoreboards(false);
+
+        if (state.pollTimer) clearInterval(state.pollTimer);
+        state.pollTimer = setInterval(() => {
+            fetchBridgeScoreboards(true);
+        }, POLL_INTERVAL_MS);
+    }
+
+    window.refreshLiveBridge = () => fetchBridgeScoreboards(false);
+    window.LiveBridgeEngine = bridgeExports;
+
+    document.addEventListener('DOMContentLoaded', initLiveBridge);
+})(typeof window !== 'undefined' ? window : globalThis);

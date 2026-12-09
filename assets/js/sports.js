@@ -716,7 +716,7 @@ window.openESPNGameModal = async function(eventId, espnSport, espnLeague, sportL
     content.innerHTML = `
         <div class="bg-[#0b1120]/95 border border-white/15 rounded-3xl p-8 shadow-[0_0_60px_rgba(0,0,0,0.9)] text-center relative overflow-hidden">
             <div class="inline-block w-10 h-10 border-4 border-white/10 border-t-neon rounded-full animate-spin mb-4"></div>
-            <p class="font-mono font-bold text-neon text-xs uppercase tracking-widest animate-pulse">Synchronizing ESPN Live Box Score &amp; Telemetry...</p>
+            <p class="font-mono font-bold text-neon text-xs uppercase tracking-widest animate-pulse">Synchronizing Live Box Score &amp; Telemetry...</p>
         </div>
     `;
     setTimeout(() => {
@@ -930,7 +930,7 @@ window.openESPNGameModal = async function(eventId, espnSport, espnLeague, sportL
                         <div class="relative h-28 w-full bg-studio overflow-hidden">
                             ${thumb
                                 ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(headline)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-85 group-hover:opacity-100">`
-                                : `<div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-studio to-black text-cyanAccent font-mono text-[10px]">ESPN MEDIA</div>`
+                                : `<div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-studio to-black text-cyanAccent font-mono text-[10px]">HIGHLIGHT FEED</div>`
                             }
                             <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-center justify-center">
                                 <span class="w-9 h-9 rounded-full bg-cyanAccent/90 text-black flex items-center justify-center shadow-[0_0_15px_rgba(6,182,212,0.8)] group-hover:scale-110 transition-transform">▶</span>
@@ -948,7 +948,7 @@ window.openESPNGameModal = async function(eventId, espnSport, espnLeague, sportL
                 <div class="bg-black/50 border border-white/10 rounded-2xl p-4 mb-5">
                     <div class="flex items-center justify-between mb-3">
                         <span class="text-[9px] font-mono font-bold text-cyanAccent uppercase tracking-widest">Highlights &amp; Media Wire (${videos.length})</span>
-                        <a href="${escapeHtml(gamecastUrl)}" target="_blank" rel="noopener noreferrer" class="text-[9px] font-mono text-slate-400 hover:text-white uppercase tracking-widest">ESPN Gamecast ↗</a>
+                        <a href="${escapeHtml(gamecastUrl)}" target="_blank" rel="noopener noreferrer" class="text-[9px] font-mono text-slate-400 hover:text-white uppercase tracking-widest">Full Box Score ↗</a>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         ${vCards}
@@ -963,7 +963,7 @@ window.openESPNGameModal = async function(eventId, espnSport, espnLeague, sportL
                         <p class="text-xs text-slate-300 mt-0.5">Video highlight clips populate automatically as key plays are indexed.</p>
                     </div>
                     <a href="${escapeHtml(gamecastUrl)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-mono text-[10px] font-bold uppercase tracking-widest whitespace-nowrap transition-all">
-                        Open ESPN Gamecast ↗
+                        Full Gamecast ↗
                     </a>
                 </div>
             `;
@@ -1052,7 +1052,7 @@ window.openESPNGameModal = async function(eventId, espnSport, espnLeague, sportL
         content.innerHTML = `
             <div class="bg-[#0b1120]/95 border border-redAccent/30 rounded-3xl p-8 text-center relative">
                 <p class="font-mono font-bold text-redAccent text-xs uppercase tracking-widest mb-2">Unable to load detailed box score telemetry for this event.</p>
-                <p class="font-mono text-[10px] text-slate-400 mb-5">${escapeHtml(err.message || 'ESPN endpoint unavailable')}</p>
+                <p class="font-mono text-[10px] text-slate-400 mb-5">${escapeHtml(err.message || 'Live telemetry endpoint unavailable')}</p>
                 <button onclick="closeESPNGameModal()" class="px-6 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-mono text-xs uppercase tracking-widest">Close</button>
             </div>
         `;
@@ -1099,6 +1099,7 @@ async function checkAccess() {
         if (error || !session) window.location.replace('login.html');
         else {
             userEmail = session.user.email;
+            window.userEmail = userEmail;
             fetchUserData(); 
             initRealtimeListeners(); 
         }
@@ -1117,7 +1118,8 @@ async function fetchUserData() {
         if (userAccessTier === 'crypto') {
             window.location.replace('crypto-dashboard.html');
         } else {
-            switchTab('sports-ev'); 
+            const defaultTab = window.TEMP_BRIDGE_DEFAULT ? 'live-bridge' : 'sports-ev';
+            switchTab(defaultTab); 
         }
     } catch(e) { console.error(e); }
 }
@@ -1125,12 +1127,16 @@ checkAccess();
 
 function switchTab(target) {
     currentActiveTab = target;
+    window.currentActiveTab = target;
     const tabs = { 
+        'live-bridge': document.getElementById('tab-live-bridge'),
         'sports-ev': document.getElementById('tab-sports-ev'), 
+        'sports-matrix': document.getElementById('tab-sports-matrix'),
         'sports-arb': document.getElementById('tab-sports-arb'), 
         'sports-dfs': document.getElementById('tab-sports-dfs')
     };
     const views = { 
+        'live-bridge': document.getElementById('view-live-bridge'),
         'sports-ev': document.getElementById('view-sports-ev'), 
         'sports-arb': document.getElementById('view-sports-arb'), 
         'sports-dfs': document.getElementById('view-sports-dfs'), 
@@ -1139,25 +1145,58 @@ function switchTab(target) {
 
     const inactiveClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1';
     const activeClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/15 border-l-2 border-l-neon bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1';
+    const inactiveBridgeClass = 'sidebar-link w-full text-left flex items-center justify-between gap-2 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1';
+    const activeBridgeClass = 'sidebar-link w-full text-left flex items-center justify-between gap-2 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/15 border-l-2 border-l-neon bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1';
     const lockedClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/30 px-3 py-2.5 rounded-xl group transition-all duration-200';
 
-    if (userAccessTier === 'crypto' || userAccessTier === 'none') {
+    const resetTabs = () => {
+        Object.entries(tabs).forEach(([key, t]) => {
+            if (!t) return;
+            t.className = key === 'live-bridge' ? inactiveBridgeClass : inactiveClass;
+        });
+    };
+
+    if (target !== 'live-bridge' && (userAccessTier === 'crypto' || userAccessTier === 'none')) {
         Object.values(views).forEach(v => { if(v) v.classList.add('hidden'); });
-        Object.values(tabs).forEach(t => { if(t) t.className = inactiveClass; });
+        resetTabs();
         if (tabs[target]) tabs[target].className = lockedClass;
-        views.locked.classList.remove('hidden');
-        document.getElementById('global-ticker-wrapper').classList.add('hidden');
+        if (views.locked) views.locked.classList.remove('hidden');
+        const tickerWrap = document.getElementById('global-ticker-wrapper');
+        if (tickerWrap) tickerWrap.classList.add('hidden');
         return;
     }
 
     Object.values(views).forEach(v => { if(v) v.classList.add('hidden'); });
-    Object.values(tabs).forEach(t => { if(t) t.className = inactiveClass; });
-    
+    resetTabs();
+
+    if (target === 'live-bridge') {
+        if (tabs['live-bridge']) tabs['live-bridge'].className = activeBridgeClass;
+        if (views['live-bridge']) views['live-bridge'].classList.remove('hidden');
+        const tickerWrap = document.getElementById('global-ticker-wrapper');
+        if (tickerWrap) tickerWrap.classList.remove('hidden');
+        return;
+    }
+
+    if (target === 'sports-matrix') {
+        if (tabs['sports-matrix']) tabs['sports-matrix'].className = activeClass;
+        if (views['sports-ev']) views['sports-ev'].classList.remove('hidden');
+        const tickerWrap = document.getElementById('global-ticker-wrapper');
+        if (tickerWrap) tickerWrap.classList.remove('hidden');
+        switchEvState('matrix');
+        updateTicker(lastFetchedSportsEvData, 'sports-ev');
+        return;
+    }
+
     if (tabs[target]) tabs[target].className = activeClass;
     if (views[target]) views[target].classList.remove('hidden');
-    document.getElementById('global-ticker-wrapper').classList.remove('hidden');
+    const tickerWrap = document.getElementById('global-ticker-wrapper');
+    if (tickerWrap) tickerWrap.classList.remove('hidden');
 
-    if(target === 'sports-ev') { updateTicker(lastFetchedSportsEvData, 'sports-ev'); loadLiveTelemetry(true); }
+    if(target === 'sports-ev') {
+        if (currentEvState === 'matrix') switchEvState('pre_match');
+        updateTicker(lastFetchedSportsEvData, 'sports-ev');
+        loadLiveTelemetry(true);
+    }
     if(target === 'sports-arb') { updateTicker(lastFetchedSportsArbData, 'sports-arb'); loadArbTelemetry(true); }
     if(target === 'sports-dfs') { updateTicker(lastFetchedSportsDfsData, 'sports-dfs'); loadDfsTelemetry(true); }
 }

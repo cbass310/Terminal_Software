@@ -178,8 +178,15 @@
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path></svg>
                     </button>
                 </div>
-                <button id="tab-sports-ev" onclick="switchTab('sports-ev')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/15 border-l-2 border-l-neon bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1">
+                <button id="tab-live-bridge" onclick="switchTab('live-bridge')" class="sidebar-link w-full text-left flex items-center justify-between gap-2 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/15 border-l-2 border-l-neon bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1">
+                    <span class="flex items-center gap-3"><span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Live Sportsboard</span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.85)] shrink-0"></span>
+                </button>
+                <button id="tab-sports-ev" onclick="switchTab('sports-ev')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> +EV Ledger
+                </button>
+                <button id="tab-sports-matrix" onclick="switchTab('sports-matrix')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
+                    <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Live Odds Matrix
                 </button>
                 <button id="tab-sports-arb" onclick="switchTab('sports-arb')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Arbitrage Scanner
@@ -242,6 +249,66 @@
 
         <div class="flex-grow w-full min-h-[500px] min-w-0 overflow-hidden">
             
+            <div id="view-live-bridge" class="w-full transition-opacity duration-300">
+                <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-5 gap-4 w-full border-b border-white/10 pb-5">
+                    <div>
+                        <h2 class="font-heading text-xl sm:text-2xl font-black text-white uppercase tracking-widest flex items-center gap-3">
+                            <span>LIVE SPORTSBOARD</span>
+                        </h2>
+                        <p class="text-[11px] font-mono text-slate-400 uppercase tracking-widest mt-1">Real-Time Multi-League Odds, Box Score Intel &amp; Direct Ledger Logging</p>
+                    </div>
+
+                    <div class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-black/60 border border-neon/30 shadow-[0_0_16px_rgba(57,255,20,0.12)] shrink-0">
+                        <span class="w-2 h-2 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.9)]"></span>
+                        <span id="bridge-sync-text" class="font-mono text-[10px] font-bold text-neon uppercase tracking-widest">LIVE TELEMETRY FEED // SYNCING SLATE...</span>
+                    </div>
+                </div>
+
+                <!-- Live Bridge Toolbar -->
+                <div class="bg-[#0b1120]/80 border border-white/10 rounded-2xl p-3 sm:p-4 mb-6 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 shadow-lg">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <!-- League Dropdown -->
+                        <div class="relative group shrink-0">
+                            <select id="bridge-league-filter" onchange="if(typeof setBridgeLeagueFilter === 'function') setBridgeLeagueFilter(this.value)" class="bg-black/70 border border-white/15 text-white font-mono font-bold uppercase tracking-widest text-[10px] rounded-full px-4 py-2 pr-8 focus:outline-none focus:border-neon cursor-pointer hover:border-neon/60 transition-colors appearance-none min-w-[145px]">
+                                <option value="all">ALL SPORTS</option>
+                            </select>
+                            <svg class="w-3 h-3 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-neon transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+
+                        <!-- LIVE ONLY Toggle Pill -->
+                        <button type="button" id="bridge-live-only-btn" onclick="if(typeof toggleBridgeLiveOnly === 'function') toggleBridgeLiveOnly()" class="px-3.5 py-2 rounded-full font-mono text-[10px] font-bold uppercase tracking-widest border transition-all cursor-pointer flex items-center gap-2 bg-black/60 text-slate-300 border-white/15 hover:border-white/35 hover:text-white">
+                            <span class="w-1.5 h-1.5 rounded-full bg-redAccent animate-pulse"></span>
+                            <span>LIVE ONLY</span>
+                            <span id="bridge-live-only-count" class="px-1.5 py-0.5 rounded bg-white/10 text-[9px] text-white tabular-nums">0</span>
+                        </button>
+
+                        <!-- AMERICAN / IMPLIED % Toggle -->
+                        <div class="inline-flex items-center bg-black/70 border border-white/15 rounded-full p-0.5 shrink-0" role="group" aria-label="Odds Display Format">
+                            <button type="button" id="bridge-odds-american" onclick="if(typeof setBridgeOddsFormat === 'function') setBridgeOddsFormat('american')" class="px-3 py-1.5 rounded-full font-mono text-[10px] font-black uppercase tracking-widest bg-neon text-background shadow-[0_0_12px_rgba(57,255,20,0.3)] transition-all cursor-pointer">
+                                AMERICAN
+                            </button>
+                            <button type="button" id="bridge-odds-implied" onclick="if(typeof setBridgeOddsFormat === 'function') setBridgeOddsFormat('implied')" class="px-3 py-1.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-white transition-all cursor-pointer">
+                                IMPLIED %
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Quick Search Input -->
+                    <div class="relative w-full lg:w-64 shrink-0">
+                        <svg class="w-3.5 h-3.5 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"></path></svg>
+                        <input type="text" id="bridge-search-input" oninput="if(typeof setBridgeSearchQuery === 'function') setBridgeSearchQuery(this.value)" placeholder="Filter team or league..." class="w-full bg-black/70 border border-white/15 focus:border-cyanAccent rounded-full pl-9 pr-4 py-2 text-xs font-mono text-white placeholder-slate-500 focus:outline-none transition-colors">
+                    </div>
+                </div>
+
+                <!-- Matchup Cards Grid -->
+                <div id="live-bridge-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pb-8">
+                    <div class="col-span-full text-center py-20 bg-[#0b1120]/60 border border-white/10 rounded-3xl">
+                        <div class="inline-block w-10 h-10 border-4 border-white/10 border-t-neon rounded-full animate-spin mb-5"></div>
+                        <p class="font-mono font-bold text-neon text-xs uppercase tracking-widest animate-pulse">Synchronizing Multi-League Live Sportsboard...</p>
+                    </div>
+                </div>
+            </div>
+
             <div id="view-sports-ev" class="hidden w-full transition-opacity duration-300">
                 <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-6 gap-4 w-full border-b border-white/10 pb-6">
                     <h2 class="font-heading text-xl sm:text-2xl font-black text-white uppercase tracking-widest shrink-0">+EV Edge Ledger</h2>
@@ -759,6 +826,7 @@
     </script>
 
     <script src="assets/js/live-odds.js"></script>
+    <script src="assets/js/live-bridge.js"></script>
     <script src="assets/js/sports.js"></script>
     <script src="assets/js/dfs-premium.js"></script>
     <script src="assets/js/arb-premium.js"></script>
