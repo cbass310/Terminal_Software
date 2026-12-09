@@ -429,7 +429,7 @@ function injectTerminalAICopilot() {
                             <h2 class="font-impact text-white tracking-widest uppercase text-lg sm:text-xl leading-none font-black">
                                 ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent via-neon to-brand">ANYTHING</span>
                             </h2>
-                            <span id="ai-modal-intent-tag" class="font-mono text-[9px] text-cyanAccent uppercase tracking-widest block mt-0.5">QUANTITATIVE INTELLIGENCE ENGINE // CROSS-DIVISION UPLINK</span>
+                            <span id="ai-modal-intent-tag" class="font-mono text-[10px] text-cyanAccent uppercase tracking-widest block mt-0.5">Terminal A.I. Co-Pilot</span>
                         </div>
                     </div>
 
@@ -670,7 +670,7 @@ function injectTerminalAICopilot() {
         let primaryHex = '#06b6d4';
         let secondaryHex = '#f59e0b';
         let dotClass = 'bg-cyanAccent';
-        let tagText = 'QUANTITATIVE INTELLIGENCE ENGINE // CROSS-DIVISION UPLINK';
+        let tagText = 'Terminal A.I. Co-Pilot';
         let tagColor = 'text-cyanAccent';
         let borderClass = 'border-cyanAccent/35';
 
