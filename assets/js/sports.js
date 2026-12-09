@@ -506,7 +506,7 @@ window.fetchESPNLiveScores = async function() {
         const selectEl = document.getElementById('ticker-league-filter');
         if (selectEl && activeLeaguesMap.size > 0) {
             const currentSelection = selectEl.value || 'all';
-            let optionsHtml = `<option value="all">All In-Season (${parsedEvents.length})</option>`;
+            let optionsHtml = `<option value="all">ALL SPORTS</option>`;
             activeLeaguesMap.forEach((lbl, id) => {
                 optionsHtml += `<option value="${id}" ${currentSelection === id ? 'selected' : ''}>${lbl}</option>`;
             });
