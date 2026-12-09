@@ -168,14 +168,14 @@
                     </p>
                 </div>
                 <div class="flex items-center gap-3 font-mono text-[10px]">
-                    <div class="px-3 py-2 rounded-xl bg-studio/80 border border-white/10 flex items-center gap-2">
+                    <div class="px-3 py-2 rounded-xl bg-studio/80 border border-neon/30 flex items-center gap-2 shadow-[0_0_15px_rgba(57,255,20,0.12)]">
                         <span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>
                         <span class="text-slate-400 uppercase">LIVE ENGINES:</span>
-                        <span class="text-white font-bold">9 ONLINE</span>
+                        <span class="text-white font-bold">12 ONLINE</span>
                     </div>
                     <div class="px-3 py-2 rounded-xl bg-studio/80 border border-white/10 hidden sm:flex items-center gap-2">
-                        <span class="text-slate-400 uppercase">IN LAB:</span>
-                        <span class="text-cyanAccent font-bold">3 QUEUED</span>
+                        <span class="text-slate-400 uppercase">CATALOG:</span>
+                        <span class="text-neon font-bold">100% DEPLOYED</span>
                     </div>
                 </div>
             </div>
@@ -474,7 +474,6 @@
                     <path d="M10 8l2 3-2 3-2-3 2-3z"/>
                 </svg>`
             },
-            // --- 3 COMING SOON / IN DEVELOPMENT TEASER CARDS ---
             {
                 id: 'terminal-solitaire',
                 title: 'Terminal Solitaire',
@@ -482,10 +481,11 @@
                 category: 'cards',
                 categoryLabel: 'CARD & STRATEGY',
                 sportId: null,
-                href: null,
-                status: 'coming_soon',
+                bestStorageKey: 'terminal_best_solitaire',
+                href: 'solitaire/index.html',
+                status: 'live',
                 featured: false,
-                ctaLabel: 'LOCKED // COMING SOON',
+                ctaLabel: 'Deal Klondike',
                 accent: 'emerald',
                 tags: ['solitaire', 'klondike', 'cards', 'patience', 'daily', 'seeded'],
                 description: 'Classic Klondike Solitaire rebuilt in dark neon with daily seeded deals & timer ranks.',
@@ -500,12 +500,13 @@
                 category: 'cards',
                 categoryLabel: 'CARD & STRATEGY',
                 sportId: null,
-                href: null,
-                status: 'coming_soon',
+                bestStorageKey: 'terminal_best_lastcard',
+                href: 'lastcard/index.html',
+                status: 'live',
                 featured: false,
-                ctaLabel: 'LOCKED // COMING SOON',
+                ctaLabel: 'Enter Clash Arena',
                 accent: 'roseAmber',
-                tags: ['last card', 'uno', 'color clash', 'cards', 'shedding', 'ai'],
+                tags: ['last card', 'color clash', 'cards', 'shedding', 'ai'],
                 description: 'Fast-paced color & number shedding against 3 sharp AI bots. Watch out for +4 chains.',
                 svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-rose-400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
@@ -518,10 +519,11 @@
                 category: 'puzzles',
                 categoryLabel: 'DAILY PUZZLES',
                 sportId: null,
-                href: null,
-                status: 'coming_soon',
+                bestStorageKey: 'terminal_best_sudoku',
+                href: 'sudoku/index.html',
+                status: 'live',
                 featured: false,
-                ctaLabel: 'LOCKED // COMING SOON',
+                ctaLabel: 'Solve 9x9 Matrix',
                 accent: 'neon',
                 tags: ['sudoku', 'puzzle', 'logic', 'daily', 'quant', 'numbers', '9x9'],
                 description: 'Clean dark-mode 9x9 logic grids with Easy, Quant, and Brutal daily tiers.',
@@ -627,13 +629,13 @@
                 ctaBtn: 'bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40'
             },
             roseAmber: {
-                cardBorderHover: 'hover:border-rose-500/50 hover:shadow-[0_0_22px_rgba(244,63,94,0.14)]',
-                spotlightBorder: 'border-rose-500/40',
+                cardBorderHover: 'hover:border-rose-500/60 hover:shadow-[0_0_25px_rgba(244,63,94,0.16)]',
+                spotlightBorder: 'border-rose-500/40 hover:border-rose-400 shadow-[0_0_25px_rgba(244,63,94,0.14)]',
                 glowOrb: 'bg-rose-500/10 group-hover:bg-rose-500/20',
                 iconBox: 'border-rose-500/35 shadow-[0_0_18px_rgba(244,63,94,0.2)]',
                 pill: 'bg-rose-500/10 border-rose-500/30 text-rose-400',
                 titleHover: 'group-hover:text-rose-400',
-                ctaBtn: ''
+                ctaBtn: 'bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/40'
             }
         };
 
@@ -776,6 +778,33 @@
                 type: 'currency',
                 accentText: 'text-cyanAccent',
                 borderHover: 'hover:border-cyanAccent/50'
+            },
+            {
+                gameTitle: 'Terminal Solitaire',
+                href: 'solitaire/index.html',
+                table: 'solitaire_leaderboard',
+                orderCol: 'score',
+                type: 'points',
+                accentText: 'text-emerald-400',
+                borderHover: 'hover:border-emerald-400/50'
+            },
+            {
+                gameTitle: 'Last Card Clash',
+                href: 'lastcard/index.html',
+                table: 'last_card_leaderboard',
+                orderCol: 'score',
+                type: 'points',
+                accentText: 'text-rose-400',
+                borderHover: 'hover:border-rose-400/50'
+            },
+            {
+                gameTitle: 'Quant Sudoku',
+                href: 'sudoku/index.html',
+                table: 'sudoku_leaderboard',
+                orderCol: 'score',
+                type: 'points',
+                accentText: 'text-[#39ff14]',
+                borderHover: 'hover:border-[#39ff14]/50'
             },
             {
                 gameTitle: 'Offshore Tycoon',

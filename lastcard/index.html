@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Last Card // Color Clash | Terminal Arcade</title>
+    <meta name="description" content="Last Card (Color Clash): Fast-paced 4-player color and number shedding arena against 3 sharp AI bots. Stack +2/+4 chains and shout LAST CARD! to claim the pot.">
+    <link rel="icon" type="image/png" href="../assets/images/favicon.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,700;0,900;1,900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        background: '#020617',
+                        studio: '#0f172a',
+                        brand: '#f59e0b',
+                        neon: '#39FF14',
+                        cyanAccent: '#06b6d4',
+                        roseAccent: '#f43f5e'
+                    },
+                    fontFamily: {
+                        sans: ['Montserrat', 'sans-serif'],
+                        heading: ['Montserrat', 'sans-serif'],
+                        impact: ['Montserrat', 'sans-serif'],
+                        mono: ['Space Mono', 'monospace']
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        body {
+            background-color: #020617;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes shoutPulse {
+            0%, 100% {
+                transform: scale(1);
+                box-shadow: 0 0 18px rgba(244, 63, 94, 0.55), 0 0 36px rgba(245, 158, 11, 0.35);
+            }
+            50% {
+                transform: scale(1.06);
+                box-shadow: 0 0 30px rgba(244, 63, 94, 0.9), 0 0 55px rgba(245, 158, 11, 0.65);
+            }
+        }
+        .shout-alert-pulse {
+            animation: shoutPulse 0.85s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-background text-slate-200 font-sans min-h-screen flex flex-col selection:bg-roseAccent selection:text-white">
+
+    <!-- Global Navigation -->
+    <nav id="global-nav" class="bg-background/90 backdrop-blur-md border-b border-white/10 sticky top-0 z-50"></nav>
+
+    <!-- Ambient Cyberpunk Background Orbs -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        <div class="absolute -top-36 left-1/4 w-96 h-96 rounded-full bg-rose-500/10 blur-[130px]"></div>
+        <div class="absolute top-1/2 -right-24 w-96 h-96 rounded-full bg-cyanAccent/10 blur-[130px]"></div>
+        <div class="absolute -bottom-32 left-1/3 w-96 h-96 rounded-full bg-amber-500/10 blur-[130px]"></div>
+    </div>
+
+    <main class="flex-grow max-w-[1440px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-5 relative z-10 flex flex-col gap-3.5">
+
+        <!-- TOP HEADER BAR -->
+        <header class="bg-studio/90 backdrop-blur-xl border border-white/10 rounded-2xl px-4 py-3 shadow-2xl flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="../games.html" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-rose-400/50 font-mono text-[10px] sm:text-xs font-bold text-slate-300 hover:text-white uppercase tracking-wider transition-all flex items-center gap-1.5 no-underline">
+                    <span>←</span>
+                    <span>BACK TO ARCADE</span>
+                </a>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse shadow-[0_0_8px_#f43f5e]"></span>
+                        <h1 class="font-impact text-lg sm:text-2xl font-black text-white uppercase tracking-wider leading-none">
+                            LAST CARD <span class="text-transparent bg-clip-text bg-gradient-to-r from-rose-400 via-amber-400 to-cyanAccent">// COLOR CLASH</span>
+                        </h1>
+                    </div>
+                    <p class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mt-0.5">
+                        4-Player Neon Shedding Arena // +2 &amp; +4 Chain Stacking
+                    </p>
+                </div>
+            </div>
+
+            <!-- Mode Switcher + Actions -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Mode Switcher: QUICK MATCH vs DAILY CHALLENGE -->
+                <div class="inline-flex rounded-xl bg-background/90 p-1 border border-white/10">
+                    <button
+                        type="button"
+                        id="mode-btn-daily"
+                        onclick="switchGameMode('daily')"
+                        class="px-2.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer bg-rose-500/20 text-rose-300 border border-rose-500/40 shadow-[0_0_12px_rgba(244,63,94,0.25)]"
+                    >
+                        DAILY CHALLENGE [<span id="daily-date-badge">2026-12-09</span>]
+                    </button>
+                    <button
+                        type="button"
+                        id="mode-btn-quick"
+                        onclick="switchGameMode('quick')"
+                        class="px-2.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white"
+                    >
+                        QUICK MATCH
+                    </button>
+                </div>
+
+                <!-- New Match Button -->
+                <button
+                    type="button"
+                    onclick="startNewMatch()"
+                    class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 font-mono text-[10px] sm:text-xs font-bold text-slate-200 hover:text-white uppercase tracking-wider transition-all cursor-pointer"
+                >
+                    ↻ NEW DEAL
+                </button>
+
+                <!-- Leaderboard Modal Button -->
+                <button
+                    type="button"
+                    onclick="openLeaderboardModal()"
+                    class="px-3 py-2 rounded-xl bg-brand/15 hover:bg-brand text-brand hover:text-background border border-brand/40 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 shadow-[0_0_15px_rgba(245,158,11,0.18)]"
+                >
+                    <span>🏆</span>
+                    <span>LEADERBOARD</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- TOP TELEMETRY BAR -->
+        <section class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <div class="bg-studio/85 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">TURN</span>
+                <span id="stat-turn-count" class="font-mono text-sm sm:text-base font-black text-white">1</span>
+            </div>
+            <div class="bg-studio/85 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">POT VALUE</span>
+                <span id="stat-pot-value" class="font-mono text-sm sm:text-base font-black text-emerald-400">0 PTS</span>
+            </div>
+            <div class="bg-studio/85 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">CHAIN STACK</span>
+                <span id="stat-chain-stack" class="font-mono text-sm sm:text-base font-black text-slate-400">NONE</span>
+            </div>
+            <div class="bg-studio/85 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">WIN STREAK</span>
+                <span id="stat-win-streak" class="font-mono text-sm sm:text-base font-black text-amber-400">0 🔥</span>
+            </div>
+            <div class="col-span-2 sm:col-span-1 bg-studio/85 border border-rose-500/30 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                <span class="font-mono text-[10px] text-rose-300 uppercase tracking-widest">PERSONAL BEST</span>
+                <span id="stat-personal-best" class="font-mono text-sm sm:text-base font-black text-rose-400">--</span>
+            </div>
+        </section>
+
+        <!-- MAIN 4-PLAYER ARENA TABLE -->
+        <section class="bg-studio/90 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col justify-between gap-4 relative overflow-hidden">
+
+            <!-- Subtle Table Grid Aura -->
+            <div id="arena-ambient-aura" class="pointer-events-none absolute inset-0 opacity-20 transition-all duration-500" style="background: radial-gradient(circle at 50% 48%, rgba(6, 182, 212, 0.35), transparent 68%);"></div>
+
+            <!-- TOP ROW: 3 SHARP AI BOTS (BOT_ALPHA, BOT_QUANT, BOT_SHARP) -->
+            <div id="ai-bots-row" class="relative z-10 grid grid-cols-3 gap-2.5 sm:gap-4">
+                <!-- Populated dynamically by renderBotsRow() -->
+            </div>
+
+            <!-- CENTER TABLE: DRAW PILE + ACTIVE COLOR & DIRECTION + DISCARD PILE -->
+            <div class="relative z-10 my-1 py-4 px-3 sm:px-6 rounded-2xl bg-background/85 border border-white/10 flex flex-col items-center justify-center gap-3.5 shadow-inner">
+
+                <!-- Live Action Ticker Bar -->
+                <div class="w-full max-w-2xl flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-studio/95 border border-white/10">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span id="ticker-pulse-dot" class="w-2 h-2 rounded-full bg-cyanAccent animate-ping shrink-0"></span>
+                        <span id="live-action-ticker" class="font-mono text-xs sm:text-sm font-bold text-white truncate">
+                            DEALING COLOR CLASH ARENA...
+                        </span>
+                    </div>
+                    <span id="turn-owner-pill" class="shrink-0 font-mono text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg bg-neon/15 text-neon border border-neon/40">
+                        YOUR TURN
+                    </span>
+                </div>
+
+                <!-- Center Cards & Telemetry Cluster -->
+                <div class="flex flex-wrap items-center justify-center gap-5 sm:gap-10 py-1">
+
+                    <!-- Draw Pile -->
+                    <div class="flex flex-col items-center gap-1.5">
+                        <span class="font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                            DRAW PILE (<span id="draw-pile-count">80</span>)
+                        </span>
+                        <div id="draw-pile-slot" class="relative">
+                            <!-- Rendered dynamically -->
+                        </div>
+                        <button
+                            type="button"
+                            id="draw-action-btn"
+                            onclick="handlePlayerDrawClick()"
+                            class="px-3 py-1 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer"
+                        >
+                            + DRAW CARD
+                        </button>
+                    </div>
+
+                    <!-- Center Hub: Active Color Beacon + Direction Arrow + Penalty Stack -->
+                    <div class="flex flex-col items-center justify-center gap-2.5 min-w-[140px] sm:min-w-[175px]">
+                        <!-- Active Color Pill -->
+                        <div class="flex flex-col items-center">
+                            <span class="font-mono text-[9px] text-slate-400 uppercase tracking-widest mb-1">ACTIVE COLOR</span>
+                            <div id="active-color-pill" class="px-4 py-1.5 rounded-xl font-mono text-xs sm:text-sm font-black uppercase tracking-widest border flex items-center gap-2 shadow-lg">
+                                <span id="active-color-dot" class="w-2.5 h-2.5 rounded-full"></span>
+                                <span id="active-color-label">CYAN</span>
+                            </div>
+                        </div>
+
+                        <!-- Turn Direction Indicator -->
+                        <div class="flex items-center gap-2 px-3 py-1 rounded-lg bg-white/5 border border-white/10">
+                            <span id="direction-arrow-icon" class="font-mono text-sm font-black text-amber-400">↻</span>
+                            <span class="font-mono text-[10px] text-slate-300 font-bold uppercase tracking-widest">
+                                DIR: <strong id="direction-label" class="text-white">CW</strong>
+                            </span>
+                        </div>
+
+                        <!-- Pending +2 / +4 Penalty Chain Alert -->
+                        <div id="penalty-chain-banner" class="hidden px-3 py-1 rounded-xl bg-rose-500/20 border border-rose-500/60 text-rose-300 font-mono text-[11px] font-black uppercase tracking-wider animate-pulse">
+                            ⚡ STACK ACTIVE: +<span id="penalty-chain-count">2</span>
+                        </div>
+                    </div>
+
+                    <!-- Discard Pile -->
+                    <div class="flex flex-col items-center gap-1.5">
+                        <span class="font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                            DISCARD TOP
+                        </span>
+                        <div id="discard-pile-slot" class="relative">
+                            <!-- Rendered dynamically -->
+                        </div>
+                        <span id="discard-card-caption" class="font-mono text-[10px] font-bold text-slate-300 uppercase tracking-wider">
+                            --
+                        </span>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- BOTTOM ROW: PLAYER HAND + LAST CARD! SHOUT BUTTON -->
+            <div class="relative z-10 bg-background/80 border border-white/10 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-2 h-2 rounded-full bg-neon"></span>
+                        <h2 class="font-heading font-black text-xs sm:text-sm text-white uppercase tracking-wider">
+                            OPERATOR HAND (<span id="player-card-count">7</span> CARDS)
+                        </h2>
+                        <span id="playable-hint-badge" class="font-mono text-[10px] font-bold text-cyanAccent bg-cyanAccent/10 border border-cyanAccent/30 px-2 py-0.5 rounded uppercase">
+                            TAP HIGHLIGHTED CARD TO PLAY
+                        </span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <!-- Sort Hand Button -->
+                        <button
+                            type="button"
+                            onclick="togglePlayerSortMode()"
+                            id="sort-hand-btn"
+                            class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 font-mono text-[10px] font-bold text-slate-300 hover:text-white uppercase tracking-wider transition-all cursor-pointer"
+                        >
+                            SORT: COLOR
+                        </button>
+
+                        <!-- Pulsing LAST CARD! Shout Button -->
+                        <button
+                            type="button"
+                            id="last-card-shout-btn"
+                            onclick="triggerLastCardShout()"
+                            class="px-3.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/50 font-heading font-black text-xs uppercase tracking-widest transition-all cursor-pointer flex items-center gap-1.5"
+                        >
+                            <span>⚡</span>
+                            <span id="last-card-shout-label">LAST CARD!</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Scrollable / Fanned Player Cards -->
+                <div id="player-hand-container" class="flex items-center gap-2 sm:gap-2.5 overflow-x-auto py-2.5 px-1 min-h-[130px] hide-scrollbar">
+                    <!-- Populated dynamically by renderPlayerHand() -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- COMPACT RULES & SCORING REFERENCE STRIP -->
+        <section class="bg-studio/70 border border-white/10 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono text-slate-400">
+            <div class="flex flex-wrap items-center gap-4">
+                <span><strong class="text-white">MATCHING:</strong> Play matching <span class="text-cyan-300">COLOR</span>, matching <span class="text-amber-300">RANK</span>, or any <span class="text-purple-300">WILD / +4</span>.</span>
+                <span><strong class="text-rose-400">CHAIN STACKING:</strong> Stack <code class="text-white">+2</code> on <code class="text-white">+2</code> or <code class="text-white">+4</code> on <code class="text-white">+4</code> to pass the penalty!</span>
+                <span><strong class="text-amber-400">LAST CARD! RULE:</strong> Tap <strong class="text-rose-400">LAST CARD!</strong> when dropping to 1 card (or before next turn) to avoid a +2 penalty.</span>
+            </div>
+            <div class="text-slate-500 uppercase tracking-wider">
+                POT SCORING: 0–9 = FACE • ACTION = 20 • WILD/+4 = 50
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 4-COLOR NEON WILD PICKER MODAL -->
+    <div id="wild-color-modal" class="hidden fixed inset-0 z-[1050] bg-background/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-studio border border-purple-400/50 rounded-3xl p-6 max-w-sm w-full shadow-[0_0_50px_rgba(168,85,247,0.3)] text-center">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/15 border border-purple-400/40 text-purple-300 font-mono text-[10px] font-bold uppercase tracking-widest mb-3">
+                ★ CHROMATIC OVERRIDE
+            </div>
+            <h3 class="font-impact text-2xl font-black text-white uppercase tracking-wider mb-1">
+                SELECT ACTIVE COLOR
+            </h3>
+            <p id="wild-modal-subtitle" class="font-mono text-xs text-slate-400 mb-5">
+                Choose the neon channel for your Wild card:
+            </p>
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <button
+                    type="button"
+                    onclick="confirmWildColorChoice('cyan')"
+                    class="py-4 px-3 rounded-2xl bg-cyan-500/20 hover:bg-cyan-400 text-cyan-300 hover:text-background border border-cyan-400/60 font-heading font-black text-sm uppercase tracking-widest transition-all shadow-[0_0_20px_rgba(6,182,212,0.25)] cursor-pointer flex flex-col items-center gap-1.5"
+                >
+                    <span class="w-4 h-4 rounded-full bg-cyan-400 shadow-[0_0_10px_#06b6d4]"></span>
+                    <span>CYAN</span>
+                </button>
+                <button
+                    type="button"
+                    onclick="confirmWildColorChoice('rose')"
+                    class="py-4 px-3 rounded-2xl bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/60 font-heading font-black text-sm uppercase tracking-widest transition-all shadow-[0_0_20px_rgba(244,63,94,0.25)] cursor-pointer flex flex-col items-center gap-1.5"
+                >
+                    <span class="w-4 h-4 rounded-full bg-rose-500 shadow-[0_0_10px_#f43f5e]"></span>
+                    <span>ROSE</span>
+                </button>
+                <button
+                    type="button"
+                    onclick="confirmWildColorChoice('amber')"
+                    class="py-4 px-3 rounded-2xl bg-amber-500/20 hover:bg-amber-400 text-amber-300 hover:text-background border border-amber-400/60 font-heading font-black text-sm uppercase tracking-widest transition-all shadow-[0_0_20px_rgba(245,158,11,0.25)] cursor-pointer flex flex-col items-center gap-1.5"
+                >
+                    <span class="w-4 h-4 rounded-full bg-amber-400 shadow-[0_0_10px_#f59e0b]"></span>
+                    <span>AMBER</span>
+                </button>
+                <button
+                    type="button"
+                    onclick="confirmWildColorChoice('emerald')"
+                    class="py-4 px-3 rounded-2xl bg-emerald-500/20 hover:bg-emerald-400 text-emerald-300 hover:text-background border border-emerald-400/60 font-heading font-black text-sm uppercase tracking-widest transition-all shadow-[0_0_20px_rgba(16,185,129,0.25)] cursor-pointer flex flex-col items-center gap-1.5"
+                >
+                    <span class="w-4 h-4 rounded-full bg-emerald-400 shadow-[0_0_10px_#10b981]"></span>
+                    <span>EMERALD</span>
+                </button>
+            </div>
+            <button
+                type="button"
+                onclick="cancelWildColorChoice()"
+                class="w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
+            >
+                Cancel
+            </button>
+        </div>
+    </div>
+
+    <!-- POST-GAME RESULTS OVERLAY MODAL -->
+    <div id="results-modal" class="hidden fixed inset-0 z-[1060] bg-background/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-studio border border-rose-500/40 rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-[0_0_60px_rgba(244,63,94,0.22)] relative overflow-hidden">
+            <div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-rose-500/15 blur-[90px]"></div>
+
+            <div class="relative z-10 text-center">
+                <span id="results-status-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-neon/15 border border-neon/40 text-neon font-mono text-[10px] font-bold uppercase tracking-widest mb-3">
+                    🏆 ROUND VICTORY // POT SWEPT
+                </span>
+                <h2 id="results-headline" class="font-impact text-3xl sm:text-4xl font-black text-white uppercase tracking-wider leading-none mb-1">
+                    COLOR CLASH CLEARED
+                </h2>
+                <p id="results-subline" class="font-mono text-xs text-slate-400 mb-5">
+                    You shed every card before the AI syndicate!
+                </p>
+
+                <!-- Rank Tier Badge -->
+                <div class="bg-background/90 border border-white/10 rounded-2xl p-4 mb-4">
+                    <div class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mb-1">OPERATOR RANK TIER</div>
+                    <div id="results-rank-tier" class="font-heading text-xl sm:text-2xl font-black text-amber-400 uppercase tracking-wider">
+                        [S] APEX SHARK
+                    </div>
+                </div>
+
+                <!-- Score Breakdown Grid -->
+                <div class="grid grid-cols-2 gap-2.5 mb-5 text-left font-mono">
+                    <div class="bg-background/80 border border-white/10 rounded-xl p-3">
+                        <div class="text-[9px] text-slate-400 uppercase">FINAL SCORE</div>
+                        <div id="results-final-score" class="text-lg font-black text-emerald-400">640 PTS</div>
+                    </div>
+                    <div class="bg-background/80 border border-white/10 rounded-xl p-3">
+                        <div class="text-[9px] text-slate-400 uppercase">BOT CARDS CAPTURED</div>
+                        <div id="results-bot-pot" class="text-lg font-black text-white">320 PTS</div>
+                    </div>
+                    <div class="bg-background/80 border border-white/10 rounded-xl p-3">
+                        <div class="text-[9px] text-slate-400 uppercase">SPEED &amp; STREAK BONUS</div>
+                        <div id="results-bonus-pts" class="text-lg font-black text-cyanAccent">+320 PTS</div>
+                    </div>
+                    <div class="bg-background/80 border border-white/10 rounded-xl p-3">
+                        <div class="text-[9px] text-slate-400 uppercase">WIN STREAK</div>
+                        <div id="results-win-streak" class="text-lg font-black text-amber-400">3 🔥</div>
+                    </div>
+                </div>
+
+                <!-- Operator Handle Input for Leaderboard Sync -->
+                <div class="bg-background/80 border border-white/10 rounded-xl p-3 mb-4 text-left">
+                    <label for="operator-handle-input" class="block font-mono text-[9px] text-slate-400 uppercase tracking-widest mb-1">
+                        OPERATOR HANDLE (GLOBAL HALL OF FAME)
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <input
+                            type="text"
+                            id="operator-handle-input"
+                            maxlength="20"
+                            placeholder="OPERATOR_01"
+                            class="w-full bg-studio border border-white/15 focus:border-rose-400 rounded-lg px-3 py-1.5 font-mono text-xs text-white uppercase focus:outline-none"
+                        >
+                        <button
+                            type="button"
+                            onclick="syncScoreToSupabase(true)"
+                            class="shrink-0 px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/40 font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer"
+                        >
+                            SYNC
+                        </button>
+                    </div>
+                    <div id="supabase-sync-status" class="font-mono text-[10px] text-slate-400 mt-1.5">
+                        Ready to sync to Global Hall of Fame.
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <button
+                        type="button"
+                        id="copy-share-btn"
+                        onclick="copyShareSummary()"
+                        class="flex-1 py-3 px-4 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
+                    >
+                        📋 COPY SHARE SUMMARY
+                    </button>
+                    <button
+                        type="button"
+                        onclick="closeResultsAndPlayAgain()"
+                        class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-400 hover:to-amber-400 text-white font-heading font-black text-xs uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(244,63,94,0.35)] cursor-pointer"
+                    >
+                        PLAY AGAIN →
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- LEADERBOARD MODAL -->
+    <div id="leaderboard-modal" class="hidden fixed inset-0 z-[1070] bg-background/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-studio border border-brand/40 rounded-3xl p-6 max-w-lg w-full shadow-[0_0_50px_rgba(245,158,11,0.2)]">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
+                <div class="flex items-center gap-2">
+                    <span>🏆</span>
+                    <h3 class="font-impact text-xl font-black text-white uppercase tracking-wider">
+                        LAST CARD // HALL OF FAME
+                    </h3>
+                </div>
+                <button
+                    type="button"
+                    onclick="closeLeaderboardModal()"
+                    class="text-slate-400 hover:text-white p-1.5 rounded-lg bg-white/5 hover:bg-white/10 cursor-pointer"
+                >✕</button>
+            </div>
+            <div id="leaderboard-list-container" class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Global Footer -->
+    <footer id="global-footer" class="bg-background py-12 border-t border-white/10 mt-auto relative z-20"></footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script src="../assets/js/components.js"></script>
+    <script src="../assets/js/card-engine.js"></script>
+
+    <script>
+        // ============================================================================
+        // LAST CARD // COLOR CLASH — 4-PLAYER SHEDDING ARENA ENGINE
+        // ============================================================================
+        const BEST_STORAGE_KEY = 'terminal_best_lastcard';
+        const STREAK_STORAGE_KEY = 'terminal_lastcard_streak';
+        const HANDLE_STORAGE_KEY = 'terminal_operator_handle';
+
+        const PARTICIPANTS = [
+            { id: 'player', name: 'YOU (OPERATOR)', isBot: false },
+            { id: 'bot_alpha', name: 'BOT_ALPHA', tag: 'AGGRESSIVE STACKER', isBot: true },
+            { id: 'bot_quant', name: 'BOT_QUANT', tag: 'COLOR OPTIMIZER', isBot: true },
+            { id: 'bot_sharp', name: 'BOT_SHARP', tag: 'ACTION SNIPER', isBot: true }
+        ];
+
+        let gameMode = 'daily'; // 'daily' | 'quick'
+        let playerSortMode = 'color'; // 'color' | 'rank'
+        let drawPile = [];
+        let discardPile = [];
+        let hands = {
+            player: [],
+            bot_alpha: [],
+            bot_quant: [],
+            bot_sharp: []
+        };
+        let currentTurnIndex = 0; // 0 = player, 1 = bot_alpha, 2 = bot_quant, 3 = bot_sharp
+        let turnDirection = 1; // 1 = CW, -1 = CCW
+        let activeColor = 'cyan';
+        let pendingDrawCount = 0;
+        let pendingDrawType = null; // '+2' | '+4' | null
+        let turnCounter = 1;
+        let gameOver = false;
+        let botTurnTimer = null;
+        let pendingWildCardId = null;
+
+        // LAST CARD! Shout state
+        let playerShoutedLastCard = false;
+        let playerNeedsShoutCheck = false;
+        let lastRoundSummary = null;
+        let matchRng = Math.random;
+
+        function initLastCardArena() {
+            const todayStr = TerminalCardEngine.getTodayDateStr();
+            const badgeEl = document.getElementById('daily-date-badge');
+            if (badgeEl) badgeEl.textContent = todayStr;
+
+            const savedHandle = localStorage.getItem(HANDLE_STORAGE_KEY);
+            const handleInput = document.getElementById('operator-handle-input');
+            if (handleInput && savedHandle) {
+                handleInput.value = savedHandle;
+            }
+
+            updateTopTelemetry();
+            startNewMatch();
+        }
+
+        function switchGameMode(mode) {
+            gameMode = mode === 'quick' ? 'quick' : 'daily';
+            const dailyBtn = document.getElementById('mode-btn-daily');
+            const quickBtn = document.getElementById('mode-btn-quick');
+
+            if (gameMode === 'daily') {
+                dailyBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer bg-rose-500/20 text-rose-300 border border-rose-500/40 shadow-[0_0_12px_rgba(244,63,94,0.25)]';
+                quickBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white';
+            } else {
+                quickBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/40 shadow-[0_0_12px_rgba(6,182,212,0.25)]';
+                dailyBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white';
+            }
+
+            startNewMatch();
+        }
+
+        function startNewMatch() {
+            if (botTurnTimer) {
+                clearTimeout(botTurnTimer);
+                botTurnTimer = null;
+            }
+
+            gameOver = false;
+            turnCounter = 1;
+            currentTurnIndex = 0;
+            turnDirection = 1;
+            pendingDrawCount = 0;
+            pendingDrawType = null;
+            pendingWildCardId = null;
+            playerShoutedLastCard = false;
+            playerNeedsShoutCheck = false;
+
+            const todayStr = TerminalCardEngine.getTodayDateStr();
+            const seed = gameMode === 'daily'
+                ? TerminalCardEngine.getDailySeed(`LAST_CARD::${todayStr}`)
+                : Math.floor(Math.random() * 2147483647);
+
+            matchRng = TerminalCardEngine.mulberry32(seed);
+            const rawDeck = TerminalCardEngine.createDeck('colorAction');
+            drawPile = TerminalCardEngine.shuffleDeck(rawDeck, matchRng);
+            discardPile = [];
+
+            hands = {
+                player: [],
+                bot_alpha: [],
+                bot_quant: [],
+                bot_sharp: []
+            };
+
+            // Deal 7 cards to each of the 4 players
+            for (let i = 0; i < 7; i++) {
+                PARTICIPANTS.forEach(p => {
+                    hands[p.id].push(drawCardFromShoe());
+                });
+            }
+
+            // Flip first non-wild card onto discard pile
+            let starter = drawCardFromShoe();
+            let guard = 0;
+            while (starter && (starter.isWild || starter.isAction) && guard < 20) {
+                drawPile.unshift(starter);
+                starter = drawCardFromShoe();
+                guard++;
+            }
+            discardPile.push(starter);
+            activeColor = starter.isWild ? 'cyan' : starter.color;
+
+            sortPlayerHand();
+            setLiveTicker(`ARENA INITIALIZED // TOP CARD: ${activeColor.toUpperCase()} ${starter.rank}. YOUR MOVE!`);
+            renderAll();
+        }
+
+        function drawCardFromShoe() {
+            if (drawPile.length === 0) {
+                if (discardPile.length <= 1) {
+                    // Fallback fresh deck if all cards are held
+                    const extra = TerminalCardEngine.createDeck('colorAction');
+                    drawPile = TerminalCardEngine.shuffleDeck(extra, matchRng);
+                } else {
+                    const topDiscard = discardPile.pop();
+                    drawPile = TerminalCardEngine.shuffleDeck(discardPile, matchRng);
+                    discardPile = [topDiscard];
+                }
+            }
+            return drawPile.pop();
+        }
+
+        function getTopDiscard() {
+            return discardPile[discardPile.length - 1] || null;
+        }
+
+        function isCardPlayable(card) {
+            if (!card || gameOver) return false;
+            const top = getTopDiscard();
+            if (!top) return true;
+
+            // If a +2 or +4 chain stack is active, only matching +2 (on +2) or +4 (on +4) can stack
+            if (pendingDrawCount > 0) {
+                if (pendingDrawType === '+2') {
+                    return card.rank === '+2' || card.rank === '+4';
+                }
+                if (pendingDrawType === '+4') {
+                    return card.rank === '+4';
+                }
+            }
+
+            if (card.isWild) return true;
+            if (card.color === activeColor) return true;
+            if (card.rank === top.rank) return true;
+            return false;
+        }
+
+        function sortPlayerHand() {
+            const colorOrder = { cyan: 1, rose: 2, amber: 3, emerald: 4, wild: 5 };
+            hands.player.sort((a, b) => {
+                if (playerSortMode === 'color') {
+                    const ca = colorOrder[a.color] || 9;
+                    const cb = colorOrder[b.color] || 9;
+                    if (ca !== cb) return ca - cb;
+                    return a.value - b.value;
+                } else {
+                    if (a.value !== b.value) return a.value - b.value;
+                    return (colorOrder[a.color] || 9) - (colorOrder[b.color] || 9);
+                }
+            });
+        }
+
+        function togglePlayerSortMode() {
+            playerSortMode = playerSortMode === 'color' ? 'rank' : 'color';
+            const btn = document.getElementById('sort-hand-btn');
+            if (btn) btn.textContent = `SORT: ${playerSortMode.toUpperCase()}`;
+            sortPlayerHand();
+            renderPlayerHand();
+        }
+
+        // ============================================================================
+        // LAST CARD! SHOUT MECHANIC
+        // ============================================================================
+        function triggerLastCardShout() {
+            if (gameOver) return;
+            if (hands.player.length <= 2) {
+                playerShoutedLastCard = true;
+                playerNeedsShoutCheck = false;
+                setLiveTicker('⚡ YOU SHOUTED "LAST CARD!" — PENALTY SHIELD LOCKED IN!');
+                renderShoutButtonState();
+            } else {
+                setLiveTicker('LAST CARD! shout is only needed when you have 1 or 2 cards left.');
+            }
+        }
+
+        function checkPlayerForgotLastCardPenalty() {
+            if (playerNeedsShoutCheck && hands.player.length === 1 && !playerShoutedLastCard) {
+                playerNeedsShoutCheck = false;
+                const p1 = drawCardFromShoe();
+                const p2 = drawCardFromShoe();
+                if (p1) hands.player.push(p1);
+                if (p2) hands.player.push(p2);
+                sortPlayerHand();
+                setLiveTicker('⚠ CAUGHT! You forgot to tap LAST CARD! (+2 Penalty Cards)');
+                renderAll();
+                return true;
+            }
+            return false;
+        }
+
+        function renderShoutButtonState() {
+            const btn = document.getElementById('last-card-shout-btn');
+            const label = document.getElementById('last-card-shout-label');
+            if (!btn || !label) return;
+
+            if (hands.player.length <= 2 && !playerShoutedLastCard && !gameOver) {
+                btn.className = 'px-4 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 text-white border border-white font-heading font-black text-xs uppercase tracking-widest transition-all cursor-pointer flex items-center gap-1.5 shout-alert-pulse';
+                label.textContent = 'SHOUT LAST CARD!';
+            } else if (playerShoutedLastCard && hands.player.length <= 2) {
+                btn.className = 'px-3.5 py-1.5 rounded-xl bg-neon/20 text-neon border border-neon/50 font-heading font-black text-xs uppercase tracking-widest transition-all cursor-pointer flex items-center gap-1.5';
+                label.textContent = 'LAST CARD! LOCKED ✓';
+            } else {
+                btn.className = 'px-3.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/50 font-heading font-black text-xs uppercase tracking-widest transition-all cursor-pointer flex items-center gap-1.5';
+                label.textContent = 'LAST CARD!';
+            }
+        }
+
+        // ============================================================================
+        // PLAYER TURN ACTIONS
+        // ============================================================================
+        function handlePlayerCardClick(cardId) {
+            if (gameOver || currentTurnIndex !== 0) return;
+            const idx = hands.player.findIndex(c => c.id === cardId);
+            if (idx === -1) return;
+            const card = hands.player[idx];
+
+            if (!isCardPlayable(card)) {
+                if (pendingDrawCount > 0) {
+                    setLiveTicker(`⚠ STACK ACTIVE (+${pendingDrawCount}): Stack a ${pendingDrawType} or click DRAW!`);
+                } else {
+                    setLiveTicker(`⚠ Cannot play ${card.colorLabel} ${card.rank} on ${activeColor.toUpperCase()} ${getTopDiscard().rank}.`);
+                }
+                return;
+            }
+
+            if (card.isWild) {
+                pendingWildCardId = card.id;
+                const modal = document.getElementById('wild-color-modal');
+                const sub = document.getElementById('wild-modal-subtitle');
+                if (sub) {
+                    sub.textContent = card.rank === '+4'
+                        ? 'Select the active color for your +4 strike:'
+                        : 'Select the active color for your WILD card:';
+                }
+                if (modal) modal.classList.remove('hidden');
+                return;
+            }
+
+            executeCardPlay('player', card, card.color);
+        }
+
+        function confirmWildColorChoice(chosenColor) {
+            const modal = document.getElementById('wild-color-modal');
+            if (modal) modal.classList.add('hidden');
+            if (!pendingWildCardId || currentTurnIndex !== 0) return;
+
+            const card = hands.player.find(c => c.id === pendingWildCardId);
+            pendingWildCardId = null;
+            if (!card) return;
+
+            executeCardPlay('player', card, chosenColor);
+        }
+
+        function cancelWildColorChoice() {
+            pendingWildCardId = null;
+            const modal = document.getElementById('wild-color-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function handlePlayerDrawClick() {
+            if (gameOver || currentTurnIndex !== 0) return;
+
+            if (pendingDrawCount > 0) {
+                const count = pendingDrawCount;
+                for (let i = 0; i < count; i++) {
+                    const c = drawCardFromShoe();
+                    if (c) hands.player.push(c);
+                }
+                pendingDrawCount = 0;
+                pendingDrawType = null;
+                playerShoutedLastCard = false;
+                playerNeedsShoutCheck = false;
+                sortPlayerHand();
+                setLiveTicker(`YOU ABSORBED +${count} STACK PENALTY CARDS!`);
+                advanceTurn(1);
+                return;
+            }
+
+            const drawn = drawCardFromShoe();
+            if (drawn) {
+                hands.player.push(drawn);
+                playerShoutedLastCard = false;
+                playerNeedsShoutCheck = false;
+                sortPlayerHand();
+            }
+
+            if (drawn && isCardPlayable(drawn)) {
+                setLiveTicker(`DREW ${drawn.colorLabel} ${drawn.rank} — PLAYABLE NOW OR PASSING TO BOTS...`);
+            } else {
+                setLiveTicker(`DREW 1 CARD FROM SHOE. TURN PASSES.`);
+            }
+            advanceTurn(1);
+        }
+
+        // ============================================================================
+        // SHARED CARD PLAY & TURN ENGINE
+        // ============================================================================
+        function executeCardPlay(participantId, card, chosenColor) {
+            const hand = hands[participantId];
+            const idx = hand.findIndex(c => c.id === card.id);
+            if (idx === -1) return;
+
+            hand.splice(idx, 1);
+            discardPile.push(card);
+            activeColor = chosenColor || (card.isWild ? 'cyan' : card.color);
+
+            const actorObj = PARTICIPANTS.find(p => p.id === participantId);
+            const actorName = actorObj ? actorObj.name : participantId.toUpperCase();
+
+            // Check LAST CARD status for player
+            if (participantId === 'player') {
+                if (hand.length === 1) {
+                    playerNeedsShoutCheck = !playerShoutedLastCard;
+                } else if (hand.length > 1) {
+                    playerShoutedLastCard = false;
+                    playerNeedsShoutCheck = false;
+                }
+            }
+
+            // Check immediate round victory (0 cards remaining)
+            if (hand.length === 0) {
+                renderAll();
+                finishMatch(participantId);
+                return;
+            }
+
+            let stepAdvance = 1;
+            let actionMsg = `${actorName} played ${activeColor.toUpperCase()} ${card.rank}!`;
+
+            if (card.rank === 'REV') {
+                turnDirection *= -1;
+                const dirStr = turnDirection === 1 ? 'CLOCKWISE (CW)' : 'COUNTER-CLOCKWISE (CCW)';
+                actionMsg = `${actorName} played ${activeColor.toUpperCase()} REVERSE! Direction → ${dirStr}`;
+            } else if (card.rank === 'SKIP') {
+                stepAdvance = 2;
+                const skippedIdx = getNextTurnIndex(1);
+                const skippedName = PARTICIPANTS[skippedIdx].name;
+                actionMsg = `${actorName} played ${activeColor.toUpperCase()} SKIP! (${skippedName} skipped)`;
+            } else if (card.rank === '+2') {
+                pendingDrawCount += 2;
+                pendingDrawType = '+2';
+                actionMsg = `${actorName} stacked ${activeColor.toUpperCase()} +2! (Chain at +${pendingDrawCount})`;
+            } else if (card.rank === '+4') {
+                pendingDrawCount += 4;
+                pendingDrawType = '+4';
+                actionMsg = `${actorName} unleashed WILD +4 → ${activeColor.toUpperCase()}! (Chain at +${pendingDrawCount})`;
+            } else if (card.rank === 'WILD') {
+                actionMsg = `${actorName} shifted active channel to ${activeColor.toUpperCase()}!`;
+            }
+
+            if (hand.length === 1 && participantId !== 'player') {
+                actionMsg += ` ⚡ ${actorName} SHOUTS "LAST CARD!"`;
+            }
+
+            setLiveTicker(actionMsg);
+            advanceTurn(stepAdvance);
+        }
+
+        function getNextTurnIndex(steps = 1) {
+            const total = PARTICIPANTS.length;
+            let idx = currentTurnIndex;
+            for (let s = 0; s < steps; s++) {
+                idx = (idx + turnDirection + total) % total;
+            }
+            return idx;
+        }
+
+        function advanceTurn(steps = 1) {
+            if (gameOver) return;
+            currentTurnIndex = getNextTurnIndex(steps);
+            turnCounter++;
+            renderAll();
+
+            const activeParticipant = PARTICIPANTS[currentTurnIndex];
+            if (activeParticipant.isBot) {
+                botTurnTimer = setTimeout(() => {
+                    // Before the first bot acts after player dropped to 1 card, check if player shouted LAST CARD!
+                    if (playerNeedsShoutCheck && hands.player.length === 1 && !playerShoutedLastCard) {
+                        checkPlayerForgotLastCardPenalty();
+                    }
+                    executeBotTurn(activeParticipant);
+                }, 650);
+            }
+        }
+
+        function pickBestBotWildColor(botHand) {
+            const counts = { cyan: 0, rose: 0, amber: 0, emerald: 0 };
+            botHand.forEach(c => {
+                if (!c.isWild && counts[c.color] !== undefined) {
+                    counts[c.color]++;
+                }
+            });
+            let best = 'cyan';
+            let max = -1;
+            Object.keys(counts).forEach(col => {
+                if (counts[col] > max) {
+                    max = counts[col];
+                    best = col;
+                }
+            });
+            return best;
+        }
+
+        function executeBotTurn(botObj) {
+            if (gameOver) return;
+            const botHand = hands[botObj.id];
+            const playable = botHand.filter(c => isCardPlayable(c));
+
+            // If under a +2 or +4 chain attack and no stackable card is available
+            if (pendingDrawCount > 0 && playable.length === 0) {
+                const penalty = pendingDrawCount;
+                for (let i = 0; i < penalty; i++) {
+                    const c = drawCardFromShoe();
+                    if (c) botHand.push(c);
+                }
+                pendingDrawCount = 0;
+                pendingDrawType = null;
+                setLiveTicker(`${botObj.name} absorbed +${penalty} stack penalty cards!`);
+                advanceTurn(1);
+                return;
+            }
+
+            if (playable.length > 0) {
+                // Smart bot prioritization: prefer stacking +2/+4, then action cards or high-value matching color, save wilds for last
+                playable.sort((a, b) => {
+                    if (a.isWild !== b.isWild) return a.isWild ? 1 : -1;
+                    return b.value - a.value;
+                });
+                const chosen = playable[0];
+                const chosenColor = chosen.isWild ? pickBestBotWildColor(botHand) : chosen.color;
+                executeCardPlay(botObj.id, chosen, chosenColor);
+                return;
+            }
+
+            // Otherwise draw 1 card
+            const drawn = drawCardFromShoe();
+            if (drawn) {
+                botHand.push(drawn);
+                if (isCardPlayable(drawn)) {
+                    const chosenColor = drawn.isWild ? pickBestBotWildColor(botHand) : drawn.color;
+                    executeCardPlay(botObj.id, drawn, chosenColor);
+                    return;
+                }
+            }
+
+            setLiveTicker(`${botObj.name} drew 1 card from shoe and passed.`);
+            advanceTurn(1);
+        }
+
+        // ============================================================================
+        // SCORING, END-OF-ROUND & SUPABASE LEADERBOARD SYNC
+        // ============================================================================
+        function calculateBotsPotPoints() {
+            let pot = 0;
+            ['bot_alpha', 'bot_quant', 'bot_sharp'].forEach(botId => {
+                hands[botId].forEach(c => {
+                    pot += Number(c.value || 0);
+                });
+            });
+            return pot;
+        }
+
+        function finishMatch(winnerId) {
+            gameOver = true;
+            if (botTurnTimer) {
+                clearTimeout(botTurnTimer);
+                botTurnTimer = null;
+            }
+
+            const botPot = calculateBotsPotPoints();
+            const isPlayerWin = winnerId === 'player';
+
+            let currentStreak = Number(localStorage.getItem(STREAK_STORAGE_KEY) || 0);
+            let speedBonus = 0;
+            let streakBonus = 0;
+            let finalScore = 0;
+
+            if (isPlayerWin) {
+                currentStreak += 1;
+                localStorage.setItem(STREAK_STORAGE_KEY, String(currentStreak));
+                speedBonus = Math.max(100, 450 - turnCounter * 8);
+                streakBonus = currentStreak * 150;
+                finalScore = botPot + speedBonus + streakBonus;
+
+                const prevBest = Number(localStorage.getItem(BEST_STORAGE_KEY) || 0);
+                if (finalScore > prevBest) {
+                    localStorage.setItem(BEST_STORAGE_KEY, String(finalScore));
+                }
+            } else {
+                currentStreak = 0;
+                localStorage.setItem(STREAK_STORAGE_KEY, '0');
+                // Consolation score based on how few cards player had left
+                finalScore = Math.max(25, 180 - hands.player.length * 20);
+            }
+
+            let rankTier = '[B] OPERATOR';
+            if (finalScore >= 900) rankTier = '[S] APEX SHARK';
+            else if (finalScore >= 550) rankTier = '[A] TACTICIAN';
+
+            const winnerObj = PARTICIPANTS.find(p => p.id === winnerId);
+            lastRoundSummary = {
+                isPlayerWin,
+                winnerName: winnerObj ? winnerObj.name : winnerId,
+                finalScore,
+                botPot,
+                bonusPts: speedBonus + streakBonus,
+                streak: currentStreak,
+                rankTier,
+                turns: turnCounter,
+                mode: gameMode
+            };
+
+            updateTopTelemetry();
+            openResultsModal(lastRoundSummary);
+
+            if (isPlayerWin) {
+                syncScoreToSupabase(false);
+            }
+        }
+
+        function openResultsModal(summary) {
+            const modal = document.getElementById('results-modal');
+            if (!modal) return;
+
+            const pill = document.getElementById('results-status-pill');
+            const headline = document.getElementById('results-headline');
+            const subline = document.getElementById('results-subline');
+
+            if (summary.isPlayerWin) {
+                pill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-neon/15 border border-neon/40 text-neon font-mono text-[10px] font-bold uppercase tracking-widest mb-3';
+                pill.textContent = '🏆 ROUND VICTORY // POT SWEPT';
+                headline.textContent = 'COLOR CLASH CLEARED';
+                subline.textContent = `You shed every card in ${summary.turns} turns!`;
+            } else {
+                pill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 font-mono text-[10px] font-bold uppercase tracking-widest mb-3';
+                pill.textContent = '⚠ ROUND ENDED // BOT SHED OUT';
+                headline.textContent = `${summary.winnerName} WON`;
+                subline.textContent = 'Run it back and stack +2/+4 chains to lock the table.';
+            }
+
+            document.getElementById('results-rank-tier').textContent = summary.rankTier;
+            document.getElementById('results-final-score').textContent = `${summary.finalScore.toLocaleString()} PTS`;
+            document.getElementById('results-bot-pot').textContent = `${summary.botPot.toLocaleString()} PTS`;
+            document.getElementById('results-bonus-pts').textContent = `+${summary.bonusPts.toLocaleString()} PTS`;
+            document.getElementById('results-win-streak').textContent = `${summary.streak} 🔥`;
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeResultsAndPlayAgain() {
+            const modal = document.getElementById('results-modal');
+            if (modal) modal.classList.add('hidden');
+            startNewMatch();
+        }
+
+        function copyShareSummary() {
+            if (!lastRoundSummary) return;
+            const today = TerminalCardEngine.getTodayDateStr();
+            const text = [
+                `⚡ TERMINAL ARCADE // LAST CARD: COLOR CLASH (${today})`,
+                `Mode: ${lastRoundSummary.mode.toUpperCase()} | Rank: ${lastRoundSummary.rankTier}`,
+                `Score: ${lastRoundSummary.finalScore.toLocaleString()} PTS | Streak: ${lastRoundSummary.streak}🔥 | Turns: ${lastRoundSummary.turns}`,
+                `Play free at https://terminalsoftware.online/lastcard/`
+            ].join('\n');
+
+            navigator.clipboard.writeText(text).then(() => {
+                const btn = document.getElementById('copy-share-btn');
+                if (btn) {
+                    btn.textContent = '✓ SUMMARY COPIED!';
+                    setTimeout(() => {
+                        btn.textContent = '📋 COPY SHARE SUMMARY';
+                    }, 2000);
+                }
+            });
+        }
+
+        async function syncScoreToSupabase(manualTrigger = false) {
+            const statusEl = document.getElementById('supabase-sync-status');
+            const handleInput = document.getElementById('operator-handle-input');
+            const rawHandle = (handleInput && handleInput.value.trim()) || localStorage.getItem(HANDLE_STORAGE_KEY) || 'OPERATOR_01';
+            const cleanHandle = rawHandle.toUpperCase().slice(0, 20);
+            localStorage.setItem(HANDLE_STORAGE_KEY, cleanHandle);
+
+            if (!lastRoundSummary) return;
+            const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+            if (!activeDb) {
+                if (statusEl) statusEl.textContent = 'Saved locally (Supabase offline).';
+                return;
+            }
+
+            try {
+                if (statusEl) statusEl.textContent = 'Syncing score to Global Hall of Fame...';
+                const payload = {
+                    operator_handle: cleanHandle,
+                    score: lastRoundSummary.finalScore,
+                    win_streak: lastRoundSummary.streak,
+                    rank_tier: lastRoundSummary.rankTier,
+                    mode: lastRoundSummary.mode,
+                    created_at: new Date().toISOString()
+                };
+                const { error } = await activeDb.from('last_card_leaderboard').insert([payload]);
+                if (error) throw error;
+                if (statusEl) {
+                    statusEl.className = 'font-mono text-[10px] text-neon mt-1.5';
+                    statusEl.textContent = `✓ Synced ${lastRoundSummary.finalScore.toLocaleString()} PTS as ${cleanHandle}!`;
+                }
+            } catch (e) {
+                if (statusEl) {
+                    statusEl.className = 'font-mono text-[10px] text-amber-400 mt-1.5';
+                    statusEl.textContent = manualTrigger ? 'Saved locally to Personal Best.' : 'Personal Best updated locally.';
+                }
+            }
+        }
+
+        async function openLeaderboardModal() {
+            const modal = document.getElementById('leaderboard-modal');
+            const container = document.getElementById('leaderboard-list-container');
+            if (!modal || !container) return;
+            modal.classList.remove('hidden');
+            container.innerHTML = `<div class="font-mono text-xs text-slate-400 py-6 text-center animate-pulse">SCANNING SUPABASE HALL OF FAME...</div>`;
+
+            const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+            let rows = [];
+            if (activeDb) {
+                try {
+                    const { data } = await activeDb
+                        .from('last_card_leaderboard')
+                        .select('*')
+                        .order('score', { ascending: false })
+                        .limit(10);
+                    if (Array.isArray(data)) rows = data;
+                } catch (e) {}
+            }
+
+            if (rows.length === 0) {
+                const localBest = Number(localStorage.getItem(BEST_STORAGE_KEY) || 0);
+                const localHandle = localStorage.getItem(HANDLE_STORAGE_KEY) || 'YOU (LOCAL)';
+                if (localBest > 0) {
+                    rows.push({ operator_handle: localHandle, score: localBest, rank_tier: '[A] TACTICIAN' });
+                }
+            }
+
+            if (rows.length === 0) {
+                container.innerHTML = `<div class="font-mono text-xs text-slate-400 py-6 text-center">No scores logged yet. Win a round to claim #1!</div>`;
+                return;
+            }
+
+            container.innerHTML = rows.map((r, i) => `
+                <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-background/80 border border-white/10 font-mono text-xs">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-6 h-6 rounded-lg ${i === 0 ? 'bg-brand/20 text-brand border border-brand/40' : 'bg-white/5 text-slate-400'} flex items-center justify-center font-black text-[11px]">#${i + 1}</span>
+                        <span class="font-bold text-white uppercase">${(r.operator_handle || r.username || 'OPERATOR').slice(0, 18)}</span>
+                    </div>
+                    <span class="font-black text-rose-400">${Number(r.score || 0).toLocaleString()} PTS</span>
+                </div>
+            `).join('');
+        }
+
+        function closeLeaderboardModal() {
+            const modal = document.getElementById('leaderboard-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        // ============================================================================
+        // UI RENDERING
+        // ============================================================================
+        function setLiveTicker(msg) {
+            const el = document.getElementById('live-action-ticker');
+            if (el) el.textContent = msg;
+        }
+
+        function updateTopTelemetry() {
+            const turnEl = document.getElementById('stat-turn-count');
+            const potEl = document.getElementById('stat-pot-value');
+            const stackEl = document.getElementById('stat-chain-stack');
+            const streakEl = document.getElementById('stat-win-streak');
+            const bestEl = document.getElementById('stat-personal-best');
+
+            if (turnEl) turnEl.textContent = String(turnCounter);
+            if (potEl) potEl.textContent = `${calculateBotsPotPoints().toLocaleString()} PTS`;
+
+            if (stackEl) {
+                if (pendingDrawCount > 0) {
+                    stackEl.textContent = `+${pendingDrawCount} (${pendingDrawType})`;
+                    stackEl.className = 'font-mono text-sm sm:text-base font-black text-rose-400 animate-pulse';
+                } else {
+                    stackEl.textContent = 'NONE';
+                    stackEl.className = 'font-mono text-sm sm:text-base font-black text-slate-400';
+                }
+            }
+
+            const streak = Number(localStorage.getItem(STREAK_STORAGE_KEY) || 0);
+            if (streakEl) streakEl.textContent = `${streak} 🔥`;
+
+            const best = Number(localStorage.getItem(BEST_STORAGE_KEY) || 0);
+            if (bestEl) bestEl.textContent = best > 0 ? `${best.toLocaleString()} PTS` : '--';
+        }
+
+        function renderBotsRow() {
+            const container = document.getElementById('ai-bots-row');
+            if (!container) return;
+
+            const bots = PARTICIPANTS.slice(1);
+            container.innerHTML = bots.map((bot, idx) => {
+                const pIdx = idx + 1;
+                const isTurn = currentTurnIndex === pIdx && !gameOver;
+                const count = hands[bot.id].length;
+                const isLastCard = count === 1;
+
+                const borderClass = isTurn
+                    ? 'border-cyanAccent shadow-[0_0_24px_rgba(6,182,212,0.3)] bg-cyanAccent/10'
+                    : isLastCard
+                        ? 'border-rose-500/60 bg-rose-500/10'
+                        : 'border-white/10 bg-background/80';
+
+                // Mini card backs fan preview
+                const miniBacksCount = Math.min(count, 6);
+                let miniCardsHtml = '';
+                for (let c = 0; c < miniBacksCount; c++) {
+                    miniCardsHtml += `<span class="inline-block w-3.5 h-5 rounded-sm bg-studio border border-rose-400/50 -ml-1.5 first:ml-0 shadow"></span>`;
+                }
+
+                return `
+                    <div class="rounded-2xl border ${borderClass} p-3 transition-all flex flex-col justify-between gap-2">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="w-2 h-2 rounded-full ${isTurn ? 'bg-cyanAccent animate-ping' : 'bg-slate-500'} shrink-0"></span>
+                                <span class="font-heading font-black text-xs sm:text-sm text-white truncate">${bot.name}</span>
+                            </div>
+                            ${isLastCard ? `<span class="px-1.5 py-0.5 rounded bg-rose-500 text-white font-mono text-[9px] font-black uppercase animate-pulse">LAST CARD!</span>` : ''}
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-1">
+                            <div class="flex items-center pl-1">${miniCardsHtml}</div>
+                            <span class="font-mono text-xs sm:text-sm font-black ${count <= 2 ? 'text-rose-400' : 'text-cyanAccent'}">
+                                ${count} ${count === 1 ? 'CARD' : 'CARDS'}
+                            </span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderCenterTable() {
+            const drawCountEl = document.getElementById('draw-pile-count');
+            if (drawCountEl) drawCountEl.textContent = String(drawPile.length);
+
+            const drawSlot = document.getElementById('draw-pile-slot');
+            if (drawSlot) {
+                drawSlot.innerHTML = TerminalCardEngine.renderColorCardHtml(null, {
+                    faceDown: true,
+                    size: 'md',
+                    disabled: currentTurnIndex !== 0 || gameOver,
+                    onClick: 'handlePlayerDrawClick()'
+                });
+            }
+
+            const drawBtn = document.getElementById('draw-action-btn');
+            if (drawBtn) {
+                if (pendingDrawCount > 0 && currentTurnIndex === 0) {
+                    drawBtn.textContent = `ABSORB +${pendingDrawCount} PENALTY`;
+                    drawBtn.className = 'px-3 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/60 font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer animate-pulse';
+                } else {
+                    drawBtn.textContent = '+ DRAW CARD';
+                    drawBtn.className = 'px-3 py-1 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer';
+                }
+            }
+
+            const top = getTopDiscard();
+            const discardSlot = document.getElementById('discard-pile-slot');
+            const discardCap = document.getElementById('discard-card-caption');
+            if (discardSlot && top) {
+                discardSlot.innerHTML = TerminalCardEngine.renderColorCardHtml(top, {
+                    size: 'md',
+                    disabled: true,
+                    activeWildColor: activeColor
+                });
+                if (discardCap) {
+                    discardCap.textContent = `${activeColor.toUpperCase()} // ${top.rank}`;
+                }
+            }
+
+            // Active Color Pill & Ambient Aura
+            const pal = TerminalCardEngine.getColorActionPalette(activeColor);
+            const pillEl = document.getElementById('active-color-pill');
+            const dotEl = document.getElementById('active-color-dot');
+            const labelEl = document.getElementById('active-color-label');
+            if (pillEl && dotEl && labelEl) {
+                pillEl.className = `px-4 py-1.5 rounded-xl font-mono text-xs sm:text-sm font-black uppercase tracking-widest border flex items-center gap-2 shadow-lg ${pal.pill}`;
+                dotEl.className = `w-2.5 h-2.5 rounded-full ${pal.dot}`;
+                labelEl.textContent = pal.label;
+            }
+
+            const auraEl = document.getElementById('arena-ambient-aura');
+            if (auraEl) {
+                const rgbaMap = {
+                    cyan: 'rgba(6, 182, 212, 0.35)',
+                    rose: 'rgba(244, 63, 94, 0.35)',
+                    amber: 'rgba(245, 158, 11, 0.35)',
+                    emerald: 'rgba(16, 185, 129, 0.35)'
+                };
+                auraEl.style.background = `radial-gradient(circle at 50% 48%, ${rgbaMap[activeColor] || rgbaMap.cyan}, transparent 68%)`;
+            }
+
+            // Direction indicator
+            const dirIcon = document.getElementById('direction-arrow-icon');
+            const dirLabel = document.getElementById('direction-label');
+            if (dirIcon && dirLabel) {
+                dirIcon.textContent = turnDirection === 1 ? '↻' : '↺';
+                dirLabel.textContent = turnDirection === 1 ? 'CW' : 'CCW';
+            }
+
+            // Penalty chain banner
+            const chainBanner = document.getElementById('penalty-chain-banner');
+            const chainCount = document.getElementById('penalty-chain-count');
+            if (chainBanner && chainCount) {
+                if (pendingDrawCount > 0) {
+                    chainBanner.classList.remove('hidden');
+                    chainCount.textContent = String(pendingDrawCount);
+                } else {
+                    chainBanner.classList.add('hidden');
+                }
+            }
+
+            // Turn owner pill
+            const turnPill = document.getElementById('turn-owner-pill');
+            if (turnPill) {
+                const activeP = PARTICIPANTS[currentTurnIndex];
+                if (currentTurnIndex === 0) {
+                    turnPill.className = 'shrink-0 font-mono text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg bg-neon/15 text-neon border border-neon/40';
+                    turnPill.textContent = 'YOUR TURN';
+                } else {
+                    turnPill.className = 'shrink-0 font-mono text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg bg-cyanAccent/15 text-cyanAccent border border-cyanAccent/40';
+                    turnPill.textContent = `${activeP.name} THINKING...`;
+                }
+            }
+        }
+
+        function renderPlayerHand() {
+            const container = document.getElementById('player-hand-container');
+            const countEl = document.getElementById('player-card-count');
+            const hintBadge = document.getElementById('playable-hint-badge');
+            if (!container) return;
+
+            if (countEl) countEl.textContent = String(hands.player.length);
+
+            const isPlayerTurn = currentTurnIndex === 0 && !gameOver;
+            let playableCount = 0;
+
+            container.innerHTML = hands.player.map(card => {
+                const canPlay = isPlayerTurn && isCardPlayable(card);
+                if (canPlay) playableCount++;
+                return TerminalCardEngine.renderColorCardHtml(card, {
+                    size: 'md',
+                    playable: canPlay,
+                    disabled: !canPlay,
+                    onClick: `handlePlayerCardClick('${card.id}')`,
+                    extraClasses: 'shrink-0'
+                });
+            }).join('');
+
+            if (hintBadge) {
+                if (!isPlayerTurn) {
+                    hintBadge.textContent = 'WAITING FOR AI SYNDICATE...';
+                    hintBadge.className = 'font-mono text-[10px] font-bold text-slate-400 bg-white/5 border border-white/10 px-2 py-0.5 rounded uppercase';
+                } else if (playableCount > 0) {
+                    hintBadge.textContent = `${playableCount} PLAYABLE ${playableCount === 1 ? 'CARD' : 'CARDS'} READY`;
+                    hintBadge.className = 'font-mono text-[10px] font-bold text-neon bg-neon/10 border border-neon/30 px-2 py-0.5 rounded uppercase';
+                } else {
+                    hintBadge.textContent = pendingDrawCount > 0
+                        ? `NO STACK CARD — CLICK ABSORB +${pendingDrawCount}`
+                        : 'NO PLAYABLE CARD — CLICK DRAW PILE';
+                    hintBadge.className = 'font-mono text-[10px] font-bold text-amber-300 bg-amber-500/15 border border-amber-400/40 px-2 py-0.5 rounded uppercase animate-pulse';
+                }
+            }
+
+            renderShoutButtonState();
+        }
+
+        function renderAll() {
+            updateTopTelemetry();
+            renderBotsRow();
+            renderCenterTable();
+            renderPlayerHand();
+        }
+
+        document.addEventListener('DOMContentLoaded', initLastCardArena);
+    </script>
+</body>
+</html>

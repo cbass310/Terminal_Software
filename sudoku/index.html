@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Quant Sudoku // 9x9 Logic Matrix | Terminal Arcade</title>
+    <meta name="description" content="Daily Quant Sudoku: Dark-mode 9x9 quantitative logic matrix with daily seeded Easy, Quant, and Brutal puzzles, pencil notes, and global leaderboards.">
+    <link rel="icon" type="image/png" href="../assets/images/favicon.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,700;0,900;1,900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        background: '#020617',
+                        studio: '#0f172a',
+                        brand: '#f59e0b',
+                        neon: '#39FF14',
+                        cyanAccent: '#06b6d4'
+                    },
+                    fontFamily: {
+                        sans: ['Montserrat', 'sans-serif'],
+                        heading: ['Montserrat', 'sans-serif'],
+                        impact: ['Montserrat', 'sans-serif'],
+                        mono: ['Space Mono', 'monospace']
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        body {
+            background-color: #020617;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        /* Crisp 9x9 Sudoku Matrix with reinforced 3x3 subgrid borders */
+        .sudoku-grid {
+            display: grid;
+            grid-template-columns: repeat(9, minmax(0, 1fr));
+            border: 2px solid rgba(57, 255, 20, 0.55);
+            border-radius: 0.85rem;
+            overflow: hidden;
+            background-color: #020617;
+            box-shadow: 0 0 35px rgba(57, 255, 20, 0.12);
+        }
+        .sudoku-cell {
+            aspect-ratio: 1 / 1;
+            border-right: 1px solid rgba(148, 163, 184, 0.16);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            user-select: none;
+            transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+        }
+        .sudoku-cell.box-right {
+            border-right: 2px solid rgba(57, 255, 20, 0.5);
+        }
+        .sudoku-cell.box-bottom {
+            border-bottom: 2px solid rgba(57, 255, 20, 0.5);
+        }
+        .sudoku-cell.col-last {
+            border-right: none;
+        }
+        .sudoku-cell.row-last {
+            border-bottom: none;
+        }
+    </style>
+</head>
+<body class="bg-background text-slate-200 font-sans min-h-screen flex flex-col selection:bg-neon selection:text-background">
+
+    <!-- Global Navigation -->
+    <nav id="global-nav" class="bg-background/90 backdrop-blur-md border-b border-white/10 sticky top-0 z-50"></nav>
+
+    <!-- Ambient Cyberpunk Orbs -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        <div class="absolute -top-36 left-1/4 w-96 h-96 rounded-full bg-neon/10 blur-[130px]"></div>
+        <div class="absolute top-1/2 -right-24 w-96 h-96 rounded-full bg-cyanAccent/10 blur-[130px]"></div>
+    </div>
+
+    <main class="flex-grow max-w-[1380px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-5 relative z-10 flex flex-col gap-3.5">
+
+        <!-- TOP HEADER BAR -->
+        <header class="bg-studio/90 backdrop-blur-xl border border-white/10 rounded-2xl px-4 py-3 shadow-2xl flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="../games.html" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-neon/50 font-mono text-[10px] sm:text-xs font-bold text-slate-300 hover:text-white uppercase tracking-wider transition-all flex items-center gap-1.5 no-underline">
+                    <span>←</span>
+                    <span>BACK TO ARCADE</span>
+                </a>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-neon animate-pulse shadow-[0_0_8px_#39FF14]"></span>
+                        <h1 class="font-impact text-lg sm:text-2xl font-black text-white uppercase tracking-wider leading-none">
+                            DAILY QUANT <span class="text-transparent bg-clip-text bg-gradient-to-r from-neon via-cyanAccent to-brand">SUDOKU</span>
+                        </h1>
+                    </div>
+                    <p class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mt-0.5">
+                        9x9 Deterministic Logic Matrix // Uniquely Solvable Slates
+                    </p>
+                </div>
+            </div>
+
+            <!-- Mode Switcher + Difficulty Pills + Leaderboard -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Mode Switcher: DAILY SLATE vs ENDLESS PRACTICE -->
+                <div class="inline-flex rounded-xl bg-background/90 p-1 border border-white/10">
+                    <button
+                        type="button"
+                        id="mode-btn-daily"
+                        onclick="setSudokuMode('daily')"
+                        class="px-2.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer bg-neon/20 text-neon border border-neon/40 shadow-[0_0_12px_rgba(57,255,20,0.2)]"
+                    >
+                        DAILY SLATE [<span id="daily-date-label">2026-12-09</span>]
+                    </button>
+                    <button
+                        type="button"
+                        id="mode-btn-practice"
+                        onclick="setSudokuMode('practice')"
+                        class="px-2.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white"
+                    >
+                        ENDLESS PRACTICE
+                    </button>
+                </div>
+
+                <!-- Difficulty Pills: EASY / QUANT / BRUTAL -->
+                <div class="inline-flex rounded-xl bg-background/90 p-1 border border-white/10">
+                    <button
+                        type="button"
+                        id="diff-btn-easy"
+                        onclick="setSudokuDifficulty('easy')"
+                        class="px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white"
+                    >
+                        EASY
+                    </button>
+                    <button
+                        type="button"
+                        id="diff-btn-quant"
+                        onclick="setSudokuDifficulty('quant')"
+                        class="px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/40"
+                    >
+                        QUANT
+                    </button>
+                    <button
+                        type="button"
+                        id="diff-btn-brutal"
+                        onclick="setSudokuDifficulty('brutal')"
+                        class="px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white"
+                    >
+                        BRUTAL
+                    </button>
+                </div>
+
+                <!-- Leaderboard Button -->
+                <button
+                    type="button"
+                    onclick="openLeaderboardModal()"
+                    class="px-3 py-2 rounded-xl bg-brand/15 hover:bg-brand text-brand hover:text-background border border-brand/40 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5"
+                >
+                    <span>🏆</span>
+                    <span>LEADERBOARD</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- TOP TELEMETRY BAR -->
+        <section class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <div class="bg-studio/85 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">TIMER</span>
+                <span id="telemetry-timer" class="font-mono text-sm sm:text-base font-black text-white">00:00</span>
+            </div>
+            <div class="bg-studio/85 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">MISTAKES</span>
+                <span id="telemetry-mistakes" class="font-mono text-sm sm:text-base font-black text-emerald-400">0 / 3</span>
+            </div>
+            <div class="bg-studio/85 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">DIFFICULTY</span>
+                <span id="telemetry-difficulty" class="font-mono text-sm sm:text-base font-black text-cyanAccent">QUANT</span>
+            </div>
+            <div class="bg-studio/85 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">DAILY STREAK</span>
+                <span id="telemetry-streak" class="font-mono text-sm sm:text-base font-black text-amber-400">0 🔥</span>
+            </div>
+            <div class="col-span-2 sm:col-span-1 bg-studio/85 border border-neon/30 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                <span class="font-mono text-[10px] text-neon uppercase tracking-widest">PERSONAL BEST</span>
+                <span id="telemetry-best" class="font-mono text-sm sm:text-base font-black text-neon">--</span>
+            </div>
+        </section>
+
+        <!-- MAIN WORKSPACE: 9x9 MATRIX + CONTROLS SIDEBAR -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+            <!-- LEFT / CENTER: 9x9 SUDOKU BOARD -->
+            <div class="lg:col-span-7 bg-studio/90 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col items-center">
+                <div class="w-full max-w-[490px] flex items-center justify-between mb-3 font-mono text-[11px]">
+                    <span id="board-seed-tag" class="text-cyanAccent font-bold uppercase tracking-wider">
+                        SEED // DAILY-QUANT
+                    </span>
+                    <span id="board-progress-tag" class="text-slate-400 uppercase">
+                        FILLED: <strong id="board-filled-count" class="text-white">33</strong> / 81
+                    </span>
+                </div>
+
+                <!-- 9x9 Grid Container -->
+                <div id="sudoku-board" class="sudoku-grid w-full max-w-[490px]">
+                    <!-- 81 cells rendered dynamically -->
+                </div>
+
+                <!-- Live Status Banner below Grid -->
+                <div id="sudoku-status-line" class="w-full max-w-[490px] mt-3.5 px-3.5 py-2 rounded-xl bg-background/80 border border-white/10 font-mono text-xs text-slate-300 flex items-center justify-between">
+                    <span id="sudoku-status-text">Select any cell or use Arrow Keys + 1–9 to input digits.</span>
+                    <span class="text-[10px] text-slate-500 hidden sm:inline">[N] NOTES • [Z] UNDO</span>
+                </div>
+            </div>
+
+            <!-- RIGHT: 1-9 NUMBER PAD + UTILITY CONTROLS -->
+            <div class="lg:col-span-5 bg-studio/90 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col gap-4">
+
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h2 class="font-heading font-black text-xs sm:text-sm text-white uppercase tracking-wider">
+                            QUANT INPUT CONSOLE
+                        </h2>
+                        <span id="notes-mode-indicator" class="font-mono text-[10px] font-bold px-2.5 py-0.5 rounded bg-white/5 text-slate-400 border border-white/10 uppercase">
+                            PEN MODE: FINAL DIGIT
+                        </span>
+                    </div>
+                    <p class="font-mono text-[11px] text-slate-400">
+                        Tap a digit below or press <code class="text-white">1–9</code> on your keyboard. Remaining counts are shown under each number.
+                    </p>
+                </div>
+
+                <!-- Utility Buttons Row: NOTES / ERASE / UNDO / HINT -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <button
+                        type="button"
+                        id="btn-notes-toggle"
+                        onclick="toggleNotesMode()"
+                        class="py-3 px-2.5 rounded-xl bg-background/90 hover:bg-white/10 border border-white/15 font-mono text-xs font-bold text-slate-200 uppercase tracking-wider transition-all cursor-pointer flex flex-col items-center gap-1"
+                    >
+                        <span class="text-base">✏️</span>
+                        <span id="notes-btn-label" class="text-[10px]">NOTES: OFF</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onclick="eraseSelectedCell()"
+                        class="py-3 px-2.5 rounded-xl bg-background/90 hover:bg-white/10 border border-white/15 font-mono text-xs font-bold text-slate-200 hover:text-rose-300 uppercase tracking-wider transition-all cursor-pointer flex flex-col items-center gap-1"
+                    >
+                        <span class="text-base">⌫</span>
+                        <span class="text-[10px]">ERASE</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        id="btn-undo"
+                        onclick="undoSudokuMove()"
+                        class="py-3 px-2.5 rounded-xl bg-background/90 hover:bg-white/10 border border-white/15 font-mono text-xs font-bold text-slate-200 hover:text-cyanAccent uppercase tracking-wider transition-all cursor-pointer flex flex-col items-center gap-1"
+                    >
+                        <span class="text-base">↩</span>
+                        <span class="text-[10px]">UNDO</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        id="btn-hint"
+                        onclick="triggerSudokuHint()"
+                        class="py-3 px-2.5 rounded-xl bg-background/90 border border-white/15 font-mono text-xs font-bold text-slate-400 uppercase tracking-wider transition-all cursor-pointer flex flex-col items-center gap-1"
+                    >
+                        <span class="text-base">💡</span>
+                        <span id="hint-btn-label" class="text-[10px]">HINT (LOCKED)</span>
+                    </button>
+                </div>
+
+                <!-- 1–9 Number Pad (3x3 Grid) -->
+                <div id="sudoku-numpad" class="grid grid-cols-3 gap-2.5">
+                    <!-- Rendered dynamically by renderNumpad() -->
+                </div>
+
+                <!-- New Board / Reset Actions -->
+                <div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2.5">
+                    <button
+                        type="button"
+                        onclick="resetCurrentPuzzle()"
+                        class="flex-1 py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 font-mono text-xs font-bold text-slate-300 hover:text-white uppercase tracking-wider transition-all cursor-pointer"
+                    >
+                        ↻ RESTART BOARD
+                    </button>
+                    <button
+                        type="button"
+                        onclick="generateNewPracticeBoard()"
+                        class="flex-1 py-2.5 px-3 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
+                    >
+                        ⚡ NEW PRACTICE SEED
+                    </button>
+                </div>
+
+                <!-- Keyboard & Scoring Guide -->
+                <div class="bg-background/80 border border-white/10 rounded-2xl p-3.5 font-mono text-[11px] text-slate-400 space-y-1.5">
+                    <div class="text-white font-bold uppercase tracking-wider">SCORING MATRIX //</div>
+                    <div>• Base Points: <span class="text-neon">EASY (1,000)</span> • <span class="text-cyanAccent">QUANT (1,800)</span> • <span class="text-brand">BRUTAL (2,800)</span></div>
+                    <div>• Speed Bonus + <span class="text-emerald-400">+500 Flawless Zero-Mistake Bonus</span></div>
+                    <div>• Daily Slate disables Hints to preserve fair leaderboard integrity.</div>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- POST-GAME RESULTS OVERLAY MODAL -->
+    <div id="results-modal" class="hidden fixed inset-0 z-[1060] bg-background/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-studio border border-neon/40 rounded-3xl p-6 sm:p-7 max-w-md w-full shadow-[0_0_60px_rgba(57,255,20,0.2)] relative overflow-hidden">
+            <div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-neon/15 blur-[90px]"></div>
+
+            <div class="relative z-10 text-center">
+                <span id="results-status-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-neon/15 border border-neon/40 text-neon font-mono text-[10px] font-bold uppercase tracking-widest mb-3">
+                    ✓ LOGIC MATRIX VERIFIED
+                </span>
+                <h2 id="results-headline" class="font-impact text-3xl sm:text-4xl font-black text-white uppercase tracking-wider leading-none mb-1">
+                    SUDOKU SOLVED
+                </h2>
+                <p id="results-subline" class="font-mono text-xs text-slate-400 mb-5">
+                    9x9 Quantitative Matrix completed cleanly.
+                </p>
+
+                <!-- Rank Tier Badge -->
+                <div class="bg-background/90 border border-white/10 rounded-2xl p-4 mb-4">
+                    <div class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mb-1">OPERATOR RANK TIER</div>
+                    <div id="results-rank-tier" class="font-heading text-xl sm:text-2xl font-black text-neon uppercase tracking-wider">
+                        [S] QUANT ARCHITECT
+                    </div>
+                </div>
+
+                <!-- Score & Telemetry Grid -->
+                <div class="grid grid-cols-2 gap-2.5 mb-5 text-left font-mono">
+                    <div class="bg-background/80 border border-white/10 rounded-xl p-3">
+                        <div class="text-[9px] text-slate-400 uppercase">FINAL SCORE</div>
+                        <div id="results-final-score" class="text-lg font-black text-neon">2,450 PTS</div>
+                    </div>
+                    <div class="bg-background/80 border border-white/10 rounded-xl p-3">
+                        <div class="text-[9px] text-slate-400 uppercase">COMPLETION TIME</div>
+                        <div id="results-time" class="text-lg font-black text-white">03:42</div>
+                    </div>
+                    <div class="bg-background/80 border border-white/10 rounded-xl p-3">
+                        <div class="text-[9px] text-slate-400 uppercase">DIFFICULTY TIER</div>
+                        <div id="results-difficulty" class="text-lg font-black text-cyanAccent">QUANT</div>
+                    </div>
+                    <div class="bg-background/80 border border-white/10 rounded-xl p-3">
+                        <div class="text-[9px] text-slate-400 uppercase">MISTAKES</div>
+                        <div id="results-mistakes" class="text-lg font-black text-emerald-400">0 / 3</div>
+                    </div>
+                </div>
+
+                <!-- Operator Handle Input for Leaderboard Sync -->
+                <div class="bg-background/80 border border-white/10 rounded-xl p-3 mb-4 text-left">
+                    <label for="operator-handle-input" class="block font-mono text-[9px] text-slate-400 uppercase tracking-widest mb-1">
+                        OPERATOR HANDLE (GLOBAL HALL OF FAME)
+                    </label>
+                    <div class="flex items-center gap-2">
+                        <input
+                            type="text"
+                            id="operator-handle-input"
+                            maxlength="20"
+                            placeholder="OPERATOR_01"
+                            class="w-full bg-studio border border-white/15 focus:border-neon rounded-lg px-3 py-1.5 font-mono text-xs text-white uppercase focus:outline-none"
+                        >
+                        <button
+                            type="button"
+                            onclick="syncSudokuScoreToSupabase(true)"
+                            class="shrink-0 px-3 py-1.5 rounded-lg bg-neon/20 hover:bg-neon text-neon hover:text-background border border-neon/40 font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer"
+                        >
+                            SYNC
+                        </button>
+                    </div>
+                    <div id="supabase-sync-status" class="font-mono text-[10px] text-slate-400 mt-1.5">
+                        Ready to sync to Global Hall of Fame.
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <button
+                        type="button"
+                        id="copy-share-btn"
+                        onclick="copySudokuShareSummary()"
+                        class="flex-1 py-3 px-4 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
+                    >
+                        📋 COPY SHARE SUMMARY
+                    </button>
+                    <button
+                        type="button"
+                        onclick="playNextDifficulty()"
+                        class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-neon to-cyanAccent hover:opacity-95 text-background font-heading font-black text-xs uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(57,255,20,0.3)] cursor-pointer"
+                    >
+                        PLAY NEXT TIER →
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- LEADERBOARD MODAL -->
+    <div id="leaderboard-modal" class="hidden fixed inset-0 z-[1070] bg-background/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-studio border border-brand/40 rounded-3xl p-6 max-w-lg w-full shadow-[0_0_50px_rgba(245,158,11,0.2)]">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
+                <div class="flex items-center gap-2">
+                    <span>🏆</span>
+                    <h3 class="font-impact text-xl font-black text-white uppercase tracking-wider">
+                        QUANT SUDOKU // HALL OF FAME
+                    </h3>
+                </div>
+                <button
+                    type="button"
+                    onclick="closeLeaderboardModal()"
+                    class="text-slate-400 hover:text-white p-1.5 rounded-lg bg-white/5 hover:bg-white/10 cursor-pointer"
+                >✕</button>
+            </div>
+            <div id="leaderboard-list-container" class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Global Footer -->
+    <footer id="global-footer" class="bg-background py-12 border-t border-white/10 mt-auto relative z-20"></footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script src="../assets/js/components.js"></script>
+    <script src="../assets/js/card-engine.js"></script>
+
+    <script>
+        // ============================================================================
+        // DAILY QUANT SUDOKU — DETERMINISTIC 9x9 GENERATOR & SOLVER ENGINE
+        // ============================================================================
+        const BEST_STORAGE_KEY = 'terminal_best_sudoku';
+        const STREAK_STORAGE_KEY = 'terminal_sudoku_streak';
+        const LAST_DAILY_DATE_KEY = 'terminal_sudoku_last_daily';
+        const HANDLE_STORAGE_KEY = 'terminal_operator_handle';
+
+        const DIFFICULTY_CONFIGS = {
+            easy: { label: 'EASY', targetClues: 43, baseScore: 1000, maxTimeBonus: 600 },
+            quant: { label: 'QUANT', targetClues: 34, baseScore: 1800, maxTimeBonus: 900 },
+            brutal: { label: 'BRUTAL', targetClues: 27, baseScore: 2800, maxTimeBonus: 1200 }
+        };
+
+        let sudokuMode = 'daily'; // 'daily' | 'practice'
+        let sudokuDifficulty = 'quant'; // 'easy' | 'quant' | 'brutal'
+        let practiceCounter = 1;
+
+        let solutionBoard = []; // 81 numbers (1..9)
+        let initialBoard = [];  // 81 numbers (0 or 1..9 given clues)
+        let playerBoard = [];   // 81 numbers (0 or 1..9 current state)
+        let cellNotes = [];     // 81 Sets of candidate digits (1..9)
+        let undoHistory = [];
+
+        let selectedIndex = 40; // Center cell by default
+        let notesMode = false;
+        let mistakesCount = 0;
+        const MAX_MISTAKES = 3;
+        let hintsRemaining = 0;
+        let elapsedSeconds = 0;
+        let timerInterval = null;
+        let isGameFinished = false;
+        let lastRunResult = null;
+        let flashErrorIndex = -1;
+
+        function initQuantSudoku() {
+            const todayStr = TerminalCardEngine.getTodayDateStr();
+            const dateLabel = document.getElementById('daily-date-label');
+            if (dateLabel) dateLabel.textContent = todayStr;
+
+            const savedHandle = localStorage.getItem(HANDLE_STORAGE_KEY);
+            const handleInput = document.getElementById('operator-handle-input');
+            if (handleInput && savedHandle) handleInput.value = savedHandle;
+
+            bindKeyboardControls();
+            startSudokuBoard();
+        }
+
+        // ============================================================================
+        // 1. DETERMINISTIC SEEDED 9x9 SUDOKU GENERATOR (UNIQUELY SOLVABLE)
+        // ============================================================================
+        function generateSeededSudoku(seedStr, targetClues) {
+            const seed = TerminalCardEngine.getDailySeed(seedStr);
+            const rng = TerminalCardEngine.mulberry32(seed);
+
+            // Step 1: Generate a valid full 9x9 solution grid using seeded randomized backtracking
+            const fullGrid = new Array(81).fill(0);
+            const rowMask = new Array(9).fill(0);
+            const colMask = new Array(9).fill(0);
+            const boxMask = new Array(9).fill(0);
+
+            function getBoxIndex(r, c) {
+                return Math.floor(r / 3) * 3 + Math.floor(c / 3);
+            }
+
+            function shuffledDigits() {
+                const arr = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+                for (let i = arr.length - 1; i > 0; i--) {
+                    const j = Math.floor(rng() * (i + 1));
+                    const tmp = arr[i];
+                    arr[i] = arr[j];
+                    arr[j] = tmp;
+                }
+                return arr;
+            }
+
+            function fillCell(idx) {
+                if (idx === 81) return true;
+                const r = Math.floor(idx / 9);
+                const c = idx % 9;
+                const b = getBoxIndex(r, c);
+                const used = rowMask[r] | colMask[c] | boxMask[b];
+                const candidates = shuffledDigits();
+
+                for (let i = 0; i < 9; i++) {
+                    const d = candidates[i];
+                    const bit = 1 << d;
+                    if (!(used & bit)) {
+                        fullGrid[idx] = d;
+                        rowMask[r] |= bit;
+                        colMask[c] |= bit;
+                        boxMask[b] |= bit;
+                        if (fillCell(idx + 1)) return true;
+                        fullGrid[idx] = 0;
+                        rowMask[r] &= ~bit;
+                        colMask[c] &= ~bit;
+                        boxMask[b] &= ~bit;
+                    }
+                }
+                return false;
+            }
+
+            fillCell(0);
+
+            // Step 2: Fast uniqueness verifier (counts up to 2 solutions using MRV heuristic)
+            function hasUniqueSolution(puzzle) {
+                const rM = new Array(9).fill(0);
+                const cM = new Array(9).fill(0);
+                const bM = new Array(9).fill(0);
+                const emptyCells = [];
+
+                for (let i = 0; i < 81; i++) {
+                    const val = puzzle[i];
+                    if (val !== 0) {
+                        const r = Math.floor(i / 9);
+                        const c = i % 9;
+                        const b = getBoxIndex(r, c);
+                        const bit = 1 << val;
+                        rM[r] |= bit;
+                        cM[c] |= bit;
+                        bM[b] |= bit;
+                    } else {
+                        emptyCells.push(i);
+                    }
+                }
+
+                let solutions = 0;
+
+                function countBits(mask) {
+                    let count = 0;
+                    let m = mask;
+                    while (m) {
+                        m &= (m - 1);
+                        count++;
+                    }
+                    return count;
+                }
+
+                function solveStep(filledCount) {
+                    if (filledCount === emptyCells.length) {
+                        solutions++;
+                        return;
+                    }
+
+                    // Pick empty cell with fewest valid candidates (MRV)
+                    let bestIdx = -1;
+                    let bestAvailMask = 0;
+                    let minOptions = 10;
+
+                    for (let k = 0; k < emptyCells.length; k++) {
+                        const cellIdx = emptyCells[k];
+                        if (puzzle[cellIdx] !== 0) continue;
+                        const r = Math.floor(cellIdx / 9);
+                        const c = cellIdx % 9;
+                        const b = getBoxIndex(r, c);
+                        const avail = (~(rM[r] | cM[c] | bM[b])) & 0x3FE;
+                        const opts = countBits(avail);
+                        if (opts === 0) return;
+                        if (opts < minOptions) {
+                            minOptions = opts;
+                            bestIdx = cellIdx;
+                            bestAvailMask = avail;
+                            if (opts === 1) break;
+                        }
+                    }
+
+                    const r = Math.floor(bestIdx / 9);
+                    const c = bestIdx % 9;
+                    const b = getBoxIndex(r, c);
+
+                    for (let d = 1; d <= 9; d++) {
+                        const bit = 1 << d;
+                        if (bestAvailMask & bit) {
+                            puzzle[bestIdx] = d;
+                            rM[r] |= bit;
+                            cM[c] |= bit;
+                            bM[b] |= bit;
+
+                            solveStep(filledCount + 1);
+                            if (solutions > 1) {
+                                puzzle[bestIdx] = 0;
+                                return;
+                            }
+
+                            puzzle[bestIdx] = 0;
+                            rM[r] &= ~bit;
+                            cM[c] &= ~bit;
+                            bM[b] &= ~bit;
+                        }
+                    }
+                }
+
+                solveStep(0);
+                return solutions === 1;
+            }
+
+            // Step 3: Remove clues deterministically while preserving a unique solution
+            const puzzle = fullGrid.slice();
+            const indices = [];
+            for (let i = 0; i < 81; i++) indices.push(i);
+            for (let i = indices.length - 1; i > 0; i--) {
+                const j = Math.floor(rng() * (i + 1));
+                const tmp = indices[i];
+                indices[i] = indices[j];
+                indices[j] = tmp;
+            }
+
+            let cluesRemaining = 81;
+            for (let k = 0; k < indices.length; k++) {
+                if (cluesRemaining <= targetClues) break;
+                const pos = indices[k];
+                const backup = puzzle[pos];
+                puzzle[pos] = 0;
+
+                if (hasUniqueSolution(puzzle)) {
+                    cluesRemaining--;
+                } else {
+                    puzzle[pos] = backup;
+                }
+            }
+
+            return {
+                solution: fullGrid,
+                puzzle: puzzle
+            };
+        }
+
+        // ============================================================================
+        // 2. BOARD LIFECYCLE & STATE MANAGEMENT
+        // ============================================================================
+        function setSudokuMode(mode) {
+            sudokuMode = mode === 'practice' ? 'practice' : 'daily';
+            const dailyBtn = document.getElementById('mode-btn-daily');
+            const pracBtn = document.getElementById('mode-btn-practice');
+
+            if (sudokuMode === 'daily') {
+                dailyBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer bg-neon/20 text-neon border border-neon/40 shadow-[0_0_12px_rgba(57,255,20,0.2)]';
+                pracBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white';
+            } else {
+                pracBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/40 shadow-[0_0_12px_rgba(6,182,212,0.2)]';
+                dailyBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white';
+            }
+
+            startSudokuBoard();
+        }
+
+        function setSudokuDifficulty(diff) {
+            if (!DIFFICULTY_CONFIGS[diff]) return;
+            sudokuDifficulty = diff;
+
+            ['easy', 'quant', 'brutal'].forEach(d => {
+                const btn = document.getElementById(`diff-btn-${d}`);
+                if (!btn) return;
+                if (d === sudokuDifficulty) {
+                    btn.className = 'px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/40';
+                } else {
+                    btn.className = 'px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white';
+                }
+            });
+
+            startSudokuBoard();
+        }
+
+        function generateNewPracticeBoard() {
+            practiceCounter++;
+            if (sudokuMode !== 'practice') {
+                setSudokuMode('practice');
+            } else {
+                startSudokuBoard();
+            }
+        }
+
+        function startSudokuBoard() {
+            const cfg = DIFFICULTY_CONFIGS[sudokuDifficulty];
+            const todayStr = TerminalCardEngine.getTodayDateStr();
+            const seedStr = sudokuMode === 'daily'
+                ? `SUDOKU_DAILY::${todayStr}::${sudokuDifficulty}`
+                : `SUDOKU_PRACTICE::${todayStr}::${sudokuDifficulty}::${practiceCounter}::${Date.now() % 10000}`;
+
+            const generated = generateSeededSudoku(seedStr, cfg.targetClues);
+            solutionBoard = generated.solution;
+            initialBoard = generated.puzzle.slice();
+            playerBoard = generated.puzzle.slice();
+            cellNotes = Array.from({ length: 81 }, () => new Set());
+            undoHistory = [];
+
+            mistakesCount = 0;
+            isGameFinished = false;
+            hintsRemaining = sudokuMode === 'practice' ? 1 : 0;
+
+            // Select first empty cell
+            const firstEmpty = playerBoard.findIndex(v => v === 0);
+            selectedIndex = firstEmpty !== -1 ? firstEmpty : 40;
+
+            const seedTag = document.getElementById('board-seed-tag');
+            if (seedTag) {
+                seedTag.textContent = sudokuMode === 'daily'
+                    ? `DAILY SLATE // ${todayStr} [${cfg.label}]`
+                    : `PRACTICE MATRIX // [${cfg.label}]`;
+            }
+
+            startTimer();
+            updateHintButtonUI();
+            renderAllSudoku();
+        }
+
+        function resetCurrentPuzzle() {
+            playerBoard = initialBoard.slice();
+            cellNotes = Array.from({ length: 81 }, () => new Set());
+            undoHistory = [];
+            mistakesCount = 0;
+            isGameFinished = false;
+            hintsRemaining = sudokuMode === 'practice' ? 1 : 0;
+            startTimer();
+            updateHintButtonUI();
+            setStatusText('Board reset to initial clues.');
+            renderAllSudoku();
+        }
+
+        function startTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            elapsedSeconds = 0;
+            updateTelemetryBar();
+            timerInterval = setInterval(() => {
+                if (!isGameFinished) {
+                    elapsedSeconds++;
+                    const timerEl = document.getElementById('telemetry-timer');
+                    if (timerEl) timerEl.textContent = formatTimeMMSS(elapsedSeconds);
+                }
+            }, 1000);
+        }
+
+        function formatTimeMMSS(sec) {
+            const m = String(Math.floor(sec / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        // ============================================================================
+        // 3. CELL SELECTION, DIGIT INPUT, NOTES, UNDO & HINT
+        // ============================================================================
+        function selectCell(idx) {
+            if (idx < 0 || idx >= 81) return;
+            selectedIndex = idx;
+            renderSudokuGrid();
+        }
+
+        function saveUndoSnapshot() {
+            undoHistory.push({
+                playerBoard: playerBoard.slice(),
+                cellNotes: cellNotes.map(s => new Set(s))
+            });
+            if (undoHistory.length > 60) undoHistory.shift();
+        }
+
+        function undoSudokuMove() {
+            if (isGameFinished || undoHistory.length === 0) return;
+            const prev = undoHistory.pop();
+            playerBoard = prev.playerBoard;
+            cellNotes = prev.cellNotes;
+            setStatusText('Reverted previous input.');
+            renderAllSudoku();
+        }
+
+        function toggleNotesMode() {
+            notesMode = !notesMode;
+            const btn = document.getElementById('btn-notes-toggle');
+            const label = document.getElementById('notes-btn-label');
+            const ind = document.getElementById('notes-mode-indicator');
+
+            if (notesMode) {
+                btn.className = 'py-3 px-2.5 rounded-xl bg-amber-500/20 border border-amber-400 font-mono text-xs font-bold text-amber-300 uppercase tracking-wider transition-all cursor-pointer flex flex-col items-center gap-1 shadow-[0_0_15px_rgba(245,158,11,0.25)]';
+                label.textContent = 'NOTES: ON';
+                if (ind) {
+                    ind.className = 'font-mono text-[10px] font-bold px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/50 uppercase';
+                    ind.textContent = 'PENCIL MODE: CANDIDATE NOTES';
+                }
+            } else {
+                btn.className = 'py-3 px-2.5 rounded-xl bg-background/90 hover:bg-white/10 border border-white/15 font-mono text-xs font-bold text-slate-200 uppercase tracking-wider transition-all cursor-pointer flex flex-col items-center gap-1';
+                label.textContent = 'NOTES: OFF';
+                if (ind) {
+                    ind.className = 'font-mono text-[10px] font-bold px-2.5 py-0.5 rounded bg-white/5 text-slate-400 border border-white/10 uppercase';
+                    ind.textContent = 'PEN MODE: FINAL DIGIT';
+                }
+            }
+        }
+
+        function eraseSelectedCell() {
+            if (isGameFinished || selectedIndex < 0) return;
+            if (initialBoard[selectedIndex] !== 0) {
+                setStatusText('Given clue cells are locked.');
+                return;
+            }
+            if (playerBoard[selectedIndex] === 0 && cellNotes[selectedIndex].size === 0) return;
+
+            saveUndoSnapshot();
+            playerBoard[selectedIndex] = 0;
+            cellNotes[selectedIndex].clear();
+            renderAllSudoku();
+        }
+
+        function handleDigitInput(digit) {
+            if (isGameFinished || selectedIndex < 0 || digit < 1 || digit > 9) return;
+
+            if (initialBoard[selectedIndex] !== 0) {
+                setStatusText('Locked clue cell — select an empty square.');
+                return;
+            }
+
+            // If cell already has the correct final digit locked in
+            if (playerBoard[selectedIndex] === solutionBoard[selectedIndex]) {
+                return;
+            }
+
+            if (notesMode) {
+                saveUndoSnapshot();
+                if (cellNotes[selectedIndex].has(digit)) {
+                    cellNotes[selectedIndex].delete(digit);
+                } else {
+                    cellNotes[selectedIndex].add(digit);
+                }
+                renderSudokuGrid();
+                return;
+            }
+
+            // Final digit entry
+            const correctDigit = solutionBoard[selectedIndex];
+            if (digit === correctDigit) {
+                saveUndoSnapshot();
+                playerBoard[selectedIndex] = digit;
+                cellNotes[selectedIndex].clear();
+                clearPeerCandidateNotes(selectedIndex, digit);
+                setStatusText(`Verified [${digit}] at Row ${Math.floor(selectedIndex / 9) + 1}, Col ${(selectedIndex % 9) + 1}.`);
+                renderAllSudoku();
+                checkBoardCompletion();
+            } else {
+                mistakesCount++;
+                flashErrorIndex = selectedIndex;
+                setStatusText(`⚠ Conflict detected: ${digit} violates matrix constraints (${mistakesCount}/${MAX_MISTAKES} mistakes).`);
+                updateTelemetryBar();
+                renderSudokuGrid();
+                setTimeout(() => {
+                    flashErrorIndex = -1;
+                    renderSudokuGrid();
+                }, 450);
+
+                if (mistakesCount >= MAX_MISTAKES) {
+                    finishSudokuRun(false);
+                }
+            }
+        }
+
+        function clearPeerCandidateNotes(cellIdx, digit) {
+            const r = Math.floor(cellIdx / 9);
+            const c = cellIdx % 9;
+            const br = Math.floor(r / 3) * 3;
+            const bc = Math.floor(c / 3) * 3;
+
+            for (let i = 0; i < 9; i++) {
+                cellNotes[r * 9 + i].delete(digit);
+                cellNotes[i * 9 + c].delete(digit);
+            }
+            for (let dr = 0; dr < 3; dr++) {
+                for (let dc = 0; dc < 3; dc++) {
+                    cellNotes[(br + dr) * 9 + (bc + dc)].delete(digit);
+                }
+            }
+        }
+
+        function triggerSudokuHint() {
+            if (isGameFinished) return;
+            if (sudokuMode === 'daily') {
+                setStatusText('Hints are disabled in Daily Slate mode.');
+                return;
+            }
+            if (hintsRemaining <= 0) {
+                setStatusText('You have already used your 1 free Practice hint.');
+                return;
+            }
+
+            // Pick selected cell if empty, otherwise first empty cell
+            let target = selectedIndex;
+            if (playerBoard[target] !== 0) {
+                target = playerBoard.findIndex(v => v === 0);
+            }
+            if (target === -1) return;
+
+            hintsRemaining--;
+            saveUndoSnapshot();
+            const ans = solutionBoard[target];
+            playerBoard[target] = ans;
+            cellNotes[target].clear();
+            clearPeerCandidateNotes(target, ans);
+            selectedIndex = target;
+
+            updateHintButtonUI();
+            setStatusText(`💡 Quant Hint revealed [${ans}] at Row ${Math.floor(target / 9) + 1}, Col ${(target % 9) + 1}.`);
+            renderAllSudoku();
+            checkBoardCompletion();
+        }
+
+        function updateHintButtonUI() {
+            const btn = document.getElementById('btn-hint');
+            const label = document.getElementById('hint-btn-label');
+            if (!btn || !label) return;
+
+            if (sudokuMode === 'daily') {
+                btn.className = 'py-3 px-2.5 rounded-xl bg-background/60 border border-white/10 font-mono text-xs font-bold text-slate-600 uppercase tracking-wider cursor-not-allowed flex flex-col items-center gap-1';
+                label.textContent = 'HINT (DAILY OFF)';
+            } else if (hintsRemaining > 0) {
+                btn.className = 'py-3 px-2.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent/25 border border-cyanAccent/40 font-mono text-xs font-bold text-cyanAccent uppercase tracking-wider cursor-pointer flex flex-col items-center gap-1';
+                label.textContent = `HINT (${hintsRemaining} FREE)`;
+            } else {
+                btn.className = 'py-3 px-2.5 rounded-xl bg-background/60 border border-white/10 font-mono text-xs font-bold text-slate-600 uppercase tracking-wider cursor-not-allowed flex flex-col items-center gap-1';
+                label.textContent = 'HINT (0 LEFT)';
+            }
+        }
+
+        function bindKeyboardControls() {
+            document.addEventListener('keydown', (e) => {
+                // Ignore if typing in Operator Handle input
+                if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+                if (isGameFinished) return;
+
+                if (e.key >= '1' && e.key <= '9') {
+                    e.preventDefault();
+                    handleDigitInput(parseInt(e.key, 10));
+                } else if (e.key === 'Backspace' || e.key === 'Delete') {
+                    e.preventDefault();
+                    eraseSelectedCell();
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    selectCell((selectedIndex - 9 + 81) % 81);
+                } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    selectCell((selectedIndex + 9) % 81);
+                } else if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    selectCell((selectedIndex - 1 + 81) % 81);
+                } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    selectCell((selectedIndex + 1) % 81);
+                } else if (e.key === 'n' || e.key === 'N') {
+                    e.preventDefault();
+                    toggleNotesMode();
+                } else if (e.key === 'z' || e.key === 'Z') {
+                    e.preventDefault();
+                    undoSudokuMove();
+                }
+            });
+        }
+
+        // ============================================================================
+        // 4. COMPLETION, SCORING & SUPABASE SYNC
+        // ============================================================================
+        function checkBoardCompletion() {
+            for (let i = 0; i < 81; i++) {
+                if (playerBoard[i] !== solutionBoard[i]) return false;
+            }
+            finishSudokuRun(true);
+            return true;
+        }
+
+        function finishSudokuRun(solved) {
+            isGameFinished = true;
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+
+            const cfg = DIFFICULTY_CONFIGS[sudokuDifficulty];
+            const todayStr = TerminalCardEngine.getTodayDateStr();
+            let finalScore = 0;
+
+            if (solved) {
+                const timeBonus = Math.max(100, cfg.maxTimeBonus - elapsedSeconds * 2);
+                const flawlessBonus = mistakesCount === 0 ? 500 : Math.max(0, (3 - mistakesCount) * 120);
+                finalScore = cfg.baseScore + timeBonus + flawlessBonus;
+
+                // Update Personal Best
+                const prevBest = Number(localStorage.getItem(BEST_STORAGE_KEY) || 0);
+                if (finalScore > prevBest) {
+                    localStorage.setItem(BEST_STORAGE_KEY, String(finalScore));
+                }
+
+                // Update Daily Streak if in Daily mode
+                if (sudokuMode === 'daily') {
+                    const lastDate = localStorage.getItem(LAST_DAILY_DATE_KEY);
+                    let streak = Number(localStorage.getItem(STREAK_STORAGE_KEY) || 0);
+                    if (lastDate !== todayStr) {
+                        streak += 1;
+                        localStorage.setItem(STREAK_STORAGE_KEY, String(streak));
+                        localStorage.setItem(LAST_DAILY_DATE_KEY, todayStr);
+                    }
+                }
+            } else {
+                // Consolation points for partial matrix completion
+                const filled = playerBoard.filter(v => v !== 0).length;
+                finalScore = filled * 5;
+            }
+
+            let rankTier = '[C] OPERATOR';
+            if (solved && finalScore >= 2800) rankTier = '[S] QUANT ARCHITECT';
+            else if (solved && finalScore >= 1900) rankTier = '[A] MATRIX SOLVER';
+            else if (solved) rankTier = '[B] ANALYST';
+
+            lastRunResult = {
+                solved,
+                finalScore,
+                timeFormatted: formatTimeMMSS(elapsedSeconds),
+                seconds: elapsedSeconds,
+                difficultyLabel: cfg.label,
+                mistakes: mistakesCount,
+                rankTier,
+                mode: sudokuMode
+            };
+
+            updateTelemetryBar();
+            openResultsModal(lastRunResult);
+
+            if (solved) {
+                syncSudokuScoreToSupabase(false);
+            }
+        }
+
+        function openResultsModal(res) {
+            const modal = document.getElementById('results-modal');
+            if (!modal) return;
+
+            const pill = document.getElementById('results-status-pill');
+            const headline = document.getElementById('results-headline');
+            const subline = document.getElementById('results-subline');
+
+            if (res.solved) {
+                pill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-neon/15 border border-neon/40 text-neon font-mono text-[10px] font-bold uppercase tracking-widest mb-3';
+                pill.textContent = '✓ LOGIC MATRIX VERIFIED';
+                headline.textContent = 'SUDOKU SOLVED';
+                subline.textContent = `Completed ${res.difficultyLabel} matrix in ${res.timeFormatted}.`;
+            } else {
+                pill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 font-mono text-[10px] font-bold uppercase tracking-widest mb-3';
+                pill.textContent = '⚠ 3 MISTAKES // MATRIX HALTED';
+                headline.textContent = 'CONSTRAINT BREACH';
+                subline.textContent = 'Use pencil notes to isolate candidates before committing.';
+            }
+
+            document.getElementById('results-rank-tier').textContent = res.rankTier;
+            document.getElementById('results-final-score').textContent = `${res.finalScore.toLocaleString()} PTS`;
+            document.getElementById('results-time').textContent = res.timeFormatted;
+            document.getElementById('results-difficulty').textContent = res.difficultyLabel;
+            document.getElementById('results-mistakes').textContent = `${res.mistakes} / ${MAX_MISTAKES}`;
+
+            modal.classList.remove('hidden');
+        }
+
+        function playNextDifficulty() {
+            const modal = document.getElementById('results-modal');
+            if (modal) modal.classList.add('hidden');
+
+            const order = ['easy', 'quant', 'brutal'];
+            const nextIdx = (order.indexOf(sudokuDifficulty) + 1) % order.length;
+            setSudokuDifficulty(order[nextIdx]);
+        }
+
+        function copySudokuShareSummary() {
+            if (!lastRunResult) return;
+            const today = TerminalCardEngine.getTodayDateStr();
+            const text = [
+                `🟩 TERMINAL ARCADE // DAILY QUANT SUDOKU (${today})`,
+                `Tier: ${lastRunResult.difficultyLabel} | Rank: ${lastRunResult.rankTier}`,
+                `Score: ${lastRunResult.finalScore.toLocaleString()} PTS | Time: ${lastRunResult.timeFormatted} | Mistakes: ${lastRunResult.mistakes}/3`,
+                `🟩🟦🟩🟦🟩🟦🟩🟦🟩`,
+                `Play free at https://terminalsoftware.online/sudoku/`
+            ].join('\n');
+
+            navigator.clipboard.writeText(text).then(() => {
+                const btn = document.getElementById('copy-share-btn');
+                if (btn) {
+                    btn.textContent = '✓ SUMMARY COPIED!';
+                    setTimeout(() => {
+                        btn.textContent = '📋 COPY SHARE SUMMARY';
+                    }, 2000);
+                }
+            });
+        }
+
+        async function syncSudokuScoreToSupabase(manualTrigger = false) {
+            const statusEl = document.getElementById('supabase-sync-status');
+            const handleInput = document.getElementById('operator-handle-input');
+            const rawHandle = (handleInput && handleInput.value.trim()) || localStorage.getItem(HANDLE_STORAGE_KEY) || 'OPERATOR_01';
+            const cleanHandle = rawHandle.toUpperCase().slice(0, 20);
+            localStorage.setItem(HANDLE_STORAGE_KEY, cleanHandle);
+
+            if (!lastRunResult) return;
+            const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+            if (!activeDb) {
+                if (statusEl) statusEl.textContent = 'Saved locally (Supabase offline).';
+                return;
+            }
+
+            try {
+                if (statusEl) statusEl.textContent = 'Syncing score to Global Hall of Fame...';
+                const payload = {
+                    operator_handle: cleanHandle,
+                    score: lastRunResult.finalScore,
+                    difficulty: lastRunResult.difficultyLabel,
+                    completion_seconds: lastRunResult.seconds,
+                    mistakes: lastRunResult.mistakes,
+                    mode: lastRunResult.mode,
+                    created_at: new Date().toISOString()
+                };
+                const { error } = await activeDb.from('sudoku_leaderboard').insert([payload]);
+                if (error) throw error;
+                if (statusEl) {
+                    statusEl.className = 'font-mono text-[10px] text-neon mt-1.5';
+                    statusEl.textContent = `✓ Synced ${lastRunResult.finalScore.toLocaleString()} PTS as ${cleanHandle}!`;
+                }
+            } catch (e) {
+                if (statusEl) {
+                    statusEl.className = 'font-mono text-[10px] text-amber-400 mt-1.5';
+                    statusEl.textContent = manualTrigger ? 'Saved locally to Personal Best.' : 'Personal Best updated locally.';
+                }
+            }
+        }
+
+        async function openLeaderboardModal() {
+            const modal = document.getElementById('leaderboard-modal');
+            const container = document.getElementById('leaderboard-list-container');
+            if (!modal || !container) return;
+            modal.classList.remove('hidden');
+            container.innerHTML = `<div class="font-mono text-xs text-slate-400 py-6 text-center animate-pulse">SCANNING SUPABASE HALL OF FAME...</div>`;
+
+            const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+            let rows = [];
+            if (activeDb) {
+                try {
+                    const { data } = await activeDb
+                        .from('sudoku_leaderboard')
+                        .select('*')
+                        .order('score', { ascending: false })
+                        .limit(10);
+                    if (Array.isArray(data)) rows = data;
+                } catch (e) {}
+            }
+
+            if (rows.length === 0) {
+                const localBest = Number(localStorage.getItem(BEST_STORAGE_KEY) || 0);
+                const localHandle = localStorage.getItem(HANDLE_STORAGE_KEY) || 'YOU (LOCAL)';
+                if (localBest > 0) {
+                    rows.push({ operator_handle: localHandle, score: localBest, difficulty: 'QUANT' });
+                }
+            }
+
+            if (rows.length === 0) {
+                container.innerHTML = `<div class="font-mono text-xs text-slate-400 py-6 text-center">No scores logged yet. Solve a matrix to claim #1!</div>`;
+                return;
+            }
+
+            container.innerHTML = rows.map((r, i) => `
+                <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-background/80 border border-white/10 font-mono text-xs">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-6 h-6 rounded-lg ${i === 0 ? 'bg-brand/20 text-brand border border-brand/40' : 'bg-white/5 text-slate-400'} flex items-center justify-center font-black text-[11px]">#${i + 1}</span>
+                        <span class="font-bold text-white uppercase">${(r.operator_handle || r.username || 'OPERATOR').slice(0, 18)}</span>
+                        ${r.difficulty ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-cyanAccent/15 text-cyanAccent">${r.difficulty}</span>` : ''}
+                    </div>
+                    <span class="font-black text-neon">${Number(r.score || 0).toLocaleString()} PTS</span>
+                </div>
+            `).join('');
+        }
+
+        function closeLeaderboardModal() {
+            const modal = document.getElementById('leaderboard-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        // ============================================================================
+        // 5. UI RENDERERS (9x9 MATRIX + 1-9 NUMBER PAD + TELEMETRY)
+        // ============================================================================
+        function setStatusText(msg) {
+            const el = document.getElementById('sudoku-status-text');
+            if (el) el.textContent = msg;
+        }
+
+        function updateTelemetryBar() {
+            const timerEl = document.getElementById('telemetry-timer');
+            const mistakesEl = document.getElementById('telemetry-mistakes');
+            const diffEl = document.getElementById('telemetry-difficulty');
+            const streakEl = document.getElementById('telemetry-streak');
+            const bestEl = document.getElementById('telemetry-best');
+
+            if (timerEl) timerEl.textContent = formatTimeMMSS(elapsedSeconds);
+            if (mistakesEl) {
+                mistakesEl.textContent = `${mistakesCount} / ${MAX_MISTAKES}`;
+                mistakesEl.className = mistakesCount >= 2
+                    ? 'font-mono text-sm sm:text-base font-black text-rose-400'
+                    : 'font-mono text-sm sm:text-base font-black text-emerald-400';
+            }
+            if (diffEl) diffEl.textContent = DIFFICULTY_CONFIGS[sudokuDifficulty].label;
+
+            const streak = Number(localStorage.getItem(STREAK_STORAGE_KEY) || 0);
+            if (streakEl) streakEl.textContent = `${streak} 🔥`;
+
+            const best = Number(localStorage.getItem(BEST_STORAGE_KEY) || 0);
+            if (bestEl) bestEl.textContent = best > 0 ? `${best.toLocaleString()} PTS` : '--';
+        }
+
+        function renderSudokuGrid() {
+            const boardEl = document.getElementById('sudoku-board');
+            if (!boardEl) return;
+
+            const selRow = Math.floor(selectedIndex / 9);
+            const selCol = selectedIndex % 9;
+            const selBox = Math.floor(selRow / 3) * 3 + Math.floor(selCol / 3);
+            const selectedDigit = playerBoard[selectedIndex] || 0;
+
+            let filledCount = 0;
+            const cellsHtml = [];
+
+            for (let idx = 0; idx < 81; idx++) {
+                const r = Math.floor(idx / 9);
+                const c = idx % 9;
+                const b = Math.floor(r / 3) * 3 + Math.floor(c / 3);
+                const val = playerBoard[idx];
+                const isGiven = initialBoard[idx] !== 0;
+                if (val !== 0) filledCount++;
+
+                const isSelected = idx === selectedIndex;
+                const isPeer = r === selRow || c === selCol || b === selBox;
+                const isSameDigit = selectedDigit !== 0 && val === selectedDigit;
+                const isErrorFlash = idx === flashErrorIndex;
+
+                // Subgrid border classes
+                const borderClasses = [];
+                if (c === 2 || c === 5) borderClasses.push('box-right');
+                if (r === 2 || r === 5) borderClasses.push('box-bottom');
+                if (c === 8) borderClasses.push('col-last');
+                if (r === 8) borderClasses.push('row-last');
+
+                let bgClass = 'bg-[#020617] hover:bg-white/[0.04]';
+                if (isErrorFlash) {
+                    bgClass = 'bg-rose-500/40 ring-2 ring-inset ring-rose-400';
+                } else if (isSelected) {
+                    bgClass = 'bg-neon/20 ring-2 ring-inset ring-neon shadow-[inset_0_0_14px_rgba(57,255,20,0.35)]';
+                } else if (isSameDigit) {
+                    bgClass = 'bg-cyanAccent/25 ring-1 ring-inset ring-cyanAccent/60';
+                } else if (isPeer) {
+                    bgClass = 'bg-slate-800/55';
+                }
+
+                let innerHtml = '';
+                if (val !== 0) {
+                    const textColor = isGiven
+                        ? 'text-white font-black'
+                        : isSameDigit
+                            ? 'text-neon font-black drop-shadow-[0_0_8px_rgba(57,255,20,0.6)]'
+                            : 'text-cyanAccent font-bold';
+                    innerHtml = `<span class="font-mono text-base sm:text-xl ${textColor}">${val}</span>`;
+                } else if (cellNotes[idx] && cellNotes[idx].size > 0) {
+                    // Render 3x3 mini candidate pencil numbers
+                    let notesGrid = '<div class="grid grid-cols-3 w-full h-full p-0.5 text-[8px] sm:text-[10px] font-mono leading-none text-amber-300/90">';
+                    for (let d = 1; d <= 9; d++) {
+                        notesGrid += `<span class="flex items-center justify-center">${cellNotes[idx].has(d) ? d : ''}</span>`;
+                    }
+                    notesGrid += '</div>';
+                    innerHtml = notesGrid;
+                }
+
+                cellsHtml.push(`
+                    <div
+                        onclick="selectCell(${idx})"
+                        class="sudoku-cell ${borderClasses.join(' ')} ${bgClass} flex items-center justify-center cursor-pointer relative"
+                    >
+                        ${innerHtml}
+                    </div>
+                `);
+            }
+
+            boardEl.innerHTML = cellsHtml.join('');
+            const filledEl = document.getElementById('board-filled-count');
+            if (filledEl) filledEl.textContent = String(filledCount);
+        }
+
+        function renderNumpad() {
+            const padEl = document.getElementById('sudoku-numpad');
+            if (!padEl) return;
+
+            const digitCounts = new Array(10).fill(0);
+            playerBoard.forEach(v => {
+                if (v >= 1 && v <= 9) digitCounts[v]++;
+            });
+
+            const buttons = [];
+            for (let d = 1; d <= 9; d++) {
+                const placed = digitCounts[d];
+                const remaining = Math.max(0, 9 - placed);
+                const isComplete = remaining === 0;
+
+                const styleClass = isComplete
+                    ? 'bg-background/40 border-white/5 text-slate-600 opacity-50 cursor-default'
+                    : 'bg-background/90 hover:bg-neon/15 border-white/15 hover:border-neon/60 text-white hover:text-neon cursor-pointer shadow-md';
+
+                buttons.push(`
+                    <button
+                        type="button"
+                        ${isComplete ? 'disabled' : `onclick="handleDigitInput(${d})"`}
+                        class="py-3 px-2 rounded-2xl border ${styleClass} transition-all flex flex-col items-center justify-center gap-0.5 font-mono"
+                    >
+                        <span class="text-lg sm:text-xl font-black leading-none">${d}</span>
+                        <span class="text-[9px] ${isComplete ? 'text-slate-600' : 'text-slate-400'} uppercase">
+                            ${isComplete ? 'DONE ✓' : `${remaining} LEFT`}
+                        </span>
+                    </button>
+                `);
+            }
+
+            padEl.innerHTML = buttons.join('');
+        }
+
+        function renderAllSudoku() {
+            updateTelemetryBar();
+            renderSudokuGrid();
+            renderNumpad();
+        }
+
+        document.addEventListener('DOMContentLoaded', initQuantSudoku);
+    </script>
+</body>
+</html>

@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terminal Solitaire // Klondike | Terminal Arcade</title>
+    <link rel="icon" type="image/png" href="../assets/images/favicon.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Oswald:wght@700;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        background: '#020617',
+                        studio: '#0f172a',
+                        terminal: '#0f172a',
+                        neon: '#39ff14',
+                        cyanAccent: '#06b6d4',
+                        purpleAccent: '#a855f7',
+                        amberAccent: '#f59e0b',
+                        redAccent: '#ef4444',
+                        brand: { DEFAULT: '#f59e0b', hover: '#d97706' }
+                    },
+                    fontFamily: {
+                        heading: ['Montserrat', 'sans-serif'],
+                        mono: ['"Space Mono"', 'monospace'],
+                        sans: ['"Inter"', 'sans-serif'],
+                        impact: ['Oswald', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @keyframes pulseHintCyan {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.7), 0 0 22px rgba(6, 182, 212, 0.8); border-color: #06b6d4; }
+            50% { box-shadow: 0 0 0 6px rgba(6, 182, 212, 0), 0 0 30px rgba(57, 255, 20, 0.9); border-color: #39ff14; }
+        }
+        .solitaire-hint-pulse {
+            animation: pulseHintCyan 1s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="bg-background text-slate-300 font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-400 selection:text-background relative overflow-x-hidden">
+
+    <!-- Ambient Cyber Glows -->
+    <div class="fixed top-0 left-1/2 -translate-x-1/2 w-[750px] h-[380px] bg-emerald-500/10 blur-[150px] rounded-full pointer-events-none -z-10"></div>
+    <div class="fixed bottom-0 right-0 w-[600px] h-[450px] bg-cyanAccent/10 blur-[150px] rounded-full pointer-events-none -z-10"></div>
+
+    <!-- GLOBAL NAVBAR -->
+    <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-grow max-w-6xl mx-auto w-full px-2.5 sm:px-6 lg:px-8 py-5 relative z-10">
+
+        <!-- TOP COMMAND HEADER -->
+        <header class="bg-studio/90 backdrop-blur-xl border border-white/10 rounded-2xl p-4 sm:p-5 mb-5 shadow-2xl">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+
+                <!-- Title + Back to Arcade -->
+                <div class="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+                    <a href="../games.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-emerald-400/50 text-xs font-mono font-bold text-slate-300 hover:text-emerald-400 uppercase tracking-widest transition-all w-fit no-underline">
+                        <span>←</span>
+                        <span>Back to Arcade</span>
+                    </a>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span class="font-mono text-[10px] font-bold text-emerald-400 uppercase tracking-widest">TERMINAL CARD ENGINE // SEEDED KLONDIKE</span>
+                        </div>
+                        <h1 class="font-impact text-2xl sm:text-4xl font-black text-white uppercase tracking-wider leading-tight">
+                            TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-cyanAccent to-neon">SOLITAIRE</span>
+                        </h1>
+                    </div>
+                </div>
+
+                <!-- Mode Switcher + Draw Toggle + Leaderboard -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Daily Deal vs Random Deal -->
+                    <div class="inline-flex bg-background/90 p-1 rounded-xl border border-white/10">
+                        <button
+                            id="mode-btn-daily"
+                            type="button"
+                            onclick="switchSolitaireMode('daily')"
+                            class="px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all bg-emerald-500/20 text-emerald-400 border border-emerald-400/50 shadow-[0_0_12px_rgba(16,185,129,0.25)]"
+                        >
+                            DAILY DEAL [<span id="daily-date-label">----</span>]
+                        </button>
+                        <button
+                            id="mode-btn-random"
+                            type="button"
+                            onclick="switchSolitaireMode('random')"
+                            class="px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white border border-transparent"
+                        >
+                            RANDOM DEAL
+                        </button>
+                    </div>
+
+                    <!-- Draw 1 / Draw 3 Toggle -->
+                    <div class="inline-flex bg-background/90 p-1 rounded-xl border border-white/10 font-mono text-[10px] sm:text-xs">
+                        <button
+                            id="draw-btn-1"
+                            type="button"
+                            onclick="switchDrawCount(1)"
+                            class="px-2.5 py-1.5 rounded-lg font-bold uppercase tracking-wider transition-all bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/50"
+                        >
+                            DRAW 1
+                        </button>
+                        <button
+                            id="draw-btn-3"
+                            type="button"
+                            onclick="switchDrawCount(3)"
+                            class="px-2.5 py-1.5 rounded-lg font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white border border-transparent"
+                        >
+                            DRAW 3
+                        </button>
+                    </div>
+
+                    <!-- Leaderboard Button -->
+                    <button
+                        id="tab-btn-leaderboard"
+                        type="button"
+                        onclick="toggleLeaderboardView()"
+                        class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-widest transition-all"
+                    >
+                        🏆 Leaderboard
+                    </button>
+                </div>
+            </div>
+
+            <!-- TOP TELEMETRY BAR -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-4 pt-4 border-t border-white/10 font-mono">
+                <div class="bg-background/80 border border-emerald-500/35 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">SCORE</span>
+                    <span id="hud-score" class="text-base sm:text-xl font-black text-neon">0</span>
+                </div>
+                <div class="bg-background/80 border border-cyanAccent/30 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">MOVES</span>
+                    <span id="hud-moves" class="text-xs sm:text-sm font-bold text-white">0</span>
+                </div>
+                <div class="bg-background/80 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">TIMER</span>
+                    <span id="hud-timer" class="text-xs sm:text-sm font-bold text-cyanAccent">00:00</span>
+                </div>
+                <div class="bg-background/80 border border-amberAccent/30 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">DAILY STREAK</span>
+                    <span id="hud-streak" class="text-xs sm:text-sm font-bold text-amberAccent">🔥 0</span>
+                </div>
+                <div class="bg-background/80 border border-white/10 rounded-xl px-3.5 py-2.5 col-span-2 sm:col-span-1 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">PERSONAL BEST</span>
+                    <span id="hud-best" class="text-xs sm:text-sm font-bold text-emerald-400">--</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- VIEW 1: KLONDIKE SOLITAIRE BOARD -->
+        <section id="solitaire-board-view" class="bg-studio/85 backdrop-blur-xl border border-white/10 rounded-3xl p-3 sm:p-6 shadow-2xl relative overflow-hidden">
+
+            <!-- UTILITY ACTION BAR (UNDO, HINT, AUTO-SEND, AUTO-COMPLETE, NEW DEAL) -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-white/10">
+                <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
+                    <button
+                        id="btn-undo"
+                        type="button"
+                        onclick="undoLastSolitaireMove()"
+                        disabled
+                        class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-35 disabled:cursor-not-allowed border border-white/15 font-bold text-white uppercase tracking-wider transition-all"
+                    >
+                        ↩ Undo
+                    </button>
+                    <button
+                        type="button"
+                        onclick="triggerSolitaireHint()"
+                        class="px-3.5 py-2 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-bold uppercase tracking-wider transition-all"
+                    >
+                        💡 Hint
+                    </button>
+                    <button
+                        id="btn-auto-send"
+                        type="button"
+                        onclick="autoMoveSelectedCard()"
+                        class="hidden px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-400 text-emerald-300 hover:text-background border border-emerald-400/50 font-bold uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(16,185,129,0.25)]"
+                    >
+                        ⚡ Auto-Send Selected
+                    </button>
+                    <button
+                        id="btn-auto-complete"
+                        type="button"
+                        onclick="runAutoCompleteCascade()"
+                        class="hidden px-4 py-2 rounded-xl bg-neon hover:bg-white text-black font-black uppercase tracking-widest transition-all shadow-[0_0_20px_rgba(57,255,20,0.4)] animate-pulse"
+                    >
+                        ⚡ AUTO-COMPLETE
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <span id="solitaire-status-msg" class="font-mono text-[11px] text-slate-400 hidden md:inline">
+                        Tap a card to select, tap a destination to place, or double-tap to auto-send
+                    </span>
+                    <button
+                        type="button"
+                        onclick="startNewSolitaireDeal()"
+                        class="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-400 text-emerald-400 hover:text-background border border-emerald-500/40 font-mono text-xs font-bold uppercase tracking-wider transition-all"
+                    >
+                        ↻ New Deal
+                    </button>
+                </div>
+            </div>
+
+            <!-- TOP ROW: STOCK + WASTE (LEFT) & 4 SUIT FOUNDATIONS (RIGHT) -->
+            <div class="grid grid-cols-7 gap-1.5 sm:gap-3 mb-5 items-start">
+
+                <!-- Col 1: Stock Pile -->
+                <div class="col-span-1 flex flex-col items-center">
+                    <span class="font-mono text-[8px] sm:text-[10px] text-slate-400 uppercase tracking-widest mb-1">STOCK</span>
+                    <div id="stock-pile-slot" class="w-full aspect-[3/4] max-w-[92px]">
+                        <!-- Rendered dynamically -->
+                    </div>
+                </div>
+
+                <!-- Col 2-3: Waste Pile (shows up to 3 fanned cards in Draw 3) -->
+                <div class="col-span-2 flex flex-col items-start">
+                    <span class="font-mono text-[8px] sm:text-[10px] text-slate-400 uppercase tracking-widest mb-1">WASTE</span>
+                    <div id="waste-pile-slot" class="relative w-full h-full min-h-[76px] sm:min-h-[115px] flex items-center">
+                        <!-- Rendered dynamically -->
+                    </div>
+                </div>
+
+                <!-- Col 4-7: 4 Suit Foundations (S, H, D, C) -->
+                <div id="foundations-row" class="col-span-4 grid grid-cols-4 gap-1.5 sm:gap-3">
+                    <!-- Rendered dynamically -->
+                </div>
+            </div>
+
+            <!-- BOTTOM ROW: 7-COLUMN TABLEAU -->
+            <div id="tableau-columns-grid" class="grid grid-cols-7 gap-1.5 sm:gap-3 min-h-[380px] sm:min-h-[440px] items-start">
+                <!-- 7 Tableau columns rendered dynamically -->
+            </div>
+
+        </section>
+
+        <!-- VIEW 2: LEADERBOARD TAB -->
+        <section id="solitaire-leaderboard-view" class="hidden bg-studio/90 backdrop-blur-xl border border-white/10 rounded-3xl p-6 shadow-2xl">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 mb-6 border-b border-white/10">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>
+                        <span class="font-mono text-[10px] font-bold text-neon uppercase tracking-widest">SUPABASE TELEMETRY // solitaire_leaderboard</span>
+                    </div>
+                    <h2 class="font-heading text-xl sm:text-2xl font-black text-white uppercase tracking-wider mt-1">
+                        Terminal Solitaire Global Leaderboard
+                    </h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onclick="fetchSolitaireLeaderboard()"
+                        class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 font-mono text-xs text-cyanAccent font-bold uppercase tracking-wider transition-all"
+                    >
+                        ↻ Refresh
+                    </button>
+                    <button
+                        type="button"
+                        onclick="toggleLeaderboardView(false)"
+                        class="px-4 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-400 text-emerald-400 hover:text-background border border-emerald-500/40 font-mono text-xs font-bold uppercase tracking-wider transition-all"
+                    >
+                        ← Back to Board
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse font-mono text-xs">
+                    <thead>
+                        <tr class="border-b border-white/10 text-[10px] text-slate-400 uppercase tracking-widest">
+                            <th class="py-3 px-4">Rank</th>
+                            <th class="py-3 px-4">Operator</th>
+                            <th class="py-3 px-4">Mode / Date</th>
+                            <th class="py-3 px-4">Tier</th>
+                            <th class="py-3 px-4">Time / Moves</th>
+                            <th class="py-3 px-4 text-right">Final Score</th>
+                        </tr>
+                    </thead>
+                    <tbody id="solitaire-leaderboard-tbody" class="divide-y divide-white/5">
+                        <tr>
+                            <td colspan="6" class="py-8 text-center text-slate-500">Loading leaderboard telemetry...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- POST-GAME VICTORY RESULTS OVERLAY MODAL -->
+    <div id="results-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-studio border-2 border-emerald-400/60 rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-[0_0_60px_rgba(16,185,129,0.25)] relative my-8">
+            <div class="flex items-start justify-between gap-4 mb-4">
+                <div>
+                    <span id="results-mode-tag" class="inline-block font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 mb-2">
+                        KLONDIKE SOLVED
+                    </span>
+                    <h2 class="font-impact text-3xl sm:text-4xl font-black text-white uppercase tracking-wider">
+                        FOUNDATIONS COMPLETE
+                    </h2>
+                </div>
+                <button type="button" onclick="closeResultsModal()" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white font-mono text-sm">✕</button>
+            </div>
+
+            <!-- Final Score + Rank Tier -->
+            <div class="grid grid-cols-2 gap-3 my-5 font-mono">
+                <div class="bg-background/90 border border-neon/40 rounded-2xl p-4 text-center">
+                    <span class="block text-[10px] text-slate-400 uppercase tracking-widest">FINAL SCORE</span>
+                    <span id="results-final-score" class="block text-3xl sm:text-4xl font-black text-neon mt-1">0</span>
+                </div>
+                <div class="bg-background/90 border border-emerald-400/40 rounded-2xl p-4 text-center">
+                    <span class="block text-[10px] text-slate-400 uppercase tracking-widest">OPERATOR TIER</span>
+                    <span id="results-rank-tier" class="block text-lg sm:text-xl font-black text-emerald-400 mt-2">[S] GRANDMASTER</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mb-5 font-mono text-xs">
+                <div class="bg-white/5 border border-white/10 rounded-xl p-3 flex items-center justify-between">
+                    <span class="text-slate-400 text-[10px] uppercase">CLEAR TIME</span>
+                    <span id="results-clear-time" class="text-cyanAccent font-bold">00:00</span>
+                </div>
+                <div class="bg-white/5 border border-white/10 rounded-xl p-3 flex items-center justify-between">
+                    <span class="text-slate-400 text-[10px] uppercase">TOTAL MOVES</span>
+                    <span id="results-total-moves" class="text-white font-bold">0</span>
+                </div>
+            </div>
+
+            <!-- Share Summary Box -->
+            <div class="bg-background/95 border border-white/10 rounded-2xl p-4 mb-5 font-mono text-xs">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-widest">SHAREABLE VICTORY TELEMETRY</span>
+                    <span id="supabase-sync-status" class="text-[10px] text-cyanAccent">Synced</span>
+                </div>
+                <pre id="results-share-text" class="text-xs text-slate-200 whitespace-pre-wrap leading-relaxed select-all bg-black/50 p-3 rounded-xl border border-white/5"></pre>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
+                <button
+                    id="btn-copy-share"
+                    type="button"
+                    onclick="copySolitaireShare()"
+                    class="w-full py-3.5 px-4 rounded-xl bg-neon hover:bg-white text-black font-black uppercase tracking-widest transition-all shadow-[0_0_20px_rgba(57,255,20,0.3)] flex items-center justify-center gap-2"
+                >
+                    <span>📋 Copy Share Summary</span>
+                </button>
+                <button
+                    type="button"
+                    onclick="playAgainFromResults()"
+                    class="w-full py-3.5 px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-400 text-emerald-300 hover:text-background border border-emerald-400/50 font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2"
+                >
+                    <span>⚡ Play Again</span>
+                </button>
+            </div>
+
+            <div class="mt-3 flex items-center justify-between pt-3 border-t border-white/10 font-mono text-[11px]">
+                <button type="button" onclick="closeResultsModal(); toggleLeaderboardView(true);" class="text-cyanAccent hover:underline font-bold">
+                    🏆 View Global Leaderboard →
+                </button>
+                <button type="button" onclick="closeResultsModal()" class="text-slate-400 hover:text-white">
+                    Inspect Board
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer id="global-footer" class="bg-background py-12 border-t border-white/10 mt-auto relative z-20"></footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script src="../assets/js/components.js"></script>
+    <script src="../assets/js/card-engine.js"></script>
+    <script>
+        // ============================================================================
+        // TERMINAL SOLITAIRE // KLONDIKE ENGINE
+        // ============================================================================
+        const BEST_SOLITAIRE_KEY = 'terminal_best_solitaire';
+        const STREAK_SOLITAIRE_KEY = 'terminal_solitaire_streak';
+        const FOUNDATION_SUITS = ['S', 'H', 'D', 'C'];
+
+        let solState = {
+            mode: 'daily', // 'daily' | 'random'
+            dateStr: TerminalCardEngine.getTodayDateStr(),
+            drawCount: 1, // 1 | 3
+            stock: [], // face-down draw pile
+            waste: [], // face-up dealt cards
+            foundations: { S: [], H: [], D: [], C: [] },
+            tableau: [[], [], [], [], [], [], []], // 7 columns of { card, faceUp }
+            score: 0,
+            moves: 0,
+            elapsedSeconds: 0,
+            timerStarted: false,
+            completed: false,
+            selected: null, // { zone: 'waste'|'tableau'|'foundation', colIndex?: number, cardIndex?: number, suit?: string }
+            hintTarget: null, // { fromZone, fromCol, fromCardIdx, toZone, toCol, toSuit }
+            undoStack: []
+        };
+
+        let timerIntervalId = null;
+        let lastTapTimestamp = 0;
+        let lastTapSignature = '';
+
+        // ============================================================================
+        // KLONDIKE CARD RULES & HELPERS
+        // ============================================================================
+        function getKlondikeRankNumber(card) {
+            if (!card) return 0;
+            if (card.rank === 'A') return 1;
+            if (card.rank === 'J') return 11;
+            if (card.rank === 'Q') return 12;
+            if (card.rank === 'K') return 13;
+            return Number(card.rank) || 0;
+        }
+
+        function isRedSuit(suit) {
+            return suit === 'H' || suit === 'D';
+        }
+
+        function isOppositeColor(cardA, cardB) {
+            if (!cardA || !cardB) return false;
+            return isRedSuit(cardA.suit) !== isRedSuit(cardB.suit);
+        }
+
+        function canMoveToFoundation(card, foundationSuit) {
+            if (!card || card.suit !== foundationSuit) return false;
+            const pile = solState.foundations[foundationSuit] || [];
+            const neededRank = pile.length + 1;
+            return getKlondikeRankNumber(card) === neededRank;
+        }
+
+        function canMoveToTableauColumn(movingCard, targetColIndex) {
+            if (!movingCard) return false;
+            const col = solState.tableau[targetColIndex];
+            const kRank = getKlondikeRankNumber(movingCard);
+            if (!col || col.length === 0) {
+                return kRank === 13; // Only Kings on empty column
+            }
+            const topEntry = col[col.length - 1];
+            if (!topEntry || !topEntry.faceUp) return false;
+            const targetRank = getKlondikeRankNumber(topEntry.card);
+            return isOppositeColor(movingCard, topEntry.card) && (targetRank - kRank === 1);
+        }
+
+        // ============================================================================
+        // TIMER, PERSONAL BEST & STREAK
+        // ============================================================================
+        function formatTimeMMSS(sec) {
+            const m = String(Math.floor(sec / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function startTimerIfNotRunning() {
+            if (solState.timerStarted || solState.completed) return;
+            solState.timerStarted = true;
+            if (timerIntervalId) clearInterval(timerIntervalId);
+            timerIntervalId = setInterval(() => {
+                if (!solState.completed) {
+                    solState.elapsedSeconds += 1;
+                    const timerEl = document.getElementById('hud-timer');
+                    if (timerEl) timerEl.textContent = formatTimeMMSS(solState.elapsedSeconds);
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerIntervalId) {
+                clearInterval(timerIntervalId);
+                timerIntervalId = null;
+            }
+        }
+
+        function getSavedPersonalBest() {
+            try {
+                const raw = localStorage.getItem(BEST_SOLITAIRE_KEY);
+                if (!raw) return 0;
+                if (raw.trim().startsWith('{')) {
+                    const parsed = JSON.parse(raw);
+                    return Number(parsed.score) || 0;
+                }
+                return Number(raw) || 0;
+            } catch (e) {
+                return 0;
+            }
+        }
+
+        function savePersonalBestScore(finalScore, clearTimeStr) {
+            const best = getSavedPersonalBest();
+            if (finalScore > best) {
+                try {
+                    localStorage.setItem(BEST_SOLITAIRE_KEY, JSON.stringify({
+                        score: finalScore,
+                        clearTime: clearTimeStr,
+                        updatedAt: new Date().toISOString()
+                    }));
+                } catch (e) {}
+            }
+        }
+
+        function getStreakData() {
+            try {
+                const raw = localStorage.getItem(STREAK_SOLITAIRE_KEY);
+                if (!raw) return { count: 0, lastDate: null };
+                return JSON.parse(raw);
+            } catch (e) {
+                return { count: 0, lastDate: null };
+            }
+        }
+
+        function recordDailyVictoryStreak(todayStr) {
+            const data = getStreakData();
+            if (data.lastDate === todayStr) return data.count;
+
+            const todayDate = new Date(todayStr + 'T00:00:00');
+            let nextCount = 1;
+            if (data.lastDate) {
+                const prevDate = new Date(data.lastDate + 'T00:00:00');
+                const diffDays = Math.round((todayDate - prevDate) / 86400000);
+                if (diffDays === 1) {
+                    nextCount = (Number(data.count) || 0) + 1;
+                }
+            }
+            try {
+                localStorage.setItem(STREAK_SOLITAIRE_KEY, JSON.stringify({
+                    count: nextCount,
+                    lastDate: todayStr
+                }));
+            } catch (e) {}
+            return nextCount;
+        }
+
+        // ============================================================================
+        // INITIALIZE / DEAL KLONDIKE BOARD
+        // ============================================================================
+        function initSolitaireGame(mode = solState.mode, drawCount = solState.drawCount) {
+            stopTimer();
+            const todayStr = TerminalCardEngine.getTodayDateStr();
+            const dateLabel = document.getElementById('daily-date-label');
+            if (dateLabel) dateLabel.textContent = todayStr;
+
+            const baseDeck = TerminalCardEngine.createDeck('standard52');
+            const shuffled = mode === 'daily'
+                ? TerminalCardEngine.shuffleDeck(baseDeck, `SOLITAIRE_KLONDIKE_${todayStr}`)
+                : TerminalCardEngine.shuffleDeck(baseDeck);
+
+            const tableau = [[], [], [], [], [], [], []];
+            let cursor = 0;
+
+            for (let col = 0; col < 7; col++) {
+                for (let row = 0; row <= col; row++) {
+                    tableau[col].push({
+                        card: shuffled[cursor++],
+                        faceUp: row === col
+                    });
+                }
+            }
+
+            const stock = shuffled.slice(cursor);
+
+            solState = {
+                mode: mode,
+                dateStr: todayStr,
+                drawCount: drawCount,
+                stock: stock,
+                waste: [],
+                foundations: { S: [], H: [], D: [], C: [] },
+                tableau: tableau,
+                score: 0,
+                moves: 0,
+                elapsedSeconds: 0,
+                timerStarted: false,
+                completed: false,
+                selected: null,
+                hintTarget: null,
+                undoStack: []
+            };
+
+            syncHeaderTogglesUI();
+            setStatusMessage('Tap a card to select, tap a destination to place, or double-tap to auto-send');
+            renderAll();
+        }
+
+        function switchSolitaireMode(mode) {
+            initSolitaireGame(mode, solState.drawCount);
+        }
+
+        function switchDrawCount(count) {
+            initSolitaireGame(solState.mode, count);
+        }
+
+        function startNewSolitaireDeal() {
+            initSolitaireGame(solState.mode, solState.drawCount);
+        }
+
+        function syncHeaderTogglesUI() {
+            const dailyBtn = document.getElementById('mode-btn-daily');
+            const randomBtn = document.getElementById('mode-btn-random');
+            const draw1Btn = document.getElementById('draw-btn-1');
+            const draw3Btn = document.getElementById('draw-btn-3');
+
+            const activeModeClass = 'px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all bg-emerald-500/20 text-emerald-400 border border-emerald-400/50 shadow-[0_0_12px_rgba(16,185,129,0.25)]';
+            const inactiveModeClass = 'px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white border border-transparent';
+
+            if (dailyBtn) dailyBtn.className = solState.mode === 'daily' ? activeModeClass : inactiveModeClass;
+            if (randomBtn) randomBtn.className = solState.mode === 'random' ? activeModeClass : inactiveModeClass;
+
+            const activeDrawClass = 'px-2.5 py-1.5 rounded-lg font-bold uppercase tracking-wider transition-all bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/50';
+            const inactiveDrawClass = 'px-2.5 py-1.5 rounded-lg font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white border border-transparent';
+
+            if (draw1Btn) draw1Btn.className = solState.drawCount === 1 ? activeDrawClass : inactiveDrawClass;
+            if (draw3Btn) draw3Btn.className = solState.drawCount === 3 ? activeDrawClass : inactiveDrawClass;
+        }
+
+        // ============================================================================
+        // UNDO STACK SNAPSHOTS
+        // ============================================================================
+        function pushUndoSnapshot() {
+            const snap = {
+                stock: solState.stock.slice(),
+                waste: solState.waste.slice(),
+                foundations: {
+                    S: solState.foundations.S.slice(),
+                    H: solState.foundations.H.slice(),
+                    D: solState.foundations.D.slice(),
+                    C: solState.foundations.C.slice()
+                },
+                tableau: solState.tableau.map(col => col.map(item => ({ card: item.card, faceUp: item.faceUp }))),
+                score: solState.score,
+                moves: solState.moves
+            };
+            solState.undoStack.push(snap);
+            if (solState.undoStack.length > 80) solState.undoStack.shift();
+        }
+
+        function undoLastSolitaireMove() {
+            if (solState.completed || solState.undoStack.length === 0) return;
+            const snap = solState.undoStack.pop();
+            solState.stock = snap.stock;
+            solState.waste = snap.waste;
+            solState.foundations = snap.foundations;
+            solState.tableau = snap.tableau;
+            solState.score = snap.score;
+            solState.moves = snap.moves;
+            solState.selected = null;
+            solState.hintTarget = null;
+            setStatusMessage('Move undone');
+            renderAll();
+        }
+
+        // ============================================================================
+        // STOCK DRAW & RECYCLE
+        // ============================================================================
+        function handleStockClick() {
+            if (solState.completed) return;
+            startTimerIfNotRunning();
+            solState.selected = null;
+            solState.hintTarget = null;
+
+            if (solState.stock.length === 0 && solState.waste.length === 0) return;
+
+            pushUndoSnapshot();
+            solState.moves += 1;
+
+            if (solState.stock.length > 0) {
+                const count = Math.min(solState.drawCount, solState.stock.length);
+                for (let i = 0; i < count; i++) {
+                    solState.waste.push(solState.stock.shift());
+                }
+            } else {
+                // Recycle waste back to stock in order
+                solState.stock = solState.waste.slice();
+                solState.waste = [];
+            }
+
+            renderAll();
+        }
+
+        // ============================================================================
+        // SELECTION, PLACEMENT & SMART AUTO-MOVE
+        // ============================================================================
+        function getSelectedMovingCards() {
+            const sel = solState.selected;
+            if (!sel) return null;
+
+            if (sel.zone === 'waste') {
+                if (solState.waste.length === 0) return null;
+                return [solState.waste[solState.waste.length - 1]];
+            }
+            if (sel.zone === 'foundation') {
+                const pile = solState.foundations[sel.suit] || [];
+                if (pile.length === 0) return null;
+                return [pile[pile.length - 1]];
+            }
+            if (sel.zone === 'tableau') {
+                const col = solState.tableau[sel.colIndex];
+                if (!col || sel.cardIndex < 0 || sel.cardIndex >= col.length) return null;
+                return col.slice(sel.cardIndex).map(entry => entry.card);
+            }
+            return null;
+        }
+
+        function removeSelectedCardsFromSource() {
+            const sel = solState.selected;
+            let flippedNewCard = false;
+
+            if (sel.zone === 'waste') {
+                solState.waste.pop();
+            } else if (sel.zone === 'foundation') {
+                solState.foundations[sel.suit].pop();
+            } else if (sel.zone === 'tableau') {
+                const col = solState.tableau[sel.colIndex];
+                col.splice(sel.cardIndex);
+                if (col.length > 0 && !col[col.length - 1].faceUp) {
+                    col[col.length - 1].faceUp = true;
+                    flippedNewCard = true;
+                }
+            }
+            return flippedNewCard;
+        }
+
+        function executeMoveToFoundation(targetSuit) {
+            const movingCards = getSelectedMovingCards();
+            if (!movingCards || movingCards.length !== 1) return false;
+            const card = movingCards[0];
+            if (!canMoveToFoundation(card, targetSuit)) return false;
+
+            startTimerIfNotRunning();
+            pushUndoSnapshot();
+
+            const flipped = removeSelectedCardsFromSource();
+            solState.foundations[targetSuit].push(card);
+            solState.moves += 1;
+            solState.score += 10 + (flipped ? 5 : 0);
+            solState.selected = null;
+            solState.hintTarget = null;
+
+            setStatusMessage(`Moved ${card.rank}${card.suitSymbol} to ${targetSuit} Foundation (+10 PTS)`);
+            renderAll();
+            checkVictoryOrAutoComplete();
+            return true;
+        }
+
+        function executeMoveToTableau(targetColIndex) {
+            const movingCards = getSelectedMovingCards();
+            if (!movingCards || movingCards.length === 0) return false;
+            if (solState.selected && solState.selected.zone === 'tableau' && solState.selected.colIndex === targetColIndex) {
+                return false;
+            }
+
+            const leadCard = movingCards[0];
+            if (!canMoveToTableauColumn(leadCard, targetColIndex)) return false;
+
+            startTimerIfNotRunning();
+            pushUndoSnapshot();
+
+            const fromZone = solState.selected.zone;
+            const flipped = removeSelectedCardsFromSource();
+            const destCol = solState.tableau[targetColIndex];
+            movingCards.forEach(c => {
+                destCol.push({ card: c, faceUp: true });
+            });
+
+            solState.moves += 1;
+            if (fromZone === 'waste') solState.score += 5;
+            if (flipped) solState.score += 5;
+            solState.selected = null;
+            solState.hintTarget = null;
+
+            setStatusMessage(`Moved ${leadCard.rank}${leadCard.suitSymbol} to Column ${targetColIndex + 1}`);
+            renderAll();
+            checkVictoryOrAutoComplete();
+            return true;
+        }
+
+        function autoMoveSelectedCard() {
+            const movingCards = getSelectedMovingCards();
+            if (!movingCards || movingCards.length === 0) return false;
+            const leadCard = movingCards[0];
+
+            // 1. Try moving single card to its matching suit Foundation first
+            if (movingCards.length === 1 && canMoveToFoundation(leadCard, leadCard.suit)) {
+                return executeMoveToFoundation(leadCard.suit);
+            }
+
+            // 2. Otherwise try moving to a valid Tableau column
+            for (let c = 0; c < 7; c++) {
+                if (solState.selected.zone === 'tableau' && solState.selected.colIndex === c) continue;
+                if (canMoveToTableauColumn(leadCard, c)) {
+                    return executeMoveToTableau(c);
+                }
+            }
+
+            setStatusMessage(`No valid auto-move destination for ${leadCard.rank}${leadCard.suitSymbol}`);
+            return false;
+        }
+
+        function handleWasteTopClick() {
+            if (solState.completed || solState.waste.length === 0) return;
+            const now = Date.now();
+            const sig = 'waste_top';
+
+            if (sig === lastTapSignature && (now - lastTapTimestamp) < 380) {
+                solState.selected = { zone: 'waste' };
+                lastTapTimestamp = 0;
+                if (autoMoveSelectedCard()) return;
+            }
+
+            lastTapSignature = sig;
+            lastTapTimestamp = now;
+
+            if (solState.selected && solState.selected.zone === 'waste') {
+                // Second tap on already selected waste card attempts smart auto-move
+                if (!autoMoveSelectedCard()) {
+                    solState.selected = null;
+                    renderAll();
+                }
+                return;
+            }
+
+            solState.selected = { zone: 'waste' };
+            solState.hintTarget = null;
+            renderAll();
+        }
+
+        function handleFoundationClick(suit) {
+            if (solState.completed) return;
+
+            // If a card is currently selected, try placing it onto this foundation
+            if (solState.selected) {
+                if (executeMoveToFoundation(suit)) return;
+            }
+
+            // Otherwise select top card of this foundation if non-empty
+            const pile = solState.foundations[suit] || [];
+            if (pile.length > 0) {
+                if (solState.selected && solState.selected.zone === 'foundation' && solState.selected.suit === suit) {
+                    solState.selected = null;
+                } else {
+                    solState.selected = { zone: 'foundation', suit: suit };
+                }
+                solState.hintTarget = null;
+                renderAll();
+            }
+        }
+
+        function handleTableauCardClick(colIndex, cardIndex, event) {
+            if (event) event.stopPropagation();
+            if (solState.completed) return;
+
+            const col = solState.tableau[colIndex];
+            if (!col || cardIndex < 0 || cardIndex >= col.length) return;
+            const clickedEntry = col[cardIndex];
+            if (!clickedEntry.faceUp) return;
+
+            const now = Date.now();
+            const sig = `tab_${colIndex}_${cardIndex}`;
+
+            // Double-tap / double-click detection -> instant auto-send
+            if (sig === lastTapSignature && (now - lastTapTimestamp) < 380) {
+                solState.selected = { zone: 'tableau', colIndex, cardIndex };
+                lastTapTimestamp = 0;
+                if (autoMoveSelectedCard()) return;
+            }
+            lastTapSignature = sig;
+            lastTapTimestamp = now;
+
+            // If another card/stack is already selected, try moving it onto this column first
+            if (solState.selected) {
+                if (solState.selected.zone === 'tableau' && solState.selected.colIndex === colIndex && solState.selected.cardIndex === cardIndex) {
+                    // Tapping the same selected card again triggers smart auto-move or deselects
+                    if (!autoMoveSelectedCard()) {
+                        solState.selected = null;
+                        renderAll();
+                    }
+                    return;
+                }
+                if (executeMoveToTableau(colIndex)) {
+                    return;
+                }
+            }
+
+            // Otherwise select this card (and any face-up stack below it)
+            solState.selected = { zone: 'tableau', colIndex, cardIndex };
+            solState.hintTarget = null;
+            renderAll();
+        }
+
+        function handleEmptyTableauColumnClick(colIndex) {
+            if (solState.completed || !solState.selected) return;
+            executeMoveToTableau(colIndex);
+        }
+
+        // ============================================================================
+        // HINT ENGINE & AUTO-COMPLETE CASCADE
+        // ============================================================================
+        function findBestAvailableMove() {
+            // 1. Check if top Waste card can move to a Foundation
+            if (solState.waste.length > 0) {
+                const wCard = solState.waste[solState.waste.length - 1];
+                if (canMoveToFoundation(wCard, wCard.suit)) {
+                    return {
+                        fromZone: 'waste',
+                        toZone: 'foundation',
+                        toSuit: wCard.suit,
+                        desc: `Move ${wCard.rank}${wCard.suitSymbol} from Waste to ${wCard.suit} Foundation`
+                    };
+                }
+            }
+
+            // 2. Check if any Tableau bottom card can move to a Foundation
+            for (let c = 0; c < 7; c++) {
+                const col = solState.tableau[c];
+                if (col.length === 0) continue;
+                const topCard = col[col.length - 1].card;
+                if (canMoveToFoundation(topCard, topCard.suit)) {
+                    return {
+                        fromZone: 'tableau',
+                        fromCol: c,
+                        fromCardIdx: col.length - 1,
+                        toZone: 'foundation',
+                        toSuit: topCard.suit,
+                        desc: `Move ${topCard.rank}${topCard.suitSymbol} from Column ${c + 1} to Foundation`
+                    };
+                }
+            }
+
+            // 3. Check if any face-up Tableau stack can move to another column to uncover a face-down card or free a column
+            for (let c = 0; c < 7; c++) {
+                const col = solState.tableau[c];
+                const firstFaceUpIdx = col.findIndex(e => e.faceUp);
+                if (firstFaceUpIdx === -1) continue;
+                const leadCard = col[firstFaceUpIdx].card;
+
+                // Avoid pointless King moves from an already-empty base to another empty column
+                if (firstFaceUpIdx === 0 && getKlondikeRankNumber(leadCard) === 13) continue;
+
+                for (let dest = 0; dest < 7; dest++) {
+                    if (dest === c) continue;
+                    if (canMoveToTableauColumn(leadCard, dest)) {
+                        return {
+                            fromZone: 'tableau',
+                            fromCol: c,
+                            fromCardIdx: firstFaceUpIdx,
+                            toZone: 'tableau',
+                            toCol: dest,
+                            desc: `Move ${leadCard.rank}${leadCard.suitSymbol} from Column ${c + 1} to Column ${dest + 1}`
+                        };
+                    }
+                }
+            }
+
+            // 4. Check if top Waste card can move to a Tableau column
+            if (solState.waste.length > 0) {
+                const wCard = solState.waste[solState.waste.length - 1];
+                for (let dest = 0; dest < 7; dest++) {
+                    if (canMoveToTableauColumn(wCard, dest)) {
+                        return {
+                            fromZone: 'waste',
+                            toZone: 'tableau',
+                            toCol: dest,
+                            desc: `Move ${wCard.rank}${wCard.suitSymbol} from Waste to Column ${dest + 1}`
+                        };
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        function triggerSolitaireHint() {
+            if (solState.completed) return;
+            const hint = findBestAvailableMove();
+            if (!hint) {
+                setStatusMessage('No direct board move found — click the Stock pile to draw');
+                solState.hintTarget = null;
+                renderAll();
+                return;
+            }
+            solState.hintTarget = hint;
+            setStatusMessage(`💡 HINT: ${hint.desc}`);
+            renderAll();
+        }
+
+        function canTriggerAutoComplete() {
+            if (solState.completed) return false;
+            if (solState.stock.length > 0 || solState.waste.length > 0) return false;
+            // All remaining tableau cards must be face-up
+            const allFaceUp = solState.tableau.every(col => col.every(entry => entry.faceUp));
+            const totalInFoundations = FOUNDATION_SUITS.reduce((sum, s) => sum + solState.foundations[s].length, 0);
+            return allFaceUp && totalInFoundations < 52;
+        }
+
+        function runAutoCompleteCascade() {
+            if (!canTriggerAutoComplete()) return;
+            startTimerIfNotRunning();
+            solState.selected = null;
+
+            const stepInterval = setInterval(() => {
+                let movedAny = false;
+                for (let c = 0; c < 7; c++) {
+                    const col = solState.tableau[c];
+                    if (col.length === 0) continue;
+                    const topCard = col[col.length - 1].card;
+                    if (canMoveToFoundation(topCard, topCard.suit)) {
+                        col.pop();
+                        solState.foundations[topCard.suit].push(topCard);
+                        solState.score += 10;
+                        solState.moves += 1;
+                        movedAny = true;
+                        break;
+                    }
+                }
+
+                renderAll();
+                const totalInFoundations = FOUNDATION_SUITS.reduce((sum, s) => sum + solState.foundations[s].length, 0);
+                if (totalInFoundations === 52 || !movedAny) {
+                    clearInterval(stepInterval);
+                    checkVictoryOrAutoComplete();
+                }
+            }, 65);
+        }
+
+        function checkVictoryOrAutoComplete() {
+            const totalInFoundations = FOUNDATION_SUITS.reduce((sum, s) => sum + solState.foundations[s].length, 0);
+            if (totalInFoundations === 52 && !solState.completed) {
+                solState.completed = true;
+                stopTimer();
+
+                // Time bonus on victory
+                const timeBonus = Math.max(0, Math.round(700 - solState.elapsedSeconds * 1.5));
+                solState.score += timeBonus;
+
+                if (solState.mode === 'daily') {
+                    recordDailyVictoryStreak(solState.dateStr);
+                }
+                savePersonalBestScore(solState.score, formatTimeMMSS(solState.elapsedSeconds));
+                renderAll();
+                setTimeout(() => showResultsModal(true), 350);
+            }
+        }
+
+        // ============================================================================
+        // RENDER BOARD & HUD
+        // ============================================================================
+        function setStatusMessage(msg) {
+            const el = document.getElementById('solitaire-status-msg');
+            if (el) el.textContent = msg;
+        }
+
+        function renderStockAndWaste() {
+            const stockEl = document.getElementById('stock-pile-slot');
+            const wasteEl = document.getElementById('waste-pile-slot');
+
+            if (stockEl) {
+                if (solState.stock.length > 0) {
+                    stockEl.innerHTML = `
+                        <button
+                            type="button"
+                            onclick="handleStockClick()"
+                            class="w-full aspect-[3/4] rounded-xl sm:rounded-2xl bg-[#0f172a] border-2 border-emerald-400/45 hover:border-emerald-300 shadow-[0_0_18px_rgba(16,185,129,0.2)] transition-all flex flex-col items-center justify-center relative overflow-hidden group cursor-pointer"
+                            title="Click to draw (${solState.stock.length} remaining)"
+                        >
+                            <div class="absolute inset-1.5 rounded-lg border border-dashed border-emerald-400/30 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.16)_0%,transparent_75%)] flex flex-col items-center justify-center">
+                                <span class="font-mono text-xs sm:text-sm font-black text-emerald-400 group-hover:scale-110 transition-transform">&gt;_</span>
+                                <span class="font-mono text-[9px] sm:text-[10px] font-bold text-slate-300 mt-1">${solState.stock.length}</span>
+                            </div>
+                        </button>
+                    `;
+                } else {
+                    stockEl.innerHTML = `
+                        <button
+                            type="button"
+                            onclick="handleStockClick()"
+                            class="w-full aspect-[3/4] rounded-xl sm:rounded-2xl bg-background/60 border-2 border-dashed border-white/15 hover:border-cyanAccent transition-all flex flex-col items-center justify-center font-mono text-slate-400 hover:text-cyanAccent cursor-pointer"
+                            title="Recycle Waste Pile"
+                        >
+                            <span class="text-base sm:text-lg">↻</span>
+                            <span class="text-[8px] sm:text-[9px] uppercase tracking-wider mt-0.5">RECYCLE</span>
+                        </button>
+                    `;
+                }
+            }
+
+            if (wasteEl) {
+                if (solState.waste.length === 0) {
+                    wasteEl.innerHTML = `
+                        <div class="w-full max-w-[92px] aspect-[3/4] rounded-xl sm:rounded-2xl border-2 border-dashed border-white/10 bg-background/30 flex items-center justify-center font-mono text-[9px] text-slate-600">
+                            EMPTY
+                        </div>
+                    `;
+                } else {
+                    const visibleCards = solState.waste.slice(-Math.min(3, solState.waste.length));
+                    const isWasteSelected = solState.selected && solState.selected.zone === 'waste';
+                    const isWasteHinted = solState.hintTarget && solState.hintTarget.fromZone === 'waste';
+
+                    wasteEl.innerHTML = visibleCards.map((card, i) => {
+                        const isTop = (i === visibleCards.length - 1);
+                        const offsetPx = i * 16;
+                        const hintClass = (isTop && isWasteHinted) ? 'solitaire-hint-pulse' : '';
+                        return `
+                            <div
+                                style="left: ${offsetPx}px; z-index: ${i + 1};"
+                                class="absolute top-0 w-full max-w-[88px] sm:max-w-[92px] aspect-[3/4]"
+                            >
+                                ${TerminalCardEngine.renderCardHtml(card, {
+                                    size: 'grid',
+                                    selected: isTop && isWasteSelected,
+                                    disabled: !isTop,
+                                    onClick: isTop ? 'handleWasteTopClick()' : '',
+                                    extraClasses: hintClass
+                                })}
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+        }
+
+        function renderFoundations() {
+            const container = document.getElementById('foundations-row');
+            if (!container) return;
+
+            const suitMeta = {
+                S: { name: 'SPADES', color: 'text-cyan-300', border: 'border-cyan-400/35' },
+                H: { name: 'HEARTS', color: 'text-rose-400', border: 'border-rose-400/35' },
+                D: { name: 'DIAMONDS', color: 'text-amber-400', border: 'border-amber-400/35' },
+                C: { name: 'CLUBS', color: 'text-slate-200', border: 'border-slate-300/35' }
+            };
+
+            container.innerHTML = FOUNDATION_SUITS.map(suit => {
+                const pile = solState.foundations[suit] || [];
+                const topCard = pile.length > 0 ? pile[pile.length - 1] : null;
+                const meta = suitMeta[suit];
+                const isSelected = solState.selected && solState.selected.zone === 'foundation' && solState.selected.suit === suit;
+                const isHintDest = solState.hintTarget && solState.hintTarget.toZone === 'foundation' && solState.hintTarget.toSuit === suit;
+                const hintClass = isHintDest ? 'solitaire-hint-pulse' : '';
+
+                if (!topCard) {
+                    return `
+                        <div class="flex flex-col items-center">
+                            <span class="font-mono text-[8px] sm:text-[10px] ${meta.color} uppercase tracking-widest mb-1">${suit} • 0/13</span>
+                            <button
+                                type="button"
+                                onclick="handleFoundationClick('${suit}')"
+                                class="w-full max-w-[92px] aspect-[3/4] rounded-xl sm:rounded-2xl border-2 border-dashed ${meta.border} hover:border-emerald-400 bg-background/50 transition-all flex flex-col items-center justify-center ${meta.color} opacity-75 hover:opacity-100 cursor-pointer ${hintClass}"
+                            >
+                                ${TerminalCardEngine.getSuitSvg(suit, 'w-6 h-6 sm:w-8 sm:h-8')}
+                                <span class="font-mono text-[8px] uppercase mt-1">ACE</span>
+                            </button>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="flex flex-col items-center">
+                        <span class="font-mono text-[8px] sm:text-[10px] ${meta.color} uppercase tracking-widest mb-1">${suit} • ${pile.length}/13</span>
+                        <div class="w-full max-w-[92px] aspect-[3/4]">
+                            ${TerminalCardEngine.renderCardHtml(topCard, {
+                                size: 'grid',
+                                selected: isSelected,
+                                onClick: `handleFoundationClick('${suit}')`,
+                                extraClasses: hintClass
+                            })}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderTableau() {
+            const grid = document.getElementById('tableau-columns-grid');
+            if (!grid) return;
+
+            grid.innerHTML = solState.tableau.map((col, colIdx) => {
+                const isHintDestCol = solState.hintTarget && solState.hintTarget.toZone === 'tableau' && solState.hintTarget.toCol === colIdx;
+
+                if (col.length === 0) {
+                    return `
+                        <div class="flex flex-col items-center">
+                            <span class="font-mono text-[8px] sm:text-[9px] text-slate-500 uppercase tracking-widest mb-1">COL ${colIdx + 1}</span>
+                            <button
+                                type="button"
+                                onclick="handleEmptyTableauColumnClick(${colIdx})"
+                                class="w-full max-w-[92px] aspect-[3/4] rounded-xl sm:rounded-2xl border-2 border-dashed border-white/15 hover:border-emerald-400 bg-background/40 transition-all flex flex-col items-center justify-center font-mono text-[9px] text-slate-600 hover:text-emerald-400 cursor-pointer ${isHintDestCol ? 'solitaire-hint-pulse' : ''}"
+                            >
+                                <span>KING</span>
+                            </button>
+                        </div>
+                    `;
+                }
+
+                // Render stacked cards using tight vertical offsets so all 7 columns fit cleanly on screen
+                let cumulativeTop = 0;
+                const cardsHtml = col.map((entry, cardIdx) => {
+                    const topPx = cumulativeTop;
+                    const isBottomCard = (cardIdx === col.length - 1);
+                    cumulativeTop += entry.faceUp ? 26 : 12;
+
+                    const isSelected = solState.selected
+                        && solState.selected.zone === 'tableau'
+                        && solState.selected.colIndex === colIdx
+                        && cardIdx >= solState.selected.cardIndex;
+
+                    const isHintSource = solState.hintTarget
+                        && solState.hintTarget.fromZone === 'tableau'
+                        && solState.hintTarget.fromCol === colIdx
+                        && solState.hintTarget.fromCardIdx === cardIdx;
+
+                    const isHintTargetCard = isBottomCard && isHintDestCol;
+                    const hintClass = (isHintSource || isHintTargetCard) ? 'solitaire-hint-pulse' : '';
+
+                    if (!entry.faceUp) {
+                        return `
+                            <div
+                                style="top: ${topPx}px; z-index: ${cardIdx + 1};"
+                                class="absolute left-0 right-0 mx-auto w-full max-w-[92px] aspect-[3/4]"
+                            >
+                                <div class="w-full h-full rounded-xl sm:rounded-2xl bg-[#0b1325] border border-emerald-500/30 shadow-md relative overflow-hidden">
+                                    <div class="absolute inset-1 rounded-lg border border-dashed border-emerald-500/20 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.1)_0%,transparent_75%)]"></div>
+                                </div>
+                            </div>
+                        `;
+                    }
+
+                    // For non-bottom face-up cards, ensure top header strip is clearly readable
+                    return `
+                        <div
+                            style="top: ${topPx}px; z-index: ${cardIdx + 1};"
+                            class="absolute left-0 right-0 mx-auto w-full max-w-[92px] aspect-[3/4]"
+                        >
+                            ${TerminalCardEngine.renderCardHtml(entry.card, {
+                                size: 'grid',
+                                selected: isSelected,
+                                onClick: `handleTableauCardClick(${colIdx}, ${cardIdx}, event)`,
+                                extraClasses: hintClass
+                            })}
+                        </div>
+                    `;
+                }).join('');
+
+                const containerHeight = Math.max(125, cumulativeTop + 95);
+
+                return `
+                    <div class="flex flex-col items-center">
+                        <span class="font-mono text-[8px] sm:text-[9px] text-slate-500 uppercase tracking-widest mb-1">COL ${colIdx + 1}</span>
+                        <div class="relative w-full" style="height: ${containerHeight}px;">
+                            ${cardsHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateHudAndButtons() {
+            const scoreEl = document.getElementById('hud-score');
+            const movesEl = document.getElementById('hud-moves');
+            const timerEl = document.getElementById('hud-timer');
+            const streakEl = document.getElementById('hud-streak');
+            const bestEl = document.getElementById('hud-best');
+            const undoBtn = document.getElementById('btn-undo');
+            const autoSendBtn = document.getElementById('btn-auto-send');
+            const autoCompleteBtn = document.getElementById('btn-auto-complete');
+
+            if (scoreEl) scoreEl.textContent = solState.score.toLocaleString();
+            if (movesEl) movesEl.textContent = solState.moves.toLocaleString();
+            if (timerEl) timerEl.textContent = formatTimeMMSS(solState.elapsedSeconds);
+            if (streakEl) {
+                const s = getStreakData();
+                streakEl.textContent = `🔥 ${s.count || 0}`;
+            }
+            if (bestEl) {
+                const best = getSavedPersonalBest();
+                bestEl.textContent = best > 0 ? `${best.toLocaleString()} PTS` : '--';
+            }
+            if (undoBtn) {
+                undoBtn.disabled = solState.completed || solState.undoStack.length === 0;
+            }
+            if (autoSendBtn) {
+                autoSendBtn.classList.toggle('hidden', !solState.selected || solState.completed);
+            }
+            if (autoCompleteBtn) {
+                autoCompleteBtn.classList.toggle('hidden', !canTriggerAutoComplete());
+            }
+        }
+
+        function renderAll() {
+            renderStockAndWaste();
+            renderFoundations();
+            renderTableau();
+            updateHudAndButtons();
+        }
+
+        // ============================================================================
+        // VICTORY RESULTS MODAL & SUPABASE LEADERBOARD SYNC
+        // ============================================================================
+        function getSolitaireRankTier(score) {
+            if (score >= 950) return { code: 'S', label: '[S] GRANDMASTER', color: 'text-neon' };
+            if (score >= 750) return { code: 'A', label: '[A] SHARK', color: 'text-emerald-400' };
+            if (score >= 550) return { code: 'B', label: '[B] OPERATOR', color: 'text-cyanAccent' };
+            return { code: 'C', label: '[C] SOLVED', color: 'text-amberAccent' };
+        }
+
+        function showResultsModal(shouldSyncSupabase = false) {
+            const modal = document.getElementById('results-modal');
+            if (!modal) return;
+
+            const tier = getSolitaireRankTier(solState.score);
+            const timeStr = formatTimeMMSS(solState.elapsedSeconds);
+
+            const modeTag = document.getElementById('results-mode-tag');
+            const scoreEl = document.getElementById('results-final-score');
+            const tierEl = document.getElementById('results-rank-tier');
+            const timeEl = document.getElementById('results-clear-time');
+            const movesEl = document.getElementById('results-total-moves');
+            const shareEl = document.getElementById('results-share-text');
+
+            if (modeTag) {
+                modeTag.textContent = solState.mode === 'daily'
+                    ? `DAILY KLONDIKE SOLVED // ${solState.dateStr}`
+                    : 'KLONDIKE SOLITAIRE SOLVED';
+            }
+            if (scoreEl) scoreEl.textContent = solState.score.toLocaleString();
+            if (tierEl) {
+                tierEl.textContent = tier.label;
+                tierEl.className = `block text-lg sm:text-xl font-black mt-2 ${tier.color}`;
+            }
+            if (timeEl) timeEl.textContent = timeStr;
+            if (movesEl) movesEl.textContent = solState.moves.toLocaleString();
+
+            if (shareEl) {
+                shareEl.textContent = [
+                    `TERMINAL SOLITAIRE // ${solState.mode === 'daily' ? solState.dateStr : 'RANDOM'} (DRAW ${solState.drawCount})`,
+                    `SCORE: ${solState.score.toLocaleString()} PTS • ${tier.label}`,
+                    `TIME: ${timeStr} | MOVES: ${solState.moves}`,
+                    `♠️♥️♦️♣️ 52/52 FOUNDATIONS LOCKED`,
+                    `terminalsoftware.online/solitaire`
+                ].join('\n');
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            if (shouldSyncSupabase) {
+                syncSolitaireToSupabase(tier, timeStr);
+            }
+        }
+
+        function closeResultsModal() {
+            const modal = document.getElementById('results-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function copySolitaireShare() {
+            const shareEl = document.getElementById('results-share-text');
+            const btn = document.getElementById('btn-copy-share');
+            if (!shareEl) return;
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(shareEl.textContent).then(() => {
+                    if (btn) {
+                        const prev = btn.innerHTML;
+                        btn.innerHTML = '<span>✓ Copied Summary!</span>';
+                        setTimeout(() => { btn.innerHTML = prev; }, 2000);
+                    }
+                });
+            }
+        }
+
+        function playAgainFromResults() {
+            closeResultsModal();
+            initSolitaireGame(solState.mode, solState.drawCount);
+        }
+
+        async function syncSolitaireToSupabase(tier, timeStr) {
+            const statusEl = document.getElementById('supabase-sync-status');
+            if (statusEl) statusEl.textContent = 'Syncing ledger...';
+
+            try {
+                if (typeof window.db === 'undefined' || !window.db) {
+                    if (typeof window.supabase !== 'undefined') {
+                        window.db = window.supabase.createClient(
+                            'https://pkyvpckvpnfksykhuqew.supabase.co',
+                            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBreXZwY2t2cG5ma3N5a2h1cWV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NzY2MzUsImV4cCI6MjA5MjE1MjYzNX0.k1dOad6WRSmTnuc1__cWDEtZCHN89vDQvOyyH5OWUHo'
+                        );
+                    }
+                }
+
+                let userEmail = null;
+                let operatorHandle = 'ANON_OPERATOR';
+                if (window.db && window.db.auth) {
+                    const { data: { session } } = await window.db.auth.getSession();
+                    if (session && session.user) {
+                        userEmail = session.user.email;
+                        operatorHandle = (session.user.user_metadata && session.user.user_metadata.operator_handle)
+                            || (userEmail ? userEmail.split('@')[0].toUpperCase() : 'OPERATOR');
+                    }
+                }
+
+                const payload = {
+                    operator_handle: operatorHandle,
+                    user_email: userEmail,
+                    mode: solState.mode,
+                    slate_date: solState.dateStr,
+                    draw_count: solState.drawCount,
+                    score: solState.score,
+                    moves: solState.moves,
+                    clear_seconds: solState.elapsedSeconds,
+                    clear_time: timeStr,
+                    rank_tier: tier.label
+                };
+
+                if (window.db) {
+                    const { error } = await window.db.from('solitaire_leaderboard').insert([payload]);
+                    if (error) throw error;
+                    if (statusEl) statusEl.textContent = '✓ Verified on Ledger';
+                }
+            } catch (err) {
+                if (statusEl) statusEl.textContent = 'Local Record Saved';
+            }
+        }
+
+        async function fetchSolitaireLeaderboard() {
+            const tbody = document.getElementById('solitaire-leaderboard-tbody');
+            if (!tbody) return;
+            tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500">Scanning solitaire_leaderboard...</td></tr>`;
+
+            try {
+                if (typeof window.db === 'undefined' || !window.db) {
+                    if (typeof window.supabase !== 'undefined') {
+                        window.db = window.supabase.createClient(
+                            'https://pkyvpckvpnfksykhuqew.supabase.co',
+                            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBreXZwY2t2cG5ma3N5a2h1cWV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NzY2MzUsImV4cCI6MjA5MjE1MjYzNX0.k1dOad6WRSmTnuc1__cWDEtZCHN89vDQvOyyH5OWUHo'
+                        );
+                    }
+                }
+
+                const { data, error } = await window.db
+                    .from('solitaire_leaderboard')
+                    .select('*')
+                    .order('score', { ascending: false })
+                    .limit(25);
+
+                if (error || !data || data.length === 0) {
+                    renderFallbackSolitaireLeaderboard(tbody);
+                    return;
+                }
+
+                tbody.innerHTML = data.map((row, idx) => {
+                    const scoreNum = Number(row.score) || 0;
+                    const tier = getSolitaireRankTier(scoreNum);
+                    const timeStr = row.clear_time || formatTimeMMSS(Number(row.clear_seconds) || 140);
+                    return `
+                        <tr class="hover:bg-white/[0.03] transition-colors">
+                            <td class="py-3 px-4 font-bold text-slate-400">#${idx + 1}</td>
+                            <td class="py-3 px-4 font-bold text-white">${row.operator_handle || 'ANON_OPERATOR'}</td>
+                            <td class="py-3 px-4 text-slate-400 uppercase">${row.mode || 'daily'} • ${row.slate_date || '--'}</td>
+                            <td class="py-3 px-4 font-bold ${tier.color}">${row.rank_tier || tier.label}</td>
+                            <td class="py-3 px-4 text-cyanAccent">${timeStr} • ${row.moves || '--'} MV</td>
+                            <td class="py-3 px-4 text-right font-black text-neon text-sm">${scoreNum.toLocaleString()} PTS</td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (e) {
+                renderFallbackSolitaireLeaderboard(tbody);
+            }
+        }
+
+        function renderFallbackSolitaireLeaderboard(tbody) {
+            const localBest = getSavedPersonalBest();
+            const rows = [];
+            if (localBest > 0) {
+                const t = getSolitaireRankTier(localBest);
+                rows.push({
+                    handle: 'YOU (LOCAL BEST)',
+                    mode: 'DAILY • ' + solState.dateStr,
+                    tier: t.label,
+                    tierColor: t.color,
+                    timeMoves: 'PERSONAL RECORD',
+                    score: localBest
+                });
+            }
+            rows.push(
+                { handle: 'KLONDIKE_QUANT', mode: 'DAILY • ' + solState.dateStr, tier: '[S] GRANDMASTER', tierColor: 'text-neon', timeMoves: '01:42 • 88 MV', score: 1120 },
+                { handle: 'APEX_SOLVER', mode: 'DAILY • ' + solState.dateStr, tier: '[A] SHARK', tierColor: 'text-emerald-400', timeMoves: '02:18 • 104 MV', score: 895 },
+                { handle: 'CYBER_DEALER', mode: 'DAILY • ' + solState.dateStr, tier: '[B] OPERATOR', tierColor: 'text-cyanAccent', timeMoves: '03:05 • 119 MV', score: 710 }
+            );
+            rows.sort((a, b) => b.score - a.score);
+
+            tbody.innerHTML = rows.map((r, i) => `
+                <tr class="hover:bg-white/[0.03] transition-colors">
+                    <td class="py-3 px-4 font-bold text-slate-400">#${i + 1}</td>
+                    <td class="py-3 px-4 font-bold text-white">${r.handle}</td>
+                    <td class="py-3 px-4 text-slate-400">${r.mode}</td>
+                    <td class="py-3 px-4 font-bold ${r.tierColor}">${r.tier}</td>
+                    <td class="py-3 px-4 text-cyanAccent">${r.timeMoves}</td>
+                    <td class="py-3 px-4 text-right font-black text-neon text-sm">${r.score.toLocaleString()} PTS</td>
+                </tr>
+            `).join('');
+        }
+
+        function toggleLeaderboardView(forceShow) {
+            const boardView = document.getElementById('solitaire-board-view');
+            const lbView = document.getElementById('solitaire-leaderboard-view');
+            const tabBtn = document.getElementById('tab-btn-leaderboard');
+            if (!boardView || !lbView) return;
+
+            const showLb = typeof forceShow === 'boolean' ? forceShow : lbView.classList.contains('hidden');
+            boardView.classList.toggle('hidden', showLb);
+            lbView.classList.toggle('hidden', !showLb);
+
+            if (tabBtn) {
+                tabBtn.textContent = showLb ? '🃏 Back to Board' : '🏆 Leaderboard';
+            }
+            if (showLb) {
+                fetchSolitaireLeaderboard();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
+            if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+            initSolitaireGame('daily', 1);
+        });
+    </script>
+</body>
+</html>

@@ -92,18 +92,24 @@
 
     function createDeck(type = 'standard52') {
         if (type === 'colorAction') {
-            const colors = ['cyan', 'neon', 'amber', 'rose'];
-            const numberRanks = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+            const colors = [
+                { code: 'cyan', label: 'CYAN' },
+                { code: 'rose', label: 'ROSE' },
+                { code: 'amber', label: 'AMBER' },
+                { code: 'emerald', label: 'EMERALD' }
+            ];
             const actionRanks = ['SKIP', 'REV', '+2'];
             const deck = [];
             let seq = 1;
 
-            colors.forEach(color => {
+            colors.forEach(cObj => {
+                const color = cObj.code;
                 // One '0' per color, two of 1-9 and action cards per color
                 deck.push({
                     id: `CA_${color}_0_${seq++}`,
                     type: 'colorAction',
                     color: color,
+                    colorLabel: cObj.label,
                     rank: '0',
                     value: 0,
                     isAction: false,
@@ -116,6 +122,7 @@
                             id: `CA_${color}_${n}_${seq++}`,
                             type: 'colorAction',
                             color: color,
+                            colorLabel: cObj.label,
                             rank: String(n),
                             value: n,
                             isAction: false,
@@ -127,6 +134,7 @@
                             id: `CA_${color}_${action}_${seq++}`,
                             type: 'colorAction',
                             color: color,
+                            colorLabel: cObj.label,
                             rank: action,
                             value: 20,
                             isAction: true,
@@ -142,6 +150,7 @@
                     id: `CA_WILD_${seq++}`,
                     type: 'colorAction',
                     color: 'wild',
+                    colorLabel: 'WILD',
                     rank: 'WILD',
                     value: 50,
                     isAction: true,
@@ -151,6 +160,7 @@
                     id: `CA_WILD4_${seq++}`,
                     type: 'colorAction',
                     color: 'wild',
+                    colorLabel: 'WILD',
                     rank: '+4',
                     value: 50,
                     isAction: true,
@@ -337,6 +347,219 @@
     }
 
     // ============================================================================
+    // 3B. COLOR ACTION CARD RENDERER (Last Card // Color Clash)
+    // ============================================================================
+    function getColorActionPalette(colorCode) {
+        const norm = String(colorCode || '').toLowerCase();
+        switch (norm) {
+            case 'cyan':
+                return {
+                    label: 'CYAN',
+                    border: 'border-cyan-400/65 hover:border-cyan-300',
+                    playableRing: 'ring-2 ring-cyan-400/80 border-cyan-300 shadow-[0_0_22px_rgba(6,182,212,0.5)] -translate-y-1.5',
+                    glow: 'shadow-[0_0_16px_rgba(6,182,212,0.22)]',
+                    text: 'text-cyan-300',
+                    bg: 'from-cyan-500/25 via-[#0f172a] to-[#020617]',
+                    centerRing: 'border-cyan-400/40 bg-cyan-500/10',
+                    pill: 'bg-cyan-500/20 text-cyan-300 border-cyan-400/50',
+                    dot: 'bg-cyan-400 shadow-[0_0_10px_rgba(6,182,212,0.9)]'
+                };
+            case 'rose':
+                return {
+                    label: 'ROSE',
+                    border: 'border-rose-500/65 hover:border-rose-400',
+                    playableRing: 'ring-2 ring-rose-400/85 border-rose-300 shadow-[0_0_22px_rgba(244,63,94,0.5)] -translate-y-1.5',
+                    glow: 'shadow-[0_0_16px_rgba(244,63,94,0.22)]',
+                    text: 'text-rose-400',
+                    bg: 'from-rose-500/25 via-[#0f172a] to-[#020617]',
+                    centerRing: 'border-rose-500/40 bg-rose-500/10',
+                    pill: 'bg-rose-500/20 text-rose-300 border-rose-400/50',
+                    dot: 'bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.9)]'
+                };
+            case 'amber':
+                return {
+                    label: 'AMBER',
+                    border: 'border-amber-400/65 hover:border-amber-300',
+                    playableRing: 'ring-2 ring-amber-400/85 border-amber-300 shadow-[0_0_22px_rgba(245,158,11,0.5)] -translate-y-1.5',
+                    glow: 'shadow-[0_0_16px_rgba(245,158,11,0.22)]',
+                    text: 'text-amber-300',
+                    bg: 'from-amber-500/25 via-[#0f172a] to-[#020617]',
+                    centerRing: 'border-amber-400/40 bg-amber-500/10',
+                    pill: 'bg-amber-500/20 text-amber-300 border-amber-400/50',
+                    dot: 'bg-amber-400 shadow-[0_0_10px_rgba(245,158,11,0.9)]'
+                };
+            case 'emerald':
+            case 'neon':
+                return {
+                    label: 'EMERALD',
+                    border: 'border-emerald-400/65 hover:border-emerald-300',
+                    playableRing: 'ring-2 ring-emerald-400/85 border-emerald-300 shadow-[0_0_22px_rgba(16,185,129,0.5)] -translate-y-1.5',
+                    glow: 'shadow-[0_0_16px_rgba(16,185,129,0.22)]',
+                    text: 'text-emerald-300',
+                    bg: 'from-emerald-500/25 via-[#0f172a] to-[#020617]',
+                    centerRing: 'border-emerald-400/40 bg-emerald-500/10',
+                    pill: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50',
+                    dot: 'bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.9)]'
+                };
+            case 'wild':
+            default:
+                return {
+                    label: 'WILD',
+                    border: 'border-purple-400/65 hover:border-white',
+                    playableRing: 'ring-2 ring-purple-400 border-white shadow-[0_0_24px_rgba(168,85,247,0.55)] -translate-y-1.5',
+                    glow: 'shadow-[0_0_18px_rgba(168,85,247,0.28)]',
+                    text: 'text-white',
+                    bg: 'from-purple-500/25 via-[#0f172a] to-[#020617]',
+                    centerRing: 'border-white/30 bg-white/5',
+                    pill: 'bg-purple-500/20 text-purple-200 border-purple-400/50',
+                    dot: 'bg-gradient-to-r from-cyan-400 via-rose-500 to-amber-400'
+                };
+        }
+    }
+
+    function getColorActionCenterHtml(card, sz) {
+        const rank = String(card.rank || '');
+        if (rank === 'SKIP') {
+            return `
+                <svg viewBox="0 0 24 24" class="${sz.centerIcon}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="8.5"/>
+                    <line x1="6.2" y1="6.2" x2="17.8" y2="17.8"/>
+                </svg>
+            `;
+        }
+        if (rank === 'REV') {
+            return `
+                <svg viewBox="0 0 24 24" class="${sz.centerIcon}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="17 2 21 6 17 10"/>
+                    <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+                    <polyline points="7 22 3 18 7 14"/>
+                    <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+                </svg>
+            `;
+        }
+        if (rank === '+2') {
+            return `<span class="font-mono font-black ${sz.centerText} tracking-tighter leading-none">+2</span>`;
+        }
+        if (rank === 'WILD') {
+            return `
+                <div class="grid grid-cols-2 gap-1 p-1.5 rounded-xl bg-black/50 border border-white/20 shadow-inner">
+                    <span class="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-sm bg-cyan-400 shadow-[0_0_6px_rgba(6,182,212,0.8)]"></span>
+                    <span class="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-sm bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.8)]"></span>
+                    <span class="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-sm bg-amber-400 shadow-[0_0_6px_rgba(245,158,11,0.8)]"></span>
+                    <span class="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-sm bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.8)]"></span>
+                </div>
+            `;
+        }
+        if (rank === '+4') {
+            return `
+                <div class="flex flex-col items-center justify-center">
+                    <span class="font-mono font-black ${sz.centerText} tracking-tighter leading-none text-white drop-shadow-[0_0_10px_rgba(244,63,94,0.8)]">+4</span>
+                    <div class="flex items-center gap-1 mt-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                    </div>
+                </div>
+            `;
+        }
+        return `<span class="font-mono font-black ${sz.centerText} tracking-tighter leading-none">${rank}</span>`;
+    }
+
+    function renderColorCardHtml(card, options = {}) {
+        const {
+            playable = false,
+            selected = false,
+            faceDown = false,
+            disabled = false,
+            size = 'md',
+            onClick = '',
+            extraClasses = '',
+            dataAttrs = '',
+            activeWildColor = null
+        } = options;
+
+        const sizeMap = {
+            xs: {
+                box: 'w-11 h-16 rounded-lg p-1',
+                cornerRank: 'text-[9px]',
+                centerText: 'text-base',
+                centerIcon: 'w-4 h-4'
+            },
+            sm: {
+                box: 'w-14 h-20 sm:w-16 sm:h-24 rounded-xl p-1.5',
+                cornerRank: 'text-[10px] sm:text-xs',
+                centerText: 'text-lg sm:text-xl',
+                centerIcon: 'w-5 h-5 sm:w-6 sm:h-6'
+            },
+            md: {
+                box: 'w-20 h-28 sm:w-24 sm:h-34 rounded-2xl p-2 sm:p-2.5',
+                cornerRank: 'text-xs sm:text-sm',
+                centerText: 'text-2xl sm:text-3xl',
+                centerIcon: 'w-7 h-7 sm:w-8 sm:h-8'
+            },
+            lg: {
+                box: 'w-24 h-36 sm:w-28 sm:h-40 rounded-2xl p-3',
+                cornerRank: 'text-sm sm:text-base',
+                centerText: 'text-3xl sm:text-4xl',
+                centerIcon: 'w-9 h-9 sm:w-10 sm:h-10'
+            }
+        };
+
+        const sz = sizeMap[size] || sizeMap.md;
+
+        if (faceDown || !card) {
+            return `
+                <div ${onClick && !disabled ? `onclick="${onClick}"` : ''} class="${sz.box} bg-[#0f172a] border border-rose-500/35 relative overflow-hidden flex items-center justify-center select-none shadow-lg ${onClick && !disabled ? 'cursor-pointer hover:border-rose-400 hover:-translate-y-0.5' : ''} transition-all ${extraClasses}" ${dataAttrs}>
+                    <div class="absolute inset-1.5 rounded-lg border border-dashed border-rose-400/30 bg-[radial-gradient(circle_at_center,rgba(244,63,94,0.16)_0%,transparent_75%)] flex flex-col items-center justify-center gap-0.5">
+                        <span class="font-mono text-[9px] font-black text-rose-400 tracking-widest">LAST</span>
+                        <span class="font-mono text-[8px] font-bold text-cyan-400 tracking-widest">CARD</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        const effectiveColor = (card.isWild && activeWildColor) ? activeWildColor : card.color;
+        const palette = getColorActionPalette(effectiveColor);
+        const highlightActive = playable || selected;
+
+        const stateClasses = highlightActive
+            ? `${palette.playableRing} cursor-pointer`
+            : disabled
+                ? `${palette.border} opacity-45 saturate-50 cursor-not-allowed`
+                : `${palette.border} ${palette.glow} hover:-translate-y-1 cursor-pointer`;
+
+        const clickAttr = (!disabled && onClick) ? `onclick="${onClick}"` : '';
+        const cornerLabel = card.rank === 'SKIP' ? 'Ø' : card.rank === 'REV' ? '⇄' : card.rank === 'WILD' ? '★' : card.rank;
+
+        return `
+            <div
+                ${clickAttr}
+                ${dataAttrs}
+                class="group/card relative ${sz.box} bg-gradient-to-br ${palette.bg} border ${stateClasses} transition-all duration-200 flex flex-col justify-between select-none overflow-hidden ${extraClasses}"
+                aria-label="${palette.label} ${card.rank}"
+            >
+                <!-- Top-left corner rank + color code -->
+                <div class="flex items-center justify-between w-full leading-none z-10">
+                    <span class="font-mono font-black ${sz.cornerRank} ${palette.text} tracking-tighter leading-none">${cornerLabel}</span>
+                    <span class="font-mono text-[7px] sm:text-[8px] font-bold uppercase tracking-widest opacity-60 ${palette.text}">${palette.label.slice(0, 3)}</span>
+                </div>
+
+                <!-- Center Neon Emblem -->
+                <div class="my-auto mx-auto flex items-center justify-center rounded-2xl border ${palette.centerRing} w-11 h-11 sm:w-14 sm:h-14 ${palette.text} drop-shadow-[0_0_10px_currentColor]">
+                    ${getColorActionCenterHtml(card, sz)}
+                </div>
+
+                <!-- Bottom-right mirrored corner rank -->
+                <div class="flex items-center justify-between w-full leading-none z-10">
+                    <span class="w-1.5 h-1.5 rounded-full ${palette.dot}"></span>
+                    <span class="font-mono font-black text-[10px] sm:text-xs ${palette.text} opacity-85 leading-none">${cornerLabel}</span>
+                </div>
+            </div>
+        `;
+    }
+
+    // ============================================================================
     // 4. POKER HAND EVALUATOR (4-Card Grid Poker Hands)
     // ============================================================================
     const GRID_POKER_PAYTABLE = [
@@ -430,7 +653,10 @@
         getSuitSvg,
         getSuitVisualPalette,
         renderCardHtml,
+        getColorActionPalette,
+        renderColorCardHtml,
         evaluateHand,
         getPaytable
     };
 });
+
