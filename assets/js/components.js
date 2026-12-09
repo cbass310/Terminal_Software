@@ -61,14 +61,14 @@ function injectGEOSchema() {
         };
     } 
     // 3. GEO Video Game Schema for SCT & Games Hub
-    else if (path.includes('squared-circle-tycoon.html') || path.includes('games.html') || ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/'].some(dir => path.includes(dir))) {
+    else if (path.includes('squared-circle-tycoon.html') || path.includes('games.html') || ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/'].some(dir => path.includes(dir))) {
         schema = {
             "@context": "https://schema.org",
             "@graph": [
                 {
                     "@type": "SoftwareApplication",
                     "@id": "https://terminalsoftware.online/games/#software",
-                    "name": "Terminal Software Gaming Division",
+                    "name": "Terminal Software Terminal Arcade",
                     "applicationCategory": "GameApplication",
                     "operatingSystem": "Web, iOS, Android",
                     "author": {
@@ -170,7 +170,7 @@ function updateAuthStatus() {
     const mobileAuth = document.getElementById('mobile-auth-container');
     
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
+    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     // Check if user is logged in by scanning for Supabase auth token
@@ -200,7 +200,7 @@ function renderGlobalComponents() {
     const footer = document.getElementById('global-footer');
 
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
+    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     // 1. NAVBAR HTML
@@ -237,7 +237,7 @@ function renderGlobalComponents() {
                             </a>
                             <a href="${root}api.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-b border-white/5">Developer API</a>
                             <a href="${root}education.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-b border-white/5">Education Hub</a>
-                            <a href="${root}games.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest">Games Division</a>
+                            <a href="${root}games.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest">Terminal Arcade</a>
                         </div>
                     </div>
 
@@ -292,7 +292,7 @@ function renderGlobalComponents() {
                     <a href="${root}b2b.html" class="block px-6 py-2 text-sm text-brand hover:text-white transition">- B2B Consultations</a>
                     <a href="${root}api.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Developer API</a>
                     <a href="${root}education.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Education Hub</a>
-                    <a href="${root}games.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Games Division</a>
+                    <a href="${root}games.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Terminal Arcade</a>
                 </div>
                 
                 <div class="pt-2 pb-2 border-b border-white/5 my-2">
@@ -330,7 +330,7 @@ function renderGlobalComponents() {
             <div class="flex flex-wrap justify-center gap-6">
                 <a href="${root}index.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs">Home</a>
                 <a href="${root}greenbar.html" class="hover:text-[#00FF41] transition uppercase tracking-wide text-[10px] md:text-xs font-bold text-[#00A86B]">Utilities (GreenBar)</a>
-                <a href="${root}games.html" class="hover:text-brand transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Games &amp; Simulations</a>
+                <a href="${root}games.html" class="hover:text-brand transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Terminal Arcade</a>
                 <a href="${root}operator.html" class="hover:text-cyanAccent transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Telemetry &amp; DaaS</a>
                 <a href="${root}education.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Education</a>
                 <a href="${root}ev-calculator.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Calculators</a>
@@ -378,7 +378,7 @@ function injectTerminalAICopilot() {
     if (document.getElementById('terminal-ai-modal')) return;
 
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
+    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     const FIREHOSE_ENDPOINT = 'https://api.terminalsoftware.online/query';
@@ -1047,7 +1047,7 @@ function injectTerminalAICopilot() {
 function injectAuthModal() {
     if (document.getElementById('terminal-auth-modal')) return;
 
-    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
+    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     const authModalHTML = `

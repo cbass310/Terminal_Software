@@ -1,6 +1,7 @@
 // assets/js/predictions.js
 // Handles Polymarket Gamma API live frontend pipeline (with CORS & Supabase fallbacks),
-// smart curation, 3-column Spotlight Strip, visual contract cards, and Ledger Injection.
+// multi-outcome frontrunner selection, smart curation, 3-column Spotlight Strip,
+// visual contract cards, 60-second silent auto-polling, and Ledger Injection.
 
 // --- 1. STATE & CONFIGURATION ---
 let userEmail = "";
@@ -70,9 +71,10 @@ async function fetchUserData() {
             if (mainView) mainView.classList.remove('hidden');
             if (lockedView) lockedView.classList.add('hidden');
 
-            await fetchPredictionMarkets();
+            await fetchPredictionMarkets(false);
             if (dataPollingInterval) clearInterval(dataPollingInterval);
-            dataPollingInterval = setInterval(fetchPredictionMarkets, 45000);
+            // Silent 60-second real-time auto-polling that preserves search & category filters
+            dataPollingInterval = setInterval(() => fetchPredictionMarkets(true), 60000);
         }
     } catch (e) {
         injectUIError("Failed to verify user access tier.");
@@ -175,56 +177,85 @@ function isMinorNoiseEvent(title = '', volume24h = 0, liquidity = 0) {
     return false;
 }
 
-// --- 4. LIVE FRONTEND DATA PIPELINE (POLYMARKET GAMMA API + CORS PROXY + SUPABASE FALLBACK) ---
+// --- 4. LIVE FRONTEND DATA PIPELINE (POLYMARKET GAMMA API + MULTI-OUTCOME FRONTRUNNER FIX) ---
+function extractOutcomePricesArray(marketObj) {
+    if (!marketObj) return [];
+    try {
+        const rawPrices = marketObj.outcomePrices;
+        if (Array.isArray(rawPrices)) return rawPrices.map(p => parseFloat(p));
+        if (typeof rawPrices === 'string' && rawPrices.trim().startsWith('[')) {
+            return JSON.parse(rawPrices).map(p => parseFloat(p));
+        }
+    } catch (e) {}
+    return [];
+}
+
+function getMarketYesProbability(marketObj) {
+    const prices = extractOutcomePricesArray(marketObj);
+    const p0 = prices[0];
+    return !isNaN(p0) ? p0 : 0;
+}
+
 function parseGammaEvent(event, idx) {
     if (!event) return null;
     const markets = Array.isArray(event.markets) ? event.markets : [];
-    const activeMarkets = markets.filter(m => m && m.closed !== true && m.active !== false);
-    const primaryMarket = activeMarkets.sort((a, b) => (parseFloat(b.volume24hr || b.volume || 0) - parseFloat(a.volume24hr || a.volume || 0)))[0] || markets[0] || event;
+    const isMultiOutcomeEvent = markets.length > 1;
+
+    // Filter to active sub-markets that have a valid, non-resolved probability (0.5% < yesProb < 99.5%)
+    const activeContestedMarkets = markets.filter(m => {
+        if (!m || m.closed === true || m.active === false) return false;
+        const yp = getMarketYesProbability(m);
+        return yp > 0.005 && yp < 0.995;
+    });
+
+    if (markets.length > 0 && activeContestedMarkets.length === 0) {
+        return null;
+    }
+
+    let primaryMarket = event;
+    if (activeContestedMarkets.length > 0) {
+        if (isMultiOutcomeEvent) {
+            // Sort multi-outcome sub-markets descending by YES probability so the leading frontrunner outcome is chosen (not a 1% longshot)
+            activeContestedMarkets.sort((a, b) => {
+                const probDiff = getMarketYesProbability(b) - getMarketYesProbability(a);
+                if (Math.abs(probDiff) > 0.001) return probDiff;
+                return (parseFloat(b.volume24hr || b.volume || 0) - parseFloat(a.volume24hr || a.volume || 0));
+            });
+        } else {
+            activeContestedMarkets.sort((a, b) => (parseFloat(b.volume24hr || b.volume || 0) - parseFloat(a.volume24hr || a.volume || 0)));
+        }
+        primaryMarket = activeContestedMarkets[0];
+    }
 
     const title = String(event.title || primaryMarket.question || primaryMarket.groupItemTitle || "Event Contract").trim();
 
-    // Parse outcomes & outcomePrices (Gamma API stores JSON strings or arrays)
-    let outcomes = ['Yes', 'No'];
-    let prices = [0.5, 0.5];
+    // Extract leading outcome label for multi-outcome events (e.g., "No Change", "JD Vance", "Gavin Newsom")
+    let leadingOutcomeLabel = '';
+    if (isMultiOutcomeEvent && primaryMarket) {
+        const rawGroupTitle = String(primaryMarket.groupItemTitle || primaryMarket.groupItemThreshold || '').trim();
+        if (rawGroupTitle && rawGroupTitle.toLowerCase() !== title.toLowerCase()) {
+            leadingOutcomeLabel = rawGroupTitle;
+        } else if (primaryMarket.question && primaryMarket.question !== title) {
+            leadingOutcomeLabel = String(primaryMarket.question)
+                .replace(/^Will\s+/i, '')
+                .replace(/\?$/, '')
+                .slice(0, 42);
+        }
+    }
 
+    // Parse outcomes & outcomePrices
+    let outcomes = ['Yes', 'No'];
     try {
         const rawOutcomes = primaryMarket.outcomes || event.outcomes;
         if (Array.isArray(rawOutcomes)) outcomes = rawOutcomes;
         else if (typeof rawOutcomes === 'string' && rawOutcomes.startsWith('[')) outcomes = JSON.parse(rawOutcomes);
     } catch (e) {}
 
-    try {
-        const rawPrices = primaryMarket.outcomePrices || event.outcomePrices;
-        if (Array.isArray(rawPrices)) prices = rawPrices.map(p => parseFloat(p));
-        else if (typeof rawPrices === 'string' && rawPrices.startsWith('[')) prices = JSON.parse(rawPrices).map(p => parseFloat(p));
-    } catch (e) {}
-
+    const prices = extractOutcomePricesArray(primaryMarket);
     let yesProb = !isNaN(prices[0]) ? prices[0] : 0.5;
     let noProb = !isNaN(prices[1]) ? prices[1] : (1 - yesProb);
 
-    // Filter out already settled 100% / 0% markets
-    if (yesProb <= 0.005 || yesProb >= 0.995) {
-        // Check if another sub-market in the event is actively contested
-        const contested = activeMarkets.find(m => {
-            try {
-                const pArr = typeof m.outcomePrices === 'string' ? JSON.parse(m.outcomePrices) : (m.outcomePrices || []);
-                const p0 = parseFloat(pArr[0]);
-                return !isNaN(p0) && p0 > 0.01 && p0 < 0.99;
-            } catch (e) { return false; }
-        });
-        if (contested) {
-            try {
-                const pArr = typeof contested.outcomePrices === 'string' ? JSON.parse(contested.outcomePrices) : contested.outcomePrices;
-                yesProb = parseFloat(pArr[0]);
-                noProb = parseFloat(pArr[1]) || (1 - yesProb);
-            } catch (e) {
-                return null;
-            }
-        } else {
-            return null;
-        }
-    }
+    if (yesProb <= 0.005 || yesProb >= 0.995) return null;
 
     const sumProb = yesProb + noProb;
     if (sumProb > 0) {
@@ -252,6 +283,8 @@ function parseGammaEvent(event, idx) {
         cardDomId: `pred-card-${String(event.id || idx).replace(/[^a-zA-Z0-9_-]/g, '')}`,
         ticker: String(event.ticker || primaryMarket.slug || `PM-${idx}`).toUpperCase().slice(0, 24),
         event_title: title,
+        leading_outcome_label: leadingOutcomeLabel,
+        is_multi_outcome: isMultiOutcomeEvent,
         image: image,
         base_category: baseCategory,
         target_sector: sectorBadge,
@@ -295,6 +328,8 @@ function normalizeSupabaseRow(row, idx) {
         cardDomId: `pred-card-${String(row.id || idx).replace(/[^a-zA-Z0-9_-]/g, '')}`,
         ticker: row.ticker || `KALSHI-${idx}`,
         event_title: title,
+        leading_outcome_label: '',
+        is_multi_outcome: false,
         image: row.image || '',
         base_category: baseCategory,
         target_sector: sectorBadge,
@@ -321,7 +356,8 @@ async function fetchGammaEventsWithFallback() {
     try {
         const directRes = await fetch(GAMMA_API_ENDPOINT, {
             method: 'GET',
-            headers: { 'Accept': 'application/json' }
+            headers: { 'Accept': 'application/json' },
+            cache: 'no-store'
         });
         if (directRes.ok) {
             const json = await directRes.json();
@@ -333,15 +369,19 @@ async function fetchGammaEventsWithFallback() {
 
     // 2. Automatic retry via public CORS proxy
     const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(GAMMA_API_ENDPOINT)}`;
-    const proxyRes = await fetch(proxyUrl);
+    const proxyRes = await fetch(proxyUrl, { cache: 'no-store' });
     if (!proxyRes.ok) throw new Error(`Gamma proxy HTTP ${proxyRes.status}`);
     const proxyJson = await proxyRes.json();
     if (Array.isArray(proxyJson) && proxyJson.length > 0) return proxyJson;
     throw new Error("Empty Gamma payload");
 }
 
-async function fetchPredictionMarkets() {
+async function fetchPredictionMarkets(isSilentRefresh = false) {
     try {
+        if (!isSilentRefresh && predictionMarketsData.length === 0) {
+            showLoadingStates(true);
+        }
+
         let curatedMarkets = [];
 
         try {
@@ -376,7 +416,7 @@ async function fetchPredictionMarkets() {
             renderActiveFeed();
             renderLiveMatrixTicker();
             updateStatusBar(true);
-        } else {
+        } else if (!isSilentRefresh) {
             showLoadingStates(false);
             const container = document.getElementById('predictions-feed-container');
             if (container) {
@@ -389,8 +429,10 @@ async function fetchPredictionMarkets() {
             }
         }
     } catch (err) {
-        updateStatusBar(false);
-        injectUIError(`Market Pipeline Sync Failed: ${err.message}`);
+        if (!isSilentRefresh) {
+            updateStatusBar(false);
+            injectUIError(`Market Pipeline Sync Failed: ${err.message}`);
+        }
     }
 }
 
@@ -529,11 +571,13 @@ function renderSpotlightStrip() {
             ? `<img src="${escapeHtml(m.image)}" alt="" class="w-7 h-7 rounded-lg object-cover border border-white/15 bg-white/5 shrink-0" onerror="this.style.display='none'">`
             : `<div class="w-7 h-7 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center shrink-0">${getCategorySvgIcon(m.base_category, 'w-3.5 h-3.5')}</div>`;
 
+        const outcomePrefix = m.leading_outcome_label ? `<span class="text-cyanAccent font-mono text-[10px]">[${escapeHtml(m.leading_outcome_label)}]</span> ` : '';
+
         return `
             <div onclick="scrollToPredictionCard('${m.cardDomId}', '${safeString(m.event_title)}', '${m.yes_prob_pct}', '${m.volume_formatted}')" class="flex items-center justify-between gap-2.5 p-2 rounded-xl bg-black/40 hover:bg-white/10 border border-white/5 hover:border-purpleAccent/40 transition-all cursor-pointer group">
                 <div class="flex items-center gap-2.5 min-w-0 flex-1">
                     ${thumbHtml}
-                    <span class="font-sans font-bold text-xs text-slate-200 group-hover:text-white truncate">${escapeHtml(m.event_title)}</span>
+                    <span class="font-sans font-bold text-xs text-slate-200 group-hover:text-white truncate">${outcomePrefix}${escapeHtml(m.event_title)}</span>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                     ${metricBadgeHtml}
@@ -621,7 +665,7 @@ function renderActiveFeed() {
         // Search input filter
         if (currentPredSearch) {
             filteredMarkets = filteredMarkets.filter(market => {
-                const hay = `${market.event_title} ${market.ticker} ${market.target_sector}`.toLowerCase();
+                const hay = `${market.event_title} ${market.leading_outcome_label || ''} ${market.ticker} ${market.target_sector}`.toLowerCase();
                 return hay.includes(currentPredSearch);
             });
         }
@@ -663,6 +707,7 @@ function renderActiveFeed() {
         filteredMarkets.forEach((market, index) => {
             const sector = escapeHtml(market.target_sector || "MACRO");
             const title = market.event_title || "Pending Event Context";
+            const leadingOutcome = market.leading_outcome_label ? String(market.leading_outcome_label).trim() : '';
             const yesPct = market.yes_prob_pct ?? 50;
             const noPct = market.no_prob_pct ?? 50;
             const yesMult = escapeHtml(market.yes_multiplier || '2.00x');
@@ -684,7 +729,16 @@ function renderActiveFeed() {
                    </div>`
                 : `<div class="w-10 h-10 rounded-xl border border-white/15 bg-white/5 shrink-0 flex items-center justify-center">${fallbackIconSvg}</div>`;
 
-            const aiPrompt = `Analyze the prediction market contract: "${title}". Current pricing: ${yesLabel} ${yesPct}% (${yesMult} payout, ${odds} moneyline) vs ${noLabel} ${noPct}% (${noMult} payout). 24H Volume: ${volume}, Liquidity: ${liquidity}. Evaluate key macro/event catalysts and whether YES or NO offers positive expected value.`;
+            // Clean leading outcome banner above the probability bar for multi-outcome contracts
+            const leadingOutcomeBannerHtml = leadingOutcome
+                ? `<div class="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-white/10">
+                       <span class="font-mono text-[9px] text-slate-400 uppercase tracking-widest shrink-0">Frontrunner</span>
+                       <span class="font-heading font-black text-[11px] text-cyanAccent uppercase tracking-wider truncate" title="${escapeHtml(leadingOutcome)}">${escapeHtml(leadingOutcome)}</span>
+                   </div>`
+                : '';
+
+            const outcomeContextForAi = leadingOutcome ? ` (Leading Outcome: "${leadingOutcome}")` : '';
+            const aiPrompt = `Analyze the prediction market contract: "${title}"${outcomeContextForAi}. Current pricing: ${yesLabel} ${yesPct}% (${yesMult} payout, ${odds} moneyline) vs ${noLabel} ${noPct}% (${noMult} payout). 24H Volume: ${volume}, Liquidity: ${liquidity}. Evaluate key macro/event catalysts and whether YES or NO offers positive expected value.`;
 
             feedHtml += `
                 <div id="${market.cardDomId}" class="bg-void border border-white/10 hover:border-purpleAccent/50 rounded-2xl p-5 flex flex-col justify-between shadow-xl relative overflow-hidden transition-all duration-300 hover:shadow-[0_0_25px_rgba(168,85,247,0.16)] group animate-flash-update-purple">
@@ -710,16 +764,17 @@ function renderActiveFeed() {
 
                         <!-- Visual YES / NO Dual-Color Animated Probability Bar -->
                         <div class="bg-black/50 border border-white/10 rounded-xl p-3.5 mb-3.5">
-                            <div class="flex items-baseline justify-between mb-2">
-                                <div class="flex items-baseline gap-1.5">
-                                    <span class="font-mono text-[10px] font-black text-emerald-400 uppercase tracking-wider">${yesLabel}</span>
-                                    <span class="font-impact text-xl text-white tracking-wider">${yesPct}%</span>
-                                    <span class="font-mono text-[10px] font-bold text-emerald-400/80">(${yesMult})</span>
+                            ${leadingOutcomeBannerHtml}
+                            <div class="flex items-center justify-between gap-3 mb-2">
+                                <div class="flex items-baseline gap-1.5 min-w-0">
+                                    <span class="font-mono text-[10px] font-black text-emerald-400 uppercase tracking-wider shrink-0">${yesLabel}</span>
+                                    <span class="font-impact text-xl text-white tracking-wider shrink-0">${yesPct}%</span>
+                                    <span class="font-mono text-[10px] font-bold text-emerald-400/80 shrink-0">(${yesMult})</span>
                                 </div>
-                                <div class="flex items-baseline gap-1.5">
-                                    <span class="font-mono text-[10px] font-bold text-rose-400/80">(${noMult})</span>
-                                    <span class="font-impact text-xl text-slate-200 tracking-wider">${noPct}%</span>
-                                    <span class="font-mono text-[10px] font-black text-rose-400 uppercase tracking-wider">${noLabel}</span>
+                                <div class="flex items-baseline justify-end gap-1.5 min-w-0">
+                                    <span class="font-mono text-[10px] font-bold text-rose-400/80 shrink-0">(${noMult})</span>
+                                    <span class="font-impact text-xl text-slate-200 tracking-wider shrink-0">${noPct}%</span>
+                                    <span class="font-mono text-[10px] font-black text-rose-400 uppercase tracking-wider shrink-0">${noLabel}</span>
                                 </div>
                             </div>
 
@@ -806,10 +861,11 @@ function renderLiveMatrixTicker() {
             : getCategorySvgIcon(market.base_category, "w-3.5 h-3.5 shrink-0");
 
         const title = escapeHtml(market.event_title || market.ticker);
+        const outcomeTag = market.leading_outcome_label ? ` (${escapeHtml(market.leading_outcome_label)})` : '';
         const yesPct = `${market.yes_prob_pct ?? 50}% YES`;
         const vol = escapeHtml(market.volume_formatted || "$0");
 
-        const textBlock = `${iconHtml} <span class="text-white font-bold">${title}</span> <span class="text-slate-600">|</span> <span class="text-emerald-400 font-bold">${yesPct}</span> <span class="text-slate-600">|</span> <span class="text-purpleAccent font-bold">${vol}</span>`;
+        const textBlock = `${iconHtml} <span class="text-white font-bold">${title}${outcomeTag}</span> <span class="text-slate-600">|</span> <span class="text-emerald-400 font-bold">${yesPct}</span> <span class="text-slate-600">|</span> <span class="text-purpleAccent font-bold">${vol}</span>`;
         items.push(`<div class="inline-flex items-center gap-2.5 px-6 font-mono text-xs uppercase tracking-widest whitespace-nowrap shrink-0">${textBlock}</div>`);
     });
 
@@ -817,7 +873,7 @@ function renderLiveMatrixTicker() {
     tickerContainer.innerHTML = `<div class="flex items-center shrink-0 w-max">${rowHtml}<span class="text-slate-600 font-bold px-8 shrink-0">•</span>${rowHtml}</div>`;
 }
 
-// --- 10. UTILS ---
+// --- 10. UTILS & LIVE TIMESTAMP ---
 function showLoadingStates(isLoading) {
     const loader = document.getElementById('loading-state-predictions');
     const container = document.getElementById('predictions-feed-container');
@@ -833,11 +889,20 @@ function showLoadingStates(isLoading) {
 function updateStatusBar(isLive) {
     const pulse = document.getElementById('status-pulse');
     const text = document.getElementById('status-text');
+    const updatedBadge = document.getElementById('pred-live-updated-badge');
+
+    const now = new Date();
+    const hhmm = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    if (updatedBadge && isLive) {
+        updatedBadge.textContent = `LIVE • UPDATED ${hhmm}`;
+    }
+
     if (!pulse || !text) return;
 
     if (isLive) {
         pulse.className = "w-2 h-2 rounded-full bg-purpleAccent animate-pulse shadow-[0_0_8px_rgba(168,85,247,0.8)]";
-        text.innerText = "Pipeline Live";
+        text.innerText = `LIVE • UPDATED ${hhmm}`;
         text.className = "font-mono font-bold text-purpleAccent text-[10px] tracking-widest uppercase hidden sm:inline-block";
     } else {
         pulse.className = "w-2 h-2 rounded-full bg-redAccent animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.8)]";

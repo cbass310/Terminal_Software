@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grid Poker // Daily 4x4 | Terminal Arcade</title>
+    <link rel="icon" type="image/png" href="../assets/images/favicon.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Oswald:wght@700;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        background: '#020617',
+                        studio: '#0f172a',
+                        terminal: '#0f172a',
+                        neon: '#39ff14',
+                        cyanAccent: '#06b6d4',
+                        purpleAccent: '#a855f7',
+                        amberAccent: '#f59e0b',
+                        redAccent: '#ef4444',
+                        brand: { DEFAULT: '#f59e0b', hover: '#d97706' }
+                    },
+                    fontFamily: {
+                        heading: ['Montserrat', 'sans-serif'],
+                        mono: ['"Space Mono"', 'monospace'],
+                        sans: ['"Inter"', 'sans-serif'],
+                        impact: ['Oswald', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Corner bracket accent for the 4 corner slots (0, 3, 12, 15) */
+        .corner-slot-bracket {
+            position: relative;
+        }
+        .corner-slot-bracket::before,
+        .corner-slot-bracket::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-color: rgba(168, 85, 247, 0.85);
+            pointer-events: none;
+            z-index: 20;
+        }
+        .corner-slot-bracket::before {
+            top: -2px;
+            left: -2px;
+            border-top: 2px solid rgba(168, 85, 247, 0.9);
+            border-left: 2px solid rgba(168, 85, 247, 0.9);
+            border-top-left-radius: 6px;
+        }
+        .corner-slot-bracket::after {
+            bottom: -2px;
+            right: -2px;
+            border-bottom: 2px solid rgba(168, 85, 247, 0.9);
+            border-right: 2px solid rgba(168, 85, 247, 0.9);
+            border-bottom-right-radius: 6px;
+        }
+    </style>
+</head>
+<body class="bg-background text-slate-300 font-sans antialiased min-h-screen flex flex-col selection:bg-purpleAccent selection:text-white relative overflow-x-hidden">
+
+    <!-- Ambient Cyber Glows -->
+    <div class="fixed top-0 left-1/2 -translate-x-1/2 w-[750px] h-[380px] bg-purpleAccent/10 blur-[150px] rounded-full pointer-events-none -z-10"></div>
+    <div class="fixed bottom-0 right-0 w-[600px] h-[450px] bg-cyanAccent/10 blur-[150px] rounded-full pointer-events-none -z-10"></div>
+
+    <!-- GLOBAL NAVBAR -->
+    <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-grow max-w-6xl mx-auto w-full px-3 sm:px-6 lg:px-8 py-6 relative z-10">
+
+        <!-- TOP COMMAND HEADER -->
+        <header class="bg-studio/90 backdrop-blur-xl border border-white/10 rounded-2xl p-4 sm:p-5 mb-6 shadow-2xl">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                
+                <!-- Title + Back to Arcade -->
+                <div class="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+                    <a href="../games.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-cyanAccent/50 text-xs font-mono font-bold text-slate-300 hover:text-cyanAccent uppercase tracking-widest transition-all w-fit no-underline">
+                        <span>←</span>
+                        <span>Back to Arcade</span>
+                    </a>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-purpleAccent animate-pulse"></span>
+                            <span class="font-mono text-[10px] font-bold text-purpleAccent uppercase tracking-widest">TERMINAL CARD ENGINE // 4x4 MATRIX</span>
+                        </div>
+                        <h1 class="font-impact text-2xl sm:text-4xl font-black text-white uppercase tracking-wider leading-tight">
+                            GRID POKER <span class="text-transparent bg-clip-text bg-gradient-to-r from-purpleAccent via-cyanAccent to-neon">// DAILY 4x4</span>
+                        </h1>
+                    </div>
+                </div>
+
+                <!-- Mode Switcher & Utility Actions -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Daily Slate vs Endless Practice -->
+                    <div class="inline-flex bg-background/90 p-1 rounded-xl border border-white/10">
+                        <button
+                            id="mode-btn-daily"
+                            type="button"
+                            onclick="switchPokerMode('daily')"
+                            class="px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all bg-purpleAccent/20 text-purpleAccent border border-purpleAccent/50 shadow-[0_0_12px_rgba(168,85,247,0.25)]"
+                        >
+                            DAILY SLATE [<span id="daily-date-label">----</span>]
+                        </button>
+                        <button
+                            id="mode-btn-practice"
+                            type="button"
+                            onclick="switchPokerMode('practice')"
+                            class="px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white border border-transparent"
+                        >
+                            ENDLESS PRACTICE
+                        </button>
+                    </div>
+
+                    <!-- Paytable Modal Trigger -->
+                    <button
+                        type="button"
+                        onclick="togglePaytableModal(true)"
+                        class="px-3.5 py-2 rounded-xl bg-cyanAccent/10 hover:bg-cyanAccent/20 border border-cyanAccent/30 text-cyanAccent font-mono text-[10px] sm:text-xs font-bold uppercase tracking-widest transition-all"
+                    >
+                        📊 Paytable
+                    </button>
+
+                    <!-- View Switcher: Board vs Leaderboard -->
+                    <button
+                        id="tab-btn-leaderboard"
+                        type="button"
+                        onclick="toggleLeaderboardView()"
+                        class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-widest transition-all"
+                    >
+                        🏆 Leaderboard
+                    </button>
+                </div>
+            </div>
+
+            <!-- TELEMETRY KPI STRIP -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-4 pt-4 border-t border-white/10 font-mono">
+                <div class="bg-background/80 border border-purpleAccent/30 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">TOTAL SCORE</span>
+                    <span id="hud-total-score" class="text-lg sm:text-xl font-black text-neon">0</span>
+                </div>
+                <div class="bg-background/80 border border-cyanAccent/30 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">4 CORNERS</span>
+                    <span id="hud-corners-badge" class="text-xs font-bold text-purpleAccent">0/4 (+0)</span>
+                </div>
+                <div class="bg-background/80 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">ROUND</span>
+                    <span id="hud-round-counter" class="text-xs sm:text-sm font-bold text-white">1 / 4</span>
+                </div>
+                <div class="bg-background/80 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">DAILY STREAK</span>
+                    <span id="hud-streak-counter" class="text-xs sm:text-sm font-bold text-amberAccent">🔥 0</span>
+                </div>
+                <div class="bg-background/80 border border-white/10 rounded-xl px-3.5 py-2.5 col-span-2 sm:col-span-1 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">PERSONAL BEST</span>
+                    <span id="hud-best-score" class="text-xs sm:text-sm font-bold text-cyanAccent">--</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- VIEW 1: GAME BOARD -->
+        <section id="poker-game-view" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- LEFT / CENTER: 4x4 MATRIX + ROW/COL SCORING -->
+            <div class="lg:col-span-8 bg-studio/80 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-white/10">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-mono font-bold text-white uppercase tracking-widest">4x4 HAND MATRIX</span>
+                        <span class="px-2 py-0.5 rounded bg-purpleAccent/15 border border-purpleAccent/40 font-mono text-[9px] text-purpleAccent font-bold uppercase">
+                            ⌜⌟ = 4 CORNERS BONUS HAND
+                        </span>
+                    </div>
+                    <span id="matrix-instruction-banner" class="font-mono text-[11px] text-cyanAccent">
+                        Select a card below, then click an empty slot
+                    </span>
+                </div>
+
+                <!-- 4x4 Grid + Right-Edge Row Badges + Bottom Column Badges -->
+                <div class="space-y-2.5">
+                    <!-- Rows 0..3 -->
+                    <div id="grid-matrix-container" class="space-y-2.5">
+                        <!-- Rendered dynamically by renderGridBoard() -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT SIDEBAR: PLAYER TRAY (5 CARDS), ROUND CONTROLS & DISCARD PILE -->
+            <div class="lg:col-span-4 flex flex-col gap-5">
+
+                <!-- DEAL TRAY -->
+                <div class="bg-studio/90 backdrop-blur-xl border border-cyanAccent/30 rounded-3xl p-5 shadow-2xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <div>
+                            <span class="block font-mono text-[10px] text-cyanAccent font-bold uppercase tracking-widest" id="tray-round-title">ROUND 1 DEAL // PLACE 4 CARDS</span>
+                            <p class="font-mono text-[10px] text-slate-400 mt-0.5">5th remaining card auto-discards</p>
+                        </div>
+                        <button
+                            id="btn-undo-round"
+                            type="button"
+                            onclick="undoLastPlacementInRound()"
+                            disabled
+                            class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed border border-white/15 font-mono text-[10px] font-bold text-white uppercase tracking-wider transition-all"
+                        >
+                            ↩ Undo
+                        </button>
+                    </div>
+
+                    <!-- 5-Card Hand Tray -->
+                    <div id="player-hand-tray" class="grid grid-cols-5 gap-2 sm:gap-2.5 py-3 min-h-[116px] items-center justify-items-center">
+                        <!-- Rendered dynamically -->
+                    </div>
+
+                    <!-- Action Row -->
+                    <div class="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-white/10 font-mono text-[10px]">
+                        <span id="tray-placed-status" class="text-slate-400">Placed this round: <strong class="text-white">0 / 4</strong></span>
+                        <button
+                            id="btn-new-practice"
+                            type="button"
+                            onclick="startNewDeal()"
+                            class="px-3 py-1.5 rounded-lg bg-purpleAccent/15 hover:bg-purpleAccent text-purpleAccent hover:text-white border border-purpleAccent/40 font-bold uppercase tracking-wider transition-all"
+                        >
+                            ↻ Reset / New Deal
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 CORNERS BONUS TELEMETRY CARD -->
+                <div class="bg-studio/80 backdrop-blur-xl border border-purpleAccent/30 rounded-2xl p-4 shadow-xl">
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-purpleAccent"></span>
+                            <span class="font-mono text-[10px] font-bold text-purpleAccent uppercase tracking-widest">4 CORNERS BONUS HAND</span>
+                        </div>
+                        <span id="corners-panel-pts" class="font-mono text-xs font-black text-neon">+0 PTS</span>
+                    </div>
+                    <p class="font-mono text-[10px] text-slate-400 mb-3">
+                        Top-Left, Top-Right, Bottom-Left &amp; Bottom-Right slots form a 9th bonus poker hand.
+                    </p>
+                    <div id="corners-mini-preview" class="grid grid-cols-4 gap-2">
+                        <!-- Mini preview of the 4 corner cards -->
+                    </div>
+                </div>
+
+                <!-- DISCARD PILE (4 AUTO-DISCARDED CARDS) -->
+                <div class="bg-studio/80 backdrop-blur-xl border border-white/10 rounded-2xl p-4 shadow-xl">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span class="font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest">AUTO-DISCARD PILE (1 PER ROUND)</span>
+                        <span id="discard-count-label" class="font-mono text-[10px] text-rose-400 font-bold">0 / 4</span>
+                    </div>
+                    <div id="discard-pile-grid" class="grid grid-cols-4 gap-2">
+                        <!-- 4 discard slots -->
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- VIEW 2: LEADERBOARD TAB -->
+        <section id="poker-leaderboard-view" class="hidden bg-studio/90 backdrop-blur-xl border border-white/10 rounded-3xl p-6 shadow-2xl">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 mb-6 border-b border-white/10">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>
+                        <span class="font-mono text-[10px] font-bold text-neon uppercase tracking-widest">SUPABASE TELEMETRY // grid_poker_leaderboard</span>
+                    </div>
+                    <h2 class="font-heading text-xl sm:text-2xl font-black text-white uppercase tracking-wider mt-1">
+                        Grid Poker Global Leaderboard
+                    </h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onclick="fetchPokerLeaderboard()"
+                        class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 font-mono text-xs text-cyanAccent font-bold uppercase tracking-wider transition-all"
+                    >
+                        ↻ Refresh
+                    </button>
+                    <button
+                        type="button"
+                        onclick="toggleLeaderboardView(false)"
+                        class="px-4 py-2 rounded-xl bg-purpleAccent/20 hover:bg-purpleAccent text-purpleAccent hover:text-white border border-purpleAccent/40 font-mono text-xs font-bold uppercase tracking-wider transition-all"
+                    >
+                        ← Back to Board
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse font-mono text-xs">
+                    <thead>
+                        <tr class="border-b border-white/10 text-[10px] text-slate-400 uppercase tracking-widest">
+                            <th class="py-3 px-4">Rank</th>
+                            <th class="py-3 px-4">Operator</th>
+                            <th class="py-3 px-4">Mode / Date</th>
+                            <th class="py-3 px-4">Tier</th>
+                            <th class="py-3 px-4">Best Hand</th>
+                            <th class="py-3 px-4 text-right">Final Score</th>
+                        </tr>
+                    </thead>
+                    <tbody id="poker-leaderboard-tbody" class="divide-y divide-white/5">
+                        <tr>
+                            <td colspan="6" class="py-8 text-center text-slate-500">Loading leaderboard telemetry...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- PAYTABLE MODAL -->
+    <div id="paytable-modal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden items-center justify-center p-4">
+        <div class="bg-studio border border-cyanAccent/40 rounded-3xl max-w-lg w-full p-6 shadow-[0_0_50px_rgba(6,182,212,0.2)] relative">
+            <div class="flex items-center justify-between pb-4 mb-4 border-b border-white/10">
+                <div>
+                    <span class="font-mono text-[10px] font-bold text-cyanAccent uppercase tracking-widest">4-CARD MATRIX SCORING</span>
+                    <h3 class="font-heading text-xl font-black text-white uppercase tracking-wider">Grid Poker Paytable</h3>
+                </div>
+                <button type="button" onclick="togglePaytableModal(false)" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white font-mono text-sm">✕</button>
+            </div>
+            <p class="font-mono text-xs text-slate-400 mb-4 leading-relaxed">
+                Score across <strong class="text-white">4 Rows</strong>, <strong class="text-white">4 Columns</strong>, and the <strong class="text-purpleAccent">4 Corners Bonus Hand</strong> (9 total 4-card poker hands).
+            </p>
+            <div id="paytable-rows-container" class="space-y-2 font-mono text-xs">
+                <!-- Populated from TerminalCardEngine.getPaytable() -->
+            </div>
+            <div class="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-[10px] font-mono text-slate-400">
+                <span>RANK TIERS: [S] 1000+ • [A] 700+ • [B] 450+ • [C] &lt;450</span>
+                <button type="button" onclick="togglePaytableModal(false)" class="px-4 py-2 rounded-xl bg-cyanAccent text-background font-bold uppercase tracking-widest">Got It</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- POST-GAME RESULTS OVERLAY MODAL -->
+    <div id="results-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-studio border-2 border-purpleAccent/60 rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-[0_0_60px_rgba(168,85,247,0.25)] relative my-8">
+            <div class="flex items-start justify-between gap-4 mb-4">
+                <div>
+                    <span id="results-mode-tag" class="inline-block font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded bg-purpleAccent/20 border border-purpleAccent/40 text-purpleAccent mb-2">
+                        DAILY SLATE COMPLETE
+                    </span>
+                    <h2 class="font-impact text-3xl sm:text-4xl font-black text-white uppercase tracking-wider">
+                        MATRIX LOCKED
+                    </h2>
+                </div>
+                <button type="button" onclick="closeResultsModal()" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white font-mono text-sm">✕</button>
+            </div>
+
+            <!-- Score + Rank Tier Hero Box -->
+            <div class="grid grid-cols-2 gap-3 my-5 font-mono">
+                <div class="bg-background/90 border border-neon/40 rounded-2xl p-4 text-center">
+                    <span class="block text-[10px] text-slate-400 uppercase tracking-widest">FINAL SCORE</span>
+                    <span id="results-final-score" class="block text-3xl sm:text-4xl font-black text-neon mt-1">0</span>
+                </div>
+                <div class="bg-background/90 border border-purpleAccent/40 rounded-2xl p-4 text-center">
+                    <span class="block text-[10px] text-slate-400 uppercase tracking-widest">DAILY RANK TIER</span>
+                    <span id="results-rank-tier" class="block text-xl sm:text-2xl font-black text-purpleAccent mt-2">[B] GRINDER</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mb-5 font-mono text-xs">
+                <div class="bg-white/5 border border-white/10 rounded-xl p-3 flex items-center justify-between">
+                    <span class="text-slate-400 text-[10px] uppercase">BEST HAND</span>
+                    <span id="results-best-hand" class="text-white font-bold">FLUSH (200)</span>
+                </div>
+                <div class="bg-white/5 border border-white/10 rounded-xl p-3 flex items-center justify-between">
+                    <span class="text-slate-400 text-[10px] uppercase">4 CORNERS BONUS</span>
+                    <span id="results-corners-hand" class="text-cyanAccent font-bold">+0 PTS</span>
+                </div>
+            </div>
+
+            <!-- Emoji Share Preview Box -->
+            <div class="bg-background/95 border border-white/10 rounded-2xl p-4 mb-5 font-mono text-xs">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-widest">SHAREABLE TELEMETRY MATRIX</span>
+                    <span id="supabase-sync-status" class="text-[10px] text-cyanAccent">Synced</span>
+                </div>
+                <pre id="results-share-text" class="text-xs text-slate-200 whitespace-pre-wrap leading-relaxed select-all bg-black/50 p-3 rounded-xl border border-white/5"></pre>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
+                <button
+                    id="btn-copy-share"
+                    type="button"
+                    onclick="copyShareGrid()"
+                    class="w-full py-3.5 px-4 rounded-xl bg-neon hover:bg-white text-black font-black uppercase tracking-widest transition-all shadow-[0_0_20px_rgba(57,255,20,0.3)] flex items-center justify-center gap-2"
+                >
+                    <span>📋 Copy Share Grid</span>
+                </button>
+                <button
+                    type="button"
+                    onclick="playPracticeFromResults()"
+                    class="w-full py-3.5 px-4 rounded-xl bg-purpleAccent/20 hover:bg-purpleAccent text-purpleAccent hover:text-white border border-purpleAccent/50 font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2"
+                >
+                    <span>⚡ Play Practice Mode</span>
+                </button>
+            </div>
+
+            <div class="mt-3 flex items-center justify-between pt-3 border-t border-white/10 font-mono text-[11px]">
+                <button type="button" onclick="closeResultsModal(); toggleLeaderboardView(true);" class="text-cyanAccent hover:underline font-bold">
+                    🏆 View Global Leaderboard →
+                </button>
+                <button type="button" onclick="closeResultsModal()" class="text-slate-400 hover:text-white">
+                    Inspect Final Board
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer id="global-footer" class="bg-background py-12 border-t border-white/10 mt-auto relative z-20"></footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script src="../assets/js/components.js"></script>
+    <script src="../assets/js/card-engine.js"></script>
+    <script>
+        // ============================================================================
+        // GRID POKER // DAILY 4x4 STATE & CONTROLLER
+        // ============================================================================
+        const CORNER_INDICES = [0, 3, 12, 15];
+        const BEST_STORAGE_KEY = 'terminal_best_gridpoker';
+        const STREAK_STORAGE_KEY = 'terminal_gridpoker_streak';
+        const DAILY_STATE_PREFIX = 'terminal_gridpoker_daily_';
+
+        let gameState = {
+            mode: 'daily', // 'daily' | 'practice'
+            dateStr: TerminalCardEngine.getTodayDateStr(),
+            deck: [],
+            round: 1, // 1..4
+            grid: new Array(16).fill(null),
+            tray: [], // 5 cards dealt per round
+            placedThisRound: [], // array of { gridIndex, trayIndex, card }
+            discards: [], // 1 leftover card per round (up to 4)
+            selectedTrayIndex: null,
+            completed: false
+        };
+
+        // ============================================================================
+        // RANK TIER CLASSIFIER
+        // ============================================================================
+        function getRankTier(totalScore) {
+            if (totalScore >= 1000) return { code: 'S', label: '[S] SHARK', color: 'text-neon' };
+            if (totalScore >= 700)  return { code: 'A', label: '[A] PRO', color: 'text-cyanAccent' };
+            if (totalScore >= 450)  return { code: 'B', label: '[B] GRINDER', color: 'text-purpleAccent' };
+            return { code: 'C', label: '[C] FISH', color: 'text-amberAccent' };
+        }
+
+        // ============================================================================
+        // PERSONAL BEST & STREAK HELPERS (localStorage)
+        // ============================================================================
+        function getSavedPersonalBest() {
+            try {
+                const raw = localStorage.getItem(BEST_STORAGE_KEY);
+                if (!raw) return 0;
+                if (raw.trim().startsWith('{')) {
+                    const parsed = JSON.parse(raw);
+                    return Number(parsed.score) || 0;
+                }
+                return Number(raw) || 0;
+            } catch (e) {
+                return 0;
+            }
+        }
+
+        function savePersonalBestScore(score, bestHandName, tierLabel) {
+            const currentBest = getSavedPersonalBest();
+            if (score > currentBest) {
+                try {
+                    localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify({
+                        score: score,
+                        bestHand: bestHandName,
+                        tier: tierLabel,
+                        updatedAt: new Date().toISOString()
+                    }));
+                } catch (e) {}
+            }
+            updateHudCounters();
+        }
+
+        function getStreakData() {
+            try {
+                const raw = localStorage.getItem(STREAK_STORAGE_KEY);
+                if (!raw) return { count: 0, lastDate: null };
+                return JSON.parse(raw);
+            } catch (e) {
+                return { count: 0, lastDate: null };
+            }
+        }
+
+        function recordDailyCompletionStreak(todayStr) {
+            const data = getStreakData();
+            if (data.lastDate === todayStr) return data.count;
+
+            const todayDate = new Date(todayStr + 'T00:00:00');
+            let nextCount = 1;
+            if (data.lastDate) {
+                const prevDate = new Date(data.lastDate + 'T00:00:00');
+                const diffDays = Math.round((todayDate - prevDate) / 86400000);
+                if (diffDays === 1) {
+                    nextCount = (Number(data.count) || 0) + 1;
+                }
+            }
+            try {
+                localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify({
+                    count: nextCount,
+                    lastDate: todayStr
+                }));
+            } catch (e) {}
+            return nextCount;
+        }
+
+        // ============================================================================
+        // INITIALIZE / DEAL GAME
+        // ============================================================================
+        function initPokerGame(mode = 'daily', forceReset = false) {
+            const todayStr = TerminalCardEngine.getTodayDateStr();
+            const dateLabel = document.getElementById('daily-date-label');
+            if (dateLabel) dateLabel.textContent = todayStr;
+
+            // Check if player already completed today's daily slate (unless forceReset in practice)
+            if (mode === 'daily' && !forceReset) {
+                try {
+                    const savedDaily = localStorage.getItem(DAILY_STATE_PREFIX + todayStr);
+                    if (savedDaily) {
+                        const parsed = JSON.parse(savedDaily);
+                        if (parsed && Array.isArray(parsed.grid) && parsed.grid.length === 16) {
+                            gameState = parsed;
+                            syncModeButtonsUI();
+                            renderAll();
+                            if (gameState.completed) {
+                                setTimeout(() => showResultsModal(false), 250);
+                            }
+                            return;
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            const baseDeck = TerminalCardEngine.createDeck('standard52');
+            const shuffled = mode === 'daily'
+                ? TerminalCardEngine.shuffleDeck(baseDeck, todayStr)
+                : TerminalCardEngine.shuffleDeck(baseDeck);
+
+            gameState = {
+                mode: mode,
+                dateStr: todayStr,
+                deck: shuffled.slice(0, 20), // 4 rounds * 5 cards = 20 cards
+                round: 1,
+                grid: new Array(16).fill(null),
+                tray: shuffled.slice(0, 5),
+                placedThisRound: [],
+                discards: [],
+                selectedTrayIndex: 0,
+                completed: false
+            };
+
+            syncModeButtonsUI();
+            saveDailyProgressIfApplicable();
+            renderAll();
+        }
+
+        function saveDailyProgressIfApplicable() {
+            if (gameState.mode !== 'daily') return;
+            try {
+                localStorage.setItem(DAILY_STATE_PREFIX + gameState.dateStr, JSON.stringify(gameState));
+            } catch (e) {}
+        }
+
+        function switchPokerMode(mode) {
+            if (mode === gameState.mode && !gameState.completed) return;
+            initPokerGame(mode, false);
+        }
+
+        function startNewDeal() {
+            if (gameState.mode === 'daily') {
+                // If user clicks Reset on Daily, switch to Endless Practice if daily is locked, or reset in-progress daily
+                if (gameState.completed) {
+                    initPokerGame('practice', true);
+                    return;
+                }
+                try {
+                    localStorage.removeItem(DAILY_STATE_PREFIX + gameState.dateStr);
+                } catch (e) {}
+                initPokerGame('daily', true);
+            } else {
+                initPokerGame('practice', true);
+            }
+        }
+
+        function syncModeButtonsUI() {
+            const dailyBtn = document.getElementById('mode-btn-daily');
+            const practiceBtn = document.getElementById('mode-btn-practice');
+            const activeClass = 'px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all bg-purpleAccent/20 text-purpleAccent border border-purpleAccent/50 shadow-[0_0_12px_rgba(168,85,247,0.25)]';
+            const inactiveClass = 'px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white border border-transparent';
+
+            if (dailyBtn) dailyBtn.className = gameState.mode === 'daily' ? activeClass : inactiveClass;
+            if (practiceBtn) practiceBtn.className = gameState.mode === 'practice' ? activeClass : inactiveClass;
+        }
+
+        // ============================================================================
+        // GAMEPLAY INTERACTIONS (SELECT TRAY CARD -> PLACE ON 4x4 GRID -> AUTO DISCARD)
+        // ============================================================================
+        function selectTrayCard(trayIdx) {
+            if (gameState.completed) return;
+            if (!gameState.tray[trayIdx]) return;
+            gameState.selectedTrayIndex = trayIdx;
+            renderTray();
+            updateInstructionBanner();
+        }
+
+        function handleGridSlotClick(gridIdx) {
+            if (gameState.completed) return;
+
+            // If clicking a card placed during the CURRENT round, return it to the tray
+            const existingInRoundIdx = gameState.placedThisRound.findIndex(p => p.gridIndex === gridIdx);
+            if (existingInRoundIdx !== -1) {
+                const removed = gameState.placedThisRound.splice(existingInRoundIdx, 1)[0];
+                gameState.grid[gridIdx] = null;
+                gameState.tray[removed.trayIndex] = removed.card;
+                gameState.selectedTrayIndex = removed.trayIndex;
+                saveDailyProgressIfApplicable();
+                renderAll();
+                return;
+            }
+
+            // Cannot overwrite locked cards from previous rounds
+            if (gameState.grid[gridIdx] !== null) return;
+
+            // Ensure a valid tray card is selected (or auto-pick first available)
+            let trayIdx = gameState.selectedTrayIndex;
+            if (trayIdx === null || !gameState.tray[trayIdx]) {
+                trayIdx = gameState.tray.findIndex(c => c !== null);
+            }
+            if (trayIdx === -1 || !gameState.tray[trayIdx]) return;
+
+            const cardToPlace = gameState.tray[trayIdx];
+            gameState.grid[gridIdx] = cardToPlace;
+            gameState.tray[trayIdx] = null;
+            gameState.placedThisRound.push({
+                gridIndex: gridIdx,
+                trayIndex: trayIdx,
+                card: cardToPlace
+            });
+
+            // Auto-select the next remaining card in tray
+            const nextAvailable = gameState.tray.findIndex(c => c !== null);
+            gameState.selectedTrayIndex = nextAvailable !== -1 ? nextAvailable : null;
+
+            // Check if 4 cards have been placed this round
+            if (gameState.placedThisRound.length === 4) {
+                advanceRoundWithAutoDiscard();
+            } else {
+                saveDailyProgressIfApplicable();
+                renderAll();
+            }
+        }
+
+        function undoLastPlacementInRound() {
+            if (gameState.completed || gameState.placedThisRound.length === 0) return;
+            const last = gameState.placedThisRound.pop();
+            gameState.grid[last.gridIndex] = null;
+            gameState.tray[last.trayIndex] = last.card;
+            gameState.selectedTrayIndex = last.trayIndex;
+            saveDailyProgressIfApplicable();
+            renderAll();
+        }
+
+        function advanceRoundWithAutoDiscard() {
+            // 5th remaining card goes to discard pile
+            const leftoverCard = gameState.tray.find(c => c !== null);
+            if (leftoverCard) {
+                gameState.discards.push(leftoverCard);
+            }
+            gameState.tray = [null, null, null, null, null];
+            gameState.placedThisRound = [];
+            gameState.selectedTrayIndex = null;
+
+            if (gameState.round < 4) {
+                gameState.round += 1;
+                const startIdx = (gameState.round - 1) * 5;
+                gameState.tray = gameState.deck.slice(startIdx, startIdx + 5);
+                gameState.selectedTrayIndex = 0;
+                saveDailyProgressIfApplicable();
+                renderAll();
+            } else {
+                // All 16 slots filled -> Game Complete!
+                gameState.completed = true;
+                saveDailyProgressIfApplicable();
+                renderAll();
+                finalizeCompletedGame();
+            }
+        }
+
+        // ============================================================================
+        // SCORING EVALUATION (4 ROWS + 4 COLS + 4 CORNERS)
+        // ============================================================================
+        function evaluateBoardTelemetry() {
+            const rows = [];
+            const cols = [];
+
+            for (let r = 0; r < 4; r++) {
+                const rowCards = [
+                    gameState.grid[r * 4 + 0],
+                    gameState.grid[r * 4 + 1],
+                    gameState.grid[r * 4 + 2],
+                    gameState.grid[r * 4 + 3]
+                ];
+                rows.push(TerminalCardEngine.evaluateHand(rowCards));
+            }
+
+            for (let c = 0; c < 4; c++) {
+                const colCards = [
+                    gameState.grid[0 * 4 + c],
+                    gameState.grid[1 * 4 + c],
+                    gameState.grid[2 * 4 + c],
+                    gameState.grid[3 * 4 + c]
+                ];
+                cols.push(TerminalCardEngine.evaluateHand(colCards));
+            }
+
+            const cornerCards = CORNER_INDICES.map(idx => gameState.grid[idx]);
+            const cornersEval = TerminalCardEngine.evaluateHand(cornerCards);
+
+            const allHands = [...rows, ...cols, cornersEval];
+            const totalScore = allHands.reduce((sum, h) => sum + (h.points || 0), 0);
+
+            let bestHand = { name: 'High Card', shortName: 'HIGH CARD', points: 0, tier: 'D' };
+            allHands.forEach(h => {
+                if (h.isComplete && h.points >= bestHand.points) {
+                    bestHand = h;
+                }
+            });
+
+            return {
+                rows,
+                cols,
+                cornersEval,
+                totalScore,
+                bestHand
+            };
+        }
+
+        // ============================================================================
+        // RENDER BOARD, TRAY, DISCARDS & HUD
+        // ============================================================================
+        function getHandBadgeStyle(evalResult) {
+            if (!evalResult.isComplete) {
+                return 'bg-white/[0.03] border-white/10 text-slate-500';
+            }
+            if (evalResult.points >= 400) {
+                return 'bg-purpleAccent/20 border-purpleAccent text-purpleAccent shadow-[0_0_12px_rgba(168,85,247,0.3)]';
+            }
+            if (evalResult.points >= 175) {
+                return 'bg-cyanAccent/20 border-cyanAccent text-cyanAccent shadow-[0_0_12px_rgba(6,182,212,0.25)]';
+            }
+            if (evalResult.points >= 100) {
+                return 'bg-neon/15 border-neon/60 text-neon';
+            }
+            if (evalResult.points >= 50) {
+                return 'bg-amberAccent/15 border-amberAccent/50 text-amberAccent';
+            }
+            return 'bg-white/5 border-white/15 text-slate-400';
+        }
+
+        function renderGridBoard() {
+            const container = document.getElementById('grid-matrix-container');
+            if (!container) return;
+
+            const telemetry = evaluateBoardTelemetry();
+            const currentRoundIndices = new Set(gameState.placedThisRound.map(p => p.gridIndex));
+
+            let html = '';
+
+            // 4 Rows: each row has 4 card slots + 1 right-edge row score badge
+            for (let r = 0; r < 4; r++) {
+                const rowEval = telemetry.rows[r];
+                const badgeStyle = getHandBadgeStyle(rowEval);
+
+                html += `<div class="grid grid-cols-12 gap-2 sm:gap-3 items-stretch">`;
+                html += `<div class="col-span-9 sm:col-span-10 grid grid-cols-4 gap-2 sm:gap-3">`;
+
+                for (let c = 0; c < 4; c++) {
+                    const idx = r * 4 + c;
+                    const card = gameState.grid[idx];
+                    const isCorner = CORNER_INDICES.includes(idx);
+                    const isCurrentRoundCard = currentRoundIndices.has(idx);
+                    const cornerBracketClass = isCorner ? 'corner-slot-bracket' : '';
+
+                    if (card) {
+                        const roundTag = isCurrentRoundCard
+                            ? `<span class="absolute top-1 right-1 z-20 px-1.5 py-0.5 rounded bg-black/80 border border-cyanAccent/50 font-mono text-[8px] text-cyanAccent uppercase" title="Click to return to tray">↩</span>`
+                            : '';
+
+                        html += `
+                            <div class="relative aspect-[3/4] ${cornerBracketClass}">
+                                ${roundTag}
+                                ${TerminalCardEngine.renderCardHtml(card, {
+                                    size: 'grid',
+                                    disabled: !isCurrentRoundCard,
+                                    onClick: isCurrentRoundCard ? `handleGridSlotClick(${idx})` : ''
+                                })}
+                            </div>
+                        `;
+                    } else {
+                        const hasSelectedCard = gameState.selectedTrayIndex !== null && gameState.tray[gameState.selectedTrayIndex];
+                        const slotBorder = isCorner
+                            ? 'border-purpleAccent/40 hover:border-purpleAccent bg-purpleAccent/[0.04]'
+                            : 'border-white/15 hover:border-cyanAccent bg-background/60';
+                        const activePulse = hasSelectedCard ? 'hover:bg-cyanAccent/10 cursor-pointer' : 'cursor-pointer';
+
+                        html += `
+                            <button
+                                type="button"
+                                onclick="handleGridSlotClick(${idx})"
+                                class="aspect-[3/4] w-full rounded-xl sm:rounded-2xl border-2 border-dashed ${slotBorder} ${activePulse} ${cornerBracketClass} transition-all flex flex-col items-center justify-center p-2 group"
+                            >
+                                <span class="font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-widest ${isCorner ? 'text-purpleAccent/80 group-hover:text-purpleAccent' : 'text-slate-600 group-hover:text-cyanAccent'}">
+                                    ${isCorner ? '⌜CORNER⌟' : `R${r + 1}·C${c + 1}`}
+                                </span>
+                            </button>
+                        `;
+                    }
+                }
+
+                html += `</div>`;
+
+                // Right-edge Row Score Badge
+                html += `
+                    <div class="col-span-3 sm:col-span-2 rounded-xl sm:rounded-2xl border ${badgeStyle} p-2 flex flex-col items-center justify-center text-center font-mono transition-all">
+                        <span class="text-[8px] sm:text-[9px] uppercase tracking-wider opacity-75">ROW ${r + 1}</span>
+                        <span class="text-[10px] sm:text-xs font-black tracking-tight mt-0.5 leading-tight">${rowEval.shortName}</span>
+                        <span class="text-xs sm:text-sm font-black mt-0.5">+${rowEval.points}</span>
+                    </div>
+                `;
+                html += `</div>`;
+            }
+
+            // Bottom Column Score Badges Row + 4 Corners Summary Box
+            html += `<div class="grid grid-cols-12 gap-2 sm:gap-3 pt-1">`;
+            html += `<div class="col-span-9 sm:col-span-10 grid grid-cols-4 gap-2 sm:gap-3">`;
+            for (let c = 0; c < 4; c++) {
+                const colEval = telemetry.cols[c];
+                const badgeStyle = getHandBadgeStyle(colEval);
+                html += `
+                    <div class="rounded-xl sm:rounded-2xl border ${badgeStyle} py-2 px-1.5 flex flex-col items-center justify-center text-center font-mono transition-all">
+                        <span class="text-[8px] sm:text-[9px] uppercase tracking-wider opacity-75">COL ${c + 1}</span>
+                        <span class="text-[9px] sm:text-xs font-black tracking-tight mt-0.5 leading-tight truncate max-w-full">${colEval.shortName}</span>
+                        <span class="text-xs sm:text-sm font-black mt-0.5">+${colEval.points}</span>
+                    </div>
+                `;
+            }
+            html += `</div>`;
+
+            // Bottom-Right Corner Cell: 4 Corners Bonus Badge
+            const cornersEval = telemetry.cornersEval;
+            const cornerBadgeStyle = getHandBadgeStyle(cornersEval);
+            html += `
+                <div class="col-span-3 sm:col-span-2 rounded-xl sm:rounded-2xl border ${cornerBadgeStyle} p-2 flex flex-col items-center justify-center text-center font-mono transition-all">
+                    <span class="text-[8px] sm:text-[9px] uppercase tracking-wider text-purpleAccent font-bold">⌜4 CORNERS⌟</span>
+                    <span class="text-[9px] sm:text-xs font-black tracking-tight mt-0.5 leading-tight">${cornersEval.shortName}</span>
+                    <span class="text-xs sm:text-sm font-black mt-0.5">+${cornersEval.points}</span>
+                </div>
+            `;
+            html += `</div>`;
+
+            container.innerHTML = html;
+        }
+
+        function renderTray() {
+            const trayEl = document.getElementById('player-hand-tray');
+            const roundTitleEl = document.getElementById('tray-round-title');
+            const placedStatusEl = document.getElementById('tray-placed-status');
+            const undoBtn = document.getElementById('btn-undo-round');
+
+            if (roundTitleEl) {
+                roundTitleEl.textContent = gameState.completed
+                    ? 'ALL 4 ROUNDS COMPLETE // MATRIX LOCKED'
+                    : `ROUND ${gameState.round} OF 4 // PLACE 4 CARDS`;
+            }
+            if (placedStatusEl) {
+                placedStatusEl.innerHTML = `Placed this round: <strong class="text-white">${gameState.placedThisRound.length} / 4</strong>`;
+            }
+            if (undoBtn) {
+                undoBtn.disabled = gameState.completed || gameState.placedThisRound.length === 0;
+            }
+
+            if (!trayEl) return;
+
+            trayEl.innerHTML = gameState.tray.map((card, idx) => {
+                if (!card) {
+                    return `
+                        <div class="w-full aspect-[3/4] rounded-xl border border-dashed border-white/10 bg-background/40 flex items-center justify-center font-mono text-[9px] text-slate-600">
+                            PLACED
+                        </div>
+                    `;
+                }
+                const isSelected = gameState.selectedTrayIndex === idx;
+                return `
+                    <div class="w-full aspect-[3/4]">
+                        ${TerminalCardEngine.renderCardHtml(card, {
+                            size: 'grid',
+                            selected: isSelected,
+                            onClick: `selectTrayCard(${idx})`
+                        })}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderCornersAndDiscards() {
+            const telemetry = evaluateBoardTelemetry();
+            const cornersPtsEl = document.getElementById('corners-panel-pts');
+            const cornersPreviewEl = document.getElementById('corners-mini-preview');
+
+            if (cornersPtsEl) {
+                cornersPtsEl.textContent = `${telemetry.cornersEval.shortName} (+${telemetry.cornersEval.points} PTS)`;
+            }
+            if (cornersPreviewEl) {
+                const labels = ['TL', 'TR', 'BL', 'BR'];
+                cornersPreviewEl.innerHTML = CORNER_INDICES.map((gridIdx, i) => {
+                    const card = gameState.grid[gridIdx];
+                    if (!card) {
+                        return `
+                            <div class="h-14 rounded-xl border border-dashed border-purpleAccent/35 bg-background/60 flex flex-col items-center justify-center font-mono text-[9px] text-purpleAccent/70">
+                                <span>⌜${labels[i]}⌟</span>
+                            </div>
+                        `;
+                    }
+                    const palette = TerminalCardEngine.getSuitVisualPalette(card.suit);
+                    return `
+                        <div class="h-14 rounded-xl border ${palette.border} bg-background/90 flex flex-col items-center justify-center font-mono ${palette.text}">
+                            <span class="text-xs font-black leading-none">${card.rank}</span>
+                            <span class="mt-1">${TerminalCardEngine.getSuitSvg(card.suit, 'w-3.5 h-3.5')}</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Discard pile
+            const discardCountEl = document.getElementById('discard-count-label');
+            const discardGridEl = document.getElementById('discard-pile-grid');
+            if (discardCountEl) {
+                discardCountEl.textContent = `${gameState.discards.length} / 4`;
+            }
+            if (discardGridEl) {
+                const slots = [0, 1, 2, 3];
+                discardGridEl.innerHTML = slots.map(i => {
+                    const card = gameState.discards[i];
+                    if (!card) {
+                        return `
+                            <div class="h-16 rounded-xl border border-dashed border-white/10 bg-background/40 flex items-center justify-center font-mono text-[9px] text-slate-600">
+                                RD ${i + 1}
+                            </div>
+                        `;
+                    }
+                    const palette = TerminalCardEngine.getSuitVisualPalette(card.suit);
+                    return `
+                        <div class="h-16 rounded-xl border ${palette.border} bg-background/80 opacity-75 flex flex-col items-center justify-center font-mono ${palette.text}" title="Discarded after Round ${i + 1}">
+                            <span class="text-xs font-black leading-none">${card.rank}</span>
+                            <span class="mt-1">${TerminalCardEngine.getSuitSvg(card.suit, 'w-4 h-4')}</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        function updateInstructionBanner() {
+            const banner = document.getElementById('matrix-instruction-banner');
+            if (!banner) return;
+            if (gameState.completed) {
+                banner.innerHTML = `<button onclick="showResultsModal(false)" class="text-neon underline font-bold">Matrix complete! Click to view Final Score &amp; Share Grid →</button>`;
+                return;
+            }
+            const selectedCard = gameState.selectedTrayIndex !== null ? gameState.tray[gameState.selectedTrayIndex] : null;
+            if (selectedCard) {
+                banner.textContent = `Selected: [${selectedCard.rank}${selectedCard.suitSymbol}] — Click any empty grid slot to place`;
+            } else {
+                banner.textContent = 'Select a card in your tray below, then click an empty grid slot';
+            }
+        }
+
+        function updateHudCounters() {
+            const telemetry = evaluateBoardTelemetry();
+            const totalEl = document.getElementById('hud-total-score');
+            const cornersEl = document.getElementById('hud-corners-badge');
+            const roundEl = document.getElementById('hud-round-counter');
+            const streakEl = document.getElementById('hud-streak-counter');
+            const bestEl = document.getElementById('hud-best-score');
+
+            if (totalEl) totalEl.textContent = telemetry.totalScore.toLocaleString();
+            if (cornersEl) {
+                cornersEl.textContent = `${telemetry.cornersEval.shortName} (+${telemetry.cornersEval.points})`;
+            }
+            if (roundEl) {
+                roundEl.textContent = gameState.completed ? 'DONE' : `${gameState.round} / 4`;
+            }
+            if (streakEl) {
+                const streak = getStreakData();
+                streakEl.textContent = `🔥 ${streak.count || 0}`;
+            }
+            if (bestEl) {
+                const best = getSavedPersonalBest();
+                bestEl.textContent = best > 0 ? `${best} PTS` : '--';
+            }
+        }
+
+        function renderAll() {
+            renderGridBoard();
+            renderTray();
+            renderCornersAndDiscards();
+            updateInstructionBanner();
+            updateHudCounters();
+        }
+
+        // ============================================================================
+        // POST-GAME RESULTS, SHARE GRID & SUPABASE SYNC
+        // ============================================================================
+        function buildShareGridText(telemetry, tier) {
+            const modeHeader = gameState.mode === 'daily'
+                ? `GRID POKER // DAILY 4x4 [${gameState.dateStr}]`
+                : `GRID POKER // PRACTICE 4x4`;
+
+            const rowEmojis = telemetry.rows.map(r => `${r.emoji}${r.emoji}${r.emoji}${r.emoji} (${r.shortName} +${r.points})`).join('\n');
+            const colLine = `COLS: ${telemetry.cols.map(c => c.emoji).join(' ')} | ⌜4C⌟: ${telemetry.cornersEval.emoji} (+${telemetry.cornersEval.points})`;
+
+            return `${modeHeader}\nSCORE: ${telemetry.totalScore} PTS • ${tier.label}\n${rowEmojis}\n${colLine}\nterminalsoftware.online/poker`;
+        }
+
+        function finalizeCompletedGame() {
+            const telemetry = evaluateBoardTelemetry();
+            const tier = getRankTier(telemetry.totalScore);
+
+            if (gameState.mode === 'daily') {
+                recordDailyCompletionStreak(gameState.dateStr);
+            }
+            savePersonalBestScore(telemetry.totalScore, telemetry.bestHand.name, tier.label);
+            showResultsModal(true);
+        }
+
+        function showResultsModal(shouldSyncSupabase = false) {
+            const modal = document.getElementById('results-modal');
+            if (!modal) return;
+
+            const telemetry = evaluateBoardTelemetry();
+            const tier = getRankTier(telemetry.totalScore);
+
+            const modeTag = document.getElementById('results-mode-tag');
+            const scoreEl = document.getElementById('results-final-score');
+            const tierEl = document.getElementById('results-rank-tier');
+            const bestHandEl = document.getElementById('results-best-hand');
+            const cornersEl = document.getElementById('results-corners-hand');
+            const shareTextEl = document.getElementById('results-share-text');
+
+            if (modeTag) {
+                modeTag.textContent = gameState.mode === 'daily'
+                    ? `DAILY SLATE // ${gameState.dateStr}`
+                    : 'PRACTICE MATRIX COMPLETE';
+            }
+            if (scoreEl) scoreEl.textContent = telemetry.totalScore.toLocaleString();
+            if (tierEl) {
+                tierEl.textContent = tier.label;
+                tierEl.className = `block text-xl sm:text-2xl font-black mt-2 ${tier.color}`;
+            }
+            if (bestHandEl) {
+                bestHandEl.textContent = `${telemetry.bestHand.shortName} (+${telemetry.bestHand.points})`;
+            }
+            if (cornersEl) {
+                cornersEl.textContent = `${telemetry.cornersEval.shortName} (+${telemetry.cornersEval.points})`;
+            }
+            if (shareTextEl) {
+                shareTextEl.textContent = buildShareGridText(telemetry, tier);
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            if (shouldSyncSupabase) {
+                syncScoreToSupabase(telemetry, tier);
+            }
+        }
+
+        function closeResultsModal() {
+            const modal = document.getElementById('results-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function copyShareGrid() {
+            const shareTextEl = document.getElementById('results-share-text');
+            const btn = document.getElementById('btn-copy-share');
+            if (!shareTextEl) return;
+
+            const text = shareTextEl.textContent;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    if (btn) {
+                        const prev = btn.innerHTML;
+                        btn.innerHTML = '<span>✓ Copied to Clipboard!</span>';
+                        setTimeout(() => { btn.innerHTML = prev; }, 2000);
+                    }
+                });
+            }
+        }
+
+        function playPracticeFromResults() {
+            closeResultsModal();
+            initPokerGame('practice', true);
+        }
+
+        async function syncScoreToSupabase(telemetry, tier) {
+            const statusEl = document.getElementById('supabase-sync-status');
+            if (statusEl) statusEl.textContent = 'Syncing ledger...';
+
+            try {
+                if (typeof window.db === 'undefined' || !window.db) {
+                    if (typeof window.supabase !== 'undefined') {
+                        window.db = window.supabase.createClient(
+                            'https://pkyvpckvpnfksykhuqew.supabase.co',
+                            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBreXZwY2t2cG5ma3N5a2h1cWV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NzY2MzUsImV4cCI6MjA5MjE1MjYzNX0.k1dOad6WRSmTnuc1__cWDEtZCHN89vDQvOyyH5OWUHo'
+                        );
+                    }
+                }
+
+                let userEmail = null;
+                let operatorHandle = 'ANON_OPERATOR';
+                if (window.db && window.db.auth) {
+                    const { data: { session } } = await window.db.auth.getSession();
+                    if (session && session.user) {
+                        userEmail = session.user.email;
+                        operatorHandle = (session.user.user_metadata && session.user.user_metadata.operator_handle)
+                            || (userEmail ? userEmail.split('@')[0].toUpperCase() : 'OPERATOR');
+                    }
+                }
+
+                const payload = {
+                    operator_handle: operatorHandle,
+                    user_email: userEmail,
+                    mode: gameState.mode,
+                    slate_date: gameState.dateStr,
+                    score: telemetry.totalScore,
+                    rank_tier: tier.label,
+                    best_hand: telemetry.bestHand.name,
+                    corners_score: telemetry.cornersEval.points
+                };
+
+                if (window.db) {
+                    const { error } = await window.db.from('grid_poker_leaderboard').insert([payload]);
+                    if (error) throw error;
+                    if (statusEl) statusEl.textContent = '✓ Verified on Ledger';
+                }
+            } catch (err) {
+                if (statusEl) statusEl.textContent = 'Local Record Saved';
+            }
+        }
+
+        async function fetchPokerLeaderboard() {
+            const tbody = document.getElementById('poker-leaderboard-tbody');
+            if (!tbody) return;
+            tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500">Scanning grid_poker_leaderboard...</td></tr>`;
+
+            try {
+                if (typeof window.db === 'undefined' || !window.db) {
+                    if (typeof window.supabase !== 'undefined') {
+                        window.db = window.supabase.createClient(
+                            'https://pkyvpckvpnfksykhuqew.supabase.co',
+                            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBreXZwY2t2cG5ma3N5a2h1cWV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NzY2MzUsImV4cCI6MjA5MjE1MjYzNX0.k1dOad6WRSmTnuc1__cWDEtZCHN89vDQvOyyH5OWUHo'
+                        );
+                    }
+                }
+
+                const { data, error } = await window.db
+                    .from('grid_poker_leaderboard')
+                    .select('*')
+                    .order('score', { ascending: false })
+                    .limit(25);
+
+                if (error || !data || data.length === 0) {
+                    renderFallbackLeaderboard(tbody);
+                    return;
+                }
+
+                tbody.innerHTML = data.map((row, idx) => {
+                    const scoreNum = Number(row.score) || 0;
+                    const tier = getRankTier(scoreNum);
+                    return `
+                        <tr class="hover:bg-white/[0.03] transition-colors">
+                            <td class="py-3 px-4 font-bold text-slate-400">#${idx + 1}</td>
+                            <td class="py-3 px-4 font-bold text-white">${row.operator_handle || 'ANON_OPERATOR'}</td>
+                            <td class="py-3 px-4 text-slate-400 uppercase">${row.mode || 'daily'} • ${row.slate_date || '--'}</td>
+                            <td class="py-3 px-4 font-bold ${tier.color}">${row.rank_tier || tier.label}</td>
+                            <td class="py-3 px-4 text-cyanAccent">${row.best_hand || '--'}</td>
+                            <td class="py-3 px-4 text-right font-black text-neon text-sm">${scoreNum.toLocaleString()} PTS</td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (e) {
+                renderFallbackLeaderboard(tbody);
+            }
+        }
+
+        function renderFallbackLeaderboard(tbody) {
+            const localBest = getSavedPersonalBest();
+            const rows = [];
+            if (localBest > 0) {
+                const t = getRankTier(localBest);
+                rows.push({
+                    handle: 'YOU (LOCAL BEST)',
+                    mode: gameState.mode.toUpperCase() + ' • ' + gameState.dateStr,
+                    tier: t.label,
+                    tierColor: t.color,
+                    bestHand: 'PERSONAL RECORD',
+                    score: localBest
+                });
+            }
+            rows.push(
+                { handle: 'QUANT_SHARK_01', mode: 'DAILY • ' + gameState.dateStr, tier: '[S] SHARK', tierColor: 'text-neon', bestHand: 'Straight Flush', score: 1325 },
+                { handle: 'NEURAL_DEALER', mode: 'DAILY • ' + gameState.dateStr, tier: '[A] PRO', tierColor: 'text-cyanAccent', bestHand: 'Four of a Kind', score: 950 },
+                { handle: 'EV_GRINDER', mode: 'DAILY • ' + gameState.dateStr, tier: '[B] GRINDER', tierColor: 'text-purpleAccent', bestHand: 'Flush', score: 625 }
+            );
+            rows.sort((a, b) => b.score - a.score);
+
+            tbody.innerHTML = rows.map((r, i) => `
+                <tr class="hover:bg-white/[0.03] transition-colors">
+                    <td class="py-3 px-4 font-bold text-slate-400">#${i + 1}</td>
+                    <td class="py-3 px-4 font-bold text-white">${r.handle}</td>
+                    <td class="py-3 px-4 text-slate-400">${r.mode}</td>
+                    <td class="py-3 px-4 font-bold ${r.tierColor}">${r.tier}</td>
+                    <td class="py-3 px-4 text-cyanAccent">${r.bestHand}</td>
+                    <td class="py-3 px-4 text-right font-black text-neon text-sm">${r.score.toLocaleString()} PTS</td>
+                </tr>
+            `).join('');
+        }
+
+        // ============================================================================
+        // PAYTABLE MODAL & VIEW SWITCHERS
+        // ============================================================================
+        function populatePaytableModal() {
+            const container = document.getElementById('paytable-rows-container');
+            if (!container) return;
+            const table = TerminalCardEngine.getPaytable();
+            container.innerHTML = table.map(item => `
+                <div class="flex items-center justify-between bg-background/80 border border-white/10 rounded-xl px-3.5 py-2.5">
+                    <div class="flex items-center gap-2.5">
+                        <span>${item.emoji}</span>
+                        <div>
+                            <span class="font-bold text-white uppercase">${item.name}</span>
+                            <span class="block text-[10px] text-slate-400">${item.desc}</span>
+                        </div>
+                    </div>
+                    <span class="font-black text-neon text-sm">+${item.points} PTS</span>
+                </div>
+            `).join('');
+        }
+
+        function togglePaytableModal(show) {
+            const modal = document.getElementById('paytable-modal');
+            if (!modal) return;
+            modal.classList.toggle('hidden', !show);
+            modal.classList.toggle('flex', show);
+        }
+
+        function toggleLeaderboardView(forceShow) {
+            const gameView = document.getElementById('poker-game-view');
+            const lbView = document.getElementById('poker-leaderboard-view');
+            const tabBtn = document.getElementById('tab-btn-leaderboard');
+            if (!gameView || !lbView) return;
+
+            const showLb = typeof forceShow === 'boolean' ? forceShow : lbView.classList.contains('hidden');
+            gameView.classList.toggle('hidden', showLb);
+            lbView.classList.toggle('hidden', !showLb);
+
+            if (tabBtn) {
+                tabBtn.textContent = showLb ? '🃏 Back to Board' : '🏆 Leaderboard';
+            }
+            if (showLb) {
+                fetchPokerLeaderboard();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
+            if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+            populatePaytableModal();
+            initPokerGame('daily', false);
+        });
+    </script>
+</body>
+</html>

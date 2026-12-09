@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blackjack +EV Blitz | Terminal Arcade</title>
+    <link rel="icon" type="image/png" href="../assets/images/favicon.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Oswald:wght@700;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        background: '#020617',
+                        studio: '#0f172a',
+                        terminal: '#0f172a',
+                        neon: '#39ff14',
+                        cyanAccent: '#06b6d4',
+                        purpleAccent: '#a855f7',
+                        amberAccent: '#f59e0b',
+                        redAccent: '#ef4444',
+                        brand: { DEFAULT: '#f59e0b', hover: '#d97706' }
+                    },
+                    fontFamily: {
+                        heading: ['Montserrat', 'sans-serif'],
+                        mono: ['"Space Mono"', 'monospace'],
+                        sans: ['"Inter"', 'sans-serif'],
+                        impact: ['Oswald', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        @keyframes cardFlipIn {
+            0% { transform: rotateY(90deg) scale(0.95); opacity: 0.4; }
+            100% { transform: rotateY(0deg) scale(1); opacity: 1; }
+        }
+        .animate-card-flip {
+            animation: cardFlipIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body class="bg-background text-slate-300 font-sans antialiased min-h-screen flex flex-col selection:bg-cyanAccent selection:text-background relative overflow-x-hidden">
+
+    <!-- Ambient Cyber Glows -->
+    <div class="fixed top-0 left-1/2 -translate-x-1/2 w-[750px] h-[380px] bg-cyanAccent/10 blur-[150px] rounded-full pointer-events-none -z-10"></div>
+    <div class="fixed bottom-0 right-0 w-[600px] h-[450px] bg-neon/10 blur-[150px] rounded-full pointer-events-none -z-10"></div>
+
+    <!-- GLOBAL NAVBAR -->
+    <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-grow max-w-6xl mx-auto w-full px-3 sm:px-6 lg:px-8 py-5 relative z-10">
+
+        <!-- TOP COMMAND HEADER -->
+        <header class="bg-studio/90 backdrop-blur-xl border border-white/10 rounded-2xl p-4 sm:p-5 mb-5 shadow-2xl">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+
+                <!-- Title + Back to Arcade -->
+                <div class="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+                    <a href="../games.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-cyanAccent/50 text-xs font-mono font-bold text-slate-300 hover:text-cyanAccent uppercase tracking-widest transition-all w-fit no-underline">
+                        <span>←</span>
+                        <span>Back to Arcade</span>
+                    </a>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-cyanAccent animate-pulse"></span>
+                            <span class="font-mono text-[10px] font-bold text-cyanAccent uppercase tracking-widest">TERMINAL CARD ENGINE // S17 QUANT 21</span>
+                        </div>
+                        <h1 class="font-impact text-2xl sm:text-4xl font-black text-white uppercase tracking-wider leading-tight">
+                            BLACKJACK <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent via-neon to-brand">+EV BLITZ</span>
+                        </h1>
+                    </div>
+                </div>
+
+                <!-- Mode Switcher + Quant Hint Toggle + Leaderboard Button -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Daily 10-Hand Slate vs Endless Shoe -->
+                    <div class="inline-flex bg-background/90 p-1 rounded-xl border border-white/10">
+                        <button
+                            id="mode-btn-daily"
+                            type="button"
+                            onclick="switchBlackjackMode('daily')"
+                            class="px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/50 shadow-[0_0_12px_rgba(6,182,212,0.25)]"
+                        >
+                            DAILY 10-HAND SLATE [<span id="daily-date-label">----</span>]
+                        </button>
+                        <button
+                            id="mode-btn-endless"
+                            type="button"
+                            onclick="switchBlackjackMode('endless')"
+                            class="px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white border border-transparent"
+                        >
+                            ENDLESS SHOE
+                        </button>
+                    </div>
+
+                    <!-- QUANT HINT Toggle -->
+                    <button
+                        id="btn-quant-hint"
+                        type="button"
+                        onclick="toggleQuantHint()"
+                        class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-widest transition-all text-slate-400"
+                        title="Available in Endless Shoe practice mode"
+                    >
+                        QUANT HINT: OFF
+                    </button>
+
+                    <!-- Leaderboard View Switcher -->
+                    <button
+                        id="tab-btn-leaderboard"
+                        type="button"
+                        onclick="toggleLeaderboardView()"
+                        class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-widest transition-all"
+                    >
+                        🏆 Leaderboard
+                    </button>
+                </div>
+            </div>
+
+            <!-- TOP TELEMETRY BAR -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-4 pt-4 border-t border-white/10 font-mono">
+                <div class="bg-background/80 border border-neon/35 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">BANKROLL</span>
+                    <span id="hud-bankroll" class="text-base sm:text-xl font-black text-neon">$1,000</span>
+                </div>
+                <div class="bg-background/80 border border-cyanAccent/30 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">HAND</span>
+                    <span id="hud-hand-counter" class="text-xs sm:text-sm font-bold text-white">1 / 10</span>
+                </div>
+                <div class="bg-background/80 border border-amberAccent/35 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">STREAK MULT</span>
+                    <span id="hud-streak-mult" class="text-xs sm:text-sm font-black text-amberAccent">1x (0W)</span>
+                </div>
+                <div class="bg-background/80 border border-purpleAccent/35 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">EV ACCURACY</span>
+                    <span id="hud-ev-accuracy" class="text-xs sm:text-sm font-black text-cyanAccent">100%</span>
+                </div>
+                <div class="bg-background/80 border border-white/10 rounded-xl px-3.5 py-2.5 col-span-2 sm:col-span-1 flex items-center justify-between">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">PERSONAL BEST</span>
+                    <span id="hud-best-score" class="text-xs sm:text-sm font-bold text-neon">--</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- VIEW 1: BLACKJACK TABLE -->
+        <section id="bj-table-view" class="bg-studio/85 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl relative overflow-hidden">
+            <!-- Subtle Table Felt Grid Background -->
+            <div class="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_center,rgba(6,182,212,0.08)_0%,transparent_75%)]"></div>
+
+            <!-- TOP TABLE STATUS + LIVE +EV GRADER FEEDBACK PILL -->
+            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-white/10">
+                <div class="flex items-center gap-2.5">
+                    <span class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-[10px] text-slate-300 font-bold uppercase tracking-wider">
+                        DEALER STANDS ON ALL 17s • BLACKJACK PAYS 3:2
+                    </span>
+                    <span id="shoe-remaining-badge" class="hidden sm:inline-block font-mono text-[10px] text-slate-500 uppercase">
+                        SHOE: 312 CARDS
+                    </span>
+                </div>
+
+                <!-- Live +EV Quant Grader Pill -->
+                <div id="ev-grader-toast" class="font-mono text-xs font-bold px-3.5 py-1.5 rounded-xl border border-white/10 bg-background/80 text-slate-400 transition-all duration-300 flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-cyanAccent"></span>
+                    <span id="ev-grader-text">QUANT GRADER READY // AWAITING DECISION</span>
+                </div>
+            </div>
+
+            <!-- CENTER TABLE FELT: DEALER HAND (TOP) & PLAYER HAND(S) (BOTTOM) -->
+            <div class="relative z-10 flex flex-col justify-between min-h-[370px] sm:min-h-[410px] gap-6 py-2">
+
+                <!-- DEALER ZONE -->
+                <div class="flex flex-col items-center">
+                    <div class="flex items-center gap-2 mb-2.5">
+                        <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400">DEALER HAND</span>
+                        <span id="dealer-total-badge" class="px-2.5 py-0.5 rounded-md bg-background/90 border border-white/15 font-mono text-xs font-black text-white">
+                            --
+                        </span>
+                    </div>
+                    <div id="dealer-cards-row" class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 min-h-[112px] sm:min-h-[128px]">
+                        <!-- Populated dynamically via TerminalCardEngine.renderCardHtml() -->
+                    </div>
+                </div>
+
+                <!-- CENTER OUTCOME BANNER (WHEN ROUND SETTLES) -->
+                <div id="round-outcome-banner" class="hidden mx-auto px-5 py-2 rounded-2xl border font-heading font-black text-sm sm:text-base uppercase tracking-widest shadow-lg text-center">
+                </div>
+
+                <!-- PLAYER ZONE (SUPPORTS 1 OR 2 SPLIT HANDS) -->
+                <div id="player-hands-container" class="flex flex-col sm:flex-row items-center justify-center gap-6">
+                    <!-- Populated dynamically -->
+                </div>
+
+            </div>
+
+            <!-- CONTROLS DOCK: BETTING PILLS + DEAL BUTTON OR ACTION BUTTONS -->
+            <div class="relative z-10 mt-6 pt-5 border-t border-white/10">
+
+                <!-- STATE A: PRE-HAND BETTING CONTROLS -->
+                <div id="controls-betting-row" class="flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 font-mono">
+                        <span class="text-[10px] text-slate-400 uppercase tracking-widest mr-1">WAGER:</span>
+                        <button type="button" onclick="selectBetAmount(50)" data-bet="50" class="bet-pill px-3.5 py-2 rounded-xl border font-bold text-xs transition-all">
+                            $50
+                        </button>
+                        <button type="button" onclick="selectBetAmount(100)" data-bet="100" class="bet-pill px-3.5 py-2 rounded-xl border font-bold text-xs transition-all">
+                            $100
+                        </button>
+                        <button type="button" onclick="selectBetAmount(250)" data-bet="250" class="bet-pill px-3.5 py-2 rounded-xl border font-bold text-xs transition-all">
+                            $250
+                        </button>
+                        <button type="button" onclick="selectBetAmount('MAX')" data-bet="MAX" class="bet-pill px-3.5 py-2 rounded-xl border font-bold text-xs transition-all">
+                            MAX
+                        </button>
+                        <span id="active-wager-label" class="ml-2 px-3 py-1.5 rounded-lg bg-background/90 border border-cyanAccent/30 text-cyanAccent text-xs font-black">
+                            BET: $100
+                        </span>
+                    </div>
+
+                    <div class="flex items-center gap-2.5 w-full sm:w-auto">
+                        <button
+                            id="btn-deal-hand"
+                            type="button"
+                            onclick="dealNewBlackjackHand()"
+                            class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-neon hover:bg-white text-black font-heading font-black text-xs sm:text-sm uppercase tracking-widest transition-all shadow-[0_0_25px_rgba(57,255,20,0.35)] cursor-pointer"
+                        >
+                            ⚡ DEAL HAND
+                        </button>
+                        <button
+                            type="button"
+                            onclick="resetBlackjackSession()"
+                            class="px-3.5 py-3.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 font-mono text-xs font-bold uppercase tracking-wider transition-all"
+                            title="Restart Session"
+                        >
+                            ↻
+                        </button>
+                    </div>
+                </div>
+
+                <!-- STATE B: IN-HAND ACTION BUTTONS (HIT / STAND / DOUBLE / SPLIT) -->
+                <div id="controls-action-row" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono">
+                    <button
+                        id="action-btn-HIT"
+                        type="button"
+                        onclick="handlePlayerDecision('HIT')"
+                        class="relative py-3.5 px-4 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-black text-xs sm:text-sm uppercase tracking-widest transition-all flex items-center justify-center gap-2"
+                    >
+                        <span>HIT</span>
+                        <span id="hint-badge-HIT" class="hidden px-1.5 py-0.5 rounded bg-neon text-black text-[9px] font-black">⚡+EV</span>
+                    </button>
+
+                    <button
+                        id="action-btn-STAND"
+                        type="button"
+                        onclick="handlePlayerDecision('STAND')"
+                        class="relative py-3.5 px-4 rounded-xl bg-amberAccent/15 hover:bg-amberAccent text-amberAccent hover:text-background border border-amberAccent/40 font-black text-xs sm:text-sm uppercase tracking-widest transition-all flex items-center justify-center gap-2"
+                    >
+                        <span>STAND</span>
+                        <span id="hint-badge-STAND" class="hidden px-1.5 py-0.5 rounded bg-neon text-black text-[9px] font-black">⚡+EV</span>
+                    </button>
+
+                    <button
+                        id="action-btn-DOUBLE"
+                        type="button"
+                        onclick="handlePlayerDecision('DOUBLE')"
+                        class="relative py-3.5 px-4 rounded-xl bg-neon/15 hover:bg-neon text-neon hover:text-background border border-neon/40 disabled:opacity-35 disabled:pointer-events-none font-black text-xs sm:text-sm uppercase tracking-widest transition-all flex items-center justify-center gap-2"
+                    >
+                        <span>DOUBLE (2x)</span>
+                        <span id="hint-badge-DOUBLE" class="hidden px-1.5 py-0.5 rounded bg-cyanAccent text-black text-[9px] font-black">⚡+EV</span>
+                    </button>
+
+                    <button
+                        id="action-btn-SPLIT"
+                        type="button"
+                        onclick="handlePlayerDecision('SPLIT')"
+                        class="relative py-3.5 px-4 rounded-xl bg-purpleAccent/15 hover:bg-purpleAccent text-purpleAccent hover:text-white border border-purpleAccent/40 disabled:opacity-35 disabled:pointer-events-none font-black text-xs sm:text-sm uppercase tracking-widest transition-all flex items-center justify-center gap-2"
+                    >
+                        <span>SPLIT PAIR</span>
+                        <span id="hint-badge-SPLIT" class="hidden px-1.5 py-0.5 rounded bg-neon text-black text-[9px] font-black">⚡+EV</span>
+                    </button>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- VIEW 2: LEADERBOARD TAB -->
+        <section id="bj-leaderboard-view" class="hidden bg-studio/90 backdrop-blur-xl border border-white/10 rounded-3xl p-6 shadow-2xl">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 mb-6 border-b border-white/10">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>
+                        <span class="font-mono text-[10px] font-bold text-neon uppercase tracking-widest">SUPABASE TELEMETRY // blackjack_blitz_leaderboard</span>
+                    </div>
+                    <h2 class="font-heading text-xl sm:text-2xl font-black text-white uppercase tracking-wider mt-1">
+                        Blackjack +EV Blitz Global Leaderboard
+                    </h2>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onclick="fetchBlackjackLeaderboard()"
+                        class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 font-mono text-xs text-cyanAccent font-bold uppercase tracking-wider transition-all"
+                    >
+                        ↻ Refresh
+                    </button>
+                    <button
+                        type="button"
+                        onclick="toggleLeaderboardView(false)"
+                        class="px-4 py-2 rounded-xl bg-cyanAccent/20 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-xs font-bold uppercase tracking-wider transition-all"
+                    >
+                        ← Back to Table
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse font-mono text-xs">
+                    <thead>
+                        <tr class="border-b border-white/10 text-[10px] text-slate-400 uppercase tracking-widest">
+                            <th class="py-3 px-4">Rank</th>
+                            <th class="py-3 px-4">Operator</th>
+                            <th class="py-3 px-4">Mode / Date</th>
+                            <th class="py-3 px-4">Tier</th>
+                            <th class="py-3 px-4">+EV Accuracy</th>
+                            <th class="py-3 px-4 text-right">Final Bankroll / Score</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bj-leaderboard-tbody" class="divide-y divide-white/5">
+                        <tr>
+                            <td colspan="6" class="py-8 text-center text-slate-500">Loading leaderboard telemetry...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- POST-GAME RESULTS OVERLAY MODAL -->
+    <div id="results-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-studio border-2 border-cyanAccent/60 rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-[0_0_60px_rgba(6,182,212,0.25)] relative my-8">
+            <div class="flex items-start justify-between gap-4 mb-4">
+                <div>
+                    <span id="results-mode-tag" class="inline-block font-mono text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded bg-cyanAccent/20 border border-cyanAccent/40 text-cyanAccent mb-2">
+                        DAILY 10-HAND SLATE COMPLETE
+                    </span>
+                    <h2 id="results-headline" class="font-impact text-3xl sm:text-4xl font-black text-white uppercase tracking-wider">
+                        SHOE SETTLED
+                    </h2>
+                </div>
+                <button type="button" onclick="closeResultsModal()" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white font-mono text-sm">✕</button>
+            </div>
+
+            <!-- Final Bankroll/Score + Rank Tier -->
+            <div class="grid grid-cols-2 gap-3 my-5 font-mono">
+                <div class="bg-background/90 border border-neon/40 rounded-2xl p-4 text-center">
+                    <span class="block text-[10px] text-slate-400 uppercase tracking-widest">FINAL BANKROLL</span>
+                    <span id="results-final-score" class="block text-3xl sm:text-4xl font-black text-neon mt-1">$1,000</span>
+                </div>
+                <div class="bg-background/90 border border-cyanAccent/40 rounded-2xl p-4 text-center">
+                    <span class="block text-[10px] text-slate-400 uppercase tracking-widest">QUANT RANK TIER</span>
+                    <span id="results-rank-tier" class="block text-lg sm:text-xl font-black text-cyanAccent mt-2">[B] SHARP</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mb-5 font-mono text-xs">
+                <div class="bg-white/5 border border-white/10 rounded-xl p-3 flex items-center justify-between">
+                    <span class="text-slate-400 text-[10px] uppercase">+EV ACCURACY</span>
+                    <span id="results-ev-accuracy" class="text-neon font-bold">100%</span>
+                </div>
+                <div class="bg-white/5 border border-white/10 rounded-xl p-3 flex items-center justify-between">
+                    <span class="text-slate-400 text-[10px] uppercase">BEST STREAK</span>
+                    <span id="results-best-streak" class="text-amberAccent font-bold">0W (1x)</span>
+                </div>
+            </div>
+
+            <!-- Share Summary Box -->
+            <div class="bg-background/95 border border-white/10 rounded-2xl p-4 mb-5 font-mono text-xs">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-widest">SHAREABLE QUANT SUMMARY</span>
+                    <span id="supabase-sync-status" class="text-[10px] text-cyanAccent">Synced</span>
+                </div>
+                <pre id="results-share-text" class="text-xs text-slate-200 whitespace-pre-wrap leading-relaxed select-all bg-black/50 p-3 rounded-xl border border-white/5"></pre>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
+                <button
+                    id="btn-copy-share"
+                    type="button"
+                    onclick="copyBlackjackShare()"
+                    class="w-full py-3.5 px-4 rounded-xl bg-neon hover:bg-white text-black font-black uppercase tracking-widest transition-all shadow-[0_0_20px_rgba(57,255,20,0.3)] flex items-center justify-center gap-2"
+                >
+                    <span>📋 Copy Share Summary</span>
+                </button>
+                <button
+                    type="button"
+                    onclick="playAgainFromResults()"
+                    class="w-full py-3.5 px-4 rounded-xl bg-cyanAccent/20 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/50 font-bold uppercase tracking-widest transition-all flex items-center justify-center gap-2"
+                >
+                    <span>⚡ Play Again</span>
+                </button>
+            </div>
+
+            <div class="mt-3 flex items-center justify-between pt-3 border-t border-white/10 font-mono text-[11px]">
+                <button type="button" onclick="closeResultsModal(); toggleLeaderboardView(true);" class="text-cyanAccent hover:underline font-bold">
+                    🏆 View Global Leaderboard →
+                </button>
+                <button type="button" onclick="closeResultsModal()" class="text-slate-400 hover:text-white">
+                    Inspect Final Table
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer id="global-footer" class="bg-background py-12 border-t border-white/10 mt-auto relative z-20"></footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script src="../assets/js/components.js"></script>
+    <script src="../assets/js/card-engine.js"></script>
+    <script>
+        // ============================================================================
+        // BLACKJACK +EV BLITZ // ENGINE & QUANT BASIC STRATEGY GRADER
+        // ============================================================================
+        const BEST_BJ_STORAGE_KEY = 'terminal_best_blackjack';
+        const STARTING_BANKROLL = 1000;
+        const DAILY_MAX_HANDS = 10;
+
+        let bjState = {
+            mode: 'daily', // 'daily' | 'endless'
+            dateStr: TerminalCardEngine.getTodayDateStr(),
+            shoe: [],
+            shoeCursor: 0,
+            bankroll: STARTING_BANKROLL,
+            selectedBet: 100, // 50, 100, 250, or 'MAX'
+            handNumber: 1,
+            handsCompleted: 0,
+            phase: 'betting', // 'betting' | 'playing' | 'dealer' | 'settled' | 'gameover'
+            dealerCards: [],
+            dealerHoleRevealed: false,
+            playerHands: [], // array of { cards: [], bet: number, status: 'playing'|'stood'|'busted'|'blackjack'|'doubled', outcome: null }
+            activeHandIndex: 0,
+            hasSplitThisRound: false,
+            winStreak: 0,
+            bestStreak: 0,
+            streakMultiplier: 1,
+            totalDecisions: 0,
+            optimalDecisions: 0,
+            quantHintEnabled: false,
+            handLogEmojis: []
+        };
+
+        // ============================================================================
+        // CARD VALUE & HAND TOTAL EVALUATOR
+        // ============================================================================
+        function getBjCardValue(card) {
+            if (!card) return 0;
+            if (card.rank === 'A') return 11;
+            if (['K', 'Q', 'J', '10'].includes(String(card.rank))) return 10;
+            return Number(card.rank) || 0;
+        }
+
+        function evaluateBlackjackHand(cards) {
+            let total = 0;
+            let aces = 0;
+            (cards || []).forEach(c => {
+                if (!c) return;
+                const v = getBjCardValue(c);
+                total += v;
+                if (c.rank === 'A') aces += 1;
+            });
+
+            while (total > 21 && aces > 0) {
+                total -= 10;
+                aces -= 1;
+            }
+
+            const isSoft = aces > 0 && total <= 21;
+            const isNaturalBlackjack = (cards && cards.length === 2 && total === 21);
+            const isBusted = total > 21;
+
+            return {
+                total,
+                isSoft,
+                isNaturalBlackjack,
+                isBusted
+            };
+        }
+
+        function canSplitHand(handObj) {
+            if (!handObj || bjState.hasSplitThisRound) return false;
+            if (handObj.cards.length !== 2) return false;
+            if (bjState.bankroll < handObj.bet) return false;
+            return getBjCardValue(handObj.cards[0]) === getBjCardValue(handObj.cards[1]);
+        }
+
+        function canDoubleHand(handObj) {
+            if (!handObj || handObj.cards.length !== 2) return false;
+            return bjState.bankroll >= handObj.bet;
+        }
+
+        // ============================================================================
+        // INSTITUTIONAL "+EV QUANT GRADER" (MULTI-DECK S17 BASIC STRATEGY)
+        // ============================================================================
+        function getBasicStrategyOptimalAction(playerCards, dealerUpcard, canDouble, canSplit) {
+            if (!playerCards || playerCards.length < 2 || !dealerUpcard) return 'STAND';
+
+            const dVal = getBjCardValue(dealerUpcard); // 2..11 (11 = Ace)
+            const evalInfo = evaluateBlackjackHand(playerCards);
+
+            // 1. Check Pair Splitting (when 2 cards of equal value & split allowed)
+            if (playerCards.length === 2 && getBjCardValue(playerCards[0]) === getBjCardValue(playerCards[1]) && canSplit) {
+                const pairVal = getBjCardValue(playerCards[0]);
+                if (pairVal === 11 || pairVal === 8) return 'SPLIT'; // Always split Aces and 8s
+                if (pairVal === 9 && dVal >= 2 && dVal <= 9 && dVal !== 7) return 'SPLIT';
+                if (pairVal === 7 && dVal >= 2 && dVal <= 7) return 'SPLIT';
+                if (pairVal === 6 && dVal >= 2 && dVal <= 6) return 'SPLIT';
+                if (pairVal === 4 && (dVal === 5 || dVal === 6)) return 'SPLIT';
+                if ((pairVal === 2 || pairVal === 3) && dVal >= 2 && dVal <= 7) return 'SPLIT';
+            }
+
+            // 2. Check Soft Totals (hand with an Ace counted as 11)
+            if (evalInfo.isSoft) {
+                const softTotal = evalInfo.total;
+                if (softTotal >= 19) {
+                    if (softTotal === 19 && dVal === 6 && canDouble) return 'DOUBLE';
+                    return 'STAND';
+                }
+                if (softTotal === 18) {
+                    if (dVal >= 3 && dVal <= 6) return canDouble ? 'DOUBLE' : 'STAND';
+                    if (dVal === 2 || dVal === 7 || dVal === 8) return 'STAND';
+                    return 'HIT'; // vs 9, 10, A
+                }
+                if (softTotal === 17) {
+                    if (dVal >= 3 && dVal <= 6) return canDouble ? 'DOUBLE' : 'HIT';
+                    return 'HIT';
+                }
+                if (softTotal === 16 || softTotal === 15) {
+                    if (dVal >= 4 && dVal <= 6) return canDouble ? 'DOUBLE' : 'HIT';
+                    return 'HIT';
+                }
+                if (softTotal === 14 || softTotal === 13) {
+                    if (dVal === 5 || dVal === 6) return canDouble ? 'DOUBLE' : 'HIT';
+                    return 'HIT';
+                }
+                return 'HIT';
+            }
+
+            // 3. Hard Totals
+            const hard = evalInfo.total;
+            if (hard >= 17) return 'STAND';
+            if (hard >= 13 && hard <= 16) {
+                return (dVal >= 2 && dVal <= 6) ? 'STAND' : 'HIT';
+            }
+            if (hard === 12) {
+                return (dVal >= 4 && dVal <= 6) ? 'STAND' : 'HIT';
+            }
+            if (hard === 11) {
+                if (dVal === 11) return 'HIT'; // S17 multi-deck: Hit 11 vs Ace or Double
+                return canDouble ? 'DOUBLE' : 'HIT';
+            }
+            if (hard === 10) {
+                if (dVal >= 2 && dVal <= 9) return canDouble ? 'DOUBLE' : 'HIT';
+                return 'HIT';
+            }
+            if (hard === 9) {
+                if (dVal >= 3 && dVal <= 6) return canDouble ? 'DOUBLE' : 'HIT';
+                return 'HIT';
+            }
+            return 'HIT';
+        }
+
+        function gradePlayerAction(chosenAction) {
+            const activeHand = bjState.playerHands[bjState.activeHandIndex];
+            const dealerUpcard = bjState.dealerCards[0];
+            if (!activeHand || !dealerUpcard) return;
+
+            const optimal = getBasicStrategyOptimalAction(
+                activeHand.cards,
+                dealerUpcard,
+                canDoubleHand(activeHand),
+                canSplitHand(activeHand)
+            );
+
+            bjState.totalDecisions += 1;
+            const isOptimal = (chosenAction === optimal);
+            if (isOptimal) {
+                bjState.optimalDecisions += 1;
+            }
+
+            const toastEl = document.getElementById('ev-grader-toast');
+            const textEl = document.getElementById('ev-grader-text');
+            if (toastEl && textEl) {
+                if (isOptimal) {
+                    toastEl.className = 'font-mono text-xs font-bold px-3.5 py-1.5 rounded-xl border border-neon bg-neon/15 text-neon shadow-[0_0_18px_rgba(57,255,20,0.25)] transition-all duration-300 flex items-center gap-2';
+                    textEl.textContent = `+EV OPTIMAL // ${chosenAction} CONFIRMED`;
+                } else {
+                    toastEl.className = 'font-mono text-xs font-bold px-3.5 py-1.5 rounded-xl border border-amberAccent bg-redAccent/15 text-amberAccent shadow-[0_0_18px_rgba(245,158,11,0.25)] transition-all duration-300 flex items-center gap-2';
+                    textEl.textContent = `-EV LEAK // OPTIMAL PLAY: ${optimal}`;
+                }
+            }
+
+            updateHudTelemetry();
+        }
+
+        function getEvAccuracyPercent() {
+            if (bjState.totalDecisions === 0) return 100;
+            return Math.round((bjState.optimalDecisions / bjState.totalDecisions) * 100);
+        }
+
+        // ============================================================================
+        // SHOE BUILDER (6-DECK SEEDED OR ENDLESS SHOE)
+        // ============================================================================
+        function buildSixDeckShoe(mode, dateStr) {
+            let combined = [];
+            for (let i = 0; i < 6; i++) {
+                const single = TerminalCardEngine.createDeck('standard52').map(c => ({
+                    ...c,
+                    id: `${c.id}_D${i + 1}`
+                }));
+                combined = combined.concat(single);
+            }
+            if (mode === 'daily') {
+                return TerminalCardEngine.shuffleDeck(combined, `BJ_BLITZ_${dateStr}`);
+            }
+            return TerminalCardEngine.shuffleDeck(combined);
+        }
+
+        function drawNextCard() {
+            if (bjState.shoeCursor >= bjState.shoe.length - 15) {
+                bjState.shoe = buildSixDeckShoe(bjState.mode, bjState.dateStr);
+                bjState.shoeCursor = 0;
+            }
+            const card = bjState.shoe[bjState.shoeCursor];
+            bjState.shoeCursor += 1;
+            return card;
+        }
+
+        // ============================================================================
+        // SESSION & MODE MANAGEMENT
+        // ============================================================================
+        function initBlackjackGame(mode = 'daily') {
+            const todayStr = TerminalCardEngine.getTodayDateStr();
+            const dateLabel = document.getElementById('daily-date-label');
+            if (dateLabel) dateLabel.textContent = todayStr;
+
+            bjState = {
+                mode: mode,
+                dateStr: todayStr,
+                shoe: buildSixDeckShoe(mode, todayStr),
+                shoeCursor: 0,
+                bankroll: STARTING_BANKROLL,
+                selectedBet: 100,
+                handNumber: 1,
+                handsCompleted: 0,
+                phase: 'betting',
+                dealerCards: [],
+                dealerHoleRevealed: false,
+                playerHands: [],
+                activeHandIndex: 0,
+                hasSplitThisRound: false,
+                winStreak: 0,
+                bestStreak: 0,
+                streakMultiplier: 1,
+                totalDecisions: 0,
+                optimalDecisions: 0,
+                quantHintEnabled: mode === 'endless' ? bjState.quantHintEnabled : false,
+                handLogEmojis: []
+            };
+
+            syncModeAndHintButtons();
+            resetGraderToast();
+            renderTable();
+            updateHudTelemetry();
+        }
+
+        function switchBlackjackMode(mode) {
+            initBlackjackGame(mode);
+        }
+
+        function resetBlackjackSession() {
+            initBlackjackGame(bjState.mode);
+        }
+
+        function toggleQuantHint() {
+            if (bjState.mode === 'daily') {
+                const toastEl = document.getElementById('ev-grader-toast');
+                const textEl = document.getElementById('ev-grader-text');
+                if (toastEl && textEl) {
+                    toastEl.className = 'font-mono text-xs font-bold px-3.5 py-1.5 rounded-xl border border-amberAccent/50 bg-amberAccent/10 text-amberAccent transition-all duration-300 flex items-center gap-2';
+                    textEl.textContent = 'QUANT HINTS LOCKED IN DAILY RANKED SLATE (SWITCH TO ENDLESS SHOE)';
+                }
+                return;
+            }
+            bjState.quantHintEnabled = !bjState.quantHintEnabled;
+            syncModeAndHintButtons();
+            updateActionButtonsAndHints();
+        }
+
+        function syncModeAndHintButtons() {
+            const dailyBtn = document.getElementById('mode-btn-daily');
+            const endlessBtn = document.getElementById('mode-btn-endless');
+            const hintBtn = document.getElementById('btn-quant-hint');
+
+            const activeClass = 'px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/50 shadow-[0_0_12px_rgba(6,182,212,0.25)]';
+            const inactiveClass = 'px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white border border-transparent';
+
+            if (dailyBtn) dailyBtn.className = bjState.mode === 'daily' ? activeClass : inactiveClass;
+            if (endlessBtn) endlessBtn.className = bjState.mode === 'endless' ? activeClass : inactiveClass;
+
+            if (hintBtn) {
+                if (bjState.mode === 'daily') {
+                    hintBtn.textContent = 'QUANT HINT: LOCKED (DAILY)';
+                    hintBtn.className = 'px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-widest text-slate-500 cursor-not-allowed';
+                } else if (bjState.quantHintEnabled) {
+                    hintBtn.textContent = '⚡ QUANT HINT: ON';
+                    hintBtn.className = 'px-3.5 py-2 rounded-xl bg-neon/15 border border-neon text-neon font-mono text-[10px] sm:text-xs font-bold uppercase tracking-widest shadow-[0_0_12px_rgba(57,255,20,0.2)]';
+                } else {
+                    hintBtn.textContent = 'QUANT HINT: OFF';
+                    hintBtn.className = 'px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-widest text-slate-300';
+                }
+            }
+        }
+
+        function resetGraderToast() {
+            const toastEl = document.getElementById('ev-grader-toast');
+            const textEl = document.getElementById('ev-grader-text');
+            if (toastEl && textEl) {
+                toastEl.className = 'font-mono text-xs font-bold px-3.5 py-1.5 rounded-xl border border-white/10 bg-background/80 text-slate-400 transition-all duration-300 flex items-center gap-2';
+                textEl.textContent = 'QUANT GRADER READY // AWAITING DECISION';
+            }
+        }
+
+        // ============================================================================
+        // BETTING & DEALING
+        // ============================================================================
+        function getResolvedWagerAmount() {
+            if (bjState.selectedBet === 'MAX') {
+                return Math.max(50, bjState.bankroll);
+            }
+            return Math.min(Number(bjState.selectedBet) || 100, bjState.bankroll);
+        }
+
+        function selectBetAmount(amount) {
+            if (bjState.phase !== 'betting' && bjState.phase !== 'settled') return;
+            bjState.selectedBet = amount;
+            renderBetPills();
+        }
+
+        function renderBetPills() {
+            const wager = getResolvedWagerAmount();
+            const labelEl = document.getElementById('active-wager-label');
+            if (labelEl) {
+                labelEl.textContent = `BET: $${wager.toLocaleString()}`;
+            }
+
+            document.querySelectorAll('.bet-pill').forEach(btn => {
+                const val = btn.getAttribute('data-bet');
+                const isSelected = String(bjState.selectedBet) === String(val);
+                const numericVal = val === 'MAX' ? bjState.bankroll : Number(val);
+                const isAffordable = bjState.bankroll >= numericVal || val === 'MAX';
+
+                if (isSelected) {
+                    btn.className = 'bet-pill px-3.5 py-2 rounded-xl border border-cyanAccent bg-cyanAccent/20 text-cyanAccent font-bold text-xs shadow-[0_0_12px_rgba(6,182,212,0.25)] transition-all';
+                } else if (!isAffordable) {
+                    btn.className = 'bet-pill px-3.5 py-2 rounded-xl border border-white/5 bg-white/[0.02] text-slate-600 font-bold text-xs opacity-50 cursor-not-allowed';
+                } else {
+                    btn.className = 'bet-pill px-3.5 py-2 rounded-xl border border-white/15 bg-background/80 text-slate-300 hover:text-white hover:border-white/30 font-bold text-xs transition-all';
+                }
+            });
+        }
+
+        function dealNewBlackjackHand() {
+            if (bjState.phase === 'playing' || bjState.phase === 'dealer') return;
+
+            if (bjState.mode === 'daily' && bjState.handsCompleted >= DAILY_MAX_HANDS) {
+                showResultsModal(false);
+                return;
+            }
+
+            if (bjState.bankroll < 50) {
+                initBlackjackGame(bjState.mode);
+                return;
+            }
+
+            const wager = getResolvedWagerAmount();
+            if (wager <= 0 || wager > bjState.bankroll) return;
+
+            bjState.bankroll -= wager;
+            bjState.handNumber = bjState.handsCompleted + 1;
+            bjState.phase = 'playing';
+            bjState.hasSplitThisRound = false;
+            bjState.activeHandIndex = 0;
+            bjState.dealerHoleRevealed = false;
+
+            const p1 = drawNextCard();
+            const d1 = drawNextCard();
+            const p2 = drawNextCard();
+            const d2 = drawNextCard();
+
+            bjState.dealerCards = [d1, d2];
+            bjState.playerHands = [{
+                cards: [p1, p2],
+                bet: wager,
+                status: 'playing',
+                isSplitHand: false,
+                outcome: null,
+                payout: 0
+            }];
+
+            const banner = document.getElementById('round-outcome-banner');
+            if (banner) banner.classList.add('hidden');
+
+            const pEval = evaluateBlackjackHand(bjState.playerHands[0].cards);
+            const dEval = evaluateBlackjackHand(bjState.dealerCards);
+
+            // Check immediate natural Blackjack
+            if (pEval.isNaturalBlackjack || dEval.isNaturalBlackjack) {
+                bjState.dealerHoleRevealed = true;
+                if (pEval.isNaturalBlackjack) {
+                    bjState.playerHands[0].status = 'blackjack';
+                } else {
+                    bjState.playerHands[0].status = 'stood';
+                }
+                settleRoundOutcomes();
+                return;
+            }
+
+            renderTable();
+            updateHudTelemetry();
+        }
+
+        // ============================================================================
+        // PLAYER DECISIONS: HIT, STAND, DOUBLE, SPLIT
+        // ============================================================================
+        function handlePlayerDecision(action) {
+            if (bjState.phase !== 'playing') return;
+            const currentHand = bjState.playerHands[bjState.activeHandIndex];
+            if (!currentHand || currentHand.status !== 'playing') return;
+
+            // Grade decision against Basic Strategy
+            gradePlayerAction(action);
+
+            if (action === 'HIT') {
+                currentHand.cards.push(drawNextCard());
+                const ev = evaluateBlackjackHand(currentHand.cards);
+                if (ev.isBusted) {
+                    currentHand.status = 'busted';
+                    advanceToNextPlayerHandOrDealer();
+                } else if (ev.total === 21) {
+                    currentHand.status = 'stood';
+                    advanceToNextPlayerHandOrDealer();
+                } else {
+                    renderTable();
+                }
+                return;
+            }
+
+            if (action === 'STAND') {
+                currentHand.status = 'stood';
+                advanceToNextPlayerHandOrDealer();
+                return;
+            }
+
+            if (action === 'DOUBLE') {
+                if (!canDoubleHand(currentHand)) return;
+                bjState.bankroll -= currentHand.bet;
+                currentHand.bet *= 2;
+                currentHand.cards.push(drawNextCard());
+                const ev = evaluateBlackjackHand(currentHand.cards);
+                currentHand.status = ev.isBusted ? 'busted' : 'doubled';
+                updateHudTelemetry();
+                advanceToNextPlayerHandOrDealer();
+                return;
+            }
+
+            if (action === 'SPLIT') {
+                if (!canSplitHand(currentHand)) return;
+                bjState.bankroll -= currentHand.bet;
+                bjState.hasSplitThisRound = true;
+
+                const cardA = currentHand.cards[0];
+                const cardB = currentHand.cards[1];
+
+                const hand1 = {
+                    cards: [cardA, drawNextCard()],
+                    bet: currentHand.bet,
+                    status: 'playing',
+                    isSplitHand: true,
+                    outcome: null,
+                    payout: 0
+                };
+                const hand2 = {
+                    cards: [cardB, drawNextCard()],
+                    bet: currentHand.bet,
+                    status: 'playing',
+                    isSplitHand: true,
+                    outcome: null,
+                    payout: 0
+                };
+
+                bjState.playerHands = [hand1, hand2];
+                bjState.activeHandIndex = 0;
+
+                // If splitting Aces or hitting 21 on first split hand, auto-advance if 21
+                if (evaluateBlackjackHand(hand1.cards).total === 21) {
+                    hand1.status = 'stood';
+                    bjState.activeHandIndex = 1;
+                    if (evaluateBlackjackHand(hand2.cards).total === 21) {
+                        hand2.status = 'stood';
+                        advanceToNextPlayerHandOrDealer();
+                        return;
+                    }
+                }
+
+                updateHudTelemetry();
+                renderTable();
+            }
+        }
+
+        function advanceToNextPlayerHandOrDealer() {
+            if (bjState.activeHandIndex + 1 < bjState.playerHands.length) {
+                bjState.activeHandIndex += 1;
+                const nextHand = bjState.playerHands[bjState.activeHandIndex];
+                if (evaluateBlackjackHand(nextHand.cards).total === 21) {
+                    nextHand.status = 'stood';
+                    advanceToNextPlayerHandOrDealer();
+                    return;
+                }
+                renderTable();
+                return;
+            }
+
+            // All player hands complete -> Dealer turn
+            runDealerTurn();
+        }
+
+        function runDealerTurn() {
+            bjState.phase = 'dealer';
+            bjState.dealerHoleRevealed = true;
+
+            const anyLiveHand = bjState.playerHands.some(h => h.status !== 'busted');
+            if (anyLiveHand) {
+                // Dealer hits until 17 or higher (stands on all 17s)
+                while (evaluateBlackjackHand(bjState.dealerCards).total < 17) {
+                    bjState.dealerCards.push(drawNextCard());
+                }
+            }
+
+            settleRoundOutcomes();
+        }
+
+        // ============================================================================
+        // ROUND SETTLEMENT & STREAK MULTIPLIER
+        // ============================================================================
+        function settleRoundOutcomes() {
+            bjState.phase = 'settled';
+            bjState.dealerHoleRevealed = true;
+            bjState.handsCompleted += 1;
+
+            const dealerEval = evaluateBlackjackHand(bjState.dealerCards);
+            let roundNetWon = false;
+            let roundNetLost = false;
+            let totalPayoutReturned = 0;
+            let totalWagered = 0;
+
+            bjState.playerHands.forEach(hand => {
+                totalWagered += hand.bet;
+                const pEval = evaluateBlackjackHand(hand.cards);
+
+                if (pEval.isBusted) {
+                    hand.outcome = 'BUST (-$' + hand.bet + ')';
+                    hand.payout = 0;
+                    roundNetLost = true;
+                } else if (pEval.isNaturalBlackjack && !hand.isSplitHand) {
+                    if (dealerEval.isNaturalBlackjack) {
+                        hand.outcome = 'PUSH ($' + hand.bet + ')';
+                        hand.payout = hand.bet;
+                    } else {
+                        // 3:2 natural blackjack + streak bonus
+                        const baseProfit = Math.floor(hand.bet * 1.5);
+                        hand.payout = hand.bet + baseProfit;
+                        hand.outcome = 'BLACKJACK 3:2 (+$' + baseProfit + ')';
+                        roundNetWon = true;
+                    }
+                } else if (dealerEval.isBusted) {
+                    hand.payout = hand.bet * 2;
+                    hand.outcome = 'DEALER BUST (+$' + hand.bet + ')';
+                    roundNetWon = true;
+                } else if (dealerEval.isNaturalBlackjack) {
+                    hand.payout = 0;
+                    hand.outcome = 'DEALER BJ (-$' + hand.bet + ')';
+                    roundNetLost = true;
+                } else if (pEval.total > dealerEval.total) {
+                    hand.payout = hand.bet * 2;
+                    hand.outcome = 'WIN (+$' + hand.bet + ')';
+                    roundNetWon = true;
+                } else if (pEval.total < dealerEval.total) {
+                    hand.payout = 0;
+                    hand.outcome = 'LOSE (-$' + hand.bet + ')';
+                    roundNetLost = true;
+                } else {
+                    hand.payout = hand.bet;
+                    hand.outcome = 'PUSH ($' + hand.bet + ')';
+                }
+
+                totalPayoutReturned += hand.payout;
+            });
+
+            // Streak Multiplier Logic: consecutive winning rounds scale multiplier up to 5x MAX
+            let streakBonusDollars = 0;
+            const netProfitBeforeBonus = totalPayoutReturned - totalWagered;
+
+            if (netProfitBeforeBonus > 0) {
+                bjState.winStreak += 1;
+                if (bjState.winStreak > bjState.bestStreak) {
+                    bjState.bestStreak = bjState.winStreak;
+                }
+                bjState.streakMultiplier = Math.min(5, bjState.winStreak);
+                // Streak bonus: each multiplier step above 1x adds +25% bonus profit on the winning hand
+                if (bjState.streakMultiplier > 1) {
+                    streakBonusDollars = Math.round(netProfitBeforeBonus * ((bjState.streakMultiplier - 1) * 0.25));
+                }
+                bjState.handLogEmojis.push('🟩');
+            } else if (netProfitBeforeBonus < 0) {
+                bjState.winStreak = 0;
+                bjState.streakMultiplier = 1;
+                bjState.handLogEmojis.push('🟥');
+            } else {
+                // Push preserves streak
+                bjState.handLogEmojis.push('🟨');
+            }
+
+            bjState.bankroll += totalPayoutReturned + streakBonusDollars;
+
+            // Update outcome banner
+            const banner = document.getElementById('round-outcome-banner');
+            if (banner) {
+                banner.classList.remove('hidden');
+                const totalNet = netProfitBeforeBonus + streakBonusDollars;
+                if (totalNet > 0) {
+                    const bonusTag = streakBonusDollars > 0 ? ` [🔥 ${bjState.streakMultiplier}x STREAK BONUS +$${streakBonusDollars}]` : '';
+                    banner.className = 'mx-auto px-5 py-2 rounded-2xl border border-neon bg-neon/15 text-neon font-heading font-black text-xs sm:text-sm uppercase tracking-widest shadow-[0_0_20px_rgba(57,255,20,0.2)] text-center';
+                    banner.textContent = `HAND WON // +$${totalNet.toLocaleString()}${bonusTag}`;
+                } else if (totalNet < 0) {
+                    banner.className = 'mx-auto px-5 py-2 rounded-2xl border border-redAccent bg-redAccent/15 text-redAccent font-heading font-black text-xs sm:text-sm uppercase tracking-widest text-center';
+                    banner.textContent = `DEALER WINS // -$${Math.abs(totalNet).toLocaleString()}`;
+                } else {
+                    banner.className = 'mx-auto px-5 py-2 rounded-2xl border border-amberAccent bg-amberAccent/15 text-amberAccent font-heading font-black text-xs sm:text-sm uppercase tracking-widest text-center';
+                    banner.textContent = `HAND PUSH // WAGER RETURNED`;
+                }
+            }
+
+            // Save personal best bankroll
+            savePersonalBestBankroll(bjState.bankroll);
+
+            renderTable();
+            updateHudTelemetry();
+
+            // Check if Daily 10-Hand Slate is complete or Bankroll busted (< $50)
+            const isDailyFinished = bjState.mode === 'daily' && bjState.handsCompleted >= DAILY_MAX_HANDS;
+            const isBankrollBusted = bjState.bankroll < 50;
+
+            if (isDailyFinished || isBankrollBusted) {
+                bjState.phase = 'gameover';
+                const dealBtn = document.getElementById('btn-deal-hand');
+                if (dealBtn) {
+                    dealBtn.textContent = isBankrollBusted ? '💀 BUSTED // VIEW RESULTS' : '🏆 SLATE COMPLETE // RESULTS';
+                }
+                setTimeout(() => {
+                    showResultsModal(true);
+                }, 650);
+            } else {
+                const dealBtn = document.getElementById('btn-deal-hand');
+                if (dealBtn) {
+                    dealBtn.textContent = bjState.mode === 'daily'
+                        ? `⚡ DEAL HAND ${bjState.handsCompleted + 1} / ${DAILY_MAX_HANDS}`
+                        : `⚡ DEAL NEXT HAND`;
+                }
+            }
+        }
+
+        // ============================================================================
+        // RENDER TABLE, CARDS & ACTION CONTROLS
+        // ============================================================================
+        function renderTable() {
+            const dealerRow = document.getElementById('dealer-cards-row');
+            const dealerBadge = document.getElementById('dealer-total-badge');
+            const playerContainer = document.getElementById('player-hands-container');
+            const shoeBadge = document.getElementById('shoe-remaining-badge');
+
+            if (shoeBadge) {
+                const rem = Math.max(0, bjState.shoe.length - bjState.shoeCursor);
+                shoeBadge.textContent = `SHOE: ${rem} CARDS`;
+            }
+
+            // 1. Render Dealer Hand
+            if (dealerRow && dealerBadge) {
+                if (bjState.dealerCards.length === 0) {
+                    dealerBadge.textContent = 'READY';
+                    dealerRow.innerHTML = `
+                        ${TerminalCardEngine.renderCardHtml(null, { faceDown: true, size: 'md' })}
+                        ${TerminalCardEngine.renderCardHtml(null, { faceDown: true, size: 'md' })}
+                    `;
+                } else {
+                    if (!bjState.dealerHoleRevealed) {
+                        const upVal = getBjCardValue(bjState.dealerCards[0]);
+                        dealerBadge.textContent = `SHOWING ${upVal}`;
+                        dealerRow.innerHTML = `
+                            <div class="animate-card-flip">${TerminalCardEngine.renderCardHtml(bjState.dealerCards[0], { size: 'md' })}</div>
+                            <div>${TerminalCardEngine.renderCardHtml(null, { faceDown: true, size: 'md' })}</div>
+                        `;
+                    } else {
+                        const dEval = evaluateBlackjackHand(bjState.dealerCards);
+                        dealerBadge.textContent = dEval.isBusted
+                            ? `BUST (${dEval.total})`
+                            : (dEval.isNaturalBlackjack ? 'BLACKJACK 21' : `${dEval.total}`);
+                        dealerRow.innerHTML = bjState.dealerCards.map(c =>
+                            `<div class="animate-card-flip">${TerminalCardEngine.renderCardHtml(c, { size: 'md' })}</div>`
+                        ).join('');
+                    }
+                }
+            }
+
+            // 2. Render Player Hand(s)
+            if (playerContainer) {
+                if (bjState.playerHands.length === 0) {
+                    playerContainer.innerHTML = `
+                        <div class="flex flex-col items-center">
+                            <div class="flex items-center gap-2 mb-2.5">
+                                <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-cyanAccent">OPERATOR HAND</span>
+                                <span class="px-2.5 py-0.5 rounded-md bg-background/90 border border-cyanAccent/30 font-mono text-xs font-black text-cyanAccent">SELECT WAGER &amp; DEAL</span>
+                            </div>
+                            <div class="flex items-center justify-center gap-3 min-h-[112px] sm:min-h-[128px]">
+                                ${TerminalCardEngine.renderCardHtml(null, { faceDown: true, size: 'md' })}
+                                ${TerminalCardEngine.renderCardHtml(null, { faceDown: true, size: 'md' })}
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    playerContainer.innerHTML = bjState.playerHands.map((hand, idx) => {
+                        const pEval = evaluateBlackjackHand(hand.cards);
+                        const isActive = (bjState.phase === 'playing' && bjState.activeHandIndex === idx);
+                        const activeFrame = isActive
+                            ? 'p-3.5 rounded-2xl border-2 border-cyanAccent bg-cyanAccent/[0.06] shadow-[0_0_25px_rgba(6,182,212,0.18)]'
+                            : 'p-3.5 rounded-2xl border border-white/10 bg-background/40';
+
+                        let totalLabel = `${pEval.total}`;
+                        if (pEval.isNaturalBlackjack && !hand.isSplitHand) totalLabel = 'BLACKJACK 21';
+                        else if (pEval.isBusted) totalLabel = `BUST (${pEval.total})`;
+                        else if (pEval.isSoft) totalLabel = `SOFT ${pEval.total}`;
+
+                        const outcomePill = hand.outcome
+                            ? `<span class="ml-1 px-2 py-0.5 rounded bg-white/10 font-mono text-[10px] font-bold text-neon">${hand.outcome}</span>`
+                            : '';
+
+                        return `
+                            <div class="flex flex-col items-center transition-all ${activeFrame}">
+                                <div class="flex flex-wrap items-center justify-center gap-2 mb-2.5">
+                                    <span class="font-mono text-[10px] font-bold uppercase tracking-widest ${isActive ? 'text-cyanAccent' : 'text-slate-400'}">
+                                        ${bjState.playerHands.length > 1 ? `HAND ${idx + 1}` : 'OPERATOR HAND'} ($${hand.bet})
+                                    </span>
+                                    <span class="px-2.5 py-0.5 rounded-md bg-background/90 border border-cyanAccent/40 font-mono text-xs font-black text-white">
+                                        ${totalLabel}
+                                    </span>
+                                    ${outcomePill}
+                                </div>
+                                <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 min-h-[112px] sm:min-h-[128px]">
+                                    ${hand.cards.map(c => `<div class="animate-card-flip">${TerminalCardEngine.renderCardHtml(c, { size: 'md', selected: isActive })}</div>`).join('')}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+
+            // 3. Toggle Betting vs Action Controls
+            const bettingRow = document.getElementById('controls-betting-row');
+            const actionRow = document.getElementById('controls-action-row');
+            const isPlaying = bjState.phase === 'playing';
+
+            if (bettingRow) bettingRow.classList.toggle('hidden', isPlaying);
+            if (actionRow) actionRow.classList.toggle('hidden', !isPlaying);
+
+            renderBetPills();
+            updateActionButtonsAndHints();
+        }
+
+        function updateActionButtonsAndHints() {
+            const actions = ['HIT', 'STAND', 'DOUBLE', 'SPLIT'];
+            actions.forEach(a => {
+                const badge = document.getElementById(`hint-badge-${a}`);
+                const btn = document.getElementById(`action-btn-${a}`);
+                if (badge) badge.classList.add('hidden');
+                if (btn) btn.classList.remove('ring-2', 'ring-neon', 'shadow-[0_0_20px_rgba(57,255,20,0.35)]');
+            });
+
+            if (bjState.phase !== 'playing') return;
+
+            const currentHand = bjState.playerHands[bjState.activeHandIndex];
+            if (!currentHand) return;
+
+            const doubleBtn = document.getElementById('action-btn-DOUBLE');
+            const splitBtn = document.getElementById('action-btn-SPLIT');
+            const allowDouble = canDoubleHand(currentHand);
+            const allowSplit = canSplitHand(currentHand);
+
+            if (doubleBtn) doubleBtn.disabled = !allowDouble;
+            if (splitBtn) splitBtn.disabled = !allowSplit;
+
+            // Highlight optimal button when QUANT HINT is enabled in Endless Shoe mode
+            if (bjState.quantHintEnabled && bjState.mode === 'endless' && bjState.dealerCards[0]) {
+                const optimal = getBasicStrategyOptimalAction(
+                    currentHand.cards,
+                    bjState.dealerCards[0],
+                    allowDouble,
+                    allowSplit
+                );
+                const targetBadge = document.getElementById(`hint-badge-${optimal}`);
+                const targetBtn = document.getElementById(`action-btn-${optimal}`);
+                if (targetBadge) targetBadge.classList.remove('hidden');
+                if (targetBtn) targetBtn.classList.add('ring-2', 'ring-neon', 'shadow-[0_0_20px_rgba(57,255,20,0.35)]');
+            }
+        }
+
+        // ============================================================================
+        // HUD TELEMETRY, PERSONAL BEST & RANK TIERS
+        // ============================================================================
+        function getSavedPersonalBestBankroll() {
+            try {
+                const raw = localStorage.getItem(BEST_BJ_STORAGE_KEY);
+                if (!raw) return 0;
+                if (raw.trim().startsWith('{')) {
+                    const parsed = JSON.parse(raw);
+                    return Number(parsed.score) || Number(parsed.bankroll) || 0;
+                }
+                return Number(raw) || 0;
+            } catch (e) {
+                return 0;
+            }
+        }
+
+        function savePersonalBestBankroll(bankroll) {
+            const currentBest = getSavedPersonalBestBankroll();
+            if (bankroll > currentBest) {
+                try {
+                    localStorage.setItem(BEST_BJ_STORAGE_KEY, JSON.stringify({
+                        score: bankroll,
+                        bankroll: bankroll,
+                        evAccuracy: getEvAccuracyPercent(),
+                        updatedAt: new Date().toISOString()
+                    }));
+                } catch (e) {}
+            }
+        }
+
+        function getBlackjackRankTier(finalBankroll, evAcc) {
+            if (finalBankroll >= 2000 || (finalBankroll >= 1500 && evAcc >= 90)) {
+                return { code: 'S', label: '[S] QUANT SHARK', color: 'text-neon' };
+            }
+            if (finalBankroll >= 1350 || (finalBankroll >= 1100 && evAcc >= 85)) {
+                return { code: 'A', label: '[A] CARD COUNTER', color: 'text-cyanAccent' };
+            }
+            if (finalBankroll >= 900) {
+                return { code: 'B', label: '[B] SHARP', color: 'text-purpleAccent' };
+            }
+            return { code: 'C', label: '[C] TOURIST', color: 'text-amberAccent' };
+        }
+
+        function updateHudTelemetry() {
+            const bankrollEl = document.getElementById('hud-bankroll');
+            const handEl = document.getElementById('hud-hand-counter');
+            const streakEl = document.getElementById('hud-streak-mult');
+            const evEl = document.getElementById('hud-ev-accuracy');
+            const bestEl = document.getElementById('hud-best-score');
+
+            if (bankrollEl) bankrollEl.textContent = `$${bjState.bankroll.toLocaleString()}`;
+            if (handEl) {
+                handEl.textContent = bjState.mode === 'daily'
+                    ? `${Math.min(DAILY_MAX_HANDS, bjState.handNumber)} / ${DAILY_MAX_HANDS}`
+                    : `HAND #${bjState.handNumber}`;
+            }
+            if (streakEl) {
+                const maxTag = bjState.streakMultiplier >= 5 ? ' MAX' : '';
+                streakEl.textContent = `${bjState.streakMultiplier}x${maxTag} (${bjState.winStreak}W)`;
+            }
+            if (evEl) {
+                evEl.textContent = `${getEvAccuracyPercent()}%`;
+            }
+            if (bestEl) {
+                const best = getSavedPersonalBestBankroll();
+                bestEl.textContent = best > 0 ? `$${best.toLocaleString()}` : '--';
+            }
+        }
+
+        // ============================================================================
+        // POST-GAME RESULTS OVERLAY & SUPABASE LEADERBOARD SYNC
+        // ============================================================================
+        function showResultsModal(shouldSyncSupabase = false) {
+            const modal = document.getElementById('results-modal');
+            if (!modal) return;
+
+            const evAcc = getEvAccuracyPercent();
+            const tier = getBlackjackRankTier(bjState.bankroll, evAcc);
+
+            const modeTag = document.getElementById('results-mode-tag');
+            const headline = document.getElementById('results-headline');
+            const scoreEl = document.getElementById('results-final-score');
+            const tierEl = document.getElementById('results-rank-tier');
+            const evEl = document.getElementById('results-ev-accuracy');
+            const streakEl = document.getElementById('results-best-streak');
+            const shareTextEl = document.getElementById('results-share-text');
+
+            if (modeTag) {
+                modeTag.textContent = bjState.mode === 'daily'
+                    ? `DAILY 10-HAND SLATE // ${bjState.dateStr}`
+                    : 'ENDLESS SHOE SESSION';
+            }
+            if (headline) {
+                headline.textContent = bjState.bankroll < 50 ? 'BANKROLL BUSTED' : '10-HAND SLATE COMPLETE';
+            }
+            if (scoreEl) scoreEl.textContent = `$${bjState.bankroll.toLocaleString()}`;
+            if (tierEl) {
+                tierEl.textContent = tier.label;
+                tierEl.className = `block text-lg sm:text-xl font-black mt-2 ${tier.color}`;
+            }
+            if (evEl) evEl.textContent = `${evAcc}% (${bjState.optimalDecisions}/${bjState.totalDecisions})`;
+            if (streakEl) {
+                const maxMult = Math.min(5, Math.max(1, bjState.bestStreak));
+                streakEl.textContent = `${bjState.bestStreak}W (${maxMult}x)`;
+            }
+
+            if (shareTextEl) {
+                const emojiStrip = bjState.handLogEmojis.length > 0 ? bjState.handLogEmojis.join('') : '🃏';
+                shareTextEl.textContent = [
+                    `BLACKJACK +EV BLITZ // ${bjState.mode === 'daily' ? bjState.dateStr : 'ENDLESS'}`,
+                    `BANKROLL: $${bjState.bankroll.toLocaleString()} • ${tier.label}`,
+                    `+EV ACCURACY: ${evAcc}% | BEST STREAK: ${bjState.bestStreak}W`,
+                    `HANDS: ${emojiStrip}`,
+                    `terminalsoftware.online/blackjack`
+                ].join('\n');
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            if (shouldSyncSupabase) {
+                syncBlackjackToSupabase(tier, evAcc);
+            }
+        }
+
+        function closeResultsModal() {
+            const modal = document.getElementById('results-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function copyBlackjackShare() {
+            const shareTextEl = document.getElementById('results-share-text');
+            const btn = document.getElementById('btn-copy-share');
+            if (!shareTextEl) return;
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(shareTextEl.textContent).then(() => {
+                    if (btn) {
+                        const prev = btn.innerHTML;
+                        btn.innerHTML = '<span>✓ Copied Summary!</span>';
+                        setTimeout(() => { btn.innerHTML = prev; }, 2000);
+                    }
+                });
+            }
+        }
+
+        function playAgainFromResults() {
+            closeResultsModal();
+            initBlackjackGame(bjState.mode);
+        }
+
+        async function syncBlackjackToSupabase(tier, evAcc) {
+            const statusEl = document.getElementById('supabase-sync-status');
+            if (statusEl) statusEl.textContent = 'Syncing ledger...';
+
+            try {
+                if (typeof window.db === 'undefined' || !window.db) {
+                    if (typeof window.supabase !== 'undefined') {
+                        window.db = window.supabase.createClient(
+                            'https://pkyvpckvpnfksykhuqew.supabase.co',
+                            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBreXZwY2t2cG5ma3N5a2h1cWV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NzY2MzUsImV4cCI6MjA5MjE1MjYzNX0.k1dOad6WRSmTnuc1__cWDEtZCHN89vDQvOyyH5OWUHo'
+                        );
+                    }
+                }
+
+                let userEmail = null;
+                let operatorHandle = 'ANON_OPERATOR';
+                if (window.db && window.db.auth) {
+                    const { data: { session } } = await window.db.auth.getSession();
+                    if (session && session.user) {
+                        userEmail = session.user.email;
+                        operatorHandle = (session.user.user_metadata && session.user.user_metadata.operator_handle)
+                            || (userEmail ? userEmail.split('@')[0].toUpperCase() : 'OPERATOR');
+                    }
+                }
+
+                const payload = {
+                    operator_handle: operatorHandle,
+                    user_email: userEmail,
+                    mode: bjState.mode,
+                    slate_date: bjState.dateStr,
+                    score: bjState.bankroll,
+                    ev_accuracy: evAcc,
+                    best_streak: bjState.bestStreak,
+                    rank_tier: tier.label
+                };
+
+                if (window.db) {
+                    const { error } = await window.db.from('blackjack_blitz_leaderboard').insert([payload]);
+                    if (error) throw error;
+                    if (statusEl) statusEl.textContent = '✓ Verified on Ledger';
+                }
+            } catch (err) {
+                if (statusEl) statusEl.textContent = 'Local Record Saved';
+            }
+        }
+
+        async function fetchBlackjackLeaderboard() {
+            const tbody = document.getElementById('bj-leaderboard-tbody');
+            if (!tbody) return;
+            tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500">Scanning blackjack_blitz_leaderboard...</td></tr>`;
+
+            try {
+                if (typeof window.db === 'undefined' || !window.db) {
+                    if (typeof window.supabase !== 'undefined') {
+                        window.db = window.supabase.createClient(
+                            'https://pkyvpckvpnfksykhuqew.supabase.co',
+                            'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBreXZwY2t2cG5ma3N5a2h1cWV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NzY2MzUsImV4cCI6MjA5MjE1MjYzNX0.k1dOad6WRSmTnuc1__cWDEtZCHN89vDQvOyyH5OWUHo'
+                        );
+                    }
+                }
+
+                const { data, error } = await window.db
+                    .from('blackjack_blitz_leaderboard')
+                    .select('*')
+                    .order('score', { ascending: false })
+                    .limit(25);
+
+                if (error || !data || data.length === 0) {
+                    renderFallbackBjLeaderboard(tbody);
+                    return;
+                }
+
+                tbody.innerHTML = data.map((row, idx) => {
+                    const scoreNum = Number(row.score) || 0;
+                    const evAcc = Number(row.ev_accuracy) || 95;
+                    const tier = getBlackjackRankTier(scoreNum, evAcc);
+                    return `
+                        <tr class="hover:bg-white/[0.03] transition-colors">
+                            <td class="py-3 px-4 font-bold text-slate-400">#${idx + 1}</td>
+                            <td class="py-3 px-4 font-bold text-white">${row.operator_handle || 'ANON_OPERATOR'}</td>
+                            <td class="py-3 px-4 text-slate-400 uppercase">${row.mode || 'daily'} • ${row.slate_date || '--'}</td>
+                            <td class="py-3 px-4 font-bold ${tier.color}">${row.rank_tier || tier.label}</td>
+                            <td class="py-3 px-4 text-cyanAccent font-bold">${evAcc}%</td>
+                            <td class="py-3 px-4 text-right font-black text-neon text-sm">$${scoreNum.toLocaleString()}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (e) {
+                renderFallbackBjLeaderboard(tbody);
+            }
+        }
+
+        function renderFallbackBjLeaderboard(tbody) {
+            const localBest = getSavedPersonalBestBankroll();
+            const rows = [];
+            if (localBest > 0) {
+                const t = getBlackjackRankTier(localBest, getEvAccuracyPercent());
+                rows.push({
+                    handle: 'YOU (LOCAL BEST)',
+                    mode: 'DAILY • ' + bjState.dateStr,
+                    tier: t.label,
+                    tierColor: t.color,
+                    evAcc: getEvAccuracyPercent() + '%',
+                    score: localBest
+                });
+            }
+            rows.push(
+                { handle: 'MIT_CARD_SHARK', mode: 'DAILY • ' + bjState.dateStr, tier: '[S] QUANT SHARK', tierColor: 'text-neon', evAcc: '100%', score: 3450 },
+                { handle: 'THORP_21_NODE', mode: 'DAILY • ' + bjState.dateStr, tier: '[A] CARD COUNTER', tierColor: 'text-cyanAccent', evAcc: '96%', score: 2150 },
+                { handle: 'S17_GRINDER', mode: 'DAILY • ' + bjState.dateStr, tier: '[B] SHARP', tierColor: 'text-purpleAccent', evAcc: '91%', score: 1425 }
+            );
+            rows.sort((a, b) => b.score - a.score);
+
+            tbody.innerHTML = rows.map((r, i) => `
+                <tr class="hover:bg-white/[0.03] transition-colors">
+                    <td class="py-3 px-4 font-bold text-slate-400">#${i + 1}</td>
+                    <td class="py-3 px-4 font-bold text-white">${r.handle}</td>
+                    <td class="py-3 px-4 text-slate-400">${r.mode}</td>
+                    <td class="py-3 px-4 font-bold ${r.tierColor}">${r.tier}</td>
+                    <td class="py-3 px-4 text-cyanAccent font-bold">${r.evAcc}</td>
+                    <td class="py-3 px-4 text-right font-black text-neon text-sm">$${r.score.toLocaleString()}</td>
+                </tr>
+            `).join('');
+        }
+
+        function toggleLeaderboardView(forceShow) {
+            const tableView = document.getElementById('bj-table-view');
+            const lbView = document.getElementById('bj-leaderboard-view');
+            const tabBtn = document.getElementById('tab-btn-leaderboard');
+            if (!tableView || !lbView) return;
+
+            const showLb = typeof forceShow === 'boolean' ? forceShow : lbView.classList.contains('hidden');
+            tableView.classList.toggle('hidden', showLb);
+            lbView.classList.toggle('hidden', !showLb);
+
+            if (tabBtn) {
+                tabBtn.textContent = showLb ? '🃏 Back to Table' : '🏆 Leaderboard';
+            }
+            if (showLb) {
+                fetchBlackjackLeaderboard();
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
+            if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+            initBlackjackGame('daily');
+        });
+    </script>
+</body>
+</html>

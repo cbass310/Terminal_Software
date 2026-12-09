@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Terminal Games | Strategy & Simulation</title>
+    <title>Terminal Arcade | Strategy &amp; Simulation</title>
     
     <link rel="icon" type="image/png" href="assets/images/favicon.png">
     
@@ -21,6 +21,7 @@
                         amberAccent: '#f59e0b',
                         cyanAccent: '#06b6d4',
                         redAccent: '#ef4444',
+                        purpleAccent: '#a855f7',
                         studio: '#0f172a',
                         brand: { DEFAULT: '#f59e0b', hover: '#d97706' }
                     },
@@ -59,7 +60,7 @@
             position: absolute;
             width: 10px;
             height: 10px;
-            border: 1px solid rgba(245, 158, 11, 0.5); /* brand fallback */
+            border: 1px solid rgba(245, 158, 11, 0.5);
             pointer-events: none;
         }
         .ad-terminal-bracket::before {
@@ -69,6 +70,13 @@
         .ad-terminal-bracket::after {
             bottom: 0; right: 0;
             border-left: none; border-top: none;
+        }
+
+        .line-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
         }
     </style>
 </head>
@@ -88,38 +96,37 @@
 
     <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
 
-    <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 relative z-10 flex flex-col md:flex-row gap-8">
+    <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 relative z-10 flex flex-col lg:flex-row gap-8">
         
+        <!-- LEFT SIDEBAR -->
         <aside class="w-full lg:w-[250px] flex-shrink-0 flex flex-col gap-5 lg:sticky lg:top-[90px] lg:h-[calc(100vh-140px)] overflow-y-auto hide-scrollbar border-r border-white/5 pr-4 -mt-1">
             
-            <a href="terminal-ai.html" class="flex items-center justify-between px-3 py-4 border border-transparent hover:border-cyanAccent/30 bg-black/40 backdrop-blur-md rounded-xl shadow-lg group transition-all cursor-pointer">
-                <div class="flex flex-col">
-                    <span class="font-impact text-xl tracking-wider text-white font-black leading-none group-hover:text-cyanAccent transition-colors group-hover:drop-shadow-[0_0_8px_rgba(6,182,212,0.8)]">TERMINAL <span class="text-brand italic font-heading text-lg group-hover:text-cyanAccent transition-colors">A.I.</span></span>
-                    <span class="text-[9px] font-mono text-slate-500 tracking-widest uppercase mt-1 group-hover:text-cyanAccent/70 transition-colors">v4.2 // SYS_CORE</span>
-                </div>
+            <a href="terminal-ai.html" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/5 border border-cyanAccent/30 hover:border-cyanAccent shadow-[0_0_15px_rgba(6,182,212,0.12)] transition-all">
+                <span class="font-heading font-black text-[10px] xl:text-[11px] tracking-wider uppercase leading-tight whitespace-nowrap text-white">ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">ANYTHING</span></span>
+                <span class="text-cyanAccent font-mono text-xs font-bold shrink-0">→</span>
             </a>
             
-            <div id="folder-gaming" class="flex flex-col gap-1 mt-2">
+            <div id="folder-gaming" class="flex flex-col gap-1 mt-1">
                 <div class="flex justify-between items-center pl-3 mb-2 pr-2">
                     <div class="flex items-center gap-2">
-                        <span class="text-[10px] text-slate-500 font-mono uppercase tracking-widest">Gaming Division</span>
+                        <span class="text-[10px] text-slate-500 font-mono uppercase tracking-widest">Terminal Arcade</span>
                     </div>
                 </div>
                 
-                <button class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/20 bg-white/10 shadow-lg group transition-colors cursor-default">
-                    <span class="text-brand font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Game Library
+                <button onclick="setArcadeCategory('all')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/15 border-l-2 border-l-brand bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1">
+                    <span class="text-brand font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Terminal Arcade
                 </button>
             </div>
             
             <div class="flex flex-col gap-1 mt-2">
                 <div class="text-[10px] text-slate-500 font-mono uppercase tracking-widest pl-3 mb-2">Cross-Division</div>
-                <a href="dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-neon group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(57,255,20,0.6)] shrink-0"></span> Sports Matrix
                 </a>
-                <a href="crypto-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="crypto-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(6,182,212,0.6)] shrink-0"></span> Crypto Radar
                 </a>
-                <a href="https://terminalsoftware.online/predictions-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="predictions-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-[#a855f7] group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(168,85,247,0.6)] shrink-0"></span> Prediction Markets
                 </a>
             </div>
@@ -143,148 +150,130 @@
             </div>
         </aside>
 
-        <div class="flex-grow w-full min-h-[500px] overflow-hidden">
+        <!-- MAIN ARCADE PORTAL CONTENT -->
+        <div class="flex-grow w-full min-h-[500px] min-w-0">
             
-            <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-4 border-b border-white/10 pb-6">
+            <!-- HEADER -->
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-6 gap-4 border-b border-white/10 pb-6">
                 <div>
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/10 border border-brand/30 text-brand font-mono text-[10px] font-bold uppercase tracking-widest mb-3">
+                        <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>
+                        INSTANT PLAY // ZERO PAYWALLS
+                    </div>
                     <h1 class="font-impact text-4xl sm:text-5xl font-black text-white uppercase tracking-widest mb-2">
-                        Game <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-brand">Library</span>
+                        Terminal <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent via-neon to-brand">Arcade</span>
                     </h1>
                     <p class="text-slate-400 font-mono text-xs uppercase tracking-widest">
                         Deep strategy. Institutional simulation. Play the math.
                     </p>
                 </div>
+                <div class="flex items-center gap-3 font-mono text-[10px]">
+                    <div class="px-3 py-2 rounded-xl bg-studio/80 border border-white/10 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>
+                        <span class="text-slate-400 uppercase">LIVE ENGINES:</span>
+                        <span class="text-white font-bold">9 ONLINE</span>
+                    </div>
+                    <div class="px-3 py-2 rounded-xl bg-studio/80 border border-white/10 hidden sm:flex items-center gap-2">
+                        <span class="text-slate-400 uppercase">IN LAB:</span>
+                        <span class="text-cyanAccent font-bold">3 QUEUED</span>
+                    </div>
+                </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                
-                <a href="gridiron/index.html" class="group relative bg-black/60 backdrop-blur-xl p-8 rounded-3xl border border-white/10 hover:border-neon/50 transition duration-500 overflow-hidden shadow-2xl flex flex-col text-left h-full">
-                    <div class="absolute -top-24 -right-24 w-48 h-48 bg-neon/10 blur-[60px] rounded-full pointer-events-none group-hover:bg-neon/20 transition duration-700"></div>
-                    <div class="w-14 h-14 bg-background border border-neon/30 rounded-2xl flex items-center justify-center mb-6 shadow-[0_0_20px_rgba(57,255,20,0.2)] transform group-hover:-translate-y-2 transition duration-500 shrink-0">
-                        <span class="text-2xl">🏈</span>
+            <!-- DAILY SPOTLIGHT HERO STRIP -->
+            <section class="mb-7">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-2 h-2 rounded-full bg-brand animate-ping"></span>
+                        <h2 class="font-heading font-black text-xs sm:text-sm text-white uppercase tracking-widest">
+                            Today's Featured Slates
+                        </h2>
                     </div>
-                    <h2 class="font-heading text-2xl font-black text-white mb-2 uppercase tracking-wide group-hover:text-neon transition">Gridiron Simulator</h2>
-                    <p class="text-slate-400 font-bold uppercase tracking-widest text-[10px] mb-4">High-Speed Statistical Drafting</p>
-                    <p class="text-slate-300 text-sm font-medium leading-relaxed mb-6 flex-grow">
-                        Draft an untouchable dynasty and survive the math. Draft historical legends, challenge the AI Neural Net GM in 1v1 combat, and post your perfect 17-0 record to the global ledger.
-                    </p>
-                    <div class="mt-auto pt-4 border-t border-white/10">
-                        <span class="inline-flex items-center gap-2 text-neon font-bold uppercase tracking-widest text-[10px]">
-                            Initialize Engine
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3 h-3 transform group-hover:translate-x-2 transition"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
+                    <span id="daily-slate-date" class="font-mono text-[10px] font-bold text-cyanAccent bg-cyanAccent/10 border border-cyanAccent/30 px-2.5 py-1 rounded-lg uppercase tracking-widest">
+                        DAILY SLATE // LIVE
+                    </span>
+                </div>
+                <div id="arcade-spotlight-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Populated dynamically from ARCADE_CATALOG -->
+                </div>
+            </section>
+
+            <!-- GLOBAL HALL OF FAME // LIVE #1 OPERATORS STRIP -->
+            <section class="mb-7 bg-studio/75 backdrop-blur-xl border border-white/10 rounded-2xl p-4 shadow-2xl">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-2.5 border-b border-white/10">
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm">🏆</span>
+                        <h2 class="font-heading font-black text-xs sm:text-sm text-white uppercase tracking-widest">
+                            GLOBAL HALL OF FAME <span class="text-brand">// LIVE #1 OPERATORS</span>
+                        </h2>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="hof-sync-badge" class="font-mono text-[9px] font-bold text-neon bg-neon/10 border border-neon/30 px-2 py-0.5 rounded uppercase tracking-widest">
+                            SYNCING SUPABASE LEDGERS...
                         </span>
                     </div>
-                </a>
+                </div>
+                <div id="arcade-hof-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    <!-- Loading skeletons replaced dynamically by fetchGlobalHallOfFameLeaders() -->
+                </div>
+            </section>
 
-                <a href="hardwood/index.html" class="group relative bg-black/60 backdrop-blur-xl p-8 rounded-3xl border border-white/10 hover:border-orange-500/50 transition duration-500 overflow-hidden shadow-2xl flex flex-col text-left h-full">
-                    <div class="absolute -top-24 -left-24 w-48 h-48 bg-orange-500/10 blur-[60px] rounded-full pointer-events-none group-hover:bg-orange-500/20 transition duration-700"></div>
-                    <div class="w-14 h-14 bg-background border border-orange-500/30 rounded-2xl flex items-center justify-center mb-6 shadow-[0_0_20px_rgba(249,115,22,0.2)] transform group-hover:-translate-y-2 transition duration-500 shrink-0">
-                        <span class="text-2xl">🏀</span>
+            <!-- LIVE SEARCH BAR & COMPACT CATEGORY DROPDOWN -->
+            <section class="bg-studio/90 backdrop-blur-xl border border-white/10 rounded-2xl p-4 mb-6 shadow-2xl">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <!-- Search Input -->
+                    <div class="relative flex-grow">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+                        </svg>
+                        <input
+                            id="arcade-search-input"
+                            type="text"
+                            placeholder="Search Terminal Arcade..."
+                            autocomplete="off"
+                            class="w-full bg-background/90 border border-white/15 focus:border-neon focus:outline-none rounded-xl pl-10 pr-8 py-2.5 text-xs font-mono text-white placeholder-slate-500 transition-colors"
+                        >
+                        <button
+                            id="arcade-search-clear"
+                            type="button"
+                            onclick="clearArcadeSearch()"
+                            class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs font-mono px-1"
+                            title="Clear search"
+                        >✕</button>
                     </div>
-                    <h2 class="font-heading text-2xl font-black text-white mb-2 uppercase tracking-wide group-hover:text-orange-500 transition">Hardwood Simulator</h2>
-                    <p class="text-slate-400 font-bold uppercase tracking-widest text-[10px] mb-4">82-0 Dynasty Engine</p>
-                    <p class="text-slate-300 text-sm font-medium leading-relaxed mb-6 flex-grow">
-                        Draft a 5-man starting lineup using historical Win Shares (WS). Assemble the ultimate modern or classic NBA superteam to run the gauntlet and achieve the elusive 82-0 season.
-                    </p>
-                    <div class="mt-auto pt-4 border-t border-white/10">
-                        <span class="inline-flex items-center gap-2 text-orange-500 font-bold uppercase tracking-widest text-[10px]">
-                            Initialize Engine
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3 h-3 transform group-hover:translate-x-2 transition"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
-                        </span>
-                    </div>
-                </a>
 
-                <a href="baseball/index.html" class="group relative bg-black/60 backdrop-blur-xl p-8 rounded-3xl border border-white/10 hover:border-emerald-500/50 transition duration-500 overflow-hidden shadow-2xl flex flex-col text-left h-full">
-                    <div class="absolute -top-24 -right-24 w-48 h-48 bg-emerald-500/10 blur-[60px] rounded-full pointer-events-none group-hover:bg-emerald-500/20 transition duration-700"></div>
-                    <div class="w-14 h-14 bg-background border border-emerald-500/30 rounded-2xl flex items-center justify-center mb-6 shadow-[0_0_20px_rgba(16,185,129,0.2)] transform group-hover:-translate-y-2 transition duration-500 shrink-0">
-                        <span class="text-2xl">⚾</span>
+                    <!-- Compact Category Dropdown (<select>) -->
+                    <div class="relative flex-shrink-0 sm:w-64">
+                        <select
+                            id="arcade-category-select"
+                            onchange="setArcadeCategory(this.value)"
+                            aria-label="Filter Arcade Category"
+                            class="w-full appearance-none bg-background/90 border border-white/15 hover:border-white/30 focus:border-neon focus:outline-none rounded-xl pl-4 pr-10 py-2.5 text-xs font-mono font-bold text-white uppercase tracking-wider cursor-pointer transition-colors shadow-[0_0_15px_rgba(0,0,0,0.4)]"
+                        >
+                            <!-- Populated dynamically with live counts -->
+                        </select>
+                        <svg class="w-4 h-4 text-neon absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/>
+                        </svg>
                     </div>
-                    <h2 class="font-heading text-2xl font-black text-white mb-2 uppercase tracking-wide group-hover:text-emerald-400 transition">Diamond 162-0 Simulator</h2>
-                    <p class="text-slate-400 font-bold uppercase tracking-widest text-[10px] mb-4">Sabermetric WAR Drafting</p>
-                    <p class="text-slate-300 text-sm font-medium leading-relaxed mb-6 flex-grow">
-                        Draft a 6-slot diamond rotation and lineup using historical Wins Above Replacement (WAR). Link franchise eras on the interactive diamond and chase a 162-0 Cooperstown run.
-                    </p>
-                    <div class="mt-auto pt-4 border-t border-white/10">
-                        <span class="inline-flex items-center gap-2 text-emerald-400 font-bold uppercase tracking-widest text-[10px]">
-                            Initialize Engine
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3 h-3 transform group-hover:translate-x-2 transition"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
-                        </span>
-                    </div>
-                </a>
+                </div>
+            </section>
 
-                <a href="hockey/index.html" class="group relative bg-black/60 backdrop-blur-xl p-8 rounded-3xl border border-white/10 hover:border-sky-400/50 transition duration-500 overflow-hidden shadow-2xl flex flex-col text-left h-full">
-                    <div class="absolute -top-24 -left-24 w-48 h-48 bg-sky-400/10 blur-[60px] rounded-full pointer-events-none group-hover:bg-sky-400/20 transition duration-700"></div>
-                    <div class="w-14 h-14 bg-background border border-sky-400/30 rounded-2xl flex items-center justify-center mb-6 shadow-[0_0_20px_rgba(56,189,248,0.2)] transform group-hover:-translate-y-2 transition duration-500 shrink-0">
-                        <span class="text-2xl">🏒</span>
-                    </div>
-                    <h2 class="font-heading text-2xl font-black text-white mb-2 uppercase tracking-wide group-hover:text-sky-400 transition">Rink 82-0 Simulator</h2>
-                    <p class="text-slate-400 font-bold uppercase tracking-widest text-[10px] mb-4">Ice Dynasty Point Shares</p>
-                    <p class="text-slate-300 text-sm font-medium leading-relaxed mb-6 flex-grow">
-                        Assemble a 6-man starting unit on the glowing ice rink using historical Point Shares (PS). Balance elite wingers, Norris blueliners, and a Vezina crease to post an 82-0 record.
-                    </p>
-                    <div class="mt-auto pt-4 border-t border-white/10">
-                        <span class="inline-flex items-center gap-2 text-sky-400 font-bold uppercase tracking-widest text-[10px]">
-                            Initialize Engine
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3 h-3 transform group-hover:translate-x-2 transition"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
-                        </span>
-                    </div>
-                </a>
-
-                <a href="nascar/index.html" class="group relative bg-black/60 backdrop-blur-xl p-8 rounded-3xl border border-white/10 hover:border-redAccent/50 transition duration-500 overflow-hidden shadow-2xl flex flex-col text-left h-full">
-                    <div class="absolute -bottom-24 -right-24 w-48 h-48 bg-redAccent/10 blur-[60px] rounded-full pointer-events-none group-hover:bg-redAccent/20 transition duration-700"></div>
-                    <div class="w-14 h-14 bg-background border border-redAccent/30 rounded-2xl flex items-center justify-center mb-6 shadow-[0_0_20px_rgba(239,68,68,0.2)] transform group-hover:-translate-y-2 transition duration-500 shrink-0">
-                        <span class="text-2xl">🏁</span>
-                    </div>
-                    <h2 class="font-heading text-2xl font-black text-white mb-2 uppercase tracking-wide group-hover:text-redAccent transition">Apex 36-0 Simulator</h2>
-                    <p class="text-slate-400 font-bold uppercase tracking-widest text-[10px] mb-4">4-Bay Motorsport Telemetry</p>
-                    <p class="text-slate-300 text-sm font-medium leading-relaxed mb-6 flex-grow">
-                        Build a 4-bay stock car racing syndicate with a Flagship Lead Driver, two wingmen, and a Hall of Fame Crew Chief. Match factory OEM manufacturers (+2 Chem) across a 36-race season.
-                    </p>
-                    <div class="mt-auto pt-4 border-t border-white/10">
-                        <span class="inline-flex items-center gap-2 text-redAccent font-bold uppercase tracking-widest text-[10px]">
-                            Initialize Engine
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3 h-3 transform group-hover:translate-x-2 transition"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
-                        </span>
-                    </div>
-                </a>
-
-                <a href="squared-circle-tycoon.html" class="group relative bg-black/60 backdrop-blur-xl p-8 rounded-3xl border border-white/10 hover:border-brand/50 transition duration-500 overflow-hidden shadow-2xl flex flex-col text-left h-full">
-                    <div class="absolute -bottom-24 -left-24 w-48 h-48 bg-brand/10 blur-[60px] rounded-full pointer-events-none group-hover:bg-brand/20 transition duration-700"></div>
-                    <div class="w-14 h-14 bg-background border border-brand/30 rounded-2xl flex items-center justify-center mb-6 shadow-[0_0_20px_rgba(245,158,11,0.2)] transform group-hover:-translate-y-2 transition duration-500 shrink-0">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6 text-brand"><path stroke-linecap="round" stroke-linejoin="round" d="M14.25 6.087c0-.355.186-.676.401-.959.221-.29.349-.634.349-1.003 0-1.036-1.007-1.875-2.25-1.875s-2.25.84-2.25 1.875c0 .369.128.713.349 1.003.215.283.401.604.401.959v0a1.5 1.5 0 01-1.5 1.5 2.25 2.25 0 00-2.25 2.25v10.5c0 1.243 1.007 2.25 2.25 2.25h10.5c1.243 0 2.25-1.007 2.25-2.25v-10.5a2.25 2.25 0 00-2.25-2.25 1.5 1.5 0 01-1.5-1.5v0z" /></svg>
-                    </div>
-                    <h2 class="font-heading text-2xl font-black text-white mb-2 uppercase tracking-wide group-hover:text-brand transition">Squared Circle Tycoon</h2>
-                    <p class="text-slate-400 font-bold uppercase tracking-widest text-[10px] mb-4">Management RPG Simulation</p>
-                    <p class="text-slate-300 text-sm font-medium leading-relaxed mb-6 flex-grow">
-                        A deep, premium professional wrestling management and booking simulation game. Run your own promotion, manage rosters, book events, and climb the Global Hall of Fame.
-                    </p>
-                    <div class="mt-auto pt-4 border-t border-white/10">
-                        <span class="inline-flex items-center gap-2 text-brand font-bold uppercase tracking-widest text-[10px]">
-                            View Details
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3 h-3 transform group-hover:translate-x-2 transition"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
-                        </span>
-                    </div>
-                </a>
-
-                <a href="sportsbook/index.html" class="group relative bg-black/60 backdrop-blur-xl p-8 rounded-3xl border border-white/10 hover:border-redAccent/50 transition duration-500 overflow-hidden shadow-2xl flex flex-col text-left h-full">
-                    <div class="absolute -bottom-24 -right-24 w-48 h-48 bg-redAccent/10 blur-[60px] rounded-full pointer-events-none group-hover:bg-redAccent/20 transition duration-700"></div>
-                    <div class="w-14 h-14 bg-background border border-redAccent/30 rounded-2xl flex items-center justify-center mb-6 shadow-[0_0_20px_rgba(239,68,68,0.2)] transform group-hover:-translate-y-2 transition duration-500 shrink-0">
-                        <span class="text-2xl">📉</span>
-                    </div>
-                    <h2 class="font-heading text-2xl font-black text-white mb-2 uppercase tracking-wide group-hover:text-redAccent transition">Offshore Tycoon</h2>
-                    <p class="text-slate-400 font-bold uppercase tracking-widest text-[10px] mb-4">Quantitative Data Survival</p>
-                    <p class="text-slate-300 text-sm font-medium leading-relaxed mb-6 flex-grow">
-                        Run the ultimate offshore sportsbook. Set real-world lines against live institutional telemetry, balance your liabilities, and survive targeted EV+ attacks from sharp AI syndicates.
-                    </p>
-                    <div class="mt-auto pt-4 border-t border-white/10">
-                        <span class="inline-flex items-center gap-2 text-redAccent font-bold uppercase tracking-widest text-[10px]">
-                            Open Terminal
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3 h-3 transform group-hover:translate-x-2 transition"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
-                        </span>
-                    </div>
-                </a>
-
+            <!-- CATALOG GRID -->
+            <div id="arcade-catalog-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                <!-- Populated dynamically from ARCADE_CATALOG -->
             </div>
+
+            <!-- EMPTY SEARCH STATE -->
+            <div id="arcade-empty-state" class="hidden bg-studio/60 border border-white/10 rounded-2xl p-12 text-center my-6">
+                <div class="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mx-auto mb-4 text-cyanAccent font-mono text-lg">?</div>
+                <h3 class="font-heading font-black text-white text-lg uppercase tracking-wider mb-2">No Matching Arcade Engines</h3>
+                <p class="font-mono text-xs text-slate-400 mb-6">No titles matched your current search or category filter.</p>
+                <button onclick="resetArcadeFilters()" class="px-5 py-2.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-xs font-bold uppercase tracking-widest transition-all">
+                    Reset Filters
+                </button>
+            </div>
+
         </div>
     </main>
 
@@ -294,9 +283,844 @@
     <script src="assets/js/auth.js"></script>
     <script src="assets/js/components.js"></script>
     <script>
+        // ============================================================================
+        // 1. DATA-DRIVEN GAME CATALOG (ARCADE_CATALOG)
+        // ============================================================================
+        const ARCADE_CATALOG = [
+            {
+                id: 'gridiron-17-0',
+                title: 'Gridiron 17-0 Simulator',
+                subtitle: 'High-Speed Statistical Drafting',
+                category: 'sports',
+                categoryLabel: 'SPORTS DYNASTY',
+                sportId: 'gridiron',
+                href: 'gridiron/index.html',
+                status: 'live',
+                featured: true,
+                ctaLabel: 'Initialize Engine',
+                accent: 'neon',
+                tags: ['nfl', 'football', 'gridiron', '17-0', 'dynasty', 'draft', 'av', 'sports'],
+                description: 'Draft an untouchable football dynasty using historical Approximate Value (AV), battle the AI GM, and chase a 17-0 perfection run.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-[#39ff14]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <ellipse cx="12" cy="12" rx="9" ry="5.5" transform="rotate(-35 12 12)"/>
+                    <path d="M8.5 15.5l7-7M10 11l2 2M12 9l2 2M14 7l1.5 1.5M6.5 12.5l5 5M12.5 6.5l5 5"/>
+                </svg>`
+            },
+            {
+                id: 'hardwood-82-0',
+                title: 'Hardwood 82-0 Simulator',
+                subtitle: '82-0 Dynasty Engine',
+                category: 'sports',
+                categoryLabel: 'SPORTS DYNASTY',
+                sportId: 'hardwood',
+                href: 'hardwood/index.html',
+                status: 'live',
+                featured: true,
+                ctaLabel: 'Initialize Engine',
+                accent: 'orange',
+                tags: ['nba', 'basketball', 'hardwood', '82-0', 'dynasty', 'draft', 'win shares', 'sports'],
+                description: 'Assemble a 5-man starting lineup using historical Win Shares (WS). Link franchise eras and run the gauntlet for an 82-0 season.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-orange-400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M3.6 9h16.8M3.6 15h16.8M12 3v18M6.5 4.8c3 3.5 3 10.9 0 14.4M17.5 4.8c-3 3.5-3 10.9 0 14.4"/>
+                </svg>`
+            },
+            {
+                id: 'diamond-162-0',
+                title: 'Diamond 162-0 Simulator',
+                subtitle: 'Sabermetric WAR Drafting',
+                category: 'sports',
+                categoryLabel: 'SPORTS DYNASTY',
+                sportId: 'baseball',
+                href: 'baseball/index.html',
+                status: 'live',
+                featured: false,
+                ctaLabel: 'Initialize Engine',
+                accent: 'emerald',
+                tags: ['mlb', 'baseball', 'diamond', '162-0', 'war', 'sabermetrics', 'dynasty', 'sports'],
+                description: 'Draft a 6-slot diamond rotation and lineup using historical Wins Above Replacement (WAR) and chase a 162-0 Cooperstown run.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-emerald-400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="12 2 22 12 12 22 2 12 12 2"/>
+                    <circle cx="12" cy="12" r="2.2"/>
+                    <circle cx="12" cy="6" r="1"/>
+                    <circle cx="18" cy="12" r="1"/>
+                    <circle cx="12" cy="18" r="1"/>
+                    <circle cx="6" cy="12" r="1"/>
+                </svg>`
+            },
+            {
+                id: 'rink-82-0',
+                title: 'Rink 82-0 Simulator',
+                subtitle: 'Ice Dynasty Point Shares',
+                category: 'sports',
+                categoryLabel: 'SPORTS DYNASTY',
+                sportId: 'hockey',
+                href: 'hockey/index.html',
+                status: 'live',
+                featured: false,
+                ctaLabel: 'Initialize Engine',
+                accent: 'sky',
+                tags: ['nhl', 'hockey', 'rink', '82-0', 'point shares', 'ice', 'dynasty', 'sports'],
+                description: 'Assemble a 6-man starting unit on the glowing ice rink using Point Shares (PS). Balance elite wingers, blueliners, and a Vezina crease.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-sky-400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 18l6-2 10-11"/>
+                    <path d="M20 18l-6-2L4 5"/>
+                    <ellipse cx="12" cy="19.5" rx="3.5" ry="1.5"/>
+                </svg>`
+            },
+            {
+                id: 'apex-36-0',
+                title: 'Apex 36-0 Simulator',
+                subtitle: '4-Bay Motorsport Telemetry',
+                category: 'sports',
+                categoryLabel: 'SPORTS DYNASTY',
+                sportId: 'nascar',
+                href: 'nascar/index.html',
+                status: 'live',
+                featured: false,
+                ctaLabel: 'Initialize Engine',
+                accent: 'red',
+                tags: ['nascar', 'racing', 'apex', '36-0', 'motorsport', 'stock car', 'dynasty', 'sports'],
+                description: 'Build a 4-bay stock car racing syndicate with a Flagship Driver, wingmen, and Hall of Fame Crew Chief across a 36-race slate.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-red-500" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
+                    <line x1="4" y1="22" x2="4" y2="15"/>
+                    <path d="M8 4v10M12 5v10M16 4v10M4 9h16"/>
+                </svg>`
+            },
+            {
+                id: 'offshore-tycoon',
+                title: 'Offshore Tycoon',
+                subtitle: 'Quantitative Data Survival',
+                category: 'tycoon',
+                categoryLabel: 'TYCOON & SIMS',
+                sportId: null,
+                href: 'sportsbook/index.html',
+                status: 'live',
+                featured: true,
+                ctaLabel: 'Open Terminal',
+                accent: 'redAmber',
+                tags: ['sportsbook', 'offshore', 'tycoon', 'odds', 'bookmaker', 'ev', 'sharp', 'simulation'],
+                description: 'Run an offshore sportsbook. Set real-world lines, balance book liabilities, and survive targeted +EV syndicate attacks.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-red-400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
+                    <polyline points="16 7 22 7 22 13"/>
+                    <line x1="2" y1="20" x2="22" y2="20"/>
+                </svg>`
+            },
+            {
+                id: 'squared-circle-tycoon',
+                title: 'Squared Circle Tycoon',
+                subtitle: 'Management RPG Simulation',
+                category: 'tycoon',
+                categoryLabel: 'TYCOON & SIMS',
+                sportId: null,
+                href: 'squared-circle-tycoon.html',
+                status: 'live',
+                featured: false,
+                ctaLabel: 'View Details',
+                accent: 'brand',
+                tags: ['wrestling', 'squared circle', 'tycoon', 'rpg', 'promoter', 'booking', 'management'],
+                description: 'Deep professional wrestling promotion and booking simulator. Manage rosters, book rivalries, and climb the Global Hall of Fame.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-[#f59e0b]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2"/>
+                    <line x1="3" y1="9" x2="21" y2="9"/>
+                    <line x1="3" y1="15" x2="21" y2="15"/>
+                    <circle cx="12" cy="12" r="2.5"/>
+                </svg>`
+            },
+            {
+                id: 'grid-poker-4x4',
+                title: 'Grid Poker (Daily 4x4)',
+                subtitle: 'Shared Card Engine // Daily Deck',
+                category: 'cards',
+                categoryLabel: 'CARD & STRATEGY',
+                sportId: null,
+                bestStorageKey: 'terminal_best_gridpoker',
+                href: 'poker/index.html',
+                status: 'live',
+                featured: false,
+                ctaLabel: 'Deal Daily 4x4',
+                accent: 'purple',
+                tags: ['poker', 'grid', 'cards', 'daily', '4x4', 'strategy'],
+                description: 'Build high-scoring poker hands across a 4x4 grid. New daily deck every morning.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-purple-400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="7" height="7" rx="1"/>
+                    <rect x="14" y="3" width="7" height="7" rx="1"/>
+                    <rect x="14" y="14" width="7" height="7" rx="1"/>
+                    <rect x="3" y="14" width="7" height="7" rx="1"/>
+                </svg>`
+            },
+            // --- 4 COMING SOON / IN DEVELOPMENT TEASER CARDS ---
+            {
+                id: 'blackjack-ev-blitz',
+                title: 'Blackjack +EV Blitz',
+                subtitle: 'Optimal-Play 21 & Streak Grading',
+                category: 'cards',
+                categoryLabel: 'CARD & STRATEGY',
+                sportId: null,
+                bestStorageKey: 'terminal_best_blackjack',
+                bestFormat: 'currency',
+                href: 'blackjack/index.html',
+                status: 'live',
+                featured: false,
+                ctaLabel: 'Deal 21 Blitz',
+                accent: 'cyan',
+                tags: ['blackjack', '21', 'ev', 'cards', 'math', 'casino', 'strategy'],
+                description: 'Fast-paced 21 with streak multipliers and optional optimal-play math grading.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="3" width="12" height="16" rx="2"/>
+                    <path d="M16 7h2a2 2 0 012 2v10a2 2 0 01-2 2H9"/>
+                    <path d="M10 8l2 3-2 3-2-3 2-3z"/>
+                </svg>`
+            },
+            // --- 3 COMING SOON / IN DEVELOPMENT TEASER CARDS ---
+            {
+                id: 'terminal-solitaire',
+                title: 'Terminal Solitaire',
+                subtitle: 'Seeded Klondike & Timer Ranks',
+                category: 'cards',
+                categoryLabel: 'CARD & STRATEGY',
+                sportId: null,
+                href: null,
+                status: 'coming_soon',
+                featured: false,
+                ctaLabel: 'LOCKED // COMING SOON',
+                accent: 'emerald',
+                tags: ['solitaire', 'klondike', 'cards', 'patience', 'daily', 'seeded'],
+                description: 'Classic Klondike Solitaire rebuilt in dark neon with daily seeded deals & timer ranks.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-emerald-400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 4L6 11c-1.5 1.8-.2 4.5 2.2 4.5h1.8l-1 4.5h6l-1-4.5h1.8c2.4 0 3.7-2.7 2.2-4.5L12 4z"/>
+                </svg>`
+            },
+            {
+                id: 'last-card-color-clash',
+                title: 'Last Card (Color Clash)',
+                subtitle: '4-Player AI Shedding Arena',
+                category: 'cards',
+                categoryLabel: 'CARD & STRATEGY',
+                sportId: null,
+                href: null,
+                status: 'coming_soon',
+                featured: false,
+                ctaLabel: 'LOCKED // COMING SOON',
+                accent: 'roseAmber',
+                tags: ['last card', 'uno', 'color clash', 'cards', 'shedding', 'ai'],
+                description: 'Fast-paced color & number shedding against 3 sharp AI bots. Watch out for +4 chains.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-rose-400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                </svg>`
+            },
+            {
+                id: 'daily-quant-sudoku',
+                title: 'Daily Quant Sudoku',
+                subtitle: '9x9 Logic Matrix // 3 Tiers',
+                category: 'puzzles',
+                categoryLabel: 'DAILY PUZZLES',
+                sportId: null,
+                href: null,
+                status: 'coming_soon',
+                featured: false,
+                ctaLabel: 'LOCKED // COMING SOON',
+                accent: 'neon',
+                tags: ['sudoku', 'puzzle', 'logic', 'daily', 'quant', 'numbers', '9x9'],
+                description: 'Clean dark-mode 9x9 logic grids with Easy, Quant, and Brutal daily tiers.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-[#39ff14]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2"/>
+                    <line x1="9" y1="3" x2="9" y2="21"/>
+                    <line x1="15" y1="3" x2="15" y2="21"/>
+                    <line x1="3" y1="9" x2="21" y2="9"/>
+                    <line x1="3" y1="15" x2="21" y2="15"/>
+                </svg>`
+            }
+        ];
+
+        const ARCADE_CATEGORIES = [
+            { id: 'all', label: 'ALL CATEGORIES' },
+            { id: 'sports', label: 'SPORTS DYNASTY' },
+            { id: 'cards', label: 'CARD & STRATEGY' },
+            { id: 'tycoon', label: 'TYCOON & SIMS' },
+            { id: 'puzzles', label: 'DAILY PUZZLES' }
+        ];
+
+        // Accent style dictionary for consistent dark/neon glass cards
+        const ACCENT_THEMES = {
+            neon: {
+                cardBorderHover: 'hover:border-[#39ff14]/60 hover:shadow-[0_0_25px_rgba(57,255,20,0.14)]',
+                spotlightBorder: 'border-[#39ff14]/40 hover:border-[#39ff14] shadow-[0_0_25px_rgba(57,255,20,0.12)]',
+                glowOrb: 'bg-[#39ff14]/10 group-hover:bg-[#39ff14]/20',
+                iconBox: 'border-[#39ff14]/35 shadow-[0_0_18px_rgba(57,255,20,0.2)]',
+                pill: 'bg-[#39ff14]/10 border-[#39ff14]/30 text-[#39ff14]',
+                titleHover: 'group-hover:text-[#39ff14]',
+                ctaBtn: 'bg-[#39ff14]/15 hover:bg-[#39ff14] text-[#39ff14] hover:text-black border border-[#39ff14]/40'
+            },
+            orange: {
+                cardBorderHover: 'hover:border-orange-500/60 hover:shadow-[0_0_25px_rgba(249,115,22,0.15)]',
+                spotlightBorder: 'border-orange-500/40 hover:border-orange-400 shadow-[0_0_25px_rgba(249,115,22,0.12)]',
+                glowOrb: 'bg-orange-500/10 group-hover:bg-orange-500/20',
+                iconBox: 'border-orange-500/35 shadow-[0_0_18px_rgba(249,115,22,0.2)]',
+                pill: 'bg-orange-500/10 border-orange-500/30 text-orange-400',
+                titleHover: 'group-hover:text-orange-400',
+                ctaBtn: 'bg-orange-500/15 hover:bg-orange-500 text-orange-400 hover:text-black border border-orange-500/40'
+            },
+            emerald: {
+                cardBorderHover: 'hover:border-emerald-400/60 hover:shadow-[0_0_25px_rgba(16,185,129,0.15)]',
+                spotlightBorder: 'border-emerald-400/40 hover:border-emerald-400 shadow-[0_0_25px_rgba(16,185,129,0.12)]',
+                glowOrb: 'bg-emerald-500/10 group-hover:bg-emerald-500/20',
+                iconBox: 'border-emerald-500/35 shadow-[0_0_18px_rgba(16,185,129,0.2)]',
+                pill: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400',
+                titleHover: 'group-hover:text-emerald-400',
+                ctaBtn: 'bg-emerald-500/15 hover:bg-emerald-400 text-emerald-400 hover:text-black border border-emerald-500/40'
+            },
+            sky: {
+                cardBorderHover: 'hover:border-sky-400/60 hover:shadow-[0_0_25px_rgba(56,189,248,0.15)]',
+                spotlightBorder: 'border-sky-400/40 hover:border-sky-400 shadow-[0_0_25px_rgba(56,189,248,0.12)]',
+                glowOrb: 'bg-sky-400/10 group-hover:bg-sky-400/20',
+                iconBox: 'border-sky-400/35 shadow-[0_0_18px_rgba(56,189,248,0.2)]',
+                pill: 'bg-sky-400/10 border-sky-400/30 text-sky-400',
+                titleHover: 'group-hover:text-sky-400',
+                ctaBtn: 'bg-sky-400/15 hover:bg-sky-400 text-sky-400 hover:text-black border border-sky-400/40'
+            },
+            red: {
+                cardBorderHover: 'hover:border-red-500/60 hover:shadow-[0_0_25px_rgba(239,68,68,0.15)]',
+                spotlightBorder: 'border-red-500/40 hover:border-red-500 shadow-[0_0_25px_rgba(239,68,68,0.12)]',
+                glowOrb: 'bg-red-500/10 group-hover:bg-red-500/20',
+                iconBox: 'border-red-500/35 shadow-[0_0_18px_rgba(239,68,68,0.2)]',
+                pill: 'bg-red-500/10 border-red-500/30 text-red-400',
+                titleHover: 'group-hover:text-red-400',
+                ctaBtn: 'bg-red-500/15 hover:bg-red-500 text-red-400 hover:text-black border border-red-500/40'
+            },
+            redAmber: {
+                cardBorderHover: 'hover:border-red-500/60 hover:shadow-[0_0_25px_rgba(239,68,68,0.16)]',
+                spotlightBorder: 'border-red-500/40 hover:border-amber-400 shadow-[0_0_25px_rgba(239,68,68,0.14)]',
+                glowOrb: 'bg-gradient-to-br from-red-500/15 to-amber-500/15 group-hover:from-red-500/25 group-hover:to-amber-500/25',
+                iconBox: 'border-red-500/40 shadow-[0_0_18px_rgba(239,68,68,0.22)]',
+                pill: 'bg-red-500/10 border-red-500/30 text-amber-400',
+                titleHover: 'group-hover:text-red-400',
+                ctaBtn: 'bg-red-500/15 hover:bg-red-500 text-red-400 hover:text-black border border-red-500/40'
+            },
+            brand: {
+                cardBorderHover: 'hover:border-[#f59e0b]/60 hover:shadow-[0_0_25px_rgba(245,158,11,0.15)]',
+                spotlightBorder: 'border-[#f59e0b]/40 hover:border-[#f59e0b] shadow-[0_0_25px_rgba(245,158,11,0.12)]',
+                glowOrb: 'bg-[#f59e0b]/10 group-hover:bg-[#f59e0b]/20',
+                iconBox: 'border-[#f59e0b]/35 shadow-[0_0_18px_rgba(245,158,11,0.2)]',
+                pill: 'bg-[#f59e0b]/10 border-[#f59e0b]/30 text-[#f59e0b]',
+                titleHover: 'group-hover:text-[#f59e0b]',
+                ctaBtn: 'bg-[#f59e0b]/15 hover:bg-[#f59e0b] text-[#f59e0b] hover:text-black border border-[#f59e0b]/40'
+            },
+            purple: {
+                cardBorderHover: 'hover:border-purple-500/60 hover:shadow-[0_0_25px_rgba(168,85,247,0.18)]',
+                spotlightBorder: 'border-purple-500/40 hover:border-purple-400 shadow-[0_0_25px_rgba(168,85,247,0.14)]',
+                glowOrb: 'bg-purple-500/10 group-hover:bg-purple-500/20',
+                iconBox: 'border-purple-500/35 shadow-[0_0_18px_rgba(168,85,247,0.25)]',
+                pill: 'bg-purple-500/10 border-purple-500/30 text-purple-400',
+                titleHover: 'group-hover:text-purple-400',
+                ctaBtn: 'bg-purple-500/15 hover:bg-purple-500 text-purple-300 hover:text-white border border-purple-500/40'
+            },
+            cyan: {
+                cardBorderHover: 'hover:border-cyanAccent/60 hover:shadow-[0_0_25px_rgba(6,182,212,0.18)]',
+                spotlightBorder: 'border-cyanAccent/40 hover:border-cyanAccent shadow-[0_0_25px_rgba(6,182,212,0.14)]',
+                glowOrb: 'bg-cyanAccent/10 group-hover:bg-cyanAccent/20',
+                iconBox: 'border-cyanAccent/35 shadow-[0_0_18px_rgba(6,182,212,0.25)]',
+                pill: 'bg-cyanAccent/10 border-cyanAccent/30 text-cyanAccent',
+                titleHover: 'group-hover:text-cyanAccent',
+                ctaBtn: 'bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40'
+            },
+            roseAmber: {
+                cardBorderHover: 'hover:border-rose-500/50 hover:shadow-[0_0_22px_rgba(244,63,94,0.14)]',
+                spotlightBorder: 'border-rose-500/40',
+                glowOrb: 'bg-rose-500/10 group-hover:bg-rose-500/20',
+                iconBox: 'border-rose-500/35 shadow-[0_0_18px_rgba(244,63,94,0.2)]',
+                pill: 'bg-rose-500/10 border-rose-500/30 text-rose-400',
+                titleHover: 'group-hover:text-rose-400',
+                ctaBtn: ''
+            }
+        };
+
+        let activeArcadeCategory = 'all';
+        let activeArcadeSearch = '';
+
+        // ============================================================================
+        // 2. PERSONAL BEST SYNC (localStorage)
+        // ============================================================================
+        function getGamePersonalBest(game) {
+            if (!game || typeof localStorage === 'undefined') return null;
+
+            // Check custom bestStorageKey (e.g. 'terminal_best_gridpoker', 'terminal_best_blackjack')
+            if (game.bestStorageKey) {
+                try {
+                    const raw = localStorage.getItem(game.bestStorageKey);
+                    if (!raw) return null;
+                    let val = 0;
+                    if (raw.trim().startsWith('{')) {
+                        const parsed = JSON.parse(raw);
+                        val = Number(parsed.score) || Number(parsed.bankroll) || 0;
+                    } else {
+                        val = Number(raw) || 0;
+                    }
+                    if (val > 0) {
+                        return game.bestFormat === 'currency'
+                            ? `$${val.toLocaleString()}`
+                            : `${val.toLocaleString()} PTS`;
+                    }
+                } catch (e) {}
+                return null;
+            }
+
+            const sportId = game.sportId;
+            if (!sportId) return null;
+
+            const modesToCheck = ['classic', 'iq', 'cap'];
+            let bestRecord = null;
+
+            for (const mode of modesToCheck) {
+                const key = `terminal_best_${sportId}_${mode}`;
+                try {
+                    const raw = localStorage.getItem(key);
+                    if (!raw) continue;
+
+                    // Support JSON object { wins, losses, totalScore } from dynasty-engine.js
+                    if (raw.trim().startsWith('{')) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && typeof parsed.wins === 'number' && typeof parsed.losses === 'number') {
+                            if (
+                                !bestRecord ||
+                                parsed.wins > bestRecord.wins ||
+                                (parsed.wins === bestRecord.wins && (parsed.totalScore || 0) > (bestRecord.totalScore || 0))
+                            ) {
+                                bestRecord = parsed;
+                            }
+                        }
+                    } else if (/^\d+\s*-\s*\d+$/.test(raw.trim())) {
+                        const [w, l] = raw.trim().split('-').map(n => parseInt(n.trim(), 10));
+                        if (!isNaN(w) && !isNaN(l)) {
+                            if (!bestRecord || w > bestRecord.wins) {
+                                bestRecord = { wins: w, losses: l };
+                            }
+                        }
+                    }
+                } catch (e) {
+                    // Ignore storage parse error
+                }
+            }
+
+            if (bestRecord && typeof bestRecord.wins === 'number' && typeof bestRecord.losses === 'number') {
+                return `${bestRecord.wins}-${bestRecord.losses}`;
+            }
+            return null;
+        }
+
+        // ============================================================================
+        // 2B. GLOBAL HALL OF FAME // LIVE #1 LEADERS (SUPABASE PARALLEL QUERIES)
+        // ============================================================================
+        const HOF_LEADERBOARD_CONFIGS = [
+            {
+                gameTitle: 'Gridiron 17-0',
+                href: 'gridiron/index.html',
+                table: 'gridiron_leaderboard',
+                orderCol: 'wins',
+                type: 'record',
+                accentText: 'text-[#39ff14]',
+                borderHover: 'hover:border-[#39ff14]/50'
+            },
+            {
+                gameTitle: 'Hardwood 82-0',
+                href: 'hardwood/index.html',
+                table: 'hardwood_leaderboard',
+                orderCol: 'wins',
+                type: 'record',
+                accentText: 'text-orange-400',
+                borderHover: 'hover:border-orange-400/50'
+            },
+            {
+                gameTitle: 'Diamond 162-0',
+                href: 'baseball/index.html',
+                table: 'baseball_leaderboard',
+                orderCol: 'wins',
+                type: 'record',
+                accentText: 'text-emerald-400',
+                borderHover: 'hover:border-emerald-400/50'
+            },
+            {
+                gameTitle: 'Rink 82-0',
+                href: 'hockey/index.html',
+                table: 'hockey_leaderboard',
+                orderCol: 'wins',
+                type: 'record',
+                accentText: 'text-sky-400',
+                borderHover: 'hover:border-sky-400/50'
+            },
+            {
+                gameTitle: 'Apex 36-0',
+                href: 'nascar/index.html',
+                table: 'nascar_leaderboard',
+                orderCol: 'wins',
+                type: 'record',
+                accentText: 'text-red-400',
+                borderHover: 'hover:border-red-400/50'
+            },
+            {
+                gameTitle: 'Grid Poker 4x4',
+                href: 'poker/index.html',
+                table: 'grid_poker_leaderboard',
+                orderCol: 'score',
+                type: 'points',
+                accentText: 'text-purple-400',
+                borderHover: 'hover:border-purple-400/50'
+            },
+            {
+                gameTitle: 'Blackjack +EV Blitz',
+                href: 'blackjack/index.html',
+                table: 'blackjack_blitz_leaderboard',
+                orderCol: 'score',
+                type: 'currency',
+                accentText: 'text-cyanAccent',
+                borderHover: 'hover:border-cyanAccent/50'
+            },
+            {
+                gameTitle: 'Offshore Tycoon',
+                href: 'sportsbook/index.html',
+                table: 'offshore_tycoon_leaderboard',
+                orderCol: 'final_bankroll',
+                type: 'bankroll',
+                accentText: 'text-amber-400',
+                borderHover: 'hover:border-amber-400/50'
+            }
+        ];
+
+        function renderHofSkeleton() {
+            const hofGrid = document.getElementById('arcade-hof-grid');
+            if (!hofGrid) return;
+            hofGrid.innerHTML = HOF_LEADERBOARD_CONFIGS.map(cfg => `
+                <a href="${cfg.href}" class="bg-background/80 border border-white/10 rounded-xl p-3 flex flex-col justify-between gap-1.5 animate-pulse no-underline">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400 truncate">${cfg.gameTitle}</span>
+                        <span class="font-mono text-[9px] font-bold ${cfg.accentText}">#1</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                        <span class="font-mono text-xs font-bold text-slate-500">SCANNING...</span>
+                        <span class="font-mono text-[10px] text-slate-600">--</span>
+                    </div>
+                </a>
+            `).join('');
+        }
+
+        function formatHofOperatorHandle(row) {
+            if (!row) return null;
+            if (row.operator_handle && String(row.operator_handle).trim()) {
+                return String(row.operator_handle).trim().toUpperCase();
+            }
+            if (row.username && String(row.username).trim()) {
+                return String(row.username).trim().toUpperCase();
+            }
+            if (row.user_email && String(row.user_email).includes('@')) {
+                const prefix = String(row.user_email).split('@')[0];
+                return (prefix.slice(0, 6) + '***').toUpperCase();
+            }
+            return 'OPERATOR_01';
+        }
+
+        function formatHofTopMetric(cfg, row) {
+            if (!row) return 'CLAIM #1';
+            if (cfg.type === 'record') {
+                const w = typeof row.wins === 'number' ? row.wins : Number(row.wins || 0);
+                const l = typeof row.losses === 'number' ? row.losses : Number(row.losses || 0);
+                return `${w}-${l}`;
+            }
+            if (cfg.type === 'points') {
+                const pts = Number(row.score || 0);
+                return `${pts.toLocaleString()} PTS`;
+            }
+            if (cfg.type === 'currency') {
+                const amt = Number(row.score || row.bankroll || 0);
+                return `$${amt.toLocaleString()}`;
+            }
+            if (cfg.type === 'bankroll') {
+                const b = Number(row.final_bankroll || row.bankroll || row.score || 0);
+                if (b >= 1000000) return `$${(b / 1000000).toFixed(2)}M`;
+                if (b >= 1000) return `$${(b / 1000).toFixed(0)}K`;
+                return `$${b.toLocaleString()}`;
+            }
+            return 'ACTIVE';
+        }
+
+        async function fetchGlobalHallOfFameLeaders() {
+            const hofGrid = document.getElementById('arcade-hof-grid');
+            const badgeEl = document.getElementById('hof-sync-badge');
+            if (!hofGrid) return;
+
+            renderHofSkeleton();
+
+            let dbClient = window.db;
+            if (!dbClient && typeof window.supabase !== 'undefined') {
+                try {
+                    dbClient = window.supabase.createClient(
+                        'https://pkyvpckvpnfksykhuqew.supabase.co',
+                        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBreXZwY2t2cG5ma3N5a2h1cWV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NzY2MzUsImV4cCI6MjA5MjE1MjYzNX0.k1dOad6WRSmTnuc1__cWDEtZCHN89vDQvOyyH5OWUHo'
+                    );
+                    window.db = dbClient;
+                } catch (e) {}
+            }
+
+            const queries = HOF_LEADERBOARD_CONFIGS.map(cfg => {
+                if (!dbClient) return Promise.resolve({ data: null, error: new Error('No client') });
+                return dbClient
+                    .from(cfg.table)
+                    .select('*')
+                    .order(cfg.orderCol, { ascending: false })
+                    .limit(1);
+            });
+
+            const results = await Promise.allSettled(queries);
+
+            hofGrid.innerHTML = HOF_LEADERBOARD_CONFIGS.map((cfg, idx) => {
+                const res = results[idx];
+                let topRow = null;
+                if (res && res.status === 'fulfilled' && res.value && Array.isArray(res.value.data) && res.value.data.length > 0) {
+                    topRow = res.value.data[0];
+                }
+
+                const hasLeader = Boolean(topRow);
+                const handleStr = hasLeader ? formatHofOperatorHandle(topRow) : 'OPEN THRONE';
+                const metricStr = hasLeader ? formatHofTopMetric(cfg, topRow) : 'CLAIM #1 →';
+
+                return `
+                    <a href="${cfg.href}" class="group bg-background/85 hover:bg-white/[0.04] border border-white/10 ${cfg.borderHover} rounded-xl p-3 flex flex-col justify-between gap-1.5 transition-all no-underline shadow-md">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-300 group-hover:text-white truncate">${cfg.gameTitle}</span>
+                            <span class="font-mono text-[9px] font-black px-1.5 py-0.5 rounded bg-white/5 border border-white/10 ${cfg.accentText}">👑 #1</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-1 border-t border-white/5">
+                            <span class="font-mono text-xs font-black ${hasLeader ? 'text-white' : 'text-slate-400'} truncate">${handleStr}</span>
+                            <span class="font-mono text-[11px] font-black ${cfg.accentText} whitespace-nowrap">${metricStr}</span>
+                        </div>
+                    </a>
+                `;
+            }).join('');
+
+            if (badgeEl) {
+                badgeEl.textContent = 'LIVE SUPABASE TELEMETRY';
+            }
+        }
+
+        // ============================================================================
+        // 3. DAILY SPOTLIGHT HERO STRIP
+        // ============================================================================
+        function renderDailySpotlight() {
+            const dateBadge = document.getElementById('daily-slate-date');
+            if (dateBadge) {
+                const now = new Date();
+                const monthStr = now.toLocaleString('en-US', { month: 'short' }).toUpperCase();
+                const dayNum = now.getDate();
+                dateBadge.textContent = `DAILY SLATE // ${monthStr} ${dayNum}`;
+            }
+
+            const spotlightContainer = document.getElementById('arcade-spotlight-grid');
+            if (!spotlightContainer) return;
+
+            const featuredGames = ARCADE_CATALOG.filter(g => g.featured && g.status === 'live').slice(0, 3);
+            spotlightContainer.innerHTML = featuredGames.map(game => {
+                const theme = ACCENT_THEMES[game.accent] || ACCENT_THEMES.brand;
+                const bestStr = getGamePersonalBest(game);
+                const bestBadgeHtml = bestStr
+                    ? `<span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-neon/15 border border-neon/40 text-neon tracking-wider">BEST: ${bestStr}</span>`
+                    : `<span class="font-mono text-[9px] font-bold px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-slate-300 uppercase tracking-wider">FEATURED</span>`;
+
+                return `
+                    <a href="${game.href}" class="group relative bg-studio/90 backdrop-blur-xl rounded-2xl p-5 border-2 ${theme.spotlightBorder} transition-all duration-300 flex flex-col justify-between overflow-hidden no-underline">
+                        <div class="absolute -top-16 -right-16 w-36 h-36 ${theme.glowOrb} blur-2xl rounded-full pointer-events-none transition-all duration-500"></div>
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-3 relative z-10">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-11 h-11 rounded-xl bg-background border ${theme.iconBox} flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                                        ${game.svgIcon}
+                                    </div>
+                                    <div class="min-w-0">
+                                        <span class="block font-mono text-[9px] uppercase tracking-widest text-slate-400 truncate">${game.subtitle}</span>
+                                        <h3 class="font-heading font-black text-sm sm:text-base text-white uppercase tracking-wide truncate ${theme.titleHover} transition-colors">${game.title}</h3>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-3 border-t border-white/10 relative z-10">
+                            ${bestBadgeHtml}
+                            <span class="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-lg ${theme.ctaBtn} transition-all">
+                                <span>PLAY NOW</span>
+                                <span>→</span>
+                            </span>
+                        </div>
+                    </a>
+                `;
+            }).join('');
+        }
+
+        // ============================================================================
+        // 4. COMPACT CATEGORY DROPDOWN & SEARCH BAR
+        // ============================================================================
+        function getCategoryCount(catId) {
+            if (catId === 'all') return ARCADE_CATALOG.length;
+            return ARCADE_CATALOG.filter(g => g.category === catId).length;
+        }
+
+        function renderCategoryDropdown() {
+            const selectEl = document.getElementById('arcade-category-select');
+            if (!selectEl) return;
+
+            selectEl.innerHTML = ARCADE_CATEGORIES.map(cat => {
+                const count = getCategoryCount(cat.id);
+                const selectedAttr = activeArcadeCategory === cat.id ? 'selected' : '';
+                return `<option value="${cat.id}" ${selectedAttr} class="bg-[#0f172a] text-white">${cat.label} (${count})</option>`;
+            }).join('');
+        }
+
+        function setArcadeCategory(catId) {
+            activeArcadeCategory = catId;
+            renderCategoryDropdown();
+            renderArcadeCatalog();
+        }
+
+        function clearArcadeSearch() {
+            const input = document.getElementById('arcade-search-input');
+            const clearBtn = document.getElementById('arcade-search-clear');
+            if (input) input.value = '';
+            if (clearBtn) clearBtn.classList.add('hidden');
+            activeArcadeSearch = '';
+            renderArcadeCatalog();
+        }
+
+        function resetArcadeFilters() {
+            activeArcadeCategory = 'all';
+            clearArcadeSearch();
+            renderCategoryDropdown();
+            renderArcadeCatalog();
+        }
+
+        // ============================================================================
+        // 5. RENDER MAIN CATALOG GRID
+        // ============================================================================
+        function renderArcadeCatalog() {
+            const grid = document.getElementById('arcade-catalog-grid');
+            const emptyState = document.getElementById('arcade-empty-state');
+            if (!grid) return;
+
+            const query = activeArcadeSearch.trim().toLowerCase();
+
+            const filtered = ARCADE_CATALOG.filter(game => {
+                const matchesCategory = activeArcadeCategory === 'all' || game.category === activeArcadeCategory;
+                if (!matchesCategory) return false;
+                if (!query) return true;
+
+                const haystack = [
+                    game.title,
+                    game.subtitle,
+                    game.categoryLabel,
+                    game.description,
+                    ...(game.tags || [])
+                ].join(' ').toLowerCase();
+
+                return haystack.includes(query);
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                if (emptyState) emptyState.classList.remove('hidden');
+                return;
+            }
+
+            if (emptyState) emptyState.classList.add('hidden');
+
+            grid.innerHTML = filtered.map(game => {
+                const theme = ACCENT_THEMES[game.accent] || ACCENT_THEMES.brand;
+                const isLive = game.status === 'live';
+                const bestStr = getGamePersonalBest(game);
+
+                const personalBestBadge = bestStr
+                    ? `<span class="font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg bg-neon/15 border border-neon/40 text-neon tracking-wider shadow-[0_0_10px_rgba(57,255,20,0.15)]">BEST: ${bestStr}</span>`
+                    : '';
+
+                const statusOrBestHtml = isLive
+                    ? (personalBestBadge || `<span class="inline-flex items-center gap-1.5 font-mono text-[9px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-slate-300"><span class="w-1.5 h-1.5 rounded-full bg-neon"></span>ONLINE</span>`)
+                    : `<span class="inline-flex items-center gap-1.5 font-mono text-[9px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400">IN LAB</span>`;
+
+                const cardWrapperTagOpen = isLive
+                    ? `<a href="${game.href}" class="group relative bg-studio/85 backdrop-blur-xl p-6 rounded-3xl border border-white/10 ${theme.cardBorderHover} transition-all duration-300 overflow-hidden shadow-2xl flex flex-col justify-between text-left h-full no-underline">`
+                    : `<div class="group relative bg-studio/50 backdrop-blur-xl p-6 rounded-3xl border border-white/10 ${theme.cardBorderHover} transition-all duration-300 overflow-hidden shadow-xl flex flex-col justify-between text-left h-full opacity-90">`;
+
+                const cardWrapperTagClose = isLive ? `</a>` : `</div>`;
+
+                const footerCtaHtml = isLive
+                    ? `<div class="w-full py-2.5 px-4 rounded-xl font-mono text-[11px] font-bold uppercase tracking-widest flex items-center justify-between transition-all ${theme.ctaBtn}">
+                        <span>${game.ctaLabel}</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5 transform group-hover:translate-x-1.5 transition-transform"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
+                    </div>`
+                    : `<button type="button" disabled class="w-full py-2.5 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-slate-500 font-mono text-[10px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 cursor-not-allowed">
+                        <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                        <span>LOCKED // COMING SOON</span>
+                    </button>`;
+
+                return `
+                    ${cardWrapperTagOpen}
+                        <div class="absolute -top-24 -right-24 w-48 h-48 ${theme.glowOrb} blur-[60px] rounded-full pointer-events-none transition duration-700"></div>
+                        <div>
+                            <!-- Icon Header + Category & Personal Best Pills -->
+                            <div class="flex items-start justify-between gap-3 mb-5 relative z-10">
+                                <div class="w-14 h-14 bg-background border ${theme.iconBox} rounded-2xl flex items-center justify-center transform group-hover:-translate-y-1 transition duration-300 shrink-0">
+                                    ${game.svgIcon}
+                                </div>
+                                <div class="flex flex-col items-end gap-1.5">
+                                    <span class="font-mono text-[9px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-lg border ${theme.pill}">
+                                        ${game.categoryLabel}
+                                    </span>
+                                    ${statusOrBestHtml}
+                                </div>
+                            </div>
+
+                            <!-- Title & Subtitle -->
+                            <h3 class="font-heading text-xl font-black text-white mb-1 uppercase tracking-wide ${theme.titleHover} transition-colors relative z-10">
+                                ${game.title}
+                            </h3>
+                            <p class="text-slate-400 font-mono font-bold uppercase tracking-widest text-[10px] mb-3 relative z-10">
+                                ${game.subtitle}
+                            </p>
+
+                            <!-- Concise 2-Line Description -->
+                            <p class="text-slate-300 text-xs sm:text-sm font-medium leading-relaxed mb-6 line-clamp-2 relative z-10">
+                                ${game.description}
+                            </p>
+                        </div>
+
+                        <!-- Action Footer -->
+                        <div class="mt-auto pt-4 border-t border-white/10 relative z-10">
+                            ${footerCtaHtml}
+                        </div>
+                    ${cardWrapperTagClose}
+                `;
+            }).join('');
+        }
+
+        // ============================================================================
+        // INITIALIZATION
+        // ============================================================================
         document.addEventListener('DOMContentLoaded', () => {
             if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
             if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+
+            renderDailySpotlight();
+            renderCategoryDropdown();
+            renderArcadeCatalog();
+            fetchGlobalHallOfFameLeaders();
+
+            const searchInput = document.getElementById('arcade-search-input');
+            const clearBtn = document.getElementById('arcade-search-clear');
+            if (searchInput) {
+                searchInput.addEventListener('input', (e) => {
+                    activeArcadeSearch = e.target.value || '';
+                    if (clearBtn) {
+                        clearBtn.classList.toggle('hidden', activeArcadeSearch.length === 0);
+                    }
+                    renderArcadeCatalog();
+                });
+            }
         });
     </script>
 </body>

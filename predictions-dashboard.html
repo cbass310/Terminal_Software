@@ -134,7 +134,7 @@
 
                 <div class="flex items-center gap-2">
                     <div id="status-pulse" class="w-2 h-2 rounded-full bg-purpleAccent animate-pulse shadow-[0_0_8px_rgba(168,85,247,0.8)]"></div>
-                    <span id="status-text" class="font-mono font-bold text-purpleAccent text-[10px] tracking-widest uppercase transition-colors hidden sm:inline-block">Pipeline Live</span>
+                    <span id="status-text" class="font-mono font-bold text-purpleAccent text-[10px] tracking-widest uppercase transition-colors hidden sm:inline-block">LIVE • SYNCING</span>
                 </div>
                 
                 <button id="terminal-ai-toggle" onclick="if(window.openTerminalAIWithPrompt) window.openTerminalAIWithPrompt('');" class="text-slate-400 hover:text-cyanAccent transition-colors p-2 rounded-lg hover:bg-white/5 border border-transparent hover:border-cyanAccent/30 group relative focus:outline-none cursor-pointer">
@@ -181,7 +181,7 @@
                     <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(6,182,212,0.6)] shrink-0"></span> Crypto Radar
                 </a>
                 <a href="games.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-brand group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(245,158,11,0.6)] shrink-0"></span> Gaming Hub
+                    <span class="w-1.5 h-1.5 rounded-full bg-brand group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(245,158,11,0.6)] shrink-0"></span> Terminal Arcade
                 </a>
                 <a href="ledger.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-purpleAccent font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> View Settled Ledger
@@ -214,9 +214,10 @@
                 <div class="flex flex-col gap-4 mb-6 w-full border-b border-white/10 pb-6">
                     <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 w-full">
                         <div>
-                            <h2 class="font-heading text-xl sm:text-2xl font-black text-white uppercase tracking-widest flex items-center gap-3">
-                                Market Scanner
+                            <h2 class="font-heading text-xl sm:text-2xl font-black text-white uppercase tracking-widest flex flex-wrap items-center gap-2.5">
+                                <span>Market Scanner</span>
                                 <span id="pred-market-count-badge" class="px-2.5 py-0.5 rounded-full bg-purpleAccent/10 border border-purpleAccent/30 text-purpleAccent font-mono text-[10px] font-bold uppercase tracking-widest">LIVE</span>
+                                <span id="pred-live-updated-badge" class="px-2.5 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-mono text-[9px] font-bold uppercase tracking-widest">LIVE • AUTO-SYNC</span>
                             </h2>
                             <p class="font-mono text-[10px] text-slate-500 uppercase tracking-widest mt-1">Real-Time Institutional Event Contracts &amp; Orderbook Probability</p>
                         </div>

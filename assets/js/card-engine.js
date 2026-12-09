@@ -1,0 +1,436 @@
+/**
+ * Terminal Software — Shared Playing Card Engine (assets/js/card-engine.js)
+ * Zero-dependency Vanilla JS engine powering Grid Poker (Daily 4x4), Blackjack +EV Blitz,
+ * Terminal Solitaire, and Last Card (Color Clash).
+ */
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) {
+        module.exports = factory();
+    } else {
+        root.TerminalCardEngine = factory();
+    }
+})(typeof self !== 'undefined' ? self : this, function () {
+    'use strict';
+
+    // ============================================================================
+    // 1. DAILY SEEDED PRNG (getDailySeed + mulberry32)
+    // ============================================================================
+    function getTodayDateStr(dateObj) {
+        const d = dateObj instanceof Date ? dateObj : new Date();
+        const year = d.getFullYear();
+        const month = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+
+    function getDailySeed(dateStr) {
+        const str = (dateStr && String(dateStr).trim()) || getTodayDateStr();
+        const normalized = `TERMINAL_ARCADE_SEED::${str}`;
+        let h = 2166136261 >>> 0;
+        for (let i = 0; i < normalized.length; i++) {
+            h ^= normalized.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return h >>> 0;
+    }
+
+    function mulberry32(seed) {
+        let a = (seed >>> 0) || 1;
+        return function () {
+            let t = (a += 0x6D2B79F5);
+            t = Math.imul(t ^ (t >>> 15), t | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    function shuffleDeck(deck, seedOrRng) {
+        const copy = Array.isArray(deck) ? deck.slice() : [];
+        let rng = Math.random;
+        if (typeof seedOrRng === 'function') {
+            rng = seedOrRng;
+        } else if (typeof seedOrRng === 'number') {
+            rng = mulberry32(seedOrRng);
+        } else if (typeof seedOrRng === 'string' && seedOrRng.trim()) {
+            rng = mulberry32(getDailySeed(seedOrRng.trim()));
+        }
+
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            const temp = copy[i];
+            copy[i] = copy[j];
+            copy[j] = temp;
+        }
+        return copy;
+    }
+
+    // ============================================================================
+    // 2. DECK BUILDER ('standard52' & 'colorAction')
+    // ============================================================================
+    const STANDARD_SUITS = [
+        { code: 'S', name: 'Spades', symbol: '♠', colorGroup: 'cyberCyan' },
+        { code: 'H', name: 'Hearts', symbol: '♥', colorGroup: 'neonRose' },
+        { code: 'D', name: 'Diamonds', symbol: '♦', colorGroup: 'neonAmber' },
+        { code: 'C', name: 'Clubs', symbol: '♣', colorGroup: 'iceWhite' }
+    ];
+
+    const STANDARD_RANKS = [
+        { rank: '2', value: 2 },
+        { rank: '3', value: 3 },
+        { rank: '4', value: 4 },
+        { rank: '5', value: 5 },
+        { rank: '6', value: 6 },
+        { rank: '7', value: 7 },
+        { rank: '8', value: 8 },
+        { rank: '9', value: 9 },
+        { rank: '10', value: 10 },
+        { rank: 'J', value: 11 },
+        { rank: 'Q', value: 12 },
+        { rank: 'K', value: 13 },
+        { rank: 'A', value: 14 }
+    ];
+
+    function createDeck(type = 'standard52') {
+        if (type === 'colorAction') {
+            const colors = ['cyan', 'neon', 'amber', 'rose'];
+            const numberRanks = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+            const actionRanks = ['SKIP', 'REV', '+2'];
+            const deck = [];
+            let seq = 1;
+
+            colors.forEach(color => {
+                // One '0' per color, two of 1-9 and action cards per color
+                deck.push({
+                    id: `CA_${color}_0_${seq++}`,
+                    type: 'colorAction',
+                    color: color,
+                    rank: '0',
+                    value: 0,
+                    isAction: false,
+                    isWild: false
+                });
+
+                for (let copy = 0; copy < 2; copy++) {
+                    for (let n = 1; n <= 9; n++) {
+                        deck.push({
+                            id: `CA_${color}_${n}_${seq++}`,
+                            type: 'colorAction',
+                            color: color,
+                            rank: String(n),
+                            value: n,
+                            isAction: false,
+                            isWild: false
+                        });
+                    }
+                    actionRanks.forEach(action => {
+                        deck.push({
+                            id: `CA_${color}_${action}_${seq++}`,
+                            type: 'colorAction',
+                            color: color,
+                            rank: action,
+                            value: 20,
+                            isAction: true,
+                            isWild: false
+                        });
+                    });
+                }
+            });
+
+            // 4 WILD and 4 +4 cards
+            for (let w = 0; w < 4; w++) {
+                deck.push({
+                    id: `CA_WILD_${seq++}`,
+                    type: 'colorAction',
+                    color: 'wild',
+                    rank: 'WILD',
+                    value: 50,
+                    isAction: true,
+                    isWild: true
+                });
+                deck.push({
+                    id: `CA_WILD4_${seq++}`,
+                    type: 'colorAction',
+                    color: 'wild',
+                    rank: '+4',
+                    value: 50,
+                    isAction: true,
+                    isWild: true
+                });
+            }
+
+            return deck;
+        }
+
+        // Default: 'standard52'
+        const deck = [];
+        STANDARD_SUITS.forEach(suitObj => {
+            STANDARD_RANKS.forEach(rankObj => {
+                deck.push({
+                    id: `${rankObj.rank}${suitObj.code}`,
+                    type: 'standard52',
+                    rank: rankObj.rank,
+                    value: rankObj.value,
+                    suit: suitObj.code,
+                    suitName: suitObj.name,
+                    suitSymbol: suitObj.symbol,
+                    colorGroup: suitObj.colorGroup
+                });
+            });
+        });
+        return deck;
+    }
+
+    // ============================================================================
+    // 3. CRISP DARK-MODE NEON SVG CARD RENDERER
+    // ============================================================================
+    function getSuitSvg(suit, className = 'w-6 h-6') {
+        switch (suit) {
+            case 'S': // Spades — Ice Cyan
+                return `<svg viewBox="0 0 24 24" class="${className}" fill="currentColor" aria-hidden="true">
+                    <path d="M12 2C7 8 4 11.5 4 14.5C4 17.2 6.1 19 8.5 19C10 19 11.2 18.2 11.7 17.2L10.3 22H13.7L12.3 17.2C12.8 18.2 14 19 15.5 19C17.9 19 20 17.2 20 14.5C20 11.5 17 8 12 2Z"/>
+                </svg>`;
+            case 'H': // Hearts — Neon Rose
+                return `<svg viewBox="0 0 24 24" class="${className}" fill="currentColor" aria-hidden="true">
+                    <path d="M12 21.35L10.55 20.03C5.4 15.36 2 12.28 2 8.5C2 5.42 4.42 3 7.5 3C9.24 3 10.91 3.81 12 5.09C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.42 22 8.5C22 12.28 18.6 15.36 13.45 20.04L12 21.35Z"/>
+                </svg>`;
+            case 'D': // Diamonds — Neon Amber
+                return `<svg viewBox="0 0 24 24" class="${className}" fill="currentColor" aria-hidden="true">
+                    <polygon points="12 2 21 12 12 22 3 12 12 2"/>
+                </svg>`;
+            case 'C': // Clubs — Crisp Ice White / Cyan
+                return `<svg viewBox="0 0 24 24" class="${className}" fill="currentColor" aria-hidden="true">
+                    <path d="M12 3.5a3.8 3.8 0 0 0-3.8 3.8c0 1.3.65 2.45 1.65 3.13A4.1 4.1 0 0 0 4.5 14.3a4.1 4.1 0 0 0 4.1 4.1c1.38 0 2.6-.68 3.35-1.72L10.4 21.5h3.2l-1.55-4.82c.75 1.04 1.97 1.72 3.35 1.72a4.1 4.1 0 0 0 4.1-4.1 4.1 4.1 0 0 0-5.35-3.87c1-.68 1.65-1.83 1.65-3.13A3.8 3.8 0 0 0 12 3.5z"/>
+                </svg>`;
+            default:
+                return '';
+        }
+    }
+
+    function getSuitVisualPalette(suit) {
+        switch (suit) {
+            case 'S': // Spades: Crisp Cyan
+                return {
+                    border: 'border-cyan-400/50 hover:border-cyan-300',
+                    selectedRing: 'ring-2 ring-cyan-400 border-cyan-300 shadow-[0_0_24px_rgba(6,182,212,0.55)] -translate-y-2',
+                    glow: 'shadow-[0_0_15px_rgba(6,182,212,0.18)]',
+                    text: 'text-cyan-300',
+                    subtleBg: 'from-cyan-500/15 via-[#0f172a] to-[#020617]',
+                    badgeBg: 'bg-cyan-500/15 text-cyan-300 border-cyan-400/30'
+                };
+            case 'H': // Hearts: Neon Rose
+                return {
+                    border: 'border-rose-500/55 hover:border-rose-400',
+                    selectedRing: 'ring-2 ring-rose-400 border-rose-300 shadow-[0_0_24px_rgba(244,63,94,0.55)] -translate-y-2',
+                    glow: 'shadow-[0_0_15px_rgba(244,63,94,0.2)]',
+                    text: 'text-rose-400',
+                    subtleBg: 'from-rose-500/15 via-[#0f172a] to-[#020617]',
+                    badgeBg: 'bg-rose-500/15 text-rose-300 border-rose-400/30'
+                };
+            case 'D': // Diamonds: Neon Amber
+                return {
+                    border: 'border-amber-400/55 hover:border-amber-300',
+                    selectedRing: 'ring-2 ring-amber-400 border-amber-300 shadow-[0_0_24px_rgba(245,158,11,0.55)] -translate-y-2',
+                    glow: 'shadow-[0_0_15px_rgba(245,158,11,0.2)]',
+                    text: 'text-amber-400',
+                    subtleBg: 'from-amber-500/15 via-[#0f172a] to-[#020617]',
+                    badgeBg: 'bg-amber-500/15 text-amber-300 border-amber-400/30'
+                };
+            case 'C': // Clubs: Ice White / Emerald-Cyan tint
+            default:
+                return {
+                    border: 'border-slate-300/45 hover:border-white',
+                    selectedRing: 'ring-2 ring-white border-white shadow-[0_0_24px_rgba(248,250,252,0.5)] -translate-y-2',
+                    glow: 'shadow-[0_0_15px_rgba(226,232,240,0.14)]',
+                    text: 'text-slate-100',
+                    subtleBg: 'from-slate-400/15 via-[#0f172a] to-[#020617]',
+                    badgeBg: 'bg-white/10 text-slate-100 border-white/25'
+                };
+        }
+    }
+
+    function renderCardHtml(card, options = {}) {
+        const {
+            selected = false,
+            faceDown = false,
+            disabled = false,
+            size = 'md',
+            onClick = '',
+            extraClasses = '',
+            dataAttrs = ''
+        } = options;
+
+        const sizeMap = {
+            sm: {
+                box: 'w-14 h-20 rounded-xl p-1.5',
+                rank: 'text-xs',
+                cornerSuit: 'w-2.5 h-2.5',
+                centerSuit: 'w-6 h-6'
+            },
+            md: {
+                box: 'w-20 h-28 sm:w-24 sm:h-32 rounded-2xl p-2.5',
+                rank: 'text-sm sm:text-base',
+                cornerSuit: 'w-3 h-3',
+                centerSuit: 'w-8 h-8 sm:w-10 sm:h-10'
+            },
+            grid: {
+                box: 'w-full h-full min-h-[76px] sm:min-h-[96px] rounded-xl sm:rounded-2xl p-2 sm:p-2.5',
+                rank: 'text-xs sm:text-base',
+                cornerSuit: 'w-2.5 h-2.5 sm:w-3.5 sm:h-3.5',
+                centerSuit: 'w-7 h-7 sm:w-9 sm:h-9'
+            },
+            lg: {
+                box: 'w-24 h-36 sm:w-28 sm:h-40 rounded-2xl p-3',
+                rank: 'text-base sm:text-lg',
+                cornerSuit: 'w-3.5 h-3.5',
+                centerSuit: 'w-11 h-11'
+            }
+        };
+
+        const sz = sizeMap[size] || sizeMap.md;
+
+        if (faceDown || !card) {
+            return `
+                <div class="${sz.box} bg-[#0f172a] border border-cyan-500/30 relative overflow-hidden flex items-center justify-center select-none shadow-lg ${extraClasses}" ${dataAttrs}>
+                    <div class="absolute inset-1.5 rounded-lg border border-dashed border-cyan-400/25 bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.12)_0%,transparent_75%)] flex items-center justify-center">
+                        <span class="font-mono text-[10px] font-bold text-cyan-400/60 tracking-widest">&gt;_</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        const palette = getSuitVisualPalette(card.suit);
+        const stateClasses = selected
+            ? palette.selectedRing
+            : `${palette.border} ${palette.glow} ${disabled ? 'opacity-60 cursor-not-allowed' : 'hover:-translate-y-1 cursor-pointer'}`;
+
+        const clickAttr = (!disabled && onClick) ? `onclick="${onClick}"` : '';
+
+        return `
+            <div
+                ${clickAttr}
+                ${dataAttrs}
+                class="group/card relative ${sz.box} bg-gradient-to-br ${palette.subtleBg} border ${stateClasses} transition-all duration-200 flex flex-col justify-between select-none overflow-hidden ${extraClasses}"
+                aria-label="${card.rank} of ${card.suitName || card.suit}"
+            >
+                <!-- Top-left corner rank + mini suit -->
+                <div class="flex items-center justify-between w-full leading-none z-10">
+                    <div class="flex flex-col items-center ${palette.text}">
+                        <span class="font-mono font-black ${sz.rank} tracking-tighter leading-none">${card.rank}</span>
+                        <span class="mt-0.5">${getSuitSvg(card.suit, sz.cornerSuit)}</span>
+                    </div>
+                    <span class="font-mono text-[8px] uppercase tracking-widest opacity-35 ${palette.text} hidden sm:inline">${card.suit}</span>
+                </div>
+
+                <!-- Large Center Suit Emblem -->
+                <div class=" inset-0 flex items-center justify-center pointer-events-none my-auto ${palette.text} drop-shadow-[0_0_10px_currentColor]">
+                    ${getSuitSvg(card.suit, sz.centerSuit)}
+                </div>
+
+                <!-- Bottom-right mirrored corner rank -->
+                <div class="flex items-center justify-end w-full leading-none z-10">
+                    <div class="flex items-center gap-0.5 ${palette.text} opacity-80">
+                        <span class="font-mono font-bold text-[10px] sm:text-xs leading-none">${card.rank}</span>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // ============================================================================
+    // 4. POKER HAND EVALUATOR (4-Card Grid Poker Hands)
+    // ============================================================================
+    const GRID_POKER_PAYTABLE = [
+        { name: 'Straight Flush', shortName: 'STR FLUSH', points: 500, tier: 'S', emoji: '🟪', desc: '4 consecutive ranks in the same suit' },
+        { name: 'Four of a Kind', shortName: '4 OF A KIND', points: 400, tier: 'S', emoji: '🟪', desc: 'All 4 cards of the same rank' },
+        { name: 'Flush', shortName: 'FLUSH', points: 200, tier: 'A', emoji: '🟦', desc: 'All 4 cards of the same suit' },
+        { name: 'Straight', shortName: 'STRAIGHT', points: 175, tier: 'A', emoji: '🟦', desc: '4 consecutive ranks in any suit' },
+        { name: 'Three of a Kind', shortName: '3 OF A KIND', points: 125, tier: 'B', emoji: '🟩', desc: '3 cards of the same rank' },
+        { name: 'Two Pair', shortName: 'TWO PAIR', points: 100, tier: 'B', emoji: '🟩', desc: '2 separate pairs of matching ranks' },
+        { name: 'One Pair', shortName: 'ONE PAIR', points: 50, tier: 'C', emoji: '🟨', desc: '1 pair of matching ranks' },
+        { name: 'High Card', shortName: 'HIGH CARD', points: 0, tier: 'D', emoji: '⬜', desc: 'No matching pair, straight, or flush' }
+    ];
+
+    function isFourCardStraight(values) {
+        if (!Array.isArray(values) || values.length !== 4) return false;
+        const unique = Array.from(new Set(values)).sort((a, b) => a - b);
+        if (unique.length !== 4) return false;
+
+        // Standard consecutive 4 cards (e.g. 7-8-9-10, 11-12-13-14)
+        if (unique[3] - unique[0] === 3) {
+            return true;
+        }
+        // Ace-low 4-card straight: A-2-3-4 -> sorted unique values are [2, 3, 4, 14]
+        if (unique[0] === 2 && unique[1] === 3 && unique[2] === 4 && unique[3] === 14) {
+            return true;
+        }
+        return false;
+    }
+
+    function evaluateHand(cards) {
+        const validCards = Array.isArray(cards) ? cards.filter(Boolean) : [];
+        if (validCards.length < 4) {
+            return {
+                name: 'Incomplete',
+                shortName: `${validCards.length}/4`,
+                points: 0,
+                tier: 'NONE',
+                emoji: '⬛',
+                isComplete: false
+            };
+        }
+
+        const hand = validCards.slice(0, 4);
+        const values = hand.map(c => Number(c.value));
+        const suits = hand.map(c => c.suit);
+
+        const isFlush = suits.every(s => s === suits[0]);
+        const isStraight = isFourCardStraight(values);
+
+        // Count rank frequencies
+        const countsMap = {};
+        values.forEach(v => {
+            countsMap[v] = (countsMap[v] || 0) + 1;
+        });
+        const freq = Object.values(countsMap).sort((a, b) => b - a);
+
+        if (isStraight && isFlush) {
+            return { name: 'Straight Flush', shortName: 'STR FLUSH', points: 500, tier: 'S', emoji: '🟪', isComplete: true };
+        }
+        if (freq[0] === 4) {
+            return { name: 'Four of a Kind', shortName: '4 OF A KIND', points: 400, tier: 'S', emoji: '🟪', isComplete: true };
+        }
+        if (isFlush) {
+            return { name: 'Flush', shortName: 'FLUSH', points: 200, tier: 'A', emoji: '🟦', isComplete: true };
+        }
+        if (isStraight) {
+            return { name: 'Straight', shortName: 'STRAIGHT', points: 175, tier: 'A', emoji: '🟦', isComplete: true };
+        }
+        if (freq[0] === 3) {
+            return { name: 'Three of a Kind', shortName: '3 OF A KIND', points: 125, tier: 'B', emoji: '🟩', isComplete: true };
+        }
+        if (freq[0] === 2 && freq[1] === 2) {
+            return { name: 'Two Pair', shortName: 'TWO PAIR', points: 100, tier: 'B', emoji: '🟩', isComplete: true };
+        }
+        if (freq[0] === 2) {
+            return { name: 'One Pair', shortName: 'ONE PAIR', points: 50, tier: 'C', emoji: '🟨', isComplete: true };
+        }
+        return { name: 'High Card', shortName: 'HIGH CARD', points: 0, tier: 'D', emoji: '⬜', isComplete: true };
+    }
+
+    function getPaytable() {
+        return GRID_POKER_PAYTABLE.slice();
+    }
+
+    return {
+        getTodayDateStr,
+        getDailySeed,
+        mulberry32,
+        shuffleDeck,
+        createDeck,
+        getSuitSvg,
+        getSuitVisualPalette,
+        renderCardHtml,
+        evaluateHand,
+        getPaytable
+    };
+});
