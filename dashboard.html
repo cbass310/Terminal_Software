@@ -110,11 +110,11 @@
     <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
 
     <!-- SMART IN-SEASON MULTI-LEAGUE SCOREBOARD TICKER BAR -->
-    <div class="bg-studio/40 border-b border-white/5 backdrop-blur-sm relative z-10 h-16 overflow-hidden flex items-center">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center w-full relative">
+    <div id="espn-scoreboard-bar" onmouseenter="window.isScoreboardHovered = true" onmouseleave="window.isScoreboardHovered = false" class="bg-studio/40 border-b border-white/5 backdrop-blur-sm relative z-10 h-16 overflow-hidden flex items-center">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex justify-between items-center w-full relative gap-2">
             
-            <div class="hidden sm:flex items-center gap-3 w-auto shrink-0 relative z-20 bg-studio/40 pr-4 h-16">
-                <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">Live Matrix</span>
+            <div class="hidden sm:flex items-center gap-2.5 w-auto shrink-0 relative z-20 bg-studio/40 pr-2 h-16">
+                <span class="font-mono text-[9px] text-slate-400 uppercase tracking-widest hidden lg:inline">Live Matrix</span>
                 <select id="ticker-league-filter" onchange="if(typeof renderLiveTicker === 'function') renderLiveTicker()" class="bg-black/60 border border-white/15 text-neon font-bold uppercase tracking-widest text-[9px] rounded-lg px-2.5 py-1.5 focus:outline-none cursor-pointer hover:border-neon/50 transition-colors">
                     <option value="all">All In-Season</option>
                     <option value="nfl">NFL</option>
@@ -128,10 +128,12 @@
                 </select>
             </div>
             
-            <div class="flex-grow overflow-hidden relative mx-2 h-16">
-                <div class="absolute top-0 left-0 w-8 h-full bg-gradient-to-r from-studio/40 to-transparent z-10 pointer-events-none hidden sm:block"></div>
-                <div class="absolute top-0 right-0 w-8 h-full bg-gradient-to-l from-studio/40 to-transparent z-10 pointer-events-none"></div>
-                
+            <!-- Left Carousel Button -->
+            <button type="button" onclick="if(typeof scrollScoreboardCarousel === 'function') scrollScoreboardCarousel(-540)" aria-label="Previous Games" class="h-10 w-6 shrink-0 rounded-lg bg-black/60 hover:bg-white/15 border border-white/10 hover:border-neon/50 text-slate-400 hover:text-neon flex items-center justify-center transition-all z-20 cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path></svg>
+            </button>
+
+            <div class="flex-grow overflow-hidden relative h-16 min-w-0">
                 <div id="live-matrix-wrapper" class="overflow-x-auto hide-scrollbar h-full w-full cursor-grab">
                     <div id="live-matrix-container" class="flex w-max items-center h-full">
                         <span class="text-neon font-mono text-[10px] tracking-widest uppercase animate-pulse px-8">SYNCING IN-SEASON SCOREBOARD...</span>
@@ -139,10 +141,15 @@
                 </div>
             </div>
 
-            <div class="flex items-center justify-end gap-4 w-auto shrink-0 relative z-20 bg-studio/40 pl-4 h-16">
+            <!-- Right Carousel Button -->
+            <button type="button" onclick="if(typeof scrollScoreboardCarousel === 'function') scrollScoreboardCarousel(540)" aria-label="Next Games" class="h-10 w-6 shrink-0 rounded-lg bg-black/60 hover:bg-white/15 border border-white/10 hover:border-neon/50 text-slate-400 hover:text-neon flex items-center justify-center transition-all z-20 cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path></svg>
+            </button>
+
+            <div class="flex items-center justify-end gap-3 w-auto shrink-0 relative z-20 bg-studio/40 pl-2 h-16">
                 <div class="flex items-center gap-2">
                     <div id="status-pulse" class="w-2 h-2 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.8)]"></div>
-                    <span id="status-text" class="font-mono font-bold text-neon text-[10px] tracking-widest uppercase transition-colors hidden sm:inline-block">System Online</span>
+                    <span id="status-text" class="font-mono font-bold text-neon text-[10px] tracking-widest uppercase transition-colors hidden xl:inline-block">System Online</span>
                 </div>
                 
                 <button id="terminal-ai-toggle" onclick="if(window.openTerminalAIWithPrompt) window.openTerminalAIWithPrompt('');" class="text-slate-400 hover:text-cyanAccent transition-colors p-2 rounded-lg hover:bg-white/5 border border-transparent hover:border-cyanAccent/30 group relative focus:outline-none">

@@ -180,8 +180,13 @@ function renderLiveOddsMatrix() {
     const bookColCount = dynamicColumns.length + 1; // Pinnacle + active books
     const gridCols = `grid-template-columns: minmax(95px, 1.35fr) minmax(90px, 1.2fr) repeat(${bookColCount}, minmax(0, 1fr)) 68px;`;
     
-    // 3. Build Header: Static Sports Navigation + League Dropdown + Standby Pill
+    // 3. Build Header: Styled Sport Dropdown + League Dropdown + Standby Pill
     const staticSports = ['all', 'baseball', 'basketball', 'football', 'hockey', 'soccer', 'tennis', 'mma', 'golf'];
+    let sportOptions = '';
+    staticSports.forEach(sport => {
+        const label = sport === 'all' ? 'ALL SPORTS' : sport.toUpperCase();
+        sportOptions += `<option value="${sport}" ${currentMatrixSportFilter === sport ? 'selected' : ''}>${label}</option>`;
+    });
     
     let leagueOptions = `<option value="all">ALL LEAGUES</option>`;
     Array.from(availableLeagues).sort().forEach(l => {
@@ -203,24 +208,22 @@ function renderLiveOddsMatrix() {
 
     let sportsHtml = `
     ${standbyHtml}
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center w-full mb-4 gap-3">
-        <div class="flex overflow-x-auto hide-scrollbar gap-1.5 pb-1 w-full sm:w-auto">
-    `;
-    
-    staticSports.forEach(sport => {
-        const isActive = currentMatrixSportFilter === sport;
-        const activeClass = isActive ? 'bg-neon/10 text-neon border-neon/50 shadow-[0_0_10px_rgba(57,255,20,0.1)]' : 'bg-white/5 text-slate-400 border-white/10 hover:border-white/30 hover:text-white';
-        sportsHtml += `<button onclick="setMatrixFilter('${sport}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border transition-all ${activeClass}">${sport === 'all' ? 'ALL SPORTS' : sport.toUpperCase()}</button>`;
-    });
-
-    sportsHtml += `
+    <div class="flex flex-wrap items-center justify-between w-full mb-4 gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+            <div class="shrink-0 relative group z-20">
+                <select id="matrix-sport-filter" onchange="setMatrixFilter(this.value)" class="bg-black/60 border border-white/10 text-white font-bold uppercase tracking-widest text-[10px] rounded-full px-4 py-1.5 focus:outline-none cursor-pointer hover:border-neon hover:text-neon transition-colors shadow-lg appearance-none w-36 sm:w-44 pr-8">
+                    ${sportOptions}
+                </select>
+                <svg class="w-3 h-3 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-neon transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
+            </div>
+            <div class="shrink-0 relative group z-20">
+                <select id="matrix-league-filter" onchange="setMatrixLeagueFilter(this.value)" class="bg-black/60 border border-white/10 text-white font-bold uppercase tracking-widest text-[10px] rounded-full px-4 py-1.5 focus:outline-none cursor-pointer hover:border-neon hover:text-neon transition-colors shadow-lg appearance-none w-36 sm:w-44 pr-8">
+                    ${leagueOptions}
+                </select>
+                <svg class="w-3 h-3 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-neon transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
+            </div>
         </div>
-        <div class="shrink-0 relative group z-20">
-            <select id="matrix-league-filter" onchange="setMatrixLeagueFilter(this.value)" class="bg-black/60 border border-white/10 text-white font-bold uppercase tracking-widest text-[10px] rounded-full px-4 py-1.5 focus:outline-none cursor-pointer hover:border-neon hover:text-neon transition-colors shadow-lg appearance-none w-32 sm:w-44 pr-8">
-                ${leagueOptions}
-            </select>
-            <svg class="w-3 h-3 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-neon transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
-        </div>
+        <span class="font-mono text-[9px] text-slate-500 uppercase tracking-widest hidden sm:inline-block">PINNACLE SHARP BASELINE COMPARISON</span>
     </div>`;
 
     let headerHtml = `
@@ -251,14 +254,20 @@ function renderLiveOddsMatrix() {
             const teamLogosHtml = typeof generateTeamLogosHtml === 'function'
                 ? generateTeamLogosHtml(item, detectedSport, true)
                 : '';
+            const leagueBadgeHtml = typeof window.getLeagueBadgeHtml === 'function'
+                ? window.getLeagueBadgeHtml(item.league, detectedSport)
+                : `<span class="px-2 py-0.5 rounded-lg bg-white/10 border border-white/15 font-mono text-[9px] font-black text-white uppercase tracking-widest">${escapeHtml(String(item.league || '').toUpperCase())}</span>`;
 
             html += `
-                <div class="w-full bg-neon/10 backdrop-blur-md border border-neon/25 mt-3 mb-1.5 py-2 px-3 rounded-xl flex justify-between items-center shadow-[0_0_12px_rgba(57,255,20,0.1)] sticky top-0 z-10">
+                <div class="w-full bg-neon/10 backdrop-blur-md border border-neon/25 mt-3 mb-1.5 py-2 px-3 rounded-xl flex justify-between items-center shadow-[0_0_12px_rgba(57,255,20,0.1)] sticky top-0 z-10 gap-2">
                     <div class="flex items-center gap-2.5 min-w-0">
                         ${teamLogosHtml}
                         <span class="font-heading font-black text-white text-xs tracking-wider uppercase truncate">${escapeHtml(item.match_name)}</span>
                     </div>
-                    <span class="font-mono text-[9px] text-neon uppercase tracking-widest bg-black/50 px-2 py-0.5 rounded-lg border border-neon/30 shrink-0 ml-2">${escapeHtml(String(item.league || '').toUpperCase())} | ${escapeHtml(item.time_display)}</span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        ${leagueBadgeHtml}
+                        <span class="font-mono text-[9px] text-neon uppercase tracking-widest bg-black/50 px-2 py-0.5 rounded-lg border border-neon/30 shrink-0">${escapeHtml(item.time_display)}</span>
+                    </div>
                 </div>
             `;
             currentMatchName = item.match_name;

@@ -74,10 +74,11 @@ function createDfsCard(edge) {
         const sparklineHtml = generateSparklineSvg(history);
 
         return `
-            <div id="card-${edgeId}" class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-3 sm:p-4 hover:border-white/30 transition-all duration-300 shadow-xl group relative overflow-hidden w-full flex flex-col justify-between h-full ${opacityClass}">
+            <div id="card-${edgeId}" onclick="openDfsModal('${edgeId}')" class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-3 sm:p-4 cursor-pointer hover:border-brand/60 hover:shadow-[0_0_20px_rgba(245,158,11,0.12)] transition-all duration-300 shadow-xl group relative overflow-hidden w-full flex flex-col justify-between h-full ${opacityClass}">
                 
-                <div class="flex justify-between items-center mb-3 pb-2 border-b border-white/5 w-full">
-                    <span class="text-[6.5px] sm:text-[7.5px] font-mono text-slate-400 uppercase tracking-widest flex-1 pr-2">${timestampBadge}</span>
+                <div class="flex justify-between items-center mb-3 pb-2 border-b border-white/5 w-full gap-2">
+                    <span class="text-[6.5px] sm:text-[7.5px] font-mono text-slate-400 uppercase tracking-widest flex-1 pr-1 truncate">${timestampBadge}</span>
+                    <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-1.5 py-0.5 rounded bg-brand/15 border border-brand/40 text-brand font-mono font-bold text-[8px] uppercase tracking-widest shrink-0">↗ DEEP DIVE</span>
                     <div class="bg-studio/80 border border-white/10 rounded-lg p-1.5 shrink-0 shadow-lg flex items-center justify-center overflow-hidden w-14 sm:w-16 h-6">
                         ${platformLogo}
                     </div>
@@ -89,7 +90,7 @@ function createDfsCard(edge) {
                         <p class="text-[6px] sm:text-[7px] text-slate-500 font-bold tracking-widest uppercase text-center w-full truncate">${abbrMatchName}</p>
                     </div>
                     <div class="flex-1 min-w-0 flex flex-col">
-                        <h2 class="font-impact text-sm sm:text-base font-black uppercase tracking-wide text-white leading-tight">${propString}</h2>
+                        <h2 class="font-impact text-sm sm:text-base font-black uppercase tracking-wide text-white leading-tight break-words">${propString}</h2>
                     </div>
                 </div>
                 
@@ -112,15 +113,12 @@ function createDfsCard(edge) {
                         </div>
                     </div>
                     
-                    <div class="flex gap-1.5 mt-1">
-                        <button onclick="openDfsModal('${edgeId}')" class="flex-1 bg-black/40 hover:bg-brand/20 border border-white/10 hover:border-brand/50 text-slate-400 hover:text-brand transition-all duration-300 py-1.5 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1 cursor-pointer">
-                            📊 Deep Dive
-                        </button>
-                        <button onclick="logBet('${safeMatchName}', 'DFS', ${edgeVal}, 'PROP', '${safePropJs}')" class="flex-1 bg-white/5 hover:bg-neon/20 border border-white/10 hover:border-neon/50 text-slate-300 hover:text-neon shadow-[0_0_10px_rgba(57,255,20,0.05)] hover:shadow-[0_0_20px_rgba(57,255,20,0.3)] transition-all duration-300 py-1.5 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1 group cursor-pointer">
-                            <svg class="w-2.5 h-2.5 sm:w-3 sm:h-3 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                    <div class="grid grid-cols-2 gap-2 mt-1">
+                        <button onclick="event.stopPropagation(); logBet('${safeMatchName}', 'DFS', ${edgeVal}, 'PROP', '${safePropJs}')" class="w-full bg-white/5 hover:bg-neon/20 border border-white/10 hover:border-neon/50 text-slate-300 hover:text-neon shadow-[0_0_10px_rgba(57,255,20,0.05)] hover:shadow-[0_0_20px_rgba(57,255,20,0.3)] transition-all duration-300 py-1.5 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1 group/btn cursor-pointer">
+                            <svg class="w-2.5 h-2.5 sm:w-3 sm:h-3 group-hover/btn:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
                             Log Play
                         </button>
-                        <button onclick="triggerSportsAskAI('DFS', '${safeMatchName}', '${safePropJs}', '${odds}', '+${edgeVal.toFixed(2)}%', '${safePlatformJs}', event)" class="px-2.5 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[9px] sm:text-[10px] uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(6,182,212,0.15)] whitespace-nowrap cursor-pointer">
+                        <button onclick="event.stopPropagation(); triggerSportsAskAI('DFS', '${safeMatchName}', '${safePropJs}', '${odds}', '+${edgeVal.toFixed(2)}%', '${safePlatformJs}', event)" class="w-full py-1.5 px-2.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[9px] sm:text-[10px] uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(6,182,212,0.15)] whitespace-nowrap cursor-pointer text-center">
                             [ Ask AI ]
                         </button>
                     </div>

@@ -522,6 +522,82 @@ window.fetchESPNLiveScores = async function() {
     }
 };
 
+// --- OFFICIAL ESPN LEAGUE LOGO / INLINE SPORT SVG BADGE HELPER ---
+window.getLeagueBadgeHtml = function(leagueRaw, detectedSport = 'unknown') {
+    const cleanLeague = String(leagueRaw || detectedSport || 'SPORT').toUpperCase().trim();
+    const norm = cleanLeague.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    const espnLeagueMap = {
+        'nfl': 'nfl',
+        'footballnfl': 'nfl',
+        'nba': 'nba',
+        'basketballnba': 'nba',
+        'mlb': 'mlb',
+        'baseballmlb': 'mlb',
+        'nhl': 'nhl',
+        'hockeynhl': 'nhl',
+        'wnba': 'wnba',
+        'basketballwnba': 'wnba',
+        'mls': 'mls',
+        'soccermls': 'mls',
+        'ufc': 'ufc',
+        'mmaufc': 'ufc'
+    };
+
+    let espnSlug = espnLeagueMap[norm] || null;
+    if (!espnSlug) {
+        if (norm.includes('nfl') && !norm.includes('ncaaf')) espnSlug = 'nfl';
+        else if (norm.includes('wnba')) espnSlug = 'wnba';
+        else if (norm.includes('nba')) espnSlug = 'nba';
+        else if (norm.includes('mlb')) espnSlug = 'mlb';
+        else if (norm.includes('nhl')) espnSlug = 'nhl';
+        else if (norm.includes('mls')) espnSlug = 'mls';
+        else if (norm.includes('ufc')) espnSlug = 'ufc';
+    }
+
+    const displayLabel = espnSlug ? espnSlug.toUpperCase() : cleanLeague;
+    const fallbackSvg = getSportIcon(detectedSport !== 'unknown' ? detectedSport : cleanLeague, "w-3.5 h-3.5 text-neon shrink-0");
+
+    const iconPart = espnSlug
+        ? `<img src="https://a.espncdn.com/i/teamlogos/leagues/500/${espnSlug}.png" alt="${escapeHtml(displayLabel)}" class="w-4 h-4 object-contain shrink-0" onerror="this.style.display='none'">`
+        : fallbackSvg;
+
+    return `
+        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white/10 border border-white/15 text-white font-mono text-[9px] font-black uppercase tracking-widest shadow-inner shrink-0">
+            ${iconPart}
+            <span>${escapeHtml(displayLabel)}</span>
+        </span>
+    `;
+};
+
+window.scrollScoreboardCarousel = function(deltaPx = 540) {
+    const wrapper = document.getElementById('live-matrix-wrapper');
+    if (!wrapper) return;
+    wrapper.scrollBy({ left: deltaPx, behavior: 'smooth' });
+};
+
+window.isScoreboardHovered = false;
+let scoreboardAutoScrollTimer = null;
+
+function initScoreboardAutoScroll() {
+    if (scoreboardAutoScrollTimer) clearInterval(scoreboardAutoScrollTimer);
+    scoreboardAutoScrollTimer = setInterval(() => {
+        if (window.isScoreboardHovered) return;
+        const modal = document.getElementById('espn-game-modal');
+        if (modal && !modal.classList.contains('hidden')) return;
+
+        const wrapper = document.getElementById('live-matrix-wrapper');
+        if (!wrapper || wrapper.scrollWidth <= wrapper.clientWidth + 10) return;
+
+        const atEnd = (wrapper.scrollLeft + wrapper.clientWidth) >= (wrapper.scrollWidth - 24);
+        if (atEnd) {
+            wrapper.scrollTo({ left: 0, behavior: 'smooth' });
+        } else {
+            wrapper.scrollBy({ left: 540, behavior: 'smooth' });
+        }
+    }, 6000);
+}
+
 window.renderLiveTicker = function() {
     const container = document.getElementById('live-matrix-container');
     if (!container) return;
@@ -542,21 +618,35 @@ window.renderLiveTicker = function() {
     const renderScoreTeamLogo = (teamObj) => {
         const safeAbbr = escapeHtml(teamObj.abbr);
         if (teamObj.logo) {
-            return `<img src="${escapeHtml(teamObj.logo)}" alt="${safeAbbr}" class="w-5 h-5 object-contain shrink-0" onerror="this.outerHTML='<span class=\\'w-5 h-5 rounded-full bg-white/10 border border-white/15 flex items-center justify-center font-mono font-bold text-[8px] text-neon shrink-0\\'>${safeAbbr.substring(0,3)}</span>'">`;
+            return `<img src="${escapeHtml(teamObj.logo)}" alt="${safeAbbr}" class="w-4 h-4 object-contain shrink-0" onerror="this.outerHTML='<span class=\\'w-4 h-4 rounded-full bg-white/10 border border-white/15 flex items-center justify-center font-mono font-bold text-[7px] text-neon shrink-0\\'>${safeAbbr.substring(0,3)}</span>'">`;
         }
-        return `<span class="w-5 h-5 rounded-full bg-white/10 border border-white/15 flex items-center justify-center font-mono font-bold text-[8px] text-neon shrink-0">${safeAbbr.substring(0,3)}</span>`;
+        return `<span class="w-4 h-4 rounded-full bg-white/10 border border-white/15 flex items-center justify-center font-mono font-bold text-[7px] text-neon shrink-0">${safeAbbr.substring(0,3)}</span>`;
+    };
+
+    const formatCompactClock = (game) => {
+        if (game.isLive) {
+            const raw = String(game.statusText || 'LIVE').replace(/^in progress\s*/i, '').trim();
+            return raw.length > 10 ? raw.substring(0, 10) : raw;
+        }
+        if (game.state === 'post') return 'FINAL';
+        if (game.eventTimeMs) {
+            try {
+                return new Date(game.eventTimeMs).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+            } catch (e) {}
+        }
+        const cleaned = String(game.statusText || '').split('-').pop().trim();
+        return cleaned || 'SCHED';
     };
 
     let html = '';
     filteredGames.forEach(game => {
-        const statusBadgeHtml = game.isLive
-            ? `<div class="flex flex-col items-end">
-                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-redAccent/20 border border-redAccent/40 text-redAccent text-[8px] font-black uppercase tracking-widest animate-pulse">
-                        <span class="w-1.5 h-1.5 rounded-full bg-redAccent"></span> LIVE
-                    </span>
-                    <span class="text-redAccent font-mono text-[8px] uppercase tracking-wider mt-0.5 whitespace-nowrap">${escapeHtml(game.statusText)}</span>
-               </div>`
-            : `<span class="${game.state === 'post' ? 'text-slate-400' : 'text-cyanAccent/90'} tracking-widest uppercase text-right leading-tight text-[9px] whitespace-nowrap">${escapeHtml(game.statusText)}</span>`;
+        const compactStatus = escapeHtml(formatCompactClock(game));
+        const statusStackHtml = game.isLive
+            ? `<span class="inline-flex items-center gap-1 px-1 py-[1px] rounded bg-redAccent/20 border border-redAccent/40 text-redAccent text-[7px] font-black uppercase tracking-widest animate-pulse">
+                    <span class="w-1 h-1 rounded-full bg-redAccent"></span>LIVE
+               </span>
+               <span class="text-redAccent font-mono text-[7.5px] uppercase tracking-tighter whitespace-nowrap leading-none">${compactStatus}</span>`
+            : `<span class="${game.state === 'post' ? 'text-slate-400' : 'text-cyanAccent/90'} font-mono text-[8px] font-bold uppercase tracking-tight whitespace-nowrap leading-none">${compactStatus}</span>`;
 
         const safeEventId = escapeHtml(game.eventId);
         const safeEspnSport = escapeHtml(game.espnSport);
@@ -570,31 +660,28 @@ window.renderLiveTicker = function() {
                 data-league="${safeEspnLeague}"
                 onclick="openESPNGameModal('${safeEventId}', '${safeEspnSport}', '${safeEspnLeague}', '${safeSportLabel}')"
                 title="Click for Live Box Score, Team Stats & Highlights"
-                class="h-16 inline-flex items-center justify-center gap-3.5 text-[10px] sm:text-xs font-mono font-bold transition cursor-pointer shrink-0 px-5 border-r border-white/10 last:border-0 hover:bg-white/10 group"
+                class="min-w-[165px] max-w-[185px] px-2.5 py-1.5 shrink-0 h-13 my-1 mx-1 rounded-xl bg-black/40 border border-white/10 hover:border-neon/40 hover:bg-white/10 inline-flex items-center justify-between gap-2 font-mono font-bold transition cursor-pointer group"
             >
-                <div class="flex flex-col items-center justify-center shrink-0">
-                    <span class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 group-hover:border-neon/50 text-neon font-black uppercase text-[8px] tracking-widest transition-colors">${safeSportLabel}</span>
-                </div>
-
-                <div class="flex flex-col justify-center gap-1 min-w-[96px]">
-                    <div class="flex justify-between items-center gap-2.5 w-full">
-                        <div class="flex items-center gap-1.5">
+                <div class="flex flex-col justify-center gap-1 flex-1 min-w-0">
+                    <div class="flex justify-between items-center gap-1.5 w-full">
+                        <div class="flex items-center gap-1.5 min-w-0">
                             ${renderScoreTeamLogo(game.away)}
-                            <span class="text-slate-200 group-hover:text-white font-bold">${escapeHtml(game.away.abbr)}</span>
+                            <span class="text-slate-200 group-hover:text-white font-bold text-[10px] truncate">${escapeHtml(game.away.abbr)}</span>
                         </div>
-                        <span class="font-black text-white tabular-nums">${game.state === 'pre' ? '-' : escapeHtml(String(game.away.score))}</span>
+                        <span class="font-black text-white text-[10px] tabular-nums shrink-0">${game.state === 'pre' ? '-' : escapeHtml(String(game.away.score))}</span>
                     </div>
-                    <div class="flex justify-between items-center gap-2.5 w-full">
-                        <div class="flex items-center gap-1.5">
+                    <div class="flex justify-between items-center gap-1.5 w-full">
+                        <div class="flex items-center gap-1.5 min-w-0">
                             ${renderScoreTeamLogo(game.home)}
-                            <span class="text-slate-200 group-hover:text-white font-bold">${escapeHtml(game.home.abbr)}</span>
+                            <span class="text-slate-200 group-hover:text-white font-bold text-[10px] truncate">${escapeHtml(game.home.abbr)}</span>
                         </div>
-                        <span class="font-black text-white tabular-nums">${game.state === 'pre' ? '-' : escapeHtml(String(game.home.score))}</span>
+                        <span class="font-black text-white text-[10px] tabular-nums shrink-0">${game.state === 'pre' ? '-' : escapeHtml(String(game.home.score))}</span>
                     </div>
                 </div>
 
-                <div class="flex items-center justify-end shrink-0 border-l border-white/10 pl-3 h-10">
-                    ${statusBadgeHtml}
+                <div class="flex flex-col items-end justify-between shrink-0 border-l border-white/10 pl-2 h-9">
+                    <span class="px-1.5 py-[1px] rounded bg-white/5 border border-white/10 group-hover:border-neon/50 text-neon font-black uppercase text-[7.5px] tracking-widest leading-tight transition-colors">${safeSportLabel}</span>
+                    ${statusStackHtml}
                 </div>
             </div>
         `;
@@ -2106,6 +2193,7 @@ async function loadDfsTelemetry(isInitialLoad = false) {
 
 window.addEventListener('DOMContentLoaded', () => {
     window.fetchESPNLiveScores();
+    initScoreboardAutoScroll();
     setInterval(window.fetchESPNLiveScores, 60000);
 
     setInterval(() => { if (currentActiveTab === 'sports-ev') loadLiveTelemetry(false); }, 30000); 
