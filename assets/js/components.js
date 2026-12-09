@@ -427,8 +427,10 @@ function injectTerminalAICopilot() {
                             <span id="ai-modal-status-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyanAccent shadow-[0_0_10px_rgba(6,182,212,0.8)]"></span>
                         </span>
                         <div>
-                            <h2 class="font-impact text-white tracking-widest uppercase text-lg sm:text-xl leading-none">TERMINAL AI COPILOT</h2>
-                            <span id="ai-modal-intent-tag" class="font-mono text-[9px] text-cyanAccent uppercase tracking-widest">OMNI-INDEX TELEMETRY NODE</span>
+                            <h2 class="font-impact text-white tracking-widest uppercase text-lg sm:text-xl leading-none font-black">
+                                ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent via-neon to-brand">ANYTHING</span>
+                            </h2>
+                            <span id="ai-modal-intent-tag" class="font-mono text-[9px] text-cyanAccent uppercase tracking-widest block mt-0.5">QUANTITATIVE INTELLIGENCE ENGINE // CROSS-DIVISION UPLINK</span>
                         </div>
                     </div>
 
@@ -669,7 +671,7 @@ function injectTerminalAICopilot() {
         let primaryHex = '#06b6d4';
         let secondaryHex = '#f59e0b';
         let dotClass = 'bg-cyanAccent';
-        let tagText = 'OMNI-INDEX TELEMETRY NODE';
+        let tagText = 'QUANTITATIVE INTELLIGENCE ENGINE // CROSS-DIVISION UPLINK';
         let tagColor = 'text-cyanAccent';
         let borderClass = 'border-cyanAccent/35';
 

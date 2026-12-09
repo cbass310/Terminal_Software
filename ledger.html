@@ -42,6 +42,10 @@
         body { background-color: #020617; }
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .custom-scrollbar::-webkit-scrollbar { height: 6px; width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(57, 255, 20, 0.25); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(57, 255, 20, 0.5); }
         
         /* Ad Container Glitch/Border Effects */
         .ad-terminal-bracket {
@@ -116,44 +120,45 @@
         
         <aside class="w-full lg:w-[250px] flex-shrink-0 flex flex-col gap-5 lg:sticky lg:top-[90px] lg:h-[calc(100vh-140px)] overflow-y-auto hide-scrollbar border-r border-white/5 pr-4 -mt-1">
             
-            <a href="terminal-ai.html" class="flex items-center justify-between px-3 py-4 border border-transparent hover:border-cyanAccent/30 bg-black/40 backdrop-blur-md rounded-xl shadow-lg group transition-all cursor-pointer">
+            <a href="terminal-ai.html" class="flex items-center justify-between px-3.5 py-4 border border-cyanAccent/20 hover:border-cyanAccent/60 bg-black/50 backdrop-blur-md rounded-xl shadow-[0_0_20px_rgba(6,182,212,0.1)] hover:shadow-[0_0_25px_rgba(6,182,212,0.25)] group transition-all duration-200 cursor-pointer">
                 <div class="flex flex-col">
                     <span class="font-impact text-xl tracking-wider text-white font-black leading-none group-hover:text-cyanAccent transition-colors group-hover:drop-shadow-[0_0_8px_rgba(6,182,212,0.8)]">TERMINAL <span class="text-brand italic font-heading text-lg group-hover:text-cyanAccent transition-colors">A.I.</span></span>
-                    <span class="text-[9px] font-mono text-slate-500 tracking-widest uppercase mt-1 group-hover:text-cyanAccent/70 transition-colors">v4.2 // SYS_CORE</span>
+                    <span class="text-[9px] font-mono font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent via-neon to-brand tracking-widest uppercase mt-1.5">ASK TERMINAL ANYTHING</span>
                 </div>
+                <span class="text-cyanAccent font-mono text-sm font-bold group-hover:translate-x-1 transition-transform">→</span>
             </a>
             
             <div class="flex flex-col gap-1">
                 <div class="flex justify-between items-center pl-3 mb-2 pr-2">
                     <div class="text-[10px] text-slate-500 font-mono uppercase tracking-widest">Sports Matrix</div>
                 </div>
-                <a href="dashboard.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="dashboard.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> +EV Ledger
                 </a>
-                <a href="dashboard.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="dashboard.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Arbitrage Scanner
                 </a>
-                <a href="dashboard.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="dashboard.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> DFS Prop Engine
                 </a>
                 
-                <a href="ledger.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/20 bg-white/10 shadow-lg group transition-colors mt-1">
+                <a href="ledger.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/20 border-l-2 border-l-neon bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1 mt-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> View Settled Ledger
                 </a>
-                <a href="tracker.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="tracker.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Tracker
                 </a>
             </div>
             
             <div class="flex flex-col gap-1 mt-2">
                 <div class="text-[10px] text-slate-500 font-mono uppercase tracking-widest pl-3 mb-2">Cross-Division</div>
-                <a href="crypto-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="crypto-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(6,182,212,0.6)] shrink-0"></span> Crypto Radar
                 </a>
-                <a href="https://terminalsoftware.online/predictions-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="https://terminalsoftware.online/predictions-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-[#a855f7] group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(168,85,247,0.6)] shrink-0"></span> Prediction Markets
                 </a>
-                <a href="games.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="games.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-brand group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(245,158,11,0.6)] shrink-0"></span> Gaming Hub
                 </a>
             </div>
@@ -177,7 +182,7 @@
             </div>
         </aside>
 
-        <div class="flex-grow w-full min-h-[500px] overflow-hidden">
+        <div class="flex-grow w-full min-h-[500px] min-w-0">
             
             <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-6 gap-4 w-full border-b border-white/10 pb-6">
                 <div>
@@ -231,8 +236,8 @@
                     </button>
                 </div>
                 
-                <div class="overflow-x-auto hide-scrollbar">
-                    <table class="w-full text-left border-collapse min-w-[800px]">
+                <div class="w-full overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left border-collapse">
                         <thead id="table-head"></thead>
                         <tbody id="ledger-table-body" class="divide-y divide-white/5 font-mono text-xs">
                             <tr>
@@ -267,49 +272,47 @@
             const activeClass = "shrink-0 px-6 py-2.5 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 bg-white/10 text-white shadow-md focus:outline-none";
             const inactiveClass = "shrink-0 px-6 py-2.5 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 text-slate-500 hover:text-white border border-transparent focus:outline-none";
 
-            // Reset all buttons to inactive
             [btnEv, btnDfs, btnPred].forEach(btn => {
                 btn.className = inactiveClass;
             });
 
-            // Activate Selected Button & Swap Headers
             if (view === 'dfs') {
                 btnDfs.className = activeClass;
                 document.getElementById('ledger-title').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_10px_rgba(57,255,20,0.8)]"></span>Player Prop Scouting Log`;
                 thead.innerHTML = `
                     <tr class="bg-black/30 border-b border-white/10 text-[9px] font-bold text-slate-500 uppercase tracking-widest">
-                        <th class="py-4 px-6 font-medium">Date / Time</th>
-                        <th class="py-4 px-6 font-medium">Matchup</th>
-                        <th class="py-4 px-6 font-medium">Target Prop</th>
-                        <th class="py-4 px-6 font-medium">Platform</th>
-                        <th class="py-4 px-6 font-medium text-right">Edge %</th>
-                        <th class="py-4 px-6 font-medium text-center">Status</th>
+                        <th class="px-3 py-3 font-medium whitespace-nowrap">Date / Time</th>
+                        <th class="px-3 py-3 font-medium">Matchup</th>
+                        <th class="px-3 py-3 font-medium">Target Prop</th>
+                        <th class="px-3 py-3 font-medium whitespace-nowrap">Platform</th>
+                        <th class="px-3 py-3 font-medium text-right whitespace-nowrap">Edge %</th>
+                        <th class="px-3 py-3 font-medium text-center whitespace-nowrap">Status</th>
                     </tr>`;
             } else if (view === 'ev') {
                 btnEv.className = activeClass;
                 document.getElementById('ledger-title').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-brand animate-pulse shadow-[0_0_10px_rgba(245,158,11,0.8)]"></span>+EV Edge Scouting Log`;
                 thead.innerHTML = `
                     <tr class="bg-black/30 border-b border-white/10 text-[9px] font-bold text-slate-500 uppercase tracking-widest">
-                        <th class="py-4 px-6 font-medium">Date / Time</th>
-                        <th class="py-4 px-6 font-medium">Matchup</th>
-                        <th class="py-4 px-6 font-medium">Market / Target</th>
-                        <th class="py-4 px-6 font-medium">Sportsbook</th>
-                        <th class="py-4 px-6 font-medium text-right">Edge %</th>
-                        <th class="py-4 px-6 font-medium text-center">Status</th>
+                        <th class="px-3 py-3 font-medium whitespace-nowrap">Date / Time</th>
+                        <th class="px-3 py-3 font-medium">Matchup</th>
+                        <th class="px-3 py-3 font-medium">Market / Target</th>
+                        <th class="px-3 py-3 font-medium whitespace-nowrap">Sportsbook</th>
+                        <th class="px-3 py-3 font-medium text-right whitespace-nowrap">Edge %</th>
+                        <th class="px-3 py-3 font-medium text-center whitespace-nowrap">Status</th>
                     </tr>`;
             } else if (view === 'predictions') {
                 btnPred.className = activeClass;
                 document.getElementById('ledger-title').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#a855f7] animate-pulse shadow-[0_0_10px_rgba(168,85,247,0.8)]"></span>Event Contracts Log`;
                 thead.innerHTML = `
                     <tr class="bg-black/30 border-b border-white/10 text-[9px] font-bold text-slate-500 uppercase tracking-widest">
-                        <th class="py-4 px-6 font-medium">Logged</th>
-                        <th class="py-4 px-6 font-medium">Ticker</th>
-                        <th class="py-4 px-6 font-medium max-w-[200px]">Market Title</th>
-                        <th class="py-4 px-6 font-medium">Sector</th>
-                        <th class="py-4 px-6 font-medium text-right">Risk (Stake)</th>
-                        <th class="py-4 px-6 font-medium text-center">Odds</th>
-                        <th class="py-4 px-6 font-medium text-center">Status</th>
-                        <th class="py-4 px-6 font-medium text-right">PnL</th>
+                        <th class="px-3 py-3 font-medium whitespace-nowrap">Logged</th>
+                        <th class="px-3 py-3 font-medium whitespace-nowrap">Ticker</th>
+                        <th class="px-3 py-3 font-medium max-w-[200px]">Market Title</th>
+                        <th class="px-3 py-3 font-medium whitespace-nowrap">Sector</th>
+                        <th class="px-3 py-3 font-medium text-right whitespace-nowrap">Risk (Stake)</th>
+                        <th class="px-3 py-3 font-medium text-center whitespace-nowrap">Odds</th>
+                        <th class="px-3 py-3 font-medium text-center whitespace-nowrap">Status</th>
+                        <th class="px-3 py-3 font-medium text-right whitespace-nowrap">PnL</th>
                     </tr>`;
             }
             
@@ -392,38 +395,41 @@
                             let pnlClass = 'text-slate-400';
                             
                             if (status === 'won') {
-                                statusHtml = `<span class="inline-flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-[0_0_10px_rgba(16,185,129,0.1)]">WON</span>`;
+                                statusHtml = `<span class="inline-flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-[0_0_10px_rgba(16,185,129,0.1)]">WON</span>`;
                                 pnlClass = "text-emerald-400 font-bold";
                             } else if (status === 'lost') {
-                                statusHtml = `<span class="inline-flex items-center gap-1.5 bg-rose-500/10 border border-rose-500/30 text-rose-400 px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-[0_0_10px_rgba(244,63,94,0.1)]">LOST</span>`;
+                                statusHtml = `<span class="inline-flex items-center gap-1.5 bg-rose-500/10 border border-rose-500/30 text-rose-400 px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-[0_0_10px_rgba(244,63,94,0.1)]">LOST</span>`;
                                 pnlClass = "text-rose-400";
                             } else if (status === 'void' || status === 'push') {
-                                statusHtml = `<span class="inline-flex items-center gap-1.5 bg-slate-500/10 border border-slate-500/30 text-slate-400 px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest">VOID</span>`;
+                                statusHtml = `<span class="inline-flex items-center gap-1.5 bg-slate-500/10 border border-slate-500/30 text-slate-400 px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest">VOID</span>`;
                             } else {
-                                statusHtml = `<span class="inline-flex items-center gap-1.5 bg-[#a855f7]/10 border border-[#a855f7]/30 text-[#a855f7] px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest animate-pulse shadow-[0_0_10px_rgba(168,85,247,0.1)]">OPEN</span>`;
+                                statusHtml = `<span class="inline-flex items-center gap-1.5 bg-[#a855f7]/10 border border-[#a855f7]/30 text-[#a855f7] px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest animate-pulse shadow-[0_0_10px_rgba(168,85,247,0.1)]">OPEN</span>`;
                             }
 
+                            const safeTitle = escapeHtml(row.event_title);
+                            const safeTicker = escapeHtml(row.ticker);
+
                             rowsHtml += `
-                                <tr class="hover:bg-white/5 transition-colors group">
-                                    <td class="py-4 px-6 text-slate-400">${dateStr}</td>
-                                    <td class="py-4 px-6 font-bold text-[#a855f7] truncate max-w-[120px]">${escapeHtml(row.ticker)}</td>
-                                    <td class="py-4 px-6 text-white truncate max-w-[200px] sm:max-w-xs">${escapeHtml(row.event_title)}</td>
-                                    <td class="py-4 px-6 text-slate-400 uppercase text-[10px] tracking-wider">${escapeHtml(row.target_sector)}</td>
-                                    <td class="py-4 px-6 text-right">$${stake.toFixed(2)}</td>
-                                    <td class="py-4 px-6 text-center text-slate-300 font-bold">${escapeHtml(row.fill_odds)}</td>
-                                    <td class="py-4 px-6 text-center">${statusHtml}</td>
-                                    <td class="py-4 px-6 text-right ${pnlClass}">${status === 'open' ? '--' : (pnl > 0 ? '+' : '') + pnl.toFixed(2)}</td>
+                                <tr class="hover:bg-white/5 transition-colors group text-xs">
+                                    <td class="px-3 py-3 text-slate-400 whitespace-nowrap">${dateStr}</td>
+                                    <td class="px-3 py-3 font-bold text-[#a855f7] truncate max-w-[120px] whitespace-nowrap" title="${safeTicker}">${safeTicker}</td>
+                                    <td class="px-3 py-3 text-white truncate max-w-[200px]" title="${safeTitle}">${safeTitle}</td>
+                                    <td class="px-3 py-3 text-slate-400 uppercase text-[10px] tracking-wider whitespace-nowrap">${escapeHtml(row.target_sector)}</td>
+                                    <td class="px-3 py-3 text-right whitespace-nowrap">$${stake.toFixed(2)}</td>
+                                    <td class="px-3 py-3 text-center text-slate-300 font-bold whitespace-nowrap">${escapeHtml(row.fill_odds)}</td>
+                                    <td class="px-3 py-3 text-center whitespace-nowrap">${statusHtml}</td>
+                                    <td class="px-3 py-3 text-right whitespace-nowrap ${pnlClass}">${status === 'open' ? '--' : (pnl > 0 ? '+' : '') + pnl.toFixed(2)}</td>
                                 </tr>`;
 
                         // SPORTS (DFS/EV) RENDERING
                         } else {
-                            const stake = 100; // $100 flat unit for sports tracking
+                            const stake = 100;
                             
                             if (status === 'won') {
                                 wonPlays++;
                                 totalStakeSettled += stake;
                                 if (currentLedgerView === 'dfs') {
-                                    totalProfit += (stake * 1.84) - stake; // Stand. DFS multiplier
+                                    totalProfit += (stake * 1.84) - stake;
                                 } else {
                                     const dec = convertToDecimal(row.odds);
                                     totalProfit += (stake * dec) - stake;
@@ -444,44 +450,44 @@
                             let edgeColorClass = '';
 
                             if (status === 'won') {
-                                statusHtml = `<div class="inline-flex items-center gap-1.5 bg-neon/10 border border-neon/30 text-neon px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-[0_0_10px_rgba(57,255,20,0.1)]">WON</div>`;
+                                statusHtml = `<div class="inline-flex items-center gap-1.5 bg-neon/10 border border-neon/30 text-neon px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-[0_0_10px_rgba(57,255,20,0.1)]">WON</div>`;
                                 edgeColorClass = "text-neon font-bold";
                             } else if (status === 'lost') {
-                                statusHtml = `<div class="inline-flex items-center gap-1.5 bg-redAccent/10 border border-redAccent/30 text-redAccent px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-[0_0_10px_rgba(239,68,68,0.1)]">LOST</div>`;
+                                statusHtml = `<div class="inline-flex items-center gap-1.5 bg-redAccent/10 border border-redAccent/30 text-redAccent px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-[0_0_10px_rgba(239,68,68,0.1)]">LOST</div>`;
                                 edgeColorClass = "text-redAccent line-through opacity-70";
                             } else {
-                                statusHtml = `<div class="inline-flex items-center gap-1.5 bg-slate-500/10 border border-slate-500/30 text-slate-400 px-3 py-1 rounded-lg text-[9px] font-black uppercase tracking-widest">PUSH</div>`;
+                                statusHtml = `<div class="inline-flex items-center gap-1.5 bg-slate-500/10 border border-slate-500/30 text-slate-400 px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest">PUSH</div>`;
                                 edgeColorClass = "text-yellow-500 font-bold";
                             }
 
                             const edgePct = parseFloat(row.ev_pct || row.edge_percent || row.ev || row.edge || 0).toFixed(2);
                             const propStr = escapeHtml(row.target || row.prop || row.market || row.play || "UNKNOWN TARGET");
                             const bookStr = escapeHtml(row.sportsbook || row.book || row.platform || "PLATFORM");
+                            const matchStr = escapeHtml(row.match_name || row.team || 'MATCH');
 
                             rowsHtml += `
-                                <tr class="hover:bg-white/5 transition-colors group">
-                                    <td class="py-4 px-6 whitespace-nowrap">
+                                <tr class="hover:bg-white/5 transition-colors group text-xs">
+                                    <td class="px-3 py-3 whitespace-nowrap">
                                         <span class="text-white font-bold block">${dateStr}</span>
                                         <span class="text-slate-500 text-[10px]">${timeStr}</span>
                                     </td>
-                                    <td class="py-4 px-6">
-                                        <span class="text-white font-bold block truncate max-w-[200px] sm:max-w-xs">${escapeHtml(row.match_name || row.team || 'MATCH')}</span>
-                                        <span class="text-slate-500 text-[10px] uppercase tracking-widest mt-1">${escapeHtml(row.league || row.sport || '')}</span>
+                                    <td class="px-3 py-3 max-w-[200px]">
+                                        <span class="text-white font-bold block truncate max-w-[200px]" title="${matchStr}">${matchStr}</span>
+                                        <span class="text-slate-500 text-[10px] uppercase tracking-widest mt-0.5 block truncate">${escapeHtml(row.league || row.sport || '')}</span>
                                     </td>
-                                    <td class="py-4 px-6">
-                                        <span class="text-white font-bold block truncate max-w-[250px]">${propStr}</span>
+                                    <td class="px-3 py-3 max-w-[200px]">
+                                        <span class="text-white font-bold block truncate max-w-[200px]" title="${propStr}">${propStr}</span>
                                     </td>
-                                    <td class="py-4 px-6">
+                                    <td class="px-3 py-3 whitespace-nowrap">
                                         <span class="bg-black border border-white/10 px-2 py-1 rounded text-[9px] font-black text-slate-300 uppercase tracking-widest">${bookStr}</span>
                                     </td>
-                                    <td class="py-4 px-6 text-right ${edgeColorClass}">+${edgePct}%</td>
-                                    <td class="py-4 px-6 text-center">${statusHtml}</td>
+                                    <td class="px-3 py-3 text-right whitespace-nowrap ${edgeColorClass}">+${edgePct}%</td>
+                                    <td class="px-3 py-3 text-center whitespace-nowrap">${statusHtml}</td>
                                 </tr>`;
                         }
                     });
                 }
 
-                // UI Metric Updates
                 const totalDecided = wonPlays + lostPlays;
                 const totalSettledDisplay = totalDecided + pushPlays; 
 
@@ -553,7 +559,6 @@
                 renderGlobalComponents();
             }
             
-            // Initial load configures headers correctly before fetching
             switchLedgerView('dfs'); 
         });
     </script>

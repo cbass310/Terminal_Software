@@ -24,18 +24,20 @@
     <link rel="stylesheet" href="assets/css/dashboard.css">
 
     <style>
-        /* Hides the scrollbar for the new horizontal pill navigation and ticker */
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         
-        /* Smooth scrolling for the manual ticker */
+        .custom-scrollbar::-webkit-scrollbar { height: 6px; width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(57, 255, 20, 0.4); }
+
         #live-matrix-wrapper { scroll-behavior: smooth; }
         #live-matrix-wrapper.active { scroll-behavior: auto; cursor: grabbing; cursor: -webkit-grabbing; }
 
-        /* Ad Container Glitch/Border Effects */
         .ad-terminal-bracket {
             position: relative;
-            background-color: #000000; /* Strict black to hide iframe load flashes */
+            background-color: #000000;
         }
         .ad-terminal-bracket::before,
         .ad-terminal-bracket::after {
@@ -43,7 +45,7 @@
             position: absolute;
             width: 10px;
             height: 10px;
-            border: 1px solid rgba(6, 182, 212, 0.5); /* cyanAccent fallback */
+            border: 1px solid rgba(6, 182, 212, 0.5);
             pointer-events: none;
         }
         .ad-terminal-bracket::before {
@@ -107,25 +109,22 @@
 
     <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
 
+    <!-- SMART IN-SEASON MULTI-LEAGUE SCOREBOARD TICKER BAR -->
     <div class="bg-studio/40 border-b border-white/5 backdrop-blur-sm relative z-10 h-16 overflow-hidden flex items-center">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center w-full relative">
             
             <div class="hidden sm:flex items-center gap-3 w-auto shrink-0 relative z-20 bg-studio/40 pr-4 h-16">
                 <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">Live Matrix</span>
-                <select id="ticker-league-filter" onchange="renderLiveTicker()" class="bg-black/50 border border-white/10 text-neon font-bold uppercase tracking-widest text-[9px] rounded px-2 py-1 focus:outline-none cursor-pointer hover:border-neon/50 transition-colors">
-                    <option value="all">All Sports</option>
-                    <option value="soccer">Soccer (World Cup)</option>
+                <select id="ticker-league-filter" onchange="if(typeof renderLiveTicker === 'function') renderLiveTicker()" class="bg-black/60 border border-white/15 text-neon font-bold uppercase tracking-widest text-[9px] rounded-lg px-2.5 py-1.5 focus:outline-none cursor-pointer hover:border-neon/50 transition-colors">
+                    <option value="all">All In-Season</option>
+                    <option value="nfl">NFL</option>
+                    <option value="nba">NBA</option>
+                    <option value="nhl">NHL</option>
+                    <option value="ncaaf">NCAAF</option>
+                    <option value="ncaab">NCAAB</option>
                     <option value="mlb">MLB</option>
                     <option value="wnba">WNBA</option>
-                    <option value="nfl">NFL</option>
-                    <option value="ncaaf">NCAAF</option>
-                    <option value="nba">NBA</option>
-                    <option value="ncaab">NCAAB</option>
-                    <option value="college-baseball">NCAA Baseball</option>
-                    <option value="college-softball">NCAA Softball</option>
-                    <option value="nhl">NHL</option>
-                    <option value="tennis">Tennis</option>
-                    <option value="golf">Golf</option>
+                    <option value="mls">MLS</option>
                 </select>
             </div>
             
@@ -135,7 +134,7 @@
                 
                 <div id="live-matrix-wrapper" class="overflow-x-auto hide-scrollbar h-full w-full cursor-grab">
                     <div id="live-matrix-container" class="flex w-max items-center h-full">
-                        <span class="text-neon font-mono text-[10px] tracking-widest uppercase animate-pulse px-8">SYNCING LIVE MATRIX...</span>
+                        <span class="text-neon font-mono text-[10px] tracking-widest uppercase animate-pulse px-8">SYNCING IN-SEASON SCOREBOARD...</span>
                     </div>
                 </div>
             </div>
@@ -146,7 +145,7 @@
                     <span id="status-text" class="font-mono font-bold text-neon text-[10px] tracking-widest uppercase transition-colors hidden sm:inline-block">System Online</span>
                 </div>
                 
-                <button id="terminal-ai-toggle" class="text-slate-400 hover:text-cyanAccent transition-colors p-2 rounded-lg hover:bg-white/5 border border-transparent hover:border-cyanAccent/30 group relative focus:outline-none">
+                <button id="terminal-ai-toggle" onclick="if(window.openTerminalAIWithPrompt) window.openTerminalAIWithPrompt('');" class="text-slate-400 hover:text-cyanAccent transition-colors p-2 rounded-lg hover:bg-white/5 border border-transparent hover:border-cyanAccent/30 group relative focus:outline-none">
                     <span class="absolute -top-10 left-1/2 -translate-x-1/2 bg-black text-[9px] text-cyanAccent px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity border border-cyanAccent/30 tracking-widest uppercase pointer-events-none whitespace-nowrap hidden sm:block">Terminal AI</span>
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -160,11 +159,19 @@
         
         <aside class="w-full lg:w-[250px] flex-shrink-0 flex flex-col gap-5 lg:sticky lg:top-[90px] lg:h-[calc(100vh-140px)] overflow-y-auto hide-scrollbar border-r border-white/5 pr-4 -mt-1">
             
-            <a href="terminal-ai.html" class="flex items-center justify-between px-3 py-4 border border-transparent hover:border-cyanAccent/30 bg-black/40 backdrop-blur-md rounded-xl shadow-lg group transition-all cursor-pointer">
-                <div class="flex flex-col">
-                    <span class="font-impact text-xl tracking-wider text-white font-black leading-none group-hover:text-cyanAccent transition-colors group-hover:drop-shadow-[0_0_8px_rgba(6,182,212,0.8)]">TERMINAL <span class="text-brand italic font-heading text-lg group-hover:text-cyanAccent transition-colors">A.I.</span></span>
-                    <span class="text-[9px] font-mono text-slate-500 tracking-widest uppercase mt-1 group-hover:text-cyanAccent/70 transition-colors">v4.2 // SYS_CORE</span>
+            <a href="terminal-ai.html" class="flex items-center justify-between px-3.5 py-4 border border-cyanAccent/35 hover:border-cyanAccent bg-black/60 backdrop-blur-md rounded-xl shadow-[0_0_22px_rgba(6,182,212,0.16)] hover:shadow-[0_0_30px_rgba(6,182,212,0.32)] group transition-all duration-300 cursor-pointer relative overflow-hidden">
+                <div class="absolute inset-0 bg-gradient-to-r from-cyanAccent/10 via-transparent to-neon/5 opacity-70 group-hover:opacity-100 transition-opacity pointer-events-none"></div>
+                <div class="flex flex-col relative z-10">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.9)]"></span>
+                        <span class="text-[8px] font-mono text-cyanAccent/80 tracking-widest uppercase">AI CO-PILOT</span>
+                    </div>
+                    <span class="font-impact text-base sm:text-lg tracking-wider text-white font-black leading-tight mt-1">
+                        ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">ANYTHING</span>
+                    </span>
+                    <span class="text-[9px] font-mono text-slate-400 tracking-widest uppercase mt-0.5 group-hover:text-white transition-colors">LAUNCH COMMAND CENTER</span>
                 </div>
+                <span class="relative z-10 text-cyanAccent font-mono text-base font-bold transform group-hover:translate-x-1 transition-transform duration-200">&rarr;</span>
             </a>
             
             <div id="folder-sports" class="flex flex-col gap-1">
@@ -174,41 +181,40 @@
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path></svg>
                     </button>
                 </div>
-                <button id="tab-sports-ev" onclick="switchTab('sports-ev')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <button id="tab-sports-ev" onclick="switchTab('sports-ev')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/15 border-l-2 border-l-neon bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> +EV Ledger
                 </button>
-                <button id="tab-sports-arb" onclick="switchTab('sports-arb')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <button id="tab-sports-arb" onclick="switchTab('sports-arb')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Arbitrage Scanner
                 </button>
-                <button id="tab-sports-dfs" onclick="switchTab('sports-dfs')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <button id="tab-sports-dfs" onclick="switchTab('sports-dfs')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> DFS Prop Engine
                 </button>
                 
-                <!-- FIX: Removed target="_blank" so the app stays in the PWA window -->
-                <a href="ledger.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="ledger.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> View Settled Ledger
                 </a>
-                <a href="tracker.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="tracker.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Tracker
                 </a>
             </div>
             
             <div class="flex flex-col gap-1 mt-2">
                 <div class="text-[10px] text-slate-500 font-mono uppercase tracking-widest pl-3 mb-2">Cross-Division</div>
-                <a href="crypto-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="crypto-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(6,182,212,0.6)] shrink-0"></span> Crypto Radar
                 </a>
-                <a href="https://terminalsoftware.online/predictions-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="predictions-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-[#a855f7] group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(168,85,247,0.6)] shrink-0"></span> Prediction Markets
                 </a>
-                <a href="games.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="games.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-brand group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(245,158,11,0.6)] shrink-0"></span> Gaming Hub
                 </a>
             </div>
 
             <div class="flex flex-col gap-1 mt-2">
                 <div class="text-[10px] text-slate-500 font-mono uppercase tracking-widest pl-3 mb-2">Preferences</div>
-                <button onclick="openSettingsModal()" class="w-full text-left flex items-center justify-between text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <button onclick="openSettingsModal()" class="w-full text-left flex items-center justify-between text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <div class="flex items-center gap-3">
                         <span class="text-slate-500 font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Platform Settings
                     </div>
@@ -237,7 +243,7 @@
 
         </aside>
 
-        <div class="flex-grow w-full min-h-[500px] overflow-hidden">
+        <div class="flex-grow w-full min-h-[500px] min-w-0 overflow-hidden">
             
             <div id="view-sports-ev" class="hidden w-full transition-opacity duration-300">
                 <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-6 gap-4 w-full border-b border-white/10 pb-6">
@@ -313,7 +319,7 @@
                                     <span class="w-2 h-2 rounded-full bg-neon animate-pulse shadow-[0_0_10px_rgba(57,255,20,0.8)]"></span>
                                     Live Odds Matrix
                                 </h2>
-                                <p class="text-slate-500 font-mono text-[10px] uppercase tracking-widest mt-1">Cross-Market Arbitrage & Edge Detection</p>
+                                <p class="text-slate-500 font-mono text-[10px] uppercase tracking-widest mt-1">Cross-Market Arbitrage &amp; Edge Detection</p>
                             </div>
                             
                             <div class="flex items-center gap-2 bg-black/60 border border-white/10 p-1 rounded-lg">
@@ -323,8 +329,8 @@
                             </div>
                         </div>
 
-                        <div class="overflow-x-auto hide-scrollbar">
-                            <div class="min-w-[800px] p-6">
+                        <div class="overflow-x-auto custom-scrollbar">
+                            <div class="min-w-[920px] p-6">
                                 <div id="matrix-header-container"></div>
                                 
                                 <div id="matrix-rows-container">
@@ -602,7 +608,7 @@
                 <h2 class="font-heading text-lg font-black text-white uppercase tracking-widest">Player Intel Wire</h2>
             </div>
             <button onclick="toggleNewsSidebar()" class="text-slate-400 hover:text-white transition-colors bg-white/5 hover:bg-white/10 p-2 rounded-lg focus:outline-none">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path></svg>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
             </button>
         </div>
         
@@ -625,241 +631,9 @@
         </div>
     </div>
 
-    <div id="terminal-ai-modal" class="hidden fixed inset-0 z-[1000] bg-background/90 backdrop-blur-md flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
-        
-        <div class="bg-studio/95 border border-cyanAccent/30 rounded-3xl shadow-[0_0_50px_rgba(6,182,212,0.15)] w-full max-w-4xl flex flex-col h-[80vh] overflow-hidden relative transform scale-95 transition-transform duration-300" id="terminal-ai-content">
-            
-            <div class="flex items-center justify-between p-5 border-b border-white/10 bg-black/60 shrink-0">
-                <div class="flex items-center gap-3">
-                    <span class="w-2.5 h-2.5 bg-cyanAccent rounded-full animate-pulse shadow-[0_0_10px_rgba(6,182,212,0.6)]"></span>
-                    <h2 class="font-impact text-white tracking-widest uppercase text-xl">Terminal AI Copilot</h2>
-                </div>
-                <button id="close-ai-modal" class="text-slate-500 hover:text-redAccent transition-colors p-1 focus:outline-none">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
-            </div>
-
-            <div id="ai-chat-container" class="flex-grow overflow-y-auto p-6 sm:p-8 flex flex-col gap-6 hide-scrollbar relative">
-                <div class="text-slate-500 font-mono text-xs uppercase tracking-widest mb-4 border-l-2 border-cyanAccent/50 pl-4 w-full">
-                    > Initializing Master Terminal Node... [OK]<br>
-                    > Establishing DAAS Uplink... [OK]<br>
-                    > Awaiting Query.
-                </div>
-            </div>
-
-            <div class="bg-black/80 border-t border-white/10 p-5 shrink-0">
-                <div class="relative w-full max-w-4xl mx-auto">
-                    <div class="absolute left-4 top-1/2 -translate-y-1/2 text-cyanAccent font-bold font-mono">></div>
-                    <input type="text" id="ai-query-input" 
-                        class="w-full bg-background border border-white/20 rounded-xl py-4 pl-10 pr-16 text-white focus:outline-none focus:border-cyanAccent focus:ring-1 focus:ring-cyanAccent/50 transition-all shadow-[0_0_15px_rgba(0,0,0,0.3)] placeholder-slate-600 font-mono text-sm"
-                        placeholder="Query sports props, crypto telemetry, or tycoon stats..."
-                        autocomplete="off" spellcheck="false">
-                    <button id="ai-submit-btn" class="absolute right-3 top-1/2 -translate-y-1/2 bg-white/5 hover:bg-white/10 text-cyanAccent hover:text-white p-2.5 rounded-lg transition-colors focus:outline-none">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        const aiToggleBtn = document.getElementById('terminal-ai-toggle');
-        const aiModalWindow = document.getElementById('terminal-ai-modal');
-        const aiModalContent = document.getElementById('terminal-ai-content');
-        const aiCloseBtn = document.getElementById('close-ai-modal');
-        
-        const aiChatContainer = document.getElementById('ai-chat-container');
-        const aiQueryInput = document.getElementById('ai-query-input');
-        const aiSubmitBtn = document.getElementById('ai-submit-btn');
-
-        const FIREHOSE_ENDPOINT = 'https://api.terminalsoftware.online/query'; 
-
-        aiToggleBtn.addEventListener('click', () => {
-            aiModalWindow.classList.remove('hidden');
-            setTimeout(() => {
-                aiModalWindow.classList.remove('opacity-0');
-                aiModalContent.classList.remove('scale-95');
-                aiQueryInput.focus();
-            }, 10);
-        });
-
-        function closeAI() {
-            aiModalWindow.classList.add('opacity-0');
-            aiModalContent.classList.add('scale-95');
-            setTimeout(() => {
-                aiModalWindow.classList.add('hidden');
-            }, 300);
-        }
-
-        aiCloseBtn.addEventListener('click', closeAI);
-        aiModalWindow.addEventListener('click', (e) => {
-            if (e.target === aiModalWindow) closeAI();
-        });
-
-        aiQueryInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') handleAIQuery();
-        });
-        aiSubmitBtn.addEventListener('click', handleAIQuery);
-
-        async function handleAIQuery() {
-            const text = aiQueryInput.value.trim();
-            if (!text) return;
-
-            renderAIUserMessage(text);
-            aiQueryInput.value = '';
-            aiQueryInput.disabled = true;
-
-            const logId = `log-${Date.now()}`;
-            renderAISystemLogs(logId);
-
-            try {
-                const response = await fetch(FIREHOSE_ENDPOINT, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ prompt: text })
-                });
-                const data = await response.json();
-
-                document.getElementById(logId).remove();
-
-                if (data.status === "success" && data.node_response) {
-                    routeAIResponse(data.intent, data.node_response);
-                } else {
-                    renderAIError("Invalid payload received from Master Node.");
-                }
-
-            } catch (error) {
-                document.getElementById(logId).remove();
-                renderAIError("CONNECTION SEVERED: Backend API unreachable.");
-            } finally {
-                aiQueryInput.disabled = false;
-                aiQueryInput.focus();
-                scrollAIToBottom();
-            }
-        }
-
-        function routeAIResponse(intent, payload) {
-            const wrapper = document.createElement('div');
-            wrapper.className = 'w-full md:w-3/4 max-w-3xl self-start font-mono';
-            let htmlContent = '';
-
-            switch(intent) {
-                case 'SPORTS':
-                    htmlContent = `
-                        <div class="bg-black/60 border border-brand/40 rounded-2xl p-6 shadow-[0_0_20px_rgba(245,158,11,0.1)] relative overflow-hidden">
-                            <div class="flex items-center gap-3 mb-4 border-b border-white/10 pb-3">
-                                <span class="text-brand text-xl">⚡</span>
-                                <h3 class="font-impact text-white uppercase tracking-widest text-xl leading-none">${payload.module}</h3>
-                                <span class="ml-auto text-[9px] bg-brand/20 text-brand font-bold px-3 py-1 rounded border border-brand/30 uppercase tracking-widest">${payload.status}</span>
-                            </div>
-                            <div class="text-sm text-slate-300 ai-typewriter-target leading-relaxed" data-text="${payload.action} | ${payload.insights || 'Awaiting telemetry...'}"></div>
-                        </div>`;
-                    break;
-                case 'CRYPTO':
-                    htmlContent = `
-                        <div class="bg-black/60 border border-neon/40 rounded-2xl p-6 shadow-[0_0_20px_rgba(57,255,20,0.1)] relative overflow-hidden">
-                            <div class="flex items-center gap-3 mb-4 border-b border-white/10 pb-3">
-                                <span class="text-neon text-xl">🪙</span>
-                                <h3 class="font-impact text-white uppercase tracking-widest text-xl leading-none">${payload.module}</h3>
-                                <span class="ml-auto text-[9px] bg-neon/20 text-neon font-bold px-3 py-1 rounded border border-neon/30 uppercase tracking-widest">${payload.status}</span>
-                            </div>
-                            <div class="text-sm text-slate-300 ai-typewriter-target leading-relaxed" data-text="${payload.action} | ${payload.insights || 'Awaiting telemetry...'}"></div>
-                        </div>`;
-                    break;
-                default:
-                    htmlContent = `
-                        <div class="pl-5 border-l-2 border-cyanAccent/50 bg-cyanAccent/5 py-4 rounded-r-xl">
-                            <div class="text-[10px] font-bold text-cyanAccent uppercase tracking-widest mb-2 flex items-center gap-2">
-                                <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse"></span>
-                                Terminal AI Response
-                            </div>
-                            <div class="text-sm text-slate-300 ai-typewriter-target leading-relaxed" data-text="${payload.response || payload.action}"></div>
-                        </div>`;
-                    break;
-            }
-
-            wrapper.innerHTML = htmlContent;
-            aiChatContainer.appendChild(wrapper);
-
-            const target = wrapper.querySelector('.ai-typewriter-target');
-            if (target) {
-                typeAIWriterEffect(target, target.getAttribute('data-text'));
-            } else {
-                scrollAIToBottom();
-            }
-        }
-
-        function renderAIUserMessage(text) {
-            const wrapper = document.createElement('div');
-            wrapper.className = 'w-full md:w-2/3 max-w-2xl self-end text-right mt-2';
-            wrapper.innerHTML = `
-                <div class="inline-block bg-white/10 border border-white/20 backdrop-blur-md rounded-2xl rounded-tr-sm px-5 py-3.5 text-sm text-white shadow-lg text-left font-mono">
-                    ${escapeAIHtml(text)}
-                </div>
-            `;
-            aiChatContainer.appendChild(wrapper);
-            scrollAIToBottom();
-        }
-
-        function renderAISystemLogs(id) {
-            const wrapper = document.createElement('div');
-            wrapper.id = id;
-            wrapper.className = 'w-full self-start pl-5 py-3 font-mono';
-            wrapper.innerHTML = `
-                <div class="text-[10px] font-bold text-cyanAccent uppercase tracking-widest leading-loose animate-pulse">
-                    > Intercepting query...<br>
-                    > Routing to Master Terminal Node...<br>
-                    > Synthesizing response<span class="animate-pulse">_</span>
-                </div>
-            `;
-            aiChatContainer.appendChild(wrapper);
-            scrollAIToBottom();
-        }
-
-        function renderAIError(msg) {
-            const wrapper = document.createElement('div');
-            wrapper.className = 'w-full self-start pl-4 py-2 font-mono';
-            wrapper.innerHTML = `<div class="text-xs text-red-500 font-bold uppercase tracking-widest border border-red-500/30 bg-red-500/10 p-4 rounded-xl">> ERROR: ${msg}</div>`;
-            aiChatContainer.appendChild(wrapper);
-            scrollAIToBottom();
-        }
-
-        function typeAIWriterEffect(element, text, speed = 15) {
-            element.innerHTML = '';
-            let i = 0;
-            element.innerHTML += '<span class="animate-pulse">_</span>';
-            
-            function type() {
-                if (i < text.length) {
-                    element.innerHTML = element.innerHTML.replace('<span class="animate-pulse">_</span>', '');
-                    element.innerHTML += text.charAt(i) + '<span class="animate-pulse">_</span>';
-                    i++;
-                    scrollAIToBottom();
-                    setTimeout(type, speed);
-                } else {
-                    setTimeout(() => {
-                        element.innerHTML = element.innerHTML.replace('<span class="animate-pulse">_</span>', '');
-                    }, 2000);
-                }
-            }
-            type();
-        }
-
-        function scrollAIToBottom() {
-            aiChatContainer.scrollTop = aiChatContainer.scrollHeight;
-        }
-
-        function escapeAIHtml(unsafe) {
-            return String(unsafe).replace(/[&<"'>]/g, function (m) {
-                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
-            });
-        }
-    </script>
-
     <script src="assets/js/auth.js"></script>
     <script src="assets/js/components.js"></script>
     <script>
-        // Enable horizontal scrolling via mouse wheel
         document.addEventListener('DOMContentLoaded', () => {
             const scrollContainers = document.querySelectorAll('.hide-scrollbar');
             scrollContainers.forEach(container => {
@@ -874,7 +648,6 @@
             initSettingsUI();
         });
 
-        // --- PREFERENCES MODAL LOGIC ---
         function openSettingsModal() {
             const modal = document.getElementById('settings-modal');
             if (modal) {
@@ -944,186 +717,39 @@
             }
         }
 
-        // --- ESPN TICKER LOGIC (FOX SPORTS STYLE - MANUAL SCROLL) ---
-        window.liveTickerEvents = []; 
-
-        async function fetchESPNLiveScores() {
-            const container = document.getElementById('live-matrix-container');
-            if (!container) return;
-
-            try {
-                const endpoints = [
-                    { id: 'mlb', url: 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard' },
-                    { id: 'wnba', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/scoreboard' },
-                    { id: 'soccer', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard' },
-                    { id: 'soccer', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard' },
-                    { id: 'soccer', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard' },
-                    { id: 'soccer', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard' },
-                    { id: 'soccer', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/mex.1/scoreboard' },
-                    { id: 'nfl', url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard' },
-                    { id: 'ncaaf', url: 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard' },
-                    { id: 'nba', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard' },
-                    { id: 'ncaab', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard' },
-                    { id: 'soccer', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.world/scoreboard' },
-                    { id: 'college-baseball', url: 'https://site.api.espn.com/apis/site/v2/sports/baseball/college-baseball/scoreboard' },
-                    { id: 'college-softball', url: 'https://site.api.espn.com/apis/site/v2/sports/baseball/college-softball/scoreboard' },
-                    { id: 'nhl', url: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard' }
-                ];
-                
-                const responses = await Promise.all(endpoints.map(async ep => {
-                    try {
-                        const res = await fetch(ep.url);
-                        if (!res.ok) return null;
-                        const data = await res.json();
-                        return { sport: ep.id, data };
-                    } catch (err) {
-                        return null; 
-                    }
-                }));
-
-                window.liveTickerEvents = [];
-
-                for (let res of responses) {
-                    if (!res || !res.data || !res.data.events) continue;
-
-                    res.data.events.forEach(event => {
-                        const state = event.status.type.state; // 'pre', 'in', 'post'
-
-                        let homeTeam = null;
-                        let awayTeam = null;
-
-                        if (event.competitions && event.competitions[0] && event.competitions[0].competitors) {
-                            homeTeam = event.competitions[0].competitors.find(c => c.homeAway === 'home');
-                            awayTeam = event.competitions[0].competitors.find(c => c.homeAway === 'away');
-                        }
-
-                        if (!homeTeam || !awayTeam) return;
-
-                        window.liveTickerEvents.push({
-                            sport: res.sport,
-                            statusText: event.status.type.shortDetail || event.status.type.detail,
-                            state: state,
-                            isLive: state === 'in',
-                            home: {
-                                abbr: homeTeam.team.abbreviation || homeTeam.team.name.substring(0,3),
-                                score: homeTeam.score || '0'
-                            },
-                            away: {
-                                abbr: awayTeam.team.abbreviation || awayTeam.team.name.substring(0,3),
-                                score: awayTeam.score || '0'
-                            }
-                        });
-                    });
-                }
-                
-                renderLiveTicker();
-
-            } catch (e) {
-                console.error("ESPN Fetch Failed", e);
-                container.innerHTML = '<div class="text-red-500 text-[10px] text-center font-mono tracking-widest uppercase py-3 w-full">FEED ERROR</div>';
-            }
-        }
-
-        function renderLiveTicker() {
-            const container = document.getElementById('live-matrix-container');
-            const filterVal = document.getElementById('ticker-league-filter').value;
-            
-            // SMART OUT-OF-SEASON FILTER (Filters these out of the "All Sports" view to prevent empty gaps)
-            const offSeasonSports = ['nfl', 'ncaaf', 'ncaab', 'college-basketball', 'nba', 'nhl']; 
-
-            let html = '';
-            
-            let filteredGames = window.liveTickerEvents.filter(game => {
-                if (filterVal !== 'all' && game.sport !== filterVal) return false;
-                if (filterVal === 'all' && offSeasonSports.includes(game.sport)) return false;
-                return true;
-            });
-
-            filteredGames.forEach(game => {
-                const statusColor = game.isLive ? 'text-redAccent animate-pulse' : 'text-slate-500';
-
-                // Stacked Fox Sports Style Scoring Block
-                let scoreBlock = `
-                    <div class="flex flex-col justify-center gap-1.5 w-16 sm:w-20">
-                        <div class="flex justify-between items-center w-full">
-                            <span class="text-slate-300 truncate">${game.away.abbr}</span>
-                            <span class="font-black text-white">${game.state === 'pre' ? '' : game.away.score}</span>
-                        </div>
-                        <div class="flex justify-between items-center w-full">
-                            <span class="text-slate-300 truncate">${game.home.abbr}</span>
-                            <span class="font-black text-white">${game.state === 'pre' ? '' : game.home.score}</span>
-                        </div>
-                    </div>
-                `;
-
-                const sportIconHtml = typeof generateTeamLogosHtml === 'function' ? generateTeamLogosHtml(game.sport, true) : '';
-                
-                let displaySport = game.sport.toUpperCase();
-                if (game.sport === 'college-baseball') displaySport = 'NCAA BB';
-                if (game.sport === 'college-softball') displaySport = 'NCAA SB';
-
-                html += `
-                    <div class="h-16 inline-flex items-center justify-center gap-4 text-[10px] sm:text-xs font-mono font-bold transition-colors cursor-default shrink-0 px-6 border-r border-white/10 last:border-0 hover:bg-white/5">
-                        
-                        <div class="flex flex-col items-center justify-center w-12 shrink-0">
-                            ${sportIconHtml}
-                            <span class="text-neon font-black uppercase text-[8px] mt-1">${displaySport}</span>
-                        </div>
-
-                        <div class="flex items-center gap-4">
-                            ${scoreBlock}
-
-                            <div class="flex items-center justify-end w-20 sm:w-24 shrink-0 border-l border-white/10 pl-4 h-10">
-                                <span class="${statusColor} tracking-widest uppercase text-right leading-tight text-[9px] sm:text-[10px]">${game.statusText}</span>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            });
-
-            if (filteredGames.length > 0) {
-                container.innerHTML = html; 
-            } else {
-                container.innerHTML = `<div class="text-center font-mono text-[10px] text-slate-500 tracking-widest uppercase py-3 px-8 w-full">NO MATCHES (FILTER: ${filterVal.toUpperCase()})</div>`;
-            }
-        }
-
-        // --- DRAG TO SCROLL LOGIC ---
+        // --- DRAG TO SCROLL SCOREBOARD BAR ---
         const slider = document.getElementById('live-matrix-wrapper');
         let isDown = false;
         let startX;
         let scrollLeft;
 
-        slider.addEventListener('mousedown', (e) => {
-            isDown = true;
-            slider.classList.add('active');
-            startX = e.pageX - slider.offsetLeft;
-            scrollLeft = slider.scrollLeft;
-        });
-        slider.addEventListener('mouseleave', () => {
-            isDown = false;
-            slider.classList.remove('active');
-        });
-        slider.addEventListener('mouseup', () => {
-            isDown = false;
-            slider.classList.remove('active');
-        });
-        slider.addEventListener('mousemove', (e) => {
-            if (!isDown) return;
-            e.preventDefault();
-            const x = e.pageX - slider.offsetLeft;
-            const walk = (x - startX) * 2; 
-            slider.scrollLeft = scrollLeft - walk;
-        });
-
-        window.addEventListener('DOMContentLoaded', () => {
-            fetchESPNLiveScores();
-            setInterval(fetchESPNLiveScores, 60000);
-        });
+        if (slider) {
+            slider.addEventListener('mousedown', (e) => {
+                isDown = true;
+                slider.classList.add('active');
+                startX = e.pageX - slider.offsetLeft;
+                scrollLeft = slider.scrollLeft;
+            });
+            slider.addEventListener('mouseleave', () => {
+                isDown = false;
+                slider.classList.remove('active');
+            });
+            slider.addEventListener('mouseup', () => {
+                isDown = false;
+                slider.classList.remove('active');
+            });
+            slider.addEventListener('mousemove', (e) => {
+                if (!isDown) return;
+                e.preventDefault();
+                const x = e.pageX - slider.offsetLeft;
+                const walk = (x - startX) * 2; 
+                slider.scrollLeft = scrollLeft - walk;
+            });
+        }
     </script>
 
-    <script src="assets/js/live-odds.js?v=999"></script>
-    <script src="assets/js/sports.js?v=2.0"></script>
+    <script src="assets/js/live-odds.js"></script>
+    <script src="assets/js/sports.js"></script>
     <script src="assets/js/dfs-premium.js"></script>
     <script src="assets/js/arb-premium.js"></script>
     <script src="assets/js/intel.js"></script>

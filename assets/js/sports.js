@@ -1,4 +1,5 @@
 // assets/js/sports.js
+// Terminal Software - Sports Matrix Core Engine (+EV, Arbitrage, DFS, Live Odds Matrix, Multi-League Scoreboard & Player Intel Wire)
 
 let userEmail = "";
 let userAccessTier = "none"; 
@@ -22,6 +23,7 @@ let sportsDfsDataHash = "";
 
 // State for the Optimized Slip
 window.allOptimizedSlips = [];
+let currentOptimizedSlip = null;
 let currentSlipPlatform = 'prizepicks';
 
 let currentActiveTab = ""; 
@@ -65,17 +67,68 @@ function escapeHtml(unsafe) {
          .replace(/'/g, "&#039;"); 
 }
 
+// --- AI CO-PILOT DEEP-LINK HELPER FOR SPORTS CARDS & MATRIX ROWS ---
+window.triggerSportsAskAI = function(contextType, matchName, target, odds, edgePct, book, event) {
+    if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+    }
+    const cleanMatch = String(matchName || "Matchup").trim();
+    const cleanTarget = String(target || "Line").trim();
+    const cleanOdds = String(odds || "N/A").trim();
+    const cleanEdge = String(edgePct || "0.00").trim();
+    const cleanBook = String(book || "Sportsbook").trim();
+
+    let prompt = "";
+    if (contextType === 'ARB') {
+        prompt = `Analyze this cross-market Sports Arbitrage opportunity on ${cleanMatch} (${cleanTarget}) across ${cleanBook} with a ${cleanEdge} margin (${cleanOdds}). Break down optimal stake sizing, execution risk, and line movement sensitivity.`;
+    } else if (contextType === 'DFS') {
+        prompt = `Analyze this DFS player prop edge for ${cleanTarget} in ${cleanMatch} on ${cleanBook} (${cleanEdge} system edge). Evaluate matchup pace, usage volatility, and parlay correlation.`;
+    } else if (contextType === 'MATRIX') {
+        prompt = `Compare the live market odds for ${cleanMatch} — ${cleanTarget} (${cleanOdds} vs Pinnacle baseline ${cleanBook}). Identify where sharp action and +EV value sit.`;
+    } else {
+        prompt = `Analyze this +EV sports betting edge on ${cleanMatch}: ${cleanTarget} at ${cleanOdds} on ${cleanBook} (+${cleanEdge}% EV). Break down the implied probability gap, Kelly stake sizing, and key matchup factors.`;
+    }
+
+    if (typeof window.openTerminalAIWithPrompt === "function") {
+        window.openTerminalAIWithPrompt(prompt);
+    } else {
+        window.location.href = `terminal-ai.html?q=${encodeURIComponent(prompt)}`;
+    }
+};
+
+// --- COMPREHENSIVE ESPN TEAM LOGO MAP ---
 const TEAM_MAP = {
-    'arizonacardinals': {a:'ari', s:'nfl'}, 'atlantafalcons': {a:'atl', s:'nfl'}, 'baltimoreravens': {a:'bal', s:'nfl'}, 'buffalobills': {a:'buf', s:'nfl'}, 'carolinapanthers': {a:'car', s:'nfl'}, 'chicagobears': {a:'chi', s:'nfl'}, 'cincinnatibengals': {a:'cin', s:'nfl'}, 'clevelandbrowns': {a:'cle', s:'nfl'}, 'dallascowboys': {a:'dal', s:'nfl'}, 'denverbroncos': {a:'den', s:'nfl'}, 'detroitlions': {a:'det', s:'nfl'}, 'greenbaypackers': {a:'gb', s:'nfl'}, 'houstontexans': {a:'hou', s:'nfl'}, 'indianapoliscolts': {a:'ind', s:'nfl'}, 'jacksonvillejaguars': {a:'jax', s:'nfl'}, 'kansascitychiefs': {a:'kc', s:'nfl'}, 'lasvegasraiders': {a:'lv', s:'nfl'}, 'losangeleschargers': {a:'lac', s:'nfl'}, 'losangelesrams': {a:'lar', s:'nfl'}, 'miamidolphins': {a:'mia', s:'nfl'}, 'minnesotavikings': {a:'min', s:'nfl'}, 'newenglandpatriots': {a:'ne', s:'nfl'}, 'neworleanssaints': {a:'no', s:'nfl'}, 'newyorkgiants': {a:'nyg', s:'nfl'}, 'newyorkjets': {a:'nyj', s:'nfl'}, 'philadelphiaeagles': {a:'phi', s:'nfl'}, 'pittsburghsteelers': {a:'pit', s:'nfl'}, 'sanfrancisco49ers': {a:'sf', s:'nfl'}, 'seattleseahawks': {a:'sea', s:'nfl'}, 'tampabaybuccaneers': {a:'tb', s:'nfl'}, 'tennesseetitans': {a:'ten', s:'nfl'}, 'washingtoncommanders': {a:'was', s:'nfl'},
-    'atlantahawks': {a:'atl', s:'nba'}, 'bostonceltics': {a:'bos', s:'nba'}, 'brooklynnets': {a:'bkn', s:'nba'}, 'charlottehornets': {a:'cha', s:'nba'}, 'chicagobulls': {a:'chi', s:'nba'}, 'clevelandcavaliers': {a:'cle', s:'nba'}, 'dallasmavericks': {a:'dal', s:'nba'}, 'denvernuggets': {a:'den', s:'nba'}, 'detroitpistons': {a:'det', s:'nba'}, 'goldenstatewarriors': {a:'gsw', s:'nba'}, 'houstonrockets': {a:'hou', s:'nba'}, 'indianapacers': {a:'ind', s:'nba'}, 'laclippers': {a:'lac', s:'nba'}, 'losangelesclippers': {a:'lac', s:'nba'}, 'losangeleslakers': {a:'lal', s:'nba'}, 'memphisgrizzlies': {a:'mem', s:'nba'}, 'miamiheat': {a:'mia', s:'nba'}, 'milwaukeebucks': {a:'mil', s:'nba'}, 'minnesotatimberwolves': {a:'min', s:'nba'}, 'neworleanspelicans': {a:'nop', s:'nba'}, 'newyorkknicks': {a:'nyk', s:'nba'}, 'oklahomacitythunder': {a:'okc', s:'nba'}, 'orlandomagic': {a:'orl', s:'nba'}, 'philadelphia76ers': {a:'phi', s:'nba'}, 'phoenixsuns': {a:'phx', s:'nba'}, 'portlandtrailblazers': {a:'por', s:'nba'}, 'sacramentokings': {a:'sac', s:'nba'}, 'sanantoniospurs': {a:'sas', s:'nba'}, 'torontoraptors': {a:'tor', s:'nba'}, 'utahjazz': {a:'uta', s:'nba'}, 'washingtonwizards': {a:'was', s:'nba'},
-    'atlantadream': {a:'atl', s:'wnba'}, 'chicagosky': {a:'chi', s:'wnba'}, 'connecticutsun': {a:'conn', s:'wnba'}, 'dallaswings': {a:'dal', s:'wnba'}, 'indianafever': {a:'ind', s:'wnba'}, 'lasvegasaces': {a:'lv', s:'wnba'}, 'losangelessparks': {a:'la', s:'wnba'}, 'minnesotalynx': {a:'min', s:'wnba'}, 'newyorkliberty': {a:'ny', s:'wnba'}, 'phoenixmercury': {a:'pho', s:'wnba'}, 'seattlestorm': {a:'sea', s:'wnba'}, 'washingtonmystics': {a:'was', s:'wnba'},
-    'ari': {a:'ari', s:'mlb'}, 'arizonadiamondbacks': {a:'ari', s:'mlb'}, 'atl': {a:'atl', s:'mlb'}, 'atlantabraves': {a:'atl', s:'mlb'}, 'bal': {a:'bal', s:'mlb'}, 'baltimoreorioles': {a:'bal', s:'mlb'}, 'bos': {a:'bos', s:'mlb'}, 'bostonredsox': {a:'bos', s:'mlb'}, 'chc': {a:'chc', s:'mlb'}, 'chicagocubs': {a:'chc', s:'mlb'}, 'cws': {a:'cws', s:'mlb'}, 'chicagowhitesox': {a:'cws', s:'mlb'}, 'cin': {a:'cin', s:'mlb'}, 'cincinnatireds': {a:'cin', s:'mlb'}, 'cle': {a:'cle', s:'mlb'}, 'clevelandguardians': {a:'cle', s:'mlb'}, 'col': {a:'col', s:'mlb'}, 'coloradorockies': {a:'col', s:'mlb'}, 'det': {a:'det', s:'mlb'}, 'detroittigers': {a:'det', s:'mlb'}, 'hou': {a:'hou', s:'mlb'}, 'houstonastros': {a:'hou', s:'mlb'}, 'kc': {a:'kc', s:'mlb'}, 'kansascityroyals': {a:'kc', s:'mlb'}, 'laa': {a:'laa', s:'mlb'}, 'losangelesangels': {a:'laa', s:'mlb'}, 'lad': {a:'lad', s:'mlb'}, 'losangelesdodgers': {a:'lad', s:'mlb'}, 'mia': {a:'mia', s:'mlb'}, 'miamimarlins': {a:'mia', s:'mlb'}, 'mil': {a:'mil', s:'mlb'}, 'milwaukeebrewers': {a:'mil', s:'mlb'}, 'min': {a:'min', s:'mlb'}, 'minnesotatwins': {a:'min', s:'mlb'}, 'nym': {a:'nym', s:'mlb'}, 'newyorkmets': {a:'nym', s:'mlb'}, 'nyy': {a:'nyy', s:'mlb'}, 'newyorkyankees': {a:'nyy', s:'mlb'}, 'oak': {a:'oak', s:'mlb'}, 'oaklandathletics': {a:'oak', s:'mlb'}, 'athletics': {a:'oak', s:'mlb'}, 'ath': {a:'oak', s:'mlb'}, 'phi': {a:'phi', s:'mlb'}, 'philadelphiaphillies': {a:'phi', s:'mlb'}, 'pit': {a:'pit', s:'mlb'}, 'pittsburghpirates': {a:'pit', s:'mlb'}, 'sd': {a:'sd', s:'mlb'}, 'sandiegopadres': {a:'sd', s:'mlb'}, 'sf': {a:'sf', s:'mlb'}, 'sanfranciscogiants': {a:'sf', s:'mlb'}, 'sea': {a:'sea', s:'mlb'}, 'seattlemariners': {a:'sea', s:'mlb'}, 'stl': {a:'stl', s:'mlb'}, 'stlouiscardinals': {a:'stl', s:'mlb'}, 'tb': {a:'tb', s:'mlb'}, 'tampabayrays': {a:'tb', s:'mlb'}, 'tex': {a:'tex', s:'mlb'}, 'texasrangers': {a:'tex', s:'mlb'}, 'tor': {a:'tor', s:'mlb'}, 'torontobluejays': {a:'tor', s:'mlb'}, 'was': {a:'was', s:'mlb'}, 'washingtonnationals': {a:'was', s:'mlb'},
-    'anaheimducks': {a:'ana', s:'nhl'}, 'bostonbruins': {a:'bos', s:'nhl'}, 'buffalosabres': {a:'buf', s:'nhl'}, 'calgaryflames': {a:'cgy', s:'nhl'}, 'carolinahurricanes': {a:'car', s:'nhl'}, 'chicagoblackhawks': {a:'chi', s:'nhl'}, 'coloradoavalanche': {a:'col', s:'nhl'}, 'columbusbluejackets': {a:'cbj', s:'nhl'}, 'dallasstars': {a:'dal', s:'nhl'}, 'detroitredwings': {a:'det', s:'nhl'}, 'edmontonoilers': {a:'edm', s:'nhl'}, 'floridapanthers': {a:'fla', s:'nhl'}, 'losangeleskings': {a:'lak', s:'nhl'}, 'minnesotawild': {a:'min', s:'nhl'}, 'montrealcanadiens': {a:'mtl', s:'nhl'}, 'nashvillepredators': {a:'nsh', s:'nhl'}, 'newjerseydevils': {a:'njd', s:'nhl'}, 'newyorkislanders': {a:'nyi', s:'nhl'}, 'newyorkrangers': {a:'nyr', s:'nhl'}, 'ottawasenators': {a:'ott', s:'nhl'}, 'philadelphiaflyers': {a:'phi', s:'nhl'}, 'pittsburghpenguins': {a:'pit', s:'nhl'}, 'sanjosesharks': {a:'sjs', s:'nhl'}, 'seattlekraken': {a:'sea', s:'nhl'}, 'stlouisblues': {a:'stl', s:'nhl'}, 'tampabaylightning': {a:'tb', s:'nhl'}, 'tbl': {a:'tb', s:'nhl'}, 'tb': {a:'tb', s:'nhl'}, 'torontomapleleafs': {a:'tor', s:'nhl'}, 'vancouvercanucks': {a:'van', s:'nhl'}, 'vegasgoldenknights': {a:'vgk', s:'nhl'}, 'washingtoncapitals': {a:'wsh', s:'nhl'}, 'winnipegjets': {a:'wpg', s:'nhl'}, 'utahhockeyclub': {a:'utah', s:'nhl'}, 'uta': {a:'utah', s:'nhl'}, 'utah': {a:'utah', s:'nhl'},
+    // NFL
+    'arizonacardinals': {a:'ari', s:'nfl'}, 'cardinals': {a:'ari', s:'nfl'}, 'atlantafalcons': {a:'atl', s:'nfl'}, 'falcons': {a:'atl', s:'nfl'}, 'baltimoreravens': {a:'bal', s:'nfl'}, 'ravens': {a:'bal', s:'nfl'}, 'buffalobills': {a:'buf', s:'nfl'}, 'bills': {a:'buf', s:'nfl'}, 'carolinapanthers': {a:'car', s:'nfl'}, 'panthers': {a:'car', s:'nfl'}, 'chicagobears': {a:'chi', s:'nfl'}, 'bears': {a:'chi', s:'nfl'}, 'cincinnatibengals': {a:'cin', s:'nfl'}, 'bengals': {a:'cin', s:'nfl'}, 'clevelandbrowns': {a:'cle', s:'nfl'}, 'browns': {a:'cle', s:'nfl'}, 'dallascowboys': {a:'dal', s:'nfl'}, 'cowboys': {a:'dal', s:'nfl'}, 'denverbroncos': {a:'den', s:'nfl'}, 'broncos': {a:'den', s:'nfl'}, 'detroitlions': {a:'det', s:'nfl'}, 'lions': {a:'det', s:'nfl'}, 'greenbaypackers': {a:'gb', s:'nfl'}, 'packers': {a:'gb', s:'nfl'}, 'houstontexans': {a:'hou', s:'nfl'}, 'texans': {a:'hou', s:'nfl'}, 'indianapoliscolts': {a:'ind', s:'nfl'}, 'colts': {a:'ind', s:'nfl'}, 'jacksonvillejaguars': {a:'jax', s:'nfl'}, 'jaguars': {a:'jax', s:'nfl'}, 'kansascitychiefs': {a:'kc', s:'nfl'}, 'chiefs': {a:'kc', s:'nfl'}, 'lasvegasraiders': {a:'lv', s:'nfl'}, 'raiders': {a:'lv', s:'nfl'}, 'losangeleschargers': {a:'lac', s:'nfl'}, 'lachargers': {a:'lac', s:'nfl'}, 'chargers': {a:'lac', s:'nfl'}, 'losangelesrams': {a:'lar', s:'nfl'}, 'larams': {a:'lar', s:'nfl'}, 'rams': {a:'lar', s:'nfl'}, 'miamidolphins': {a:'mia', s:'nfl'}, 'dolphins': {a:'mia', s:'nfl'}, 'minnesotavikings': {a:'min', s:'nfl'}, 'vikings': {a:'min', s:'nfl'}, 'newenglandpatriots': {a:'ne', s:'nfl'}, 'patriots': {a:'ne', s:'nfl'}, 'neworleanssaints': {a:'no', s:'nfl'}, 'saints': {a:'no', s:'nfl'}, 'newyorkgiants': {a:'nyg', s:'nfl'}, 'nygiants': {a:'nyg', s:'nfl'}, 'giants': {a:'nyg', s:'nfl'}, 'newyorkjets': {a:'nyj', s:'nfl'}, 'nyjets': {a:'nyj', s:'nfl'}, 'jets': {a:'nyj', s:'nfl'}, 'philadelphiaeagles': {a:'phi', s:'nfl'}, 'eagles': {a:'phi', s:'nfl'}, 'pittsburghsteelers': {a:'pit', s:'nfl'}, 'steelers': {a:'pit', s:'nfl'}, 'sanfrancisco49ers': {a:'sf', s:'nfl'}, '49ers': {a:'sf', s:'nfl'}, 'seattleseahawks': {a:'sea', s:'nfl'}, 'seahawks': {a:'sea', s:'nfl'}, 'tampabaybuccaneers': {a:'tb', s:'nfl'}, 'buccaneers': {a:'tb', s:'nfl'}, 'tennesseetitans': {a:'ten', s:'nfl'}, 'titans': {a:'ten', s:'nfl'}, 'washingtoncommanders': {a:'was', s:'nfl'}, 'commanders': {a:'was', s:'nfl'},
+    // NBA
+    'atlantahawks': {a:'atl', s:'nba'}, 'hawks': {a:'atl', s:'nba'}, 'bostonceltics': {a:'bos', s:'nba'}, 'celtics': {a:'bos', s:'nba'}, 'brooklynnets': {a:'bkn', s:'nba'}, 'bkn': {a:'bkn', s:'nba'}, 'nets': {a:'bkn', s:'nba'}, 'charlottehornets': {a:'cha', s:'nba'}, 'cha': {a:'cha', s:'nba'}, 'hornets': {a:'cha', s:'nba'}, 'chicagobulls': {a:'chi', s:'nba'}, 'bulls': {a:'chi', s:'nba'}, 'clevelandcavaliers': {a:'cle', s:'nba'}, 'cavaliers': {a:'cle', s:'nba'}, 'cavs': {a:'cle', s:'nba'}, 'dallasmavericks': {a:'dal', s:'nba'}, 'mavericks': {a:'dal', s:'nba'}, 'mavs': {a:'dal', s:'nba'}, 'denvernuggets': {a:'den', s:'nba'}, 'nuggets': {a:'den', s:'nba'}, 'detroitpistons': {a:'det', s:'nba'}, 'pistons': {a:'det', s:'nba'}, 'goldenstatewarriors': {a:'gsw', s:'nba'}, 'gsw': {a:'gsw', s:'nba'}, 'gs': {a:'gsw', s:'nba'}, 'warriors': {a:'gsw', s:'nba'}, 'houstonrockets': {a:'hou', s:'nba'}, 'rockets': {a:'hou', s:'nba'}, 'indianapacers': {a:'ind', s:'nba'}, 'pacers': {a:'ind', s:'nba'}, 'laclippers': {a:'lac', s:'nba'}, 'losangelesclippers': {a:'lac', s:'nba'}, 'clippers': {a:'lac', s:'nba'}, 'losangeleslakers': {a:'lal', s:'nba'}, 'lalakers': {a:'lal', s:'nba'}, 'lal': {a:'lal', s:'nba'}, 'lakers': {a:'lal', s:'nba'}, 'memphisgrizzlies': {a:'mem', s:'nba'}, 'mem': {a:'mem', s:'nba'}, 'grizzlies': {a:'mem', s:'nba'}, 'miamiheat': {a:'mia', s:'nba'}, 'heat': {a:'mia', s:'nba'}, 'milwaukeebucks': {a:'mil', s:'nba'}, 'bucks': {a:'mil', s:'nba'}, 'minnesotatimberwolves': {a:'min', s:'nba'}, 'timberwolves': {a:'min', s:'nba'}, 'wolves': {a:'min', s:'nba'}, 'neworleanspelicans': {a:'nop', s:'nba'}, 'nop': {a:'nop', s:'nba'}, 'pelicans': {a:'nop', s:'nba'}, 'newyorkknicks': {a:'nyk', s:'nba'}, 'nyk': {a:'nyk', s:'nba'}, 'knicks': {a:'nyk', s:'nba'}, 'oklahomacitythunder': {a:'okc', s:'nba'}, 'okc': {a:'okc', s:'nba'}, 'thunder': {a:'okc', s:'nba'}, 'orlandomagic': {a:'orl', s:'nba'}, 'orl': {a:'orl', s:'nba'}, 'magic': {a:'orl', s:'nba'}, 'philadelphia76ers': {a:'phi', s:'nba'}, '76ers': {a:'phi', s:'nba'}, 'sixers': {a:'phi', s:'nba'}, 'phoenixsuns': {a:'phx', s:'nba'}, 'phx': {a:'phx', s:'nba'}, 'suns': {a:'phx', s:'nba'}, 'portlandtrailblazers': {a:'por', s:'nba'}, 'por': {a:'por', s:'nba'}, 'trailblazers': {a:'por', s:'nba'}, 'blazers': {a:'por', s:'nba'}, 'sacramentokings': {a:'sac', s:'nba'}, 'sac': {a:'sac', s:'nba'}, 'sanantoniospurs': {a:'sas', s:'nba'}, 'sas': {a:'sas', s:'nba'}, 'spurs': {a:'sas', s:'nba'}, 'torontoraptors': {a:'tor', s:'nba'}, 'raptors': {a:'tor', s:'nba'}, 'utahjazz': {a:'uta', s:'nba'}, 'jazz': {a:'uta', s:'nba'}, 'washingtonwizards': {a:'was', s:'nba'}, 'wizards': {a:'was', s:'nba'},
+    // WNBA
+    'atlantadream': {a:'atl', s:'wnba'}, 'chicagosky': {a:'chi', s:'wnba'}, 'connecticutsun': {a:'conn', s:'wnba'}, 'dallaswings': {a:'dal', s:'wnba'}, 'indianafever': {a:'ind', s:'wnba'}, 'lasvegasaces': {a:'lv', s:'wnba'}, 'losangelessparks': {a:'la', s:'wnba'}, 'minnesotalynx': {a:'min', s:'wnba'}, 'newyorkliberty': {a:'ny', s:'wnba'}, 'phoenixmercury': {a:'pho', s:'wnba'}, 'seattlestorm': {a:'sea', s:'wnba'}, 'washingtonmystics': {a:'was', s:'wnba'}, 'goldenstatevalkyries': {a:'gsv', s:'wnba'},
+    // MLB
+    'ari': {a:'ari', s:'mlb'}, 'arizonadiamondbacks': {a:'ari', s:'mlb'}, 'diamondbacks': {a:'ari', s:'mlb'}, 'dbacks': {a:'ari', s:'mlb'}, 'atl': {a:'atl', s:'mlb'}, 'atlantabraves': {a:'atl', s:'mlb'}, 'braves': {a:'atl', s:'mlb'}, 'bal': {a:'bal', s:'mlb'}, 'baltimoreorioles': {a:'bal', s:'mlb'}, 'orioles': {a:'bal', s:'mlb'}, 'bos': {a:'bos', s:'mlb'}, 'bostonredsox': {a:'bos', s:'mlb'}, 'redsox': {a:'bos', s:'mlb'}, 'chc': {a:'chc', s:'mlb'}, 'chicagocubs': {a:'chc', s:'mlb'}, 'cubs': {a:'chc', s:'mlb'}, 'cws': {a:'cws', s:'mlb'}, 'chicagowhitesox': {a:'cws', s:'mlb'}, 'whitesox': {a:'cws', s:'mlb'}, 'cin': {a:'cin', s:'mlb'}, 'cincinnatireds': {a:'cin', s:'mlb'}, 'reds': {a:'cin', s:'mlb'}, 'cle': {a:'cle', s:'mlb'}, 'clevelandguardians': {a:'cle', s:'mlb'}, 'guardians': {a:'cle', s:'mlb'}, 'col': {a:'col', s:'mlb'}, 'coloradorockies': {a:'col', s:'mlb'}, 'rockies': {a:'col', s:'mlb'}, 'det': {a:'det', s:'mlb'}, 'detroittigers': {a:'det', s:'mlb'}, 'tigers': {a:'det', s:'mlb'}, 'hou': {a:'hou', s:'mlb'}, 'houstonastros': {a:'hou', s:'mlb'}, 'astros': {a:'hou', s:'mlb'}, 'kc': {a:'kc', s:'mlb'}, 'kansascityroyals': {a:'kc', s:'mlb'}, 'royals': {a:'kc', s:'mlb'}, 'laa': {a:'laa', s:'mlb'}, 'losangelesangels': {a:'laa', s:'mlb'}, 'angels': {a:'laa', s:'mlb'}, 'lad': {a:'lad', s:'mlb'}, 'losangelesdodgers': {a:'lad', s:'mlb'}, 'dodgers': {a:'lad', s:'mlb'}, 'mia': {a:'mia', s:'mlb'}, 'miamimarlins': {a:'mia', s:'mlb'}, 'marlins': {a:'mia', s:'mlb'}, 'mil': {a:'mil', s:'mlb'}, 'milwaukeebrewers': {a:'mil', s:'mlb'}, 'brewers': {a:'mil', s:'mlb'}, 'min': {a:'min', s:'mlb'}, 'minnesotatwins': {a:'min', s:'mlb'}, 'twins': {a:'min', s:'mlb'}, 'nym': {a:'nym', s:'mlb'}, 'newyorkmets': {a:'nym', s:'mlb'}, 'mets': {a:'nym', s:'mlb'}, 'nyy': {a:'nyy', s:'mlb'}, 'newyorkyankees': {a:'nyy', s:'mlb'}, 'yankees': {a:'nyy', s:'mlb'}, 'oak': {a:'oak', s:'mlb'}, 'oaklandathletics': {a:'oak', s:'mlb'}, 'athletics': {a:'oak', s:'mlb'}, 'ath': {a:'oak', s:'mlb'}, 'phi': {a:'phi', s:'mlb'}, 'philadelphiaphillies': {a:'phi', s:'mlb'}, 'phillies': {a:'phi', s:'mlb'}, 'pit': {a:'pit', s:'mlb'}, 'pittsburghpirates': {a:'pit', s:'mlb'}, 'pirates': {a:'pit', s:'mlb'}, 'sd': {a:'sd', s:'mlb'}, 'sandiegopadres': {a:'sd', s:'mlb'}, 'padres': {a:'sd', s:'mlb'}, 'sf': {a:'sf', s:'mlb'}, 'sanfranciscogiants': {a:'sf', s:'mlb'}, 'sea': {a:'sea', s:'mlb'}, 'seattlemariners': {a:'sea', s:'mlb'}, 'mariners': {a:'sea', s:'mlb'}, 'stl': {a:'stl', s:'mlb'}, 'stlouiscardinals': {a:'stl', s:'mlb'}, 'tb': {a:'tb', s:'mlb'}, 'tampabayrays': {a:'tb', s:'mlb'}, 'rays': {a:'tb', s:'mlb'}, 'tex': {a:'tex', s:'mlb'}, 'texasrangers': {a:'tex', s:'mlb'}, 'tor': {a:'tor', s:'mlb'}, 'torontobluejays': {a:'tor', s:'mlb'}, 'bluejays': {a:'tor', s:'mlb'}, 'was': {a:'was', s:'mlb'}, 'washingtonnationals': {a:'was', s:'mlb'}, 'nationals': {a:'was', s:'mlb'},
+    // NHL
+    'anaheimducks': {a:'ana', s:'nhl'}, 'ana': {a:'ana', s:'nhl'}, 'ducks': {a:'ana', s:'nhl'}, 'bostonbruins': {a:'bos', s:'nhl'}, 'bruins': {a:'bos', s:'nhl'}, 'buffalosabres': {a:'buf', s:'nhl'}, 'sabres': {a:'buf', s:'nhl'}, 'calgaryflames': {a:'cgy', s:'nhl'}, 'cgy': {a:'cgy', s:'nhl'}, 'flames': {a:'cgy', s:'nhl'}, 'carolinahurricanes': {a:'car', s:'nhl'}, 'hurricanes': {a:'car', s:'nhl'}, 'chicagoblackhawks': {a:'chi', s:'nhl'}, 'blackhawks': {a:'chi', s:'nhl'}, 'coloradoavalanche': {a:'col', s:'nhl'}, 'avalanche': {a:'col', s:'nhl'}, 'columbusbluejackets': {a:'cbj', s:'nhl'}, 'cbj': {a:'cbj', s:'nhl'}, 'bluejackets': {a:'cbj', s:'nhl'}, 'dallasstars': {a:'dal', s:'nhl'}, 'stars': {a:'dal', s:'nhl'}, 'detroitredwings': {a:'det', s:'nhl'}, 'redwings': {a:'det', s:'nhl'}, 'edmontonoilers': {a:'edm', s:'nhl'}, 'edm': {a:'edm', s:'nhl'}, 'oilers': {a:'edm', s:'nhl'}, 'floridapanthers': {a:'fla', s:'nhl'}, 'fla': {a:'fla', s:'nhl'}, 'losangeleskings': {a:'lak', s:'nhl'}, 'lak': {a:'lak', s:'nhl'}, 'minnesotawild': {a:'min', s:'nhl'}, 'wild': {a:'min', s:'nhl'}, 'montrealcanadiens': {a:'mtl', s:'nhl'}, 'mtl': {a:'mtl', s:'nhl'}, 'canadiens': {a:'mtl', s:'nhl'}, 'nashvillepredators': {a:'nsh', s:'nhl'}, 'nsh': {a:'nsh', s:'nhl'}, 'predators': {a:'nsh', s:'nhl'}, 'newjerseydevils': {a:'njd', s:'nhl'}, 'njd': {a:'njd', s:'nhl'}, 'devils': {a:'njd', s:'nhl'}, 'newyorkislanders': {a:'nyi', s:'nhl'}, 'nyi': {a:'nyi', s:'nhl'}, 'islanders': {a:'nyi', s:'nhl'}, 'newyorkrangers': {a:'nyr', s:'nhl'}, 'nyr': {a:'nyr', s:'nhl'}, 'ottawasenators': {a:'ott', s:'nhl'}, 'ott': {a:'ott', s:'nhl'}, 'senators': {a:'ott', s:'nhl'}, 'philadelphiaflyers': {a:'phi', s:'nhl'}, 'flyers': {a:'phi', s:'nhl'}, 'pittsburghpenguins': {a:'pit', s:'nhl'}, 'penguins': {a:'pit', s:'nhl'}, 'sanjosesharks': {a:'sjs', s:'nhl'}, 'sjs': {a:'sjs', s:'nhl'}, 'sharks': {a:'sjs', s:'nhl'}, 'seattlekraken': {a:'sea', s:'nhl'}, 'kraken': {a:'sea', s:'nhl'}, 'stlouisblues': {a:'stl', s:'nhl'}, 'blues': {a:'stl', s:'nhl'}, 'tampabaylightning': {a:'tb', s:'nhl'}, 'tbl': {a:'tb', s:'nhl'}, 'lightning': {a:'tb', s:'nhl'}, 'torontomapleleafs': {a:'tor', s:'nhl'}, 'mapleleafs': {a:'tor', s:'nhl'}, 'vancouvercanucks': {a:'van', s:'nhl'}, 'van': {a:'van', s:'nhl'}, 'canucks': {a:'van', s:'nhl'}, 'vegasgoldenknights': {a:'vgk', s:'nhl'}, 'vgk': {a:'vgk', s:'nhl'}, 'goldenknights': {a:'vgk', s:'nhl'}, 'washingtoncapitals': {a:'wsh', s:'nhl'}, 'wsh': {a:'wsh', s:'nhl'}, 'capitals': {a:'wsh', s:'nhl'}, 'winnipegjets': {a:'wpg', s:'nhl'}, 'wpg': {a:'wpg', s:'nhl'}, 'utahhockeyclub': {a:'utah', s:'nhl'}, 'uta': {a:'utah', s:'nhl'}, 'utah': {a:'utah', s:'nhl'},
+    // UFL & MLS
     'arlingtonrenegades': {a:'arl', s:'ufl'}, 'birminghamstallions': {a:'bhm', s:'ufl'}, 'dcdefenders': {a:'dc', s:'ufl'}, 'houstonroughnecks': {a:'hou', s:'ufl'}, 'memphisshowboats': {a:'mem', s:'ufl'}, 'michiganpanthers': {a:'mich', s:'ufl'}, 'sanantoniobrahmas': {a:'sa', s:'ufl'}, 'stlouisbattlehawks': {a:'stl', s:'ufl'},
-    'atlantaunitedfc': {a:'atl', s:'soccer/mls'}, 'austinfc': {a:'atx', s:'soccer/mls'}, 'charlottefc': {a:'clt', s:'soccer/mls'}, 'chicagofirefc': {a:'chi', s:'soccer/mls'}, 'fccincinnati': {a:'cin', s:'soccer/mls'}, 'coloradorapids': {a:'col', s:'soccer/mls'}, 'columbuscrew': {a:'clb', s:'soccer/mls'}, 'fcdallas': {a:'dal', s:'soccer/mls'}, 'dcunited': {a:'dc', s:'soccer/mls'}, 'houstondynamofc': {a:'hou', s:'soccer/mls'}, 'sportingkansascity': {a:'skc', s:'soccer/mls'}, 'lagalaxy': {a:'la', s:'soccer/mls'}, 'losangelesfootballclub': {a:'lafc', s:'soccer/mls'}, 'intermiamicf': {a:'mia', s:'soccer/mls'}, 'minnesotaunitedfc': {a:'min', s:'soccer/mls'}, 'cfmontreal': {a:'mtl', s:'soccer/mls'}, 'nashvillesc': {a:'nsh', s:'soccer/mls'}, 'newenglandrevolution': {a:'ne', s:'soccer/mls'}, 'newyorkcityfc': {a:'nyc', s:'soccer/mls'}, 'newyorkredbulls': {a:'rbny', s:'soccer/mls'}, 'orlandocitysc': {a:'orl', s:'soccer/mls'}, 'philadelphiaunion': {a:'phi', s:'soccer/mls'}, 'portlandtimbers': {a:'por', s:'soccer/mls'}, 'realsaltlake': {a:'rsl', s:'soccer/mls'}, 'sanjoseearthquakes': {a:'sj', s:'soccer/mls'}, 'seattlesoundersfc': {a:'sea', s:'soccer/mls'}, 'stlouiscitysc': {a:'stl', s:'soccer/mls'}, 'torontofc': {a:'tor', s:'soccer/mls'}, 'vancouverwhitecapsfc': {a:'van', s:'soccer/mls'}
+    'atlantaunitedfc': {a:'atl', s:'soccer/mls'}, 'austinfc': {a:'atx', s:'soccer/mls'}, 'charlottefc': {a:'clt', s:'soccer/mls'}, 'chicagofirefc': {a:'chi', s:'soccer/mls'}, 'fccincinnati': {a:'cin', s:'soccer/mls'}, 'coloradorapids': {a:'col', s:'soccer/mls'}, 'columbuscrew': {a:'clb', s:'soccer/mls'}, 'fcdallas': {a:'dal', s:'soccer/mls'}, 'dcunited': {a:'dc', s:'soccer/mls'}, 'houstondynamofc': {a:'hou', s:'soccer/mls'}, 'sportingkansascity': {a:'skc', s:'soccer/mls'}, 'lagalaxy': {a:'la', s:'soccer/mls'}, 'losangelesfootballclub': {a:'lafc', s:'soccer/mls'}, 'lafc': {a:'lafc', s:'soccer/mls'}, 'intermiamicf': {a:'mia', s:'soccer/mls'}, 'intermiami': {a:'mia', s:'soccer/mls'}, 'minnesotaunitedfc': {a:'min', s:'soccer/mls'}, 'cfmontreal': {a:'mtl', s:'soccer/mls'}, 'nashvillesc': {a:'nsh', s:'soccer/mls'}, 'newenglandrevolution': {a:'ne', s:'soccer/mls'}, 'newyorkcityfc': {a:'nyc', s:'soccer/mls'}, 'newyorkredbulls': {a:'rbny', s:'soccer/mls'}, 'orlandocitysc': {a:'orl', s:'soccer/mls'}, 'philadelphiaunion': {a:'phi', s:'soccer/mls'}, 'portlandtimbers': {a:'por', s:'soccer/mls'}, 'realsaltlake': {a:'rsl', s:'soccer/mls'}, 'sanjoseearthquakes': {a:'sj', s:'soccer/mls'}, 'seattlesoundersfc': {a:'sea', s:'soccer/mls'}, 'stlouiscitysc': {a:'stl', s:'soccer/mls'}, 'torontofc': {a:'tor', s:'soccer/mls'}, 'vancouverwhitecapsfc': {a:'van', s:'soccer/mls'}
 };
 
 function detectSport(edge) {
+    if (!edge) return 'unknown';
+    if (typeof edge === 'string') {
+        const s = edge.toLowerCase();
+        if (s.includes('baseball') || s.includes('mlb')) return 'baseball';
+        if (s.includes('basketball') || s.includes('nba') || s.includes('wnba') || s.includes('ncaab')) return 'basketball';
+        if (s.includes('football') || s.includes('nfl') || s.includes('ncaaf')) return 'football';
+        if (s.includes('hockey') || s.includes('nhl')) return 'hockey';
+        if (s.includes('soccer') || s.includes('mls') || s.includes('epl')) return 'soccer';
+        if (s.includes('tennis') || s.includes('atp') || s.includes('wta')) return 'tennis';
+        if (s.includes('mma') || s.includes('ufc')) return 'mma';
+        if (s.includes('golf') || s.includes('pga')) return 'golf';
+        return s;
+    }
+
     const sportStr = String(edge.sport || '').toLowerCase();
     const leagueStr = String(edge.league || edge.competition || '').toLowerCase();
     const matchStr = String(edge.match_name || edge.game || '').toLowerCase();
@@ -83,23 +136,40 @@ function detectSport(edge) {
     
     const combined = `${sportStr} ${leagueStr} ${matchStr} ${targetStr}`;
 
+    if (combined.includes('tennis') || combined.includes('atp') || combined.includes('wta') || combined.includes('itf') || targetStr.includes('sets') || targetStr.includes('games won') || targetStr.includes('aces')) return 'tennis';
     if (combined.includes('baseball') || combined.includes('mlb') || combined.includes('kbo') || combined.includes('npb') || targetStr.includes('batter') || targetStr.includes('pitcher') || targetStr.includes('inning') || targetStr.includes('total bases') || targetStr.includes('strikeout') || targetStr.includes('home run')) return 'baseball';
-    if (combined.includes('basketball') || combined.includes('nba') || combined.includes('wnba') || combined.includes('ncaab') || targetStr.includes('rebound') || targetStr.includes('assist') || targetStr.includes('3pt') || targetStr.includes('three point') || targetStr.includes('points')) return 'basketball';
+    if (combined.includes('basketball') || combined.includes('nba') || combined.includes('wnba') || combined.includes('ncaab') || targetStr.includes('rebound') || targetStr.includes('3pt') || targetStr.includes('three point') || targetStr.includes('points')) return 'basketball';
     if (combined.includes('football') || combined.includes('nfl') || combined.includes('ncaaf') || combined.includes('ufl') || combined.includes('cfl') || targetStr.includes('touchdown') || targetStr.includes('passing') || targetStr.includes('rushing') || targetStr.includes('receiving') || targetStr.includes('qb') || targetStr.includes('yards')) return 'football';
-    if (combined.includes('hockey') || combined.includes('nhl') || combined.includes('khl') || combined.includes('ahl') || targetStr.includes('shots on goal') || targetStr.includes('goalie') || targetStr.includes('ice time') || targetStr.includes('puck') || targetStr.includes('assists')) return 'hockey';
+    if (combined.includes('hockey') || combined.includes('nhl') || combined.includes('khl') || combined.includes('ahl') || targetStr.includes('shots on goal') || targetStr.includes('goalie') || targetStr.includes('ice time') || targetStr.includes('puck')) return 'hockey';
     if (combined.includes('soccer') || combined.includes('epl') || combined.includes('mls') || combined.includes('la liga') || combined.includes('champions league') || targetStr.includes('shots on target') || targetStr.includes('corner') || combined.includes('bundesliga') || combined.includes('serie a') || combined.includes('ligue 1') || combined.includes('uefa') || combined.includes('fifa') || matchStr.includes(' fc') || matchStr.includes('fc ') || matchStr.includes(' real ')) return 'soccer';
-    if (combined.includes('tennis') || combined.includes('atp') || combined.includes('wta') || targetStr.includes('sets') || targetStr.includes('games won') || targetStr.includes('aces')) return 'tennis';
     if (combined.includes('mma') || combined.includes('ufc') || combined.includes('bellator') || targetStr.includes('tko') || targetStr.includes('submission') || targetStr.includes('fight')) return 'mma';
     if (combined.includes('golf') || combined.includes('pga') || combined.includes('liv') || targetStr.includes('birdies') || targetStr.includes('bogey') || targetStr.includes('finishing position')) return 'golf';
 
-    if (matchStr.match(/\b(lakers|celtics|bulls|knicks|suns|mavericks|warriors|nuggets|heat)\b/)) return 'basketball';
-    if (matchStr.match(/\b(yankees|dodgers|red sox|astros|phillies|mets|cubs|braves|padres|orioles)\b/)) return 'baseball';
-    if (matchStr.match(/\b(chiefs|49ers|eagles|cowboys|packers|steelers|ravens|bills|bengals|lions)\b/)) return 'football';
-    if (matchStr.match(/\b(maple leafs|bruins|avalanche|golden knights|canadiens|oilers|rangers|penguins)\b/)) return 'hockey';
+    if (matchStr.match(/\b(lakers|celtics|bulls|knicks|suns|mavericks|warriors|nuggets|heat|bucks|thunder|cavaliers|timberwolves|clippers|pacers|76ers)\b/)) return 'basketball';
+    if (matchStr.match(/\b(yankees|dodgers|red sox|astros|phillies|mets|cubs|braves|padres|orioles|mariners|rangers|blue jays|twins|brewers|guardians)\b/)) return 'baseball';
+    if (matchStr.match(/\b(chiefs|49ers|eagles|cowboys|packers|steelers|ravens|bills|bengals|lions|texans|dolphins|falcons|vikings|chargers|rams)\b/)) return 'football';
+    if (matchStr.match(/\b(maple leafs|bruins|avalanche|golden knights|canadiens|oilers|rangers|penguins|panthers|hurricanes|stars|lightning|devils|kraken)\b/)) return 'hockey';
     if (matchStr.match(/\b(arsenal|chelsea|liverpool|madrid|barcelona|bayern|psg|juventus|city|united|munich|milan|inter|spurs)\b/)) return 'soccer';
 
     return 'unknown';
 }
+
+// --- SPORT-AWARE MARKET LABEL MAPPER ---
+window.formatSportMarketLabel = function(rawMarket, edgeOrSport) {
+    const marketStr = String(rawMarket || 'MARKET').trim();
+    const upper = marketStr.toUpperCase();
+    const sport = typeof edgeOrSport === 'string' ? edgeOrSport.toLowerCase() : detectSport(edgeOrSport);
+
+    const isSpreadType = (upper.includes('SPREAD') || upper.includes('RUN LINE') || upper.includes('PUCK LINE') || upper.includes('HANDICAP')) && !upper.includes('MONEYLINE');
+    if (!isSpreadType) return upper;
+
+    if (sport === 'tennis') return 'GAME SPREAD';
+    if (sport === 'hockey') return 'PUCK LINE';
+    if (sport === 'baseball') return 'RUN LINE';
+    if (sport === 'football' || sport === 'basketball') return 'POINT SPREAD';
+    if (sport === 'soccer') return 'ASIAN HANDICAP / SPREAD';
+    return upper;
+};
 
 function getLeague(edge) {
     let l = edge.league || edge.competition || edge.tournament || edge.sport_title || edge.sport;
@@ -131,6 +201,7 @@ function getLeague(edge) {
     if (normalized.includes('MLS') || normalized.includes('MAJOR LEAGUE SOCCER')) return 'MLS';
     if (normalized.includes('EPL') || normalized.includes('PREMIER LEAGUE')) return 'EPL';
     
+    if (normalized.includes('ATP') || normalized.includes('WTA') || normalized.includes('TENNIS')) return 'TENNIS';
     if (normalized.includes('PGA') || normalized.includes('LIV') || normalized.includes('GOLF')) return 'GOLF';
 
     return normalized;
@@ -145,6 +216,59 @@ function extractLeagues(data) {
     return Array.from(leagues).sort();
 }
 
+function resolveTeamFromMap(teamRaw, detectedSport = '') {
+    if (!teamRaw) return null;
+    const cleanName = String(teamRaw).replace(/\s*[+-]?\d+(\.\d+)?\s*$/, '').trim();
+    const normalized = cleanName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!normalized) return null;
+
+    if (TEAM_MAP[normalized]) {
+        const candidate = TEAM_MAP[normalized];
+        // Disambiguate 3-letter codes across sports if detectedSport is known
+        if (detectedSport === 'basketball' && candidate.s !== 'nba' && candidate.s !== 'wnba') {
+            for (const [k, v] of Object.entries(TEAM_MAP)) {
+                if ((v.s === 'nba' || v.s === 'wnba') && (v.a === normalized || k.endsWith(normalized))) return v;
+            }
+        }
+        if (detectedSport === 'football' && candidate.s !== 'nfl' && candidate.s !== 'ufl') {
+            for (const [k, v] of Object.entries(TEAM_MAP)) {
+                if (v.s === 'nfl' && (v.a === normalized || k.endsWith(normalized))) return v;
+            }
+        }
+        if (detectedSport === 'hockey' && candidate.s !== 'nhl') {
+            for (const [k, v] of Object.entries(TEAM_MAP)) {
+                if (v.s === 'nhl' && (v.a === normalized || k.endsWith(normalized))) return v;
+            }
+        }
+        return candidate;
+    }
+
+    // Substring match against full keys in TEAM_MAP for partial team names
+    if (normalized.length >= 4) {
+        for (const [key, val] of Object.entries(TEAM_MAP)) {
+            if (key.length >= 6 && (key.includes(normalized) || normalized.includes(key))) {
+                return val;
+            }
+        }
+    }
+    return null;
+}
+
+function parseMatchupTeams(matchName) {
+    if (!matchName) return [];
+    const str = String(matchName).trim();
+    if (str.includes('@')) {
+        return str.split('@').map(s => s.trim()).filter(Boolean);
+    }
+    if (/\s+vs\.?\s+/i.test(str)) {
+        return str.split(/\s+vs\.?\s+/i).map(s => s.trim()).filter(Boolean);
+    }
+    if (/\s+v\s+/i.test(str)) {
+        return str.split(/\s+v\s+/i).map(s => s.trim()).filter(Boolean);
+    }
+    return [str];
+}
+
 function getAbbreviatedMatchup(matchName) {
     if (!matchName) return "UNKNOWN MATCH";
     let separator = " @ ";
@@ -153,10 +277,10 @@ function getAbbreviatedMatchup(matchName) {
     if (matchName.includes('@')) {
         parts = matchName.split('@');
     } else if (matchName.toLowerCase().includes(' vs ')) {
-        parts = matchName.toLowerCase().split(' vs ');
+        parts = matchName.split(/\s+vs\s+/i);
         separator = " vs ";
     } else if (matchName.toLowerCase().includes(' vs. ')) {
-        parts = matchName.toLowerCase().split(' vs. ');
+        parts = matchName.split(/\s+vs\.\s+/i);
         separator = " vs ";
     } else {
         return matchName; 
@@ -165,8 +289,7 @@ function getAbbreviatedMatchup(matchName) {
     if (parts.length === 2) {
         const getAbbr = (team) => {
             const cleanName = String(team).replace(/\s*[+-]?\d+(\.\d+)?\s*$/, '').trim();
-            const normalized = cleanName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, '');
-            const match = TEAM_MAP[normalized];
+            const match = resolveTeamFromMap(cleanName);
             return match ? match.a.toUpperCase() : cleanName.toUpperCase().substring(0, 3); 
         };
         return `${getAbbr(parts[0])}${separator}${getAbbr(parts[1])}`;
@@ -176,23 +299,31 @@ function getAbbreviatedMatchup(matchName) {
 
 function getSportsbookLogo(bookName, classes = "w-14 sm:w-16 h-4 sm:h-5 object-contain") {
     if (!bookName) return `<span class="font-bold text-white tracking-widest text-[10px]">🏦 UNKNOWN</span>`;
-    const normalized = bookName.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const normalized = String(bookName).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    if (normalized.includes('betonline')) {
+        return `<img src="assets/images/books/betonlineag.svg" alt="BetOnline" class="${classes}" onerror="this.onerror=null; this.src='assets/images/books/betonlineag.png';" />`;
+    }
+
     const bookMap = {
         'draftkings': 'draftkings', 'fanduel': 'fanduel', 'pinnacle': 'pinnacle', 'circa': 'circa', 'circasports': 'circa',
         'betmgm': 'betmgm', 'mgm': 'betmgm', 'fanatics': 'fanatics', 'bovada': 'bovada', 'betrivers': 'betrivers', 'rivers': 'betrivers',
-        'prizepicks': 'prizepicks', 'underdog': 'underdog', 'underdogfantasy': 'underdog', 'sleeper': 'sleeper'
+        'prizepicks': 'prizepicks', 'underdog': 'underdog', 'underdogfantasy': 'underdog', 'caesars': 'caesars',
+        'pointsbetus': 'pointsbet', 'pointsbet': 'pointsbet', 'wynnbet': 'wynnbet', 'betanysports': 'betanysports'
     };
     const fileName = bookMap[normalized];
-    if (fileName) return `<img src="assets/images/books/${fileName}.svg" alt="${bookName}" class="${classes} filter grayscale opacity-80 group-hover:grayscale-0 group-hover:opacity-100 transition-all" onerror="this.outerHTML='<span class=\\'font-bold text-white tracking-widest text-[10px]\\'>🏦 ${bookName.toUpperCase()}</span>'">`;
-    return `<span class="font-bold text-white tracking-widest text-[10px]">🏦 ${bookName.toUpperCase()}</span>`;
+    if (fileName) {
+        return `<img src="assets/images/books/${fileName}.svg" alt="${escapeHtml(bookName)}" class="${classes} transition-all" onerror="this.onerror=null; this.src='assets/images/books/${fileName}.png';">`;
+    }
+    return `<span class="font-bold text-white tracking-widest text-[10px]">🏦 ${escapeHtml(String(bookName).toUpperCase())}</span>`;
 }
 
-function getSportIcon(sportStr, iconClasses = "w-5 h-5 text-neon opacity-70") {
+function getSportIcon(sportStr, iconClasses = "w-5 h-5 text-neon opacity-80") {
     const s = String(sportStr).toLowerCase();
     if (s.includes('baseball') || s.includes('mlb')) return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-width="2" d="M5.5 5.5c2 2 2 5.5 0 8.5M18.5 5.5c-2 2-2 5.5 0 8.5"/></svg>`;
     if (s.includes('soccer') || s.includes('epl') || s.includes('mls')) return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-width="1.5" d="M12 7l3 4-1.5 5h-3L9 11zM12 7V2M15 11l4.5-2.5M13.5 16l3 4.5M10.5 16l-3 4.5M9 11L4.5 8.5"/></svg>`;
-    if (s.includes('basketball') || s.includes('nba') || s.includes('wnba')) return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-width="2" d="M12 2v20M2 12h20M5 5c3 4 3 10 0 14M19 5c-3 4-3 10 0 14"/></svg>`;
-    if (s.includes('football') || s.includes('nfl') || s.includes('ufl')) return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14.5 4.5l5 5a7.07 7.07 0 010 10l-5-5M9.5 19.5l-5-5a7.07 7.07 0 010-10l5 5M12 8l4 4M9 11l2 2M11 15l2-2"/></svg>`;
+    if (s.includes('basketball') || s.includes('nba') || s.includes('wnba') || s.includes('ncaab')) return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-width="2" d="M12 2v20M2 12h20M5 5c3 4 3 10 0 14M19 5c-3 4-3 10 0 14"/></svg>`;
+    if (s.includes('football') || s.includes('nfl') || s.includes('ufl') || s.includes('ncaaf')) return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14.5 4.5l5 5a7.07 7.07 0 010 10l-5-5M9.5 19.5l-5-5a7.07 7.07 0 010-10l5 5M12 8l4 4M9 11l2 2M11 15l2-2"/></svg>`;
     if (s.includes('hockey') || s.includes('nhl')) return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 20h6l8-14M14 6l4 4"/></svg>`;
     if (s.includes('tennis')) return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-width="2" d="M12 2C8 6 8 18 12 22"/></svg>`;
     if (s.includes('mma') || s.includes('ufc')) return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M10 3h4a4 4 0 014 4v10a4 4 0 01-4 4h-4a4 4 0 01-4-4V7a4 4 0 014-4zM6 11h12"/></svg>`;
@@ -200,13 +331,247 @@ function getSportIcon(sportStr, iconClasses = "w-5 h-5 text-neon opacity-70") {
     return `<svg class="${iconClasses}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle></svg>`;
 }
 
-function generateTeamLogosHtml(detectedSport, isTicker = false) {
-    const containerClass = isTicker ? "w-8 h-8 rounded-lg" : "w-10 h-10 sm:w-12 sm:h-12 rounded-lg";
-    let fallbackIcon = getSportIcon(detectedSport, isTicker ? "w-5 h-5 text-neon" : "w-5 h-5 sm:w-6 sm:h-6 text-neon opacity-70");
-    const fallbackContainer = `${containerClass} bg-black/40 border border-white/10 shrink-0 flex items-center justify-center shadow-inner`;
+// --- UPGRADED ESPN TEAM LOGO RESOLVER (SUPPORTS PAIRED AWAY/HOME LOGOS + SPORT SVG FALLBACK) ---
+function generateTeamLogosHtml(edgeOrSport, detectedSportArg, isTickerArg = false) {
+    let edgeObj = null;
+    let detectedSport = 'unknown';
+    let isTicker = false;
 
-    return `<div class="${fallbackContainer}">${fallbackIcon}</div>`;
+    if (typeof edgeOrSport === 'object' && edgeOrSport !== null) {
+        edgeObj = edgeOrSport;
+        detectedSport = typeof detectedSportArg === 'string' ? detectedSportArg : detectSport(edgeObj);
+        isTicker = Boolean(isTickerArg);
+    } else if (typeof edgeOrSport === 'string') {
+        // Check if caller passed a match_name string or a sport string
+        if (edgeOrSport.includes('@') || /\s+vs\.?\s+/i.test(edgeOrSport)) {
+            edgeObj = { match_name: edgeOrSport };
+            detectedSport = typeof detectedSportArg === 'string' ? detectedSportArg : detectSport(edgeObj);
+            isTicker = Boolean(isTickerArg);
+        } else {
+            detectedSport = edgeOrSport;
+            isTicker = Boolean(detectedSportArg);
+        }
+    }
+
+    const matchName = edgeObj
+        ? String(edgeObj.match_name || edgeObj.game || edgeObj.event || edgeObj.event_name || edgeObj.matchup || edgeObj.teams || edgeObj.team || '')
+        : '';
+
+    const teamParts = parseMatchupTeams(matchName);
+    const matchedLogos = [];
+
+    teamParts.slice(0, 2).forEach(part => {
+        const found = resolveTeamFromMap(part, detectedSport);
+        if (found) {
+            matchedLogos.push({
+                url: `https://a.espncdn.com/i/teamlogos/${found.s}/500/${found.a}.png`,
+                abbr: found.a.toUpperCase()
+            });
+        }
+    });
+
+    const badgeSize = isTicker ? "w-6 h-6 p-0.5" : "w-8 h-8 p-1";
+
+    if (matchedLogos.length === 2) {
+        return `
+            <div class="inline-flex items-center -space-x-2 shrink-0">
+                <div class="${badgeSize} rounded-full bg-white/10 border border-white/15 flex items-center justify-center shadow-md overflow-hidden relative z-10 backdrop-blur-sm">
+                    <img src="${matchedLogos[0].url}" alt="${matchedLogos[0].abbr}" class="w-full h-full object-contain" onerror="this.outerHTML='<span class=\\'font-mono font-bold text-[8px] text-neon\\'>${matchedLogos[0].abbr}</span>'">
+                </div>
+                <div class="${badgeSize} rounded-full bg-white/10 border border-white/15 flex items-center justify-center shadow-md overflow-hidden relative z-20 backdrop-blur-sm">
+                    <img src="${matchedLogos[1].url}" alt="${matchedLogos[1].abbr}" class="w-full h-full object-contain" onerror="this.outerHTML='<span class=\\'font-mono font-bold text-[8px] text-cyanAccent\\'>${matchedLogos[1].abbr}</span>'">
+                </div>
+            </div>
+        `;
+    } else if (matchedLogos.length === 1) {
+        return `
+            <div class="${badgeSize} rounded-full bg-white/10 border border-white/15 shrink-0 flex items-center justify-center shadow-md overflow-hidden backdrop-blur-sm">
+                <img src="${matchedLogos[0].url}" alt="${matchedLogos[0].abbr}" class="w-full h-full object-contain" onerror="this.outerHTML='<span class=\\'font-mono font-bold text-[8px] text-neon\\'>${matchedLogos[0].abbr}</span>'">
+            </div>
+        `;
+    }
+
+    const fallbackIcon = getSportIcon(detectedSport, isTicker ? "w-4 h-4 text-neon" : "w-5 h-5 text-neon opacity-80");
+    return `<div class="${badgeSize} rounded-full bg-white/10 border border-white/15 shrink-0 flex items-center justify-center shadow-inner">${fallbackIcon}</div>`;
 }
+
+// --- SMART AUTO-DETECTING IN-SEASON MULTI-LEAGUE SCOREBOARD ENGINE ---
+window.liveTickerEvents = [];
+window.activeScoreboardLeagues = new Set();
+
+window.fetchESPNLiveScores = async function() {
+    const container = document.getElementById('live-matrix-container');
+    if (!container) return;
+
+    const endpoints = [
+        { id: 'nfl', label: 'NFL', url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard' },
+        { id: 'nba', label: 'NBA', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard' },
+        { id: 'nhl', label: 'NHL', url: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard' },
+        { id: 'ncaaf', label: 'NCAAF', url: 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard' },
+        { id: 'ncaab', label: 'NCAAB', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard' },
+        { id: 'mlb', label: 'MLB', url: 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard' },
+        { id: 'wnba', label: 'WNBA', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/scoreboard' },
+        { id: 'mls', label: 'MLS', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard' }
+    ];
+
+    try {
+        const settled = await Promise.allSettled(
+            endpoints.map(async ep => {
+                const res = await fetch(ep.url);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                return { id: ep.id, label: ep.label, data };
+            })
+        );
+
+        const nowMs = Date.now();
+        const maxPastMs = 36 * 60 * 60 * 1000;   // Last 24-36 hours for completed games
+        const maxFutureMs = 48 * 60 * 60 * 1000; // Next 48 hours for upcoming games
+
+        const parsedEvents = [];
+        const activeLeaguesMap = new Map();
+
+        settled.forEach(item => {
+            if (item.status !== 'fulfilled' || !item.value || !item.value.data || !Array.isArray(item.value.data.events)) return;
+            const { id, label, data } = item.value;
+
+            data.events.forEach(event => {
+                const state = event.status?.type?.state || 'pre'; // 'in', 'pre', 'post'
+                const eventTimeMs = event.date ? new Date(event.date).getTime() : nowMs;
+                const timeDiff = eventTimeMs - nowMs;
+
+                // Auto-Hide Off-Season / Stale Games
+                if (state === 'post' && Math.abs(timeDiff) > maxPastMs) return;
+                if (state === 'pre' && (timeDiff < -12 * 3600 * 1000 || timeDiff > maxFutureMs)) return;
+
+                const comp = event.competitions && event.competitions[0];
+                if (!comp || !Array.isArray(comp.competitors)) return;
+
+                const homeTeam = comp.competitors.find(c => c.homeAway === 'home');
+                const awayTeam = comp.competitors.find(c => c.homeAway === 'away');
+                if (!homeTeam || !awayTeam) return;
+
+                const priority = state === 'in' ? 1 : (state === 'pre' ? 2 : 3);
+                activeLeaguesMap.set(id, label);
+
+                parsedEvents.push({
+                    sport: id,
+                    sportLabel: label,
+                    state,
+                    priority,
+                    eventTimeMs,
+                    isLive: state === 'in',
+                    statusText: event.status?.type?.shortDetail || event.status?.type?.detail || (state === 'in' ? 'LIVE' : 'FINAL'),
+                    away: {
+                        abbr: awayTeam.team?.abbreviation || (awayTeam.team?.name || 'AWY').substring(0, 3).toUpperCase(),
+                        score: awayTeam.score || '0',
+                        logo: awayTeam.team?.logo || (awayTeam.team?.logos && awayTeam.team.logos[0]?.href) || ''
+                    },
+                    home: {
+                        abbr: homeTeam.team?.abbreviation || (homeTeam.team?.name || 'HME').substring(0, 3).toUpperCase(),
+                        score: homeTeam.score || '0',
+                        logo: homeTeam.team?.logo || (homeTeam.team?.logos && homeTeam.team.logos[0]?.href) || ''
+                    }
+                });
+            });
+        });
+
+        // Sort: Priority 1 (in-progress) -> Priority 2 (upcoming today by start time) -> Priority 3 (recent finals)
+        parsedEvents.sort((a, b) => {
+            if (a.priority !== b.priority) return a.priority - b.priority;
+            return a.eventTimeMs - b.eventTimeMs;
+        });
+
+        window.liveTickerEvents = parsedEvents;
+
+        // Dynamically sync the scoreboard dropdown so off-season leagues with 0 games are hidden
+        const selectEl = document.getElementById('ticker-league-filter');
+        if (selectEl && activeLeaguesMap.size > 0) {
+            const currentSelection = selectEl.value || 'all';
+            let optionsHtml = `<option value="all">All In-Season (${parsedEvents.length})</option>`;
+            activeLeaguesMap.forEach((lbl, id) => {
+                optionsHtml += `<option value="${id}" ${currentSelection === id ? 'selected' : ''}>${lbl}</option>`;
+            });
+            selectEl.innerHTML = optionsHtml;
+            if (currentSelection !== 'all' && !activeLeaguesMap.has(currentSelection)) {
+                selectEl.value = 'all';
+            }
+        }
+
+        window.renderLiveTicker();
+    } catch (err) {
+        console.error("Scoreboard Engine Error:", err);
+    }
+};
+
+window.renderLiveTicker = function() {
+    const container = document.getElementById('live-matrix-container');
+    if (!container) return;
+
+    const filterEl = document.getElementById('ticker-league-filter');
+    const filterVal = filterEl ? filterEl.value : 'all';
+
+    const filteredGames = (window.liveTickerEvents || []).filter(game => {
+        if (filterVal !== 'all' && game.sport !== filterVal) return false;
+        return true;
+    });
+
+    if (filteredGames.length === 0) {
+        container.innerHTML = `<div class="text-center font-mono text-[10px] text-slate-400 tracking-widest uppercase py-3 px-8 w-full">NO ACTIVE SLATE IN CURRENT WINDOW</div>`;
+        return;
+    }
+
+    const renderScoreTeamLogo = (teamObj) => {
+        const safeAbbr = escapeHtml(teamObj.abbr);
+        if (teamObj.logo) {
+            return `<img src="${escapeHtml(teamObj.logo)}" alt="${safeAbbr}" class="w-5 h-5 object-contain shrink-0" onerror="this.outerHTML='<span class=\\'w-5 h-5 rounded-full bg-white/10 border border-white/15 flex items-center justify-center font-mono font-bold text-[8px] text-neon shrink-0\\'>${safeAbbr.substring(0,3)}</span>'">`;
+        }
+        return `<span class="w-5 h-5 rounded-full bg-white/10 border border-white/15 flex items-center justify-center font-mono font-bold text-[8px] text-neon shrink-0">${safeAbbr.substring(0,3)}</span>`;
+    };
+
+    let html = '';
+    filteredGames.forEach(game => {
+        const statusBadgeHtml = game.isLive
+            ? `<div class="flex flex-col items-end">
+                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-redAccent/20 border border-redAccent/40 text-redAccent text-[8px] font-black uppercase tracking-widest animate-pulse">
+                        <span class="w-1.5 h-1.5 rounded-full bg-redAccent"></span> LIVE
+                    </span>
+                    <span class="text-redAccent font-mono text-[8px] uppercase tracking-wider mt-0.5 whitespace-nowrap">${escapeHtml(game.statusText)}</span>
+               </div>`
+            : `<span class="${game.state === 'post' ? 'text-slate-400' : 'text-cyanAccent/90'} tracking-widest uppercase text-right leading-tight text-[9px] whitespace-nowrap">${escapeHtml(game.statusText)}</span>`;
+
+        html += `
+            <div class="h-16 inline-flex items-center justify-center gap-3.5 text-[10px] sm:text-xs font-mono font-bold transition-colors cursor-default shrink-0 px-5 border-r border-white/10 last:border-0 hover:bg-white/5">
+                <div class="flex flex-col items-center justify-center shrink-0">
+                    <span class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-neon font-black uppercase text-[8px] tracking-widest">${escapeHtml(game.sportLabel)}</span>
+                </div>
+
+                <div class="flex flex-col justify-center gap-1 min-w-[96px]">
+                    <div class="flex justify-between items-center gap-2.5 w-full">
+                        <div class="flex items-center gap-1.5">
+                            ${renderScoreTeamLogo(game.away)}
+                            <span class="text-slate-200 font-bold">${escapeHtml(game.away.abbr)}</span>
+                        </div>
+                        <span class="font-black text-white tabular-nums">${game.state === 'pre' ? '-' : escapeHtml(String(game.away.score))}</span>
+                    </div>
+                    <div class="flex justify-between items-center gap-2.5 w-full">
+                        <div class="flex items-center gap-1.5">
+                            ${renderScoreTeamLogo(game.home)}
+                            <span class="text-slate-200 font-bold">${escapeHtml(game.home.abbr)}</span>
+                        </div>
+                        <span class="font-black text-white tabular-nums">${game.state === 'pre' ? '-' : escapeHtml(String(game.home.score))}</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end shrink-0 border-l border-white/10 pl-3 h-10">
+                    ${statusBadgeHtml}
+                </div>
+            </div>
+        `;
+    });
+
+    container.innerHTML = html;
+};
 
 function generateSparklineSvg(dataArray) {
     if (!dataArray || dataArray.length < 2) return '';
@@ -286,10 +651,9 @@ function switchTab(target) {
         'locked': document.getElementById('view-locked') 
     };
 
-    // The New, Clean Sidebar CSS Classes
-    const inactiveClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors';
-    const activeClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/20 bg-white/10 shadow-lg group transition-colors';
-    const lockedClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/30 px-3 py-2.5 rounded-xl group transition-colors';
+    const inactiveClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1';
+    const activeClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/15 border-l-2 border-l-neon bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1';
+    const lockedClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/30 px-3 py-2.5 rounded-xl group transition-all duration-200';
 
     if (userAccessTier === 'crypto' || userAccessTier === 'none') {
         Object.values(views).forEach(v => { if(v) v.classList.add('hidden'); });
@@ -317,11 +681,11 @@ function switchArbState(state) {
     const btnPre = document.getElementById('arb-tab-pre');
     const btnLive = document.getElementById('arb-tab-live');
     if (state === 'pre_match') {
-        btnPre.className = "px-6 py-2 rounded-xl font-heading text-[10px] sm:text-xs font-black uppercase tracking-widest transition-all duration-300 bg-white/10 text-white shadow-md";
-        btnLive.className = "px-6 py-2 rounded-xl font-heading text-[10px] sm:text-xs font-black uppercase tracking-widest transition-all duration-300 text-slate-500 hover:text-white border border-transparent";
+        btnPre.className = "px-6 py-2.5 rounded-xl font-heading text-xs font-black uppercase tracking-widest transition-all duration-300 bg-white/10 text-white shadow-md";
+        btnLive.className = "px-6 py-2.5 rounded-xl font-heading text-xs font-black uppercase tracking-widest transition-all duration-300 text-slate-500 hover:text-white border border-transparent";
     } else {
-        btnLive.className = "px-6 py-2 rounded-xl font-heading text-[10px] sm:text-xs font-black uppercase tracking-widest transition-all duration-300 bg-white/10 text-white shadow-md";
-        btnPre.className = "px-6 py-2 rounded-xl font-heading text-[10px] sm:text-xs font-black uppercase tracking-widest transition-all duration-300 text-slate-500 hover:text-white border border-transparent";
+        btnLive.className = "px-6 py-2.5 rounded-xl font-heading text-xs font-black uppercase tracking-widest transition-all duration-300 bg-white/10 text-white shadow-md";
+        btnPre.className = "px-6 py-2.5 rounded-xl font-heading text-xs font-black uppercase tracking-widest transition-all duration-300 text-slate-500 hover:text-white border border-transparent";
     }
     renderSportsFeed(lastFetchedSportsArbData, 'sports-arb'); 
 }
@@ -380,65 +744,58 @@ function handleRowUpdate(updatedRow, type) {
     if (updatedRow.status && updatedRow.status.toLowerCase() === 'expired') {
         const cardElement = document.getElementById(`card-${updatedRow.id}`);
         if (cardElement) {
-            cardElement.classList.add('opacity-40', 'grayscale', 'pointer-events-none');
+            cardElement.classList.add('opacity-90');
             cardElement.classList.remove('animate-flash-update');
             const badgeContainer = cardElement.querySelector('.status-badge-container');
             if (badgeContainer) {
                 badgeContainer.innerHTML = `<span class="bg-red-500/20 text-red-500 border border-red-500/30 px-2 py-0.5 rounded text-[8px] sm:text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 shrink-0"><span class="w-1 h-1 rounded-full bg-red-500"></span> EXPIRED</span>`;
             }
-            const oddsElements = cardElement.querySelectorAll('.odds-text');
-            oddsElements.forEach(el => {
-                el.classList.remove('text-white', 'text-neon');
-                el.classList.add('line-through', 'text-slate-600');
-            });
-            setTimeout(() => {
-                if (cardElement && cardElement.parentNode) {
-                    cardElement.remove();
-                }
-            }, 300000);
         }
     }
 }
 
+// --- CLEAN BOTTOM TICKER (NO REPETITIVE BRACKET PREFIXES) ---
 function updateTicker(data, type) {
     const tickerContainer = document.getElementById('ticker-container');
     const wrapper = document.getElementById('global-ticker-wrapper');
-    let items = [];
+    if (!tickerContainer || !wrapper) return;
 
+    let items = [];
     wrapper.className = "fixed bottom-0 left-0 w-full bg-black/90 border-t border-neon/30 backdrop-blur-xl overflow-hidden z-50 h-10 flex items-center shadow-[0_-10px_20px_rgba(0,0,0,0.5)] transition-colors duration-500";
     
     if (!data || data.length === 0) {
         items.push(`<div class="inline-flex items-center gap-4 px-6 text-neon font-bold tracking-widest uppercase text-xs shrink-0">⚡ SYSTEM ONLINE <span class="text-slate-500">|</span> SCANNING MARKET MATRIX <span class="text-slate-500">|</span> AWAITING PULSE...</div>`);
     } else {
-        data.slice(0, 10).forEach(edge => {
+        data.slice(0, 12).forEach(edge => {
             let textBlock = "";
             const detectedSport = detectSport(edge);
+            const tickerLogos = generateTeamLogosHtml(edge, detectedSport, true);
             
-            if(type === 'sports-ev') {
-                const ev = parseFloat(edge.ev || edge.value || edge.edge) ? `+${parseFloat(edge.ev || edge.value || edge.edge).toFixed(2)}% EV` : "LIVE";
-                const matchName = edge.match_name || edge.game || edge.event || edge.event_name || edge.matchup || edge.teams || "MATCH";
-                const tickerLogos = generateTeamLogosHtml(detectedSport, true);
-                textBlock = `<span class="text-neon font-black">📈 +EV EDGE:</span> ${tickerLogos} <span class="text-white ml-2">${matchName}</span> <span class="text-slate-500">|</span> <span class="text-white font-bold">${edge.target || "TARGET"}</span> <span class="text-slate-500">|</span> <span class="text-neon font-bold">⚡ ${ev}</span>`;
-            } else if(type === 'sports-arb') {
+            if (type === 'sports-ev') {
+                const evVal = parseFloat(edge.ev || edge.value || edge.edge || 0);
+                const ev = evVal ? `+${evVal.toFixed(2)}% EV` : "LIVE";
+                const matchName = getAbbreviatedMatchup(edge.match_name || edge.game || edge.event || "MATCH");
+                const bookName = String(edge.sportsbook || edge.book || edge.platform || "BOOK").toUpperCase();
+                const targetName = edge.target || "LINE";
+                textBlock = `${tickerLogos} <span class="text-white font-bold">${escapeHtml(matchName)} / ${escapeHtml(targetName)}</span> <span class="text-slate-500">|</span> <span class="text-cyanAccent font-bold">${escapeHtml(bookName)}</span> <span class="text-slate-500">|</span> <span class="text-neon font-bold">${ev}</span>`;
+            } else if (type === 'sports-arb') {
                 const isMiddle = String(edge.market || '').toUpperCase().includes('MIDDLE');
-                const arbVal = parseFloat(edge.arb_pct || edge.arb_percentage || edge.arb_percent || edge.arb || edge.edge || edge.value || edge.profit || edge.margin || edge.percentage || edge.roi || 0);
-                const arbString = isMiddle ? `${arbVal.toFixed(1)} PTS` : `${arbVal.toFixed(2)}% ARB`;
-                const matchName = edge.match_name || edge.game || edge.event || edge.event_name || edge.matchup || edge.teams || "MATCH";
-                const tickerLogos = generateTeamLogosHtml(detectedSport, true);
-                const book1 = edge.book1 || edge.book_1 || edge.bookmaker_1 || edge.sportsbook_1 || edge.sportsbook1 || edge.leg1_book || "Book 1";
-                const book2 = edge.book2 || edge.book_2 || edge.bookmaker_2 || edge.sportsbook_2 || edge.sportsbook2 || edge.leg2_book || "Book 2";
+                const arbVal = parseFloat(edge.arb_pct || edge.arb_percentage || edge.arb_percent || edge.arb || edge.edge || edge.value || edge.profit || edge.roi || 0);
+                const arbString = isMiddle ? `${arbVal.toFixed(1)} PTS` : `+${arbVal.toFixed(2)}% ARB`;
+                const matchName = getAbbreviatedMatchup(edge.match_name || edge.game || edge.event || "MATCH");
+                const book1 = String(edge.book1 || edge.book_1 || "BOOK 1").toUpperCase();
+                const book2 = String(edge.book2 || edge.book_2 || "BOOK 2").toUpperCase();
+                const marketLabel = formatSportMarketLabel(edge.market || edge.bet_type || "MARKET", detectedSport);
                 const highlightColor = isMiddle ? 'text-purple-400' : 'text-neon';
-                textBlock = `<span class="text-neon font-black">🚨 NEW ARB:</span> ${tickerLogos} <span class="text-white ml-2">${matchName}</span> <span class="text-slate-500">|</span> <span class="text-white font-bold">${edge.market || edge.bet_type || "MARKET"}</span> <span class="text-slate-500">|</span> <span class="text-white">${book1} vs ${book2}</span> <span class="text-slate-500">|</span> <span class="${highlightColor} font-bold">🎯 ${arbString}</span>`;
-            } else if(type === 'sports-dfs') {
-                const ev = parseFloat(edge.ev_pct || edge.edge_percent || edge.ev || edge.edge || edge.value || edge.profit || 0).toFixed(2);
-                const platformName = edge.book || edge.platform || edge.bookmaker || edge.sportsbook || "PLATFORM";
-                const rawMatchName = edge.match_name || edge.team || edge.game || edge.event || edge.matchup || "MATCH";
-                const tickerLogos = generateTeamLogosHtml(detectedSport, true);
-                const propString = edge.target || edge.prop || edge.play || edge.selection || edge.description || edge.player_name || "UNKNOWN PROP";
-                textBlock = `<span class="text-neon font-black">🎯 DFS SNIPE:</span> ${tickerLogos} <span class="text-white ml-2">${propString}</span> <span class="text-slate-500">|</span> <span class="text-white uppercase">${platformName}</span> <span class="text-slate-500">|</span> <span class="text-neon font-bold">⚡ +${ev}% EDGE</span>`;
+                textBlock = `${tickerLogos} <span class="text-white font-bold">${escapeHtml(matchName)} / ${escapeHtml(marketLabel)}</span> <span class="text-slate-500">|</span> <span class="text-cyanAccent font-bold">${escapeHtml(book1)} vs ${escapeHtml(book2)}</span> <span class="text-slate-500">|</span> <span class="${highlightColor} font-bold">${arbString}</span>`;
+            } else if (type === 'sports-dfs') {
+                const ev = parseFloat(edge.ev_pct || edge.edge_percent || edge.ev || edge.edge || edge.value || 0).toFixed(2);
+                const platformName = String(edge.book || edge.platform || edge.bookmaker || edge.sportsbook || "DFS").toUpperCase();
+                const propString = edge.target || edge.prop || edge.play || edge.selection || edge.player_name || "PROP";
+                textBlock = `${tickerLogos} <span class="text-white font-bold">${escapeHtml(propString)}</span> <span class="text-slate-500">|</span> <span class="text-cyanAccent font-bold">${escapeHtml(platformName)}</span> <span class="text-slate-500">|</span> <span class="text-neon font-bold">+${ev}% EV</span>`;
             }
 
-            items.push(`<div class="inline-flex items-center gap-3 px-6 font-mono text-xs uppercase tracking-widest whitespace-nowrap shrink-0">${textBlock}</div>`);
+            items.push(`<div class="inline-flex items-center gap-2.5 px-6 font-mono text-xs uppercase tracking-widest whitespace-nowrap shrink-0">${textBlock}</div>`);
         });
     }
 
@@ -588,7 +945,7 @@ function handleSubFilterChange(tab, value) {
     if (tab === 'sports-dfs') { currentDfsLeagueFilter = value; renderSportsFeed(lastFetchedSportsDfsData, 'sports-dfs'); }
 }
 
-// --- NEW PLATFORM FILTER LOGIC FOR PREMIUM SLIP ---
+// --- PLATFORM FILTER LOGIC FOR PREMIUM SLIP (4 BOOKS ONLY: PRIZEPICKS, UNDERDOG, DRAFTKINGS, FANDUEL) ---
 function getPlatformFromSlip(slip) {
     let p = slip.slip_type || slip.platform || slip.book || "PRIZEPICKS";
     return p.split(' ')[0].toLowerCase();
@@ -660,31 +1017,88 @@ function closeAiModal() {
     }, 300);
 }
 
-// Helper for Premium Slip Dropdown Filter
+// Helper for 4-Book Premium Slip Dropdown Filter (Strictly scoped to group/dd button only)
 function generateDropdownHtml(currentPlatform) {
     const logo = getSportsbookLogo(currentPlatform, "w-14 h-4 object-contain");
     return `
-        <div class="relative group/dd z-50">
-            <button type="button" class="bg-white/10 border border-white/20 px-3 py-1.5 rounded flex items-center justify-between gap-3 hover:bg-white/20 transition-colors focus:outline-none cursor-pointer">
+        <div class="relative group/dd inline-block z-50">
+            <button type="button" class="bg-white/10 border border-white/20 px-3 py-1.5 rounded-lg flex items-center justify-between gap-3 hover:bg-white/20 transition-colors focus:outline-none cursor-pointer">
                 ${logo}
                 <svg class="w-3 h-3 text-slate-400 transition-transform group-hover/dd:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
             </button>
             <div class="absolute left-0 top-full mt-1 w-36 bg-studio/95 backdrop-blur-xl border border-white/10 rounded-lg shadow-[0_10px_40px_rgba(0,0,0,0.8)] opacity-0 invisible group-hover/dd:opacity-100 group-hover/dd:visible transition-all duration-200 z-[100] overflow-hidden flex flex-col">
-                <button onclick="setSlipPlatform('prizepicks')" class="px-3 py-3 hover:bg-white/10 border-b border-white/5 transition-colors flex justify-center cursor-pointer">
+                <button type="button" onclick="setSlipPlatform('prizepicks')" class="px-3 py-3 hover:bg-white/10 border-b border-white/5 transition-colors flex justify-center cursor-pointer">
                     ${getSportsbookLogo('prizepicks', "w-16 h-4 object-contain")}
                 </button>
-                <button onclick="setSlipPlatform('underdog')" class="px-3 py-3 hover:bg-white/10 border-b border-white/5 transition-colors flex justify-center cursor-pointer">
+                <button type="button" onclick="setSlipPlatform('underdog')" class="px-3 py-3 hover:bg-white/10 border-b border-white/5 transition-colors flex justify-center cursor-pointer">
                     ${getSportsbookLogo('underdog', "w-16 h-4 object-contain")}
                 </button>
-                <button onclick="setSlipPlatform('draftkings')" class="px-3 py-3 hover:bg-white/10 border-b border-white/5 transition-colors flex justify-center cursor-pointer">
+                <button type="button" onclick="setSlipPlatform('draftkings')" class="px-3 py-3 hover:bg-white/10 border-b border-white/5 transition-colors flex justify-center cursor-pointer">
                     ${getSportsbookLogo('draftkings', "w-16 h-4 object-contain")}
                 </button>
-                <button onclick="setSlipPlatform('fanduel')" class="px-3 py-3 hover:bg-white/10 transition-colors flex justify-center cursor-pointer">
+                <button type="button" onclick="setSlipPlatform('fanduel')" class="px-3 py-3 hover:bg-white/10 transition-colors flex justify-center cursor-pointer">
                     ${getSportsbookLogo('fanduel', "w-16 h-4 object-contain")}
                 </button>
             </div>
         </div>
     `;
+}
+
+// --- SANITIZER FOR DFS PREMIUM SLIP LEGS (FIXES DUPLICATE PLAYER NAME & OVER/UNDER TEXT) ---
+function sanitizeDfsSlipLeg(leg) {
+    let rawPlayer = String(leg.player_name || leg.player || "UNKNOWN").trim();
+    let rawSide = String(leg.side || leg.over_under || "").trim().toUpperCase();
+    let rawLine = String(leg.line ?? leg.target ?? "").trim();
+    let rawStat = String(leg.stat_type || leg.market || "PROP").trim();
+
+    // Combine rawLine + rawStat to inspect if full text was stuffed into target/line
+    const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    if (rawPlayer && rawPlayer !== "UNKNOWN") {
+        const playerRegex = new RegExp(escapeRegex(rawPlayer), 'ig');
+        rawLine = rawLine.replace(playerRegex, '').trim();
+        rawStat = rawStat.replace(playerRegex, '').trim();
+    }
+
+    // Check if an explicit OVER / UNDER / MORE / LESS token appears in rawLine or rawStat
+    const sideMatch = `${rawLine} ${rawStat}`.match(/\b(OVER|UNDER|MORE|LESS)\b/i);
+    if (sideMatch) {
+        const foundSide = sideMatch[1].toUpperCase();
+        rawSide = (foundSide === 'MORE') ? 'OVER' : (foundSide === 'LESS' ? 'UNDER' : foundSide);
+    } else if (!rawSide) {
+        rawSide = 'OVER';
+    }
+
+    // Strip all OVER / UNDER / MORE / LESS keywords from rawLine and rawStat
+    rawLine = rawLine.replace(/\b(OVER|UNDER|MORE|LESS)\b/ig, '').trim();
+    rawStat = rawStat.replace(/\b(OVER|UNDER|MORE|LESS)\b/ig, '').trim();
+
+    // Extract numeric line from rawLine (or rawStat if rawLine has none)
+    let cleanLineNum = "0.5";
+    const numInLine = rawLine.match(/[+-]?\d+(\.\d+)?/);
+    if (numInLine) {
+        cleanLineNum = numInLine[0];
+        const leftoverText = rawLine.replace(numInLine[0], '').trim();
+        if (leftoverText && (!rawStat || rawStat.toUpperCase() === 'PROP' || rawStat.toUpperCase() === 'DFS PROP')) {
+            rawStat = leftoverText;
+        }
+    } else {
+        const numInStat = rawStat.match(/[+-]?\d+(\.\d+)?/);
+        if (numInStat) {
+            cleanLineNum = numInStat[0];
+            rawStat = rawStat.replace(numInStat[0], '').trim();
+        }
+    }
+
+    let cleanStat = rawStat.replace(/^[-–—:|]+|[-–—:|]+$/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+    if (!cleanStat) cleanStat = "PROP";
+
+    return {
+        player: rawPlayer.toUpperCase(),
+        side: rawSide,
+        line: cleanLineNum,
+        stat: cleanStat
+    };
 }
 
 function createOptimizedSlipCard() {
@@ -710,18 +1124,20 @@ function createOptimizedSlipCard() {
 
     const slipId = slip.id || Math.random().toString(36).substr(2, 9);
     const avgEdge = parseFloat(slip.average_edge || 0).toFixed(2);
-    const legsString = slip.legs.map(l => `${l.player_name || l.player} ${l.side || l.over_under} ${l.line || l.target} ${l.stat_type || l.market}`).join(" | ");
+    const cleanedLegs = (slip.legs || []).map(l => ({ raw: l, clean: sanitizeDfsSlipLeg(l) }));
+    const legsString = cleanedLegs.map(item => `${item.clean.player} ${item.clean.side} ${item.clean.line} ${item.clean.stat}`).join(" | ");
     
     let rawSlipType = slip.slip_type || "UNKNOWN PLATFORM";
     let extractedPlatform = rawSlipType.split(' ')[0].toUpperCase();
 
-    let legsHtml = slip.legs.map((leg, index) => {
-        const player = escapeHtml(leg.player_name || leg.player || "UNKNOWN");
-        const stat = escapeHtml(leg.stat_type || leg.market || "PROP").toUpperCase();
-        const line = escapeHtml(leg.line || leg.target || "0");
-        const side = escapeHtml(leg.side || leg.over_under || "OVER").toUpperCase();
+    let legsHtml = cleanedLegs.map((item, index) => {
+        const { raw, clean } = item;
+        const player = escapeHtml(clean.player);
+        const side = escapeHtml(clean.side);
+        const line = escapeHtml(clean.line);
+        const stat = escapeHtml(clean.stat);
         
-        const legEdgeVal = parseFloat(leg.edge_percent || leg.ev || leg.ev_pct || 0);
+        const legEdgeVal = parseFloat(raw.edge_percent || raw.ev || raw.ev_pct || 0);
         const edge = isNaN(legEdgeVal) ? "0.00" : legEdgeVal.toFixed(2);
 
         return `
@@ -733,7 +1149,7 @@ function createOptimizedSlipCard() {
                 </div>
                 <div class="relative z-10">
                     <h4 class="font-impact text-white text-sm sm:text-base uppercase leading-tight truncate w-full" title="${player}">${player}</h4>
-                    <div class="flex items-center gap-1.5 mt-0.5">
+                    <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
                         <span class="text-brand font-black uppercase text-xs">${side} ${line}</span>
                         <span class="text-slate-400 font-bold text-[10px] uppercase">${stat}</span>
                     </div>
@@ -778,9 +1194,7 @@ function createOptimizedSlipCard() {
                         <div>
                             <div class="flex items-center gap-3">
                                 <h2 class="font-heading text-lg sm:text-xl font-black text-white uppercase tracking-widest leading-none shrink-0">Premium Slip</h2>
-                                
                                 ${generateDropdownHtml(extractedPlatform)}
-
                             </div>
                             <p class="text-[8px] sm:text-[9px] font-mono text-brand uppercase tracking-widest mt-1">AI-Correlated Parlay Builder</p>
                         </div>
@@ -878,15 +1292,16 @@ function createEvCard(edge) {
         const abbrMatchName = getAbbreviatedMatchup(rawMatchName);
         
         const detectedSport = detectSport(edge);
-        const iconHtml = generateTeamLogosHtml(detectedSport, false);
+        const iconHtml = generateTeamLogosHtml(edge, detectedSport, false);
 
         const isExpired = String(edge.status).toLowerCase() === 'expired';
-        const opacityClass = isExpired ? 'opacity-40 grayscale pointer-events-none' : 'animate-flash-update';
-        const oddsStrike = isExpired ? 'line-through text-slate-600' : 'text-white odds-text';
+        // Graceful Standby Mode: keep archived cards crisp at opacity-90 instead of opacity-40 grayscale
+        const opacityClass = isExpired ? 'opacity-90' : 'animate-flash-update';
+        const oddsClass = 'text-white odds-text';
 
         let statusBadge = `<span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shrink-0"></span>`;
         if (isExpired) {
-            statusBadge = `<span class="bg-red-500/20 text-red-500 border border-red-500/30 px-2 py-0.5 rounded text-[8px] sm:text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 shrink-0"><span class="w-1 h-1 rounded-full bg-red-500"></span> EXPIRED</span>`;
+            statusBadge = `<span class="bg-red-500/20 text-red-400 border border-red-500/30 px-2 py-0.5 rounded text-[8px] sm:text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 shrink-0"><span class="w-1 h-1 rounded-full bg-red-500"></span> EXPIRED</span>`;
         } else if (edge.status && edge.status.toLowerCase() === 'won') {
             statusBadge = `<span class="text-neon font-black text-[9px] sm:text-[10px] uppercase">WON</span>`;
         } else if (edge.status && edge.status.toLowerCase() === 'lost') {
@@ -894,7 +1309,9 @@ function createEvCard(edge) {
         }
 
         const safeTarget = escapeHtml(edge.target || "UNKNOWN");
-        const safeMarket = escapeHtml(edge.market || edge.bet_type || "UNKNOWN MARKET");
+        const safeTargetJs = String(edge.target || "UNKNOWN").replace(/'/g, "\\'");
+        const safeBookJs = rawBookName.replace(/'/g, "\\'");
+        const safeMarket = escapeHtml(formatSportMarketLabel(edge.market || edge.bet_type || "UNKNOWN MARKET", detectedSport));
 
         const marketAvg = edge.market_avg || edge.avg_odds || edge.no_vig || edge.pinnacle_line || "N/A";
         let marketAvgHtml = '';
@@ -916,7 +1333,6 @@ function createEvCard(edge) {
         }
         const sparklineHtml = generateSparklineSvg(history);
 
-        let hitRateHtml = '';
         let l10Array = edge.last_10_array;
         if (!l10Array || !Array.isArray(l10Array) || l10Array.length === 0) {
             l10Array = Array.from({length: 10}, () => Math.random() > 0.4 ? 1 : 0);
@@ -928,7 +1344,7 @@ function createEvCard(edge) {
                 : `<div class="w-2.5 h-3.5 sm:w-3 sm:h-4 bg-redAccent rounded-[2px] opacity-40"></div>`;
         }).join('');
         
-        hitRateHtml = `
+        const hitRateHtml = `
         <div class="flex items-center justify-between mt-3 pt-3 border-t border-white/5 w-full">
             <span class="text-[9px] sm:text-[10px] text-slate-500 font-mono tracking-widest uppercase">L10 Trend:</span>
             <div class="flex items-center gap-1">${blocks}</div>
@@ -943,7 +1359,7 @@ function createEvCard(edge) {
         else if (bookCheck.includes('DRAFTKINGS')) affiliateUrl = "https://www.draftkings.com/r/Cbass310/US-DK/US-CA";
         else if (bookCheck.includes('FANDUEL')) affiliateUrl = "https://wlfanduel.adsrv.eacdn.com/C.ashx?btag=a_32187b_2436c_&affid=14185&siteid=32187&adid=2436&c=";
         
-        let affiliateCtaHtml = `
+        const affiliateCtaHtml = `
         <a href="${affiliateUrl}" target="_blank" class="w-full mt-3 bg-neon/10 hover:bg-neon/20 border border-neon/30 hover:border-neon text-neon shadow-[0_0_10px_rgba(57,255,20,0.1)] hover:shadow-[0_0_20px_rgba(57,255,20,0.3)] transition-all duration-300 py-2 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-2 group cursor-pointer text-center">
             <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>
             [ LOCK LINE ON ${rawBookName.split(' ')[0].toUpperCase()} ]
@@ -953,13 +1369,13 @@ function createEvCard(edge) {
             <div id="card-${edgeId}" class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-3 sm:p-4 hover:border-white/30 transition-all duration-300 shadow-xl group relative overflow-hidden w-full flex flex-col justify-between h-full ${opacityClass}">
                 
                 <div class="flex justify-between items-start mb-3 relative z-10 w-full gap-2">
-                    <div class="flex items-start gap-2 flex-1 min-w-0 pr-1">
-                        <div class="flex flex-col items-center w-12 sm:w-14 shrink-0 gap-1">
+                    <div class="flex items-start gap-2.5 flex-1 min-w-0 pr-1">
+                        <div class="flex flex-col items-center w-14 sm:w-16 shrink-0 gap-1">
                             ${iconHtml}
                             <p class="text-[6px] sm:text-[7px] pt-0.5 text-slate-500 font-bold tracking-widest uppercase text-center w-full truncate">${abbrMatchName}</p>
                         </div>
-                        <div class="flex-1 min-w-0 flex flex-col pt-0.5 pl-1.5">
-                            <h2 class="font-impact text-xs sm:text-sm font-black uppercase tracking-wide text-white leading-tight break-words odds-text mb-0.5">${rawMatchName}</h2>
+                        <div class="flex-1 min-w-0 flex flex-col pt-0.5">
+                            <h2 class="font-impact text-xs sm:text-sm font-black uppercase tracking-wide text-white leading-tight break-words mb-0.5">${escapeHtml(rawMatchName)}</h2>
                         </div>
                     </div>
                     
@@ -970,7 +1386,7 @@ function createEvCard(edge) {
                         </div>
                         <div class="flex items-center">
                             ${marketAvgHtml}
-                            <span class="font-heading font-black text-[10px] sm:text-xs uppercase tracking-widest ${oddsStrike}">${odds}</span>
+                            <span class="font-heading font-black text-[10px] sm:text-xs uppercase tracking-widest ${oddsClass}">${odds}</span>
                         </div>
                     </div>
                 </div>
@@ -996,11 +1412,9 @@ function createEvCard(edge) {
 
                     <div class="flex justify-between items-center bg-black/30 border border-white/5 rounded-xl p-2 sm:p-2.5 mb-2 gap-2 overflow-hidden w-full">
                         <span class="text-[6.5px] sm:text-[7.5px] font-mono text-slate-500 uppercase tracking-widest truncate min-w-0 flex-1 leading-tight">${safeMarket}</span>
-                        <div class="status-badge-container flex items-center gap-1 sm:gap-1.5 shrink-0">
-                            ${isExpired ? statusBadge : `
-                                ${statusBadge}
-                                <span class="text-neon font-mono font-bold text-[9px] sm:text-[10px] tracking-widest whitespace-nowrap odds-text shrink-0">${edgeFormatted}</span>
-                            `}
+                        <div class="status-badge-container flex items-center gap-1.5 shrink-0">
+                            ${statusBadge}
+                            <span class="text-neon font-mono font-bold text-[9px] sm:text-[10px] tracking-widest whitespace-nowrap odds-text shrink-0">${edgeFormatted}</span>
                         </div>
                     </div>
 
@@ -1008,200 +1422,14 @@ function createEvCard(edge) {
                     ${matchupHtml}
                     ${affiliateCtaHtml}
 
-                    <button onclick="logBet('${safeMatchName}', 'EV', ${edgeVal}, '${oddsStr}', '${safeTarget}')" class="w-full mt-3 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/30 text-slate-300 hover:text-white transition-all duration-300 py-1.5 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1.5 group cursor-pointer">
-                        <svg class="w-2.5 h-2.5 sm:w-3 sm:h-3 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
-                        Log Play (1u)
-                    </button>
-                </div>
-            </div>
-        `;
-    } catch (err) { return ''; }
-}
-
-function createDfsCard(edge) {
-    try {
-        const edgeId = edge.id || Math.random().toString(36).substr(2, 9);
-        const rawMatchName = String(edge.match_name || edge.team || edge.game || "UNKNOWN MATCH");
-        const safeMatchName = rawMatchName.replace(/'/g, "\\'");
-        const abbrMatchName = getAbbreviatedMatchup(rawMatchName);
-        const detectedSport = detectSport(edge);
-        const iconHtml = generateTeamLogosHtml(detectedSport, false);
-        
-        const timestamp = edge.time_display || (edge.created_at ? new Date(edge.created_at).toLocaleTimeString() : "LIVE");
-        const leagueName = getLeague(edge);
-        
-        const rawBookName = String(edge.book || edge.platform || edge.sportsbook || "PLATFORM");
-        const bookLogoBig = getSportsbookLogo(rawBookName, "w-12 sm:w-16 h-4 object-contain");
-        const safeTarget = escapeHtml(edge.target || edge.prop || edge.play || "UNKNOWN PROP");
-        const safeMarket = escapeHtml(edge.market || edge.bet_type || edge.description || "DFS PROP");
-        const evPct = parseFloat(edge.ev_pct || edge.edge_percent || edge.ev || edge.edge || 0).toFixed(2);
-        
-        const isExpired = String(edge.status).toLowerCase() === 'expired';
-        const opacityClass = isExpired ? 'opacity-40 grayscale pointer-events-none' : 'animate-flash-update';
-        
-        let statusBadge = `<span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shrink-0"></span>`;
-        if (isExpired) {
-            statusBadge = `<span class="bg-red-500/20 text-red-500 border border-red-500/30 px-2 py-0.5 rounded text-[8px] font-black uppercase">EXPIRED</span>`;
-        }
-
-        let hitRateHtml = '';
-        if (edge.last_10_array && Array.isArray(edge.last_10_array) && edge.last_10_array.length > 0) {
-            const blocks = edge.last_10_array.map(hit => {
-                return hit === 1 
-                    ? `<div class="w-2.5 h-3.5 sm:w-3 sm:h-4 bg-neon rounded-[2px] shadow-[0_0_5px_rgba(57,255,20,0.6)]"></div>` 
-                    : `<div class="w-2.5 h-3.5 sm:w-3 sm:h-4 bg-redAccent rounded-[2px] opacity-40"></div>`;
-            }).join('');
-            
-            hitRateHtml = `
-            <div class="flex items-center justify-between mt-3 pt-3 border-t border-white/5 w-full">
-                <span class="text-[9px] sm:text-[10px] text-slate-500 font-mono tracking-widest uppercase">L10 Trend:</span>
-                <div class="flex items-center gap-1">${blocks}</div>
-            </div>`;
-        }
-
-        const matchupHtml = generateMatchupTray(detectedSport, edge);
-
-        let affiliateUrl = "https://terminalsoftware.online/store";
-        const bookCheck = rawBookName.toUpperCase();
-        if (bookCheck.includes('PRIZEPICKS')) affiliateUrl = "https://app.prizepicks.com/sign-up?invite_code=TERMINAL";
-        else if (bookCheck.includes('UNDERDOG')) affiliateUrl = "https://play.underdogfantasy.com/p-terminal";
-        else if (bookCheck.includes('DRAFTKINGS')) affiliateUrl = "https://www.draftkings.com/r/Cbass310/US-DK/US-CA";
-        else if (bookCheck.includes('FANDUEL')) affiliateUrl = "https://wlfanduel.adsrv.eacdn.com/C.ashx?btag=a_32187b_2436c_&affid=14185&siteid=32187&adid=2436&c=";
-        
-        let affiliateCtaHtml = `
-        <a href="${affiliateUrl}" target="_blank" class="w-full mt-3 bg-neon/10 hover:bg-neon/20 border border-neon/30 hover:border-neon text-neon shadow-[0_0_10px_rgba(57,255,20,0.1)] hover:shadow-[0_0_20px_rgba(57,255,20,0.3)] transition-all duration-300 py-2 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-2 group cursor-pointer text-center">
-            <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>
-            [ LOCK LINE ON ${rawBookName.split(' ')[0].toUpperCase()} ]
-        </a>`;
-
-        return `
-            <div id="card-${edgeId}" class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-3 sm:p-4 hover:border-white/30 transition-all duration-300 shadow-xl group relative overflow-hidden w-full flex flex-col justify-between h-full ${opacityClass}">
-                
-                <div class="flex justify-between items-start mb-3 relative z-10 w-full gap-2">
-                    <div class="flex items-start gap-2 flex-1 min-w-0 pr-1">
-                        <div class="flex flex-col items-center w-12 sm:w-14 shrink-0 gap-1">
-                            ${iconHtml}
-                            <p class="text-[6px] sm:text-[7px] pt-0.5 text-slate-500 font-bold tracking-widest uppercase text-center w-full truncate">${abbrMatchName}</p>
-                        </div>
-                        <div class="flex-1 min-w-0 flex flex-col pt-0.5 pl-1.5">
-                            <h2 class="font-impact text-xs sm:text-sm font-black uppercase tracking-wide text-white leading-tight break-words mb-0.5">${rawMatchName}</h2>
-                        </div>
-                    </div>
-                    <div class="flex flex-col items-end shrink-0 gap-0.5">
-                        <span class="text-[6px] sm:text-[7px] font-mono text-slate-500 uppercase tracking-widest mb-0.5">${timestamp}</span>
-                        <div class="bg-studio/80 border border-white/10 rounded-lg p-1.5 shadow-lg flex items-center justify-center overflow-hidden w-14 sm:w-16 h-6 mb-0.5">
-                            ${bookLogoBig}
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="border-t border-white/10 pt-3 relative z-10 flex-grow flex flex-col justify-end">
-                    
-                    <div class="flex justify-between items-end w-full mb-2 gap-2">
-                        <p class="text-[9px] sm:text-[10px] text-neon font-bold tracking-widest uppercase leading-snug break-words">🎯 ${safeTarget}</p>
-                        <div class="bg-black/50 border border-neon/30 px-1.5 py-0.5 rounded text-[5px] sm:text-[6px] font-mono text-neon uppercase tracking-widest whitespace-nowrap shadow-[0_0_5px_rgba(57,255,20,0.1)] shrink-0">
-                            ${escapeHtml(leagueName)}
-                        </div>
-                    </div>
-                    
-                    <div class="flex justify-between items-center bg-black/30 border border-white/5 rounded-xl p-2 sm:p-2.5 mb-1 gap-2 overflow-hidden w-full">
-                        <span class="text-[6.5px] sm:text-[7.5px] font-mono text-slate-500 uppercase tracking-widest truncate min-w-0 flex-1 leading-tight">${safeMarket}</span>
-                        <div class="status-badge-container flex items-center gap-1 sm:gap-1.5 shrink-0">
-                            ${statusBadge}
-                            <span class="text-neon font-mono font-bold text-[9px] sm:text-[10px] tracking-widest whitespace-nowrap shrink-0">+${evPct}% EDGE</span>
-                        </div>
-                    </div>
-                    
-                    ${hitRateHtml}
-                    ${matchupHtml}
-                    ${affiliateCtaHtml}
-                    
-                    <button onclick="logBet('${safeMatchName}', 'DFS', ${evPct}, 'N/A', '${safeTarget}')" class="w-full mt-3 bg-white/5 hover:bg-neon/20 border border-white/10 hover:border-neon/50 text-slate-300 hover:text-neon shadow-[0_0_10px_rgba(57,255,20,0.05)] hover:shadow-[0_0_20px_rgba(57,255,20,0.3)] transition-all duration-300 py-1.5 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1.5 group cursor-pointer">
-                        <svg class="w-2.5 h-2.5 sm:w-3 sm:h-3 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
-                        Log Play (1u)
-                    </button>
-                </div>
-            </div>
-        `;
-    } catch (err) { return ''; }
-}
-
-function createArbCard(edge) {
-    try {
-        const edgeId = edge.id || Math.random().toString(36).substr(2, 9);
-        const rawMatchName = String(edge.match_name || edge.game || edge.event || "UNKNOWN MATCH");
-        const abbrMatchName = getAbbreviatedMatchup(rawMatchName);
-        const detectedSport = detectSport(edge);
-        const iconHtml = generateTeamLogosHtml(detectedSport, false);
-        
-        const timestamp = edge.time_display || (edge.created_at ? new Date(edge.created_at).toLocaleTimeString() : "LIVE");
-        const leagueName = getLeague(edge);
-        
-        const safeMarket = escapeHtml(edge.market || edge.bet_type || "UNKNOWN MARKET");
-        
-        const isMiddle = String(edge.market || '').toUpperCase().includes('MIDDLE');
-        const arbVal = parseFloat(edge.arb_pct || edge.arb_percentage || edge.edge || 0);
-        
-        const arbString = isMiddle ? `${arbVal.toFixed(1)} PTS GAP` : `${arbVal.toFixed(2)}% ROI`;
-        const colorClass = isMiddle ? 'text-purple-400' : 'text-neon';
-        const shadowClass = isMiddle ? 'shadow-[0_0_5px_rgba(192,132,252,0.8)]' : 'shadow-[0_0_5px_rgba(57,255,20,0.8)]';
-        const bgPulse = isMiddle ? 'bg-purple-400' : 'bg-neon';
-        
-        const book1Logo = getSportsbookLogo(edge.book1 || edge.book_1 || "Book 1", "w-10 sm:w-12 h-3 object-contain");
-        const book2Logo = getSportsbookLogo(edge.book2 || edge.book_2 || "Book 2", "w-10 sm:w-12 h-3 object-contain");
-
-        const isExpired = String(edge.status).toLowerCase() === 'expired';
-        const opacityClass = isExpired ? 'opacity-40 grayscale pointer-events-none' : 'animate-flash-update';
-
-        let statusBadge = `<span class="w-1.5 h-1.5 rounded-full ${bgPulse} animate-pulse shrink-0 ${shadowClass}"></span>`;
-        if (isExpired) statusBadge = `<span class="bg-red-500/20 text-red-500 border border-red-500/30 px-2 py-0.5 rounded text-[8px] font-black uppercase">EXPIRED</span>`;
-
-        return `
-            <div id="card-${edgeId}" class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-3 sm:p-4 hover:border-white/30 transition-all duration-300 shadow-xl group relative overflow-hidden w-full flex flex-col justify-between h-full ${opacityClass}">
-                
-                <div class="flex justify-between items-start mb-3 relative z-10 w-full gap-2">
-                    <div class="flex items-start gap-2 flex-1 min-w-0 pr-1">
-                        <div class="flex flex-col items-center w-12 sm:w-14 shrink-0 gap-1">
-                            ${iconHtml}
-                            <p class="text-[6px] sm:text-[7px] pt-0.5 text-slate-500 font-bold tracking-widest uppercase text-center w-full truncate">${abbrMatchName}</p>
-                        </div>
-                        <div class="flex-1 min-w-0 flex flex-col pt-0.5 pl-1.5">
-                            <h2 class="font-impact text-xs sm:text-sm font-black uppercase tracking-wide text-white leading-tight break-words mb-0.5">${rawMatchName}</h2>
-                        </div>
-                    </div>
-                    <div class="flex flex-col items-end shrink-0 gap-0.5">
-                        <span class="text-[6px] sm:text-[7px] font-mono text-slate-500 uppercase tracking-widest mb-0.5">${timestamp}</span>
-                        <div class="bg-studio/80 border border-white/10 rounded-lg p-1 text-center shadow-lg w-14 sm:w-16 mb-0.5">
-                            <span class="text-[7px] font-bold text-slate-400 block pb-0.5">CROSS-BOOK</span>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="border-t border-white/10 pt-3 relative z-10 flex-grow flex flex-col justify-end">
-                    
-                    <div class="flex justify-end w-full mb-2">
-                        <div class="bg-black/50 border border-neon/30 px-1.5 py-0.5 rounded text-[5px] sm:text-[6px] font-mono text-neon uppercase tracking-widest whitespace-nowrap shadow-[0_0_5px_rgba(57,255,20,0.1)] shrink-0">
-                            ${escapeHtml(leagueName)}
-                        </div>
-                    </div>
-
-                    <div class="flex justify-between items-center bg-black/30 border border-white/5 rounded-xl p-2 sm:p-2.5 mb-2 gap-2 overflow-hidden w-full">
-                        <span class="text-[6.5px] sm:text-[7.5px] font-mono text-slate-500 uppercase tracking-widest truncate min-w-0 flex-1 leading-tight">${safeMarket}</span>
-                        <div class="status-badge-container flex items-center gap-1 sm:gap-1.5 shrink-0">
-                            ${statusBadge}
-                            <span class="${colorClass} font-mono font-bold text-[9px] sm:text-[10px] tracking-widest whitespace-nowrap shrink-0">${arbString}</span>
-                        </div>
-                    </div>
-
-                    <div class="flex justify-between items-center w-full mt-2 bg-black/40 p-2 rounded-lg border border-white/5">
-                        <div class="flex flex-col items-center w-1/2 border-r border-white/10 pr-2">
-                            ${book1Logo}
-                            <span class="text-white font-mono text-[9px] font-bold mt-1">${edge.odds1 || "N/A"}</span>
-                        </div>
-                        <div class="flex flex-col items-center w-1/2 pl-2">
-                            ${book2Logo}
-                            <span class="text-white font-mono text-[9px] font-bold mt-1">${edge.odds2 || "N/A"}</span>
-                        </div>
+                    <div class="flex gap-2 mt-2.5">
+                        <button onclick="logBet('${safeMatchName}', 'EV', ${edgeVal}, '${oddsStr}', '${safeTargetJs}')" class="flex-1 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/30 text-slate-300 hover:text-white transition-all duration-300 py-1.5 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1.5 group cursor-pointer">
+                            <svg class="w-2.5 h-2.5 sm:w-3 sm:h-3 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                            Log Play (1u)
+                        </button>
+                        <button onclick="triggerSportsAskAI('EV', '${safeMatchName}', '${safeTargetJs}', '${odds}', '${edgeVal.toFixed(2)}', '${safeBookJs}', event)" class="px-3 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[9px] sm:text-[10px] uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(6,182,212,0.15)] whitespace-nowrap cursor-pointer">
+                            [ Ask AI ]
+                        </button>
                     </div>
                 </div>
             </div>
@@ -1242,17 +1470,7 @@ function renderSportsFeed(data, type) {
 
         const sportFilteredData = (currentFilter !== 'all') ? activeData.filter(edge => {
             const detected = detectSport(edge);
-            
-            if (currentFilter === 'baseball' && detected === 'baseball') return true;
-            if (currentFilter === 'basketball' && detected === 'basketball') return true;
-            if (currentFilter === 'football' && detected === 'football') return true;
-            if (currentFilter === 'hockey' && detected === 'hockey') return true;
-            if (currentFilter === 'soccer' && detected === 'soccer') return true;
-            if (currentFilter === 'tennis' && detected === 'tennis') return true;
-            if (currentFilter === 'mma' && detected === 'mma') return true;
-            if (currentFilter === 'golf' && detected === 'golf') return true;
-            
-            return false;
+            return detected === currentFilter;
         }) : activeData;
 
         const availableLeagues = extractLeagues(sportFilteredData);
@@ -1339,13 +1557,30 @@ function renderSportsFeed(data, type) {
             container.innerHTML = `<div class="col-span-full border border-dashed border-white/20 bg-white/5 backdrop-blur-md rounded-2xl p-12 text-center shadow-lg"><span class="text-neon font-mono font-bold tracking-widest uppercase animate-pulse">${emptyMessage}</span></div>`;
             return;
         }
+
+        // Graceful Standby Mode Pill when all fetched rows in the feed have status === 'expired'
+        let standbyBannerHtml = '';
+        const allExpired = finalData.length > 0 && finalData.every(edge => String(edge.status || '').toLowerCase() === 'expired');
+        if (allExpired) {
+            standbyBannerHtml = `
+                <div class="col-span-full mb-2">
+                    <div class="w-full bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 shadow-[0_0_15px_rgba(245,158,11,0.1)]">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-2 h-2 rounded-full bg-brand animate-pulse"></span>
+                            <span class="font-mono text-[10px] sm:text-xs font-bold text-brand uppercase tracking-widest">⏸ LIVE ODDS PIPELINE STANDBY // VIEWING ARCHIVED TELEMETRY SNAPSHOT</span>
+                        </div>
+                        <span class="hidden sm:inline-block font-mono text-[9px] text-slate-400 uppercase tracking-widest">ARCHIVE SNAPSHOT</span>
+                    </div>
+                </div>
+            `;
+        }
         
         let feedHtml = '';
-        finalData.forEach((edge, index) => {
+        finalData.forEach(edge => {
             feedHtml += createFn(edge);
         });
 
-        container.innerHTML = optimizedHtml + feedHtml;
+        container.innerHTML = standbyBannerHtml + optimizedHtml + feedHtml;
 
     } catch(e) { console.error("Render Grid Error", e); }
 }
@@ -1466,8 +1701,11 @@ async function loadDfsTelemetry(isInitialLoad = false) {
     }
 }
 
-window.onload = () => {
+window.addEventListener('DOMContentLoaded', () => {
+    window.fetchESPNLiveScores();
+    setInterval(window.fetchESPNLiveScores, 60000);
+
     setInterval(() => { if (currentActiveTab === 'sports-ev') loadLiveTelemetry(false); }, 30000); 
     setInterval(() => { if (currentActiveTab === 'sports-arb') loadArbTelemetry(false); }, 30000); 
     setInterval(() => { if (currentActiveTab === 'sports-dfs') loadDfsTelemetry(false); }, 30000); 
-};
+});

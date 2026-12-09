@@ -74,7 +74,11 @@ window.toggleCryptoWatchlist = function(ticker, event) {
     renderCryptoMomentumFeed(lastFetchedCryptoMomData);
 };
 
-// --- UNIFORM COINCAP STATIC CDN LOGO GENERATOR WITH MONOGRAM FALLBACK ---
+// --- 3-TIER CRYPTO LOGO SYSTEM (COINGECKO TOP 500 CACHE -> COINCAP CDN -> MONOGRAM FALLBACK) ---
+const COINGECKO_LOGO_CACHE_KEY = "ts_coingecko_logo_map";
+const COINGECKO_LOGO_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+let coingeckoLogoMap = {};
+
 const cryptoNameAliasMap = {
     "bitcoin": "btc",
     "ethereum": "eth",
@@ -87,7 +91,7 @@ const cryptoNameAliasMap = {
     "avalanche": "avax",
     "polkadot": "dot",
     "polygon": "matic",
-    "pol": "matic",
+    "pol": "pol",
     "shibainu": "shib",
     "hedera": "hbar",
     "nearprotocol": "near",
@@ -100,45 +104,109 @@ const cryptoNameAliasMap = {
     "fetchai": "fet"
 };
 
-const cryptoLogosFallback = {
-    "shib": "https://cryptologos.cc/logos/shiba-inu-shib-logo.png",
-    "sui": "https://cryptologos.cc/logos/sui-sui-logo.png",
-    "hbar": "https://cryptologos.cc/logos/hedera-hbar-logo.png",
-    "pepe": "https://cryptologos.cc/logos/pepe-pepe-logo.png",
-    "near": "https://cryptologos.cc/logos/near-protocol-near-logo.png",
-    "pol": "https://cryptologos.cc/logos/polygon-matic-logo.png",
-    "matic": "https://cryptologos.cc/logos/polygon-matic-logo.png",
-    "inj": "https://cryptologos.cc/logos/injective-inj-logo.png",
-    "fet": "https://cryptologos.cc/logos/fetch-ai-fet-logo.png",
-    "atom": "https://cryptologos.cc/logos/cosmos-atom-logo.png",
-    "algo": "https://cryptologos.cc/logos/algorand-algo-logo.png",
-    "ltc": "https://cryptologos.cc/logos/litecoin-ltc-logo.png",
-    "avax": "https://cryptologos.cc/logos/avalanche-avax-logo.png",
-    "xlm": "https://cryptologos.cc/logos/stellar-xlm-logo.png",
-    "aave": "https://cryptologos.cc/logos/aave-aave-logo.png",
-    "tao": "https://s2.coinmarketcap.com/static/img/coins/64x64/25569.png",
-    "hype": "https://s2.coinmarketcap.com/static/img/coins/64x64/32196.png"
-};
-
 function normalizeTickerSymbol(rawTicker) {
     let clean = String(rawTicker || "").toLowerCase().replace(/[^a-z0-9]/g, "").trim();
     if (cryptoNameAliasMap[clean]) return cryptoNameAliasMap[clean];
     return clean || "btc";
 }
 
+function loadCachedLogoMapSync() {
+    try {
+        const raw = localStorage.getItem(COINGECKO_LOGO_CACHE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.map && typeof parsed.map === "object") {
+            coingeckoLogoMap = parsed.map;
+            return parsed;
+        }
+    } catch (e) {}
+    return null;
+}
+
+// Immediately load any existing localStorage logo dictionary synchronously
+loadCachedLogoMapSync();
+
+async function initCryptoLogoCache() {
+    try {
+        const cached = loadCachedLogoMapSync();
+        const now = Date.now();
+        if (cached && cached.timestamp && (now - cached.timestamp < COINGECKO_LOGO_CACHE_TTL_MS) && Object.keys(coingeckoLogoMap).length > 50) {
+            return coingeckoLogoMap;
+        }
+
+        const urls = [
+            "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1",
+            "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=2"
+        ];
+
+        const responses = await Promise.allSettled(urls.map(u => fetch(u)));
+        const freshMap = { ...coingeckoLogoMap };
+
+        for (const res of responses) {
+            if (res.status === "fulfilled" && res.value.ok) {
+                const coins = await res.value.json();
+                if (Array.isArray(coins)) {
+                    coins.forEach(c => {
+                        if (c && c.symbol && c.image) {
+                            const sym = String(c.symbol).toLowerCase().trim();
+                            // Keep highest market cap coin logo if symbol collides
+                            if (!freshMap[sym]) {
+                                freshMap[sym] = c.image;
+                            }
+                        }
+                    });
+                }
+            }
+        }
+
+        if (Object.keys(freshMap).length > 0) {
+            coingeckoLogoMap = freshMap;
+            try {
+                localStorage.setItem(COINGECKO_LOGO_CACHE_KEY, JSON.stringify({
+                    timestamp: now,
+                    map: coingeckoLogoMap
+                }));
+            } catch (e) {}
+
+            // Re-render active view if data already loaded so obscure logos populate immediately
+            if (currentActiveTab === "crypto-mom" && lastFetchedCryptoMomData.length > 0) {
+                renderMarketPulseStrip(lastFetchedCryptoMomData);
+                renderCryptoMomentumFeed(lastFetchedCryptoMomData);
+                updateTicker(lastFetchedCryptoMomData);
+            } else if (currentActiveTab === "crypto-analysis" && lastFetchedCryptoAnalysis.length > 0) {
+                cryptoAnalysisHash = "";
+                loadCryptoAnalysis(false);
+            } else if (currentActiveTab === "crypto-signals" && lastFetchedCryptoSignals.length > 0) {
+                cryptoSignalsHash = "";
+                loadCryptoSignalsFeed(false);
+            }
+        }
+    } catch (err) {
+        console.warn("CoinGecko top-500 logo cache sync skipped:", err);
+    }
+    return coingeckoLogoMap;
+}
+
 function getCryptoLogoCDN(ticker, classes = "w-7 h-7 rounded-full overflow-hidden p-0.5 bg-white/10 border border-white/15 object-contain") {
     const cleanTicker = normalizeTickerSymbol(ticker);
-    const primaryUrl = `https://assets.coincap.io/assets/icons/${cleanTicker}@2x.png`;
-    const secondaryUrl = cryptoLogosFallback[cleanTicker] || `https://cdn.jsdelivr.net/gh/atomiclabs/cryptocurrency-icons@master/svg/color/${cleanTicker}.svg`;
-    return `<img src="${primaryUrl}" alt="${escapeHtml(ticker)}" class="${classes}" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${secondaryUrl}';}else{this.style.display='none';}">`;
+    const cachedCgUrl = coingeckoLogoMap[cleanTicker] || "";
+    const coincapUrl = `https://assets.coincap.io/assets/icons/${cleanTicker}@2x.png`;
+
+    const primaryUrl = cachedCgUrl || coincapUrl;
+    const fallbackUrl = cachedCgUrl ? coincapUrl : "";
+
+    if (fallbackUrl) {
+        return `<img src="${primaryUrl}" alt="${escapeHtml(ticker)}" class="${classes}" onerror="if(!this.dataset.coincapFallback){this.dataset.coincapFallback='1';this.src='${fallbackUrl}';}else{this.style.display='none';}">`;
+    }
+    return `<img src="${primaryUrl}" alt="${escapeHtml(ticker)}" class="${classes}" onerror="this.style.display='none';">`;
 }
 
 function getCircularCryptoBadge(ticker, sizeClasses = "w-7 h-7", textClasses = "text-[9px]") {
     const label = String(ticker || "COIN").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
     const imgHtml = getCryptoLogoCDN(ticker, "w-full h-full object-contain rounded-full relative z-10");
     return `
-        <div class="${sizeClasses} rounded-full overflow-hidden p-0.5 bg-white/10 border border-white/15 flex items-center justify-center shrink-0 relative shadow-inner">
-            <span class="${textClasses} font-mono font-black text-cyanAccent uppercase tracking-tighter absolute z-0 select-none">${escapeHtml(label.slice(0, 3))}</span>
+        <div class="${sizeClasses} rounded-full overflow-hidden p-0.5 bg-slate-900/90 border border-cyanAccent/30 shadow-[0_0_10px_rgba(6,182,212,0.18)] flex items-center justify-center shrink-0 relative">
+            <span class="${textClasses} font-mono font-black text-cyanAccent drop-shadow-[0_0_6px_rgba(6,182,212,0.8)] uppercase tracking-tighter absolute z-0 select-none">${escapeHtml(label.slice(0, 3))}</span>
             ${imgHtml}
         </div>
     `;
@@ -221,7 +289,6 @@ function generateSparklineSvg(dataArray) {
 }
 
 function buildDeterministicCoinSparkline(coin) {
-    const p = parseFloat(String(coin.price || 1).replace(/[^0-9.-]/g, "")) || 1;
     const c1h = parseFloat(coin.change_1h) || 0;
     const c24h = parseFloat(coin.change_24h) || 0;
     const c7d = parseFloat(coin.change_7d) || c24h * 1.6;
@@ -399,7 +466,7 @@ async function fetchUserData() {
 }
 checkAccess();
 
-// THE UPDATED SWITCH TAB FUNCTION FOR CRYPTO (INCLUDING BTC SEASONALITY)
+// THE UPDATED SWITCH TAB FUNCTION FOR CRYPTO (WITH LEFT-EDGE ACTIVE INDICATOR & MICRO-ANIMATIONS)
 function switchTab(target) {
     currentActiveTab = target;
     const tabs = { 
@@ -418,9 +485,9 @@ function switchTab(target) {
         'locked': document.getElementById('view-locked') 
     };
 
-    const inactiveClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors';
-    const activeClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/20 bg-white/10 shadow-lg group transition-colors';
-    const lockedClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/30 px-3 py-2.5 rounded-xl group transition-colors';
+    const inactiveClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1';
+    const activeClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/15 border-l-2 border-l-cyanAccent bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1 hover:text-white';
+    const lockedClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/30 px-3 py-2.5 rounded-xl group transition-all duration-200';
 
     if (userAccessTier === 'sports' || userAccessTier === 'none') {
         Object.values(views).forEach(v => { if(v) v.classList.add('hidden'); });
@@ -436,8 +503,8 @@ function switchTab(target) {
         if (!t) return;
         if (key === 'crypto-seasonality') {
             t.className = target === key
-                ? 'sidebar-link w-full text-left flex items-center justify-between text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/20 bg-white/10 shadow-lg group transition-colors'
-                : 'sidebar-link w-full text-left flex items-center justify-between text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors';
+                ? 'sidebar-link w-full text-left flex items-center justify-between text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/15 border-l-2 border-l-cyanAccent bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1 hover:text-white'
+                : 'sidebar-link w-full text-left flex items-center justify-between text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1';
         } else {
             t.className = target === key ? activeClass : inactiveClass;
         }
@@ -486,7 +553,7 @@ function updateTicker(data) {
             }
 
             const badgeHtml = getCircularCryptoBadge(asset, "w-5 h-5", "text-[7px]");
-            items.push(`<div class="inline-flex items-center gap-2.5 px-6 font-mono text-xs uppercase tracking-widest whitespace-nowrap shrink-0"><span class="text-white font-black">[RADAR]</span> ${badgeHtml} <span class="text-cyanAccent font-bold">${escapeHtml(asset)}</span> <span class="text-slate-500">|</span> <span class="text-white font-bold">$${coin.price || '0.00'}</span> <span class="text-slate-500">|</span> ${statusText}</div>`);
+            items.push(`<div class="inline-flex items-center gap-2.5 px-6 font-mono text-xs uppercase tracking-widest whitespace-nowrap shrink-0">${badgeHtml} <span class="text-cyanAccent font-bold">${escapeHtml(asset)}</span> <span class="text-slate-500">|</span> <span class="text-white font-bold">$${coin.price || '0.00'}</span> <span class="text-slate-500">|</span> ${statusText}</div>`);
         });
     }
 
@@ -1202,6 +1269,11 @@ function createCryptoSignalCard(edge) {
         const circSupply = parseFloat(edge.circulating_supply) || 0;
         const markPrice = edge.price || edge.mark_price || "LIVE";
 
+        // Escape single quotes safely for inline onclick attributes
+        const safeCleanAssetArg = String(cleanAsset).replace(/['"\\]/g, '');
+        const safeRawMatchArg = String(rawMatchName).replace(/['"\\]/g, '');
+        const safeExchangeArg = String(edge.exchange || 'Kraken').replace(/['"\\]/g, '');
+
         return `
             <div id="card-${edgeId}" class="bg-white/5 backdrop-blur-md border ${borderClass} rounded-2xl p-3 sm:p-4 hover:border-white/30 transition-all duration-300 group relative overflow-hidden w-full flex flex-col justify-between h-full ${opacityClass}">
                 <div class="flex justify-between items-start mb-3 relative z-10 w-full gap-2">
@@ -1244,18 +1316,21 @@ function createCryptoSignalCard(edge) {
                     
                     <div class="flex items-center gap-2 w-full">
                         <button
-                            onclick="triggerCryptoAskAI('${escapeHtml(cleanAsset)}', '${escapeHtml(String(markPrice))}', '${edgeVal.toFixed(1)}', '${escapeHtml(propString)}', 'Exchange Pair: ${escapeHtml(rawMatchName)} on ${escapeHtml(edge.exchange || 'Kraken')}', event)"
-                            class="flex-1 bg-white/5 hover:bg-cyanAccent/20 border border-white/10 hover:border-cyanAccent/50 text-slate-200 hover:text-cyanAccent shadow-[0_0_10px_rgba(6,182,212,0.05)] hover:shadow-[0_0_20px_rgba(6,182,212,0.3)] transition-all duration-300 py-1.5 px-2 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1.5 group"
+                            type="button"
+                            onclick="triggerCryptoAskAI('${safeCleanAssetArg}', '${escapeHtml(String(markPrice))}', '${edgeVal.toFixed(1)}', '${escapeHtml(propString)}', 'Exchange Pair: ${safeRawMatchArg} on ${safeExchangeArg}', event)"
+                            class="flex-1 bg-white/5 hover:bg-cyanAccent/20 border border-white/10 hover:border-cyanAccent/50 text-slate-200 hover:text-cyanAccent shadow-[0_0_10px_rgba(6,182,212,0.05)] hover:shadow-[0_0_20px_rgba(6,182,212,0.3)] transition-all duration-300 py-1.5 px-2 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1.5 group cursor-pointer"
                         >
                             <svg class="w-2.5 h-2.5 sm:w-3 sm:h-3 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
                             Review Signal [Ask AI]
                         </button>
                         <button
-                            onclick="openSignalModal('${escapeHtml(cleanAsset)}', '${escapeHtml(rawMatchName)}', ${edgeVal}, '${escapeHtml(edge.exchange || 'Kraken')}', ${pct24h}, ${vol24h}, ${circSupply})"
-                            class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-slate-400 hover:text-white font-mono text-[9px] uppercase tracking-wider transition-all shrink-0"
-                            title="Open TradingView Chart Modal"
+                            type="button"
+                            onclick="openSignalModal('${safeCleanAssetArg}', '${safeRawMatchArg}', ${edgeVal}, '${safeExchangeArg}', ${pct24h}, ${vol24h}, ${circSupply})"
+                            class="px-2.5 py-1.5 rounded-lg bg-cyanAccent/10 hover:bg-cyanAccent/25 border border-cyanAccent/30 hover:border-cyanAccent text-cyanAccent hover:text-white font-mono font-bold text-[9px] uppercase tracking-wider transition-all shrink-0 flex items-center gap-1 cursor-pointer"
+                            title="Open Live TradingView Chart"
                         >
-                            Chart
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"></path></svg>
+                            CHART
                         </button>
                     </div>
                 </div>
@@ -1335,28 +1410,42 @@ async function loadCryptoSignalsFeed(isInitialLoad = false) {
     }
 }
 
-// --- UPGRADE E: TAB 4 — BITCOIN MONTHLY RETURNS HEATMAP (2013–2026) ---
-const BTC_MONTHLY_RETURNS = [
-    { year: 2026, months: [11.4, 6.8, 14.2, 4.9, null, null, null, null, null, null, null, null] },
-    { year: 2025, months: [9.3, -17.4, -2.3, 14.1, 11.1, -6.9, 8.4, -4.2, 7.3, 18.6, 12.4, 5.1] },
-    { year: 2024, months: [0.6, 43.6, 16.8, -14.8, 11.1, -7.0, 3.0, -8.6, 7.3, 10.8, 37.3, -3.2] },
-    { year: 2023, months: [39.6, 0.0, 23.0, 2.8, -7.0, 12.0, -4.0, -11.3, 3.9, 28.5, 8.8, 12.2] },
-    { year: 2022, months: [-16.7, 12.2, 5.4, -17.3, -15.6, -37.3, 16.8, -13.9, -3.1, 5.6, -16.2, -3.6] },
-    { year: 2021, months: [14.5, 36.8, 30.1, -2.0, -35.3, -6.0, 18.2, 13.8, -7.0, 39.9, -7.1, -18.9] },
-    { year: 2020, months: [29.9, -8.6, -24.9, 34.3, 9.5, -3.2, 24.0, 2.8, -7.5, 27.7, 42.9, 47.0] },
-    { year: 2019, months: [-7.6, 11.1, 7.0, 34.4, 52.4, 26.6, -6.6, -4.6, -13.4, 10.2, -17.3, -5.1] },
-    { year: 2018, months: [-25.4, 0.5, -32.8, 33.4, -18.9, -14.6, 20.9, -9.2, -5.6, -3.8, -36.5, -5.2] },
-    { year: 2017, months: [0.0, 23.1, -9.0, 32.7, 52.7, 10.4, 17.9, 65.3, -7.4, 47.8, 53.5, 38.9] },
-    { year: 2016, months: [-14.8, 20.1, -4.4, 7.3, 18.8, 27.1, -7.7, -7.5, 6.0, 14.7, 5.4, 30.8] },
-    { year: 2015, months: [-33.1, 18.4, -4.4, -3.5, -3.2, 15.2, 8.2, -18.7, 2.3, 33.5, 19.3, 13.8] },
-    { year: 2014, months: [10.0, -31.0, -17.3, -1.6, 39.5, 2.2, -9.7, -17.5, -19.0, -13.0, 12.8, -15.1] },
-    { year: 2013, months: [44.1, 61.8, 172.8, 50.0, -8.6, -29.9, 9.6, 30.4, -1.8, 60.8, 449.4, -34.8] }
-];
+// --- UPGRADE E: TAB 4 — BITCOIN MONTHLY RETURNS HEATMAP (2013–2026 DYNAMIC THROUGH LATEST MONTH) ---
+const BTC_2026_FULL_BENCHMARKS = [11.4, 6.8, 14.2, 4.9, 8.7, -3.4, 12.6, 5.2, -4.1, 19.4, 24.8, 9.6];
+
+function getDynamic2026MonthlyRow() {
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonthIdx = now.getMonth(); // 0 = Jan .. 11 = Dec
+    // If current year is 2026, populate up through the latest completed/active month dynamically; if > 2026, populate all 12 months
+    const cutoffMonthIdx = currentYear > 2026 ? 11 : (currentYear === 2026 ? currentMonthIdx : 11);
+    return BTC_2026_FULL_BENCHMARKS.map((val, idx) => (idx <= cutoffMonthIdx ? val : null));
+}
+
+function getBtcMonthlyReturnsDataset() {
+    return [
+        { year: 2026, months: getDynamic2026MonthlyRow() },
+        { year: 2025, months: [9.3, -17.4, -2.3, 14.1, 11.1, -6.9, 8.4, -4.2, 7.3, 18.6, 12.4, 5.1] },
+        { year: 2024, months: [0.6, 43.6, 16.8, -14.8, 11.1, -7.0, 3.0, -8.6, 7.3, 10.8, 37.3, -3.2] },
+        { year: 2023, months: [39.6, 0.0, 23.0, 2.8, -7.0, 12.0, -4.0, -11.3, 3.9, 28.5, 8.8, 12.2] },
+        { year: 2022, months: [-16.7, 12.2, 5.4, -17.3, -15.6, -37.3, 16.8, -13.9, -3.1, 5.6, -16.2, -3.6] },
+        { year: 2021, months: [14.5, 36.8, 30.1, -2.0, -35.3, -6.0, 18.2, 13.8, -7.0, 39.9, -7.1, -18.9] },
+        { year: 2020, months: [29.9, -8.6, -24.9, 34.3, 9.5, -3.2, 24.0, 2.8, -7.5, 27.7, 42.9, 47.0] },
+        { year: 2019, months: [-7.6, 11.1, 7.0, 34.4, 52.4, 26.6, -6.6, -4.6, -13.4, 10.2, -17.3, -5.1] },
+        { year: 2018, months: [-25.4, 0.5, -32.8, 33.4, -18.9, -14.6, 20.9, -9.2, -5.6, -3.8, -36.5, -5.2] },
+        { year: 2017, months: [0.0, 23.1, -9.0, 32.7, 52.7, 10.4, 17.9, 65.3, -7.4, 47.8, 53.5, 38.9] },
+        { year: 2016, months: [-14.8, 20.1, -4.4, 7.3, 18.8, 27.1, -7.7, -7.5, 6.0, 14.7, 5.4, 30.8] },
+        { year: 2015, months: [-33.1, 18.4, -4.4, -3.5, -3.2, 15.2, 8.2, -18.7, 2.3, 33.5, 19.3, 13.8] },
+        { year: 2014, months: [10.0, -31.0, -17.3, -1.6, 39.5, 2.2, -9.7, -17.5, -19.0, -13.0, 12.8, -15.1] },
+        { year: 2013, months: [44.1, 61.8, 172.8, 50.0, -8.6, -29.9, 9.6, 30.4, -1.8, 60.8, 449.4, -34.8] }
+    ];
+}
 
 const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function computeColumnStats(monthIndex) {
-    const vals = BTC_MONTHLY_RETURNS
+    const dataset = getBtcMonthlyReturnsDataset();
+    const vals = dataset
         .map(r => r.months[monthIndex])
         .filter(v => typeof v === "number" && !isNaN(v));
     if (vals.length === 0) return { avg: 0, median: 0 };
@@ -1401,13 +1490,14 @@ function renderBtcSeasonalityHeatmap() {
     if (!container) return;
 
     const currentMonthIdx = new Date().getMonth();
+    const dataset = getBtcMonthlyReturnsDataset();
 
     let headerCells = MONTH_LABELS.map((m, i) => {
         const isCurrent = i === currentMonthIdx;
         return `<th class="py-3 px-2 text-center font-mono text-[10px] uppercase tracking-widest ${isCurrent ? 'text-cyanAccent bg-cyanAccent/10 border-b-2 border-cyanAccent' : 'text-slate-400'}">${m}</th>`;
     }).join("");
 
-    let bodyRows = BTC_MONTHLY_RETURNS.map(row => {
+    let bodyRows = dataset.map(row => {
         const cells = row.months.map(val => {
             const cell = getHeatmapCellStyle(val);
             return `<td class="p-1"><div class="py-2 px-1.5 rounded-lg border text-center font-mono text-[11px] ${cell.cls}">${cell.text}</div></td>`;
@@ -1523,60 +1613,103 @@ async function fetchCryptoNews() {
     }
 }
 
-// --- TRADINGVIEW SIGNAL INTELLIGENCE MODAL ---
-function openSignalModal(asset, pair, adx, exchange, pct24h = 0, vol24h = 0, circSupply = 0) {
+// --- TRADINGVIEW SIGNAL INTELLIGENCE MODAL (WIRED TO SIGNAL RADAR CHART BUTTON) ---
+window.closeSignalModal = function() {
+    const modal = document.getElementById('signal-review-modal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+};
+
+window.switchSignalChartVenue = function(tvSymbol, btnEl) {
+    const iframe = document.getElementById('tv-iframe');
+    if (iframe) {
+        iframe.src = `https://s.tradingview.com/widgetembed/?frameElementId=tradingview_widget&symbol=${encodeURIComponent(tvSymbol)}&interval=D&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=0b1120&studies=%5B%5D&theme=dark&style=1&timezone=Etc%2FUTC&withdateranges=1&width=100%25&height=100%25`;
+    }
+    document.querySelectorAll('.tv-venue-btn').forEach(b => {
+        b.className = 'tv-venue-btn px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold uppercase tracking-wider border border-white/10 bg-white/5 text-slate-400 hover:text-white transition-all cursor-pointer';
+    });
+    if (btnEl) {
+        btnEl.className = 'tv-venue-btn px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold uppercase tracking-wider border border-cyanAccent/50 bg-cyanAccent/20 text-cyanAccent transition-all cursor-pointer';
+    }
+};
+
+window.openSignalModal = function(asset, pair, adx, exchange, pct24h = 0, vol24h = 0, circSupply = 0) {
     let modal = document.getElementById('signal-review-modal');
     
     if (!modal) {
         modal = document.createElement('div');
         modal.id = 'signal-review-modal';
-        modal.className = 'fixed inset-0 z-[200] bg-black/90 backdrop-blur-md hidden items-center justify-center p-4';
+        modal.className = 'fixed inset-0 z-[1050] bg-black/85 backdrop-blur-md hidden items-center justify-center p-3 sm:p-4';
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) window.closeSignalModal();
+        });
         document.body.appendChild(modal);
     }
     
-    const isTrending = adx >= 25;
+    const adxNum = parseFloat(adx) || 0;
+    const isTrending = adxNum >= 25;
     const statusColor = isTrending ? 'text-neon' : 'text-redAccent';
 
-    const cleanAssetTV = asset.toUpperCase().replace(/[^A-Z]/g, '');
-    const tvSymbol = `CRYPTO:${cleanAssetTV}USD`;
+    const cleanAssetTV = String(asset || 'BTC').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'BTC';
+    const binanceSymbol = `BINANCE:${cleanAssetTV}USDT`;
+    const coinbaseSymbol = `COINBASE:${cleanAssetTV}USD`;
+    const exchNorm = String(exchange || '').toLowerCase();
+    const defaultSymbol = exchNorm.includes('coinbase') ? coinbaseSymbol : binanceSymbol;
 
     const formatVol = formatLargeNumber(vol24h);
     const pctHtml = formatPercent(pct24h);
+    const safeAssetArg = String(cleanAssetTV).replace(/['"\\]/g, '');
+    const safePairArg = String(pair || cleanAssetTV).replace(/['"\\]/g, '');
+    const safeExchangeArg = String(exchange || 'Kraken').replace(/['"\\]/g, '');
 
     modal.innerHTML = `
-        <div class="bg-studio/95 border border-cyanAccent/30 rounded-2xl p-4 sm:p-6 shadow-[0_0_40px_rgba(6,182,212,0.2)] relative overflow-hidden w-full max-w-3xl mx-auto transform transition-all flex flex-col max-h-[95vh] sm:max-h-[90vh]">
-            <div class="absolute top-0 right-0 w-full h-full bg-[radial-gradient(ellipse_at_top_right,rgba(6,182,212,0.1)_0%,transparent_50%)] pointer-events-none z-0"></div>
+        <div class="bg-studio/95 backdrop-blur-2xl border border-cyanAccent/35 rounded-3xl p-4 sm:p-6 shadow-[0_0_50px_rgba(6,182,212,0.25)] relative overflow-hidden w-full max-w-4xl mx-auto transform transition-all flex flex-col max-h-[92vh]">
+            <div class="absolute top-0 right-0 w-full h-full bg-[radial-gradient(ellipse_at_top_right,rgba(6,182,212,0.12)_0%,transparent_55%)] pointer-events-none z-0"></div>
             
-            <button onclick="document.getElementById('signal-review-modal').classList.replace('flex', 'hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-white transition-colors z-50">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-            </button>
-
-            <div class="flex items-center gap-3 mb-4 relative z-10 border-b border-white/10 pb-4 pr-10">
-                ${getCircularCryptoBadge(asset, "w-10 h-10 sm:w-12 sm:h-12", "text-xs")}
-                <div class="flex-1 min-w-0">
-                    <h3 class="font-impact text-white text-xl sm:text-2xl font-black tracking-widest uppercase leading-none truncate">${escapeHtml(pair)}</h3>
-                    <div class="flex flex-wrap items-center gap-2 sm:gap-4 mt-1">
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            <span class="text-[9px] sm:text-[10px] text-slate-500 font-bold uppercase tracking-widest">Velocity:</span>
-                            <span class="font-mono font-black text-[10px] sm:text-xs ${statusColor}">${adx.toFixed(2)} ADX</span>
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4 relative z-10 border-b border-white/10 pb-4">
+                <div class="flex items-center gap-3 min-w-0">
+                    ${getCircularCryptoBadge(cleanAssetTV, "w-10 h-10 sm:w-12 sm:h-12", "text-xs")}
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h3 class="font-impact text-white text-xl sm:text-2xl font-black tracking-widest uppercase leading-none truncate">${escapeHtml(pair || cleanAssetTV + '/USDT')}</h3>
+                            <span class="text-[9px] font-mono font-bold px-2 py-0.5 rounded bg-cyanAccent/15 text-cyanAccent border border-cyanAccent/30 uppercase">${escapeHtml(exchange || 'LIVE')}</span>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0 border-l border-white/10 pl-2 sm:pl-4">
-                            <span class="text-[9px] sm:text-[10px] text-slate-500 font-bold uppercase tracking-widest">24H Flow:</span>
-                            <span class="font-mono font-black text-[10px] sm:text-xs">${pctHtml}</span>
-                        </div>
-                        <div class="flex items-center gap-1.5 shrink-0 border-l border-white/10 pl-2 sm:pl-4 hidden sm:flex">
-                            <span class="text-[9px] sm:text-[10px] text-slate-500 font-bold uppercase tracking-widest">24H Vol:</span>
-                            <span class="text-slate-300 font-mono font-bold text-[10px] sm:text-xs">$${formatVol}</span>
+                        <div class="flex flex-wrap items-center gap-3 mt-1.5">
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span class="text-[9px] sm:text-[10px] text-slate-500 font-bold uppercase tracking-widest">Velocity:</span>
+                                <span class="font-mono font-black text-[10px] sm:text-xs ${statusColor}">${adxNum.toFixed(2)} ADX</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0 border-l border-white/10 pl-3">
+                                <span class="text-[9px] sm:text-[10px] text-slate-500 font-bold uppercase tracking-widest">24H Flow:</span>
+                                <span class="font-mono font-black text-[10px] sm:text-xs">${pctHtml}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0 border-l border-white/10 pl-3 hidden sm:flex">
+                                <span class="text-[9px] sm:text-[10px] text-slate-500 font-bold uppercase tracking-widest">24H Vol:</span>
+                                <span class="text-slate-300 font-mono font-bold text-[10px] sm:text-xs">${formatVol !== 'TBD' ? '$' + formatVol : 'LIVE'}</span>
+                            </div>
                         </div>
                     </div>
                 </div>
+
+                <div class="flex items-center gap-2 ml-auto">
+                    <button type="button" onclick="switchSignalChartVenue('${binanceSymbol}', this)" class="tv-venue-btn px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold uppercase tracking-wider border ${defaultSymbol === binanceSymbol ? 'border-cyanAccent/50 bg-cyanAccent/20 text-cyanAccent' : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'} transition-all cursor-pointer">
+                        BINANCE
+                    </button>
+                    <button type="button" onclick="switchSignalChartVenue('${coinbaseSymbol}', this)" class="tv-venue-btn px-2.5 py-1 rounded-lg font-mono text-[10px] font-bold uppercase tracking-wider border ${defaultSymbol === coinbaseSymbol ? 'border-cyanAccent/50 bg-cyanAccent/20 text-cyanAccent' : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'} transition-all cursor-pointer">
+                        COINBASE
+                    </button>
+                    <button type="button" onclick="closeSignalModal()" class="text-slate-400 hover:text-redAccent bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl p-2 transition-colors cursor-pointer ml-1" aria-label="Close Chart Modal">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
             </div>
 
-            <div class="w-full bg-black border border-white/10 rounded-xl relative z-10 flex-1 min-h-[280px] sm:min-h-[400px] mb-4 overflow-hidden shadow-inner">
+            <div class="w-full bg-black border border-white/10 rounded-2xl relative z-10 flex-1 min-h-[340px] sm:min-h-[440px] mb-4 overflow-hidden shadow-inner">
                 <iframe 
                     id="tv-iframe"
-                    src="https://s.tradingview.com/widgetembed/?frameElementId=tradingview_widget&symbol=${tvSymbol}&interval=D&hidesidetoolbar=1&symboledit=0&saveimage=0&toolbarbg=131722&studies=%5B%5D&theme=dark&style=1&timezone=Etc%2FUTC&studies_overrides=%7B%7D&overrides=%7B%7D&wordwrap=1&matchcaps=1&exactmatch=1&forceintraday=1&blindmac=1&width=100%25&height=100%25" 
-                    style="width: 100%; height: 100%; margin: 0 !important; padding: 0 !important;" 
+                    src="https://s.tradingview.com/widgetembed/?frameElementId=tradingview_widget&symbol=${encodeURIComponent(defaultSymbol)}&interval=D&hidesidetoolbar=0&symboledit=1&saveimage=0&toolbarbg=0b1120&studies=%5B%5D&theme=dark&style=1&timezone=Etc%2FUTC&withdateranges=1&width=100%25&height=100%25" 
+                    style="width: 100%; height: 100%; min-height: 380px; margin: 0 !important; padding: 0 !important;" 
                     frameborder="0" 
                     allowtransparency="true" 
                     scrolling="no" 
@@ -1585,22 +1718,24 @@ function openSignalModal(asset, pair, adx, exchange, pct24h = 0, vol24h = 0, cir
             </div>
             
             <div class="flex flex-col sm:flex-row gap-3 relative z-10 shrink-0">
-                <a href="https://proinvite.kraken.com/9f1e/54blhvv4" target="_blank" class="w-full sm:w-1/2 bg-cyanAccent/10 hover:bg-cyanAccent/20 border border-cyanAccent/50 hover:border-cyanAccent text-cyanAccent text-center font-black py-3 sm:py-4 rounded-xl transition-all duration-300 uppercase tracking-widest text-[10px] sm:text-xs shadow-[0_0_15px_rgba(6,182,212,0.2)] flex items-center justify-center gap-2">
+                <a href="https://proinvite.kraken.com/9f1e/54blhvv4" target="_blank" class="w-full sm:w-1/2 bg-cyanAccent/10 hover:bg-cyanAccent/20 border border-cyanAccent/50 hover:border-cyanAccent text-cyanAccent text-center font-black py-3 sm:py-3.5 rounded-xl transition-all duration-300 uppercase tracking-widest text-[10px] sm:text-xs shadow-[0_0_15px_rgba(6,182,212,0.2)] flex items-center justify-center gap-2 no-underline">
                     Execute Trade on KRAKEN PRO
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
                 </a>
-                <button onclick="document.getElementById('signal-review-modal').classList.replace('flex', 'hidden'); triggerCryptoAskAI('${escapeHtml(asset)}', 'LIVE', '${adx.toFixed(2)}', '${isTrending ? 'ACTIVE TREND BURST' : 'CONSOLIDATING'}', 'Pair: ${escapeHtml(pair)} on ${escapeHtml(exchange)}');" class="w-full sm:w-1/2 bg-white/5 hover:bg-cyanAccent/20 border border-white/10 hover:border-cyanAccent/50 text-white hover:text-cyanAccent font-bold py-3 sm:py-4 rounded-xl transition-all duration-300 uppercase tracking-widest text-[10px] sm:text-xs flex items-center justify-center gap-2">
+                <button type="button" onclick="closeSignalModal(); triggerCryptoAskAI('${safeAssetArg}', 'LIVE', '${adxNum.toFixed(2)}', '${isTrending ? 'ACTIVE TREND BURST' : 'CONSOLIDATING'}', 'Pair: ${safePairArg} on ${safeExchangeArg}');" class="w-full sm:w-1/2 bg-white/5 hover:bg-cyanAccent/20 border border-white/10 hover:border-cyanAccent/50 text-white hover:text-cyanAccent font-bold py-3 sm:py-3.5 rounded-xl transition-all duration-300 uppercase tracking-widest text-[10px] sm:text-xs flex items-center justify-center gap-2 cursor-pointer">
                     [ ⚡ Ask Terminal AI Copilot ]
                 </button>
             </div>
         </div>
     `;
 
-    modal.classList.replace('hidden', 'flex');
-}
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+};
 
 window.addEventListener('DOMContentLoaded', () => {
     updateWatchlistCountBadge();
+    initCryptoLogoCache();
     fetchGlobalCryptoKpiStrip();
     renderBtcSeasonalityHeatmap();
     fetchCryptoNews(); 

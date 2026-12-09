@@ -62,6 +62,10 @@
         ::-webkit-scrollbar-thumb:hover { background: rgba(57, 255, 20, 0.5); }
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .custom-scrollbar::-webkit-scrollbar { height: 6px; width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(57, 255, 20, 0.25); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(57, 255, 20, 0.5); }
 
         /* Ad Container Glitch/Border Effects for Sidebar */
         .ad-terminal-bracket {
@@ -97,44 +101,45 @@
         
         <aside class="w-full lg:w-[250px] flex-shrink-0 flex flex-col gap-5 lg:sticky lg:top-[90px] lg:h-[calc(100vh-140px)] overflow-y-auto hide-scrollbar border-r border-white/5 pr-4 -mt-1">
             
-            <a href="terminal-ai.html" class="flex items-center justify-between px-3 py-4 border border-transparent hover:border-cyanAccent/30 bg-black/40 backdrop-blur-md rounded-xl shadow-lg group transition-all cursor-pointer">
+            <a href="terminal-ai.html" class="flex items-center justify-between px-3.5 py-4 border border-cyanAccent/20 hover:border-cyanAccent/60 bg-black/50 backdrop-blur-md rounded-xl shadow-[0_0_20px_rgba(6,182,212,0.1)] hover:shadow-[0_0_25px_rgba(6,182,212,0.25)] group transition-all duration-200 cursor-pointer">
                 <div class="flex flex-col">
                     <span class="font-impact text-xl tracking-wider text-white font-black leading-none group-hover:text-cyanAccent transition-colors group-hover:drop-shadow-[0_0_8px_rgba(6,182,212,0.8)]">TERMINAL <span class="text-brand italic font-heading text-lg group-hover:text-cyanAccent transition-colors">A.I.</span></span>
-                    <span class="text-[9px] font-mono text-slate-500 tracking-widest uppercase mt-1 group-hover:text-cyanAccent/70 transition-colors">v4.2 // SYS_CORE</span>
+                    <span class="text-[9px] font-mono font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent via-neon to-brand tracking-widest uppercase mt-1.5">ASK TERMINAL ANYTHING</span>
                 </div>
+                <span class="text-cyanAccent font-mono text-sm font-bold group-hover:translate-x-1 transition-transform">→</span>
             </a>
             
             <div class="flex flex-col gap-1">
                 <div class="flex justify-between items-center pl-3 mb-2 pr-2">
                     <div class="text-[10px] text-slate-500 font-mono uppercase tracking-widest">Sports Matrix</div>
                 </div>
-                <a href="dashboard.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="dashboard.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> +EV Ledger
                 </a>
-                <a href="dashboard.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="dashboard.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Arbitrage Scanner
                 </a>
-                <a href="dashboard.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="dashboard.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> DFS Prop Engine
                 </a>
                 
-                <a href="ledger.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors mt-1">
+                <a href="ledger.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1 mt-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> View Settled Ledger
                 </a>
-                <a href="tracker.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/20 bg-white/10 shadow-lg group transition-colors">
+                <a href="tracker.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/20 border-l-2 border-l-neon bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Tracker
                 </a>
             </div>
             
             <div class="flex flex-col gap-1 mt-2">
                 <div class="text-[10px] text-slate-500 font-mono uppercase tracking-widest pl-3 mb-2">Cross-Division</div>
-                <a href="crypto-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="crypto-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(6,182,212,0.6)] shrink-0"></span> Crypto Radar
                 </a>
-                <a href="https://terminalsoftware.online/predictions-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="https://terminalsoftware.online/predictions-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-[#a855f7] group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(168,85,247,0.6)] shrink-0"></span> Prediction Markets
                 </a>
-                <a href="games.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="games.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-brand group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(245,158,11,0.6)] shrink-0"></span> Gaming Hub
                 </a>
             </div>
@@ -158,7 +163,7 @@
             </div>
         </aside>
 
-        <div class="flex-grow w-full min-h-[500px] overflow-hidden">
+        <div class="flex-grow w-full min-h-[500px] min-w-0">
             
             <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-4 border-b border-white/10 pb-6">
                 <div>
@@ -209,20 +214,20 @@
 
                 <div class="bg-white/5 border border-white/10 rounded-2xl p-6 shadow-xl overflow-hidden">
                     <h2 class="font-heading text-lg font-black uppercase tracking-widest text-white mb-6">Recent Execution Log</h2>
-                    <div class="overflow-x-auto hide-scrollbar">
-                        <table class="w-full text-left font-mono text-xs">
+                    <div class="w-full overflow-x-auto custom-scrollbar">
+                        <table class="w-full text-left font-mono text-xs border-collapse">
                             <thead>
-                                <tr class="text-slate-500 uppercase tracking-widest border-b border-white/10">
-                                    <th class="pb-3 px-4">Date</th>
-                                    <th class="pb-3 px-4">Match / Target</th>
-                                    <th class="pb-3 px-4">Type</th>
-                                    <th class="pb-3 px-4 text-right">Edge %</th>
-                                    <th class="pb-3 px-4 text-right">Stake</th>
-                                    <th class="pb-3 px-4 text-right">+EV</th>
+                                <tr class="text-slate-500 uppercase tracking-widest border-b border-white/10 text-[9px]">
+                                    <th class="px-3 py-3 whitespace-nowrap">Date</th>
+                                    <th class="px-3 py-3">Match / Target</th>
+                                    <th class="px-3 py-3 whitespace-nowrap">Type</th>
+                                    <th class="px-3 py-3 text-right whitespace-nowrap">Edge %</th>
+                                    <th class="px-3 py-3 text-right whitespace-nowrap">Stake</th>
+                                    <th class="px-3 py-3 text-right whitespace-nowrap">+EV</th>
                                 </tr>
                             </thead>
                             <tbody id="bet-table-body" class="text-slate-300">
-                                </tbody>
+                            </tbody>
                         </table>
                     </div>
                 </div>
@@ -239,7 +244,6 @@
         let userEmail = "";
         let plChartInstance = null;
 
-        // 1. Auth Gatekeeper
         async function checkAccess() {
             try {
                 if (typeof db === 'undefined') {
@@ -257,13 +261,11 @@
             } catch(e) { console.error(e); }
         }
 
-        // 2. Fetch User Data
         async function fetchLedgerData() {
             try {
-                // RLS ensures they only pull their own rows
                 const { data, error } = await db.from('user_bet_ledger')
                     .select('*')
-                    .order('created_at', { ascending: true }); // Chronological order for the chart
+                    .order('created_at', { ascending: true });
 
                 if (error) throw error;
 
@@ -278,7 +280,6 @@
             }
         }
 
-        // 3. Process Math & Render
         function processDashboardData(bets) {
             let totalBets = bets.length;
             let cumulativeEv = 0;
@@ -289,38 +290,33 @@
 
             let tableHtml = '';
 
-            // Process chronological data
             bets.forEach((bet, index) => {
                 const edgePct = parseFloat(bet.edge_pct) || 0;
                 const stake = parseFloat(bet.stake) || 0;
                 
-                // Calculate Expected Profit in Dollars: (Stake * Edge%)
                 const expectedProfit = stake * (edgePct / 100);
                 
                 cumulativeEv += expectedProfit;
                 totalEdgePct += edgePct;
 
-                // Add to chart arrays
                 chartLabels.push(`Trade ${index + 1}`);
                 chartData.push(cumulativeEv.toFixed(2));
 
-                // Format Table Row (Reverse so newest is at the top of the table)
                 const date = new Date(bet.created_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
                 const typeColor = bet.edge_type === 'ARB' ? 'text-cyanAccent' : 'text-neon';
                 
                 tableHtml = `
-                    <tr class="border-b border-white/5 hover:bg-white/5 transition-colors group">
-                        <td class="py-4 px-4 text-slate-500 whitespace-nowrap">${date}</td>
-                        <td class="py-4 px-4 font-bold text-white truncate max-w-[200px]" title="${bet.match_name}">${bet.match_name}</td>
-                        <td class="py-4 px-4 font-black ${typeColor} tracking-widest">${bet.edge_type}</td>
-                        <td class="py-4 px-4 text-right">+${edgePct.toFixed(2)}%</td>
-                        <td class="py-4 px-4 text-right">$${stake.toFixed(2)}</td>
-                        <td class="py-4 px-4 text-right text-neon font-bold">+$${expectedProfit.toFixed(2)}</td>
+                    <tr class="border-b border-white/5 hover:bg-white/5 transition-colors group text-xs">
+                        <td class="px-3 py-3 text-slate-500 whitespace-nowrap">${date}</td>
+                        <td class="px-3 py-3 font-bold text-white truncate max-w-[200px]" title="${bet.match_name}">${bet.match_name}</td>
+                        <td class="px-3 py-3 font-black ${typeColor} tracking-widest whitespace-nowrap">${bet.edge_type}</td>
+                        <td class="px-3 py-3 text-right whitespace-nowrap">+${edgePct.toFixed(2)}%</td>
+                        <td class="px-3 py-3 text-right whitespace-nowrap">$${stake.toFixed(2)}</td>
+                        <td class="px-3 py-3 text-right text-neon font-bold whitespace-nowrap">+$${expectedProfit.toFixed(2)}</td>
                     </tr>
                 ` + tableHtml;
             });
 
-            // Update Top Stats
             const avgEdge = totalBets > 0 ? (totalEdgePct / totalBets) : 0;
             
             document.getElementById('stat-total-bets').innerText = totalBets;
@@ -332,17 +328,14 @@
             }
             document.getElementById('bet-table-body').innerHTML = tableHtml;
 
-            // Render Chart
             renderChart(chartLabels, chartData);
         }
 
-        // 4. Render Chart.js
         function renderChart(labels, data) {
             const ctx = document.getElementById('plChart').getContext('2d');
             
-            // Gradient for the line fill
             let gradient = ctx.createLinearGradient(0, 0, 0, 400);
-            gradient.addColorStop(0, 'rgba(57, 255, 20, 0.4)'); // Neon Green fade
+            gradient.addColorStop(0, 'rgba(57, 255, 20, 0.4)');
             gradient.addColorStop(1, 'rgba(57, 255, 20, 0.0)');
 
             if (plChartInstance) {
@@ -356,7 +349,7 @@
                     datasets: [{
                         label: 'Cumulative Expected Value ($)',
                         data: data,
-                        borderColor: '#39FF14', // Neon Green
+                        borderColor: '#39FF14',
                         backgroundColor: gradient,
                         borderWidth: 3,
                         pointBackgroundColor: '#0f172a',
@@ -365,7 +358,7 @@
                         pointRadius: 4,
                         pointHoverRadius: 6,
                         fill: true,
-                        tension: 0.3 // Smooth curves
+                        tension: 0.3
                     }]
                 },
                 options: {
@@ -411,7 +404,6 @@
             });
         }
 
-        // Initialize on load
         window.addEventListener('DOMContentLoaded', checkAccess);
     </script>
 </body>

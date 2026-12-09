@@ -4,10 +4,10 @@
 let matrixDataHash = "";
 let liveMatrixInterval = null;
 let currentMatrixSportFilter = "all";
-let currentMatrixLeagueFilter = "all"; // Tracks the active league dropdown
-let globalMatrixData = []; 
+let currentMatrixLeagueFilter = "all";
+let globalMatrixData = [];
+let isMatrixStandbyMode = false;
 
-// --- UTILITY LOGIC ---
 function matrixConvertToDecimal(americanStr) {
     if (!americanStr || americanStr === "N/A" || americanStr === "-") return 0;
     const odds = parseFloat(String(americanStr).replace('+', '').replace(/,/g, '').trim());
@@ -17,49 +17,17 @@ function matrixConvertToDecimal(americanStr) {
     return 1;
 }
 
-// --- LOGO PATH FUNCTION (UNIVERSAL MAPPER) ---
-function getSportsbookLogo(bookName, classes = "w-14 sm:w-16 h-4 sm:h-5 object-contain") {
-    if (!bookName) return `<span class="text-[10px] text-slate-400 font-mono font-bold uppercase tracking-wider">🏦 UNKNOWN</span>`;
-    
-    const normalized = String(bookName).toLowerCase().replace(/[^a-z0-9]/g, '');
-    
-    // 🔥 THE HARDCODE OVERRIDE FOR BETONLINE 🔥
-    if (normalized.includes('betonline')) {
-        return `<img src="assets/images/books/betonlineag.svg" class="${classes}" alt="BetOnline" onerror="this.onerror=null; this.src='assets/images/books/betonlineag.png';"/>`;
-    }
-
-    const bookMap = {
-        'draftkings': 'draftkings', 
-        'fanduel': 'fanduel', 
-        'pinnacle': 'pinnacle',
-        'circa': 'circa', 
-        'circasports': 'circa', 
-        'betmgm': 'betmgm', 
-        'mgm': 'betmgm',
-        'fanatics': 'fanatics', 
-        'bovada': 'bovada', 
-        'betrivers': 'betrivers', 
-        'rivers': 'betrivers',
-        'prizepicks': 'prizepicks', 
-        'underdog': 'underdog', 
-        'underdogfantasy': 'underdog', 
-        'sleeper': 'sleeper', 
-        'caesars': 'caesars', 
-        'pointsbetus': 'pointsbet', 
-        'pointsbet': 'pointsbet',
-        'wynnbet': 'wynnbet', 
-        'betanysports': 'betanysports'
-    };
-    
-    const fileName = bookMap[normalized];
-    
-    if (fileName) {
-        return `<img src="assets/images/books/${fileName}.svg" class="${classes}" alt="${bookName}" onerror="this.onerror=null; this.src='assets/images/books/${fileName}.png';"/>`;
-    }
-    return `<span class="text-[10px] text-slate-400 font-mono font-bold uppercase tracking-wider">🏦 ${bookName.toUpperCase()}</span>`;
+// --- UNIFORM DARK-GLASS PILL HEADER LOGO HELPER ---
+function getMatrixBookHeaderPill(bookName) {
+    const logoImg = getSportsbookLogo(bookName, "max-h-4 w-auto object-contain");
+    return `
+        <div class="h-7 px-2.5 bg-white/10 border border-white/15 rounded-lg flex items-center justify-center shadow-inner mx-auto shrink-0" title="${escapeHtml(String(bookName).toUpperCase())}">
+            ${logoImg}
+        </div>
+    `;
 }
 
-// --- DATA PIPELINE (SERVER-SIDE FILTERING) ---
+// --- DATA PIPELINE (WITH GRACEFUL STANDBY FALLBACK FOR PAUSED API) ---
 async function fetchMatrixData() {
     if (typeof db === 'undefined') {
         console.error("Matrix Error: Supabase DB not initialized.");
@@ -67,6 +35,7 @@ async function fetchMatrixData() {
     }
     
     try {
+        isMatrixStandbyMode = false;
         let query = db.from('raw_odds_matrix')
             .select('*')
             .eq('status', 'active');
@@ -75,13 +44,30 @@ async function fetchMatrixData() {
             query = query.ilike('sport', `%${currentMatrixSportFilter}%`);
         }
 
-        const { data, error } = await query
+        let { data, error } = await query
             .order('created_at', { ascending: false })
             .limit(10000); 
 
         if (error) throw error;
+
+        // If active rows are empty or only contain placeholder rows, fall back to archived snapshot
+        const validActive = (data || []).filter(r => String(r.status).toLowerCase() !== 'prevent_empty_delete');
+        if (validActive.length === 0) {
+            let archiveQuery = db.from('raw_odds_matrix').select('*');
+            if (currentMatrixSportFilter !== 'all') {
+                archiveQuery = archiveQuery.ilike('sport', `%${currentMatrixSportFilter}%`);
+            }
+            const archiveRes = await archiveQuery.order('created_at', { ascending: false }).limit(2000);
+            if (!archiveRes.error && archiveRes.data && archiveRes.data.length > 0) {
+                data = archiveRes.data;
+                isMatrixStandbyMode = true;
+            }
+        }
         
         globalMatrixData = data || [];
+        if (globalMatrixData.length > 0 && globalMatrixData.every(r => String(r.status || '').toLowerCase() === 'expired')) {
+            isMatrixStandbyMode = true;
+        }
         renderLiveOddsMatrix();
     } catch (e) {
         console.error("Matrix Fetch Failed:", e);
@@ -152,9 +138,10 @@ function renderLiveOddsMatrix() {
     });
 
     const dynamicColumns = Array.from(activeBooks).sort();
-    const gridCols = `grid-template-columns: 2fr 1.5fr repeat(${dynamicColumns.length + 1}, 1fr);`;
+    // Columns: Matchup/Market | Target Asset | Pinnacle | ...Dynamic Books... | AI Action
+    const gridCols = `grid-template-columns: 1.8fr 1.4fr repeat(${dynamicColumns.length + 1}, minmax(78px, 1fr)) 82px;`;
     
-    // 3. Build Header: Restored Native Static Sports Navigation + New League Dropdown
+    // 3. Build Header: Static Sports Navigation + League Dropdown + Standby Pill
     const staticSports = ['all', 'baseball', 'basketball', 'football', 'hockey', 'soccer', 'tennis', 'mma', 'golf'];
     
     let leagueOptions = `<option value="all">ALL LEAGUES</option>`;
@@ -162,7 +149,21 @@ function renderLiveOddsMatrix() {
         leagueOptions += `<option value="${l}" ${currentMatrixLeagueFilter === l ? 'selected' : ''}>${l}</option>`;
     });
 
+    let standbyHtml = '';
+    if (isMatrixStandbyMode) {
+        standbyHtml = `
+            <div class="w-full bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2.5 mb-4 flex items-center justify-between gap-3 shadow-[0_0_15px_rgba(245,158,11,0.1)]">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-2 h-2 rounded-full bg-brand animate-pulse"></span>
+                    <span class="font-mono text-[10px] sm:text-xs font-bold text-brand uppercase tracking-widest">⏸ LIVE ODDS PIPELINE STANDBY // VIEWING ARCHIVED TELEMETRY SNAPSHOT</span>
+                </div>
+                <span class="hidden sm:inline-block font-mono text-[9px] text-slate-400 uppercase tracking-widest">ARCHIVE SNAPSHOT</span>
+            </div>
+        `;
+    }
+
     let sportsHtml = `
+    ${standbyHtml}
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center w-full mb-4 gap-4">
         <div class="flex overflow-x-auto hide-scrollbar gap-2 pb-2 w-full sm:w-auto">
     `;
@@ -185,31 +186,40 @@ function renderLiveOddsMatrix() {
 
     let headerHtml = `
         ${sportsHtml}
-        <div class="min-w-[900px] lg:min-w-full">
-            <div class="grid w-full text-[10px] sm:text-xs font-heading font-black text-slate-500 tracking-widest border-b border-white/10 pb-3 mb-4 items-center" style="${gridCols}">
-                <div class="pl-2">MATCHUP / MARKET</div>
-                <div class="text-center">TARGET ASSET</div>
-                <div class="flex justify-center">${getSportsbookLogo('pinnacle')}</div>
+        <div class="w-full overflow-x-auto custom-scrollbar">
+            <div class="min-w-[960px]">
+                <div class="grid w-full text-[10px] sm:text-xs font-heading font-black text-slate-400 tracking-widest border-b border-white/10 pb-3 mb-3 items-center gap-1.5" style="${gridCols}">
+                    <div class="pl-2">MARKET</div>
+                    <div class="text-center">TARGET ASSET</div>
+                    <div class="flex justify-center">${getMatrixBookHeaderPill('pinnacle')}</div>
     `;
     
     dynamicColumns.forEach(bookRaw => {
-        headerHtml += `<div class="flex justify-center">${getSportsbookLogo(bookRaw)}</div>`;
+        headerHtml += `<div class="flex justify-center">${getMatrixBookHeaderPill(bookRaw)}</div>`;
     });
-    headerHtml += `</div></div>`;
+    headerHtml += `<div class="text-center text-cyanAccent text-[9px] font-mono uppercase tracking-widest">CO-PILOT</div></div></div></div>`;
     
-    if (headerContainer) headerContainer.innerHTML = headerHtml;
+    headerContainer.innerHTML = headerHtml;
 
-    // 4. Build HTML Rows (WITH SCROLLBAR AND ORIGINAL GLASSY BACKGROUND)
-    let html = `<div class="max-h-[550px] overflow-y-auto custom-scrollbar pr-2 min-w-[900px] lg:min-w-full [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-black/20 [&::-webkit-scrollbar-thumb]:bg-white/10 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-white/20 transition-all pb-4">`;
+    // 4. Build HTML Rows
+    let html = `<div class="w-full overflow-x-auto custom-scrollbar"><div class="max-h-[560px] overflow-y-auto custom-scrollbar pr-1 min-w-[960px] transition-all pb-4">`;
     let currentMatchName = '';
 
     Object.values(grouped).forEach(item => {
-        // RESTORED: Original bg-neon/10 background, with sticky positioning + backdrop blur
+        const detectedSport = typeof detectSport === 'function' ? detectSport(item) : (item.sport || 'unknown');
+
         if (item.match_name !== currentMatchName) {
+            const teamLogosHtml = typeof generateTeamLogosHtml === 'function'
+                ? generateTeamLogosHtml(item, detectedSport, true)
+                : '';
+
             html += `
-                <div class="w-full bg-neon/10 backdrop-blur-md border border-neon/20 mt-4 mb-2 py-2 px-4 rounded-lg flex justify-between items-center shadow-[0_0_10px_rgba(57,255,20,0.1)] sticky top-0 z-10">
-                    <span class="font-heading font-black text-white text-xs sm:text-sm tracking-widest uppercase">${item.match_name}</span>
-                    <span class="font-mono text-[9px] sm:text-[10px] text-neon uppercase tracking-widest bg-black/40 px-2 py-1 rounded border border-neon/30">${item.league} | ${item.time_display}</span>
+                <div class="w-full bg-neon/10 backdrop-blur-md border border-neon/25 mt-4 mb-2 py-2.5 px-4 rounded-xl flex justify-between items-center shadow-[0_0_12px_rgba(57,255,20,0.1)] sticky top-0 z-10">
+                    <div class="flex items-center gap-3 min-w-0">
+                        ${teamLogosHtml}
+                        <span class="font-heading font-black text-white text-xs sm:text-sm tracking-widest uppercase truncate">${escapeHtml(item.match_name)}</span>
+                    </div>
+                    <span class="font-mono text-[9px] sm:text-[10px] text-neon uppercase tracking-widest bg-black/50 px-2.5 py-1 rounded-lg border border-neon/30 shrink-0 ml-2">${escapeHtml(String(item.league || '').toUpperCase())} | ${escapeHtml(item.time_display)}</span>
                 </div>
             `;
             currentMatchName = item.match_name;
@@ -220,17 +230,34 @@ function renderLiveOddsMatrix() {
             baselineAm = (!String(item.baseline).startsWith('-') && !String(item.baseline).startsWith('+')) ? '+' + item.baseline : item.baseline;
         }
 
-        html += `<div class="grid w-full items-center py-3 border-b border-white/5 hover:bg-white/5 transition-colors group" style="${gridCols}">`;
+        const sportAwareMarket = typeof window.formatSportMarketLabel === 'function'
+            ? window.formatSportMarketLabel(item.market, detectedSport)
+            : String(item.market || 'MARKET').toUpperCase();
+
+        // Collect best odds across columns for the [ Ask AI ] prompt
+        let bestOddsSummary = [];
+        dynamicColumns.forEach(bookRaw => {
+            const bKey = bookRaw.toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (item.odds[bKey] && item.odds[bKey] !== 'N/A') {
+                bestOddsSummary.push(`${bookRaw}: ${item.odds[bKey]}`);
+            }
+        });
+        const oddsPromptStr = bestOddsSummary.slice(0, 4).join(', ').replace(/'/g, "\\'") || 'Market Lines';
+        const safeMatchJs = String(item.match_name || 'Matchup').replace(/'/g, "\\'");
+        const safeTargetJs = `${sportAwareMarket} - ${String(item.target || '')}`.replace(/'/g, "\\'");
+        const safeBaselineJs = String(baselineAm || 'N/A').replace(/'/g, "\\'");
+
+        html += `<div class="grid w-full items-center py-2.5 border-b border-white/5 hover:bg-white/5 transition-colors group gap-1.5" style="${gridCols}">`;
         
         html += `
             <div class="flex flex-col pl-2">
-                <span class="font-bold text-white text-xs sm:text-sm whitespace-normal break-words pr-2">${item.market.toUpperCase()}</span>
+                <span class="font-mono font-bold text-white text-[11px] sm:text-xs whitespace-normal break-words pr-2 tracking-wider">${escapeHtml(sportAwareMarket)}</span>
             </div>
-            <div class="text-center font-mono text-[9px] sm:text-[10px] text-slate-300 font-bold bg-black/30 py-1.5 rounded border border-white/5 whitespace-normal px-2 mx-1 leading-tight break-words">
-                ${item.target}
+            <div class="text-center font-mono text-[9px] sm:text-[10px] text-slate-200 font-bold bg-black/40 py-1.5 rounded-lg border border-white/10 whitespace-normal px-2 mx-1 leading-tight break-words">
+                ${escapeHtml(item.target)}
             </div>
-            <div class="text-center font-mono text-sm text-white font-bold bg-white/5 py-1.5 rounded mx-1">
-                <span>${baselineAm}</span>
+            <div class="text-center font-mono text-xs sm:text-sm text-white font-bold bg-white/5 py-1.5 rounded-lg mx-1 border border-white/5">
+                <span>${escapeHtml(String(baselineAm))}</span>
             </div>
         `;
 
@@ -249,46 +276,52 @@ function renderLiveOddsMatrix() {
             if (isEdge) {
                 html += `
                 <div class="flex justify-center px-1">
-                    <div class="w-full text-center font-mono text-sm font-bold text-black bg-neon py-1 rounded shadow-[0_0_8px_rgba(57,255,20,0.6)]">
-                        <span>${am}</span>
+                    <div class="w-full text-center font-mono text-xs sm:text-sm font-bold text-black bg-neon py-1 rounded-lg shadow-[0_0_10px_rgba(57,255,20,0.6)]">
+                        <span>${escapeHtml(String(am))}</span>
                     </div>
                 </div>`;
             } else {
                 html += `
-                <div class="text-center font-mono text-sm text-slate-400 font-bold">
-                    <span>${am}</span>
+                <div class="text-center font-mono text-xs sm:text-sm text-slate-300 font-bold">
+                    <span>${escapeHtml(String(am))}</span>
                 </div>`;
             }
         });
-        html += `</div>`;
+
+        html += `
+            <div class="flex justify-center pr-1">
+                <button
+                    onclick="triggerSportsAskAI('MATRIX', '${safeMatchJs}', '${safeTargetJs}', '${oddsPromptStr}', '', '${safeBaselineJs}', event)"
+                    class="px-2 py-1 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[9px] uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer"
+                >[ Ask AI ]</button>
+            </div>
+        </div>`;
     });
 
-    html += `</div>`; 
+    html += `</div></div>`; 
 
     if (Object.keys(grouped).length === 0) {
         html = `<div class="text-center font-mono text-[10px] text-slate-500 tracking-widest uppercase py-10 w-full">NO ODDS FOUND FOR THIS CATEGORY</div>`;
     }
 
-    if (matrixContainer) matrixContainer.innerHTML = html;
+    matrixContainer.innerHTML = html;
 }
 
-// --- GLOBAL FILTER HOOKS (RESTORED DATABASE FETCHING) ---
 window.setMatrixLeagueFilter = function(league) {
     currentMatrixLeagueFilter = league;
-    renderLiveOddsMatrix(); // Re-render instantly without hitting DB for sub-leagues
+    renderLiveOddsMatrix();
 };
 
 window.setMatrixFilter = function(sport) {
     currentMatrixSportFilter = sport;
-    currentMatrixLeagueFilter = 'all'; // Reset league filter when sport changes
+    currentMatrixLeagueFilter = 'all';
     const matrixContainer = document.getElementById('matrix-rows-container');
     if (matrixContainer) {
         matrixContainer.innerHTML = `<div class="text-center py-10"><span class="text-neon font-mono text-[10px] tracking-widest uppercase animate-pulse">Syncing ${sport.toUpperCase()} Telemetry...</span></div>`;
     }
-    fetchMatrixData(); // RESTORED: Actively query the database so the tabs work!
+    fetchMatrixData();
 };
 
-// --- TAB ROUTING & INIT ---
 window.addEventListener('DOMContentLoaded', () => {
     const btnPre = document.getElementById('ev-tab-pre');
     const btnLive = document.getElementById('ev-tab-live');

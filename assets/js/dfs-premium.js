@@ -12,7 +12,6 @@ function createDfsCard(edge) {
         const edgeFormatted = `+${edgeVal.toFixed(2)}% EDGE`;
         
         let oddsStr = String(edge.odds);
-        // Fallback for null or undefined odds
         const odds = (!oddsStr.startsWith('-') && !oddsStr.startsWith('+') && oddsStr !== "undefined" && oddsStr !== "null" && oddsStr !== "") ? '+' + oddsStr : 
                      (oddsStr === "undefined" || oddsStr === "null" || oddsStr === "" ? "--" : oddsStr);
         
@@ -32,7 +31,9 @@ function createDfsCard(edge) {
             timestampBadge = `<span class="text-neon">🟢 LIVE:</span> ${timeFallback}`;
         }
         
-        const platformName = escapeHtml(edge.book || edge.platform || edge.bookmaker || edge.sportsbook || "PLATFORM");
+        const rawPlatform = String(edge.book || edge.platform || edge.bookmaker || edge.sportsbook || "PLATFORM");
+        const platformName = escapeHtml(rawPlatform);
+        const safePlatformJs = rawPlatform.replace(/'/g, "\\'");
         const platformLogo = getSportsbookLogo(platformName, "w-14 h-4 object-contain");
         
         const rawMatchName = String(edge.match_name || edge.team || edge.game || edge.event || edge.matchup || "UNKNOWN MATCH");
@@ -40,16 +41,19 @@ function createDfsCard(edge) {
         const abbrMatchName = getAbbreviatedMatchup(rawMatchName);
         
         const detectedSport = detectSport(edge);
-        const iconHtml = generateTeamLogosHtml(detectedSport, false);
+        const iconHtml = generateTeamLogosHtml(edge, detectedSport, false);
 
-        const propString = escapeHtml(edge.target || edge.prop || edge.play || edge.selection || edge.description || edge.player_name || "UNKNOWN PROP");
+        const rawProp = String(edge.target || edge.prop || edge.play || edge.selection || edge.description || edge.player_name || "UNKNOWN PROP");
+        const propString = escapeHtml(rawProp);
+        const safePropJs = rawProp.replace(/'/g, "\\'");
 
         const isExpired = String(edge.status).toLowerCase() === 'expired';
-        const opacityClass = isExpired ? 'opacity-40 grayscale pointer-events-none' : 'animate-flash-update';
+        // Graceful Standby Mode: keep archived cards crisp at opacity-90
+        const opacityClass = isExpired ? 'opacity-90' : 'animate-flash-update';
 
         let statusBadge = `<span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shrink-0"></span>`;
         if (isExpired) {
-            statusBadge = `<span class="bg-red-500/20 text-red-500 border border-red-500/30 px-2 py-0.5 rounded text-[8px] sm:text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 shrink-0"><span class="w-1 h-1 rounded-full bg-red-500"></span> EXPIRED</span>`;
+            statusBadge = `<span class="bg-red-500/20 text-red-400 border border-red-500/30 px-2 py-0.5 rounded text-[8px] sm:text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 shrink-0"><span class="w-1 h-1 rounded-full bg-red-500"></span> EXPIRED</span>`;
         } else if (edge.status && edge.status.toLowerCase() === 'won') {
             statusBadge = `<span class="text-neon font-black text-[9px] sm:text-[10px] uppercase">WON</span>`;
         } else if (edge.status && edge.status.toLowerCase() === 'lost') {
@@ -80,7 +84,7 @@ function createDfsCard(edge) {
                 </div>
 
                 <div class="flex items-center gap-3 mb-3 relative z-10 w-full">
-                    <div class="flex flex-col items-center w-12 sm:w-14 shrink-0 gap-1">
+                    <div class="flex flex-col items-center w-14 sm:w-16 shrink-0 gap-1">
                         ${iconHtml}
                         <p class="text-[6px] sm:text-[7px] text-slate-500 font-bold tracking-widest uppercase text-center w-full truncate">${abbrMatchName}</p>
                     </div>
@@ -102,21 +106,22 @@ function createDfsCard(edge) {
 
                     <div class="flex justify-between items-center bg-black/30 border border-white/5 rounded-xl p-2 sm:p-2.5 mb-2 gap-2 overflow-hidden w-full">
                         <span class="text-[6.5px] sm:text-[7.5px] font-mono text-slate-500 uppercase tracking-widest truncate min-w-0 flex-1 leading-tight pr-2">PROP MARKET</span>
-                        <div class="status-badge-container flex items-center gap-1 sm:gap-1.5 shrink-0">
-                            ${isExpired ? statusBadge : `
-                                ${statusBadge}
-                                <span class="text-neon font-mono font-bold text-[9px] sm:text-[10px] tracking-widest whitespace-nowrap odds-text shrink-0">${edgeFormatted}</span>
-                            `}
+                        <div class="status-badge-container flex items-center gap-1.5 shrink-0">
+                            ${statusBadge}
+                            <span class="text-neon font-mono font-bold text-[9px] sm:text-[10px] tracking-widest whitespace-nowrap odds-text shrink-0">${edgeFormatted}</span>
                         </div>
                     </div>
                     
-                    <div class="flex gap-2 mt-1">
-                        <button onclick="openDfsModal('${edgeId}')" class="flex-1 bg-black/40 hover:bg-brand/20 border border-white/10 hover:border-brand/50 text-slate-400 hover:text-brand transition-all duration-300 py-1.5 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1.5 cursor-pointer">
+                    <div class="flex gap-1.5 mt-1">
+                        <button onclick="openDfsModal('${edgeId}')" class="flex-1 bg-black/40 hover:bg-brand/20 border border-white/10 hover:border-brand/50 text-slate-400 hover:text-brand transition-all duration-300 py-1.5 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1 cursor-pointer">
                             📊 Deep Dive
                         </button>
-                        <button onclick="logBet('${safeMatchName}', 'DFS', ${edgeVal}, 'PROP', '${propString}')" class="flex-1 bg-white/5 hover:bg-neon/20 border border-white/10 hover:border-neon/50 text-slate-300 hover:text-neon shadow-[0_0_10px_rgba(57,255,20,0.05)] hover:shadow-[0_0_20px_rgba(57,255,20,0.3)] transition-all duration-300 py-1.5 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1.5 group cursor-pointer">
+                        <button onclick="logBet('${safeMatchName}', 'DFS', ${edgeVal}, 'PROP', '${safePropJs}')" class="flex-1 bg-white/5 hover:bg-neon/20 border border-white/10 hover:border-neon/50 text-slate-300 hover:text-neon shadow-[0_0_10px_rgba(57,255,20,0.05)] hover:shadow-[0_0_20px_rgba(57,255,20,0.3)] transition-all duration-300 py-1.5 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1 group cursor-pointer">
                             <svg class="w-2.5 h-2.5 sm:w-3 sm:h-3 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
                             Log Play
+                        </button>
+                        <button onclick="triggerSportsAskAI('DFS', '${safeMatchName}', '${safePropJs}', '${odds}', '+${edgeVal.toFixed(2)}%', '${safePlatformJs}', event)" class="px-2.5 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[9px] sm:text-[10px] uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(6,182,212,0.15)] whitespace-nowrap cursor-pointer">
+                            [ Ask AI ]
                         </button>
                     </div>
                 </div>
@@ -169,34 +174,30 @@ function openDfsModal(edgeId) {
     const edgeFormatted = `+${edgeVal.toFixed(2)}%`;
     
     let oddsStr = String(edge.odds);
-    // Fallback for null or undefined odds in the modal
     const odds = (!oddsStr.startsWith('-') && !oddsStr.startsWith('+') && oddsStr !== "undefined" && oddsStr !== "null" && oddsStr !== "") ? '+' + oddsStr : 
                  (oddsStr === "undefined" || oddsStr === "null" || oddsStr === "" ? "--" : oddsStr);
     
     const platformName = escapeHtml(edge.book || edge.platform || edge.bookmaker || edge.sportsbook || "PLATFORM");
     const rawMatchName = String(edge.match_name || edge.team || edge.game || edge.event || edge.matchup || "UNKNOWN MATCH");
     const abbrMatchName = getAbbreviatedMatchup(rawMatchName);
-    const propString = escapeHtml(edge.target || edge.prop || edge.play || edge.selection || edge.description || edge.player_name || "UNKNOWN PROP");
+    const rawProp = String(edge.target || edge.prop || edge.play || edge.selection || edge.description || edge.player_name || "UNKNOWN PROP");
+    const propString = escapeHtml(rawProp);
+    const safePropJs = rawProp.replace(/'/g, "\\'");
     const safeMatchName = rawMatchName.replace(/'/g, "\\'"); 
 
     const detectedSport = detectSport(edge);
-    const iconHtml = generateTeamLogosHtml(detectedSport, false);
+    const iconHtml = generateTeamLogosHtml(edge, detectedSport, false);
 
-    // Deep Dive Data Extraction
     const dd = edge.deep_dive_data || {};
     let last10Raw = dd.last_10_array || edge.last_10_array;
     
-    // Check if the array is populated with actual historical data
     let hasTelemetry = Array.isArray(last10Raw) && last10Raw.length > 0 && last10Raw.some(val => val !== 0);
     const last10 = hasTelemetry ? last10Raw.slice(-10) : []; 
 
-    // STRICT REGEX PARSING FOR TARGET LINE
-    // Grabs the first number (integer or decimal) it finds in the line, target_line, or target fields
     let rawTargetData = edge.line || edge.target_line || dd.line || edge.target || "0";
     let targetMatch = String(rawTargetData).match(/\d+(\.\d+)?/);
     const targetLine = targetMatch ? parseFloat(targetMatch[0]) : 0;
     
-    // Extract Implied Pct directly from the new backend column
     const impliedRaw = edge.implied_pct ?? dd.implied_pct ?? null;
     const impliedFormatted = (impliedRaw !== null && !isNaN(parseFloat(impliedRaw))) ? `${parseFloat(impliedRaw).toFixed(1)}%` : '--%';
 
@@ -204,7 +205,6 @@ function openDfsModal(edgeId) {
     const l10Hit = dd.l10_hit || edge.l10_hit || '--%';
     const sznHit = dd.szn_hit || edge.szn_hit || '--%';
     
-    // Build conditionally
     let hitRatesHtml = '';
     let chartHtml = '';
 
@@ -249,7 +249,7 @@ function openDfsModal(edgeId) {
                     <div class="pr-2">
                         <h3 class="font-impact text-white text-xl tracking-wide leading-tight mb-1.5">${propString}</h3>
                         <div class="flex items-center gap-2">
-                            <p class="text-slate-400 font-mono text-[9px] uppercase tracking-widest">${rawMatchName}</p>
+                            <p class="text-slate-400 font-mono text-[9px] uppercase tracking-widest">${escapeHtml(rawMatchName)}</p>
                         </div>
                     </div>
                 </div>
@@ -278,14 +278,14 @@ function openDfsModal(edgeId) {
                 </div>
                 <div class="bg-neon/10 border border-neon/30 rounded-xl p-2 text-center flex flex-col justify-center shadow-inner">
                     <span class="text-neon font-mono text-[8px] uppercase tracking-widest mb-1">Status</span>
-                    <span class="text-neon font-black text-xs sm:text-sm">LIVE</span>
+                    <span class="text-neon font-black text-xs sm:text-sm">${String(edge.status || '').toLowerCase() === 'expired' ? 'SNAPSHOT' : 'LIVE'}</span>
                 </div>
             </div>
 
             ${hitRatesHtml}
             ${chartHtml}
             
-            <button onclick="closeDfsModal(); logBet('${safeMatchName}', 'DFS', ${edgeVal}, 'PROP', '${propString}')" class="w-full mt-2 bg-brand hover:bg-yellow-400 text-background font-black py-3 rounded-xl transition-all duration-300 uppercase tracking-widest shadow-[0_0_15px_rgba(245,158,11,0.2)] hover:shadow-[0_0_25px_rgba(245,158,11,0.5)] text-xs flex justify-center items-center gap-2 group relative z-10 cursor-pointer">
+            <button onclick="closeDfsModal(); logBet('${safeMatchName}', 'DFS', ${edgeVal}, 'PROP', '${safePropJs}')" class="w-full mt-2 bg-brand hover:bg-yellow-400 text-background font-black py-3 rounded-xl transition-all duration-300 uppercase tracking-widest shadow-[0_0_15px_rgba(245,158,11,0.2)] hover:shadow-[0_0_25px_rgba(245,158,11,0.5)] text-xs flex justify-center items-center gap-2 group relative z-10 cursor-pointer">
                 <svg class="w-4 h-4 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
                 Log Play to Ledger
             </button>

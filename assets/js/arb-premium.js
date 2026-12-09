@@ -16,10 +16,10 @@ function createArbCard(edge) {
         const dotThemeClass = isMiddle ? 'bg-purple-400' : 'bg-neon';
 
         const timestamp = edge.time_display || (edge.created_at ? new Date(edge.created_at).toLocaleTimeString() : "LIVE");
-        const leagueName = getLeague(edge); // Extracted from global helper
+        const leagueName = getLeague(edge);
         
-        const book1Name = edge.book1 || edge.book_1 || edge.bookmaker_1 || edge.sportsbook_1 || edge.sportsbook1 || edge.leg1_book || "Book 1";
-        const book2Name = edge.book2 || edge.book_2 || edge.bookmaker_2 || edge.sportsbook_2 || edge.sportsbook2 || edge.leg2_book || "Book 2";
+        const book1Name = String(edge.book1 || edge.book_1 || edge.bookmaker_1 || edge.sportsbook_1 || edge.sportsbook1 || edge.leg1_book || "Book 1");
+        const book2Name = String(edge.book2 || edge.book_2 || edge.bookmaker_2 || edge.sportsbook_2 || edge.sportsbook2 || edge.leg2_book || "Book 2");
         const book1Logo = getSportsbookLogo(book1Name, "w-12 sm:w-14 h-3 sm:h-4 object-contain");
         const book2Logo = getSportsbookLogo(book2Name, "w-12 sm:w-14 h-3 sm:h-4 object-contain");
         
@@ -29,38 +29,48 @@ function createArbCard(edge) {
         const odds2 = (!odds2Str.startsWith('-') && !odds2Str.startsWith('+') && odds2Str !== "N/A") ? '+' + odds2Str : odds2Str;
 
         const rawMatchName = String(edge.match_name || edge.game || edge.event || edge.event_name || edge.matchup || edge.teams || "UNKNOWN MATCH");
-        const safeMatchName = rawMatchName.replace(/'/g, "\\'"); 
-        const abbrMatchName = getAbbreviatedMatchup(rawMatchName);
+        const safeMatchName = rawMatchName.replace(/'/g, "\\'");
 
         const detectedSport = detectSport(edge);
-        const iconHtml = generateTeamLogosHtml(detectedSport, false);
+        const iconHtml = generateTeamLogosHtml(edge, detectedSport, false);
 
-        const target1Html = edge.target1 || edge.leg1_target ? escapeHtml(edge.target1 || edge.leg1_target) : 'Leg 1';
-        const target2Html = edge.target2 || edge.leg2_target ? escapeHtml(edge.target2 || edge.leg2_target) : 'Leg 2';
+        const marketLabel = typeof window.formatSportMarketLabel === 'function'
+            ? window.formatSportMarketLabel(edge.market || edge.bet_type || "UNKNOWN MARKET", detectedSport)
+            : String(edge.market || edge.bet_type || "UNKNOWN MARKET").toUpperCase();
+
+        const rawT1 = String(edge.target1 || edge.leg1_target || 'Leg 1');
+        const rawT2 = String(edge.target2 || edge.leg2_target || 'Leg 2');
+        const target1Html = escapeHtml(rawT1);
+        const target2Html = escapeHtml(rawT2);
 
         const isExpired = String(edge.status).toLowerCase() === 'expired';
-        const opacityClass = isExpired ? 'opacity-40 grayscale pointer-events-none' : 'animate-flash-update';
-        const oddsStrike = isExpired ? 'line-through text-slate-600' : 'text-white odds-text';
+        // Graceful Standby Mode: keep archived cards crisp at opacity-90
+        const opacityClass = isExpired ? 'opacity-90' : 'animate-flash-update';
+        const oddsClass = 'text-white odds-text';
         
-        let badgeHtml = isExpired 
-            ? `<div class="status-badge-container flex items-center"><span class="bg-red-500/20 text-red-500 border border-red-500/30 px-2 py-0.5 rounded text-[8px] sm:text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 shrink-0"><span class="w-1 h-1 rounded-full bg-red-500"></span> EXPIRED</span></div>`
+        const badgeHtml = isExpired 
+            ? `<div class="status-badge-container flex items-center gap-1.5">
+                    <span class="bg-red-500/20 text-red-400 border border-red-500/30 px-2 py-0.5 rounded text-[8px] sm:text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 shrink-0"><span class="w-1 h-1 rounded-full bg-red-500"></span> EXPIRED</span>
+                    <span class="font-mono font-bold text-xs text-neon tracking-widest">${arbFormatted}</span>
+               </div>`
             : `<div class="status-badge-container ${badgeThemeClass} border px-3 py-1.5 rounded-lg shadow-lg flex items-center gap-1.5 inline-flex">
                     <span class="w-1.5 h-1.5 rounded-full ${dotThemeClass} animate-pulse shrink-0"></span>
                     <span class="font-mono font-bold text-sm sm:text-base tracking-widest">${arbFormatted}</span>
                </div>`;
 
-        // Check if 3-Way Arb exists in the data payload
         const is3Way = (edge.book3 || edge.odds3) ? true : false;
         const leg3Marker = is3Way ? `<div class="mt-2 text-center border-t border-white/5 pt-2"><span class="text-[8px] font-mono text-cyanAccent uppercase tracking-widest font-bold px-2 py-0.5 bg-cyanAccent/10 border border-cyanAccent/30 rounded">3-Way Market Detected</span></div>` : '';
 
-        // Compact Card Return (WITH NEW LEAGUE TAG PLACEMENT)
+        const safeTargetPairJs = `${marketLabel}: ${rawT1} (${odds1}) vs ${rawT2} (${odds2})`.replace(/'/g, "\\'");
+        const safeBooksPairJs = `${book1Name} vs ${book2Name}`.replace(/'/g, "\\'");
+
         return `
-            <div id="card-${edgeId}" class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-4 transition-all duration-300 shadow-xl group relative overflow-hidden w-full flex flex-col justify-between ${opacityClass} ${isExpired ? '' : 'hover:border-white/30'}">
+            <div id="card-${edgeId}" class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-4 hover:border-white/30 transition-all duration-300 shadow-xl group relative overflow-hidden w-full flex flex-col justify-between ${opacityClass}">
                 
-                <div class="flex justify-between items-start mb-3 pb-3 border-b border-white/10 relative z-10 w-full">
+                <div class="flex justify-between items-start mb-3 pb-3 border-b border-white/10 relative z-10 w-full gap-2">
                     <div class="flex items-start gap-3 flex-1 min-w-0 pr-1">
                         
-                        <div class="flex flex-col items-center gap-1 shrink-0 w-10 sm:w-12">
+                        <div class="flex flex-col items-center gap-1 shrink-0 w-14 sm:w-16">
                             ${iconHtml}
                             <div class="bg-black/50 border border-neon/30 px-1 py-0.5 rounded text-[5px] sm:text-[6px] font-mono text-neon uppercase tracking-widest shadow-[0_0_5px_rgba(57,255,20,0.1)] w-full text-center truncate">
                                 ${escapeHtml(leagueName)}
@@ -68,8 +78,8 @@ function createArbCard(edge) {
                         </div>
 
                         <div class="flex-1 min-w-0 flex flex-col justify-center">
-                            <h2 class="font-impact text-sm sm:text-base font-black uppercase tracking-wide text-white leading-tight break-words">${rawMatchName}</h2>
-                            <p class="text-[8px] sm:text-[9px] text-slate-400 font-bold tracking-widest mt-0.5 uppercase break-words">${escapeHtml(edge.market || edge.bet_type) || "UNKNOWN MARKET"}</p>
+                            <h2 class="font-impact text-sm sm:text-base font-black uppercase tracking-wide text-white leading-tight break-words">${escapeHtml(rawMatchName)}</h2>
+                            <p class="text-[8px] sm:text-[9px] text-slate-400 font-bold tracking-widest mt-0.5 uppercase break-words">${escapeHtml(marketLabel)}</p>
                         </div>
 
                     </div>
@@ -81,27 +91,30 @@ function createArbCard(edge) {
 
                 <div class="grid grid-cols-2 gap-2 relative z-10 mb-3">
                     <div class="bg-black/30 border border-white/5 rounded-xl p-2.5 flex flex-col justify-between w-full overflow-hidden">
-                        <span class="text-[8px] font-bold text-slate-500 uppercase tracking-widest leading-none mb-1.5 truncate" title="${target1Html}">${target1Html}</span>
+                        <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-1.5 truncate" title="${target1Html}">${target1Html}</span>
                         <div class="flex justify-between items-end mt-auto gap-1 w-full">
                             <div class="flex items-center justify-start overflow-hidden shrink-0 h-3 sm:h-4">${book1Logo}</div>
-                            <span class="font-heading font-black text-xs sm:text-sm tracking-widest shrink-0 text-right ${oddsStrike}">${odds1}</span>
+                            <span class="font-heading font-black text-xs sm:text-sm tracking-widest shrink-0 text-right ${oddsClass}">${odds1}</span>
                         </div>
                     </div>
                     <div class="bg-black/30 border border-white/5 rounded-xl p-2.5 flex flex-col justify-between w-full overflow-hidden">
-                        <span class="text-[8px] font-bold text-slate-500 uppercase tracking-widest leading-none mb-1.5 truncate" title="${target2Html}">${target2Html}</span>
+                        <span class="text-[8px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-1.5 truncate" title="${target2Html}">${target2Html}</span>
                         <div class="flex justify-between items-end mt-auto gap-1 w-full">
                             <div class="flex items-center justify-start overflow-hidden shrink-0 h-3 sm:h-4">${book2Logo}</div>
-                            <span class="font-heading font-black text-xs sm:text-sm tracking-widest shrink-0 text-right ${oddsStrike}">${odds2}</span>
+                            <span class="font-heading font-black text-xs sm:text-sm tracking-widest shrink-0 text-right ${oddsClass}">${odds2}</span>
                         </div>
                     </div>
                 </div>
                 
                 ${leg3Marker}
 
-                <div class="mt-auto pt-2">
-                    <button onclick="openArbModal('${edgeId}')" class="w-full bg-white/5 hover:bg-neon/20 border border-white/10 hover:border-neon/50 text-slate-300 hover:text-neon shadow-[0_0_10px_rgba(57,255,20,0.05)] hover:shadow-[0_0_20px_rgba(57,255,20,0.3)] transition-all duration-300 py-2 rounded-lg font-heading text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1.5 group">
+                <div class="mt-auto pt-2 flex gap-2">
+                    <button onclick="openArbModal('${edgeId}')" class="flex-1 bg-white/5 hover:bg-neon/20 border border-white/10 hover:border-neon/50 text-slate-300 hover:text-neon shadow-[0_0_10px_rgba(57,255,20,0.05)] hover:shadow-[0_0_20px_rgba(57,255,20,0.3)] transition-all duration-300 py-2 rounded-lg font-heading text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1.5 group cursor-pointer">
                         <span class="text-[12px] group-hover:scale-110 transition-transform">🧮</span>
                         Open Calculator
+                    </button>
+                    <button onclick="triggerSportsAskAI('ARB', '${safeMatchName}', '${safeTargetPairJs}', '${odds1} / ${odds2}', '${arbFormatted}', '${safeBooksPairJs}', event)" class="px-3 py-2 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[10px] uppercase tracking-wider transition-all shadow-[0_0_10px_rgba(6,182,212,0.15)] whitespace-nowrap cursor-pointer">
+                        [ Ask AI ]
                     </button>
                 </div>
             </div>
@@ -109,9 +122,7 @@ function createArbCard(edge) {
     } catch (err) { return ''; }
 }
 
-
 // --- CALCULATOR ENGINE ---
-
 function convertToDecimalSafe(americanStr) {
     const odds = parseFloat(String(americanStr).replace('+', ''));
     if (isNaN(odds)) return 1;
@@ -129,26 +140,27 @@ function openArbModal(edgeId) {
     if (!modal || !content) return;
 
     const rawMatchName = String(edge.match_name || edge.game || edge.event || "UNKNOWN MATCH");
-    const market = escapeHtml(edge.market || edge.bet_type || "UNKNOWN MARKET");
+    const detectedSport = detectSport(edge);
+    const market = escapeHtml(
+        typeof window.formatSportMarketLabel === 'function'
+            ? window.formatSportMarketLabel(edge.market || edge.bet_type || "UNKNOWN MARKET", detectedSport)
+            : (edge.market || edge.bet_type || "UNKNOWN MARKET")
+    );
     const arbVal = parseFloat(edge.arb_pct || edge.arb_percentage || edge.arb || edge.edge || 0);
     const arbFormatted = `+${arbVal.toFixed(2)}% Guaranteed Profit`;
 
     const savedBankroll = parseFloat(localStorage.getItem('ts_default_bankroll')) || 1000;
 
-    // Detect if 2-way or 3-way
     const is3Way = (edge.book3 || edge.odds3) ? true : false;
     
-    // Leg 1 Data
     const b1Name = escapeHtml(edge.book1 || "Book 1");
     const o1Str = String(edge.odds1 || "-110");
     const t1 = escapeHtml(edge.target1 || "Leg 1");
     
-    // Leg 2 Data
     const b2Name = escapeHtml(edge.book2 || "Book 2");
     const o2Str = String(edge.odds2 || "-110");
     const t2 = escapeHtml(edge.target2 || "Leg 2");
 
-    // Leg 3 Data (Optional)
     let leg3Html = '';
     if (is3Way) {
         const b3Name = escapeHtml(edge.book3 || "Book 3");
@@ -186,7 +198,7 @@ function openArbModal(edgeId) {
                     <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>
                     ${arbFormatted}
                 </div>
-                <h3 class="font-impact text-white text-xl sm:text-2xl tracking-wide leading-tight mb-1">${rawMatchName}</h3>
+                <h3 class="font-impact text-white text-xl sm:text-2xl tracking-wide leading-tight mb-1">${escapeHtml(rawMatchName)}</h3>
                 <p class="text-slate-400 font-mono text-[10px] uppercase tracking-widest">${market}</p>
             </div>
 
@@ -248,7 +260,6 @@ function openArbModal(edgeId) {
     setTimeout(() => {
         modal.classList.remove('opacity-0');
         content.classList.remove('scale-95');
-        // Trigger initial calculation
         recalculateArb(edgeId, savedBankroll);
     }, 10);
 }
@@ -283,16 +294,13 @@ function recalculateArb(edgeId, bankrollVal) {
 
     const totalImp = imp1 + imp2 + imp3;
 
-    // Distribute stakes proportionally
     const stake1 = (bankroll * imp1) / totalImp;
     const stake2 = (bankroll * imp2) / totalImp;
     const stake3 = is3Way ? (bankroll * imp3) / totalImp : 0;
 
-    // Payout is the same regardless of which leg hits
     const payout = stake1 * dec1;
     const profit = payout - bankroll;
 
-    // Update DOM
     document.getElementById('arb-stake-1').innerText = '$' + stake1.toFixed(2);
     document.getElementById('arb-stake-2').innerText = '$' + stake2.toFixed(2);
     if (is3Way && document.getElementById('arb-stake-3')) {
