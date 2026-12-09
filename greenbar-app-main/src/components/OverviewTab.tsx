@@ -81,7 +81,7 @@ const CircularGaugeCard: React.FC<CircularGaugeCardProps> = ({
   const strokeDashoffset = circumference - (clamped / 100) * circumference;
 
   return (
-    <div className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-lg p-4 flex items-center justify-between gap-4 transition-all duration-150 ease-out">
+    <div className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-lg p-4 flex items-center justify-between gap-4 min-w-0 transition-all duration-150 ease-out">
       <div className="min-w-0">
         <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
           {title}
@@ -202,11 +202,11 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   };
 
   return (
-    <div className="tab-fade-slide-enter space-y-6">
+    <div className="tab-fade-slide-enter space-y-6 min-w-0">
       {/* TOP ROW: 3 Compact Gridiron Mogul Circular Health Gauges */}
       <section
         aria-label="Financial Health Circular Gauges"
-        className="grid grid-cols-1 md:grid-cols-3 gap-5"
+        className="grid grid-cols-1 md:grid-cols-3 gap-5 min-w-0"
       >
         <CircularGaugeCard
           title="Budget Health %"
@@ -252,11 +252,11 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         />
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
         {/* LEFT SIDEBAR: Accounts & Net Worth (4 cols on lg) */}
-        <aside className="lg:col-span-4 space-y-5" aria-label="Accounts and Net Worth">
+        <aside className="lg:col-span-4 space-y-5 min-w-0" aria-label="Accounts and Net Worth">
           {/* Big Total Net Worth Summary Card */}
-          <div className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-lg p-5">
+          <div className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-lg p-5 min-w-0">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Total Net Worth
@@ -307,7 +307,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
 
           {/* Collapsible Account Groups */}
-          <div className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-lg divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
+          <div className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-lg divide-y divide-[#E2E8F0] dark:divide-[#1E293B] min-w-0">
             {/* Group 1: Cash (Checking / Savings) */}
             <div>
               <button
@@ -508,9 +508,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         </aside>
 
         {/* MAIN CONTENT (8 cols on lg) */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className="lg:col-span-8 space-y-6 min-w-0">
           {/* Card 1: Monthly Spending vs. Last Month Comparison Curve Chart */}
-          <section className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-lg p-5">
+          <section className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-lg p-5 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
               <div>
                 <h2 className="text-base font-bold text-[#0F172A] dark:text-slate-100">
@@ -541,7 +541,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               </div>
             </div>
 
-            <div className="h-64 w-full">
+            <div className="h-64 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart
                   data={spendingCurve}
@@ -616,9 +616,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </section>
 
           {/* Middle Row: Budget Snapshot + Cashflow & Bill Reminders */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch min-w-0">
             {/* Card 2: Budget Snapshot (Top 4 categories closest to limit) */}
-            <section className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-lg p-5 flex flex-col justify-between">
+            <section className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-lg p-5 flex flex-col justify-between min-w-0">
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <div>

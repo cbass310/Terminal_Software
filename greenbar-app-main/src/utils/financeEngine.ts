@@ -775,6 +775,26 @@ export function resolveCategoryMetadata(
 }
 
 /**
+ * Formats chart Y-axis currency ticks cleanly with the minus sign before the dollar sign
+ * and comma separators (e.g., -$412, -$1,957, or -$12k in compact mode).
+ */
+export function formatAxisCurrencyTick(value: number, compactK = false): string {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num === 0) return '$0';
+  const sign = num < 0 ? '-' : '';
+  const abs = Math.abs(num);
+  if (compactK && abs >= 1000) {
+    const kVal = abs / 1000;
+    const formattedK = Number.isInteger(kVal)
+      ? kVal.toLocaleString('en-US', { maximumFractionDigits: 0 })
+      : kVal.toLocaleString('en-US', { maximumFractionDigits: 1 });
+    return `${sign}$${formattedK}k`;
+  }
+  const rounded = Math.round(abs).toLocaleString('en-US');
+  return `${sign}$${rounded}`;
+}
+
+/**
  * Calculates total assets, total debt, and net worth (Assets minus Debt).
  */
 export function calculateNetWorth(accounts: Account[]): {
@@ -1203,9 +1223,77 @@ export function inferCategoryFromMerchant(
   );
 }
 
+function parseIsoDateUtcMs(dateStr: string): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec((dateStr || '').trim());
+  if (m) {
+    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+  const parsed = Date.parse(dateStr);
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
+
+export function getDaysBetweenDates(dateA: string, dateB: string): number {
+  if ((dateA || '').trim() === (dateB || '').trim()) return 0;
+  const msA = parseIsoDateUtcMs(dateA);
+  const msB = parseIsoDateUtcMs(dateB);
+  if (!Number.isFinite(msA) || !Number.isFinite(msB)) return Infinity;
+  return Math.round(Math.abs(msA - msB) / 86400000);
+}
+
+export function areDatesWithinOneDay(dateA: string, dateB: string): boolean {
+  return getDaysBetweenDates(dateA, dateB) <= 1;
+}
+
+function normalizeMerchantForDuplicateCheck(text: string): string {
+  return cleanRawMerchantName(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function areMerchantsSimilarForDuplicate(
+  txA: { cleanMerchant: string; rawDescription?: string },
+  txB: { cleanMerchant: string; rawDescription?: string }
+): boolean {
+  const cleanA = (txA.cleanMerchant || '').trim().toLowerCase();
+  const cleanB = (txB.cleanMerchant || '').trim().toLowerCase();
+  if (cleanA && cleanB && cleanA === cleanB) return true;
+
+  const rawA = (txA.rawDescription || '').trim().toLowerCase();
+  const rawB = (txB.rawDescription || '').trim().toLowerCase();
+  if (rawA && rawB && rawA === rawB) return true;
+
+  const normA = normalizeMerchantForDuplicateCheck(txA.cleanMerchant || txA.rawDescription || '');
+  const normB = normalizeMerchantForDuplicateCheck(txB.cleanMerchant || txB.rawDescription || '');
+  if (normA && normB && normA === normB) return true;
+
+  if (
+    normA.length > 3 &&
+    normB.length > 3 &&
+    (normA.includes(normB) || normB.includes(normA))
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+export interface DuplicateTransactionPair {
+  pairKey: string;
+  primaryTx: Transaction;
+  duplicateTx: Transaction;
+  isExactDuplicate: boolean;
+  dayDifference: number;
+}
+
+export function buildDuplicatePairKey(txIdA: string, txIdB: string): string {
+  return [txIdA, txIdB].sort().join('::');
+}
+
 /**
  * Checks whether an incoming transaction is a duplicate of an existing one.
- * Matches either by exact ID or by (Date + Amount within 0.01 + case-insensitive Clean Merchant).
+ * Matches either by exact ID or by (same account if specified + Date within ±1 day + exact Amount within 0.01 + normalized/similar Merchant).
  */
 export function isDuplicateTransaction(
   candidate: {
@@ -1213,22 +1301,105 @@ export function isDuplicateTransaction(
     date: string;
     amount: number;
     cleanMerchant: string;
+    rawDescription?: string;
+    accountId?: string;
   },
   existingTransactions: Transaction[]
 ): boolean {
-  const normMerchant = candidate.cleanMerchant.trim().toLowerCase();
   return existingTransactions.some((tx) => {
     if (candidate.id && tx.id === candidate.id) return true;
-    const sameDate = tx.date === candidate.date;
+    if (
+      candidate.accountId &&
+      candidate.accountId !== 'new-imported-account' &&
+      tx.accountId &&
+      candidate.accountId !== tx.accountId
+    ) {
+      return false;
+    }
     const sameAmount = Math.abs(tx.amount - candidate.amount) < 0.01;
-    const txMerchant = tx.cleanMerchant.trim().toLowerCase();
-    const sameMerchant =
-      txMerchant === normMerchant ||
-      (txMerchant.length > 3 &&
-        normMerchant.length > 3 &&
-        (txMerchant.includes(normMerchant) || normMerchant.includes(txMerchant)));
-    return sameDate && sameAmount && sameMerchant;
+    if (!sameAmount) return false;
+    const withinOneDay = areDatesWithinOneDay(tx.date, candidate.date);
+    if (!withinOneDay) return false;
+    return areMerchantsSimilarForDuplicate(tx, candidate);
   });
+}
+
+/**
+ * Automatically scans the ledger for potential duplicate transaction pairs matching on:
+ * - Same account (accountId or accountName)
+ * - Exact amount (within $0.01) and same transaction type
+ * - Date within ±1 day
+ * - Normalized / similar merchant description
+ * Excludes pairs whose pairKey is in `dismissedPairKeys`.
+ */
+export function detectPotentialDuplicatePairs(
+  transactions: Transaction[],
+  dismissedPairKeys: string[] = []
+): DuplicateTransactionPair[] {
+  if (!Array.isArray(transactions) || transactions.length < 2) return [];
+
+  const dismissedSet = new Set(dismissedPairKeys);
+  const buckets = new Map<string, Transaction[]>();
+
+  for (const tx of transactions) {
+    const amountCents = Math.round((Number(tx.amount) || 0) * 100);
+    const key = `${tx.type}:${amountCents}`;
+    const list = buckets.get(key);
+    if (list) {
+      list.push(tx);
+    } else {
+      buckets.set(key, [tx]);
+    }
+  }
+
+  const pairs: DuplicateTransactionPair[] = [];
+  const pairedDuplicateIds = new Set<string>();
+
+  for (const group of buckets.values()) {
+    if (group.length < 2) continue;
+
+    for (let i = 0; i < group.length; i++) {
+      const txA = group[i];
+      if (pairedDuplicateIds.has(txA.id)) continue;
+
+      for (let j = i + 1; j < group.length; j++) {
+        const txB = group[j];
+        if (pairedDuplicateIds.has(txB.id)) continue;
+        if (txA.id === txB.id) continue;
+
+        const sameAccount =
+          (txA.accountId && txB.accountId && txA.accountId === txB.accountId) ||
+          ((txA.accountName || '').trim().toLowerCase() !== '' &&
+            (txA.accountName || '').trim().toLowerCase() ===
+              (txB.accountName || '').trim().toLowerCase());
+        if (!sameAccount) continue;
+
+        const dayDiff = getDaysBetweenDates(txA.date, txB.date);
+        if (dayDiff > 1) continue;
+
+        if (!areMerchantsSimilarForDuplicate(txA, txB)) continue;
+
+        const pairKey = buildDuplicatePairKey(txA.id, txB.id);
+        if (dismissedSet.has(pairKey)) continue;
+
+        const isExactDuplicate =
+          dayDiff === 0 &&
+          (txA.cleanMerchant || '').trim().toLowerCase() ===
+            (txB.cleanMerchant || '').trim().toLowerCase();
+
+        pairs.push({
+          pairKey,
+          primaryTx: txA,
+          duplicateTx: txB,
+          isExactDuplicate,
+          dayDifference: dayDiff,
+        });
+        pairedDuplicateIds.add(txB.id);
+      }
+    }
+  }
+
+  return pairs.sort((a, b) => b.primaryTx.date.localeCompare(a.primaryTx.date));
 }
 
 /**

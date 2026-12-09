@@ -17,6 +17,8 @@ import {
   ChevronDown,
   LogOut,
   CreditCard,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   Account,
@@ -51,6 +53,8 @@ import {
   computeBudgetStatuses,
   DEFAULT_CATEGORIES,
   DEFAULT_USER_ENTITLEMENT,
+  detectPotentialDuplicatePairs,
+  DuplicateTransactionPair,
   extractAccountLast4,
   getPlanTierBadgeLabel,
   launchStripeCheckout,
@@ -340,6 +344,10 @@ export default function App() {
   const [isComplianceModalOpen, setIsComplianceModalOpen] = useState(false);
   const [isCloudVaultModalOpen, setIsCloudVaultModalOpen] = useState(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
+  const [isDeleteAccountModalOpen, setIsDeleteAccountModalOpen] = useState(false);
+  const [dismissedDuplicatePairs, setDismissedDuplicatePairs] = useState<string[]>(() =>
+    loadFromStorage<string[]>('greenbar_dismissed_duplicate_pairs_v1', [])
+  );
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [pendingCheckoutPlan, setPendingCheckoutPlan] = useState<PendingCheckoutPlan | null>(() => {
     try {
@@ -861,6 +869,52 @@ export default function App() {
     showToast(`Added transaction: ${created.cleanMerchant}`);
   };
 
+  const handleMergeDuplicatePair = (keepTx: Transaction, removeTxId: string) => {
+    setTransactions((prev) =>
+      prev
+        .filter((tx) => tx.id !== removeTxId)
+        .map((tx) => (tx.id === keepTx.id ? keepTx : tx))
+    );
+    setAuditTriggerVersion((v) => v + 1);
+    showToast(
+      `Merged duplicate transaction for ${keepTx.cleanMerchant} — Net Worth, Budget & Trends recalculated`
+    );
+  };
+
+  const handleMergeAllExactDuplicates = (pairs: DuplicateTransactionPair[]) => {
+    if (pairs.length === 0) return;
+    const removeIds = new Set(pairs.map((p) => p.duplicateTx.id));
+    setTransactions((prev) => prev.filter((tx) => !removeIds.has(tx.id)));
+    setAuditTriggerVersion((v) => v + 1);
+    showToast(
+      `Merged ${removeIds.size} duplicate transaction${removeIds.size === 1 ? '' : 's'} — Net Worth, Budget & Trends recalculated`
+    );
+  };
+
+  const handleDismissDuplicatePair = (pairKey: string) => {
+    setDismissedDuplicatePairs((prev) => {
+      if (prev.includes(pairKey)) return prev;
+      const next = [...prev, pairKey];
+      try {
+        localStorage.setItem('greenbar_dismissed_duplicate_pairs_v1', JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+    showToast('Kept both transactions and dismissed duplicate flag');
+  };
+
+  const handleConfirmDeleteAccount = async () => {
+    await handleWipeAllLocalData();
+    if (cloudVault.user) {
+      await cloudVault.signOut();
+    }
+    setIsDeleteAccountModalOpen(false);
+    setShowWelcomeScreen(true);
+    showToast('Account and all personal financial records permanently deleted');
+  };
+
   const handleAddManualAccount = (newAcc: Account, optionalHolding?: InvestmentHolding) => {
     setAccounts((prev) => {
       if (optionalHolding) {
@@ -1249,6 +1303,7 @@ export default function App() {
       setAccounts((prev) => [...prev, createdAcc]);
     }
 
+    let detectedDupCount = 0;
     if (items.length > 0) {
       const imported: Transaction[] = items.map((item, idx) => ({
         id: `stmt-import-${Date.now()}-${idx}`,
@@ -1262,6 +1317,11 @@ export default function App() {
         accountName: targetAcc.name,
         ruleApplied: item.matchedByRule,
       }));
+      const combined = [...imported, ...transactions];
+      detectedDupCount = detectPotentialDuplicatePairs(
+        combined,
+        dismissedDuplicatePairs
+      ).length;
       setTransactions((prev) => [...imported, ...prev]);
     }
 
@@ -1278,6 +1338,10 @@ export default function App() {
       setActiveTab('investments');
       showToast(
         `Imported ${normalizedHoldings.length} brokerage holdings into ${investAcc.name}`
+      );
+    } else if (detectedDupCount > 0) {
+      showToast(
+        `Imported ${items.length} transactions into ${targetAcc.name} (${detectedDupCount} potential duplicate${detectedDupCount === 1 ? '' : 's'} detected — Review & Merge in Transactions)`
       );
     } else {
       showToast(`Imported ${items.length} transactions into ${targetAcc.name}`);
@@ -1641,6 +1705,7 @@ export default function App() {
                   }}
                   onForceCloudSyncNow={cloudVault.forceCloudSyncNow}
                   onSignOut={cloudVault.signOut}
+                  onOpenDeleteAccountModal={() => setIsDeleteAccountModalOpen(true)}
                 />
               </div>
             </div>
@@ -1814,6 +1879,19 @@ export default function App() {
                     <LogOut className="w-4 h-4" />
                     <span>Sign out</span>
                   </button>
+
+                  <button
+                    type="button"
+                    data-testid="mobile-delete-account-btn"
+                    onClick={() => {
+                      setIsMobileSidebarOpen(false);
+                      setIsDeleteAccountModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2 px-3.5 py-2 rounded-lg text-[11px] font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Account</span>
+                  </button>
                 </div>
               </aside>
             </div>
@@ -1855,6 +1933,10 @@ export default function App() {
                   onUpdateTransaction={handleUpdateTransaction}
                   onBulkRecategorize={handleBulkRecategorize}
                   onAddTransaction={handleAddTransaction}
+                  onMergeDuplicatePair={handleMergeDuplicatePair}
+                  onMergeAllExactDuplicates={handleMergeAllExactDuplicates}
+                  dismissedDuplicatePairs={dismissedDuplicatePairs}
+                  onDismissDuplicatePair={handleDismissDuplicatePair}
                 />
               )}
 
@@ -2135,6 +2217,61 @@ export default function App() {
         isCloudSignedIn={Boolean(cloudVault.user)}
         cloudUserEmail={cloudVault.user?.email}
       />
+
+      {/* Delete Account Confirmation Modal (Apple App Store & Google Play Compliance) */}
+      {isDeleteAccountModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-account-modal-title"
+        >
+          <div
+            className="modal-backdrop-enter fixed inset-0 bg-black/60 backdrop-blur-xs"
+            onClick={() => setIsDeleteAccountModalOpen(false)}
+          />
+          <div className="modal-scale-fade-enter relative z-10 w-full max-w-md bg-white dark:bg-[#111A2E] border border-red-300 dark:border-red-900/60 rounded-2xl shadow-2xl p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3
+                  id="delete-account-modal-title"
+                  className="text-base font-bold text-[#0F172A] dark:text-white"
+                >
+                  Permanently Delete Account?
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                  This action permanently deletes your GreenBar account, all imported transactions,
+                  budgets, goals, merchant rules, and Cloud Vault records
+                  {cloudVault.user?.email ? ` for ${cloudVault.user.email}` : ''}. This cannot be
+                  undone.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsDeleteAccountModalOpen(false)}
+                className="px-4 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-delete-account-modal-btn"
+                onClick={handleConfirmDeleteAccount}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg bg-[#DC2626] hover:bg-red-700 text-white transition-colors cursor-pointer shadow-xs"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Permanently Delete Account</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Non-Destructive Bottom-Left QA Smoke Detector & Ledger Auditor Pill + Drawer */}
       <QASmokeDetector

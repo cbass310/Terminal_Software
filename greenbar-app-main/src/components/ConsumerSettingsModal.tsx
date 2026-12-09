@@ -1098,6 +1098,54 @@ export const ConsumerSettingsModal: React.FC<ConsumerSettingsModalProps> = ({
                     </button>
                   </div>
                 </form>
+
+                {/* Delete Account (Required for Apple App Store & Google Play Compliance) */}
+                <div className="pt-6 border-t border-[#E2E8F0] dark:border-[#1E293B]">
+                  <div className="p-4 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50/60 dark:bg-red-950/20 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-bold text-red-700 dark:text-[#EF4444]">
+                        Delete Account
+                      </div>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                        Permanently delete your GreenBar account, Cloud Vault data, and linked bank connections.
+                      </p>
+                    </div>
+                    {!confirmDeleteAccount ? (
+                      <button
+                        type="button"
+                        data-testid="profile-delete-account-btn"
+                        onClick={() => setConfirmDeleteAccount(true)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg shrink-0 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete Account</span>
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteAccount(false)}
+                          className="px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="profile-confirm-delete-account-btn"
+                          onClick={() => {
+                            onWipeAllData();
+                            setConfirmDeleteAccount(false);
+                            onClose();
+                            onLockToWelcomeScreen();
+                          }}
+                          className="px-3.5 py-1.5 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg cursor-pointer"
+                        >
+                          Confirm Account Deletion
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
             )}
 

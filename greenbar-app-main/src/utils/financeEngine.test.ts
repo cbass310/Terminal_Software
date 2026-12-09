@@ -772,5 +772,95 @@ test('Budget overhaul: case-insensitive & alias matching (Rent/Timbers, Citi/Ame
   assert.equal(unbudgeted.unbudgetedExpenseGroups.length, 1);
 });
 
+test('formatAxisCurrencyTick formats negative currency values with minus before $ and comma separators', async () => {
+  const { formatAxisCurrencyTick } = await import('./financeEngine');
+
+  assert.equal(formatAxisCurrencyTick(-412), '-$412');
+  assert.equal(formatAxisCurrencyTick(-1957), '-$1,957');
+  assert.equal(formatAxisCurrencyTick(2450), '$2,450');
+  assert.equal(formatAxisCurrencyTick(0), '$0');
+  assert.equal(formatAxisCurrencyTick(-4000, true), '-$4k');
+  assert.equal(formatAxisCurrencyTick(12000, true), '$12k');
+});
+
+test('detectPotentialDuplicatePairs detects exact and ±1 day duplicate transactions on same account and respects dismissed pairs', async () => {
+  const { detectPotentialDuplicatePairs, buildDuplicatePairKey } = await import('./financeEngine');
+
+  const sampleTxs = [
+    {
+      id: 'tx-a1',
+      date: '2026-12-02',
+      rawDescription: 'TIMBERS APARTMENTS RENT AUTOPAY',
+      cleanMerchant: 'Timbers Apartments',
+      amount: 2150,
+      type: 'expense' as const,
+      category: 'Rent',
+      accountId: 'acc-checking',
+      accountName: 'Checking',
+    },
+    {
+      id: 'tx-a2',
+      date: '2026-12-03', // +1 day duplicate from second statement import
+      rawDescription: 'TIMBERS APARTMENTS MONTHLY RENT',
+      cleanMerchant: 'Timbers Apartments',
+      amount: 2150,
+      type: 'expense' as const,
+      category: 'Rent',
+      accountId: 'acc-checking',
+      accountName: 'Checking',
+    },
+    {
+      id: 'tx-b1',
+      date: '2026-12-05',
+      rawDescription: 'BLUE BOTTLE COFFEE',
+      cleanMerchant: 'Blue Bottle Coffee',
+      amount: 6.75,
+      type: 'expense' as const,
+      category: 'Coffee Shops',
+      accountId: 'acc-checking',
+      accountName: 'Checking',
+    },
+    {
+      id: 'tx-b2',
+      date: '2026-12-05', // exact same date, amount, merchant, account
+      rawDescription: 'BLUE BOTTLE COFFEE #104',
+      cleanMerchant: 'Blue Bottle Coffee',
+      amount: 6.75,
+      type: 'expense' as const,
+      category: 'Coffee Shops',
+      accountId: 'acc-checking',
+      accountName: 'Checking',
+    },
+    {
+      id: 'tx-different-day',
+      date: '2026-12-12', // 7 days later -> not a duplicate
+      rawDescription: 'BLUE BOTTLE COFFEE #104',
+      cleanMerchant: 'Blue Bottle Coffee',
+      amount: 6.75,
+      type: 'expense' as const,
+      category: 'Coffee Shops',
+      accountId: 'acc-checking',
+      accountName: 'Checking',
+    },
+  ];
+
+  const pairs = detectPotentialDuplicatePairs(sampleTxs);
+  assert.equal(pairs.length, 2);
+
+  const exactPair = pairs.find((p) => p.primaryTx.id === 'tx-b1' || p.duplicateTx.id === 'tx-b1')!;
+  assert.equal(exactPair.isExactDuplicate, true);
+  assert.equal(exactPair.dayDifference, 0);
+
+  const nearPair = pairs.find((p) => p.primaryTx.id === 'tx-a1' || p.duplicateTx.id === 'tx-a1')!;
+  assert.equal(nearPair.dayDifference, 1);
+
+  // Dismissing one pair removes it from detected results
+  const remaining = detectPotentialDuplicatePairs(sampleTxs, [
+    buildDuplicatePairKey('tx-a1', 'tx-a2'),
+  ]);
+  assert.equal(remaining.length, 1);
+});
+
+
 
 

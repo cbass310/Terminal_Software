@@ -7,6 +7,9 @@ import {
   CheckSquare,
   Info,
   X,
+  AlertTriangle,
+  GitMerge,
+  Check,
 } from 'lucide-react';
 import {
   Account,
@@ -14,6 +17,10 @@ import {
   SplitItem,
   Transaction,
 } from '../types/finance';
+import {
+  detectPotentialDuplicatePairs,
+  DuplicateTransactionPair,
+} from '../utils/financeEngine';
 import { formatCurrency } from './OverviewTab';
 
 interface TransactionsTabProps {
@@ -24,6 +31,10 @@ interface TransactionsTabProps {
   onUpdateTransaction: (updated: Transaction, createRule?: boolean) => void;
   onBulkRecategorize: (txIds: string[], newCategory: string, createRules: boolean) => void;
   onAddTransaction: (tx: Omit<Transaction, 'id'>) => void;
+  onMergeDuplicatePair?: (keepTx: Transaction, removeTxId: string) => void;
+  onMergeAllExactDuplicates?: (pairs: DuplicateTransactionPair[]) => void;
+  dismissedDuplicatePairs?: string[];
+  onDismissDuplicatePair?: (pairKey: string) => void;
 }
 
 export const TransactionsTab: React.FC<TransactionsTabProps> = ({
@@ -34,6 +45,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   onUpdateTransaction,
   onBulkRecategorize,
   onAddTransaction,
+  onMergeDuplicatePair,
+  onMergeAllExactDuplicates,
+  dismissedDuplicatePairs,
+  onDismissDuplicatePair,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
@@ -41,6 +56,29 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkCategory, setBulkCategory] = useState(categories[0] || 'Dining Out');
   const [bulkCreateRules, setBulkCreateRules] = useState(false);
+
+  // Local fallback for dismissed duplicate pair keys if parent doesn't supply controlled state
+  const [localDismissedPairs, setLocalDismissedPairs] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('greenbar_dismissed_duplicate_pairs_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+
+  const activeDismissedPairKeys = dismissedDuplicatePairs ?? localDismissedPairs;
+
+  // Duplicate review modal state
+  const [isReviewDuplicatesOpen, setIsReviewDuplicatesOpen] = useState(false);
+  const [focusedPairKey, setFocusedPairKey] = useState<string | null>(null);
+  const [pairCategoryOverrides, setPairCategoryOverrides] = useState<Record<string, string>>({});
+  const [pairNoteOverrides, setPairNoteOverrides] = useState<Record<string, string>>({});
+  const [pairPreferredSide, setPairPreferredSide] = useState<Record<string, 'primary' | 'duplicate'>>({});
 
   // Inline editing state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -62,6 +100,85 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [newTxAmount, setNewTxAmount] = useState('');
   const [newTxType, setNewTxType] = useState<'expense' | 'income'>('expense');
   const [newTxError, setNewTxError] = useState('');
+
+  // Detect potential duplicate transaction pairs across the ledger
+  const duplicatePairs = useMemo(
+    () => detectPotentialDuplicatePairs(transactions, activeDismissedPairKeys),
+    [transactions, activeDismissedPairKeys]
+  );
+
+  const duplicatePairByTxId = useMemo(() => {
+    const map = new Map<string, DuplicateTransactionPair>();
+    for (const pair of duplicatePairs) {
+      map.set(pair.primaryTx.id, pair);
+      map.set(pair.duplicateTx.id, pair);
+    }
+    return map;
+  }, [duplicatePairs]);
+
+  const exactDuplicatePairs = useMemo(
+    () => duplicatePairs.filter((p) => p.isExactDuplicate),
+    [duplicatePairs]
+  );
+
+  const orderedModalDuplicatePairs = useMemo(() => {
+    if (!focusedPairKey) return duplicatePairs;
+    return [...duplicatePairs].sort((a, b) => {
+      if (a.pairKey === focusedPairKey) return -1;
+      if (b.pairKey === focusedPairKey) return 1;
+      return 0;
+    });
+  }, [duplicatePairs, focusedPairKey]);
+
+  const handleDismissPair = (pairKey: string) => {
+    if (onDismissDuplicatePair) {
+      onDismissDuplicatePair(pairKey);
+      return;
+    }
+    setLocalDismissedPairs((prev) => {
+      const next = prev.includes(pairKey) ? prev : [...prev, pairKey];
+      try {
+        localStorage.setItem('greenbar_dismissed_duplicate_pairs_v1', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const handleMergeSinglePair = (pair: DuplicateTransactionPair) => {
+    const preferred = pairPreferredSide[pair.pairKey] || 'primary';
+    const baseKeep = preferred === 'duplicate' ? pair.duplicateTx : pair.primaryTx;
+    const removeTx = preferred === 'duplicate' ? pair.primaryTx : pair.duplicateTx;
+
+    const chosenCategory = pairCategoryOverrides[pair.pairKey] || baseKeep.category;
+    const customMerchantOrNote = pairNoteOverrides[pair.pairKey]?.trim();
+
+    const mergedKeepTx: Transaction = {
+      ...baseKeep,
+      category: chosenCategory,
+      cleanMerchant: customMerchantOrNote || baseKeep.cleanMerchant,
+    };
+
+    if (onMergeDuplicatePair) {
+      onMergeDuplicatePair(mergedKeepTx, removeTx.id);
+    }
+  };
+
+  const handleMergeAllExactShortcut = () => {
+    const targets = exactDuplicatePairs.length > 0 ? exactDuplicatePairs : duplicatePairs;
+    if (targets.length === 0) return;
+    if (onMergeAllExactDuplicates) {
+      onMergeAllExactDuplicates(targets);
+    } else if (onMergeDuplicatePair) {
+      for (const pair of targets) {
+        onMergeDuplicatePair(pair.primaryTx, pair.duplicateTx.id);
+      }
+    }
+    if (targets.length === duplicatePairs.length) {
+      setIsReviewDuplicatesOpen(false);
+    }
+  };
 
   const filteredTransactions = useMemo(() => {
     return [...transactions]
@@ -207,7 +324,56 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   };
 
   return (
-    <div className="tab-fade-slide-enter space-y-4">
+    <div className="tab-fade-slide-enter space-y-4 min-w-0">
+      {/* Top Duplicate Transactions Notification Banner */}
+      {duplicatePairs.length > 0 && (
+        <div
+          role="region"
+          aria-label="Potential duplicate transactions detected"
+          data-testid="duplicate-transactions-banner"
+          className="bg-amber-50/90 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-700/70 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+              <AlertTriangle className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-200">
+                {duplicatePairs.length} potential duplicate{' '}
+                {duplicatePairs.length === 1 ? 'transaction' : 'transactions'} detected — Review &amp; Merge
+              </p>
+              <p className="text-[11px] text-amber-700/90 dark:text-amber-300/80">
+                Matched on same account, exact amount, date within ±1 day, and similar merchant description.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {exactDuplicatePairs.length > 0 && (
+              <button
+                type="button"
+                onClick={handleMergeAllExactShortcut}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-400/70 dark:border-amber-600/70 bg-white dark:bg-zinc-900 text-amber-800 dark:text-amber-200 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 transition-colors cursor-pointer"
+              >
+                <GitMerge className="w-3.5 h-3.5" />
+                Merge All Exact Duplicates ({exactDuplicatePairs.length})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setFocusedPairKey(null);
+                setIsReviewDuplicatesOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg bg-amber-600 hover:bg-amber-500 text-white shadow-2xs transition-colors cursor-pointer"
+            >
+              <GitMerge className="w-3.5 h-3.5" />
+              Review &amp; Merge
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Search, Filter & Action Bar */}
       <div className="bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 transition-colors duration-200">
         <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
@@ -223,7 +389,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <Filter className="w-4 h-4 text-slate-400 shrink-0" />
             <select
               aria-label="Filter by category"
@@ -349,11 +515,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 filteredTransactions.map((tx) => {
                   const isEditing = editingId === tx.id;
                   const ruleActive = hasRuleForMerchant(tx.cleanMerchant, tx.category);
+                  const duplicatePair = duplicatePairByTxId.get(tx.id);
 
                   return (
                     <tr
                       key={tx.id}
-                      className="hover:bg-slate-50/80 dark:hover:bg-zinc-900/40 transition-colors group"
+                      className={`transition-colors group ${
+                        duplicatePair
+                          ? 'bg-amber-50/75 dark:bg-amber-950/25 hover:bg-amber-100/70 dark:hover:bg-amber-950/40'
+                          : 'hover:bg-slate-50/80 dark:hover:bg-zinc-900/40'
+                      }`}
                     >
                       <td className="py-2.5 px-3">
                         <input
@@ -393,7 +564,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             </button>
                           </div>
                         ) : (
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <div className="relative group/tooltip">
                               <button
                                 type="button"
@@ -409,6 +580,20 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                 Raw: {tx.rawDescription}
                               </div>
                             </div>
+                            {duplicatePair && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setFocusedPairKey(duplicatePair.pairKey);
+                                  setIsReviewDuplicatesOpen(true);
+                                }}
+                                title="Potential duplicate transaction detected — Click to Review & Merge"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/70 hover:bg-amber-200 dark:hover:bg-amber-800/70 transition-colors cursor-pointer"
+                              >
+                                <AlertTriangle className="w-3 h-3 shrink-0" />
+                                Duplicate?
+                              </button>
+                            )}
                             {tx.isSplit && tx.splits && (
                               <span className="text-xs text-[#00A86B] dark:text-[#00FF88] font-medium">
                                 · Split ({tx.splits.length})
@@ -522,6 +707,267 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           </table>
         </div>
       </div>
+
+      {/* Review & Merge Duplicate Transactions Modal */}
+      {isReviewDuplicatesOpen && (
+        <div
+          className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="review-duplicates-modal-title"
+          onClick={() => setIsReviewDuplicatesOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="modal-scale-fade-enter bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl"
+          >
+            {/* Modal Header */}
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-900/70 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/70">
+                    <AlertTriangle className="w-3 h-3" />
+                    {duplicatePairs.length} {duplicatePairs.length === 1 ? 'Pair' : 'Pairs'} Found
+                  </span>
+                  <h3
+                    id="review-duplicates-modal-title"
+                    className="text-base font-bold text-slate-900 dark:text-zinc-100"
+                  >
+                    Review &amp; Merge Duplicate Transactions
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
+                  Merge duplicates into a single transaction (immediately recalculating Net Worth, Budget, and Trends) or keep both if they are separate purchases.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {duplicatePairs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMergeAllExactShortcut}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white shadow-2xs transition-colors cursor-pointer"
+                  >
+                    <GitMerge className="w-3.5 h-3.5" />
+                    Merge All Exact Duplicates
+                    {exactDuplicatePairs.length > 0 ? ` (${exactDuplicatePairs.length})` : ''}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsReviewDuplicatesOpen(false)}
+                  aria-label="Close duplicate review modal"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Body: Side-by-Side Comparison Cards */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-5">
+              {orderedModalDuplicatePairs.length === 0 ? (
+                <div className="py-12 text-center space-y-2">
+                  <div className="w-10 h-10 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                    <Check className="w-5 h-5" />
+                  </div>
+                  <p className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+                    All duplicate transactions resolved!
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    Your transaction ledger, Monthly Budget, and Trends are cleanly synchronized.
+                  </p>
+                </div>
+              ) : (
+                orderedModalDuplicatePairs.map((pair) => {
+                  const preferredSide = pairPreferredSide[pair.pairKey] || 'primary';
+                  const activeBaseTx =
+                    preferredSide === 'duplicate' ? pair.duplicateTx : pair.primaryTx;
+                  const selectedCategory =
+                    pairCategoryOverrides[pair.pairKey] || activeBaseTx.category;
+                  const customMerchantNote =
+                    pairNoteOverrides[pair.pairKey] ?? activeBaseTx.cleanMerchant;
+
+                  return (
+                    <div
+                      key={pair.pairKey}
+                      className={`rounded-xl border p-4 sm:p-5 space-y-4 transition-colors ${
+                        pair.pairKey === focusedPairKey
+                          ? 'border-amber-400 dark:border-amber-600 bg-amber-50/40 dark:bg-amber-950/20'
+                          : 'border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/40'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80 dark:border-zinc-800">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                            {pair.primaryTx.accountName}
+                          </span>
+                          <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-200/70 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 tabular-nums">
+                            {formatCurrency(pair.primaryTx.amount)}
+                          </span>
+                          {pair.isExactDuplicate ? (
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300">
+                              Exact Match (Same Date &amp; Merchant)
+                            </span>
+                          ) : (
+                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100/70 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
+                              Date within ±{pair.dayDifference} day
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleDismissPair(pair.pairKey)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                          >
+                            Keep Both
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMergeSinglePair(pair)}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#00A86B] hover:bg-[#008f5a] text-white shadow-2xs transition-colors cursor-pointer"
+                          >
+                            <GitMerge className="w-3.5 h-3.5" />
+                            Merge into One
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Side-by-Side Comparison Grid */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {/* Left Card: Transaction 1 */}
+                        <div
+                          onClick={() =>
+                            setPairPreferredSide((prev) => ({
+                              ...prev,
+                              [pair.pairKey]: 'primary',
+                            }))
+                          }
+                          className={`rounded-xl border p-3.5 cursor-pointer transition-all ${
+                            preferredSide === 'primary'
+                              ? 'border-[#00A86B] dark:border-[#10B981] bg-white dark:bg-zinc-950 ring-1 ring-[#00A86B]/30'
+                              : 'border-slate-200 dark:border-zinc-800 bg-white/60 dark:bg-zinc-950/50 opacity-80'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-xs mb-2">
+                            <span className="font-bold text-[#00A86B] dark:text-[#10B981]">
+                              Transaction A {preferredSide === 'primary' ? '(Keeping)' : ''}
+                            </span>
+                            <span className="font-mono text-slate-500 dark:text-zinc-400 tabular-nums">
+                              {pair.primaryTx.date}
+                            </span>
+                          </div>
+                          <p className="text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
+                            {pair.primaryTx.cleanMerchant}
+                          </p>
+                          <p className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                            Raw: {pair.primaryTx.rawDescription}
+                          </p>
+                          <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs">
+                            <span className="text-slate-500 dark:text-zinc-400">
+                              Category: <strong className="text-slate-800 dark:text-zinc-200">{pair.primaryTx.category}</strong>
+                            </span>
+                            <span className="font-mono font-bold tabular-nums">
+                              {formatCurrency(pair.primaryTx.amount)}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Right Card: Transaction 2 */}
+                        <div
+                          onClick={() =>
+                            setPairPreferredSide((prev) => ({
+                              ...prev,
+                              [pair.pairKey]: 'duplicate',
+                            }))
+                          }
+                          className={`rounded-xl border p-3.5 cursor-pointer transition-all ${
+                            preferredSide === 'duplicate'
+                              ? 'border-[#00A86B] dark:border-[#10B981] bg-white dark:bg-zinc-950 ring-1 ring-[#00A86B]/30'
+                              : 'border-slate-200 dark:border-zinc-800 bg-white/60 dark:bg-zinc-950/50 opacity-80'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-xs mb-2">
+                            <span className="font-bold text-amber-600 dark:text-amber-400">
+                              Transaction B {preferredSide === 'duplicate' ? '(Keeping)' : '(Duplicate to Remove)'}
+                            </span>
+                            <span className="font-mono text-slate-500 dark:text-zinc-400 tabular-nums">
+                              {pair.duplicateTx.date}
+                            </span>
+                          </div>
+                          <p className="text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
+                            {pair.duplicateTx.cleanMerchant}
+                          </p>
+                          <p className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                            Raw: {pair.duplicateTx.rawDescription}
+                          </p>
+                          <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs">
+                            <span className="text-slate-500 dark:text-zinc-400">
+                              Category: <strong className="text-slate-800 dark:text-zinc-200">{pair.duplicateTx.category}</strong>
+                            </span>
+                            <span className="font-mono font-bold tabular-nums">
+                              {formatCurrency(pair.duplicateTx.amount)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Merged Output Customization (Category & Merchant/Note Preservation) */}
+                      <div className="pt-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+                        <div className="flex flex-wrap items-center gap-3 flex-1">
+                          <label className="flex items-center gap-2">
+                            <span className="font-semibold text-slate-600 dark:text-zinc-400">
+                              Merged Category:
+                            </span>
+                            <select
+                              value={selectedCategory}
+                              onChange={(e) =>
+                                setPairCategoryOverrides((prev) => ({
+                                  ...prev,
+                                  [pair.pairKey]: e.target.value,
+                                }))
+                              }
+                              className="px-2.5 py-1.5 text-xs font-semibold bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 rounded-lg text-slate-900 dark:text-zinc-100"
+                            >
+                              {!categories.includes(selectedCategory) && (
+                                <option value={selectedCategory}>{selectedCategory}</option>
+                              )}
+                              {categories.map((cat) => (
+                                <option key={cat} value={cat}>
+                                  {cat}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+
+                          <label className="flex items-center gap-2 flex-1 min-w-[200px]">
+                            <span className="font-semibold text-slate-600 dark:text-zinc-400 whitespace-nowrap">
+                              Merchant / Note:
+                            </span>
+                            <input
+                              type="text"
+                              value={customMerchantNote}
+                              onChange={(e) =>
+                                setPairNoteOverrides((prev) => ({
+                                  ...prev,
+                                  [pair.pairKey]: e.target.value,
+                                }))
+                              }
+                              className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 rounded-lg text-slate-900 dark:text-zinc-100"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Split Transaction Modal */}
       {splitTarget && (

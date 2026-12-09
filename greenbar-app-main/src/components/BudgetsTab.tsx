@@ -605,6 +605,9 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
     setCollapsedGroups((prev) => ({ ...prev, [groupName]: !prev[groupName] }));
   };
 
+  const BUDGET_ROW_GRID_CLASS =
+    'grid grid-cols-[minmax(120px,1.4fr)_72px_72px_80px] sm:grid-cols-[minmax(170px,1.4fr)_minmax(140px,1.2fr)_110px_110px_110px] items-center gap-2 sm:gap-4';
+
   const renderBudgetRow = (b: BudgetComputedStatus) => {
     const isIncome = Boolean(b.isIncome);
     const isEditing = editingLimitId === b.id;
@@ -641,7 +644,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
             actual: b.spent,
           })
         }
-        className={`group grid grid-cols-12 items-center gap-2 px-4 py-3 border-b last:border-b-0 cursor-pointer transition-colors ${
+        className={`group ${BUDGET_ROW_GRID_CLASS} px-4 py-3 border-b last:border-b-0 cursor-pointer transition-colors ${
           isSelectedDrillDown
             ? retroDark
               ? 'bg-emerald-950/30 border-slate-800'
@@ -651,8 +654,8 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
             : 'border-slate-100 hover:bg-slate-50/90'
         }`}
       >
-        {/* Category Icon + Name + Rollover Badge */}
-        <div className="col-span-12 sm:col-span-4 flex items-center gap-2.5 min-w-0">
+        {/* Col 1: Category Icon + Name + Rollover Badge */}
+        <div className="flex items-center gap-2.5 min-w-0">
           <div
             className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
               isIncome
@@ -690,7 +693,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                       ? 'Rollover enabled (only carries over when prior month had tracked history). Click to toggle.'
                       : 'Rollover disabled. Click to enable.'
                   }
-                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold transition-opacity ${
+                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold transition-opacity shrink-0 ${
                     b.rolloverEnabled
                       ? retroDark
                         ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/60'
@@ -708,11 +711,22 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                 Includes {formatCurrency(b.rolloverAmount)} prior-month rollover
               </p>
             )}
+            {/* Compact progress bar on mobile (< sm) */}
+            <div
+              className={`sm:hidden relative mt-1.5 h-1.5 w-full rounded-full overflow-hidden ${
+                retroDark ? 'bg-slate-800' : 'bg-slate-100'
+              }`}
+            >
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${barColorClass}`}
+                style={{ width: `${barWidthPct}%` }}
+              />
+            </div>
           </div>
         </div>
 
-        {/* Progress Bar with vertical "Today" pace marker */}
-        <div className="col-span-12 sm:col-span-3 px-1">
+        {/* Col 2: Progress Bar with vertical "Today" pace marker (Desktop sm+) */}
+        <div className="hidden sm:block min-w-0 px-1">
           <div
             className={`relative h-2.5 w-full rounded-full overflow-hidden ${
               retroDark ? 'bg-slate-800' : 'bg-slate-100'
@@ -733,16 +747,16 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
             )}
           </div>
           <div className="flex items-center justify-between mt-1 text-[10px] text-slate-400">
-            <span>{b.percentUsed}%</span>
-            <span className="opacity-0 group-hover:opacity-100 transition-opacity text-emerald-600 dark:text-emerald-400 font-medium">
-              View transactions →
+            <span className="tabular-nums">{b.percentUsed}%</span>
+            <span className="opacity-0 group-hover:opacity-100 transition-opacity text-emerald-600 dark:text-emerald-400 font-medium truncate">
+              Transactions →
             </span>
           </div>
         </div>
 
-        {/* Planned (Click-to-Edit Inline) */}
+        {/* Col 3: Planned (Click-to-Edit Inline) */}
         <div
-          className="col-span-4 sm:col-span-2 text-right"
+          className="text-right tabular-nums whitespace-nowrap"
           onClick={(e) => e.stopPropagation()}
         >
           {isEditing ? (
@@ -758,7 +772,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                   if (e.key === 'Escape') setEditingLimitId(null);
                 }}
                 autoFocus
-                className={`w-20 px-2 py-1 rounded text-xs font-mono text-right border ${
+                className={`w-20 px-2 py-1 rounded text-xs font-mono text-right tabular-nums border ${
                   retroDark
                     ? 'bg-slate-950 border-emerald-600 text-white'
                     : 'bg-white border-emerald-500 text-slate-900'
@@ -780,7 +794,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                 setEditingLimitId(b.id);
                 setEditLimitVal(String(b.baseLimit));
               }}
-              className={`inline-flex items-center justify-end gap-1 px-2 py-1 rounded text-xs font-mono font-semibold transition-colors ${
+              className={`inline-flex items-center justify-end gap-1 px-1.5 py-1 rounded text-xs font-mono font-semibold tabular-nums whitespace-nowrap transition-colors ${
                 retroDark
                   ? 'hover:bg-slate-800 text-slate-200'
                   : 'hover:bg-slate-100 text-slate-800'
@@ -788,20 +802,20 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
               title="Click to edit Planned monthly amount"
             >
               <span>{formatCurrency(b.effectiveLimit)}</span>
-              <Edit3 className="w-3 h-3 opacity-0 group-hover:opacity-70 text-slate-400" />
+              <Edit3 className="w-3 h-3 opacity-0 group-hover:opacity-70 text-slate-400 shrink-0" />
             </button>
           )}
         </div>
 
-        {/* Actual */}
-        <div className="col-span-4 sm:col-span-1 text-right font-mono text-xs font-semibold">
+        {/* Col 4: Actual */}
+        <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs font-semibold">
           {formatCurrency(b.spent)}
         </div>
 
-        {/* Remaining Pill + Delete button on hover */}
-        <div className="col-span-4 sm:col-span-2 flex items-center justify-end gap-1.5">
+        {/* Col 5: Remaining Pill + Delete button on hover */}
+        <div className="text-right tabular-nums whitespace-nowrap flex items-center justify-end gap-1">
           <span
-            className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold ${
+            className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold tabular-nums whitespace-nowrap ${
               isIncome
                 ? b.spent >= b.effectiveLimit && b.effectiveLimit > 0
                   ? retroDark
@@ -839,7 +853,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                 }
               }}
               title={`Remove ${b.category} from budget`}
-              className="opacity-0 group-hover:opacity-100 p-1 rounded text-slate-400 hover:text-rose-500 transition-opacity"
+              className="hidden sm:inline-flex opacity-0 group-hover:opacity-100 p-1 rounded text-slate-400 hover:text-rose-500 transition-opacity shrink-0"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -850,7 +864,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
       {/* Top Month Navigation & Actions Bar */}
       <div
         className={`rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 ${
@@ -922,7 +936,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
           )}
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <button
             type="button"
             onClick={handleDownloadBudgetCsv}
@@ -948,32 +962,35 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
       </div>
 
       {/* Monarch-Inspired Two-Column Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0">
         {/* LEFT MAIN COLUMN (lg:col-span-8) */}
-        <div className="lg:col-span-8 space-y-6">
+        <div className="lg:col-span-8 space-y-6 min-w-0">
           {/* 1. COLLAPSIBLE INCOME SECTION */}
           <div
-            className={`rounded-2xl border overflow-hidden ${
+            className={`rounded-2xl border overflow-hidden min-w-0 ${
               retroDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-xs'
             }`}
           >
             <div
               onClick={() => setIncomeCollapsed((prev) => !prev)}
-              className={`grid grid-cols-12 items-center gap-2 px-4 py-3.5 cursor-pointer select-none border-b ${
+              className={`${BUDGET_ROW_GRID_CLASS} px-4 py-3.5 cursor-pointer select-none border-b ${
                 retroDark
                   ? 'bg-slate-950/60 border-slate-800 hover:bg-slate-800/40'
                   : 'bg-slate-50/80 border-slate-200/80 hover:bg-slate-100/60'
               }`}
             >
-              <div className="col-span-12 sm:col-span-4 flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 {incomeCollapsed ? (
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                 ) : (
-                  <ChevronDown className="w-4 h-4 text-slate-400" />
+                  <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
                 )}
                 <span className="text-sm font-bold tracking-tight">Income</span>
+                <span className="hidden md:inline-block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  · Category
+                </span>
                 <span
-                  className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
+                  className={`text-[11px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${
                     retroDark
                       ? 'bg-emerald-950 text-emerald-300 border border-emerald-800/60'
                       : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
@@ -982,16 +999,16 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                   Inflows
                 </span>
               </div>
-              <div className="hidden sm:block sm:col-span-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="hidden sm:block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Progress
               </div>
-              <div className="col-span-4 sm:col-span-2 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-right tabular-nums whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Planned
               </div>
-              <div className="col-span-4 sm:col-span-1 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-right tabular-nums whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Actual
               </div>
-              <div className="col-span-4 sm:col-span-2 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-right tabular-nums whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Remaining
               </div>
             </div>
@@ -1068,12 +1085,12 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                                 actual: u.earned,
                               })
                             }
-                            className={`grid grid-cols-12 items-center gap-2 px-4 py-2.5 cursor-pointer ${
+                            className={`${BUDGET_ROW_GRID_CLASS} px-4 py-2.5 cursor-pointer ${
                               retroDark ? 'hover:bg-slate-800/50' : 'hover:bg-white'
                             }`}
                           >
-                            <div className="col-span-6 sm:col-span-4 flex items-center gap-2.5">
-                              <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-emerald-500/10 text-emerald-500">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-emerald-500/10 text-emerald-500 shrink-0">
                                 <BudgetCategoryIcon
                                   iconKey={u.iconKey}
                                   categoryName={u.category}
@@ -1081,14 +1098,14 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                                   className="w-3.5 h-3.5"
                                 />
                               </div>
-                              <div>
-                                <span className="text-xs font-semibold">{u.category}</span>
+                              <div className="min-w-0">
+                                <span className="text-xs font-semibold truncate">{u.category}</span>
                                 <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400">
                                   Unbudgeted ({u.transactions.length} tx)
                                 </span>
                               </div>
                             </div>
-                            <div className="hidden sm:block sm:col-span-3">
+                            <div className="hidden sm:block">
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -1106,13 +1123,13 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                                 + Set Planned Budget
                               </button>
                             </div>
-                            <div className="col-span-2 text-right font-mono text-xs text-slate-400">
+                            <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs text-slate-400">
                               $0.00
                             </div>
-                            <div className="col-span-2 sm:col-span-1 text-right font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                            <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                               {formatCurrency(u.earned)}
                             </div>
-                            <div className="col-span-2 text-right font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                            <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                               +{formatCurrency(u.earned)}
                             </div>
                           </div>
@@ -1124,20 +1141,21 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
 
                 {/* Total Income Footer Row */}
                 <div
-                  className={`grid grid-cols-12 items-center gap-2 px-4 py-3 border-t text-xs font-bold ${
+                  className={`${BUDGET_ROW_GRID_CLASS} px-4 py-3 border-t text-xs font-bold ${
                     retroDark
                       ? 'bg-slate-950/50 border-slate-800 text-slate-200'
                       : 'bg-slate-50/90 border-slate-200/80 text-slate-800'
                   }`}
                 >
-                  <div className="col-span-4 sm:col-span-7">Total Income</div>
-                  <div className="col-span-3 sm:col-span-2 text-right font-mono">
+                  <div className="min-w-0 truncate">Total Income</div>
+                  <div className="hidden sm:block" />
+                  <div className="text-right tabular-nums whitespace-nowrap font-mono">
                     {formatCurrency(summaryTotals.plannedIncome)}
                   </div>
-                  <div className="col-span-2 sm:col-span-1 text-right font-mono text-emerald-600 dark:text-emerald-400">
+                  <div className="text-right tabular-nums whitespace-nowrap font-mono text-emerald-600 dark:text-emerald-400">
                     {formatCurrency(summaryTotals.actualIncome)}
                   </div>
-                  <div className="col-span-3 sm:col-span-2 text-right font-mono">
+                  <div className="text-right tabular-nums whitespace-nowrap font-mono">
                     {formatCurrency(Math.max(0, summaryTotals.plannedIncome - summaryTotals.actualIncome))}
                   </div>
                 </div>
@@ -1147,40 +1165,43 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
 
           {/* 2. COLLAPSIBLE EXPENSES SECTION (Grouped by Parent Category) */}
           <div
-            className={`rounded-2xl border overflow-hidden ${
+            className={`rounded-2xl border overflow-hidden min-w-0 ${
               retroDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-xs'
             }`}
           >
             <div
               onClick={() => setExpensesCollapsed((prev) => !prev)}
-              className={`grid grid-cols-12 items-center gap-2 px-4 py-3.5 cursor-pointer select-none border-b ${
+              className={`${BUDGET_ROW_GRID_CLASS} px-4 py-3.5 cursor-pointer select-none border-b ${
                 retroDark
                   ? 'bg-slate-950/60 border-slate-800 hover:bg-slate-800/40'
                   : 'bg-slate-50/80 border-slate-200/80 hover:bg-slate-100/60'
               }`}
             >
-              <div className="col-span-12 sm:col-span-4 flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 {expensesCollapsed ? (
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                 ) : (
-                  <ChevronDown className="w-4 h-4 text-slate-400" />
+                  <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
                 )}
                 <span className="text-sm font-bold tracking-tight">Expenses</span>
-                <span className="text-xs text-slate-400 font-medium">
+                <span className="hidden md:inline-block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  · Category
+                </span>
+                <span className="text-xs text-slate-400 font-medium truncate">
                   ({allExpenseStatuses.length}{' '}
                   {allExpenseStatuses.length === 1 ? 'category' : 'categories'})
                 </span>
               </div>
-              <div className="hidden sm:block sm:col-span-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="hidden sm:block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Progress
               </div>
-              <div className="col-span-4 sm:col-span-2 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-right tabular-nums whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Planned
               </div>
-              <div className="col-span-4 sm:col-span-1 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-right tabular-nums whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Actual
               </div>
-              <div className="col-span-4 sm:col-span-2 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-right tabular-nums whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Remaining
               </div>
             </div>
@@ -1225,32 +1246,32 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                         {/* Parent Group Header Row */}
                         <div
                           onClick={() => toggleGroupCollapse(grp.group)}
-                          className={`grid grid-cols-12 items-center gap-2 px-4 py-2.5 cursor-pointer select-none ${
+                          className={`${BUDGET_ROW_GRID_CLASS} px-4 py-2.5 cursor-pointer select-none ${
                             retroDark
                               ? 'bg-slate-900/90 hover:bg-slate-800/60 text-slate-200'
                               : 'bg-slate-50/70 hover:bg-slate-100/70 text-slate-800'
                           }`}
                         >
-                          <div className="col-span-12 sm:col-span-4 flex items-center gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
                             {isGrpCollapsed ? (
-                              <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                              <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                             ) : (
-                              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                              <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                             )}
                             <BudgetCategoryIcon
                               iconKey={grp.iconKey}
                               groupName={grp.group}
-                              className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"
+                              className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
                             />
-                            <span className="text-xs font-bold uppercase tracking-wider">
+                            <span className="text-xs font-bold uppercase tracking-wider truncate">
                               {grp.group}
                             </span>
-                            <span className="text-[11px] text-slate-400">
+                            <span className="text-[11px] text-slate-400 shrink-0">
                               ({grp.items.length})
                             </span>
                           </div>
 
-                          <div className="hidden sm:block sm:col-span-3 px-1">
+                          <div className="hidden sm:block px-1">
                             <div
                               className={`h-1.5 w-full rounded-full overflow-hidden ${
                                 retroDark ? 'bg-slate-800' : 'bg-slate-200'
@@ -1265,13 +1286,13 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                             </div>
                           </div>
 
-                          <div className="col-span-4 sm:col-span-2 text-right font-mono text-xs font-semibold text-slate-500">
+                          <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs font-semibold text-slate-500">
                             {formatCurrency(grp.planned)}
                           </div>
-                          <div className="col-span-4 sm:col-span-1 text-right font-mono text-xs font-semibold text-slate-500">
+                          <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs font-semibold text-slate-500">
                             {formatCurrency(grp.actual)}
                           </div>
-                          <div className="col-span-4 sm:col-span-2 text-right font-mono text-xs font-bold">
+                          <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs font-bold">
                             <span
                               className={
                                 grpIsOver
@@ -1338,13 +1359,13 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                                 actual: u.spent,
                               })
                             }
-                            className={`grid grid-cols-12 items-center gap-2 px-4 py-3 cursor-pointer transition-colors ${
+                            className={`${BUDGET_ROW_GRID_CLASS} px-4 py-3 cursor-pointer transition-colors ${
                               retroDark ? 'hover:bg-slate-800/50' : 'hover:bg-white'
                             }`}
                           >
-                            <div className="col-span-12 sm:col-span-4 flex items-center gap-2.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
                               <div
-                                className={`w-8 h-8 rounded-lg flex items-center justify-center border ${
+                                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
                                   retroDark
                                     ? 'bg-rose-950/50 border-rose-800/60 text-rose-400'
                                     : 'bg-rose-50 border-rose-200 text-rose-600'
@@ -1362,18 +1383,18 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                                   <span className="font-semibold text-sm truncate">
                                     {u.category}
                                   </span>
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold shrink-0">
                                     Unbudgeted
                                   </span>
                                 </div>
-                                <p className="text-[10px] text-slate-400">
+                                <p className="text-[10px] text-slate-400 truncate">
                                   {u.group} · {u.transactions.length}{' '}
                                   {u.transactions.length === 1 ? 'transaction' : 'transactions'}
                                 </p>
                               </div>
                             </div>
 
-                            <div className="col-span-12 sm:col-span-3 flex items-center">
+                            <div className="hidden sm:flex items-center">
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -1392,15 +1413,15 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                               </button>
                             </div>
 
-                            <div className="col-span-4 sm:col-span-2 text-right font-mono text-xs text-slate-400">
+                            <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs text-slate-400">
                               $0.00
                             </div>
-                            <div className="col-span-4 sm:col-span-1 text-right font-mono text-xs font-semibold">
+                            <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs font-semibold">
                               {formatCurrency(u.spent)}
                             </div>
-                            <div className="col-span-4 sm:col-span-2 text-right">
+                            <div className="text-right tabular-nums whitespace-nowrap">
                               <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold ${
+                                className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold tabular-nums whitespace-nowrap ${
                                   retroDark
                                     ? 'bg-rose-950/90 text-rose-300 border border-rose-800/70'
                                     : 'bg-rose-50 text-rose-700 border border-rose-200'
@@ -1418,27 +1439,28 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
 
                 {/* Total Expenses Footer Row */}
                 <div
-                  className={`grid grid-cols-12 items-center gap-2 px-4 py-3 border-t text-xs font-bold ${
+                  className={`${BUDGET_ROW_GRID_CLASS} px-4 py-3 border-t text-xs font-bold ${
                     retroDark
                       ? 'bg-slate-950/50 border-slate-800 text-slate-200'
                       : 'bg-slate-50/90 border-slate-200/80 text-slate-800'
                   }`}
                 >
-                  <div className="col-span-4 sm:col-span-7">
+                  <div className="min-w-0 truncate">
                     Total Expenses
                     {unbudgetedData.totalUnbudgetedExpenses > 0 && (
                       <span className="ml-2 font-normal text-[11px] text-slate-400">
-                        (includes {formatCurrency(unbudgetedData.totalUnbudgetedExpenses)} unbudgeted)
+                        (incl. {formatCurrency(unbudgetedData.totalUnbudgetedExpenses)} unbudgeted)
                       </span>
                     )}
                   </div>
-                  <div className="col-span-3 sm:col-span-2 text-right font-mono">
+                  <div className="hidden sm:block" />
+                  <div className="text-right tabular-nums whitespace-nowrap font-mono">
                     {formatCurrency(summaryTotals.plannedExpenses)}
                   </div>
-                  <div className="col-span-2 sm:col-span-1 text-right font-mono">
+                  <div className="text-right tabular-nums whitespace-nowrap font-mono">
                     {formatCurrency(summaryTotals.totalActualExpenses)}
                   </div>
-                  <div className="col-span-3 sm:col-span-2 text-right font-mono">
+                  <div className="text-right tabular-nums whitespace-nowrap font-mono">
                     <span
                       className={
                         summaryTotals.expenseNetRemaining < 0

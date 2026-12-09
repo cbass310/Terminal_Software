@@ -19,6 +19,7 @@ import { Account, Transaction } from '../types/finance';
 import {
   calculateNetWorth,
   compute12MonthNetWorthTimeline,
+  formatAxisCurrencyTick,
   getTransactionCategoryAmounts,
 } from '../utils/financeEngine';
 import { CURRENT_MONTH_PREFIX } from '../utils/demoData';
@@ -186,18 +187,18 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
   }, [accounts, transactions, netWorthHorizon]);
 
   return (
-    <div className="tab-fade-slide-enter space-y-6">
+    <div className="tab-fade-slide-enter space-y-6 min-w-0 max-w-full overflow-x-hidden">
       {/* Row 1: Spending by Category (Donut Chart + Table) & Income vs. Expenses Over Time */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch min-w-0">
         {/* Spending by Category Donut (5 cols) */}
-        <section className="lg:col-span-5 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg p-5 flex flex-col justify-between transition-colors duration-200">
-          <div>
+        <section className="lg:col-span-5 min-w-0 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg p-5 flex flex-col justify-between transition-colors duration-200">
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">
                   Spending by Category
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 tabular-nums">
                   Total: {formatCurrency(totalCategorySpend)}
                 </p>
               </div>
@@ -226,7 +227,7 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
               </div>
             </div>
 
-            <div className="h-56 w-full flex items-center justify-center">
+            <div className="h-56 w-full min-w-0 flex items-center justify-center">
               {categoryBreakdown.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
@@ -294,8 +295,8 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
         </section>
 
         {/* Income vs. Expenses Over Time (7 cols) */}
-        <section className="lg:col-span-7 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg p-5 flex flex-col justify-between">
-          <div>
+        <section className="lg:col-span-7 min-w-0 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg p-5 flex flex-col justify-between">
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">
@@ -307,11 +308,11 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
               </div>
             </div>
 
-            <div className="h-80 w-full">
+            <div className="h-80 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart
                   data={incomeVsExpensesHistory}
-                  margin={{ top: 12, right: 16, left: 0, bottom: 0 }}
+                  margin={{ top: 12, right: 16, left: 4, bottom: 0 }}
                 >
                   <CartesianGrid
                     strokeDasharray="3 3"
@@ -326,11 +327,11 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
                   />
                   <YAxis
                     domain={CASHFLOW_Y_DOMAIN}
-                    tickFormatter={(v) => `$${v}`}
+                    tickFormatter={(v) => formatAxisCurrencyTick(Number(v), false)}
                     tick={{ fontSize: 11, fill: retroDark ? '#a1a1aa' : '#64748b' }}
                     axisLine={false}
                     tickLine={false}
-                    width={62}
+                    width={68}
                   />
                   <Tooltip
                     contentStyle={{
@@ -341,9 +342,9 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
                     }}
                     formatter={(val: unknown, name: unknown) => [
                       formatCurrency(Number(val ?? 0)),
-                      name === 'income'
+                      name === 'income' || name === 'Income'
                         ? 'Income'
-                        : name === 'expenses'
+                        : name === 'expenses' || name === 'Expenses'
                         ? 'Expenses'
                         : 'Net Surplus',
                     ]}
@@ -379,7 +380,7 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400 tabular-nums">
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-zinc-400 tabular-nums">
             <span>
               Nov 2026 Net Surplus:{' '}
               <strong className="text-[#00A86B] dark:text-[#00FF88]">
@@ -397,7 +398,7 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
       </div>
 
       {/* Row 2: Net Worth History over 6/12 Months */}
-      <section className="bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg p-5">
+      <section className="min-w-0 bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg p-5">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-zinc-100">
@@ -434,11 +435,11 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
           </div>
         </div>
 
-        <div className="h-72 w-full">
+        <div className="h-72 w-full min-w-0">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart
               data={netWorthHistory}
-              margin={{ top: 10, right: 16, left: 0, bottom: 0 }}
+              margin={{ top: 10, right: 16, left: 4, bottom: 0 }}
             >
               <defs>
                 <linearGradient id="nwGradient" x1="0" y1="0" x2="0" y2="1">
@@ -467,11 +468,11 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
               />
               <YAxis
                 domain={NET_WORTH_Y_DOMAIN}
-                tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
+                tickFormatter={(v) => formatAxisCurrencyTick(Number(v), true)}
                 tick={{ fontSize: 11, fill: retroDark ? '#a1a1aa' : '#64748b' }}
                 axisLine={false}
                 tickLine={false}
-                width={56}
+                width={62}
               />
               <Tooltip
                 contentStyle={{
