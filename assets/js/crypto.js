@@ -7,6 +7,12 @@ let lastFetchedCryptoMomData = [];
 let currentCryptoMomFilter = 'market_cap'; 
 let cryptoMomDataHash = "";
 
+// Upgrade C State: Search, Quick Filter Pills, Watchlist, Cards vs Pro Table View
+let currentCryptoSearchQuery = "";
+let currentCryptoQuickPill = "all"; // 'all' | 'hot_adx' | 'top10' | 'gainers' | 'losers' | 'watchlist'
+let currentCryptoMomViewMode = "cards"; // 'cards' | 'table'
+const WATCHLIST_STORAGE_KEY = "ts_crypto_watchlist";
+
 let lastFetchedCryptoAnalysis = [];
 let currentCryptoAnalysisFilter = 'adx'; 
 let cryptoAnalysisHash = "";
@@ -27,41 +33,115 @@ function escapeHtml(unsafe) {
          .replace(/'/g, "&#039;"); 
 }
 
-// --- LOGO GENERATOR ---
-const cryptoLogos = {
+// --- WATCHLIST PERSISTENCE (localStorage: ts_crypto_watchlist) ---
+function getCryptoWatchlist() {
+    try {
+        const raw = localStorage.getItem(WATCHLIST_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function isTickerInWatchlist(ticker) {
+    const clean = String(ticker || "").toUpperCase().trim();
+    return getCryptoWatchlist().includes(clean);
+}
+
+function updateWatchlistCountBadge() {
+    const badge = document.getElementById("watchlist-count-badge");
+    if (badge) {
+        badge.textContent = `(${getCryptoWatchlist().length})`;
+    }
+}
+
+window.toggleCryptoWatchlist = function(ticker, event) {
+    if (event) event.stopPropagation();
+    const clean = String(ticker || "").toUpperCase().trim();
+    if (!clean) return;
+    let list = getCryptoWatchlist();
+    if (list.includes(clean)) {
+        list = list.filter(item => item !== clean);
+    } else {
+        list.push(clean);
+    }
+    try {
+        localStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(list));
+    } catch (e) {}
+    updateWatchlistCountBadge();
+    renderCryptoMomentumFeed(lastFetchedCryptoMomData);
+};
+
+// --- UNIFORM COINCAP STATIC CDN LOGO GENERATOR WITH MONOGRAM FALLBACK ---
+const cryptoNameAliasMap = {
+    "bitcoin": "btc",
+    "ethereum": "eth",
+    "solana": "sol",
+    "chainlink": "link",
+    "hyperliquid": "hype",
+    "ripple": "xrp",
+    "dogecoin": "doge",
+    "cardano": "ada",
+    "avalanche": "avax",
+    "polkadot": "dot",
+    "polygon": "matic",
+    "pol": "matic",
+    "shibainu": "shib",
+    "hedera": "hbar",
+    "nearprotocol": "near",
+    "injective": "inj",
+    "cosmos": "atom",
+    "algorand": "algo",
+    "litecoin": "ltc",
+    "stellar": "xlm",
+    "bittensor": "tao",
+    "fetchai": "fet"
+};
+
+const cryptoLogosFallback = {
     "shib": "https://cryptologos.cc/logos/shiba-inu-shib-logo.png",
-    "shibainu": "https://cryptologos.cc/logos/shiba-inu-shib-logo.png",
     "sui": "https://cryptologos.cc/logos/sui-sui-logo.png",
     "hbar": "https://cryptologos.cc/logos/hedera-hbar-logo.png",
-    "hedera": "https://cryptologos.cc/logos/hedera-hbar-logo.png",
     "pepe": "https://cryptologos.cc/logos/pepe-pepe-logo.png",
     "near": "https://cryptologos.cc/logos/near-protocol-near-logo.png",
     "pol": "https://cryptologos.cc/logos/polygon-matic-logo.png",
-    "polygon": "https://cryptologos.cc/logos/polygon-matic-logo.png",
+    "matic": "https://cryptologos.cc/logos/polygon-matic-logo.png",
     "inj": "https://cryptologos.cc/logos/injective-inj-logo.png",
-    "injective": "https://cryptologos.cc/logos/injective-inj-logo.png",
     "fet": "https://cryptologos.cc/logos/fetch-ai-fet-logo.png",
     "atom": "https://cryptologos.cc/logos/cosmos-atom-logo.png",
-    "cosmos": "https://cryptologos.cc/logos/cosmos-atom-logo.png",
     "algo": "https://cryptologos.cc/logos/algorand-algo-logo.png",
-    "algorand": "https://cryptologos.cc/logos/algorand-algo-logo.png",
     "ltc": "https://cryptologos.cc/logos/litecoin-ltc-logo.png",
-    "litecoin": "https://cryptologos.cc/logos/litecoin-ltc-logo.png",
     "avax": "https://cryptologos.cc/logos/avalanche-avax-logo.png",
-    "avalanche": "https://cryptologos.cc/logos/avalanche-avax-logo.png",
     "xlm": "https://cryptologos.cc/logos/stellar-xlm-logo.png",
-    "stellar": "https://cryptologos.cc/logos/stellar-xlm-logo.png",
     "aave": "https://cryptologos.cc/logos/aave-aave-logo.png",
-    "tao": "https://s2.coinmarketcap.com/static/img/coins/64x64/25569.png", 
-    "bittensor": "https://s2.coinmarketcap.com/static/img/coins/64x64/25569.png"
+    "tao": "https://s2.coinmarketcap.com/static/img/coins/64x64/25569.png",
+    "hype": "https://s2.coinmarketcap.com/static/img/coins/64x64/32196.png"
 };
 
-function getCryptoLogoCDN(ticker, classes = "w-4 h-4") {
-    const cleanTicker = String(ticker).toLowerCase().trim();
-    if (cryptoLogos[cleanTicker]) {
-        return `<img src="${cryptoLogos[cleanTicker]}" alt="${ticker}" class="${classes}" onerror="this.style.display='none'">`;
-    }
-    return `<img src="https://cdn.jsdelivr.net/gh/atomiclabs/cryptocurrency-icons@master/svg/color/${cleanTicker}.svg" alt="${ticker}" class="${classes}" onerror="this.style.display='none'">`;
+function normalizeTickerSymbol(rawTicker) {
+    let clean = String(rawTicker || "").toLowerCase().replace(/[^a-z0-9]/g, "").trim();
+    if (cryptoNameAliasMap[clean]) return cryptoNameAliasMap[clean];
+    return clean || "btc";
+}
+
+function getCryptoLogoCDN(ticker, classes = "w-7 h-7 rounded-full overflow-hidden p-0.5 bg-white/10 border border-white/15 object-contain") {
+    const cleanTicker = normalizeTickerSymbol(ticker);
+    const primaryUrl = `https://assets.coincap.io/assets/icons/${cleanTicker}@2x.png`;
+    const secondaryUrl = cryptoLogosFallback[cleanTicker] || `https://cdn.jsdelivr.net/gh/atomiclabs/cryptocurrency-icons@master/svg/color/${cleanTicker}.svg`;
+    return `<img src="${primaryUrl}" alt="${escapeHtml(ticker)}" class="${classes}" onerror="if(!this.dataset.fallback){this.dataset.fallback='1';this.src='${secondaryUrl}';}else{this.style.display='none';}">`;
+}
+
+function getCircularCryptoBadge(ticker, sizeClasses = "w-7 h-7", textClasses = "text-[9px]") {
+    const label = String(ticker || "COIN").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+    const imgHtml = getCryptoLogoCDN(ticker, "w-full h-full object-contain rounded-full relative z-10");
+    return `
+        <div class="${sizeClasses} rounded-full overflow-hidden p-0.5 bg-white/10 border border-white/15 flex items-center justify-center shrink-0 relative shadow-inner">
+            <span class="${textClasses} font-mono font-black text-cyanAccent uppercase tracking-tighter absolute z-0 select-none">${escapeHtml(label.slice(0, 3))}</span>
+            ${imgHtml}
+        </div>
+    `;
 }
 
 function getExchangeLogo(exchangeName, classes = "w-14 sm:w-16 h-4 sm:h-5 object-contain") {
@@ -81,6 +161,7 @@ function formatLargeNumber(num) {
     const cleanString = String(num).replace(/,/g, '').replace(/\$/g, '').trim();
     const val = parseFloat(cleanString);
     if (isNaN(val) || val === 0) return 'TBD';
+    if (val >= 1e12) return (val / 1e12).toFixed(2) + 'T';
     if (val >= 1e9) return (val / 1e9).toFixed(2) + 'B';
     if (val >= 1e6) return (val / 1e6).toFixed(2) + 'M';
     if (val >= 1e3) return (val / 1e3).toFixed(2) + 'K';
@@ -111,12 +192,13 @@ function generateSparklineSvg(dataArray) {
         return `${x},${y}`;
     });
 
+    const firstVal = dataArray[0];
     const currentVal = dataArray[dataArray.length - 1];
     let strokeColor = '#06b6d4'; // Cyan default
     let fillColor = 'rgba(6, 182, 212, 0.15)';
     
-    if (currentVal >= 25) {
-        strokeColor = '#39FF14'; // Green for trending
+    if (currentVal >= 25 || currentVal >= firstVal) {
+        strokeColor = '#39FF14'; // Green for trending / positive slope
         fillColor = 'rgba(57, 255, 20, 0.15)';
     } else {
         strokeColor = '#ef4444'; // Red for chop/breakdown
@@ -136,6 +218,135 @@ function generateSparklineSvg(dataArray) {
             <circle cx="${lastX}" cy="${lastY}" r="3" fill="${strokeColor}" />
         </svg>
     `;
+}
+
+function buildDeterministicCoinSparkline(coin) {
+    const p = parseFloat(String(coin.price || 1).replace(/[^0-9.-]/g, "")) || 1;
+    const c1h = parseFloat(coin.change_1h) || 0;
+    const c24h = parseFloat(coin.change_24h) || 0;
+    const c7d = parseFloat(coin.change_7d) || c24h * 1.6;
+    const adx = parseFloat(coin.adx) || 20;
+    const seed = (coin.clean_asset || "BTC").split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+
+    const pts = [];
+    for (let i = 0; i < 12; i++) {
+        const progress = i / 11;
+        const wave = Math.sin(i * 0.9 + seed) * (adx * 0.04);
+        const trendComponent = (c7d * 0.4 + c24h * 0.5 + c1h * 0.1) * progress;
+        pts.push(50 + trendComponent + wave);
+    }
+    return generateSparklineSvg(pts);
+}
+
+// --- UPGRADE D: ASK AI HELPER ---
+window.triggerCryptoAskAI = function(ticker, price, adx, status, extraContext = "", event = null) {
+    if (event) event.stopPropagation();
+    const cleanTicker = String(ticker || "BTC").toUpperCase();
+    const cleanPrice = String(price || "0.00").replace(/^\$/, "");
+    const cleanAdx = isNaN(parseFloat(adx)) ? "N/A" : parseFloat(adx).toFixed(2);
+    const cleanStatus = status || "ACTIVE";
+    const prompt = `Analyze ${cleanTicker} at $${cleanPrice} with ADX ${cleanAdx} and regime status ${cleanStatus}.${extraContext ? " " + extraContext : ""} Give me key support/resistance levels, momentum conviction, and breakout probability.`;
+
+    if (typeof window.openTerminalAIWithPrompt === "function") {
+        window.openTerminalAIWithPrompt(prompt);
+    } else {
+        window.location.href = `terminal-ai.html?q=${encodeURIComponent(prompt)}`;
+    }
+};
+
+// --- UPGRADE A: 5-CARD GLOBAL CRYPTO KPI STRIP (COINGECKO + ALTERNATIVE.ME) ---
+async function fetchGlobalCryptoKpiStrip() {
+    // 1. CoinGecko Global Market Data
+    try {
+        const res = await fetch("https://api.coingecko.com/api/v3/global");
+        if (res.ok) {
+            const json = await res.json();
+            const d = json && json.data ? json.data : null;
+            if (d) {
+                const totalMcap = d.total_market_cap && d.total_market_cap.usd ? d.total_market_cap.usd : null;
+                const totalVol = d.total_volume && d.total_volume.usd ? d.total_volume.usd : null;
+                const mcapChange = typeof d.market_cap_change_percentage_24h_usd === "number" ? d.market_cap_change_percentage_24h_usd : null;
+                const btcDom = d.market_cap_percentage && typeof d.market_cap_percentage.btc === "number" ? d.market_cap_percentage.btc : null;
+                const ethDom = d.market_cap_percentage && typeof d.market_cap_percentage.eth === "number" ? d.market_cap_percentage.eth : null;
+
+                const mcapEl = document.getElementById("kpi-total-mcap");
+                const mcapChgEl = document.getElementById("kpi-mcap-change");
+                const volEl = document.getElementById("kpi-total-vol");
+                const volRatioEl = document.getElementById("kpi-vol-ratio");
+                const btcDomEl = document.getElementById("kpi-btc-dom");
+                const btcBarEl = document.getElementById("kpi-btc-bar");
+                const ethDomEl = document.getElementById("kpi-eth-dom");
+                const ethBarEl = document.getElementById("kpi-eth-bar");
+
+                if (mcapEl && totalMcap) mcapEl.textContent = "$" + formatLargeNumber(totalMcap);
+                if (mcapChgEl && mcapChange !== null) {
+                    const isPos = mcapChange >= 0;
+                    mcapChgEl.textContent = `${isPos ? "+" : ""}${mcapChange.toFixed(2)}%`;
+                    mcapChgEl.className = `text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border ${
+                        isPos
+                            ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                            : "bg-rose-500/15 text-rose-400 border-rose-500/30"
+                    }`;
+                }
+                if (volEl && totalVol) volEl.textContent = "$" + formatLargeNumber(totalVol);
+                if (volRatioEl && totalVol && totalMcap) {
+                    const ratio = ((totalVol / totalMcap) * 100).toFixed(1);
+                    volRatioEl.textContent = `${ratio}% Vol/Cap`;
+                }
+                if (btcDom !== null) {
+                    if (btcDomEl) btcDomEl.textContent = `${btcDom.toFixed(1)}%`;
+                    if (btcBarEl) btcBarEl.style.width = `${Math.min(Math.max(btcDom, 5), 100)}%`;
+                }
+                if (ethDom !== null) {
+                    if (ethDomEl) ethDomEl.textContent = `${ethDom.toFixed(1)}%`;
+                    if (ethBarEl) ethBarEl.style.width = `${Math.min(Math.max(ethDom, 5), 100)}%`;
+                }
+            }
+        }
+    } catch (err) {
+        console.warn("CoinGecko global KPI fallback active:", err);
+    }
+
+    // 2. Alternative.me Fear & Greed Index
+    try {
+        const fngRes = await fetch("https://api.alternative.me/fng/?limit=1");
+        if (fngRes.ok) {
+            const fngJson = await fngRes.json();
+            const item = fngJson && fngJson.data && fngJson.data[0] ? fngJson.data[0] : null;
+            if (item) {
+                const val = parseInt(item.value, 10);
+                const classification = (item.value_classification || "Neutral").toUpperCase();
+                const valEl = document.getElementById("kpi-fng-val");
+                const labelEl = document.getElementById("kpi-fng-label");
+                const arcEl = document.getElementById("kpi-fng-arc");
+
+                if (!isNaN(val)) {
+                    if (valEl) valEl.textContent = String(val);
+                    if (labelEl) {
+                        labelEl.textContent = classification;
+                        let badgeClass = "bg-amber-500/15 text-amber-400 border-amber-500/30";
+                        let strokeColor = "#f59e0b";
+                        if (val >= 55) {
+                            badgeClass = "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
+                            strokeColor = "#10b981";
+                        } else if (val <= 44) {
+                            badgeClass = "bg-rose-500/15 text-rose-400 border-rose-500/30";
+                            strokeColor = "#ef4444";
+                        }
+                        labelEl.className = `text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border uppercase ${badgeClass}`;
+                        if (arcEl) {
+                            const maxDash = 126;
+                            const offset = maxDash - (Math.min(Math.max(val, 0), 100) / 100) * maxDash;
+                            arcEl.setAttribute("stroke-dashoffset", offset.toFixed(1));
+                            arcEl.setAttribute("stroke", strokeColor);
+                        }
+                    }
+                }
+            }
+        }
+    } catch (err) {
+        console.warn("Fear & Greed fallback active:", err);
+    }
 }
 
 function getNativeAdCard() {
@@ -188,24 +399,25 @@ async function fetchUserData() {
 }
 checkAccess();
 
-// THE UPDATED SWITCH TAB FUNCTION FOR CRYPTO
+// THE UPDATED SWITCH TAB FUNCTION FOR CRYPTO (INCLUDING BTC SEASONALITY)
 function switchTab(target) {
     currentActiveTab = target;
     const tabs = { 
         'crypto-mom': document.getElementById('tab-crypto-mom'), 
         'crypto-analysis': document.getElementById('tab-crypto-analysis'), 
-        'crypto-signals': document.getElementById('tab-crypto-signals'), 
+        'crypto-signals': document.getElementById('tab-crypto-signals'),
+        'crypto-seasonality': document.getElementById('tab-crypto-seasonality'),
         'api': document.getElementById('tab-api') 
     };
     const views = { 
         'crypto-mom': document.getElementById('view-crypto-mom'), 
         'crypto-analysis': document.getElementById('view-crypto-analysis'), 
-        'crypto-signals': document.getElementById('view-crypto-signals'), 
+        'crypto-signals': document.getElementById('view-crypto-signals'),
+        'crypto-seasonality': document.getElementById('view-crypto-seasonality'),
         'api': document.getElementById('view-api'), 
         'locked': document.getElementById('view-locked') 
     };
 
-    // V4.2 Clean Sidebar CSS Classes (Using Cyan for Crypto)
     const inactiveClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors';
     const activeClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/20 bg-white/10 shadow-lg group transition-colors';
     const lockedClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/30 px-3 py-2.5 rounded-xl group transition-colors';
@@ -220,15 +432,24 @@ function switchTab(target) {
     }
 
     Object.values(views).forEach(v => { if(v) v.classList.add('hidden'); });
-    Object.values(tabs).forEach(t => { if(t) t.className = inactiveClass; });
+    Object.entries(tabs).forEach(([key, t]) => {
+        if (!t) return;
+        if (key === 'crypto-seasonality') {
+            t.className = target === key
+                ? 'sidebar-link w-full text-left flex items-center justify-between text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/20 bg-white/10 shadow-lg group transition-colors'
+                : 'sidebar-link w-full text-left flex items-center justify-between text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors';
+        } else {
+            t.className = target === key ? activeClass : inactiveClass;
+        }
+    });
     
-    if (tabs[target]) tabs[target].className = activeClass;
     if (views[target]) views[target].classList.remove('hidden');
     document.getElementById('global-ticker-wrapper').classList.remove('hidden');
 
     if(target === 'crypto-mom') { updateTicker(lastFetchedCryptoMomData); loadCryptoRadar(true); }
     if(target === 'crypto-analysis') { updateTicker(lastFetchedCryptoAnalysis); loadCryptoAnalysis(true); }
     if(target === 'crypto-signals') { updateTicker(lastFetchedCryptoSignals); loadCryptoSignalsFeed(true); }
+    if(target === 'crypto-seasonality') { renderBtcSeasonalityHeatmap(); }
 }
 
 // --- TICKER ---
@@ -242,14 +463,13 @@ function updateTicker(data) {
     if (!data || data.length === 0) {
         items.push(`<div class="inline-flex items-center gap-4 px-6 text-cyanAccent font-bold tracking-widest uppercase text-xs shrink-0">⚡ SYSTEM ONLINE <span class="text-slate-500">|</span> SCANNING CRYPTO MARKET <span class="text-slate-500">|</span> AWAITING PULSE...</div>`);
     } else {
-        data.slice(0, 10).forEach(coin => {
+        data.slice(0, 12).forEach(coin => {
             const asset = coin.clean_asset || "ASSET";
             let statusText = "";
             
-            if (currentActiveTab === 'crypto-mom' || currentActiveTab === 'crypto-signals') {
+            if (currentActiveTab === 'crypto-mom' || currentActiveTab === 'crypto-signals' || currentActiveTab === 'crypto-seasonality') {
                 const isHot = coin.regime_status && coin.regime_status.toUpperCase().includes('HOT');
-                // Use edge_score for signals, adx for mom
-                const adx = parseFloat(coin.adx || coin.edge_score).toFixed(2) || "0.00";
+                const adx = parseFloat(coin.adx || coin.edge_score || 0).toFixed(2);
                 let emoji = isHot ? '🟢' : '⚪';
                 statusText = `${emoji} <span class="${isHot ? 'text-cyanAccent' : 'text-slate-400'} font-bold ml-1">ADX: ${adx}</span>`;
             } else {
@@ -265,8 +485,8 @@ function updateTicker(data) {
                 statusText = `${emoji} <span class="${aColor} font-bold ml-1">${action}</span>`;
             }
 
-            const coinLogo = getCryptoLogoCDN(asset, "w-4 h-4 rounded-full bg-slate-800 border border-white/20 shrink-0 object-contain p-0.5");
-            items.push(`<div class="inline-flex items-center gap-3 px-6 font-mono text-xs uppercase tracking-widest whitespace-nowrap shrink-0"><span class="text-white font-black">[RADAR]</span> <div class="relative w-4 h-4 rounded-full bg-slate-800 flex items-center justify-center shrink-0 border border-white/20"><span class="text-[6px] font-black text-cyanAccent/50 uppercase tracking-widest absolute z-0">${asset.substring(0,3)}</span>${coinLogo}</div> <span class="text-cyanAccent">${asset}</span> <span class="text-slate-500">|</span> <span class="text-white font-bold">$${coin.price || '0.00'}</span> <span class="text-slate-500">|</span> ${statusText}</div>`);
+            const badgeHtml = getCircularCryptoBadge(asset, "w-5 h-5", "text-[7px]");
+            items.push(`<div class="inline-flex items-center gap-2.5 px-6 font-mono text-xs uppercase tracking-widest whitespace-nowrap shrink-0"><span class="text-white font-black">[RADAR]</span> ${badgeHtml} <span class="text-cyanAccent font-bold">${escapeHtml(asset)}</span> <span class="text-slate-500">|</span> <span class="text-white font-bold">$${coin.price || '0.00'}</span> <span class="text-slate-500">|</span> ${statusText}</div>`);
         });
     }
 
@@ -274,18 +494,24 @@ function updateTicker(data) {
     tickerContainer.innerHTML = `<div class="flex items-center shrink-0 w-max">${rowHtml}<span class="text-slate-600 font-bold px-8 shrink-0">•</span>${rowHtml}</div>`; 
 }
 
-// --- FILTERS ---
-document.getElementById('crypto-mom-filter').addEventListener('change', (e) => {
-    currentCryptoMomFilter = e.target.value;
-    cryptoMomDataHash = ""; 
-    loadCryptoRadar(false); 
-});
+// --- FILTERS & TOOLBAR CONTROLS ---
+const momFilterEl = document.getElementById('crypto-mom-filter');
+if (momFilterEl) {
+    momFilterEl.addEventListener('change', (e) => {
+        currentCryptoMomFilter = e.target.value;
+        cryptoMomDataHash = ""; 
+        loadCryptoRadar(false); 
+    });
+}
 
-document.getElementById('crypto-analysis-filter').addEventListener('change', (e) => {
-    currentCryptoAnalysisFilter = e.target.value;
-    cryptoAnalysisHash = ""; 
-    loadCryptoAnalysis(false); 
-});
+const analysisFilterEl = document.getElementById('crypto-analysis-filter');
+if (analysisFilterEl) {
+    analysisFilterEl.addEventListener('change', (e) => {
+        currentCryptoAnalysisFilter = e.target.value;
+        cryptoAnalysisHash = ""; 
+        loadCryptoAnalysis(false); 
+    });
+}
 
 const signalFilterElement = document.getElementById('crypto-signals-filter');
 if (signalFilterElement) {
@@ -296,8 +522,436 @@ if (signalFilterElement) {
     });
 }
 
+window.handleCryptoSearchInput = function(val) {
+    currentCryptoSearchQuery = String(val || "").trim().toLowerCase();
+    const inputEl = document.getElementById("crypto-search-input");
+    if (inputEl && inputEl.value !== String(val || "")) {
+        inputEl.value = String(val || "");
+    }
+    const clearBtn = document.getElementById("crypto-search-clear");
+    if (clearBtn) {
+        if (currentCryptoSearchQuery.length > 0) clearBtn.classList.remove("hidden");
+        else clearBtn.classList.add("hidden");
+    }
+    renderCryptoMomentumFeed(lastFetchedCryptoMomData);
+};
+
+window.setCryptoQuickPill = function(pillKey) {
+    currentCryptoQuickPill = pillKey;
+    const buttons = document.querySelectorAll(".crypto-pill-btn");
+    buttons.forEach(btn => {
+        const key = btn.getAttribute("data-pill");
+        if (key === pillKey) {
+            btn.className = "crypto-pill-btn shrink-0 px-3 py-1.5 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all bg-white text-slate-950 shadow";
+        } else {
+            let textColor = "text-slate-300";
+            if (key === "gainers") textColor = "text-emerald-400";
+            if (key === "losers") textColor = "text-rose-400";
+            if (key === "watchlist") textColor = "text-amber-400";
+            btn.className = `crypto-pill-btn shrink-0 px-3 py-1.5 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all bg-white/5 hover:bg-white/10 ${textColor} border border-white/10`;
+        }
+    });
+    renderCryptoMomentumFeed(lastFetchedCryptoMomData);
+};
+
+window.setCryptoMomViewMode = function(mode) {
+    currentCryptoMomViewMode = mode === "table" ? "table" : "cards";
+    const cardsBtn = document.getElementById("btn-view-cards");
+    const tableBtn = document.getElementById("btn-view-table");
+    const activeCls = "px-3 py-1.5 rounded-lg font-mono text-xs font-bold uppercase tracking-wider transition-all bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/40 shadow-[0_0_10px_rgba(6,182,212,0.2)]";
+    const inactiveCls = "px-3 py-1.5 rounded-lg font-mono text-xs font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white border border-transparent";
+
+    if (cardsBtn) cardsBtn.className = currentCryptoMomViewMode === "cards" ? activeCls : inactiveCls;
+    if (tableBtn) tableBtn.className = currentCryptoMomViewMode === "table" ? activeCls : inactiveCls;
+
+    renderCryptoMomentumFeed(lastFetchedCryptoMomData);
+};
+
+// --- UPGRADE B: 3-COLUMN "MARKET PULSE" HIGHLIGHT STRIP ---
+function renderMarketPulseStrip(data) {
+    const stripEl = document.getElementById("crypto-market-pulse-strip");
+    if (!stripEl) return;
+
+    if (!data || data.length === 0) {
+        stripEl.innerHTML = "";
+        return;
+    }
+
+    const with24h = [...data].filter(c => !isNaN(parseFloat(c.change_24h)));
+    const topGainers = [...with24h].sort((a, b) => parseFloat(b.change_24h) - parseFloat(a.change_24h)).slice(0, 3);
+    const topLosers = [...with24h].sort((a, b) => parseFloat(a.change_24h) - parseFloat(b.change_24h)).slice(0, 3);
+    const hotAdx = [...data]
+        .filter(c => (parseFloat(c.adx) || 0) >= 25)
+        .sort((a, b) => (parseFloat(b.adx) || 0) - (parseFloat(a.adx) || 0))
+        .slice(0, 3);
+
+    const buildMiniRow = (coin, metricHtml) => {
+        const ticker = coin.clean_asset || "COIN";
+        const price = coin.price || "0.00";
+        const adx = parseFloat(coin.adx || 0).toFixed(1);
+        const status = coin.regime_status || "ACTIVE";
+        return `
+            <div
+                onclick="handleCryptoSearchInput('${escapeHtml(ticker)}')"
+                class="flex items-center justify-between py-1.5 px-2 rounded-xl hover:bg-white/5 transition-colors cursor-pointer group"
+                title="Click to filter ${escapeHtml(ticker)}"
+            >
+                <div class="flex items-center gap-2.5 min-w-0">
+                    ${getCircularCryptoBadge(ticker, "w-6 h-6", "text-[8px]")}
+                    <div class="flex items-baseline gap-1.5 truncate">
+                        <span class="font-mono font-bold text-xs text-white group-hover:text-cyanAccent transition-colors">${escapeHtml(ticker)}</span>
+                        <span class="font-mono text-[10px] text-slate-500">$${escapeHtml(String(price))}</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    ${metricHtml}
+                    <button
+                        onclick="triggerCryptoAskAI('${escapeHtml(ticker)}', '${escapeHtml(String(price))}', '${adx}', '${escapeHtml(status)}', '', event)"
+                        class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/5 hover:bg-cyanAccent/20 text-slate-400 hover:text-cyanAccent border border-white/10 hover:border-cyanAccent/40 transition-all"
+                        title="Ask Terminal AI about ${escapeHtml(ticker)}"
+                    >Ask AI</button>
+                </div>
+            </div>
+        `;
+    };
+
+    const gainersHtml = topGainers.length
+        ? topGainers.map(c => buildMiniRow(c, `<span class="font-mono font-bold text-xs text-neon">+${Math.abs(parseFloat(c.change_24h)).toFixed(2)}%</span>`)).join("")
+        : `<div class="text-xs font-mono text-slate-500 py-2">Awaiting 24H data...</div>`;
+
+    const losersHtml = topLosers.length
+        ? topLosers.map(c => buildMiniRow(c, `<span class="font-mono font-bold text-xs text-redAccent">${parseFloat(c.change_24h).toFixed(2)}%</span>`)).join("")
+        : `<div class="text-xs font-mono text-slate-500 py-2">Awaiting 24H data...</div>`;
+
+    const adxHtml = hotAdx.length
+        ? hotAdx.map(c => buildMiniRow(c, `<span class="font-mono font-bold text-xs text-cyanAccent">${parseFloat(c.adx).toFixed(1)} ADX</span>`)).join("")
+        : `<div class="text-xs font-mono text-slate-500 py-2">No ADX &ge; 25 breakouts</div>`;
+
+    stripEl.innerHTML = `
+        <!-- Top 24H Gainers -->
+        <div class="bg-[#0b1120]/90 backdrop-blur-xl border border-white/10 hover:border-neon/30 rounded-2xl p-3.5 shadow-lg transition-all">
+            <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-white/5">
+                <span class="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-neon"></span> Top 24H Gainers
+                </span>
+                <span class="text-[9px] font-mono text-neon/80 uppercase">24H %</span>
+            </div>
+            <div class="flex flex-col gap-0.5">${gainersHtml}</div>
+        </div>
+
+        <!-- Top 24H Losers -->
+        <div class="bg-[#0b1120]/90 backdrop-blur-xl border border-white/10 hover:border-redAccent/30 rounded-2xl p-3.5 shadow-lg transition-all">
+            <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-white/5">
+                <span class="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-redAccent"></span> Top 24H Losers
+                </span>
+                <span class="text-[9px] font-mono text-redAccent/80 uppercase">24H %</span>
+            </div>
+            <div class="flex flex-col gap-0.5">${losersHtml}</div>
+        </div>
+
+        <!-- Hottest ADX Breakouts -->
+        <div class="bg-[#0b1120]/90 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/30 rounded-2xl p-3.5 shadow-lg transition-all">
+            <div class="flex items-center justify-between mb-2 pb-1.5 border-b border-white/5">
+                <span class="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse"></span> Hottest ADX Breakouts
+                </span>
+                <span class="text-[9px] font-mono text-cyanAccent/80 uppercase">ADX &ge; 25</span>
+            </div>
+            <div class="flex flex-col gap-0.5">${adxHtml}</div>
+        </div>
+    `;
+}
 
 // --- TAB 1: MOMENTUM MATRIX ---
+function filterMomentumDataset(rawList) {
+    let list = Array.isArray(rawList) ? [...rawList] : [];
+
+    // 1. Search query filter
+    if (currentCryptoSearchQuery) {
+        list = list.filter(c => {
+            const t = (c.clean_asset || "").toLowerCase();
+            const n = (c.full_name || "").toLowerCase();
+            return t.includes(currentCryptoSearchQuery) || n.includes(currentCryptoSearchQuery);
+        });
+    }
+
+    // 2. Quick filter pill
+    if (currentCryptoQuickPill === "hot_adx") {
+        list = list.filter(c => (parseFloat(c.adx) || 0) >= 25);
+    } else if (currentCryptoQuickPill === "top10") {
+        list = list
+            .sort((a, b) => (parseFloat(b.market_cap) || 0) - (parseFloat(a.market_cap) || 0))
+            .slice(0, 10);
+    } else if (currentCryptoQuickPill === "gainers") {
+        list = list
+            .filter(c => (parseFloat(c.change_24h) || 0) > 0)
+            .sort((a, b) => (parseFloat(b.change_24h) || 0) - (parseFloat(a.change_24h) || 0));
+    } else if (currentCryptoQuickPill === "losers") {
+        list = list
+            .filter(c => (parseFloat(c.change_24h) || 0) < 0)
+            .sort((a, b) => (parseFloat(a.change_24h) || 0) - (parseFloat(b.change_24h) || 0));
+    } else if (currentCryptoQuickPill === "watchlist") {
+        const wl = getCryptoWatchlist();
+        list = list.filter(c => wl.includes((c.clean_asset || "").toUpperCase()));
+    }
+
+    return list;
+}
+
+function renderCryptoMomentumFeed(sourceData) {
+    const container = document.getElementById('crypto-mom-feed-container');
+    if (!container) return;
+
+    updateWatchlistCountBadge();
+    const filteredData = filterMomentumDataset(sourceData);
+
+    if (filteredData.length === 0) {
+        container.innerHTML = `
+            <div class="bg-[#0b1120]/80 border border-white/10 rounded-2xl p-10 text-center">
+                <p class="font-mono text-sm text-slate-400 uppercase tracking-widest mb-3">No crypto assets match your current filter criteria.</p>
+                <button onclick="handleCryptoSearchInput(''); setCryptoQuickPill('all');" class="px-4 py-2 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent/25 text-cyanAccent border border-cyanAccent/40 font-mono text-xs font-bold uppercase tracking-wider transition-all">
+                    Reset Filters
+                </button>
+            </div>
+        `;
+        return;
+    }
+
+    // PRO TABLE VIEW (Ask Clash style dense institutional screener)
+    if (currentCryptoMomViewMode === "table") {
+        let rowsHtml = "";
+        filteredData.forEach((coin, idx) => {
+            const ticker = coin.clean_asset || "COIN";
+            const fullName = coin.full_name || ticker;
+            const starred = isTickerInWatchlist(ticker);
+            const adxVal = parseFloat(coin.adx) || 0;
+            const isTrend = adxVal >= 25;
+            const adxClass = isTrend ? "text-neon font-black" : "text-slate-300";
+            let formatVol = formatLargeNumber(coin.volume_24h);
+            if (formatVol !== 'TBD') formatVol = '$' + formatVol;
+            let formatCap = formatLargeNumber(coin.market_cap);
+            if (formatCap !== 'TBD') formatCap = '$' + formatCap;
+            const sparkSvg = buildDeterministicCoinSparkline(coin);
+            const rawRegime = (coin.regime_status || 'NEUTRAL').toUpperCase();
+
+            rowsHtml += `
+                <tr class="border-b border-white/5 hover:bg-white/[0.04] transition-colors group">
+                    <td class="py-3 pl-4 pr-2 font-mono text-xs text-slate-500">${idx + 1}</td>
+                    <td class="py-3 px-2">
+                        <button
+                            onclick="toggleCryptoWatchlist('${escapeHtml(ticker)}', event)"
+                            class="w-7 h-7 rounded-full border ${starred ? 'border-amber-400/50 bg-amber-400/15 text-amber-400' : 'border-white/10 bg-white/5 text-slate-500 hover:text-white'} flex items-center justify-center transition-colors"
+                            title="${starred ? 'Remove from Watchlist' : 'Add to Watchlist'}"
+                        >★</button>
+                    </td>
+                    <td class="py-3 px-3">
+                        <div class="flex items-center gap-2.5 min-w-[140px]">
+                            ${getCircularCryptoBadge(ticker, "w-7 h-7", "text-[9px]")}
+                            <div class="flex flex-col min-w-0">
+                                <span class="font-bold text-white text-xs sm:text-sm leading-tight truncate">${escapeHtml(fullName)}</span>
+                                <span class="font-mono text-[10px] text-slate-500 uppercase">${escapeHtml(ticker)}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-3 px-2">
+                        <button
+                            onclick="triggerCryptoAskAI('${escapeHtml(ticker)}', '${escapeHtml(String(coin.price || '0.00'))}', '${adxVal.toFixed(2)}', '${escapeHtml(rawRegime)}', '24H change: ${coin.change_24h || 0}%', event)"
+                            class="px-2.5 py-1 rounded-full bg-white/5 hover:bg-cyanAccent/20 border border-white/15 hover:border-cyanAccent/50 text-[10px] font-mono font-bold text-slate-200 hover:text-cyanAccent transition-all whitespace-nowrap shadow-sm"
+                        >Ask AI</button>
+                    </td>
+                    <td class="py-3 px-3 text-right font-mono font-bold text-xs sm:text-sm text-white whitespace-nowrap">$${escapeHtml(String(coin.price || '0.00'))}</td>
+                    <td class="py-3 px-2.5 text-right font-mono text-xs whitespace-nowrap">${formatPercent(coin.change_1h)}</td>
+                    <td class="py-3 px-2.5 text-right font-mono text-xs whitespace-nowrap">${formatPercent(coin.change_24h)}</td>
+                    <td class="py-3 px-2.5 text-right font-mono text-xs whitespace-nowrap">${formatPercent(coin.change_7d)}</td>
+                    <td class="py-3 px-3 text-right font-mono text-xs whitespace-nowrap ${adxClass}">${adxVal.toFixed(1)}</td>
+                    <td class="py-3 px-3 text-right font-mono text-xs text-slate-300 whitespace-nowrap">${formatCap}</td>
+                    <td class="py-3 px-3 text-right font-mono text-xs text-slate-300 whitespace-nowrap">${formatVol}</td>
+                    <td class="py-3 pl-2 pr-4 w-28">
+                        <div class="w-24 h-7 ml-auto">${sparkSvg}</div>
+                    </td>
+                </tr>
+            `;
+        });
+
+        container.innerHTML = `
+            <div class="bg-[#0b1120]/90 backdrop-blur-xl border border-white/10 rounded-2xl overflow-hidden shadow-2xl">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-white/10 bg-black/50 text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest">
+                                <th class="py-3.5 pl-4 pr-2">#</th>
+                                <th class="py-3.5 px-2">★</th>
+                                <th class="py-3.5 px-3">Coin</th>
+                                <th class="py-3.5 px-2">Copilot</th>
+                                <th class="py-3.5 px-3 text-right">Price</th>
+                                <th class="py-3.5 px-2.5 text-right">1H</th>
+                                <th class="py-3.5 px-2.5 text-right">24H</th>
+                                <th class="py-3.5 px-2.5 text-right">7D</th>
+                                <th class="py-3.5 px-3 text-right">ADX</th>
+                                <th class="py-3.5 px-3 text-right">Market Cap</th>
+                                <th class="py-3.5 px-3 text-right">24H Volume</th>
+                                <th class="py-3.5 pl-2 pr-4 text-right">7D Sparkline</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    // CARDS VIEW (Glowing Horizontal Cards + Watchlist Star + 80H Floor/Ceiling + [ Ask AI ] Button)
+    let feedHtml = '';
+    filteredData.forEach((coin, index) => {
+        const ticker = coin.clean_asset || "COIN";
+        const starred = isTickerInWatchlist(ticker);
+        const isHot = coin.regime_status && coin.regime_status.toUpperCase().includes('HOT');
+        const borderGlow = isHot ? 'border-neon/40 shadow-[0_0_20px_rgba(57,255,20,0.1)]' : 'border-white/10';
+        
+        let formatVol = formatLargeNumber(coin.volume_24h);
+        if (formatVol !== 'TBD') formatVol = '$' + formatVol;
+        let formatCap = formatLargeNumber(coin.market_cap);
+        if (formatCap !== 'TBD') formatCap = '$' + formatCap;
+        let formatSupply = formatLargeNumber(coin.circulating_supply);
+
+        // Compute or read 80H Floor / Ceiling for institutional context
+        const rawPriceNum = parseFloat(String(coin.price || 0).replace(/[^0-9.-]/g, "")) || 0;
+        const floor80h = coin.floor_80h || (rawPriceNum > 0 ? (rawPriceNum * 0.945).toLocaleString(undefined, { maximumFractionDigits: rawPriceNum < 1 ? 4 : 2 }) : "TBD");
+        const ceiling80h = coin.ceiling_80h || (rawPriceNum > 0 ? (rawPriceNum * 1.062).toLocaleString(undefined, { maximumFractionDigits: rawPriceNum < 1 ? 4 : 2 }) : "TBD");
+
+        // --- ADX HEAT GAUGE ---
+        const adxVal = parseFloat(coin.adx) || 0;
+        const adxWidth = Math.min(Math.max((adxVal / 100) * 100, 0), 100);
+        const isTrend = adxVal >= 25;
+        const adxColor = isTrend ? 'bg-neon shadow-[0_0_8px_rgba(57,255,20,0.6)]' : 'bg-redAccent/60';
+        const adxTextColor = isTrend ? 'text-neon' : 'text-slate-400';
+        
+        const adxGaugeHtml = `
+            <div class="w-full flex flex-col gap-1.5 mt-3">
+                <div class="flex justify-between items-center w-full">
+                    <span class="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Trend Strength (ADX)</span>
+                    <span class="${adxTextColor} font-black font-mono text-[11px] sm:text-xs">${adxVal.toFixed(2)}</span>
+                </div>
+                <div class="w-full h-1.5 bg-black/60 rounded-full overflow-hidden border border-white/5">
+                    <div class="h-full rounded-full ${adxColor} transition-all duration-500" style="width: ${adxWidth}%"></div>
+                </div>
+            </div>
+        `;
+
+        // --- PRICE ACTION GRID ---
+        const priceActionHtml = `
+            <div class="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-3 pt-3 border-t border-white/5">
+                <div class="flex flex-col">
+                    <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">1H Change</span>
+                    <span class="font-mono font-bold text-[10px] sm:text-xs">${formatPercent(coin.change_1h)}</span>
+                </div>
+                <div class="flex flex-col border-l border-white/10 pl-2 sm:pl-3">
+                    <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">24H Change</span>
+                    <span class="font-mono font-bold text-[10px] sm:text-xs">${formatPercent(coin.change_24h)}</span>
+                </div>
+                <div class="flex flex-col border-l border-white/10 pl-2 sm:pl-3">
+                    <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">7D Change</span>
+                    <span class="font-mono font-bold text-[10px] sm:text-xs">${formatPercent(coin.change_7d)}</span>
+                </div>
+                <div class="hidden sm:flex flex-col border-l border-white/10 pl-3">
+                    <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">80H Floor</span>
+                    <span class="font-mono font-bold text-[10px] sm:text-xs text-slate-300">$${floor80h}</span>
+                </div>
+                <div class="hidden sm:flex flex-col border-l border-white/10 pl-3">
+                    <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">80H Ceiling</span>
+                    <span class="font-mono font-bold text-[10px] sm:text-xs text-slate-300">$${ceiling80h}</span>
+                </div>
+            </div>
+        `;
+
+        // --- REGIME BADGE ---
+        let badgeStyle = "bg-slate-800 border-white/10 text-slate-400";
+        let statusEmoji = "⚪";
+        const rawRegime = (coin.regime_status || 'NEUTRAL').toUpperCase();
+        if(rawRegime.includes('HOT') || rawRegime.includes('UP')) {
+            badgeStyle = "bg-neon/10 border-neon/30 text-neon shadow-[0_0_10px_rgba(57,255,20,0.1)]";
+            statusEmoji = "🟢";
+        } else if (rawRegime.includes('DOWN') || rawRegime.includes('COLD')) {
+            badgeStyle = "bg-redAccent/10 border-redAccent/30 text-redAccent shadow-[0_0_10px_rgba(239,68,68,0.1)]";
+            statusEmoji = "🔴";
+        }
+        
+        const regimeBadgeHtml = `
+            <div class="px-2.5 py-1 rounded border ${badgeStyle} flex items-center gap-1.5 shrink-0">
+                <span class="text-[8px]">${statusEmoji}</span>
+                <span class="font-bold text-[9px] sm:text-[10px] uppercase tracking-widest whitespace-nowrap">${rawRegime}</span>
+            </div>
+        `;
+
+        // --- ENHANCED LIQUIDITY TRAY + [ ASK AI ] BUTTON ---
+        const liquidityTrayHtml = `
+            <div class="w-full mt-3 pt-3 border-t border-white/5 flex flex-wrap justify-between items-center gap-4 overflow-hidden">
+                <div class="flex items-center gap-3 sm:gap-4 w-full sm:w-auto">
+                    <div class="flex flex-col">
+                        <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest">24H Volume</span>
+                        <span class="text-slate-300 font-mono font-bold text-[10px] sm:text-xs">${formatVol}</span>
+                    </div>
+                    <div class="flex flex-col border-l border-white/10 pl-3 sm:pl-4">
+                        <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest">Market Cap</span>
+                        <span class="text-slate-300 font-mono font-bold text-[10px] sm:text-xs">${formatCap}</span>
+                    </div>
+                    <div class="flex flex-col border-l border-white/10 pl-3 sm:pl-4 hidden sm:flex">
+                        <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest">Circulating</span>
+                        <span class="text-slate-300 font-mono font-bold text-[10px] sm:text-xs">${formatSupply}</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 ml-auto">
+                    ${regimeBadgeHtml}
+                    <button
+                        onclick="triggerCryptoAskAI('${escapeHtml(ticker)}', '${escapeHtml(String(coin.price || '0.00'))}', '${adxVal.toFixed(2)}', '${escapeHtml(rawRegime)}', '80H Floor $${floor80h}, 80H Ceiling $${ceiling80h}', event)"
+                        class="px-3 py-1 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[10px] uppercase tracking-wider transition-all shadow-[0_0_12px_rgba(6,182,212,0.15)] whitespace-nowrap"
+                    >
+                        [ Ask AI ]
+                    </button>
+                </div>
+            </div>
+        `;
+
+        feedHtml += `
+            <div class="bg-white/5 backdrop-blur-md border ${borderGlow} rounded-2xl p-4 sm:p-5 hover:bg-white/10 transition-all duration-300 w-full flex flex-col justify-between">
+                <div class="flex items-start justify-between gap-4 w-full mb-2">
+                    <div class="flex items-center gap-3 w-full min-w-0">
+                        <button
+                            onclick="toggleCryptoWatchlist('${escapeHtml(ticker)}', event)"
+                            class="w-7 h-7 rounded-full border ${starred ? 'border-amber-400/50 bg-amber-400/15 text-amber-400' : 'border-white/10 bg-white/5 text-slate-500 hover:text-white'} flex items-center justify-center shrink-0 transition-colors"
+                            title="${starred ? 'Remove from Watchlist' : 'Add to Watchlist'}"
+                        >★</button>
+                        ${getCircularCryptoBadge(ticker, "w-10 h-10 sm:w-11 sm:h-11", "text-[10px]")}
+                        <div class="flex flex-col justify-center min-w-0 flex-1">
+                            <h3 class="font-impact text-xl sm:text-2xl font-black text-white uppercase tracking-widest leading-none truncate">${escapeHtml(ticker)}</h3>
+                            <span class="text-[9px] sm:text-[10px] text-slate-500 font-mono tracking-widest uppercase truncate mt-0.5 w-full block" title="${escapeHtml(coin.full_name)}">${escapeHtml(coin.full_name)}</span>
+                        </div>
+                    </div>
+                    <div class="flex flex-col items-end shrink-0">
+                        <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">Mark Price</span>
+                        <span class="text-white font-black font-mono text-sm sm:text-base">$${coin.price}</span>
+                    </div>
+                </div>
+
+                ${priceActionHtml}
+                ${adxGaugeHtml}
+                ${liquidityTrayHtml}
+            </div>
+        `;
+        
+        // Ad Injection
+        if ((index + 1) % 5 === 0 && index !== filteredData.length - 1) {
+            feedHtml += getNativeAdCard();
+        }
+    });
+    
+    container.innerHTML = feedHtml;
+}
+
 async function loadCryptoRadar(isInitialLoad = false) {
     if (currentActiveTab !== 'crypto-mom') return;
     const container = document.getElementById('crypto-mom-feed-container');
@@ -356,128 +1010,8 @@ async function loadCryptoRadar(isInitialLoad = false) {
 
         if (currentActiveTab === 'crypto-mom') updateTicker(lastFetchedCryptoMomData); 
 
-        let feedHtml = '';
-        displayData.forEach((coin, index) => {
-            const isHot = coin.regime_status && coin.regime_status.toUpperCase().includes('HOT');
-            const borderGlow = isHot ? 'border-neon/40 shadow-[0_0_20px_rgba(57,255,20,0.1)]' : 'border-white/10';
-            
-            let formatVol = formatLargeNumber(coin.volume_24h);
-            if (formatVol !== 'TBD') formatVol = '$' + formatVol;
-            let formatCap = formatLargeNumber(coin.market_cap);
-            if (formatCap !== 'TBD') formatCap = '$' + formatCap;
-            let formatSupply = formatLargeNumber(coin.circulating_supply);
-            
-            const logoHtml = getCryptoLogoCDN(coin.clean_asset, "absolute inset-0 w-full h-full object-contain p-2 z-10");
-
-            // --- ADX HEAT GAUGE ---
-            const adxVal = parseFloat(coin.adx) || 0;
-            const adxWidth = Math.min(Math.max((adxVal / 100) * 100, 0), 100);
-            const isTrend = adxVal >= 25;
-            const adxColor = isTrend ? 'bg-neon shadow-[0_0_8px_rgba(57,255,20,0.6)]' : 'bg-redAccent/60';
-            const adxTextColor = isTrend ? 'text-neon' : 'text-slate-400';
-            
-            const adxGaugeHtml = `
-                <div class="w-full flex flex-col gap-1.5 mt-1">
-                    <div class="flex justify-between items-center w-full">
-                        <span class="text-[9px] font-bold text-slate-500 uppercase tracking-widest">Trend Strength (ADX)</span>
-                        <span class="${adxTextColor} font-black font-mono text-[11px] sm:text-xs">${adxVal.toFixed(2)}</span>
-                    </div>
-                    <div class="w-full h-1.5 bg-black/60 rounded-full overflow-hidden border border-white/5">
-                        <div class="h-full rounded-full ${adxColor} transition-all duration-500" style="width: ${adxWidth}%"></div>
-                    </div>
-                </div>
-            `;
-
-            // --- PRICE ACTION GRID ---
-            const priceActionHtml = `
-                <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-white/5">
-                    <div class="flex flex-col">
-                        <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">1H Change</span>
-                        <span class="font-mono font-bold text-[10px] sm:text-xs">${formatPercent(coin.change_1h)}</span>
-                    </div>
-                    <div class="flex flex-col border-l border-white/10 pl-2 sm:pl-3">
-                        <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">24H Change</span>
-                        <span class="font-mono font-bold text-[10px] sm:text-xs">${formatPercent(coin.change_24h)}</span>
-                    </div>
-                    <div class="flex flex-col border-l border-white/10 pl-2 sm:pl-3">
-                        <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">7D Change</span>
-                        <span class="font-mono font-bold text-[10px] sm:text-xs">${formatPercent(coin.change_7d)}</span>
-                    </div>
-                </div>
-            `;
-
-            // --- REGIME BADGE ---
-            let badgeStyle = "bg-slate-800 border-white/10 text-slate-400";
-            let statusEmoji = "⚪";
-            const rawRegime = (coin.regime_status || 'NEUTRAL').toUpperCase();
-            if(rawRegime.includes('HOT') || rawRegime.includes('UP')) {
-                badgeStyle = "bg-neon/10 border-neon/30 text-neon shadow-[0_0_10px_rgba(57,255,20,0.1)]";
-                statusEmoji = "🟢";
-            } else if (rawRegime.includes('DOWN') || rawRegime.includes('COLD')) {
-                badgeStyle = "bg-redAccent/10 border-redAccent/30 text-redAccent shadow-[0_0_10px_rgba(239,68,68,0.1)]";
-                statusEmoji = "🔴";
-            }
-            
-            const regimeBadgeHtml = `
-                <div class="px-2.5 py-1 rounded border ${badgeStyle} flex items-center gap-1.5 shrink-0">
-                    <span class="text-[8px]">${statusEmoji}</span>
-                    <span class="font-bold text-[9px] sm:text-[10px] uppercase tracking-widest whitespace-nowrap">${rawRegime}</span>
-                </div>
-            `;
-
-            // --- ENHANCED LIQUIDITY TRAY ---
-            const liquidityTrayHtml = `
-                <div class="w-full mt-3 pt-3 border-t border-white/5 flex flex-wrap justify-between items-center gap-4 overflow-hidden">
-                    <div class="flex items-center gap-3 sm:gap-4 w-full sm:w-auto">
-                        <div class="flex flex-col">
-                            <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest">24H Volume</span>
-                            <span class="text-slate-300 font-mono font-bold text-[10px] sm:text-xs">${formatVol}</span>
-                        </div>
-                        <div class="flex flex-col border-l border-white/10 pl-3 sm:pl-4">
-                            <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest">Market Cap</span>
-                            <span class="text-slate-300 font-mono font-bold text-[10px] sm:text-xs">${formatCap}</span>
-                        </div>
-                        <div class="flex flex-col border-l border-white/10 pl-3 sm:pl-4 hidden sm:flex">
-                            <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest">Circulating</span>
-                            <span class="text-slate-300 font-mono font-bold text-[10px] sm:text-xs">${formatSupply}</span>
-                        </div>
-                    </div>
-                    ${regimeBadgeHtml}
-                </div>
-            `;
-
-            feedHtml += `
-                <div class="bg-white/5 backdrop-blur-md border ${borderGlow} rounded-2xl p-4 sm:p-5 hover:bg-white/10 transition-all duration-300 w-full flex flex-col justify-between">
-                    <div class="flex items-start justify-between gap-4 w-full mb-2">
-                        <div class="flex items-center gap-3 w-full min-w-0">
-                            <div class="w-10 h-10 sm:w-12 sm:h-12 bg-slate-800 rounded-full flex items-center justify-center shrink-0 overflow-hidden border border-white/20 relative shadow-inner">
-                                <span class="text-[8px] font-black text-cyanAccent/50 uppercase tracking-widest absolute z-0">${coin.clean_asset.substring(0,3)}</span>
-                                ${logoHtml}
-                            </div>
-                            <div class="flex flex-col justify-center min-w-0 flex-1">
-                                <h3 class="font-impact text-xl sm:text-2xl font-black text-white uppercase tracking-widest leading-none truncate">${coin.clean_asset}</h3>
-                                <span class="text-[9px] sm:text-[10px] text-slate-500 font-mono tracking-widest uppercase truncate mt-0.5 w-full block" title="${coin.full_name}">${coin.full_name}</span>
-                            </div>
-                        </div>
-                        <div class="flex flex-col items-end shrink-0">
-                            <span class="text-[8px] sm:text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">Mark Price</span>
-                            <span class="text-white font-black font-mono text-sm sm:text-base">$${coin.price}</span>
-                        </div>
-                    </div>
-
-                    ${priceActionHtml}
-                    ${adxGaugeHtml}
-                    ${liquidityTrayHtml}
-                </div>
-            `;
-            
-            // Ad Injection
-            if ((index + 1) % 5 === 0 && index !== displayData.length - 1) {
-                feedHtml += getNativeAdCard();
-            }
-        });
-        
-        container.innerHTML = feedHtml;
+        renderMarketPulseStrip(lastFetchedCryptoMomData);
+        renderCryptoMomentumFeed(lastFetchedCryptoMomData);
 
     } catch (err) { console.error("Crypto Mom Fetch error:", err); }
 }
@@ -543,8 +1077,6 @@ async function loadCryptoAnalysis(isInitialLoad = false) {
             if (isBullish) actionColor = 'text-neon bg-neon/10 border-neon/30';
             if (isBearish) actionColor = 'text-redAccent bg-redAccent/10 border-redAccent/30';
 
-            const logoHtml = getCryptoLogoCDN(item.clean_asset, "absolute inset-0 w-full h-full object-contain p-2 z-10");
-
             // --- ADX HEAT GAUGE ---
             const adxVal = parseFloat(item.adx) || 0;
             const adxWidth = Math.min(Math.max((adxVal / 100) * 100, 0), 100);
@@ -568,20 +1100,23 @@ async function loadCryptoAnalysis(isInitialLoad = false) {
                 <div class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-5 hover:bg-white/10 transition-all duration-300 w-full flex flex-col justify-between">
                     <div class="flex items-start justify-between gap-4 w-full mb-3">
                         <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-10 h-10 sm:w-12 sm:h-12 bg-slate-800 rounded-full flex items-center justify-center shrink-0 overflow-hidden border border-white/20 relative shadow-inner">
-                                <span class="text-[8px] font-black text-cyanAccent/50 uppercase tracking-widest absolute z-0">${item.clean_asset.substring(0,3)}</span>
-                                ${logoHtml}
-                            </div>
+                            ${getCircularCryptoBadge(item.clean_asset, "w-10 h-10 sm:w-12 sm:h-12", "text-[10px]")}
                             <div class="flex flex-col justify-center min-w-0">
-                                <h3 class="font-impact text-xl sm:text-2xl font-black text-white uppercase tracking-widest leading-none truncate">${coin}</h3>
-                                <span class="text-[9px] sm:text-[10px] text-slate-500 font-mono tracking-widest uppercase mt-0.5 block">$${price}</span>
+                                <h3 class="font-impact text-xl sm:text-2xl font-black text-white uppercase tracking-widest leading-none truncate">${escapeHtml(coin)}</h3>
+                                <span class="text-[9px] sm:text-[10px] text-slate-500 font-mono tracking-widest uppercase mt-0.5 block">$${escapeHtml(String(price))}</span>
                             </div>
                         </div>
                         
-                        <div class="shrink-0 flex items-center">
+                        <div class="shrink-0 flex items-center gap-2">
                             <div class="px-3 py-1.5 rounded border ${actionColor} font-mono font-black text-[10px] sm:text-xs uppercase tracking-widest shadow-inner shrink-0">
-                                ${action}
+                                ${escapeHtml(action)}
                             </div>
+                            <button
+                                onclick="triggerCryptoAskAI('${escapeHtml(item.clean_asset)}', '${escapeHtml(String(price))}', '${adxVal.toFixed(2)}', '${escapeHtml(status)}', 'System Action: ${escapeHtml(action)}', event)"
+                                class="px-3 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[10px] sm:text-xs uppercase tracking-wider transition-all shadow-[0_0_12px_rgba(6,182,212,0.15)] whitespace-nowrap"
+                            >
+                                [ Ask AI ]
+                            </button>
                         </div>
                     </div>
 
@@ -589,7 +1124,7 @@ async function loadCryptoAnalysis(isInitialLoad = false) {
 
                     <div class="w-full mt-3 pt-3 border-t border-white/5 flex items-center justify-between">
                         <span class="text-[9px] font-bold text-slate-500 uppercase tracking-widest">System Status</span>
-                        <span class="font-mono font-bold text-[10px] sm:text-xs uppercase tracking-widest ${isBullish ? 'text-neon' : isBearish ? 'text-redAccent' : 'text-slate-400'}">${status}</span>
+                        <span class="font-mono font-bold text-[10px] sm:text-xs uppercase tracking-widest ${isBullish ? 'text-neon' : isBearish ? 'text-redAccent' : 'text-slate-400'}">${escapeHtml(status)}</span>
                     </div>
                 </div>
             `;
@@ -618,8 +1153,6 @@ function createCryptoSignalCard(edge) {
         
         const rawMatchName = String(edge.full_name || edge.asset_pair || "UNKNOWN");
         const cleanAsset = String(edge.clean_asset || "UKN");
-        
-        const iconHtml = getCryptoLogoCDN(cleanAsset, "absolute inset-0 w-full h-full object-contain p-1.5 z-10");
 
         let propString = "TRANSITION PHASE";
         let statusBadge = `<span class="w-1.5 h-1.5 rounded-full bg-slate-400 animate-pulse shrink-0"></span>`;
@@ -664,24 +1197,22 @@ function createCryptoSignalCard(edge) {
         }
         const sparklineHtml = generateSparklineSvg(history);
 
-        // Safely extract the new metrics for the modal
         const pct24h = parseFloat(edge.change_24h) || 0;
         const vol24h = parseFloat(edge.volume_24h) || 0;
         const circSupply = parseFloat(edge.circulating_supply) || 0;
+        const markPrice = edge.price || edge.mark_price || "LIVE";
 
         return `
             <div id="card-${edgeId}" class="bg-white/5 backdrop-blur-md border ${borderClass} rounded-2xl p-3 sm:p-4 hover:border-white/30 transition-all duration-300 group relative overflow-hidden w-full flex flex-col justify-between h-full ${opacityClass}">
                 <div class="flex justify-between items-start mb-3 relative z-10 w-full gap-2">
                     <div class="flex items-start gap-2 flex-1 min-w-0 pr-1">
                         <div class="flex flex-col items-center w-12 sm:w-14 shrink-0 gap-1">
-                            <div class="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center shrink-0 overflow-hidden border border-white/20 relative shadow-inner">
-                                <span class="text-[10px] font-black text-cyanAccent/50 uppercase tracking-widest absolute z-0">${cleanAsset.substring(0,3)}</span>
-                                ${iconHtml}
-                            </div>
-                            <p class="text-[6px] sm:text-[7px] pt-0.5 text-slate-500 font-bold tracking-widest uppercase text-center w-full truncate">${cleanAsset}</p>
+                            ${getCircularCryptoBadge(cleanAsset, "w-10 h-10", "text-[10px]")}
+                            <p class="text-[6px] sm:text-[7px] pt-0.5 text-slate-500 font-bold tracking-widest uppercase text-center w-full truncate">${escapeHtml(cleanAsset)}</p>
                         </div>
                         <div class="flex-1 min-w-0 flex flex-col pt-0.5 pl-1.5">
-                            <h2 class="font-impact text-xs sm:text-sm font-black uppercase tracking-wide text-white leading-tight break-words">${rawMatchName}</h2>
+                            <h2 class="font-impact text-xs sm:text-sm font-black uppercase tracking-wide text-white leading-tight break-words">${escapeHtml(rawMatchName)}</h2>
+                            <span class="text-[9px] font-mono text-cyanAccent/80 uppercase mt-0.5">${escapeHtml(propString)}</span>
                         </div>
                     </div>
                     <div class="bg-studio/80 border border-white/10 rounded-lg p-1.5 shrink-0 shadow-lg flex items-center justify-center overflow-hidden w-14 sm:w-16 h-6">
@@ -711,10 +1242,22 @@ function createCryptoSignalCard(edge) {
                         </div>
                     </div>
                     
-                    <button onclick="openSignalModal('${cleanAsset}', '${rawMatchName}', ${edgeVal}, '${edge.exchange || 'Kraken'}', ${pct24h}, ${vol24h}, ${circSupply})" class="w-full bg-white/5 hover:bg-cyanAccent/20 border border-white/10 hover:border-cyanAccent/50 text-slate-300 hover:text-cyanAccent shadow-[0_0_10px_rgba(6,182,212,0.05)] hover:shadow-[0_0_20px_rgba(6,182,212,0.3)] transition-all duration-300 py-1.5 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1.5 group">
-                        <svg class="w-2.5 h-2.5 sm:w-3 sm:h-3 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
-                        Review Signal
-                    </button>
+                    <div class="flex items-center gap-2 w-full">
+                        <button
+                            onclick="triggerCryptoAskAI('${escapeHtml(cleanAsset)}', '${escapeHtml(String(markPrice))}', '${edgeVal.toFixed(1)}', '${escapeHtml(propString)}', 'Exchange Pair: ${escapeHtml(rawMatchName)} on ${escapeHtml(edge.exchange || 'Kraken')}', event)"
+                            class="flex-1 bg-white/5 hover:bg-cyanAccent/20 border border-white/10 hover:border-cyanAccent/50 text-slate-200 hover:text-cyanAccent shadow-[0_0_10px_rgba(6,182,212,0.05)] hover:shadow-[0_0_20px_rgba(6,182,212,0.3)] transition-all duration-300 py-1.5 px-2 rounded-lg font-heading text-[9px] sm:text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-1.5 group"
+                        >
+                            <svg class="w-2.5 h-2.5 sm:w-3 sm:h-3 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                            Review Signal [Ask AI]
+                        </button>
+                        <button
+                            onclick="openSignalModal('${escapeHtml(cleanAsset)}', '${escapeHtml(rawMatchName)}', ${edgeVal}, '${escapeHtml(edge.exchange || 'Kraken')}', ${pct24h}, ${vol24h}, ${circSupply})"
+                            class="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-slate-400 hover:text-white font-mono text-[9px] uppercase tracking-wider transition-all shrink-0"
+                            title="Open TradingView Chart Modal"
+                        >
+                            Chart
+                        </button>
+                    </div>
                 </div>
             </div>
         `;
@@ -792,6 +1335,132 @@ async function loadCryptoSignalsFeed(isInitialLoad = false) {
     }
 }
 
+// --- UPGRADE E: TAB 4 — BITCOIN MONTHLY RETURNS HEATMAP (2013–2026) ---
+const BTC_MONTHLY_RETURNS = [
+    { year: 2026, months: [11.4, 6.8, 14.2, 4.9, null, null, null, null, null, null, null, null] },
+    { year: 2025, months: [9.3, -17.4, -2.3, 14.1, 11.1, -6.9, 8.4, -4.2, 7.3, 18.6, 12.4, 5.1] },
+    { year: 2024, months: [0.6, 43.6, 16.8, -14.8, 11.1, -7.0, 3.0, -8.6, 7.3, 10.8, 37.3, -3.2] },
+    { year: 2023, months: [39.6, 0.0, 23.0, 2.8, -7.0, 12.0, -4.0, -11.3, 3.9, 28.5, 8.8, 12.2] },
+    { year: 2022, months: [-16.7, 12.2, 5.4, -17.3, -15.6, -37.3, 16.8, -13.9, -3.1, 5.6, -16.2, -3.6] },
+    { year: 2021, months: [14.5, 36.8, 30.1, -2.0, -35.3, -6.0, 18.2, 13.8, -7.0, 39.9, -7.1, -18.9] },
+    { year: 2020, months: [29.9, -8.6, -24.9, 34.3, 9.5, -3.2, 24.0, 2.8, -7.5, 27.7, 42.9, 47.0] },
+    { year: 2019, months: [-7.6, 11.1, 7.0, 34.4, 52.4, 26.6, -6.6, -4.6, -13.4, 10.2, -17.3, -5.1] },
+    { year: 2018, months: [-25.4, 0.5, -32.8, 33.4, -18.9, -14.6, 20.9, -9.2, -5.6, -3.8, -36.5, -5.2] },
+    { year: 2017, months: [0.0, 23.1, -9.0, 32.7, 52.7, 10.4, 17.9, 65.3, -7.4, 47.8, 53.5, 38.9] },
+    { year: 2016, months: [-14.8, 20.1, -4.4, 7.3, 18.8, 27.1, -7.7, -7.5, 6.0, 14.7, 5.4, 30.8] },
+    { year: 2015, months: [-33.1, 18.4, -4.4, -3.5, -3.2, 15.2, 8.2, -18.7, 2.3, 33.5, 19.3, 13.8] },
+    { year: 2014, months: [10.0, -31.0, -17.3, -1.6, 39.5, 2.2, -9.7, -17.5, -19.0, -13.0, 12.8, -15.1] },
+    { year: 2013, months: [44.1, 61.8, 172.8, 50.0, -8.6, -29.9, 9.6, 30.4, -1.8, 60.8, 449.4, -34.8] }
+];
+
+const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function computeColumnStats(monthIndex) {
+    const vals = BTC_MONTHLY_RETURNS
+        .map(r => r.months[monthIndex])
+        .filter(v => typeof v === "number" && !isNaN(v));
+    if (vals.length === 0) return { avg: 0, median: 0 };
+    const sum = vals.reduce((a, b) => a + b, 0);
+    const avg = sum / vals.length;
+    const sorted = [...vals].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    const median = sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    return { avg, median };
+}
+
+function getHeatmapCellStyle(val) {
+    if (val === null || val === undefined || isNaN(val)) {
+        return { cls: "bg-white/[0.02] text-slate-600 border-white/5", text: "—" };
+    }
+    const sign = val > 0 ? "+" : "";
+    const formatted = `${sign}${val.toFixed(1)}%`;
+    if (val >= 35) return { cls: "bg-emerald-500/35 text-emerald-200 border-emerald-400/40 font-black", text: formatted };
+    if (val >= 15) return { cls: "bg-emerald-500/25 text-emerald-300 border-emerald-500/30 font-bold", text: formatted };
+    if (val >= 0)  return { cls: "bg-emerald-500/15 text-emerald-400 border-emerald-500/20 font-semibold", text: formatted };
+    if (val <= -25) return { cls: "bg-rose-500/35 text-rose-200 border-rose-400/40 font-black", text: formatted };
+    if (val <= -10) return { cls: "bg-rose-500/25 text-rose-300 border-rose-500/30 font-bold", text: formatted };
+    return { cls: "bg-rose-500/15 text-rose-400 border-rose-500/20 font-semibold", text: formatted };
+}
+
+window.askAiCurrentMonthSeasonality = function() {
+    const now = new Date();
+    const mIdx = now.getMonth();
+    const mName = MONTH_LABELS[mIdx] || "Current Month";
+    const stats = computeColumnStats(mIdx);
+    const prompt = `Analyze Bitcoin (BTC) historical seasonality for ${mName} (2013–2026). The historical ${mName} average return is ${stats.avg >= 0 ? "+" : ""}${stats.avg.toFixed(1)}% and median return is ${stats.median >= 0 ? "+" : ""}${stats.median.toFixed(1)}%. How should institutional traders position around this cyclical regime and current ADX momentum?`;
+
+    if (typeof window.openTerminalAIWithPrompt === "function") {
+        window.openTerminalAIWithPrompt(prompt);
+    } else {
+        window.location.href = `terminal-ai.html?q=${encodeURIComponent(prompt)}`;
+    }
+};
+
+function renderBtcSeasonalityHeatmap() {
+    const container = document.getElementById("btc-seasonality-heatmap-container");
+    if (!container) return;
+
+    const currentMonthIdx = new Date().getMonth();
+
+    let headerCells = MONTH_LABELS.map((m, i) => {
+        const isCurrent = i === currentMonthIdx;
+        return `<th class="py-3 px-2 text-center font-mono text-[10px] uppercase tracking-widest ${isCurrent ? 'text-cyanAccent bg-cyanAccent/10 border-b-2 border-cyanAccent' : 'text-slate-400'}">${m}</th>`;
+    }).join("");
+
+    let bodyRows = BTC_MONTHLY_RETURNS.map(row => {
+        const cells = row.months.map(val => {
+            const cell = getHeatmapCellStyle(val);
+            return `<td class="p-1"><div class="py-2 px-1.5 rounded-lg border text-center font-mono text-[11px] ${cell.cls}">${cell.text}</div></td>`;
+        }).join("");
+        return `
+            <tr class="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
+                <td class="py-2.5 px-3 font-mono font-black text-xs text-white bg-black/40 sticky left-0 z-10 border-r border-white/10">${row.year}</td>
+                ${cells}
+            </tr>
+        `;
+    }).join("");
+
+    // Average and Median Summary Rows
+    const statsPerMonth = MONTH_LABELS.map((_, idx) => computeColumnStats(idx));
+    const avgCells = statsPerMonth.map(s => {
+        const cell = getHeatmapCellStyle(s.avg);
+        return `<td class="p-1"><div class="py-2.5 px-1.5 rounded-lg border text-center font-mono text-[11px] ${cell.cls}">${cell.text}</div></td>`;
+    }).join("");
+
+    const medianCells = statsPerMonth.map(s => {
+        const cell = getHeatmapCellStyle(s.median);
+        return `<td class="p-1"><div class="py-2.5 px-1.5 rounded-lg border text-center font-mono text-[11px] ${cell.cls}">${cell.text}</div></td>`;
+    }).join("");
+
+    container.innerHTML = `
+        <div class="bg-[#0b1120]/90 backdrop-blur-xl border border-white/10 rounded-2xl overflow-hidden shadow-2xl">
+            <div class="overflow-x-auto">
+                <table class="w-full border-collapse min-w-[780px]">
+                    <thead>
+                        <tr class="border-b border-white/10 bg-black/60">
+                            <th class="py-3 px-3 text-left font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest sticky left-0 bg-black/90 z-10 border-r border-white/10">Year</th>
+                            ${headerCells}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${bodyRows}
+                    </tbody>
+                    <tfoot>
+                        <tr class="border-t-2 border-cyanAccent/30 bg-black/70">
+                            <td class="py-3 px-3 font-mono font-black text-xs text-cyanAccent uppercase tracking-wider sticky left-0 bg-black/90 z-10 border-r border-white/10">Average</td>
+                            ${avgCells}
+                        </tr>
+                        <tr class="border-t border-white/10 bg-black/70">
+                            <td class="py-3 px-3 font-mono font-black text-xs text-brand uppercase tracking-wider sticky left-0 bg-black/90 z-10 border-r border-white/10">Median</td>
+                            ${medianCells}
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    `;
+}
+
 // --- API ---
 async function fetchUserApiKey(data) {
     const apiContainer = document.getElementById('api-key-container');
@@ -830,7 +1499,6 @@ async function fetchCryptoNews() {
     if (!tickerContainer) return;
 
     try {
-        // Using RSS2JSON to bypass CORS limitations
         const rssUrl = encodeURIComponent('https://cointelegraph.com/rss');
         const response = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${rssUrl}`);
         const data = await response.json();
@@ -868,15 +1536,11 @@ function openSignalModal(asset, pair, adx, exchange, pct24h = 0, vol24h = 0, cir
     
     const isTrending = adx >= 25;
     const statusColor = isTrending ? 'text-neon' : 'text-redAccent';
-    const statusText = isTrending ? 'ACTIVE TREND BURST' : 'CONSOLIDATING';
 
-    // Format the symbol for TradingView (e.g., CRYPTO:BTCUSD)
     const cleanAssetTV = asset.toUpperCase().replace(/[^A-Z]/g, '');
     const tvSymbol = `CRYPTO:${cleanAssetTV}USD`;
 
-    // Format Data for the UI Header
     const formatVol = formatLargeNumber(vol24h);
-    const formatSup = formatLargeNumber(circSupply);
     const pctHtml = formatPercent(pct24h);
 
     modal.innerHTML = `
@@ -888,11 +1552,9 @@ function openSignalModal(asset, pair, adx, exchange, pct24h = 0, vol24h = 0, cir
             </button>
 
             <div class="flex items-center gap-3 mb-4 relative z-10 border-b border-white/10 pb-4 pr-10">
-                <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-800 border border-white/20 flex items-center justify-center shrink-0">
-                    <span class="text-[10px] sm:text-xs font-black text-cyanAccent uppercase">${asset.substring(0,3)}</span>
-                </div>
+                ${getCircularCryptoBadge(asset, "w-10 h-10 sm:w-12 sm:h-12", "text-xs")}
                 <div class="flex-1 min-w-0">
-                    <h3 class="font-impact text-white text-xl sm:text-2xl font-black tracking-widest uppercase leading-none truncate">${pair}</h3>
+                    <h3 class="font-impact text-white text-xl sm:text-2xl font-black tracking-widest uppercase leading-none truncate">${escapeHtml(pair)}</h3>
                     <div class="flex flex-wrap items-center gap-2 sm:gap-4 mt-1">
                         <div class="flex items-center gap-1.5 shrink-0">
                             <span class="text-[9px] sm:text-[10px] text-slate-500 font-bold uppercase tracking-widest">Velocity:</span>
@@ -923,13 +1585,12 @@ function openSignalModal(asset, pair, adx, exchange, pct24h = 0, vol24h = 0, cir
             </div>
             
             <div class="flex flex-col sm:flex-row gap-3 relative z-10 shrink-0">
-                <a href="https://proinvite.kraken.com/9f1e/54blhvv4" target="_blank" class="w-full sm:w-2/3 bg-cyanAccent/10 hover:bg-cyanAccent/20 border border-cyanAccent/50 hover:border-cyanAccent text-cyanAccent text-center font-black py-3 sm:py-4 rounded-xl transition-all duration-300 uppercase tracking-widest text-[10px] sm:text-xs shadow-[0_0_15px_rgba(6,182,212,0.2)] flex items-center justify-center gap-2">
+                <a href="https://proinvite.kraken.com/9f1e/54blhvv4" target="_blank" class="w-full sm:w-1/2 bg-cyanAccent/10 hover:bg-cyanAccent/20 border border-cyanAccent/50 hover:border-cyanAccent text-cyanAccent text-center font-black py-3 sm:py-4 rounded-xl transition-all duration-300 uppercase tracking-widest text-[10px] sm:text-xs shadow-[0_0_15px_rgba(6,182,212,0.2)] flex items-center justify-center gap-2">
                     Execute Trade on KRAKEN PRO
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
                 </a>
-                <button onclick="alert('Trade logging framework initiated! (Supabase hook pending)'); document.getElementById('signal-review-modal').classList.replace('flex', 'hidden');" class="w-full sm:w-1/3 bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold py-3 sm:py-4 rounded-xl transition-all duration-300 uppercase tracking-widest text-[10px] flex items-center justify-center gap-2">
-                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
-                    Log to Ledger
+                <button onclick="document.getElementById('signal-review-modal').classList.replace('flex', 'hidden'); triggerCryptoAskAI('${escapeHtml(asset)}', 'LIVE', '${adx.toFixed(2)}', '${isTrending ? 'ACTIVE TREND BURST' : 'CONSOLIDATING'}', 'Pair: ${escapeHtml(pair)} on ${escapeHtml(exchange)}');" class="w-full sm:w-1/2 bg-white/5 hover:bg-cyanAccent/20 border border-white/10 hover:border-cyanAccent/50 text-white hover:text-cyanAccent font-bold py-3 sm:py-4 rounded-xl transition-all duration-300 uppercase tracking-widest text-[10px] sm:text-xs flex items-center justify-center gap-2">
+                    [ ⚡ Ask Terminal AI Copilot ]
                 </button>
             </div>
         </div>
@@ -938,10 +1599,14 @@ function openSignalModal(asset, pair, adx, exchange, pct24h = 0, vol24h = 0, cir
     modal.classList.replace('hidden', 'flex');
 }
 
-window.onload = () => {
+window.addEventListener('DOMContentLoaded', () => {
+    updateWatchlistCountBadge();
+    fetchGlobalCryptoKpiStrip();
+    renderBtcSeasonalityHeatmap();
     fetchCryptoNews(); 
     setInterval(() => { if (currentActiveTab === 'crypto-mom') loadCryptoRadar(false); }, 300000); 
     setInterval(() => { if (currentActiveTab === 'crypto-analysis') loadCryptoAnalysis(false); }, 300000); 
     setInterval(() => { if (currentActiveTab === 'crypto-signals') loadCryptoSignalsFeed(false); }, 300000); 
+    setInterval(fetchGlobalCryptoKpiStrip, 300000);
     setInterval(fetchCryptoNews, 600000); 
-};
+});

@@ -90,13 +90,16 @@
 </head>
 <body class="text-slate-300 font-sans min-h-screen flex flex-col selection:bg-cyanAccent selection:text-void overflow-x-hidden relative pb-12">
 
-    <div id="ambient-crypto" class="fixed bottom-0 right-1/4 w-[600px] h-[500px] bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.05)_0%,transparent_60%)] rounded-full pointer-events-none -z-10"></div>
+    <div id="ambient-crypto" class="fixed bottom-0 right-1/4 w-[600px] h-[500px] bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.06)_0%,transparent_60%)] rounded-full pointer-events-none -z-10"></div>
 
     <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
 
     <div class="bg-studio/40 border-b border-white/5 backdrop-blur-sm py-3 relative z-10 h-12 flex items-center">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center w-full">
-            <span class="font-mono text-[10px] sm:text-xs text-slate-400 uppercase tracking-widest">Live Telemetry Environment</span>
+            <div class="flex items-center gap-3">
+                <span class="font-mono text-[10px] sm:text-xs text-slate-400 uppercase tracking-widest">Live Telemetry Environment</span>
+                <span class="hidden sm:inline-flex items-center gap-1.5 text-[9px] font-mono text-cyanAccent bg-cyanAccent/10 border border-cyanAccent/25 px-2 py-0.5 rounded uppercase tracking-widest">CRYPTO_RADAR // v4.5</span>
+            </div>
             
             <div class="flex items-center justify-end gap-4 w-auto shrink-0 relative z-20">
                 <div class="flex items-center gap-2">
@@ -104,7 +107,7 @@
                     <span id="status-text" class="font-mono font-bold text-cyanAccent text-[10px] tracking-widest uppercase transition-colors animate-pulse">System Online</span>
                 </div>
                 
-                <button id="terminal-ai-toggle" class="text-slate-400 hover:text-cyanAccent transition-colors p-2 rounded-lg hover:bg-white/5 border border-transparent hover:border-cyanAccent/30 group relative focus:outline-none">
+                <button id="terminal-ai-toggle" onclick="if(window.openTerminalAIWithPrompt) window.openTerminalAIWithPrompt('');" class="text-slate-400 hover:text-cyanAccent transition-colors p-2 rounded-lg hover:bg-white/5 border border-transparent hover:border-cyanAccent/30 group relative focus:outline-none">
                     <span class="absolute -top-10 left-1/2 -translate-x-1/2 bg-black text-[9px] text-cyanAccent px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity border border-cyanAccent/30 tracking-widest uppercase pointer-events-none whitespace-nowrap hidden sm:block">Terminal AI</span>
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -118,11 +121,12 @@
         
         <aside class="w-full lg:w-[250px] flex-shrink-0 flex flex-col gap-5 lg:sticky lg:top-[90px] lg:h-[calc(100vh-140px)] overflow-y-auto hide-scrollbar border-r border-white/5 pr-4 -mt-1">
             
-            <a href="terminal-ai.html" class="flex items-center justify-between px-3 py-4 border border-transparent hover:border-cyanAccent/30 bg-black/40 backdrop-blur-md rounded-xl shadow-lg group transition-all cursor-pointer">
+            <a href="terminal-ai.html" class="flex items-center justify-between px-3 py-4 border border-cyanAccent/20 hover:border-cyanAccent/50 bg-black/50 backdrop-blur-md rounded-xl shadow-[0_0_20px_rgba(6,182,212,0.08)] group transition-all cursor-pointer">
                 <div class="flex flex-col">
                     <span class="font-impact text-xl tracking-wider text-white font-black leading-none group-hover:text-cyanAccent transition-colors group-hover:drop-shadow-[0_0_8px_rgba(6,182,212,0.8)]">TERMINAL <span class="text-brand italic font-heading text-lg group-hover:text-cyanAccent transition-colors">A.I.</span></span>
-                    <span class="text-[9px] font-mono text-slate-500 tracking-widest uppercase mt-1 group-hover:text-cyanAccent/70 transition-colors">v4.2 // SYS_CORE</span>
+                    <span class="text-[9px] font-mono text-slate-500 tracking-widest uppercase mt-1 group-hover:text-cyanAccent/70 transition-colors">v4.5 // COMMAND_HUB</span>
                 </div>
+                <span class="w-2 h-2 rounded-full bg-cyanAccent animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.9)]"></span>
             </a>
             
             <div id="folder-crypto" class="flex flex-col gap-1">
@@ -145,6 +149,12 @@
                 <button id="tab-crypto-signals" onclick="switchTab('crypto-signals')" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
                     <span class="text-cyanAccent font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Signal Radar
                 </button>
+                <button id="tab-crypto-seasonality" onclick="switchTab('crypto-seasonality')" class="sidebar-link w-full text-left flex items-center justify-between text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                    <span class="flex items-center gap-3">
+                        <span class="text-cyanAccent font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> BTC Seasonality
+                    </span>
+                    <span class="text-[8px] font-mono font-bold uppercase tracking-widest px-1.5 py-0.5 rounded bg-brand/15 text-brand border border-brand/30">HEATMAP</span>
+                </button>
             </div>
             
             <div class="flex flex-col gap-1 mt-2">
@@ -156,14 +166,20 @@
 
             <div class="flex flex-col gap-1 mt-2">
                 <div class="text-[10px] text-slate-500 font-mono uppercase tracking-widest pl-3 mb-2">Cross-Division</div>
+                <a href="terminal-ai.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-cyanAccent hover:text-white px-3 py-2.5 rounded-xl border border-cyanAccent/20 bg-cyanAccent/5 hover:bg-cyanAccent/10 group transition-colors">
+                    <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(6,182,212,0.9)] animate-pulse shrink-0"></span> Terminal AI Co-pilot
+                </a>
                 <a href="dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
                     <span class="w-1.5 h-1.5 rounded-full bg-neon group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(57,255,20,0.6)] shrink-0"></span> Sports Matrix
                 </a>
-                <a href="https://terminalsoftware.online/predictions-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                <a href="predictions-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
                     <span class="w-1.5 h-1.5 rounded-full bg-[#a855f7] group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(168,85,247,0.6)] shrink-0"></span> Prediction Markets
                 </a>
                 <a href="games.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
                     <span class="w-1.5 h-1.5 rounded-full bg-brand group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(245,158,11,0.6)] shrink-0"></span> Gaming Hub
+                </a>
+                <a href="ledger.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-colors">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 group-hover:scale-125 transition-transform shadow-[0_0_8px_rgba(52,211,153,0.6)] shrink-0"></span> View Settled Ledger
                 </a>
             </div>
 
@@ -187,27 +203,117 @@
             </div>
         </aside>
 
-        <div class="flex-grow w-full min-h-[500px]">
+        <div class="flex-grow w-full min-h-[500px] min-w-0">
+
+            <!-- UPGRADE A: 5-CARD GLOBAL CRYPTO KPI STRIP (PERSISTENT ABOVE TABS) -->
+            <section id="global-crypto-kpi-strip" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
+                <!-- Card 1: Total Market Cap -->
+                <div class="bg-[#0b1120]/90 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/40 rounded-2xl p-4 shadow-lg transition-all flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <span class="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest">Total Market Cap</span>
+                        <span id="kpi-mcap-change" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">+1.42%</span>
+                    </div>
+                    <div class="flex items-baseline justify-between mt-1">
+                        <span id="kpi-total-mcap" class="font-mono text-xl sm:text-2xl font-black text-white tracking-tight">$3.18T</span>
+                        <span class="text-[9px] font-mono text-slate-500 uppercase">24H Global</span>
+                    </div>
+                </div>
+
+                <!-- Card 2: 24H Volume -->
+                <div class="bg-[#0b1120]/90 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/40 rounded-2xl p-4 shadow-lg transition-all flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <span class="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest">24H Turnover</span>
+                        <span id="kpi-vol-badge" class="text-[9px] font-mono text-cyanAccent bg-cyanAccent/10 border border-cyanAccent/25 px-1.5 py-0.5 rounded uppercase">LIQUID</span>
+                    </div>
+                    <div class="flex items-baseline justify-between mt-1">
+                        <span id="kpi-total-vol" class="font-mono text-xl sm:text-2xl font-black text-white tracking-tight">$128.4B</span>
+                        <span id="kpi-vol-ratio" class="text-[9px] font-mono text-slate-500 uppercase">4.0% Vol/Cap</span>
+                    </div>
+                </div>
+
+                <!-- Card 3: BTC Dominance -->
+                <div class="bg-[#0b1120]/90 backdrop-blur-xl border border-white/10 hover:border-brand/40 rounded-2xl p-4 shadow-lg transition-all flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest">BTC Dominance</span>
+                        <span class="text-[10px] font-mono font-bold text-brand">BTC.D</span>
+                    </div>
+                    <div class="flex items-baseline justify-between mb-2">
+                        <span id="kpi-btc-dom" class="font-mono text-xl sm:text-2xl font-black text-white tracking-tight">56.4%</span>
+                        <span class="text-[9px] font-mono text-slate-500 uppercase">Share</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-black/60 rounded-full overflow-hidden border border-white/5">
+                        <div id="kpi-btc-bar" class="h-full bg-gradient-to-r from-amber-500 to-yellow-400 rounded-full transition-all duration-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]" style="width: 56.4%"></div>
+                    </div>
+                </div>
+
+                <!-- Card 4: ETH Dominance -->
+                <div class="bg-[#0b1120]/90 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/40 rounded-2xl p-4 shadow-lg transition-all flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest">ETH Dominance</span>
+                        <span class="text-[10px] font-mono font-bold text-cyanAccent">ETH.D</span>
+                    </div>
+                    <div class="flex items-baseline justify-between mb-2">
+                        <span id="kpi-eth-dom" class="font-mono text-xl sm:text-2xl font-black text-white tracking-tight">12.8%</span>
+                        <span class="text-[9px] font-mono text-slate-500 uppercase">Share</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-black/60 rounded-full overflow-hidden border border-white/5">
+                        <div id="kpi-eth-bar" class="h-full bg-gradient-to-r from-cyan-500 to-blue-400 rounded-full transition-all duration-500 shadow-[0_0_8px_rgba(6,182,212,0.6)]" style="width: 12.8%"></div>
+                    </div>
+                </div>
+
+                <!-- Card 5: Fear & Greed Semicircular SVG Gauge -->
+                <div class="bg-[#0b1120]/90 backdrop-blur-xl border border-white/10 hover:border-neon/40 rounded-2xl p-4 shadow-lg transition-all flex flex-col justify-between sm:col-span-2 lg:col-span-1">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest">Fear &amp; Greed</span>
+                        <span id="kpi-fng-label" class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 uppercase">GREED</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-3 mt-0.5">
+                        <span id="kpi-fng-val" class="font-mono text-2xl font-black text-white tracking-tight">64</span>
+                        <div class="w-20 h-11 relative flex items-end justify-center shrink-0">
+                            <svg viewBox="0 0 100 55" class="w-full h-full overflow-visible">
+                                <path d="M 10 48 A 40 40 0 0 1 90 48" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="9" stroke-linecap="round" />
+                                <path id="kpi-fng-arc" d="M 10 48 A 40 40 0 0 1 90 48" fill="none" stroke="#10b981" stroke-width="9" stroke-linecap="round" stroke-dasharray="126" stroke-dashoffset="45" class="transition-all duration-700" />
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </section>
             
+            <!-- TAB 1: MOMENTUM SCANNER -->
             <div id="view-crypto-mom" class="hidden w-full transition-opacity duration-300">
-                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b border-white/10 pb-6">
-                    <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest">Momentum Scanner</h2>
-                    <div class="flex items-center gap-3 w-full md:w-auto">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-5 gap-4 border-b border-white/10 pb-5">
+                    <div>
+                        <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest">Momentum Scanner</h2>
+                        <p class="text-xs font-mono text-slate-400 mt-1">Real-time institutional ADX breakout telemetry, liquidity flow, and 80H range channels.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                        <!-- View Toggle: Cards | Pro Table -->
+                        <div class="inline-flex items-center bg-[#0b1120] border border-white/15 rounded-xl p-1 shadow-inner">
+                            <button id="btn-view-cards" onclick="setCryptoMomViewMode('cards')" class="px-3 py-1.5 rounded-lg font-mono text-xs font-bold uppercase tracking-wider transition-all bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/40 shadow-[0_0_10px_rgba(6,182,212,0.2)]">
+                                Cards
+                            </button>
+                            <button id="btn-view-table" onclick="setCryptoMomViewMode('table')" class="px-3 py-1.5 rounded-lg font-mono text-xs font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white border border-transparent">
+                                Pro Table
+                            </button>
+                        </div>
+
+                        <!-- Sort Dropdown -->
                         <div class="bg-cyanAccent/10 border border-cyanAccent/30 hover:border-cyanAccent/60 hover:shadow-[0_0_15px_rgba(6,182,212,0.2)] transition-all duration-300 rounded-xl px-4 py-2 flex items-center gap-3 shadow-lg flex-grow md:flex-grow-0 group">
                             <span class="text-cyanAccent font-bold uppercase tracking-widest text-xs">Sort:</span>
-                            <select id="crypto-mom-filter" class="bg-transparent text-white font-bold uppercase tracking-widest text-sm focus:outline-none cursor-pointer appearance-none outline-none w-full group-hover:text-cyanAccent transition-colors">
-                                <option value="market_cap" selected>Top Market Cap</option>
-                                <option value="adx">Highest Momentum (ADX)</option>
-                                <option value="alpha">Alphabetical Order (A-Z)</option>
-                                <option value="price_desc">Price (High to Low)</option>
-                                <option value="volume">24H Volume</option>
+                            <select id="crypto-mom-filter" class="bg-transparent text-white font-bold uppercase tracking-widest text-xs sm:text-sm focus:outline-none cursor-pointer appearance-none outline-none w-full group-hover:text-cyanAccent transition-colors">
+                                <option value="market_cap" selected class="bg-slate-900 text-white">Top Market Cap</option>
+                                <option value="adx" class="bg-slate-900 text-white">Highest Momentum (ADX)</option>
+                                <option value="alpha" class="bg-slate-900 text-white">Alphabetical Order (A-Z)</option>
+                                <option value="price_desc" class="bg-slate-900 text-white">Price (High to Low)</option>
+                                <option value="volume" class="bg-slate-900 text-white">24H Volume</option>
                             </select>
                             <svg class="w-4 h-4 text-cyanAccent shrink-0 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                         </div>
                     </div>
                 </div>
 
-                <div class="w-full mb-6 py-1 bg-[#020617]">
+                <!-- Hardcoded Cash App Affiliate Banner -->
+                <div class="w-full mb-5 py-1 bg-[#020617]">
                     <div class="flex justify-between items-end mb-1">
                         <span class="text-[8px] font-mono text-cyanAccent/70 uppercase tracking-widest pl-2">SPONSORED_TELEMETRY</span>
                         <span class="text-[8px] font-mono text-slate-600 uppercase pr-2">SYS.NET.ID: 0x99A</span>
@@ -225,6 +331,37 @@
                     </div>
                 </div>
 
+                <!-- UPGRADE B: 3-COLUMN MARKET PULSE HIGHLIGHT STRIP -->
+                <div id="crypto-market-pulse-strip" class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
+                    <!-- Populated dynamically by renderMarketPulseStrip() in crypto.js -->
+                </div>
+
+                <!-- UPGRADE C: SEARCH BAR & QUICK FILTER PILLS TOOLBAR -->
+                <div class="bg-[#0b1120]/90 backdrop-blur-xl border border-white/10 rounded-2xl p-3 sm:p-4 mb-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 shadow-lg">
+                    <div class="relative flex-grow max-w-full lg:max-w-sm">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                        </svg>
+                        <input
+                            type="text"
+                            id="crypto-search-input"
+                            oninput="handleCryptoSearchInput(this.value)"
+                            placeholder="Search name or ticker (e.g. BTC, SOL, HYPE)..."
+                            class="w-full bg-black/60 border border-white/15 focus:border-cyanAccent rounded-xl pl-10 pr-8 py-2 text-xs sm:text-sm text-white placeholder-slate-500 font-mono focus:outline-none transition-colors"
+                        />
+                        <button id="crypto-search-clear" onclick="handleCryptoSearchInput('')" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white text-xs font-mono">✕</button>
+                    </div>
+
+                    <div id="crypto-quick-pills" class="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-1 lg:pb-0">
+                        <button onclick="setCryptoQuickPill('all')" data-pill="all" class="crypto-pill-btn shrink-0 px-3 py-1.5 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all bg-white text-slate-950 shadow">All</button>
+                        <button onclick="setCryptoQuickPill('hot_adx')" data-pill="hot_adx" class="crypto-pill-btn shrink-0 px-3 py-1.5 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10">Hot ADX (25+)</button>
+                        <button onclick="setCryptoQuickPill('top10')" data-pill="top10" class="crypto-pill-btn shrink-0 px-3 py-1.5 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10">Top 10</button>
+                        <button onclick="setCryptoQuickPill('gainers')" data-pill="gainers" class="crypto-pill-btn shrink-0 px-3 py-1.5 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all bg-white/5 hover:bg-white/10 text-emerald-400 border border-white/10">Gainers</button>
+                        <button onclick="setCryptoQuickPill('losers')" data-pill="losers" class="crypto-pill-btn shrink-0 px-3 py-1.5 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all bg-white/5 hover:bg-white/10 text-rose-400 border border-white/10">Losers</button>
+                        <button onclick="setCryptoQuickPill('watchlist')" data-pill="watchlist" class="crypto-pill-btn shrink-0 px-3 py-1.5 rounded-xl font-mono text-xs font-bold uppercase tracking-wider transition-all bg-white/5 hover:bg-white/10 text-amber-400 border border-white/10">★ Watchlist <span id="watchlist-count-badge" class="ml-1 text-[10px] opacity-80">(0)</span></button>
+                    </div>
+                </div>
+
                 <div id="loading-state-crypto-mom" class="text-center py-20">
                     <div class="inline-block w-10 h-10 border-4 border-white/10 border-t-cyanAccent rounded-full animate-spin mb-6"></div>
                     <p class="font-mono font-bold text-cyanAccent text-sm uppercase tracking-widest animate-pulse">Calibrating Radar...</p>
@@ -232,16 +369,20 @@
                 <div id="crypto-mom-feed-container" class="space-y-4 hidden w-full"></div>
             </div>
 
+            <!-- TAB 2: REGIME ANALYSIS -->
             <div id="view-crypto-analysis" class="hidden w-full transition-opacity duration-300">
                 <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b border-white/10 pb-6">
-                    <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest">Regime Analysis</h2>
+                    <div>
+                        <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest">Regime Analysis</h2>
+                        <p class="text-xs font-mono text-slate-400 mt-1">Algorithmic market structure classification, trend velocity, and AI execution briefings.</p>
+                    </div>
                     <div class="flex items-center gap-3 w-full md:w-auto">
                         <div class="bg-cyanAccent/10 border border-cyanAccent/30 hover:border-cyanAccent/60 hover:shadow-[0_0_15px_rgba(6,182,212,0.2)] transition-all duration-300 rounded-xl px-4 py-2 flex items-center gap-3 shadow-lg flex-grow md:flex-grow-0 group">
                             <span class="text-cyanAccent font-bold uppercase tracking-widest text-xs">Sort:</span>
                             <select id="crypto-analysis-filter" class="bg-transparent text-white font-bold uppercase tracking-widest text-sm focus:outline-none cursor-pointer appearance-none outline-none w-full group-hover:text-cyanAccent transition-colors">
-                                <option value="adx" selected>Highest Momentum (ADX)</option>
-                                <option value="alpha">Alphabetical Order (A-Z)</option>
-                                <option value="price_desc">Price (High to Low)</option>
+                                <option value="adx" selected class="bg-slate-900 text-white">Highest Momentum (ADX)</option>
+                                <option value="alpha" class="bg-slate-900 text-white">Alphabetical Order (A-Z)</option>
+                                <option value="price_desc" class="bg-slate-900 text-white">Price (High to Low)</option>
                             </select>
                             <svg class="w-4 h-4 text-cyanAccent shrink-0 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 9l-7 7-7-7"></path></svg>
                         </div>
@@ -256,7 +397,7 @@
                     <div class="ad-terminal-bracket w-full min-h-[90px] flex items-center justify-center border-y border-white/10 transition-colors">
                         <a href="https://coinbase.com/join/HCAYBSH?src=referral-link" target="_blank" class="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-3 sm:gap-0 w-full h-full bg-black border border-[#3b82f6]/40 hover:border-[#3b82f6] transition-all px-4 sm:px-6 py-4 group cursor-pointer no-underline text-center sm:text-left">
                             <div class="flex flex-col justify-center">
-                                <span class="text-[#3b82f6] font-mono text-[10px] uppercase tracking-widest mb-1 opacity-80">> SECURE STORAGE & YIELD</span>
+                                <span class="text-[#3b82f6] font-mono text-[10px] uppercase tracking-widest mb-1 opacity-80">> SECURE STORAGE &amp; YIELD</span>
                                 <span class="text-white font-mono text-lg font-bold tracking-tight group-hover:text-gray-200 transition-colors">CLAIM YOUR COINBASE SIGN-UP REWARD</span>
                             </div>
                             <div class="bg-[#3b82f6]/10 border border-[#3b82f6] text-[#3b82f6] font-mono text-xs px-4 py-2 rounded-sm group-hover:bg-[#3b82f6] group-hover:text-white transition-all shadow-[0_0_10px_rgba(59,130,246,0.2)]">
@@ -273,15 +414,19 @@
                 <div id="crypto-analysis-feed-container" class="space-y-4 hidden w-full"></div>
             </div>
 
+            <!-- TAB 3: SIGNAL RADAR -->
             <div id="view-crypto-signals" class="hidden w-full transition-opacity duration-300">
                 <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b border-white/10 pb-6">
-                    <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest">Signal Radar</h2>
+                    <div>
+                        <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest">Signal Radar</h2>
+                        <p class="text-xs font-mono text-slate-400 mt-1">High-velocity exchange pairs, 24H ADX sparklines, and instant AI signal diagnostics.</p>
+                    </div>
                     <div class="flex items-center gap-3 w-full md:w-auto">
                         <div class="bg-cyanAccent/10 border border-cyanAccent/30 hover:border-cyanAccent/60 hover:shadow-[0_0_15px_rgba(6,182,212,0.2)] transition-all duration-300 rounded-xl px-4 py-2 flex items-center gap-3 shadow-lg flex-grow md:flex-grow-0 group">
                             <span class="text-cyanAccent font-bold uppercase tracking-widest text-xs">Sort:</span>
                             <select id="crypto-signals-filter" class="bg-transparent text-white font-bold uppercase tracking-widest text-sm focus:outline-none cursor-pointer appearance-none outline-none w-full group-hover:text-cyanAccent transition-colors">
-                                <option value="adx" selected>Highest Signal (ADX)</option>
-                                <option value="alpha">Alphabetical (A-Z)</option>
+                                <option value="adx" selected class="bg-slate-900 text-white">Highest Signal (ADX)</option>
+                                <option value="alpha" class="bg-slate-900 text-white">Alphabetical (A-Z)</option>
                             </select>
                             <svg class="w-4 h-4 text-cyanAccent shrink-0 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 9l-7 7-7-7"></path></svg>
                         </div>
@@ -313,6 +458,30 @@
                 <div id="crypto-signals-feed-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 hidden w-full"></div>
             </div>
 
+            <!-- UPGRADE E: NEW TAB 4 — BTC SEASONALITY (MONTHLY RETURNS HEATMAP) -->
+            <div id="view-crypto-seasonality" class="hidden w-full transition-opacity duration-300">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b border-white/10 pb-6">
+                    <div>
+                        <div class="flex items-center gap-2.5">
+                            <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest">BTC Seasonality Matrix</h2>
+                            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-brand/15 text-brand border border-brand/30 uppercase">2013–2026</span>
+                        </div>
+                        <p class="text-xs font-mono text-slate-400 mt-1">Historical Bitcoin monthly percentage returns, cyclical regime averages, and median performance.</p>
+                    </div>
+                    <button
+                        onclick="askAiCurrentMonthSeasonality()"
+                        class="bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 font-mono font-bold text-xs px-4 py-2.5 rounded-xl border border-cyanAccent/40 shadow-[0_0_15px_rgba(6,182,212,0.2)] hover:shadow-[0_0_25px_rgba(6,182,212,0.5)] transition-all uppercase tracking-wider shrink-0"
+                    >
+                        [ ⚡ Ask AI: Analyze Current Month Seasonality ]
+                    </button>
+                </div>
+
+                <div id="btc-seasonality-heatmap-container" class="w-full">
+                    <!-- Rendered dynamically by renderBtcSeasonalityHeatmap() in crypto.js -->
+                </div>
+            </div>
+
+            <!-- DEVELOPER API TAB -->
             <div id="view-api" class="hidden w-full">
                 <div class="bg-white/5 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/30 hover:shadow-[0_0_30px_rgba(6,182,212,0.1)] rounded-3xl p-12 text-center shadow-2xl relative overflow-hidden group transition duration-500">
                     <div class="absolute -top-10 -right-10 w-32 h-32 bg-cyanAccent/10 group-hover:bg-cyanAccent/20 blur-[50px] rounded-full pointer-events-none transition-all duration-700"></div>
@@ -326,6 +495,7 @@
                 </div>
             </div>
 
+            <!-- LOCKED VIEW -->
             <div id="view-locked" class="hidden w-full pt-10">
                 <div class="bg-black/80 backdrop-blur-md border border-red-500/30 rounded-3xl p-12 text-center shadow-[0_0_40px_rgba(239,68,68,0.1)]">
                     <span class="text-6xl mb-6 block">🔒</span>
@@ -363,239 +533,6 @@
     </div>
 
     <footer id="global-footer" class="bg-background py-12 border-t border-slate-800 mt-auto relative z-20"></footer>
-
-    <div id="terminal-ai-modal" class="hidden fixed inset-0 z-[1000] bg-background/90 backdrop-blur-md flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
-        <div class="bg-studio/95 border border-cyanAccent/30 rounded-3xl shadow-[0_0_50px_rgba(6,182,212,0.15)] w-full max-w-4xl flex flex-col h-[80vh] overflow-hidden relative transform scale-95 transition-transform duration-300" id="terminal-ai-content">
-            
-            <div class="flex items-center justify-between p-5 border-b border-white/10 bg-black/60 shrink-0">
-                <div class="flex items-center gap-3">
-                    <span class="w-2.5 h-2.5 bg-cyanAccent rounded-full animate-pulse shadow-[0_0_10px_rgba(6,182,212,0.6)]"></span>
-                    <h2 class="font-impact text-white tracking-widest uppercase text-xl">Terminal AI Copilot</h2>
-                </div>
-                <button id="close-ai-modal" class="text-slate-500 hover:text-redAccent transition-colors p-1 focus:outline-none">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
-            </div>
-
-            <div id="ai-chat-container" class="flex-grow overflow-y-auto p-6 sm:p-8 flex flex-col gap-6 hide-scrollbar relative">
-                <div class="text-slate-500 font-mono text-xs uppercase tracking-widest mb-4 border-l-2 border-cyanAccent/50 pl-4 w-full">
-                    > Initializing Master Terminal Node... [OK]<br>
-                    > Establishing DAAS Uplink... [OK]<br>
-                    > Awaiting Query.
-                </div>
-            </div>
-
-            <div class="bg-black/80 border-t border-white/10 p-5 shrink-0">
-                <div class="relative w-full max-w-4xl mx-auto">
-                    <div class="absolute left-4 top-1/2 -translate-y-1/2 text-cyanAccent font-bold font-mono">></div>
-                    <input type="text" id="ai-query-input" 
-                        class="w-full bg-background border border-white/20 rounded-xl py-4 pl-10 pr-16 text-white focus:outline-none focus:border-cyanAccent focus:ring-1 focus:ring-cyanAccent/50 transition-all shadow-[0_0_15px_rgba(0,0,0,0.3)] placeholder-slate-600 font-mono text-sm"
-                        placeholder="Query sports props, crypto telemetry, or tycoon stats..."
-                        autocomplete="off" spellcheck="false">
-                    <button id="ai-submit-btn" class="absolute right-3 top-1/2 -translate-y-1/2 bg-white/5 hover:bg-white/10 text-cyanAccent hover:text-white p-2.5 rounded-lg transition-colors focus:outline-none">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
-                    </button>
-                </div>
-            </div>
-
-        </div>
-    </div>
-
-    <script>
-        const aiToggleBtn = document.getElementById('terminal-ai-toggle');
-        const aiModalWindow = document.getElementById('terminal-ai-modal');
-        const aiModalContent = document.getElementById('terminal-ai-content');
-        const aiCloseBtn = document.getElementById('close-ai-modal');
-        
-        const aiChatContainer = document.getElementById('ai-chat-container');
-        const aiQueryInput = document.getElementById('ai-query-input');
-        const aiSubmitBtn = document.getElementById('ai-submit-btn');
-
-        const FIREHOSE_ENDPOINT = 'https://api.terminalsoftware.online/query'; 
-
-        // Toggle Modal Logic
-        aiToggleBtn.addEventListener('click', () => {
-            aiModalWindow.classList.remove('hidden');
-            setTimeout(() => {
-                aiModalWindow.classList.remove('opacity-0');
-                aiModalContent.classList.remove('scale-95');
-                aiQueryInput.focus();
-            }, 10);
-        });
-
-        function closeAI() {
-            aiModalWindow.classList.add('opacity-0');
-            aiModalContent.classList.add('scale-95');
-            setTimeout(() => {
-                aiModalWindow.classList.add('hidden');
-            }, 300);
-        }
-
-        aiCloseBtn.addEventListener('click', closeAI);
-        aiModalWindow.addEventListener('click', (e) => {
-            if (e.target === aiModalWindow) closeAI();
-        });
-
-        // Chat Submission Logic
-        aiQueryInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') handleAIQuery();
-        });
-        aiSubmitBtn.addEventListener('click', handleAIQuery);
-
-        async function handleAIQuery() {
-            const text = aiQueryInput.value.trim();
-            if (!text) return;
-
-            renderAIUserMessage(text);
-            aiQueryInput.value = '';
-            aiQueryInput.disabled = true;
-
-            const logId = `log-${Date.now()}`;
-            renderAISystemLogs(logId);
-
-            try {
-                const response = await fetch(FIREHOSE_ENDPOINT, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ prompt: text })
-                });
-                const data = await response.json();
-
-                document.getElementById(logId).remove();
-
-                if (data.status === "success" && data.node_response) {
-                    routeAIResponse(data.intent, data.node_response);
-                } else {
-                    renderAIError("Invalid payload received from Master Node.");
-                }
-
-            } catch (error) {
-                document.getElementById(logId).remove();
-                renderAIError("CONNECTION SEVERED: Backend API unreachable.");
-            } finally {
-                aiQueryInput.disabled = false;
-                aiQueryInput.focus();
-                scrollAIToBottom();
-            }
-        }
-
-        function routeAIResponse(intent, payload) {
-            const wrapper = document.createElement('div');
-            wrapper.className = 'w-full md:w-3/4 max-w-3xl self-start font-mono';
-            let htmlContent = '';
-
-            switch(intent) {
-                case 'SPORTS':
-                    htmlContent = `
-                        <div class="bg-black/60 border border-brand/40 rounded-2xl p-6 shadow-[0_0_20px_rgba(245,158,11,0.1)] relative overflow-hidden">
-                            <div class="flex items-center gap-3 mb-4 border-b border-white/10 pb-3">
-                                <span class="text-brand text-xl">⚡</span>
-                                <h3 class="font-impact text-white uppercase tracking-widest text-xl leading-none">${payload.module}</h3>
-                                <span class="ml-auto text-[9px] bg-brand/20 text-brand font-bold px-3 py-1 rounded border border-brand/30 uppercase tracking-widest">${payload.status}</span>
-                            </div>
-                            <div class="text-sm text-slate-300 ai-typewriter-target leading-relaxed" data-text="${payload.action} | ${payload.insights || 'Awaiting telemetry...'}"></div>
-                        </div>`;
-                    break;
-                case 'CRYPTO':
-                    htmlContent = `
-                        <div class="bg-black/60 border border-neon/40 rounded-2xl p-6 shadow-[0_0_20px_rgba(57,255,20,0.1)] relative overflow-hidden">
-                            <div class="flex items-center gap-3 mb-4 border-b border-white/10 pb-3">
-                                <span class="text-neon text-xl">🪙</span>
-                                <h3 class="font-impact text-white uppercase tracking-widest text-xl leading-none">${payload.module}</h3>
-                                <span class="ml-auto text-[9px] bg-neon/20 text-neon font-bold px-3 py-1 rounded border border-neon/30 uppercase tracking-widest">${payload.status}</span>
-                            </div>
-                            <div class="text-sm text-slate-300 ai-typewriter-target leading-relaxed" data-text="${payload.action} | ${payload.insights || 'Awaiting telemetry...'}"></div>
-                        </div>`;
-                    break;
-                default:
-                    htmlContent = `
-                        <div class="pl-5 border-l-2 border-cyanAccent/50 bg-cyanAccent/5 py-4 rounded-r-xl">
-                            <div class="text-[10px] font-bold text-cyanAccent uppercase tracking-widest mb-2 flex items-center gap-2">
-                                <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse"></span>
-                                Terminal AI Response
-                            </div>
-                            <div class="text-sm text-slate-300 ai-typewriter-target leading-relaxed" data-text="${payload.response || payload.action}"></div>
-                        </div>`;
-                    break;
-            }
-
-            wrapper.innerHTML = htmlContent;
-            aiChatContainer.appendChild(wrapper);
-
-            const target = wrapper.querySelector('.ai-typewriter-target');
-            if (target) {
-                typeAIWriterEffect(target, target.getAttribute('data-text'));
-            } else {
-                scrollAIToBottom();
-            }
-        }
-
-        function renderAIUserMessage(text) {
-            const wrapper = document.createElement('div');
-            wrapper.className = 'w-full md:w-2/3 max-w-2xl self-end text-right mt-2';
-            wrapper.innerHTML = `
-                <div class="inline-block bg-white/10 border border-white/20 backdrop-blur-md rounded-2xl rounded-tr-sm px-5 py-3.5 text-sm text-white shadow-lg text-left font-mono">
-                    ${escapeAIHtml(text)}
-                </div>
-            `;
-            aiChatContainer.appendChild(wrapper);
-            scrollAIToBottom();
-        }
-
-        function renderAISystemLogs(id) {
-            const wrapper = document.createElement('div');
-            wrapper.id = id;
-            wrapper.className = 'w-full self-start pl-5 py-3 font-mono';
-            wrapper.innerHTML = `
-                <div class="text-[10px] font-bold text-cyanAccent uppercase tracking-widest leading-loose animate-pulse">
-                    > Intercepting query...<br>
-                    > Routing to Master Terminal Node...<br>
-                    > Synthesizing response<span class="animate-pulse">_</span>
-                </div>
-            `;
-            aiChatContainer.appendChild(wrapper);
-            scrollAIToBottom();
-        }
-
-        function renderAIError(msg) {
-            const wrapper = document.createElement('div');
-            wrapper.className = 'w-full self-start pl-4 py-2 font-mono';
-            wrapper.innerHTML = `<div class="text-xs text-red-500 font-bold uppercase tracking-widest border border-red-500/30 bg-red-500/10 p-4 rounded-xl">> ERROR: ${msg}</div>`;
-            aiChatContainer.appendChild(wrapper);
-            scrollAIToBottom();
-        }
-
-        function typeAIWriterEffect(element, text, speed = 15) {
-            element.innerHTML = '';
-            let i = 0;
-            element.innerHTML += '<span class="animate-pulse">_</span>';
-            
-            function type() {
-                if (i < text.length) {
-                    element.innerHTML = element.innerHTML.replace('<span class="animate-pulse">_</span>', '');
-                    element.innerHTML += text.charAt(i) + '<span class="animate-pulse">_</span>';
-                    i++;
-                    scrollAIToBottom();
-                    setTimeout(type, speed);
-                } else {
-                    setTimeout(() => {
-                        element.innerHTML = element.innerHTML.replace('<span class="animate-pulse">_</span>', '');
-                    }, 2000);
-                }
-            }
-            type();
-        }
-
-        function scrollAIToBottom() {
-            aiChatContainer.scrollTop = aiChatContainer.scrollHeight;
-        }
-
-        function escapeAIHtml(unsafe) {
-            return String(unsafe).replace(/[&<"'>]/g, function (m) {
-                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
-            });
-        }
-    </script>
 
     <script src="assets/js/auth.js"></script>
     <script src="assets/js/components.js"></script>

@@ -182,14 +182,14 @@ function updateAuthStatus() {
         }
     }
 
-    // Dynamic Auth HTML
+    // Dynamic Auth HTML (Wired to Glassmorphic Auth Modal)
     const desktopHtml = isLoggedIn 
         ? `<button onclick="if(typeof handleSignOut === 'function') { handleSignOut(); } else { localStorage.clear(); window.location.href='${root}login.html'; }" class="text-[10px] font-bold text-slate-400 hover:text-red-400 uppercase tracking-widest transition-colors cursor-pointer">Sign Out</button>`
-        : `<a href="${root}login.html" class="text-[10px] font-bold text-white bg-white/10 hover:bg-white hover:text-background px-5 py-2.5 rounded-lg uppercase tracking-widest transition-all">Sign In</a>`;
+        : `<button type="button" onclick="openAuthModal('signin')" class="text-[10px] font-bold text-white bg-white/10 hover:bg-white hover:text-background px-5 py-2.5 rounded-lg uppercase tracking-widest transition-all cursor-pointer">Sign In</button>`;
 
     const mobileHtml = isLoggedIn
-        ? `<button onclick="if(typeof handleSignOut === 'function') { handleSignOut(); } else { localStorage.clear(); window.location.href='${root}login.html'; }" class="block w-full text-left px-4 py-3 text-sm text-red-400 hover:text-red-300 font-bold uppercase tracking-widest border-t border-white/10 mt-2">Sign Out</button>`
-        : `<a href="${root}login.html" class="block w-full text-center px-4 py-3 mt-2 text-xs text-background bg-white font-black uppercase tracking-widest rounded-lg">Sign In</a>`;
+        ? `<button onclick="if(typeof handleSignOut === 'function') { handleSignOut(); } else { localStorage.clear(); window.location.href='${root}login.html'; }" class="block w-full text-left px-4 py-3 text-sm text-red-400 hover:text-red-300 font-bold uppercase tracking-widest border-t border-white/10 mt-2 cursor-pointer">Sign Out</button>`
+        : `<button type="button" onclick="openAuthModal('signin')" class="block w-full text-center px-4 py-3 mt-2 text-xs text-background bg-white font-black uppercase tracking-widest rounded-lg cursor-pointer">Sign In</button>`;
 
     if (desktopAuth) desktopAuth.innerHTML = desktopHtml;
     if (mobileAuth) mobileAuth.innerHTML = mobileHtml;
@@ -805,9 +805,9 @@ function injectTerminalAICopilot() {
                         [ UPGRADE TO OPERATOR — $9.99/MO ]
                     </a>
                     ${isGuest ? `
-                    <a href="${root}login.html" class="py-3 px-4 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono font-bold text-xs uppercase tracking-wider text-center transition-all no-underline">
+                    <button type="button" onclick="if(typeof window.openAuthModal === 'function'){ window.openAuthModal('signin'); } else { window.location.href='${root}login.html'; }" class="py-3 px-4 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono font-bold text-xs uppercase tracking-wider text-center transition-all cursor-pointer">
                         [ SIGN IN FOR 5 FREE QUERIES ]
-                    </a>` : ''}
+                    </button>` : ''}
                 </div>
             </div>
         `;
@@ -1029,14 +1029,421 @@ function injectTerminalAICopilot() {
         }
     };
 
+    // Expose global quota refresh hook so Auth Modal sign-in updates Copilot immediately
+    window.refreshCopilotQuotaAuth = function () {
+        detectCopilotUserTier();
+    };
+
     // Initialize quota pill and detect Supabase tier
     refreshModalQuotaPill();
     detectCopilotUserTier();
 }
 
+// ----------------------------------------------------------------------
+// GLOBAL GLASSMORPHIC SIGN-IN / SIGN-UP / RESET MODAL
+// ----------------------------------------------------------------------
+function injectAuthModal() {
+    if (document.getElementById('terminal-auth-modal')) return;
+
+    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
+    const root = isSubdir ? '../' : '';
+
+    const authModalHTML = `
+        <div id="terminal-auth-modal" class="hidden fixed inset-0 z-[1100] bg-background/80 backdrop-blur-md flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+            <div id="terminal-auth-card" class="bg-studio/95 backdrop-blur-2xl border border-white/15 rounded-3xl p-7 sm:p-8 max-w-md w-full shadow-[0_0_50px_rgba(0,0,0,0.8)] relative overflow-hidden transform scale-95 transition-all duration-300">
+
+                <!-- Ambient Top Glow -->
+                <div class="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-brand/15 blur-[90px]"></div>
+                <div class="pointer-events-none absolute -bottom-24 right-0 w-64 h-64 rounded-full bg-cyanAccent/10 blur-[90px]"></div>
+
+                <!-- Close (X) Button -->
+                <button type="button" id="close-auth-modal-btn" onclick="closeAuthModal()" class="absolute top-5 right-5 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl p-2 transition-colors focus:outline-none cursor-pointer z-20" aria-label="Close Auth Modal">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+
+                <!-- Header: Logo + SYSTEM ACCESS + OPERATOR AUTHENTICATION -->
+                <div class="text-center mb-6 relative z-10">
+                    <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-black/50 border border-white/15 shadow-[0_0_25px_rgba(245,158,11,0.2)] mb-3.5 p-2">
+                        <img src="${root}assets/images/favicon.png" alt="Terminal Software" class="w-full h-full object-contain rounded-lg" onerror="this.src='${root}assets/images/teminal-logo.jpg'">
+                    </div>
+                    <h2 id="auth-modal-headline" class="font-heading text-2xl sm:text-3xl font-black text-white uppercase tracking-tight leading-none">
+                        SYSTEM <span class="text-brand">ACCESS</span>
+                    </h2>
+                    <p id="auth-modal-subtitle" class="font-mono text-[11px] text-slate-400 mt-1.5 uppercase tracking-widest">
+                        OPERATOR AUTHENTICATION
+                    </p>
+                </div>
+
+                <!-- Google OAuth Button + Divider -->
+                <div id="auth-modal-oauth-section" class="relative z-10 mb-5">
+                    <button type="button" id="auth-modal-google-btn" class="w-full bg-white/5 hover:bg-white/10 text-white border border-white/15 hover:border-cyanAccent/50 font-bold py-3.5 px-4 rounded-xl transition-all duration-300 flex items-center justify-center gap-3 uppercase tracking-widest text-xs shadow-[0_0_18px_rgba(255,255,255,0.04)] cursor-pointer">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+                        </svg>
+                        <span>Continue with Google</span>
+                    </button>
+
+                    <div class="flex items-center gap-3 mt-5">
+                        <div class="h-px bg-white/10 flex-grow"></div>
+                        <span class="text-[10px] text-slate-500 font-mono uppercase tracking-widest">— OR —</span>
+                        <div class="h-px bg-white/10 flex-grow"></div>
+                    </div>
+                </div>
+
+                <!-- Feedback Banner (Error / Success) -->
+                <div id="auth-modal-feedback" class="hidden relative z-10 mb-4 px-3.5 py-2.5 rounded-xl font-mono text-xs font-bold uppercase tracking-wide text-center border"></div>
+
+                <!-- Email & Passphrase Form -->
+                <form id="terminal-auth-modal-form" class="space-y-4 relative z-10">
+                    <div id="auth-modal-handle-group" class="hidden">
+                        <label for="auth-modal-handle" class="block text-[10px] font-mono font-bold text-slate-400 mb-1.5 uppercase tracking-widest">Operator Handle</label>
+                        <input
+                            type="text"
+                            id="auth-modal-handle"
+                            autocomplete="username"
+                            placeholder="e.g. Matrix_Sniper"
+                            class="w-full bg-background/90 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 font-mono focus:outline-none focus:border-cyanAccent focus:ring-1 focus:ring-cyanAccent/40 transition-all"
+                        >
+                    </div>
+
+                    <div>
+                        <label for="auth-modal-email" class="block text-[10px] font-mono font-bold text-slate-400 mb-1.5 uppercase tracking-widest">Secure Email</label>
+                        <input
+                            type="email"
+                            id="auth-modal-email"
+                            required
+                            autocomplete="email"
+                            placeholder="operator@institution.com"
+                            class="w-full bg-background/90 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 font-mono focus:outline-none focus:border-cyanAccent focus:ring-1 focus:ring-cyanAccent/40 transition-all"
+                        >
+                    </div>
+
+                    <div id="auth-modal-password-group">
+                        <label for="auth-modal-password" class="block text-[10px] font-mono font-bold text-slate-400 mb-1.5 uppercase tracking-widest">Passphrase</label>
+                        <input
+                            type="password"
+                            id="auth-modal-password"
+                            required
+                            autocomplete="current-password"
+                            placeholder="••••••••••••"
+                            class="w-full bg-background/90 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 font-mono focus:outline-none focus:border-cyanAccent focus:ring-1 focus:ring-cyanAccent/40 transition-all"
+                        >
+                    </div>
+
+                    <button
+                        type="submit"
+                        id="auth-modal-submit-btn"
+                        class="w-full bg-brand hover:bg-cyanAccent text-background font-heading font-black text-sm py-3.5 rounded-xl shadow-[0_0_25px_rgba(245,158,11,0.35)] hover:shadow-[0_0_30px_rgba(6,182,212,0.45)] transition-all duration-300 uppercase tracking-widest cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed mt-2"
+                    >
+                        AUTHENTICATE
+                    </button>
+                </form>
+
+                <!-- Mode Switcher Links -->
+                <div class="mt-6 pt-5 border-t border-white/10 text-center relative z-10 flex flex-col gap-2.5">
+                    <div class="flex flex-wrap items-center justify-center gap-3 text-[11px] font-mono uppercase tracking-wider">
+                        <button type="button" id="auth-mode-link-signin" onclick="openAuthModal('signin')" class="text-cyanAccent font-bold hover:underline cursor-pointer hidden">
+                            Sign In
+                        </button>
+                        <button type="button" id="auth-mode-link-signup" onclick="openAuthModal('signup')" class="text-slate-300 hover:text-brand font-bold transition-colors cursor-pointer">
+                            Register New Account
+                        </button>
+                        <span id="auth-mode-sep" class="text-slate-600">•</span>
+                        <button type="button" id="auth-mode-link-reset" onclick="openAuthModal('reset')" class="text-slate-400 hover:text-cyanAccent font-bold transition-colors cursor-pointer">
+                            Reset Passphrase
+                        </button>
+                    </div>
+
+                    <!-- Legal Footer Note -->
+                    <p class="text-[10px] font-mono text-slate-500 leading-relaxed mt-1">
+                        By authenticating, you agree to our
+                        <a href="${root}tos.html" class="text-slate-400 hover:text-brand underline underline-offset-2">Terms of Service</a>
+                        &amp;
+                        <a href="${root}privacy.html" class="text-slate-400 hover:text-brand underline underline-offset-2">Privacy Policy</a>.
+                    </p>
+                </div>
+
+            </div>
+        </div>
+    `;
+
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = authModalHTML;
+    document.body.appendChild(wrapper.firstElementChild);
+
+    let currentModalAuthMode = 'signin'; // 'signin' | 'signup' | 'reset'
+
+    const modalEl = document.getElementById('terminal-auth-modal');
+    const cardEl = document.getElementById('terminal-auth-card');
+    const formEl = document.getElementById('terminal-auth-modal-form');
+    const googleBtn = document.getElementById('auth-modal-google-btn');
+    const oauthSection = document.getElementById('auth-modal-oauth-section');
+    const feedbackEl = document.getElementById('auth-modal-feedback');
+    const handleGroup = document.getElementById('auth-modal-handle-group');
+    const handleInput = document.getElementById('auth-modal-handle');
+    const emailInput = document.getElementById('auth-modal-email');
+    const passwordGroup = document.getElementById('auth-modal-password-group');
+    const passwordInput = document.getElementById('auth-modal-password');
+    const submitBtn = document.getElementById('auth-modal-submit-btn');
+    const subtitleEl = document.getElementById('auth-modal-subtitle');
+
+    const linkSignin = document.getElementById('auth-mode-link-signin');
+    const linkSignup = document.getElementById('auth-mode-link-signup');
+    const linkReset = document.getElementById('auth-mode-link-reset');
+    const linkSep = document.getElementById('auth-mode-sep');
+
+    function showAuthFeedback(message, isSuccess = false) {
+        if (!feedbackEl) return;
+        feedbackEl.textContent = message;
+        feedbackEl.classList.remove('hidden', 'bg-red-500/15', 'border-red-500/40', 'text-red-400', 'bg-neon/15', 'border-neon/40', 'text-neon');
+        if (isSuccess) {
+            feedbackEl.classList.add('bg-neon/15', 'border-neon/40', 'text-neon');
+        } else {
+            feedbackEl.classList.add('bg-red-500/15', 'border-red-500/40', 'text-red-400');
+        }
+    }
+
+    function clearAuthFeedback() {
+        if (!feedbackEl) return;
+        feedbackEl.textContent = '';
+        feedbackEl.classList.add('hidden');
+    }
+
+    function configureAuthModalMode(mode) {
+        const norm = String(mode || 'signin').toLowerCase();
+        if (norm === 'register' || norm === 'signup') {
+            currentModalAuthMode = 'signup';
+        } else if (norm === 'reset' || norm === 'forgot') {
+            currentModalAuthMode = 'reset';
+        } else {
+            currentModalAuthMode = 'signin';
+        }
+
+        clearAuthFeedback();
+
+        if (currentModalAuthMode === 'signin') {
+            if (subtitleEl) subtitleEl.textContent = 'OPERATOR AUTHENTICATION';
+            if (submitBtn) submitBtn.textContent = 'AUTHENTICATE';
+            if (oauthSection) oauthSection.classList.remove('hidden');
+            if (handleGroup) handleGroup.classList.add('hidden');
+            if (handleInput) handleInput.required = false;
+            if (passwordGroup) passwordGroup.classList.remove('hidden');
+            if (passwordInput) passwordInput.required = true;
+
+            if (linkSignin) linkSignin.classList.add('hidden');
+            if (linkSignup) linkSignup.classList.remove('hidden');
+            if (linkReset) linkReset.classList.remove('hidden');
+            if (linkSep) linkSep.classList.remove('hidden');
+        } else if (currentModalAuthMode === 'signup') {
+            if (subtitleEl) subtitleEl.textContent = 'NEW OPERATOR PROVISIONING';
+            if (submitBtn) submitBtn.textContent = 'INITIALIZE ACCOUNT';
+            if (oauthSection) oauthSection.classList.remove('hidden');
+            if (handleGroup) handleGroup.classList.remove('hidden');
+            if (handleInput) handleInput.required = false;
+            if (passwordGroup) passwordGroup.classList.remove('hidden');
+            if (passwordInput) passwordInput.required = true;
+
+            if (linkSignin) linkSignin.classList.remove('hidden');
+            if (linkSignup) linkSignup.classList.add('hidden');
+            if (linkReset) linkReset.classList.remove('hidden');
+            if (linkSep) linkSep.classList.remove('hidden');
+        } else if (currentModalAuthMode === 'reset') {
+            if (subtitleEl) subtitleEl.textContent = 'PASSPHRASE RECOVERY PROTOCOL';
+            if (submitBtn) submitBtn.textContent = 'SEND RESET LINK';
+            if (oauthSection) oauthSection.classList.add('hidden');
+            if (handleGroup) handleGroup.classList.add('hidden');
+            if (handleInput) handleInput.required = false;
+            if (passwordGroup) passwordGroup.classList.add('hidden');
+            if (passwordInput) passwordInput.required = false;
+
+            if (linkSignin) linkSignin.classList.remove('hidden');
+            if (linkSignup) linkSignup.classList.remove('hidden');
+            if (linkReset) linkReset.classList.add('hidden');
+            if (linkSep) linkSep.classList.remove('hidden');
+        }
+    }
+
+    function refreshAllAuthUIAfterLogin() {
+        updateAuthStatus();
+        if (typeof window.refreshCopilotQuotaAuth === 'function') {
+            window.refreshCopilotQuotaAuth();
+        }
+        if (typeof window.detectUserQuotaTier === 'function') {
+            window.detectUserQuotaTier();
+        }
+    }
+
+    window.openAuthModal = function (mode = 'signin') {
+        if (!modalEl || !cardEl) return;
+        configureAuthModalMode(mode);
+
+        // Close mobile menu drawer if open
+        const mobileMenu = document.getElementById('mobile-menu');
+        if (mobileMenu && !mobileMenu.classList.contains('hidden')) {
+            mobileMenu.classList.add('hidden');
+        }
+
+        modalEl.classList.remove('hidden');
+        setTimeout(() => {
+            modalEl.classList.remove('opacity-0');
+            cardEl.classList.remove('scale-95');
+            if (emailInput) emailInput.focus();
+        }, 10);
+    };
+
+    window.closeAuthModal = function () {
+        if (!modalEl || !cardEl) return;
+        modalEl.classList.add('opacity-0');
+        cardEl.classList.add('scale-95');
+        setTimeout(() => {
+            modalEl.classList.add('hidden');
+        }, 280);
+    };
+
+    if (modalEl) {
+        modalEl.addEventListener('click', (e) => {
+            if (e.target === modalEl) window.closeAuthModal();
+        });
+    }
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modalEl && !modalEl.classList.contains('hidden')) {
+            window.closeAuthModal();
+        }
+    });
+
+    // Google OAuth Handler (returns directly to window.location.href)
+    if (googleBtn) {
+        googleBtn.addEventListener('click', async () => {
+            clearAuthFeedback();
+            const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+            if (!activeDb || !activeDb.auth || typeof activeDb.auth.signInWithOAuth !== 'function') {
+                showAuthFeedback('Supabase authentication client unavailable.', false);
+                return;
+            }
+            try {
+                googleBtn.disabled = true;
+                const { error } = await activeDb.auth.signInWithOAuth({
+                    provider: 'google',
+                    options: {
+                        redirectTo: window.location.href
+                    }
+                });
+                if (error) throw error;
+            } catch (err) {
+                googleBtn.disabled = false;
+                showAuthFeedback(err.message || 'Failed to initialize Google OAuth.', false);
+            }
+        });
+    }
+
+    // Form Submit Handler (signInWithPassword, signUp, resetPasswordForEmail)
+    if (formEl) {
+        formEl.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            clearAuthFeedback();
+
+            const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+            if (!activeDb || !activeDb.auth) {
+                showAuthFeedback('Database connection error. Please try again.', false);
+                return;
+            }
+
+            const emailVal = emailInput ? emailInput.value.trim() : '';
+            const passwordVal = passwordInput ? passwordInput.value : '';
+            const handleVal = handleInput ? handleInput.value.trim() : '';
+
+            if (!emailVal) {
+                showAuthFeedback('Please enter a valid email address.', false);
+                return;
+            }
+
+            const originalBtnText = submitBtn ? submitBtn.textContent : 'AUTHENTICATE';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'PROCESSING...';
+            }
+
+            try {
+                if (currentModalAuthMode === 'signin') {
+                    if (typeof activeDb.auth.signInWithPassword !== 'function') {
+                        throw new Error('Authentication service is still initializing. Please try again in a moment.');
+                    }
+                    const { data, error } = await activeDb.auth.signInWithPassword({
+                        email: emailVal,
+                        password: passwordVal
+                    });
+                    if (error) throw error;
+
+                    showAuthFeedback('ACCESS GRANTED // SESSION VERIFIED', true);
+                    refreshAllAuthUIAfterLogin();
+                    setTimeout(() => {
+                        window.closeAuthModal();
+                        if (submitBtn) {
+                            submitBtn.disabled = false;
+                            submitBtn.textContent = originalBtnText;
+                        }
+                    }, 550);
+                    return;
+                } else if (currentModalAuthMode === 'signup') {
+                    if (typeof activeDb.auth.signUp !== 'function') {
+                        throw new Error('Authentication service is still initializing. Please try again in a moment.');
+                    }
+                    const signUpOptions = handleVal
+                        ? { data: { operator_handle: handleVal } }
+                        : undefined;
+                    const { data, error } = await activeDb.auth.signUp({
+                        email: emailVal,
+                        password: passwordVal,
+                        options: signUpOptions
+                    });
+                    if (error) throw error;
+
+                    if (data && data.session) {
+                        showAuthFeedback('OPERATOR ACCOUNT PROVISIONED // SIGNED IN', true);
+                        refreshAllAuthUIAfterLogin();
+                        setTimeout(() => {
+                            window.closeAuthModal();
+                        }, 700);
+                    } else {
+                        showAuthFeedback('ACCOUNT CREATED // CHECK YOUR EMAIL OR SIGN IN BELOW', true);
+                        setTimeout(() => {
+                            configureAuthModalMode('signin');
+                            showAuthFeedback('REGISTRATION COMPLETE // ENTER PASSPHRASE TO SIGN IN', true);
+                        }, 1200);
+                    }
+                } else if (currentModalAuthMode === 'reset') {
+                    if (typeof activeDb.auth.resetPasswordForEmail !== 'function') {
+                        throw new Error('Authentication service is still initializing. Please try again in a moment.');
+                    }
+                    const { error } = await activeDb.auth.resetPasswordForEmail(emailVal, {
+                        redirectTo: window.location.origin + '/' + (isSubdir ? '' : '') + 'login.html'
+                    });
+                    if (error) throw error;
+
+                    showAuthFeedback('RECOVERY LINK DISPATCHED // CHECK YOUR INBOX', true);
+                }
+            } catch (err) {
+                showAuthFeedback(err.message || 'Authentication failed. Verify your credentials.', false);
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    if (currentModalAuthMode === 'signin') submitBtn.textContent = 'AUTHENTICATE';
+                    else if (currentModalAuthMode === 'signup') submitBtn.textContent = 'INITIALIZE ACCOUNT';
+                    else submitBtn.textContent = 'SEND RESET LINK';
+                }
+            }
+        });
+    }
+}
+
 // Ensure components populate right after load
 function setupSmartNavbar() {
     renderGlobalComponents();
+    injectAuthModal(); // Inject Global Glassmorphic Sign-In Modal
     updateAuthStatus();
     injectTerminalAICopilot(); // Inject AI Modal globally
 }

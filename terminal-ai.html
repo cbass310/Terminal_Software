@@ -1184,9 +1184,9 @@
                             '[ UPGRADE TO OPERATOR — $9.99/MO ]' +
                         '</a>' +
                         (isGuest
-                            ? '<a href="login.html" class="py-3 px-4 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono font-bold text-xs uppercase tracking-wider text-center transition-all no-underline">' +
+                            ? '<button type="button" onclick="if(typeof window.openAuthModal === \'function\'){ window.openAuthModal(\'signin\'); } else { window.location.href=\'login.html\'; }" class="py-3 px-4 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono font-bold text-xs uppercase tracking-wider text-center transition-all cursor-pointer">' +
                                 '[ SIGN IN FOR 5 FREE QUERIES ]' +
-                              '</a>'
+                              '</button>'
                             : '') +
                     '</div>' +
                 '</div>';
