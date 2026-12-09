@@ -23,7 +23,14 @@ const {
     buildLeaderboardPayload,
     detectManufacturerInString,
     getFormationCoordinates,
-    formatSeasonRecord
+    formatSeasonRecord,
+    resolveEmblemColors,
+    getTeamEmblemSvg,
+    getTrophySvg,
+    determinePlayoffSeeding,
+    generateSeasonSchedule,
+    generatePlayByPlayHighlight,
+    generatePlayoffBracket
 } = require('./dynasty-engine.js');
 
 const GRIDIRON_CONFIG = {
@@ -412,4 +419,98 @@ test('NASCAR (apex) manufacturer chemistry (+2 MFG / +1 DECADE), 4-bay layout, a
     const coords = getFormationCoordinates('nascar');
     assert.ok(coords.LEAD && coords.NO2 && coords.NO3 && coords.CREW);
 });
+
+test('Custom Color-Coded Sport SVG Emblem Engine & Championship Trophy SVG across all 5 sports', () => {
+    const lvColors = resolveEmblemColors('2022 Las Vegas');
+    assert.deepEqual(lvColors, ['#1e293b', '#cbd5e1']);
+
+    const baltColors = resolveEmblemColors('2000 Baltimore');
+    assert.deepEqual(baltColors, ['#581c87', '#f59e0b']);
+
+    const kcColors = resolveEmblemColors('2019 Kansas City');
+    assert.deepEqual(kcColors, ['#dc2626', '#facc15']);
+
+    const chevyColors = resolveEmblemColors('1998 Chevrolet');
+    assert.deepEqual(chevyColors, ['#eab308', '#111827']);
+
+    for (const sport of ['gridiron', 'hardwood', 'baseball', 'hockey', 'nascar']) {
+        const emblem = getTeamEmblemSvg(sport, '1996 Chicago', 'w-6 h-6');
+        assert.ok(emblem.includes('<svg'));
+        assert.ok(emblem.includes('#dc2626'));
+        const trophy = getTrophySvg(sport, 'w-14 h-14');
+        assert.ok(trophy.includes('<svg'));
+        assert.ok(trophy.includes('#facc15'));
+    }
+});
+
+test('Season schedule calibration, playoff seeding, play-by-play highlights, and 4-round playoff bracket', () => {
+    const sampleDb = {
+        '2007 New England Patriots': [{ name: 'Tom Brady', position: 'QB', av_score: 21 }],
+        '1985 Chicago Bears': [{ name: 'Walter Payton', position: 'RB', av_score: 18 }],
+        '2000 Baltimore Ravens': [{ name: 'Ray Lewis', position: 'DST', av_score: 20 }],
+        '2019 Kansas City Chiefs': [{ name: 'Patrick Mahomes', position: 'QB', av_score: 19 }],
+        '1992 Dallas Cowboys': [{ name: 'Emmitt Smith', position: 'RB', av_score: 17 }],
+        '1996 Green Bay Packers': [{ name: 'Brett Favre', position: 'QB', av_score: 18 }]
+    };
+
+    const sampleRoster = {
+        QB: { name: 'Patrick Mahomes', position: 'QB', av_score: 22, teamKey: '2019 Kansas City Chiefs' },
+        RB: { name: 'Barry Sanders', position: 'RB', av_score: 18, teamKey: '1997 Detroit Lions' },
+        WR1: { name: 'Jerry Rice', position: 'WR1', av_score: 20, teamKey: '1989 San Francisco 49ers' },
+        WR2: { name: 'Randy Moss', position: 'WR2', av_score: 19, teamKey: '2007 New England Patriots' },
+        TE: { name: 'Travis Kelce', position: 'TE', av_score: 16, teamKey: '2019 Kansas City Chiefs' },
+        DST: { name: '1985 Chicago', position: 'DST', av_score: 21, teamKey: '1985 Chicago Bears' }
+    };
+
+    // 17-0 Undefeated Gridiron schedule
+    const gridiron17 = generateSeasonSchedule(sampleRoster, 17, 0, sampleDb, GRIDIRON_CONFIG);
+    assert.equal(gridiron17.rows.length, 17);
+    assert.equal(gridiron17.rows[16].cumulativeWins, 17);
+    assert.equal(gridiron17.rows[16].cumulativeLosses, 0);
+    // Ensure stripMascot was applied to opponent names
+    assert.ok(!gridiron17.rows[0].opponentCity.includes('PATRIOTS'));
+
+    const seed1 = determinePlayoffSeeding(17, GRIDIRON_CONFIG);
+    assert.equal(seed1.qualified, true);
+    assert.equal(seed1.seed, 1);
+    assert.equal(seed1.hasFirstRoundBye, true);
+
+    const missedSeed = determinePlayoffSeeding(6, GRIDIRON_CONFIG);
+    assert.equal(missedSeed.qualified, false);
+
+    // 82-game Hardwood schedule
+    const hardwood65 = generateSeasonSchedule({}, 65, 17, { '1996 Chicago Bulls': [], '1986 Boston Celtics': [] }, HARDWOOD_CONFIG);
+    assert.equal(hardwood65.totalGames, 82);
+    assert.equal(hardwood65.rows[hardwood65.rows.length - 1].cumulativeWins, 65);
+    assert.equal(hardwood65.rows[hardwood65.rows.length - 1].cumulativeLosses, 17);
+
+    // 162-game Baseball schedule
+    const baseball104 = generateSeasonSchedule({}, 104, 58, { '1927 New York Yankees': [], '2004 Boston Red Sox': [] }, BASEBALL_CONFIG);
+    assert.equal(baseball104.totalGames, 162);
+    assert.equal(baseball104.rows[baseball104.rows.length - 1].cumulativeWins, 104);
+    assert.equal(baseball104.rows[baseball104.rows.length - 1].cumulativeLosses, 58);
+
+    // 36-race NASCAR schedule
+    const nascar28 = generateSeasonSchedule({}, 28, 8, { '1998 Hendrick Chevrolet Garage': [] }, NASCAR_CONFIG);
+    assert.equal(nascar28.rows.length, 36);
+    assert.equal(nascar28.rows[35].cumulativeWins, 28);
+    assert.ok(nascar28.rows[0].opponentCity.includes('DAYTONA'));
+
+    // Live Play-by-Play Highlight uses actual drafted player names
+    const highlight = generatePlayByPlayHighlight(sampleRoster, GRIDIRON_CONFIG, { rowIndex: 0, isWin: true }, () => 0);
+    assert.ok(
+        highlight.includes('PATRICK MAHOMES') ||
+        highlight.includes('JERRY RICE') ||
+        highlight.includes('BARRY SANDERS') ||
+        highlight.includes('1985 CHICAGO')
+    );
+
+    // 4-Round Playoff Bracket for undefeated Seed #1 Gridiron team (with Round 1 Bye & Championship victory)
+    const bracket = generatePlayoffBracket(sampleRoster, 17, seed1, sampleDb, GRIDIRON_CONFIG);
+    assert.equal(bracket.rounds.length, 4);
+    assert.equal(bracket.rounds[0].isBye, true);
+    assert.equal(bracket.isChampion, true);
+    assert.equal(bracket.championshipTitle, 'GRIDIRON BOWL CHAMPIONS');
+});
+
 

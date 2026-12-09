@@ -605,10 +605,10 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
     setCollapsedGroups((prev) => ({ ...prev, [groupName]: !prev[groupName] }));
   };
 
-  const BUDGET_ROW_GRID_CLASS =
-    'grid grid-cols-[minmax(120px,1.4fr)_72px_72px_80px] sm:grid-cols-[minmax(170px,1.4fr)_minmax(140px,1.2fr)_110px_110px_110px] items-center gap-2 sm:gap-4';
+  const DESKTOP_BUDGET_GRID_CLASS =
+    'hidden md:grid grid-cols-[minmax(180px,1.5fr)_minmax(140px,1.2fr)_110px_110px_110px] items-center gap-4 px-4';
 
-  const renderBudgetRow = (b: BudgetComputedStatus) => {
+  const renderBudgetRow = (b: BudgetComputedStatus, isSubcategory = false) => {
     const isIncome = Boolean(b.isIncome);
     const isEditing = editingLimitId === b.id;
     const netRemaining = Number((b.effectiveLimit - b.spent).toFixed(2));
@@ -629,106 +629,111 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
     const isSelectedDrillDown =
       drillDownTarget?.type === 'budgeted' && drillDownTarget?.budgetId === b.id;
 
+    const remainingPillClass = `inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold tabular-nums whitespace-nowrap ${
+      isIncome
+        ? b.spent >= b.effectiveLimit && b.effectiveLimit > 0
+          ? retroDark
+            ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/60'
+            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+          : retroDark
+          ? 'bg-slate-800 text-slate-300'
+          : 'bg-slate-100 text-slate-700'
+        : netRemaining < 0
+        ? retroDark
+          ? 'bg-rose-950/90 text-rose-300 border border-rose-800/70'
+          : 'bg-rose-50 text-rose-700 border border-rose-200'
+        : retroDark
+        ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-800/50'
+        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+    }`;
+
+    const remainingDisplayValue = isIncome
+      ? b.spent >= b.effectiveLimit
+        ? `+${formatCurrency(b.spent - b.effectiveLimit)}`
+        : `${formatCurrency(b.effectiveLimit - b.spent)} left`
+      : netRemaining < 0
+      ? `-${formatCurrency(Math.abs(netRemaining))}`
+      : formatCurrency(netRemaining);
+
+    const iconBoxClass = `w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
+      isIncome
+        ? retroDark
+          ? 'bg-emerald-950/60 border-emerald-800/60 text-emerald-400'
+          : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+        : isOver
+        ? retroDark
+          ? 'bg-rose-950/60 border-rose-800/60 text-rose-400'
+          : 'bg-rose-50 border-rose-200 text-rose-600'
+        : retroDark
+        ? 'bg-slate-800 border-slate-700 text-slate-300'
+        : 'bg-slate-100 border-slate-200/80 text-slate-700'
+    }`;
+
+    const handleRowClick = () =>
+      setDrillDownTarget({
+        type: 'budgeted',
+        budgetId: b.id,
+        category: b.category,
+        group: b.group || 'Other',
+        iconKey: b.iconKey || 'tag',
+        isIncome,
+        planned: b.effectiveLimit,
+        actual: b.spent,
+      });
+
+    const rowStateClass = isSelectedDrillDown
+      ? retroDark
+        ? 'bg-emerald-950/30 border-slate-800'
+        : 'bg-emerald-50/70 border-slate-100'
+      : retroDark
+      ? 'border-slate-800/80 hover:bg-slate-800/40'
+      : 'border-slate-100 hover:bg-slate-50/90';
+
     return (
       <div
         key={b.id}
-        onClick={() =>
-          setDrillDownTarget({
-            type: 'budgeted',
-            budgetId: b.id,
-            category: b.category,
-            group: b.group || 'Other',
-            iconKey: b.iconKey || 'tag',
-            isIncome,
-            planned: b.effectiveLimit,
-            actual: b.spent,
-          })
-        }
-        className={`group ${BUDGET_ROW_GRID_CLASS} px-4 py-3 border-b last:border-b-0 cursor-pointer transition-colors ${
-          isSelectedDrillDown
-            ? retroDark
-              ? 'bg-emerald-950/30 border-slate-800'
-              : 'bg-emerald-50/70 border-slate-100'
-            : retroDark
-            ? 'border-slate-800/80 hover:bg-slate-800/40'
-            : 'border-slate-100 hover:bg-slate-50/90'
-        }`}
+        onClick={handleRowClick}
+        className={`group border-b last:border-b-0 cursor-pointer transition-colors ${rowStateClass}`}
       >
-        {/* Col 1: Category Icon + Name + Rollover Badge */}
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
-              isIncome
-                ? retroDark
-                  ? 'bg-emerald-950/60 border-emerald-800/60 text-emerald-400'
-                  : 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                : isOver
-                ? retroDark
-                  ? 'bg-rose-950/60 border-rose-800/60 text-rose-400'
-                  : 'bg-rose-50 border-rose-200 text-rose-600'
-                : retroDark
-                ? 'bg-slate-800 border-slate-700 text-slate-300'
-                : 'bg-slate-100 border-slate-200/80 text-slate-700'
-            }`}
-          >
-            <BudgetCategoryIcon
-              iconKey={b.iconKey}
-              categoryName={b.category}
-              groupName={b.group}
-              className="w-4 h-4"
-            />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <span className="font-semibold text-sm truncate">{b.category}</span>
-              {!isIncome && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleRollover(b.id);
-                  }}
-                  title={
-                    b.rolloverEnabled
-                      ? 'Rollover enabled (only carries over when prior month had tracked history). Click to toggle.'
-                      : 'Rollover disabled. Click to enable.'
-                  }
-                  className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold transition-opacity shrink-0 ${
-                    b.rolloverEnabled
-                      ? retroDark
-                        ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/60'
-                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : 'opacity-0 group-hover:opacity-100 text-slate-400 hover:text-slate-600'
-                  }`}
-                >
-                  <RotateCcw className="w-2.5 h-2.5" />
-                  {b.rolloverAmount > 0 ? `+${formatCurrency(b.rolloverAmount)}` : 'Rollover'}
-                </button>
-              )}
+        {/* MOBILE STACKED LAYOUT (< 768px, md:hidden) */}
+        <div className="md:hidden px-4 py-3 space-y-2">
+          {/* Row 1: [SVG Icon] Full Category Name on left + Remaining Pill on right */}
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className={`flex items-center gap-2.5 min-w-0 flex-1 ${isSubcategory ? 'pl-2' : ''}`}>
+              <div className={iconBoxClass}>
+                <BudgetCategoryIcon
+                  iconKey={b.iconKey}
+                  categoryName={b.category}
+                  groupName={b.group}
+                  className="w-4 h-4"
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="font-semibold text-sm truncate">{b.category}</span>
+                  {!isIncome && b.rolloverEnabled && (
+                    <span
+                      className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
+                        retroDark
+                          ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/60'
+                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      }`}
+                    >
+                      <RotateCcw className="w-2.5 h-2.5" />
+                      {b.rolloverAmount > 0 ? `+${formatCurrency(b.rolloverAmount)}` : 'Rollover'}
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
-            {b.rolloverEnabled && b.rolloverAmount > 0 && (
-              <p className="text-[10px] text-emerald-600 dark:text-emerald-400 truncate">
-                Includes {formatCurrency(b.rolloverAmount)} prior-month rollover
-              </p>
-            )}
-            {/* Compact progress bar on mobile (< sm) */}
-            <div
-              className={`sm:hidden relative mt-1.5 h-1.5 w-full rounded-full overflow-hidden ${
-                retroDark ? 'bg-slate-800' : 'bg-slate-100'
-              }`}
-            >
-              <div
-                className={`h-full rounded-full transition-all duration-300 ${barColorClass}`}
-                style={{ width: `${barWidthPct}%` }}
-              />
+            <div className="shrink-0">
+              <span className={remainingPillClass}>{remainingDisplayValue}</span>
             </div>
           </div>
-        </div>
 
-        {/* Col 2: Progress Bar with vertical "Today" pace marker (Desktop sm+) */}
-        <div className="hidden sm:block min-w-0 px-1">
+          {/* Row 2: Full-width progress bar */}
           <div
-            className={`relative h-2.5 w-full rounded-full overflow-hidden ${
+            className={`relative h-2 w-full rounded-full overflow-hidden ${
               retroDark ? 'bg-slate-800' : 'bg-slate-100'
             }`}
           >
@@ -736,128 +741,220 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
               className={`h-full rounded-full transition-all duration-300 ${barColorClass}`}
               style={{ width: `${barWidthPct}%` }}
             />
-            {todayPacePct > 0 && todayPacePct < 100 && (
-              <div
-                title={`Today's month pace (${todayPacePct}%)`}
-                className={`absolute top-0 bottom-0 w-0.5 ${
-                  retroDark ? 'bg-white/70' : 'bg-slate-900/60'
-                }`}
-                style={{ left: `${todayPacePct}%` }}
-              />
-            )}
           </div>
-          <div className="flex items-center justify-between mt-1 text-[10px] text-slate-400">
-            <span className="tabular-nums">{b.percentUsed}%</span>
-            <span className="opacity-0 group-hover:opacity-100 transition-opacity text-emerald-600 dark:text-emerald-400 font-medium truncate">
-              Transactions →
-            </span>
+
+          {/* Row 3: Compact meta line (Planned on left, Actual on right) */}
+          <div
+            className="flex items-center justify-between gap-2 text-xs tabular-nums"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-1 text-slate-500 dark:text-slate-400">
+              <span>Planned:</span>
+              {isEditing ? (
+                <span className="inline-flex items-center gap-1">
+                  <input
+                    type="number"
+                    min="0"
+                    step="10"
+                    value={editLimitVal}
+                    onChange={(e) => setEditLimitVal(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleSaveInlineLimit(b.id);
+                      if (e.key === 'Escape') setEditingLimitId(null);
+                    }}
+                    autoFocus
+                    className={`w-20 px-1.5 py-0.5 rounded text-xs font-mono text-right tabular-nums border ${
+                      retroDark
+                        ? 'bg-slate-950 border-emerald-600 text-white'
+                        : 'bg-white border-emerald-500 text-slate-900'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={(e) => handleSaveInlineLimit(b.id, e)}
+                    className="p-0.5 rounded bg-emerald-600 text-white hover:bg-emerald-500"
+                    title="Save Planned Amount"
+                  >
+                    <Check className="w-3 h-3" />
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingLimitId(b.id);
+                    setEditLimitVal(String(b.baseLimit));
+                  }}
+                  className="font-mono font-semibold text-slate-700 dark:text-slate-200 underline decoration-dotted underline-offset-2"
+                >
+                  {formatCurrency(b.effectiveLimit)}
+                </button>
+              )}
+            </div>
+            <div className="text-slate-500 dark:text-slate-400">
+              Actual:{' '}
+              <span className="font-mono font-semibold text-slate-800 dark:text-slate-100">
+                {formatCurrency(b.spent)}
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Col 3: Planned (Click-to-Edit Inline) */}
-        <div
-          className="text-right tabular-nums whitespace-nowrap"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {isEditing ? (
-            <div className="inline-flex items-center justify-end gap-1">
-              <input
-                type="number"
-                min="0"
-                step="10"
-                value={editLimitVal}
-                onChange={(e) => setEditLimitVal(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleSaveInlineLimit(b.id);
-                  if (e.key === 'Escape') setEditingLimitId(null);
-                }}
-                autoFocus
-                className={`w-20 px-2 py-1 rounded text-xs font-mono text-right tabular-nums border ${
-                  retroDark
-                    ? 'bg-slate-950 border-emerald-600 text-white'
-                    : 'bg-white border-emerald-500 text-slate-900'
-                }`}
+        {/* DESKTOP 5-COLUMN GRID LAYOUT (md:grid) */}
+        <div className={`${DESKTOP_BUDGET_GRID_CLASS} py-3`}>
+          {/* Col 1: Category Icon + Name + Rollover Badge + Hover Delete */}
+          <div className={`flex items-center gap-2.5 min-w-0 ${isSubcategory ? 'pl-3' : ''}`}>
+            <div className={iconBoxClass}>
+              <BudgetCategoryIcon
+                iconKey={b.iconKey}
+                categoryName={b.category}
+                groupName={b.group}
+                className="w-4 h-4"
               />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold text-sm truncate">{b.category}</span>
+                {!isIncome && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleRollover(b.id);
+                    }}
+                    title={
+                      b.rolloverEnabled
+                        ? 'Rollover enabled (only carries over when prior month had tracked history). Click to toggle.'
+                        : 'Rollover disabled. Click to enable.'
+                    }
+                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold transition-opacity shrink-0 ${
+                      b.rolloverEnabled
+                        ? retroDark
+                          ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/60'
+                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'opacity-0 group-hover:opacity-100 text-slate-400 hover:text-slate-600'
+                    }`}
+                  >
+                    <RotateCcw className="w-2.5 h-2.5" />
+                    {b.rolloverAmount > 0 ? `+${formatCurrency(b.rolloverAmount)}` : 'Rollover'}
+                  </button>
+                )}
+                {onDeleteBudgetCategory && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteBudgetCategory(b.id);
+                      if (drillDownTarget?.budgetId === b.id) {
+                        setDrillDownTarget(null);
+                      }
+                    }}
+                    title={`Remove ${b.category} from budget`}
+                    className="opacity-0 group-hover:opacity-100 p-1 rounded text-slate-400 hover:text-rose-500 transition-opacity shrink-0"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              {b.rolloverEnabled && b.rolloverAmount > 0 && (
+                <p className="text-[10px] text-emerald-600 dark:text-emerald-400 truncate">
+                  Includes {formatCurrency(b.rolloverAmount)} prior-month rollover
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Col 2: Progress Bar with vertical "Today" pace marker */}
+          <div className="min-w-0 px-1">
+            <div
+              className={`relative h-2.5 w-full rounded-full overflow-hidden ${
+                retroDark ? 'bg-slate-800' : 'bg-slate-100'
+              }`}
+            >
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${barColorClass}`}
+                style={{ width: `${barWidthPct}%` }}
+              />
+              {todayPacePct > 0 && todayPacePct < 100 && (
+                <div
+                  title={`Today's month pace (${todayPacePct}%)`}
+                  className={`absolute top-0 bottom-0 w-0.5 ${
+                    retroDark ? 'bg-white/70' : 'bg-slate-900/60'
+                  }`}
+                  style={{ left: `${todayPacePct}%` }}
+                />
+              )}
+            </div>
+            <div className="flex items-center justify-between mt-1 text-[10px] text-slate-400">
+              <span className="tabular-nums">{b.percentUsed}%</span>
+              <span className="opacity-0 group-hover:opacity-100 transition-opacity text-emerald-600 dark:text-emerald-400 font-medium truncate">
+                Transactions →
+              </span>
+            </div>
+          </div>
+
+          {/* Col 3: Planned (Click-to-Edit Inline, right-aligned flush with column edge) */}
+          <div
+            className="text-right tabular-nums whitespace-nowrap flex justify-end"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {isEditing ? (
+              <div className="inline-flex items-center justify-end gap-1">
+                <input
+                  type="number"
+                  min="0"
+                  step="10"
+                  value={editLimitVal}
+                  onChange={(e) => setEditLimitVal(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleSaveInlineLimit(b.id);
+                    if (e.key === 'Escape') setEditingLimitId(null);
+                  }}
+                  autoFocus
+                  className={`w-20 px-2 py-1 rounded text-xs font-mono text-right tabular-nums border ${
+                    retroDark
+                      ? 'bg-slate-950 border-emerald-600 text-white'
+                      : 'bg-white border-emerald-500 text-slate-900'
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={(e) => handleSaveInlineLimit(b.id, e)}
+                  className="p-1 rounded bg-emerald-600 text-white hover:bg-emerald-500"
+                  title="Save Planned Amount"
+                >
+                  <Check className="w-3 h-3" />
+                </button>
+              </div>
+            ) : (
               <button
                 type="button"
-                onClick={(e) => handleSaveInlineLimit(b.id, e)}
-                className="p-1 rounded bg-emerald-600 text-white hover:bg-emerald-500"
-                title="Save Planned Amount"
+                onClick={() => {
+                  setEditingLimitId(b.id);
+                  setEditLimitVal(String(b.baseLimit));
+                }}
+                className={`inline-flex items-center justify-end gap-1 pl-1.5 pr-0 py-1 rounded text-xs font-mono font-semibold tabular-nums whitespace-nowrap transition-colors ${
+                  retroDark
+                    ? 'hover:bg-slate-800 text-slate-200'
+                    : 'hover:bg-slate-100 text-slate-800'
+                }`}
+                title="Click to edit Planned monthly amount"
               >
-                <Check className="w-3 h-3" />
+                <Edit3 className="w-3 h-3 opacity-0 group-hover:opacity-70 text-slate-400 shrink-0" />
+                <span>{formatCurrency(b.effectiveLimit)}</span>
               </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setEditingLimitId(b.id);
-                setEditLimitVal(String(b.baseLimit));
-              }}
-              className={`inline-flex items-center justify-end gap-1 px-1.5 py-1 rounded text-xs font-mono font-semibold tabular-nums whitespace-nowrap transition-colors ${
-                retroDark
-                  ? 'hover:bg-slate-800 text-slate-200'
-                  : 'hover:bg-slate-100 text-slate-800'
-              }`}
-              title="Click to edit Planned monthly amount"
-            >
-              <span>{formatCurrency(b.effectiveLimit)}</span>
-              <Edit3 className="w-3 h-3 opacity-0 group-hover:opacity-70 text-slate-400 shrink-0" />
-            </button>
-          )}
-        </div>
+            )}
+          </div>
 
-        {/* Col 4: Actual */}
-        <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs font-semibold">
-          {formatCurrency(b.spent)}
-        </div>
+          {/* Col 4: Actual */}
+          <div className="text-right tabular-nums whitespace-nowrap flex justify-end font-mono text-xs font-semibold">
+            {formatCurrency(b.spent)}
+          </div>
 
-        {/* Col 5: Remaining Pill + Delete button on hover */}
-        <div className="text-right tabular-nums whitespace-nowrap flex items-center justify-end gap-1">
-          <span
-            className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold tabular-nums whitespace-nowrap ${
-              isIncome
-                ? b.spent >= b.effectiveLimit && b.effectiveLimit > 0
-                  ? retroDark
-                    ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/60'
-                    : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  : retroDark
-                  ? 'bg-slate-800 text-slate-300'
-                  : 'bg-slate-100 text-slate-700'
-                : netRemaining < 0
-                ? retroDark
-                  ? 'bg-rose-950/90 text-rose-300 border border-rose-800/70'
-                  : 'bg-rose-50 text-rose-700 border border-rose-200'
-                : retroDark
-                ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-800/50'
-                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-            }`}
-          >
-            {isIncome
-              ? b.spent >= b.effectiveLimit
-                ? `+${formatCurrency(b.spent - b.effectiveLimit)}`
-                : `${formatCurrency(b.effectiveLimit - b.spent)} left`
-              : netRemaining < 0
-              ? `-${formatCurrency(Math.abs(netRemaining))}`
-              : formatCurrency(netRemaining)}
-          </span>
-
-          {onDeleteBudgetCategory && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDeleteBudgetCategory(b.id);
-                if (drillDownTarget?.budgetId === b.id) {
-                  setDrillDownTarget(null);
-                }
-              }}
-              title={`Remove ${b.category} from budget`}
-              className="hidden sm:inline-flex opacity-0 group-hover:opacity-100 p-1 rounded text-slate-400 hover:text-rose-500 transition-opacity shrink-0"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          )}
+          {/* Col 5: Remaining Pill (Flush right edge) */}
+          <div className="text-right tabular-nums whitespace-nowrap flex justify-end">
+            <span className={remainingPillClass}>{remainingDisplayValue}</span>
+          </div>
         </div>
       </div>
     );
@@ -956,7 +1053,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 text-white shadow-xs transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            + Add Category
+            Add Category
           </button>
         </div>
       </div>
@@ -971,9 +1068,10 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
               retroDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-xs'
             }`}
           >
+            {/* Mobile Section Header (md:hidden) */}
             <div
               onClick={() => setIncomeCollapsed((prev) => !prev)}
-              className={`${BUDGET_ROW_GRID_CLASS} px-4 py-3.5 cursor-pointer select-none border-b ${
+              className={`flex md:hidden items-center justify-between px-4 py-3.5 cursor-pointer select-none border-b ${
                 retroDark
                   ? 'bg-slate-950/60 border-slate-800 hover:bg-slate-800/40'
                   : 'bg-slate-50/80 border-slate-200/80 hover:bg-slate-100/60'
@@ -986,7 +1084,38 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                   <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
                 )}
                 <span className="text-sm font-bold tracking-tight">Income</span>
-                <span className="hidden md:inline-block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span
+                  className={`text-[11px] px-2 py-0.5 rounded-full font-semibold shrink-0 ${
+                    retroDark
+                      ? 'bg-emerald-950 text-emerald-300 border border-emerald-800/60'
+                      : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  }`}
+                >
+                  Inflows
+                </span>
+              </div>
+              <span className="text-xs font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                {formatCurrency(summaryTotals.actualIncome)}
+              </span>
+            </div>
+
+            {/* Desktop 5-Column Section Header (hidden md:grid) */}
+            <div
+              onClick={() => setIncomeCollapsed((prev) => !prev)}
+              className={`${DESKTOP_BUDGET_GRID_CLASS} py-3.5 cursor-pointer select-none border-b ${
+                retroDark
+                  ? 'bg-slate-950/60 border-slate-800 hover:bg-slate-800/40'
+                  : 'bg-slate-50/80 border-slate-200/80 hover:bg-slate-100/60'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                {incomeCollapsed ? (
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                )}
+                <span className="text-sm font-bold tracking-tight">Income</span>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   · Category
                 </span>
                 <span
@@ -999,17 +1128,17 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                   Inflows
                 </span>
               </div>
-              <div className="hidden sm:block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Progress
               </div>
-              <div className="text-right tabular-nums whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-right tabular-nums whitespace-nowrap flex justify-end text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Planned
               </div>
-              <div className="text-right tabular-nums whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-right tabular-nums whitespace-nowrap flex justify-end text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Actual
               </div>
-              <div className="text-right tabular-nums whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Remaining
+              <div className="text-right tabular-nums whitespace-nowrap flex justify-end text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span className="px-2">Remaining</span>
               </div>
             </div>
 
@@ -1041,7 +1170,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                     </button>
                   </div>
                 ) : (
-                  incomeStatuses.map((b) => renderBudgetRow(b))
+                  incomeStatuses.map((b) => renderBudgetRow(b, false))
                 )}
 
                 {/* Unbudgeted Income Row if inflows exist outside planned Income categories */}
@@ -1066,7 +1195,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                         {unbudgetedData.unbudgetedIncomeGroups.length === 1 ? 'category' : 'categories'} (
                         {formatCurrency(unbudgetedData.totalUnbudgetedIncome)} earned)
                       </span>
-                      <span>Click to view or set budget</span>
+                      <span className="hidden sm:inline">Click to view or set budget</span>
                     </button>
 
                     {showUnbudgetedIncome && (
@@ -1085,52 +1214,84 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                                 actual: u.earned,
                               })
                             }
-                            className={`${BUDGET_ROW_GRID_CLASS} px-4 py-2.5 cursor-pointer ${
+                            className={`cursor-pointer ${
                               retroDark ? 'hover:bg-slate-800/50' : 'hover:bg-white'
                             }`}
                           >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-emerald-500/10 text-emerald-500 shrink-0">
-                                <BudgetCategoryIcon
-                                  iconKey={u.iconKey}
-                                  categoryName={u.category}
-                                  groupName="Income"
-                                  className="w-3.5 h-3.5"
-                                />
+                            {/* Mobile stacked unbudgeted income row */}
+                            <div className="md:hidden px-4 py-3 space-y-2">
+                              <div className="flex items-center justify-between gap-2 min-w-0">
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-emerald-500/10 text-emerald-500 shrink-0">
+                                    <BudgetCategoryIcon
+                                      iconKey={u.iconKey}
+                                      categoryName={u.category}
+                                      groupName="Income"
+                                      className="w-3.5 h-3.5"
+                                    />
+                                  </div>
+                                  <span className="text-xs font-semibold truncate">{u.category}</span>
+                                </div>
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold tabular-nums whitespace-nowrap bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                                  +{formatCurrency(u.earned)}
+                                </span>
                               </div>
-                              <div className="min-w-0">
-                                <span className="text-xs font-semibold truncate">{u.category}</span>
-                                <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                                  Unbudgeted ({u.transactions.length} tx)
+                              <div className="flex items-center justify-between text-xs tabular-nums text-slate-500">
+                                <span>Planned: $0.00</span>
+                                <span>
+                                  Actual:{' '}
+                                  <strong className="font-mono text-emerald-600 dark:text-emerald-400">
+                                    {formatCurrency(u.earned)}
+                                  </strong>
                                 </span>
                               </div>
                             </div>
-                            <div className="hidden sm:block">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openAddModalWithPreset({
-                                    name: u.category === 'Income' ? 'Paychecks' : u.category,
-                                    group: 'Income',
-                                    iconKey: u.iconKey,
-                                    isIncome: true,
-                                    suggestedLimit: u.earned,
-                                  });
-                                }}
-                                className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
-                              >
-                                + Set Planned Budget
-                              </button>
-                            </div>
-                            <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs text-slate-400">
-                              $0.00
-                            </div>
-                            <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                              {formatCurrency(u.earned)}
-                            </div>
-                            <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                              +{formatCurrency(u.earned)}
+
+                            {/* Desktop 5-col unbudgeted income row */}
+                            <div className={`${DESKTOP_BUDGET_GRID_CLASS} py-2.5`}>
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-emerald-500/10 text-emerald-500 shrink-0">
+                                  <BudgetCategoryIcon
+                                    iconKey={u.iconKey}
+                                    categoryName={u.category}
+                                    groupName="Income"
+                                    className="w-3.5 h-3.5"
+                                  />
+                                </div>
+                                <div className="min-w-0">
+                                  <span className="text-xs font-semibold truncate">{u.category}</span>
+                                  <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                                    Unbudgeted ({u.transactions.length} tx)
+                                  </span>
+                                </div>
+                              </div>
+                              <div>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openAddModalWithPreset({
+                                      name: u.category === 'Income' ? 'Paychecks' : u.category,
+                                      group: 'Income',
+                                      iconKey: u.iconKey,
+                                      isIncome: true,
+                                      suggestedLimit: u.earned,
+                                    });
+                                  }}
+                                  className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                                >
+                                  + Set Planned Budget
+                                </button>
+                              </div>
+                              <div className="text-right tabular-nums whitespace-nowrap flex justify-end font-mono text-xs text-slate-400">
+                                $0.00
+                              </div>
+                              <div className="text-right tabular-nums whitespace-nowrap flex justify-end font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                {formatCurrency(u.earned)}
+                              </div>
+                              <div className="text-right tabular-nums whitespace-nowrap flex justify-end font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                <span className="px-2">+{formatCurrency(u.earned)}</span>
+                              </div>
                             </div>
                           </div>
                         ))}
@@ -1139,24 +1300,64 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                   </div>
                 )}
 
-                {/* Total Income Footer Row */}
+                {/* Total Income Footer Row (Mobile 3-Col + Desktop 5-Col) */}
                 <div
-                  className={`${BUDGET_ROW_GRID_CLASS} px-4 py-3 border-t text-xs font-bold ${
+                  className={`border-t text-xs font-bold ${
                     retroDark
                       ? 'bg-slate-950/50 border-slate-800 text-slate-200'
                       : 'bg-slate-50/90 border-slate-200/80 text-slate-800'
                   }`}
                 >
-                  <div className="min-w-0 truncate">Total Income</div>
-                  <div className="hidden sm:block" />
-                  <div className="text-right tabular-nums whitespace-nowrap font-mono">
-                    {formatCurrency(summaryTotals.plannedIncome)}
+                  {/* Mobile Total Income */}
+                  <div className="md:hidden px-4 py-3 space-y-2">
+                    <div className="text-xs font-bold">Total Income</div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          Planned
+                        </div>
+                        <div className="font-mono text-xs font-bold tabular-nums whitespace-nowrap">
+                          {formatCurrency(summaryTotals.plannedIncome)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          Actual
+                        </div>
+                        <div className="font-mono text-xs font-bold tabular-nums whitespace-nowrap text-emerald-600 dark:text-emerald-400">
+                          {formatCurrency(summaryTotals.actualIncome)}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          Remaining
+                        </div>
+                        <div className="font-mono text-xs font-bold tabular-nums whitespace-nowrap">
+                          {formatCurrency(
+                            Math.max(0, summaryTotals.plannedIncome - summaryTotals.actualIncome)
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-right tabular-nums whitespace-nowrap font-mono text-emerald-600 dark:text-emerald-400">
-                    {formatCurrency(summaryTotals.actualIncome)}
-                  </div>
-                  <div className="text-right tabular-nums whitespace-nowrap font-mono">
-                    {formatCurrency(Math.max(0, summaryTotals.plannedIncome - summaryTotals.actualIncome))}
+
+                  {/* Desktop Total Income */}
+                  <div className={`${DESKTOP_BUDGET_GRID_CLASS} py-3`}>
+                    <div className="min-w-0 truncate">Total Income</div>
+                    <div />
+                    <div className="text-right tabular-nums whitespace-nowrap flex justify-end font-mono">
+                      {formatCurrency(summaryTotals.plannedIncome)}
+                    </div>
+                    <div className="text-right tabular-nums whitespace-nowrap flex justify-end font-mono text-emerald-600 dark:text-emerald-400">
+                      {formatCurrency(summaryTotals.actualIncome)}
+                    </div>
+                    <div className="text-right tabular-nums whitespace-nowrap flex justify-end font-mono">
+                      <span className="px-2">
+                        {formatCurrency(
+                          Math.max(0, summaryTotals.plannedIncome - summaryTotals.actualIncome)
+                        )}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1169,9 +1370,10 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
               retroDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-xs'
             }`}
           >
+            {/* Mobile Section Header (md:hidden) */}
             <div
               onClick={() => setExpensesCollapsed((prev) => !prev)}
-              className={`${BUDGET_ROW_GRID_CLASS} px-4 py-3.5 cursor-pointer select-none border-b ${
+              className={`flex md:hidden items-center justify-between px-4 py-3.5 cursor-pointer select-none border-b ${
                 retroDark
                   ? 'bg-slate-950/60 border-slate-800 hover:bg-slate-800/40'
                   : 'bg-slate-50/80 border-slate-200/80 hover:bg-slate-100/60'
@@ -1184,7 +1386,33 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                   <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
                 )}
                 <span className="text-sm font-bold tracking-tight">Expenses</span>
-                <span className="hidden md:inline-block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span className="text-xs text-slate-400 font-medium truncate">
+                  ({allExpenseStatuses.length}{' '}
+                  {allExpenseStatuses.length === 1 ? 'category' : 'categories'})
+                </span>
+              </div>
+              <span className="text-xs font-mono font-semibold text-slate-500 dark:text-slate-300">
+                {formatCurrency(summaryTotals.totalActualExpenses)}
+              </span>
+            </div>
+
+            {/* Desktop 5-Column Section Header (hidden md:grid) */}
+            <div
+              onClick={() => setExpensesCollapsed((prev) => !prev)}
+              className={`${DESKTOP_BUDGET_GRID_CLASS} py-3.5 cursor-pointer select-none border-b ${
+                retroDark
+                  ? 'bg-slate-950/60 border-slate-800 hover:bg-slate-800/40'
+                  : 'bg-slate-50/80 border-slate-200/80 hover:bg-slate-100/60'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                {expensesCollapsed ? (
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                )}
+                <span className="text-sm font-bold tracking-tight">Expenses</span>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   · Category
                 </span>
                 <span className="text-xs text-slate-400 font-medium truncate">
@@ -1192,17 +1420,17 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                   {allExpenseStatuses.length === 1 ? 'category' : 'categories'})
                 </span>
               </div>
-              <div className="hidden sm:block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Progress
               </div>
-              <div className="text-right tabular-nums whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-right tabular-nums whitespace-nowrap flex justify-end text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Planned
               </div>
-              <div className="text-right tabular-nums whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-right tabular-nums whitespace-nowrap flex justify-end text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Actual
               </div>
-              <div className="text-right tabular-nums whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Remaining
+              <div className="text-right tabular-nums whitespace-nowrap flex justify-end text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span className="px-2">Remaining</span>
               </div>
             </div>
 
@@ -1222,7 +1450,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                       className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 text-white"
                     >
                       <Plus className="w-4 h-4" />
-                      + Add First Budget Category
+                      Add First Budget Category
                     </button>
                   </div>
                 ) : (
@@ -1235,6 +1463,19 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                         ? 100
                         : 0;
                     const grpIsOver = grp.netRemaining < 0;
+                    const grpRemainingFormatted = grpIsOver
+                      ? `-${formatCurrency(Math.abs(grp.netRemaining))}`
+                      : formatCurrency(grp.netRemaining);
+
+                    const grpRemainingPillClass = `inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold tabular-nums whitespace-nowrap ${
+                      grpIsOver
+                        ? retroDark
+                          ? 'bg-rose-950/90 text-rose-300 border border-rose-800/70'
+                          : 'bg-rose-50 text-rose-700 border border-rose-200'
+                        : retroDark
+                        ? 'bg-emerald-950/70 text-emerald-300 border border-emerald-800/50'
+                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    }`;
 
                     return (
                       <div
@@ -1243,35 +1484,43 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                           retroDark ? 'border-slate-800' : 'border-slate-200/70'
                         }`}
                       >
-                        {/* Parent Group Header Row */}
+                        {/* Parent Group Header Row (Mobile Stacked + Desktop 5-Col Grid) */}
                         <div
                           onClick={() => toggleGroupCollapse(grp.group)}
-                          className={`${BUDGET_ROW_GRID_CLASS} px-4 py-2.5 cursor-pointer select-none ${
+                          className={`cursor-pointer select-none ${
                             retroDark
                               ? 'bg-slate-900/90 hover:bg-slate-800/60 text-slate-200'
                               : 'bg-slate-50/70 hover:bg-slate-100/70 text-slate-800'
                           }`}
                         >
-                          <div className="flex items-center gap-2 min-w-0">
-                            {isGrpCollapsed ? (
-                              <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            ) : (
-                              <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            )}
-                            <BudgetCategoryIcon
-                              iconKey={grp.iconKey}
-                              groupName={grp.group}
-                              className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
-                            />
-                            <span className="text-xs font-bold uppercase tracking-wider truncate">
-                              {grp.group}
-                            </span>
-                            <span className="text-[11px] text-slate-400 shrink-0">
-                              ({grp.items.length})
-                            </span>
-                          </div>
+                          {/* Mobile Parent Group Row (< 768px) */}
+                          <div className="md:hidden px-4 py-3 space-y-2">
+                            {/* Row 1: Group Icon + Full Group Name on left, Remaining pill on right */}
+                            <div className="flex items-center justify-between gap-2 min-w-0">
+                              <div className="flex items-center gap-2 min-w-0 flex-1">
+                                {isGrpCollapsed ? (
+                                  <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                ) : (
+                                  <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                )}
+                                <BudgetCategoryIcon
+                                  iconKey={grp.iconKey}
+                                  groupName={grp.group}
+                                  className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+                                />
+                                <span className="text-xs font-bold uppercase tracking-wider truncate">
+                                  {grp.group}
+                                </span>
+                                <span className="text-[11px] text-slate-400 shrink-0">
+                                  ({grp.items.length})
+                                </span>
+                              </div>
+                              <div className="shrink-0">
+                                <span className={grpRemainingPillClass}>{grpRemainingFormatted}</span>
+                              </div>
+                            </div>
 
-                          <div className="hidden sm:block px-1">
+                            {/* Row 2: Full-width progress bar */}
                             <div
                               className={`h-1.5 w-full rounded-full overflow-hidden ${
                                 retroDark ? 'bg-slate-800' : 'bg-slate-200'
@@ -1284,32 +1533,83 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                                 style={{ width: `${grpPct}%` }}
                               />
                             </div>
+
+                            {/* Row 3: Planned on left, Actual on right */}
+                            <div className="flex items-center justify-between gap-2 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                              <span>
+                                Planned:{' '}
+                                <strong className="font-mono text-slate-700 dark:text-slate-200">
+                                  {formatCurrency(grp.planned)}
+                                </strong>
+                              </span>
+                              <span>
+                                Actual:{' '}
+                                <strong className="font-mono text-slate-700 dark:text-slate-200">
+                                  {formatCurrency(grp.actual)}
+                                </strong>
+                              </span>
+                            </div>
                           </div>
 
-                          <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs font-semibold text-slate-500">
-                            {formatCurrency(grp.planned)}
-                          </div>
-                          <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs font-semibold text-slate-500">
-                            {formatCurrency(grp.actual)}
-                          </div>
-                          <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs font-bold">
-                            <span
-                              className={
-                                grpIsOver
-                                  ? 'text-rose-600 dark:text-rose-400'
-                                  : 'text-emerald-600 dark:text-emerald-400'
-                              }
-                            >
-                              {grpIsOver
-                                ? `-${formatCurrency(Math.abs(grp.netRemaining))}`
-                                : formatCurrency(grp.netRemaining)}
-                            </span>
+                          {/* Desktop 5-Column Parent Group Row (md:grid) */}
+                          <div className={`${DESKTOP_BUDGET_GRID_CLASS} py-2.5`}>
+                            <div className="flex items-center gap-2 min-w-0">
+                              {isGrpCollapsed ? (
+                                <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              ) : (
+                                <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              )}
+                              <BudgetCategoryIcon
+                                iconKey={grp.iconKey}
+                                groupName={grp.group}
+                                className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0"
+                              />
+                              <span className="text-xs font-bold uppercase tracking-wider truncate">
+                                {grp.group}
+                              </span>
+                              <span className="text-[11px] text-slate-400 shrink-0">
+                                ({grp.items.length})
+                              </span>
+                            </div>
+
+                            <div className="px-1">
+                              <div
+                                className={`h-1.5 w-full rounded-full overflow-hidden ${
+                                  retroDark ? 'bg-slate-800' : 'bg-slate-200'
+                                }`}
+                              >
+                                <div
+                                  className={`h-full rounded-full ${
+                                    grpIsOver ? 'bg-rose-500' : 'bg-emerald-500'
+                                  }`}
+                                  style={{ width: `${grpPct}%` }}
+                                />
+                              </div>
+                            </div>
+
+                            <div className="text-right tabular-nums whitespace-nowrap flex justify-end font-mono text-xs font-semibold text-slate-500">
+                              {formatCurrency(grp.planned)}
+                            </div>
+                            <div className="text-right tabular-nums whitespace-nowrap flex justify-end font-mono text-xs font-semibold text-slate-500">
+                              {formatCurrency(grp.actual)}
+                            </div>
+                            <div className="text-right tabular-nums whitespace-nowrap flex justify-end font-mono text-xs font-bold">
+                              <span
+                                className={`px-2 ${
+                                  grpIsOver
+                                    ? 'text-rose-600 dark:text-rose-400'
+                                    : 'text-emerald-600 dark:text-emerald-400'
+                                }`}
+                              >
+                                {grpRemainingFormatted}
+                              </span>
+                            </div>
                           </div>
                         </div>
 
                         {/* Subcategory Rows inside Parent Group */}
                         {!isGrpCollapsed && (
-                          <div>{grp.items.map((item) => renderBudgetRow(item))}</div>
+                          <div>{grp.items.map((item) => renderBudgetRow(item, true))}</div>
                         )}
                       </div>
                     );
@@ -1328,150 +1628,278 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                       onClick={() => setShowUnbudgetedExpenses((prev) => !prev)}
                       className="w-full px-4 py-3 flex items-center justify-between text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
                     >
-                      <span className="inline-flex items-center gap-2">
+                      <span className="inline-flex items-center gap-2 text-left">
                         {showUnbudgetedExpenses ? (
-                          <ChevronUp className="w-4 h-4" />
+                          <ChevronUp className="w-4 h-4 shrink-0" />
                         ) : (
-                          <ChevronDown className="w-4 h-4" />
+                          <ChevronDown className="w-4 h-4 shrink-0" />
                         )}
-                        Show {unbudgetedData.unbudgetedExpenseGroups.length} unbudgeted{' '}
-                        {unbudgetedData.unbudgetedExpenseGroups.length === 1
-                          ? 'category'
-                          : 'categories'}{' '}
-                        ({formatCurrency(unbudgetedData.totalUnbudgetedExpenses)} spent with $0 planned)
+                        <span>
+                          Show {unbudgetedData.unbudgetedExpenseGroups.length} unbudgeted{' '}
+                          {unbudgetedData.unbudgetedExpenseGroups.length === 1
+                            ? 'category'
+                            : 'categories'}{' '}
+                          ({formatCurrency(unbudgetedData.totalUnbudgetedExpenses)} spent with $0 planned)
+                        </span>
                       </span>
-                      <span>{showUnbudgetedExpenses ? 'Hide unbudgeted' : 'Expand unbudgeted →'}</span>
+                      <span className="hidden sm:inline shrink-0">
+                        {showUnbudgetedExpenses ? 'Hide unbudgeted' : 'Expand unbudgeted →'}
+                      </span>
                     </button>
 
                     {showUnbudgetedExpenses && (
                       <div className="divide-y divide-slate-200/60 dark:divide-slate-800/60">
-                        {unbudgetedData.unbudgetedExpenseGroups.map((u) => (
-                          <div
-                            key={u.category}
-                            onClick={() =>
-                              setDrillDownTarget({
-                                type: 'unbudgeted',
-                                category: u.category,
-                                group: u.group,
-                                iconKey: u.iconKey,
-                                isIncome: false,
-                                planned: 0,
-                                actual: u.spent,
-                              })
-                            }
-                            className={`${BUDGET_ROW_GRID_CLASS} px-4 py-3 cursor-pointer transition-colors ${
-                              retroDark ? 'hover:bg-slate-800/50' : 'hover:bg-white'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div
-                                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
-                                  retroDark
-                                    ? 'bg-rose-950/50 border-rose-800/60 text-rose-400'
-                                    : 'bg-rose-50 border-rose-200 text-rose-600'
-                                }`}
-                              >
-                                <BudgetCategoryIcon
-                                  iconKey={u.iconKey}
-                                  categoryName={u.category}
-                                  groupName={u.group}
-                                  className="w-4 h-4"
-                                />
-                              </div>
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="font-semibold text-sm truncate">
-                                    {u.category}
-                                  </span>
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold shrink-0">
-                                    Unbudgeted
+                        {unbudgetedData.unbudgetedExpenseGroups.map((u) => {
+                          const unbudgetedPillClass = `inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold tabular-nums whitespace-nowrap ${
+                            retroDark
+                              ? 'bg-rose-950/90 text-rose-300 border border-rose-800/70'
+                              : 'bg-rose-50 text-rose-700 border border-rose-200'
+                          }`;
+
+                          return (
+                            <div
+                              key={u.category}
+                              onClick={() =>
+                                setDrillDownTarget({
+                                  type: 'unbudgeted',
+                                  category: u.category,
+                                  group: u.group,
+                                  iconKey: u.iconKey,
+                                  isIncome: false,
+                                  planned: 0,
+                                  actual: u.spent,
+                                })
+                              }
+                              className={`cursor-pointer transition-colors ${
+                                retroDark ? 'hover:bg-slate-800/50' : 'hover:bg-white'
+                              }`}
+                            >
+                              {/* Mobile Stacked Unbudgeted Expense Row */}
+                              <div className="md:hidden px-4 py-3 space-y-2">
+                                <div className="flex items-center justify-between gap-2 min-w-0">
+                                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                    <div
+                                      className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
+                                        retroDark
+                                          ? 'bg-rose-950/50 border-rose-800/60 text-rose-400'
+                                          : 'bg-rose-50 border-rose-200 text-rose-600'
+                                      }`}
+                                    >
+                                      <BudgetCategoryIcon
+                                        iconKey={u.iconKey}
+                                        categoryName={u.category}
+                                        groupName={u.group}
+                                        className="w-4 h-4"
+                                      />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="font-semibold text-sm truncate">
+                                          {u.category}
+                                        </span>
+                                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold shrink-0">
+                                          Unbudgeted
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <div className="shrink-0">
+                                    <span className={unbudgetedPillClass}>
+                                      -{formatCurrency(u.spent)}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div
+                                  className={`h-1.5 w-full rounded-full overflow-hidden ${
+                                    retroDark ? 'bg-slate-800' : 'bg-slate-200'
+                                  }`}
+                                >
+                                  <div className="h-full w-full bg-rose-500 rounded-full" />
+                                </div>
+
+                                <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openAddModalWithPreset({
+                                        name: u.category,
+                                        group: u.group,
+                                        iconKey: u.iconKey,
+                                        isIncome: false,
+                                        suggestedLimit: u.spent,
+                                      });
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-700 hover:bg-emerald-600 text-white"
+                                  >
+                                    <Plus className="w-3 h-3" /> Set Budget
+                                  </button>
+                                  <span className="text-slate-500 dark:text-slate-400">
+                                    Actual:{' '}
+                                    <strong className="font-mono text-slate-800 dark:text-slate-100">
+                                      {formatCurrency(u.spent)}
+                                    </strong>
                                   </span>
                                 </div>
-                                <p className="text-[10px] text-slate-400 truncate">
-                                  {u.group} · {u.transactions.length}{' '}
-                                  {u.transactions.length === 1 ? 'transaction' : 'transactions'}
-                                </p>
+                              </div>
+
+                              {/* Desktop 5-Column Unbudgeted Expense Row */}
+                              <div className={`${DESKTOP_BUDGET_GRID_CLASS} py-3`}>
+                                <div className="flex items-center gap-2.5 min-w-0 pl-3">
+                                  <div
+                                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
+                                      retroDark
+                                        ? 'bg-rose-950/50 border-rose-800/60 text-rose-400'
+                                        : 'bg-rose-50 border-rose-200 text-rose-600'
+                                    }`}
+                                  >
+                                    <BudgetCategoryIcon
+                                      iconKey={u.iconKey}
+                                      categoryName={u.category}
+                                      groupName={u.group}
+                                      className="w-4 h-4"
+                                    />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="font-semibold text-sm truncate">
+                                        {u.category}
+                                      </span>
+                                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold shrink-0">
+                                        Unbudgeted
+                                      </span>
+                                    </div>
+                                    <p className="text-[10px] text-slate-400 truncate">
+                                      {u.group} · {u.transactions.length}{' '}
+                                      {u.transactions.length === 1 ? 'transaction' : 'transactions'}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openAddModalWithPreset({
+                                        name: u.category,
+                                        group: u.group,
+                                        iconKey: u.iconKey,
+                                        isIncome: false,
+                                        suggestedLimit: u.spent,
+                                      });
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 text-white"
+                                  >
+                                    <Plus className="w-3 h-3" /> Set Budget
+                                  </button>
+                                </div>
+
+                                <div className="text-right tabular-nums whitespace-nowrap flex justify-end font-mono text-xs text-slate-400">
+                                  $0.00
+                                </div>
+                                <div className="text-right tabular-nums whitespace-nowrap flex justify-end font-mono text-xs font-semibold">
+                                  {formatCurrency(u.spent)}
+                                </div>
+                                <div className="text-right tabular-nums whitespace-nowrap flex justify-end">
+                                  <span className={unbudgetedPillClass}>
+                                    -{formatCurrency(u.spent)}
+                                  </span>
+                                </div>
                               </div>
                             </div>
-
-                            <div className="hidden sm:flex items-center">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  openAddModalWithPreset({
-                                    name: u.category,
-                                    group: u.group,
-                                    iconKey: u.iconKey,
-                                    isIncome: false,
-                                    suggestedLimit: u.spent,
-                                  });
-                                }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 text-white"
-                              >
-                                <Plus className="w-3 h-3" /> Set Budget
-                              </button>
-                            </div>
-
-                            <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs text-slate-400">
-                              $0.00
-                            </div>
-                            <div className="text-right tabular-nums whitespace-nowrap font-mono text-xs font-semibold">
-                              {formatCurrency(u.spent)}
-                            </div>
-                            <div className="text-right tabular-nums whitespace-nowrap">
-                              <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-mono font-bold tabular-nums whitespace-nowrap ${
-                                  retroDark
-                                    ? 'bg-rose-950/90 text-rose-300 border border-rose-800/70'
-                                    : 'bg-rose-50 text-rose-700 border border-rose-200'
-                                }`}
-                              >
-                                -{formatCurrency(u.spent)}
-                              </span>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
                 )}
 
-                {/* Total Expenses Footer Row */}
+                {/* Total Expenses Footer Row (Mobile 3-Col + Desktop 5-Col) */}
                 <div
-                  className={`${BUDGET_ROW_GRID_CLASS} px-4 py-3 border-t text-xs font-bold ${
+                  className={`border-t text-xs font-bold ${
                     retroDark
                       ? 'bg-slate-950/50 border-slate-800 text-slate-200'
                       : 'bg-slate-50/90 border-slate-200/80 text-slate-800'
                   }`}
                 >
-                  <div className="min-w-0 truncate">
-                    Total Expenses
-                    {unbudgetedData.totalUnbudgetedExpenses > 0 && (
-                      <span className="ml-2 font-normal text-[11px] text-slate-400">
-                        (incl. {formatCurrency(unbudgetedData.totalUnbudgetedExpenses)} unbudgeted)
+                  {/* Mobile Total Expenses */}
+                  <div className="md:hidden px-4 py-3 space-y-2">
+                    <div className="text-xs font-bold">
+                      Total Expenses
+                      {unbudgetedData.totalUnbudgetedExpenses > 0 && (
+                        <span className="ml-1.5 font-normal text-[11px] text-slate-400">
+                          (incl. {formatCurrency(unbudgetedData.totalUnbudgetedExpenses)} unbudgeted)
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          Planned
+                        </div>
+                        <div className="font-mono text-xs font-bold tabular-nums whitespace-nowrap">
+                          {formatCurrency(summaryTotals.plannedExpenses)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          Actual
+                        </div>
+                        <div className="font-mono text-xs font-bold tabular-nums whitespace-nowrap">
+                          {formatCurrency(summaryTotals.totalActualExpenses)}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                          Remaining
+                        </div>
+                        <div
+                          className={`font-mono text-xs font-bold tabular-nums whitespace-nowrap ${
+                            summaryTotals.expenseNetRemaining < 0
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          {summaryTotals.expenseNetRemaining < 0
+                            ? `-${formatCurrency(Math.abs(summaryTotals.expenseNetRemaining))}`
+                            : formatCurrency(summaryTotals.expenseNetRemaining)}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Desktop Total Expenses */}
+                  <div className={`${DESKTOP_BUDGET_GRID_CLASS} py-3`}>
+                    <div className="min-w-0 truncate">
+                      Total Expenses
+                      {unbudgetedData.totalUnbudgetedExpenses > 0 && (
+                        <span className="ml-2 font-normal text-[11px] text-slate-400">
+                          (incl. {formatCurrency(unbudgetedData.totalUnbudgetedExpenses)} unbudgeted)
+                        </span>
+                      )}
+                    </div>
+                    <div />
+                    <div className="text-right tabular-nums whitespace-nowrap flex justify-end font-mono">
+                      {formatCurrency(summaryTotals.plannedExpenses)}
+                    </div>
+                    <div className="text-right tabular-nums whitespace-nowrap flex justify-end font-mono">
+                      {formatCurrency(summaryTotals.totalActualExpenses)}
+                    </div>
+                    <div className="text-right tabular-nums whitespace-nowrap flex justify-end font-mono">
+                      <span
+                        className={`px-2 ${
+                          summaryTotals.expenseNetRemaining < 0
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-emerald-600 dark:text-emerald-400'
+                        }`}
+                      >
+                        {summaryTotals.expenseNetRemaining < 0
+                          ? `-${formatCurrency(Math.abs(summaryTotals.expenseNetRemaining))}`
+                          : formatCurrency(summaryTotals.expenseNetRemaining)}
                       </span>
-                    )}
-                  </div>
-                  <div className="hidden sm:block" />
-                  <div className="text-right tabular-nums whitespace-nowrap font-mono">
-                    {formatCurrency(summaryTotals.plannedExpenses)}
-                  </div>
-                  <div className="text-right tabular-nums whitespace-nowrap font-mono">
-                    {formatCurrency(summaryTotals.totalActualExpenses)}
-                  </div>
-                  <div className="text-right tabular-nums whitespace-nowrap font-mono">
-                    <span
-                      className={
-                        summaryTotals.expenseNetRemaining < 0
-                          ? 'text-rose-600 dark:text-rose-400'
-                          : 'text-emerald-600 dark:text-emerald-400'
-                      }
-                    >
-                      {summaryTotals.expenseNetRemaining < 0
-                        ? `-${formatCurrency(Math.abs(summaryTotals.expenseNetRemaining))}`
-                        : formatCurrency(summaryTotals.expenseNetRemaining)}
-                    </span>
+                    </div>
                   </div>
                 </div>
               </div>

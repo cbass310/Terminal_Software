@@ -73,18 +73,25 @@ async function fetchKalshiPredictions() {
     try {
         if (typeof db === 'undefined') throw new Error("Supabase client is undefined.");
         
-        const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
+        const twoHoursAgoMs = Date.now() - 2 * 60 * 60 * 1000;
 
         const { data, error } = await db
             .from('kalshi_predictions')
-            .select('*')
-            .gte('updated_at', twoHoursAgo)
-            .order('updated_at', { ascending: false });
+            .select('id,event_title,ticker,subtitle,target_sector,yes_price_cents,implied_probability,converted_american_odds,updated_at,volume_24h,volume_formatted,liquidity,liquidity_formatted,whale_flow,end_date')
+            .order('id', { ascending: false })
+            .limit(400);
 
         if (error) throw error;
 
         if (data && data.length > 0) {
-            let validMarkets = data.filter(market => {
+            const recentRows = data.filter(market => {
+                if (!market.updated_at) return true;
+                const ts = Date.parse(market.updated_at);
+                return isNaN(ts) || ts >= twoHoursAgoMs;
+            });
+            const sourceRows = recentRows.length > 0 ? recentRows : data;
+
+            let validMarkets = sourceRows.filter(market => {
                 const probString = market.implied_probability || "0";
                 const probVal = parseFloat(probString.replace('%', ''));
                 return !isNaN(probVal) && probVal > 0.1 && probVal < 99.9;

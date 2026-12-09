@@ -927,6 +927,894 @@
         );
     }
 
+    // --- 8B. CUSTOM COLOR-CODED SPORT SVG EMBLEM ENGINE & CHAMPIONSHIP TROPHY SVGS (ZERO IP RISK) ---
+    const CITY_OEM_COLOR_MAP = {
+        'LAS VEGAS': ['#1e293b', '#cbd5e1'],
+        'OAKLAND': ['#1e293b', '#cbd5e1'],
+        'BALTIMORE': ['#581c87', '#f59e0b'],
+        'KANSAS CITY': ['#dc2626', '#facc15'],
+        'DALLAS': ['#1d4ed8', '#e2e8f0'],
+        'GREEN BAY': ['#15803d', '#facc15'],
+        'BOSTON': ['#16a34a', '#ffffff'],
+        'NEW ENGLAND': ['#1e3a8a', '#ef4444'],
+        'CHICAGO': ['#dc2626', '#111827'],
+        'LOS ANGELES': ['#7e22ce', '#facc15'],
+        'NEW YORK': ['#1e3a8a', '#ef4444'],
+        'BROOKLYN': ['#18181b', '#f8fafc'],
+        'DETROIT': ['#b91c1c', '#f8fafc'],
+        'MIAMI': ['#06b6d4', '#f97316'],
+        'FLORIDA': ['#06b6d4', '#f97316'],
+        'SAN FRANCISCO': ['#b91c1c', '#facc15'],
+        'GOLDEN STATE': ['#1d4ed8', '#facc15'],
+        'PITTSBURGH': ['#facc15', '#111827'],
+        'PHILADELPHIA': ['#047857', '#e2e8f0'],
+        'SEATTLE': ['#0284c7', '#39ff14'],
+        'DENVER': ['#ea580c', '#1e3a8a'],
+        'COLORADO': ['#881337', '#38bdf8'],
+        'MINNESOTA': ['#6d28d9', '#facc15'],
+        'ATLANTA': ['#dc2626', '#facc15'],
+        'HOUSTON': ['#b91c1c', '#38bdf8'],
+        'TAMPA BAY': ['#dc2626', '#fbbf24'],
+        'TAMPA': ['#dc2626', '#fbbf24'],
+        'WASHINGTON': ['#7f1d1d', '#f59e0b'],
+        'CLEVELAND': ['#ea580c', '#facc15'],
+        'CINCINNATI': ['#f97316', '#111827'],
+        'BUFFALO': ['#2563eb', '#ef4444'],
+        'INDIANAPOLIS': ['#1d4ed8', '#ffffff'],
+        'INDIANA': ['#1d4ed8', '#facc15'],
+        'ARIZONA': ['#b91c1c', '#f59e0b'],
+        'PHOENIX': ['#7e22ce', '#f97316'],
+        'CAROLINA': ['#0284c7', '#e2e8f0'],
+        'CHARLOTTE': ['#0d9488', '#a855f7'],
+        'NEW ORLEANS': ['#ca8a04', '#0f172a'],
+        'JACKSONVILLE': ['#0d9488', '#eab308'],
+        'TENNESSEE': ['#0284c7', '#ef4444'],
+        'NASHVILLE': ['#eab308', '#1e3a8a'],
+        'ST. LOUIS': ['#dc2626', '#facc15'],
+        'ST LOUIS': ['#dc2626', '#facc15'],
+        'SAN DIEGO': ['#0284c7', '#facc15'],
+        'SAN ANTONIO': ['#334155', '#e2e8f0'],
+        'MILWAUKEE': ['#15803d', '#fef08a'],
+        'TORONTO': ['#1d4ed8', '#ffffff'],
+        'MONTREAL': ['#dc2626', '#1d4ed8'],
+        'EDMONTON': ['#1d4ed8', '#f97316'],
+        'VANCOUVER': ['#1d4ed8', '#10b981'],
+        'CALGARY': ['#dc2626', '#facc15'],
+        'WINNIPEG': ['#1e3a8a', '#38bdf8'],
+        'OTTAWA': ['#dc2626', '#facc15'],
+        'VEGAS': ['#ca8a04', '#1e293b'],
+        'SAN JOSE': ['#0d9488', '#f97316'],
+        'ANAHEIM': ['#ea580c', '#facc15'],
+        'DALLAS STARS': ['#15803d', '#facc15'],
+        'ORLANDO': ['#2563eb', '#e2e8f0'],
+        'PORTLAND': ['#dc2626', '#e2e8f0'],
+        'SACRAMENTO': ['#7e22ce', '#cbd5e1'],
+        'UTAH': ['#1e3a8a', '#facc15'],
+        'MEMPHIS': ['#0284c7', '#38bdf8'],
+        'OKLAHOMA CITY': ['#0284c7', '#f97316'],
+        'CHEVROLET': ['#eab308', '#111827'],
+        'CHEVY': ['#eab308', '#111827'],
+        'HENDRICK': ['#eab308', '#dc2626'],
+        'RCR': ['#111827', '#dc2626'],
+        'DEI': ['#dc2626', '#111827'],
+        'STEWART-HAAS': ['#dc2626', '#facc15'],
+        'TRACKHOUSE': ['#06b6d4', '#f97316'],
+        'JUNIOR': ['#2563eb', '#facc15'],
+        'FORD': ['#2563eb', '#f8fafc'],
+        'ROUSH': ['#2563eb', '#ef4444'],
+        'PENSKE': ['#facc15', '#dc2626'],
+        'WOOD': ['#dc2626', '#facc15'],
+        'YATES': ['#2563eb', '#f97316'],
+        'KULWICKI': ['#f97316', '#ffffff'],
+        'TOYOTA': ['#dc2626', '#e2e8f0'],
+        'GIBBS': ['#dc2626', '#facc15'],
+        '23XI': ['#dc2626', '#38bdf8'],
+        'TRUX': ['#ea580c', '#111827'],
+        'DODGE': ['#b91c1c', '#94a3b8'],
+        'PETTY': ['#0284c7', '#ef4444'],
+        'EVERNHAM': ['#dc2626', '#ffffff'],
+        'PONTIAC': ['#f97316', '#1e293b'],
+        'PLYMOUTH': ['#0284c7', '#facc15'],
+        'HUDSON': ['#1e3a8a', '#facc15'],
+        'BUICK': ['#ca8a04', '#111827'],
+        'OLDSMOBILE': ['#dc2626', '#e2e8f0'],
+        'MERCURY': ['#2563eb', '#facc15'],
+        'YOUR DYNASTY': ['#06b6d4', '#39ff14'],
+        'USER_DYNASTY': ['#06b6d4', '#39ff14']
+    };
+
+    const FALLBACK_EMBLEM_PALETTES = [
+        ['#dc2626', '#facc15'],
+        ['#2563eb', '#e2e8f0'],
+        ['#16a34a', '#ffffff'],
+        ['#7e22ce', '#f59e0b'],
+        ['#0284c7', '#39ff14'],
+        ['#ea580c', '#f8fafc'],
+        ['#0d9488', '#facc15'],
+        ['#b91c1c', '#38bdf8'],
+        ['#ca8a04', '#f8fafc'],
+        ['#4f46e5', '#38bdf8'],
+        ['#059669', '#fbbf24'],
+        ['#e11d48', '#fde047']
+    ];
+
+    function resolveEmblemColors(cityOrOem) {
+        if (!cityOrOem || typeof cityOrOem !== 'string') {
+            return ['#06b6d4', '#39ff14'];
+        }
+        const cleaned = stripMascot(cityOrOem)
+            .replace(/^\d{4}\s+/, '')
+            .trim()
+            .toUpperCase();
+
+        if (CITY_OEM_COLOR_MAP[cleaned]) {
+            return CITY_OEM_COLOR_MAP[cleaned];
+        }
+
+        const mfg = detectManufacturerInString(cleaned);
+        if (mfg && CITY_OEM_COLOR_MAP[mfg.toUpperCase()]) {
+            return CITY_OEM_COLOR_MAP[mfg.toUpperCase()];
+        }
+
+        const keys = Object.keys(CITY_OEM_COLOR_MAP);
+        for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            if (cleaned.indexOf(k) !== -1 || k.indexOf(cleaned) !== -1) {
+                return CITY_OEM_COLOR_MAP[k];
+            }
+        }
+
+        let hash = 0;
+        for (let c = 0; c < cleaned.length; c++) {
+            hash = ((hash << 5) - hash) + cleaned.charCodeAt(c);
+            hash |= 0;
+        }
+        const paletteIdx = Math.abs(hash) % FALLBACK_EMBLEM_PALETTES.length;
+        return FALLBACK_EMBLEM_PALETTES[paletteIdx];
+    }
+
+    function getTeamEmblemSvg(sportId, cityOrOem, sizeClass) {
+        const normSport = normalizeSportId(sportId);
+        const cls = sizeClass || 'w-6 h-6';
+        const colors = resolveEmblemColors(cityOrOem);
+        const primary = colors[0];
+        const secondary = colors[1];
+
+        if (normSport === 'hardwood') {
+            // Basketball Emblem SVG (colored basketball with seam lines + subtle outer glow ring)
+            return (
+                '<svg viewBox="0 0 36 36" class="' + cls + ' shrink-0 inline-block" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+                    '<circle cx="18" cy="18" r="15.5" stroke="' + secondary + '" stroke-opacity="0.4" stroke-width="1.2"/>' +
+                    '<circle cx="18" cy="18" r="13" fill="' + primary + '" stroke="' + secondary + '" stroke-width="1.8"/>' +
+                    '<path d="M 5 18 H 31" stroke="' + secondary + '" stroke-width="1.6" stroke-linecap="round"/>' +
+                    '<path d="M 18 5 V 31" stroke="' + secondary + '" stroke-width="1.6" stroke-linecap="round"/>' +
+                    '<path d="M 9.5 8.5 C 14.5 13, 14.5 23, 9.5 27.5" stroke="' + secondary + '" stroke-width="1.6" stroke-linecap="round" fill="none"/>' +
+                    '<path d="M 26.5 8.5 C 21.5 13, 21.5 23, 26.5 27.5" stroke="' + secondary + '" stroke-width="1.6" stroke-linecap="round" fill="none"/>' +
+                '</svg>'
+            );
+        }
+
+        if (normSport === 'baseball') {
+            // Stitched Baseball / Cap Shield SVG
+            return (
+                '<svg viewBox="0 0 36 36" class="' + cls + ' shrink-0 inline-block" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+                    '<path d="M18 3 L31 8.5 V18.5 C31 26.2 25.4 31.8 18 34 C10.6 31.8 5 26.2 5 18.5 V8.5 L18 3 Z" fill="' + primary + '" stroke="' + secondary + '" stroke-width="1.8"/>' +
+                    '<circle cx="18" cy="18.5" r="8.8" fill="#0f172a" fill-opacity="0.35" stroke="' + secondary + '" stroke-width="1.4"/>' +
+                    '<path d="M 12.2 12.5 C 15.8 16, 15.8 21, 12.2 24.5" stroke="' + secondary + '" stroke-width="1.6" stroke-dasharray="2 2" stroke-linecap="round"/>' +
+                    '<path d="M 23.8 12.5 C 20.2 16, 20.2 21, 23.8 24.5" stroke="' + secondary + '" stroke-width="1.6" stroke-dasharray="2 2" stroke-linecap="round"/>' +
+                '</svg>'
+            );
+        }
+
+        if (normSport === 'hockey') {
+            // Hockey Crest Shield SVG (tactical shield with crossed-sticks silhouette)
+            return (
+                '<svg viewBox="0 0 36 36" class="' + cls + ' shrink-0 inline-block" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+                    '<path d="M18 2.5 L31.5 7.5 V18 C31.5 26.3 25.6 31.9 18 34 C10.4 31.9 4.5 26.3 4.5 18 V7.5 L18 2.5 Z" fill="' + primary + '" stroke="' + secondary + '" stroke-width="1.8"/>' +
+                    '<path d="M 10 10 L 25 25 M 25 25 H 28.5" stroke="' + secondary + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+                    '<path d="M 26 10 L 11 25 M 11 25 H 7.5" stroke="' + secondary + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+                    '<ellipse cx="18" cy="26.5" rx="4" ry="1.6" fill="' + secondary + '"/>' +
+                '</svg>'
+            );
+        }
+
+        if (normSport === 'nascar') {
+            // Stock Car / Racing Shield SVG (racing badge with sleek stock car silhouette & checkered accent)
+            return (
+                '<svg viewBox="0 0 36 36" class="' + cls + ' shrink-0 inline-block" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+                    '<polygon points="18,3 33,9 29,31 18,34 7,31 3,9" fill="' + primary + '" stroke="' + secondary + '" stroke-width="1.8" stroke-linejoin="round"/>' +
+                    '<path d="M 7.5 21 L 11 15.5 H 22.5 L 28.5 19.5 V 23 H 7.5 Z" fill="' + secondary + '"/>' +
+                    '<circle cx="12.5" cy="23.2" r="2.6" fill="#020617" stroke="' + secondary + '" stroke-width="1.4"/>' +
+                    '<circle cx="24" cy="23.2" r="2.6" fill="#020617" stroke="' + secondary + '" stroke-width="1.4"/>' +
+                    '<line x1="11" y1="10" x2="25" y2="10" stroke="' + secondary + '" stroke-width="1.6" stroke-dasharray="2.5 2.5"/>' +
+                '</svg>'
+            );
+        }
+
+        // Default: Gridiron Side-Profile Football Helmet SVG (colored shell, center stripe, contrasting facemask bars)
+        return (
+            '<svg viewBox="0 0 36 36" class="' + cls + ' shrink-0 inline-block" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+                '<path d="M 16.5 5 C 8.8 5, 4 10.6, 4 18.2 C 4 23.6, 7.2 27.6, 12.2 28.5 L 14.5 23.5 H 21.5 V 15.5 H 28.2 C 27.4 9.2, 22.6 5, 16.5 5 Z" fill="' + primary + '" stroke="' + secondary + '" stroke-width="1.8" stroke-linejoin="round"/>' +
+                '<path d="M 9.2 7.4 C 13.5 6.3, 18.8 6.8, 22.5 9.8" stroke="' + secondary + '" stroke-width="2.2" stroke-linecap="round"/>' +
+                '<circle cx="12.5" cy="20.5" r="2.1" fill="#020617" stroke="' + secondary + '" stroke-width="1.3"/>' +
+                '<path d="M 21.5 16.5 H 32 V 26.5 H 19.5 M 21.5 20 H 32 M 20.5 23.5 H 32 M 26.8 16.5 V 26.5" stroke="' + secondary + '" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+            '</svg>'
+        );
+    }
+
+    function getTrophySvg(sportId, sizeClass) {
+        const normSport = normalizeSportId(sportId);
+        const cls = sizeClass || 'w-14 h-14';
+
+        if (normSport === 'hardwood') {
+            return (
+                '<svg viewBox="0 0 64 64" class="' + cls + ' shrink-0 inline-block drop-shadow-[0_0_16px_rgba(250,204,21,0.55)]" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+                    '<circle cx="34" cy="18" r="11" fill="#facc15" stroke="#fef08a" stroke-width="2"/>' +
+                    '<path d="M 23 18 H 45 M 34 7 V 29" stroke="#92400e" stroke-width="1.6"/>' +
+                    '<path d="M 22 46 L 27 25 L 36 29 L 33 46 Z" fill="#eab308" stroke="#fef08a" stroke-width="1.6"/>' +
+                    '<rect x="17" y="46" width="30" height="10" rx="3" fill="#1e293b" stroke="#facc15" stroke-width="2"/>' +
+                '</svg>'
+            );
+        }
+
+        if (normSport === 'baseball') {
+            return (
+                '<svg viewBox="0 0 64 64" class="' + cls + ' shrink-0 inline-block drop-shadow-[0_0_16px_rgba(250,204,21,0.55)]" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+                    '<ellipse cx="32" cy="36" rx="18" ry="8" fill="#eab308" stroke="#fef08a" stroke-width="2"/>' +
+                    '<line x1="16" y1="34" x2="16" y2="12" stroke="#fef08a" stroke-width="2"/>' +
+                    '<line x1="23" y1="36" x2="23" y2="9" stroke="#fef08a" stroke-width="2"/>' +
+                    '<line x1="32" y1="37" x2="32" y2="7" stroke="#facc15" stroke-width="2.4"/>' +
+                    '<line x1="41" y1="36" x2="41" y2="9" stroke="#fef08a" stroke-width="2"/>' +
+                    '<line x1="48" y1="34" x2="48" y2="12" stroke="#fef08a" stroke-width="2"/>' +
+                    '<circle cx="32" cy="7" r="3" fill="#39ff14"/>' +
+                    '<rect x="16" y="44" width="32" height="12" rx="3" fill="#1e293b" stroke="#facc15" stroke-width="2"/>' +
+                '</svg>'
+            );
+        }
+
+        if (normSport === 'hockey') {
+            return (
+                '<svg viewBox="0 0 64 64" class="' + cls + ' shrink-0 inline-block drop-shadow-[0_0_16px_rgba(56,189,248,0.55)]" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+                    '<path d="M 22 10 H 42 C 42 18, 38 22, 32 22 C 26 22, 22 18, 22 10 Z" fill="#facc15" stroke="#fef08a" stroke-width="2"/>' +
+                    '<rect x="25" y="22" width="14" height="7" rx="2" fill="#eab308" stroke="#fef08a" stroke-width="1.5"/>' +
+                    '<rect x="21" y="29" width="22" height="9" rx="3" fill="#ca8a04" stroke="#fef08a" stroke-width="1.5"/>' +
+                    '<rect x="17" y="38" width="30" height="11" rx="4" fill="#eab308" stroke="#fef08a" stroke-width="1.8"/>' +
+                    '<rect x="14" y="49" width="36" height="8" rx="2" fill="#0f172a" stroke="#facc15" stroke-width="2"/>' +
+                '</svg>'
+            );
+        }
+
+        if (normSport === 'nascar') {
+            return (
+                '<svg viewBox="0 0 64 64" class="' + cls + ' shrink-0 inline-block drop-shadow-[0_0_16px_rgba(250,204,21,0.55)]" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+                    '<path d="M 18 12 H 46 L 42 32 C 40 38, 24 38, 22 32 Z" fill="#facc15" stroke="#fef08a" stroke-width="2"/>' +
+                    '<path d="M 18 16 H 10 C 10 25, 15 28, 21 28" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/>' +
+                    '<path d="M 46 16 H 54 C 54 25, 49 28, 43 28" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/>' +
+                    '<rect x="28" y="36" width="8" height="10" fill="#eab308"/>' +
+                    '<rect x="16" y="46" width="32" height="10" rx="3" fill="#1e293b" stroke="#facc15" stroke-width="2"/>' +
+                '</svg>'
+            );
+        }
+
+        // Gridiron Championship Trophy (angled football atop triangular silver-gold spire)
+        return (
+            '<svg viewBox="0 0 64 64" class="' + cls + ' shrink-0 inline-block drop-shadow-[0_0_16px_rgba(250,204,21,0.55)]" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+                '<ellipse cx="32" cy="16" rx="13" ry="8" transform="rotate(-18 32 16)" fill="#facc15" stroke="#fef08a" stroke-width="2"/>' +
+                '<line x1="26" y1="16" x2="38" y2="12" stroke="#92400e" stroke-width="1.8" stroke-linecap="round"/>' +
+                '<polygon points="32,22 21,48 43,48" fill="#eab308" stroke="#fef08a" stroke-width="1.8" stroke-linejoin="round"/>' +
+                '<rect x="16" y="48" width="32" height="9" rx="2.5" fill="#1e293b" stroke="#facc15" stroke-width="2"/>' +
+            '</svg>'
+        );
+    }
+
+    // --- 8C. VISUAL SEASON SCHEDULE, PLAY-BY-PLAY TICKER & PLAYOFF SEEDING / BRACKET ENGINE ---
+    const NASCAR_CUP_TRACKS = [
+        'DAYTONA 500', 'ATLANTA', 'LAS VEGAS', 'PHOENIX', 'BRISTOL', 'COTA',
+        'RICHMOND', 'MARTINSVILLE', 'TEXAS', 'TALLADEGA', 'DOVER', 'KANSAS',
+        'DARLINGTON', 'CHARLOTTE 600', 'GATEWAY', 'SONOMA', 'IOWA', 'NEW HAMPSHIRE',
+        'NASHVILLE', 'CHICAGO STREET', 'POCONO', 'INDIANAPOLIS', 'RICHMOND II', 'MICHIGAN',
+        'DAYTONA NIGHT', 'DARLINGTON SO.', 'ATLANTA II', 'WATKINS GLEN', 'BRISTOL NIGHT', 'KANSAS II',
+        'TALLADEGA II', 'CHARLOTTE ROVAL', 'LAS VEGAS II', 'HOMESTEAD', 'MARTINSVILLE II', 'PHOENIX FINALE'
+    ];
+
+    function computeDatabaseTeamStrength(teamKey, database, config) {
+        const players = (database && database[teamKey]) || [];
+        const statKey = (config && config.statKey) || 'av_score';
+        if (!Array.isArray(players) || players.length === 0) return 10;
+        let sum = 0;
+        for (let i = 0; i < players.length; i++) {
+            sum += Number(players[i][statKey] || 0);
+        }
+        return sum / Math.max(1, players.length);
+    }
+
+    function determinePlayoffSeeding(wins, config) {
+        const normSport = normalizeSportId(config && config.sportId);
+        const totalGames = getTotalGamesFromConfig(config);
+
+        if (normSport === 'gridiron') {
+            if (wins >= 14) {
+                return {
+                    qualified: true,
+                    seed: 1,
+                    hasFirstRoundBye: true,
+                    badgeText: 'SEED #1 • QUALIFIED FOR PLAYOFFS',
+                    subText: 'BYE — SEED #1 SKIPS ROUND 1'
+                };
+            }
+            if (wins >= 9) {
+                const seed = wins >= 13 ? 2 : (wins >= 12 ? 3 : (wins >= 11 ? 4 : (wins === 10 ? 5 : 6)));
+                return {
+                    qualified: true,
+                    seed: seed,
+                    hasFirstRoundBye: false,
+                    badgeText: 'SEED #' + seed + ' • QUALIFIED FOR PLAYOFFS',
+                    subText: 'WILD CARD ROUND QUALIFIER'
+                };
+            }
+            return {
+                qualified: false,
+                seed: null,
+                hasFirstRoundBye: false,
+                badgeText: 'ELIMINATED • MISSED PLAYOFFS',
+                subText: 'BELOW 9-WIN POSTSEASON CUTLINE'
+            };
+        }
+
+        if (normSport === 'hardwood' || normSport === 'hockey') {
+            if (wins >= 58) {
+                return {
+                    qualified: true,
+                    seed: 1,
+                    hasFirstRoundBye: false,
+                    badgeText: 'SEED #1 • QUALIFIED FOR PLAYOFFS',
+                    subText: 'HOME-COURT / HOME-ICE ADVANTAGE LOCKED'
+                };
+            }
+            if (wins >= 42) {
+                const seed = wins >= 54 ? 2 : (wins >= 50 ? 3 : (wins >= 47 ? 4 : (wins >= 45 ? 5 : 6)));
+                return {
+                    qualified: true,
+                    seed: seed,
+                    hasFirstRoundBye: false,
+                    badgeText: 'SEED #' + seed + ' • QUALIFIED FOR PLAYOFFS',
+                    subText: 'BEST-OF-7 POSTSEASON BRACKET'
+                };
+            }
+            return {
+                qualified: false,
+                seed: null,
+                hasFirstRoundBye: false,
+                badgeText: 'ELIMINATED • MISSED PLAYOFFS',
+                subText: 'BELOW 42-WIN POSTSEASON CUTLINE'
+            };
+        }
+
+        if (normSport === 'baseball') {
+            if (wins >= 102) {
+                return {
+                    qualified: true,
+                    seed: 1,
+                    hasFirstRoundBye: true,
+                    badgeText: 'SEED #1 • QUALIFIED FOR PLAYOFFS',
+                    subText: 'BYE — SEED #1 SKIPS WILD CARD SERIES'
+                };
+            }
+            if (wins >= 86) {
+                const seed = wins >= 98 ? 2 : (wins >= 94 ? 3 : (wins >= 90 ? 4 : (wins >= 88 ? 5 : 6)));
+                return {
+                    qualified: true,
+                    seed: seed,
+                    hasFirstRoundBye: seed <= 2,
+                    badgeText: 'SEED #' + seed + ' • QUALIFIED FOR PLAYOFFS',
+                    subText: seed <= 2 ? 'FIRST-ROUND BYE SECURED' : 'OCTOBER POSTSEASON QUALIFIER'
+                };
+            }
+            return {
+                qualified: false,
+                seed: null,
+                hasFirstRoundBye: false,
+                badgeText: 'ELIMINATED • MISSED PLAYOFFS',
+                subText: 'BELOW 86-WIN OCTOBER CUTLINE'
+            };
+        }
+
+        if (normSport === 'nascar') {
+            if (wins >= 28) {
+                return {
+                    qualified: true,
+                    seed: 1,
+                    hasFirstRoundBye: false,
+                    badgeText: 'SEED #1 • QUALIFIED FOR PLAYOFFS',
+                    subText: 'REGULAR SEASON CHAMPION • MAX PLAYOFF POINTS'
+                };
+            }
+            if (wins >= 18) {
+                const seed = wins >= 25 ? 2 : (wins >= 22 ? 3 : (wins >= 20 ? 4 : 6));
+                return {
+                    qualified: true,
+                    seed: seed,
+                    hasFirstRoundBye: false,
+                    badgeText: 'SEED #' + seed + ' • QUALIFIED FOR PLAYOFFS',
+                    subText: 'LOCKED INTO ROUND OF 16 CHASE'
+                };
+            }
+            return {
+                qualified: false,
+                seed: null,
+                hasFirstRoundBye: false,
+                badgeText: 'ELIMINATED • MISSED PLAYOFFS',
+                subText: 'MISSED TOP-16 CHASE CUTLINE'
+            };
+        }
+
+        const ratio = wins / Math.max(1, totalGames);
+        return {
+            qualified: ratio >= 0.52,
+            seed: ratio >= 0.78 ? 1 : (ratio >= 0.52 ? 4 : null),
+            hasFirstRoundBye: ratio >= 0.78,
+            badgeText: ratio >= 0.52 ? 'QUALIFIED FOR PLAYOFFS' : 'ELIMINATED • MISSED PLAYOFFS',
+            subText: ''
+        };
+    }
+
+    function generateRealisticGameScore(normSport, isWin, rngFn) {
+        const rand = typeof rngFn === 'function' ? rngFn : Math.random;
+        if (normSport === 'hardwood') {
+            const winPts = 108 + Math.floor(rand() * 22);
+            const margin = 3 + Math.floor(rand() * 16);
+            const losePts = winPts - margin;
+            return isWin ? (winPts + '-' + losePts) : (losePts + '-' + winPts);
+        }
+        if (normSport === 'baseball') {
+            const winRuns = 3 + Math.floor(rand() * 7);
+            const margin = 1 + Math.floor(rand() * Math.min(5, winRuns));
+            const loseRuns = Math.max(0, winRuns - margin);
+            return isWin ? (winRuns + '-' + loseRuns) : (loseRuns + '-' + winRuns);
+        }
+        if (normSport === 'hockey') {
+            const winGoals = 2 + Math.floor(rand() * 5);
+            const margin = 1 + Math.floor(rand() * Math.min(3, winGoals));
+            const loseGoals = Math.max(0, winGoals - margin);
+            return isWin ? (winGoals + '-' + loseGoals) : (loseGoals + '-' + winGoals);
+        }
+        if (normSport === 'nascar') {
+            if (isWin) {
+                const pos = rand() < 0.45 ? 1 : (2 + Math.floor(rand() * 4));
+                return 'P' + pos;
+            }
+            const lossPos = 6 + Math.floor(rand() * 19);
+            return 'P' + lossPos;
+        }
+        // Gridiron NFL scores
+        const nflWinScores = [24, 27, 28, 30, 31, 34, 35, 38, 42];
+        const nflMargins = [3, 4, 6, 7, 10, 14, 17, 21];
+        const winScore = nflWinScores[Math.floor(rand() * nflWinScores.length)];
+        const margin = nflMargins[Math.floor(rand() * nflMargins.length)];
+        const loseScore = Math.max(3, winScore - margin);
+        return isWin ? (winScore + '-' + loseScore) : (loseScore + '-' + winScore);
+    }
+
+    function generatePlayByPlayHighlight(roster, config, stepObj, rngFn) {
+        const rand = typeof rngFn === 'function' ? rngFn : Math.random;
+        const normSport = normalizeSportId(config && config.sportId);
+
+        function pickName(slot, fallback) {
+            const p = roster && roster[slot];
+            return (p && p.name) ? p.name.toUpperCase() : fallback;
+        }
+
+        if (normSport === 'hardwood') {
+            const pg = pickName('PG', 'POINT GUARD');
+            const sg = pickName('SG', 'SHOOTING GUARD');
+            const sf = pickName('SF', 'SMALL FORWARD');
+            const pf = pickName('PF', 'POWER FORWARD');
+            const c = pickName('C', 'CENTER');
+            const lines = [
+                'Q4 00:42 • ' + pg + ' STEP-BACK 3PT — DAGGER',
+                'Q3 06:15 • ' + c + ' MONSTER BLOCK & TRANSITION SLAM',
+                'Q4 01:18 • ' + sg + ' PULL-UP JUMPER FROM THE LOGO',
+                'Q2 03:49 • ' + sf + ' EURO-STEP AND-1 FINISH',
+                'Q4 00:11 • ' + pf + ' CLUTCH PUTBACK DUNK IN TRAFFIC'
+            ];
+            return lines[Math.floor(rand() * lines.length)];
+        }
+
+        if (normSport === 'baseball') {
+            const inf = pickName('INF', 'INFIELDER');
+            const of1 = pickName('OF1', 'OUTFIELDER');
+            const of2 = pickName('OF2', 'RIGHT FIELDER');
+            const sp = pickName('SP', 'ACE PITCHER');
+            const rp = pickName('RP', 'CLOSER');
+            const c = pickName('C', 'CATCHER');
+            const lines = [
+                'BOT 8 • ' + inf + ' 2-RUN HR TO DEEP LEFT FIELD',
+                'TOP 9 • ' + rp + ' 101 MPH FASTBALL — STRIKES OUT THE SIDE',
+                'BOT 6 • ' + of1 + ' BASES-LOADED DOUBLE OFF THE WALL',
+                'TOP 7 • ' + sp + ' 11TH STRIKEOUT OF THE NIGHT',
+                'BOT 9 • ' + of2 + ' WALK-OFF LINE DRIVE SINGLE (RBI BY ' + c + ')'
+            ];
+            return lines[Math.floor(rand() * lines.length)];
+        }
+
+        if (normSport === 'hockey') {
+            const c = pickName('C', 'CENTER');
+            const lw = pickName('LW', 'LEFT WING');
+            const rw = pickName('RW', 'RIGHT WING');
+            const d1 = pickName('D1', 'DEFENSEMAN');
+            const g = pickName('G', 'GOALTENDER');
+            const lines = [
+                '3RD 04:18 • ' + c + ' BAR-DOWN PPG (AST: ' + lw + ')',
+                'OT 02:11 • ' + g + ' ROBBERY GLOVE SAVE ON BREAKAWAY',
+                '2ND 11:04 • ' + d1 + ' BLUE-LINE ONE-TIMER TOP SHELF',
+                '3RD 01:09 • ' + rw + ' BREAKAWAY BACKHAND WINNER'
+            ];
+            return lines[Math.floor(rand() * lines.length)];
+        }
+
+        if (normSport === 'nascar') {
+            const lead = pickName('LEAD', 'LEAD CAR');
+            const no2 = pickName('NO2', 'NO. 2 CAR');
+            const no3 = pickName('NO3', 'NO. 3 CAR');
+            const crew = pickName('CREW', 'PIT CREW');
+            const lines = [
+                'LAP 198/200 • ' + lead + ' SLINGSHOT PASS FOR THE LEAD ON TURN 4',
+                'PIT ROAD • ' + crew + ' 11.4s 4-TIRE STOP GAINS 4 SPOTS',
+                'STAGE 3 • ' + no2 + ' DRAFTS PAST PACK ON THE HIGH BANKING',
+                'WHITE FLAG • ' + no3 + ' HOLDS OFF PACK AT THE OVAL STRIPE'
+            ];
+            return lines[Math.floor(rand() * lines.length)];
+        }
+
+        // Default: Gridiron
+        const qb = pickName('QB', 'QUARTERBACK');
+        const rb = pickName('RB', 'RUNNING BACK');
+        const wr1 = pickName('WR1', 'WIDE RECEIVER');
+        const wr2 = pickName('WR2', 'SLOT RECEIVER');
+        const te = pickName('TE', 'TIGHT END');
+        const dst = pickName('DST', 'DEFENSE');
+        const lines = [
+            'Q1 13:16 • TD ' + qb + ' -> ' + wr1 + ' • 29 YD PASS',
+            'Q4 01:42 • ' + dst + ' GAME-SEALING 4TH DOWN SACK',
+            'Q3 08:24 • ' + rb + ' 44-YD BREAKAWAY TOUCHDOWN RUN',
+            'Q2 00:34 • TD ' + qb + ' -> ' + te + ' • RED-ZONE SEAM STRIKE',
+            'Q4 03:12 • ' + qb + ' -> ' + wr2 + ' • 38-YD SIDELINE TOE-TAP'
+        ];
+        return lines[Math.floor(rand() * lines.length)];
+    }
+
+    /**
+     * Generates a sport-specific visual schedule calibrated so the final win-loss total
+     * matches the exact `targetWins` and `targetLosses` from `simulateSeasonOutcome`.
+     */
+    function generateSeasonSchedule(roster, targetWins, targetLosses, database, config, rngFn) {
+        const rand = typeof rngFn === 'function' ? rngFn : Math.random;
+        const normSport = normalizeSportId(config && config.sportId);
+        const totalGames = getTotalGamesFromConfig(config);
+        const safeWins = Math.max(0, Math.min(totalGames, Number(targetWins) || 0));
+
+        // Extract unique cities/franchises from database via stripMascot() + parseTeamKey()
+        const rawTeamKeys = database ? Object.keys(database) : [];
+        const uniqueOpponents = [];
+        const seenCities = {};
+
+        for (let i = 0; i < rawTeamKeys.length; i++) {
+            const key = rawTeamKeys[i];
+            const parsed = parseTeamKey(key);
+            const cleanCity = (parsed.city && parsed.city !== 'UNKNOWN' ? parsed.city : stripMascot(key)).toUpperCase();
+            if (!seenCities[cleanCity]) {
+                seenCities[cleanCity] = true;
+                uniqueOpponents.push({
+                    teamKey: key,
+                    maskedName: stripMascot(key).toUpperCase(),
+                    cityName: cleanCity,
+                    strength: computeDatabaseTeamStrength(key, database, config)
+                });
+            }
+        }
+
+        if (uniqueOpponents.length === 0) {
+            const fallbackCities = [
+                'LAS VEGAS', 'KANSAS CITY', 'BALTIMORE', 'DALLAS', 'GREEN BAY', 'SAN FRANCISCO',
+                'BUFFALO', 'DETROIT', 'PHILADELPHIA', 'MIAMI', 'CINCINNATI', 'CHICAGO',
+                'LOS ANGELES', 'NEW YORK', 'SEATTLE', 'PITTSBURGH', 'HOUSTON', 'MINNESOTA'
+            ];
+            for (let f = 0; f < fallbackCities.length; f++) {
+                uniqueOpponents.push({
+                    teamKey: fallbackCities[f],
+                    maskedName: fallbackCities[f],
+                    cityName: fallbackCities[f],
+                    strength: 10 + (f % 7)
+                });
+            }
+        }
+
+        // Determine number of visual schedule rows
+        // Gridiron: 17 rows (Weeks 1..17, 1 game per row)
+        // NASCAR: 36 rows (Races 1..36, 1 race per row)
+        // Hardwood & Hockey: 16 rows (covering all 82 games cleanly in 5-6 game series/checkpoints)
+        // Baseball: 18 rows (covering all 162 games cleanly in 9-game series blocks)
+        let rowCount = totalGames;
+        if (normSport === 'hardwood' || normSport === 'hockey') {
+            rowCount = 16;
+        } else if (normSport === 'baseball') {
+            rowCount = 18;
+        }
+
+        // Build game-by-game outcomes of length `totalGames` with exact `safeWins` wins
+        const gameSlotStrengths = [];
+        for (let g = 0; g < totalGames; g++) {
+            const opp = uniqueOpponents[g % uniqueOpponents.length];
+            gameSlotStrengths.push({
+                gameIndex: g,
+                opp: opp,
+                weight: opp.strength + (rand() * 3.5)
+            });
+        }
+
+        // Assign losses to the highest-weight opponent slots so tougher opponents are the losses
+        const sortedByDifficulty = gameSlotStrengths.slice().sort(function (a, b) {
+            return b.weight - a.weight;
+        });
+        const lossGameIndices = {};
+        const targetLossCount = totalGames - safeWins;
+        for (let l = 0; l < targetLossCount; l++) {
+            lossGameIndices[sortedByDifficulty[l].gameIndex] = true;
+        }
+
+        // Determine user's dominant city or OEM for the user's own emblem
+        let userEmblemCity = 'YOUR DYNASTY';
+        const slots = (config && config.slots) || Object.keys(roster || {});
+        for (let s = 0; s < slots.length; s++) {
+            const p = roster && roster[slots[s]];
+            if (p) {
+                const origin = extractPlayerOrigin(p);
+                if (usesManufacturerChemistry(config) && origin.manufacturer) {
+                    userEmblemCity = origin.manufacturer;
+                    break;
+                }
+                if (origin.city && origin.city !== 'UNKNOWN') {
+                    userEmblemCity = origin.city;
+                    break;
+                }
+            }
+        }
+
+        const rows = [];
+        let runningWins = 0;
+        let runningLosses = 0;
+
+        for (let r = 0; r < rowCount; r++) {
+            const startGameIdx = Math.floor((r * totalGames) / rowCount);
+            const endGameIdx = Math.floor(((r + 1) * totalGames) / rowCount) - 1;
+
+            let batchWins = 0;
+            let batchLosses = 0;
+            for (let g = startGameIdx; g <= endGameIdx; g++) {
+                if (lossGameIndices[g]) {
+                    batchLosses++;
+                } else {
+                    batchWins++;
+                }
+            }
+
+            runningWins += batchWins;
+            runningLosses += batchLosses;
+
+            const opp = uniqueOpponents[(r * 3 + 1) % uniqueOpponents.length];
+            const isHome = (r % 2) === 0;
+            const venuePrefix = isHome ? 'VS' : 'AT';
+            const rowIsWin = batchWins > batchLosses || (batchWins === batchLosses && !lossGameIndices[endGameIdx]);
+
+            let rowLabel = 'WEEK ' + (r + 1);
+            let displayOpponent = opp.cityName;
+            if (normSport === 'nascar') {
+                rowLabel = 'RACE ' + (r + 1 < 10 ? '0' + (r + 1) : (r + 1));
+                displayOpponent = NASCAR_CUP_TRACKS[r % NASCAR_CUP_TRACKS.length];
+            } else if (normSport === 'hardwood' || normSport === 'hockey') {
+                rowLabel = 'GM ' + (endGameIdx + 1 < 10 ? '0' + (endGameIdx + 1) : (endGameIdx + 1));
+            } else if (normSport === 'baseball') {
+                rowLabel = 'GM ' + (endGameIdx + 1);
+            }
+
+            const scoreText = generateRealisticGameScore(normSport, rowIsWin, rand);
+            const highlightText = generatePlayByPlayHighlight(roster, config, { rowIndex: r, isWin: rowIsWin }, rand);
+
+            rows.push({
+                rowIndex: r,
+                rowLabel: rowLabel,
+                venuePrefix: normSport === 'nascar' ? 'AT' : venuePrefix,
+                isHome: isHome,
+                opponentCity: displayOpponent,
+                opponentEmblemKey: normSport === 'nascar' ? opp.cityName : displayOpponent,
+                userEmblemKey: userEmblemCity,
+                scoreText: scoreText,
+                isWin: rowIsWin,
+                batchWins: batchWins,
+                batchLosses: batchLosses,
+                cumulativeWins: runningWins,
+                cumulativeLosses: runningLosses,
+                highlight: highlightText
+            });
+        }
+
+        return {
+            sportId: normSport,
+            totalGames: totalGames,
+            targetWins: safeWins,
+            targetLosses: totalGames - safeWins,
+            userEmblemKey: userEmblemCity,
+            rows: rows,
+            seeding: determinePlayoffSeeding(safeWins, config)
+        };
+    }
+
+    /**
+     * Generates a 4-round interactive playoff bracket for qualified teams.
+     */
+    function generatePlayoffBracket(roster, regularSeasonWins, seeding, database, config, rngFn) {
+        const rand = typeof rngFn === 'function' ? rngFn : Math.random;
+        const normSport = normalizeSportId(config && config.sportId);
+        const totalGames = getTotalGamesFromConfig(config);
+        const winRatio = regularSeasonWins / Math.max(1, totalGames);
+        const isPerfectSeason = regularSeasonWins >= totalGames;
+
+        // Round names by sport
+        let roundDefs = [
+            { roundNumber: 1, title: 'WILD CARD ROUND', shortTitle: 'WILD CARD', format: 'single' },
+            { roundNumber: 2, title: 'DIVISIONAL ROUND', shortTitle: 'DIVISIONAL', format: 'single' },
+            { roundNumber: 3, title: 'CONFERENCE CHAMPIONSHIP', shortTitle: 'CONF. CHAMP', format: 'single' },
+            { roundNumber: 4, title: 'GRIDIRON BOWL', shortTitle: 'GRIDIRON BOWL', format: 'single' }
+        ];
+        let championshipTitle = 'GRIDIRON BOWL CHAMPIONS';
+
+        if (normSport === 'hardwood') {
+            roundDefs = [
+                { roundNumber: 1, title: 'FIRST ROUND', shortTitle: 'ROUND 1', format: 'bo7' },
+                { roundNumber: 2, title: 'CONFERENCE SEMIFINALS', shortTitle: 'CONF. SEMIS', format: 'bo7' },
+                { roundNumber: 3, title: 'CONFERENCE FINALS', shortTitle: 'CONF. FINALS', format: 'bo7' },
+                { roundNumber: 4, title: 'WORLD FINALS', shortTitle: 'WORLD FINALS', format: 'bo7' }
+            ];
+            championshipTitle = 'HARDWOOD WORLD CHAMPIONS';
+        } else if (normSport === 'hockey') {
+            roundDefs = [
+                { roundNumber: 1, title: 'FIRST ROUND', shortTitle: 'ROUND 1', format: 'bo7' },
+                { roundNumber: 2, title: 'SECOND ROUND', shortTitle: 'ROUND 2', format: 'bo7' },
+                { roundNumber: 3, title: 'CONFERENCE FINALS', shortTitle: 'CONF. FINALS', format: 'bo7' },
+                { roundNumber: 4, title: 'CUP FINALS', shortTitle: 'CUP FINALS', format: 'bo7' }
+            ];
+            championshipTitle = 'LORD OF THE RINK CUP CHAMPIONS';
+        } else if (normSport === 'baseball') {
+            roundDefs = [
+                { roundNumber: 1, title: 'WILD CARD SERIES', shortTitle: 'WILD CARD', format: 'bo3' },
+                { roundNumber: 2, title: 'DIVISION SERIES', shortTitle: 'ALDS / NLDS', format: 'bo5' },
+                { roundNumber: 3, title: 'LEAGUE CHAMPIONSHIP SERIES', shortTitle: 'ALCS / NLCS', format: 'bo7' },
+                { roundNumber: 4, title: 'WORLD SERIES', shortTitle: 'WORLD SERIES', format: 'bo7' }
+            ];
+            championshipTitle = 'FALL CLASSIC WORLD CHAMPIONS';
+        } else if (normSport === 'nascar') {
+            roundDefs = [
+                { roundNumber: 1, title: 'ROUND OF 16 (DARLINGTON / BRISTOL)', shortTitle: 'ROUND OF 16', format: 'chase' },
+                { roundNumber: 2, title: 'ROUND OF 12 (TALLADEGA / ROVAL)', shortTitle: 'ROUND OF 12', format: 'chase' },
+                { roundNumber: 3, title: 'ROUND OF 8 (LAS VEGAS / MARTINSVILLE)', shortTitle: 'ROUND OF 8', format: 'chase' },
+                { roundNumber: 4, title: 'CHAMPIONSHIP 4 FINALE (PHOENIX)', shortTitle: 'CHAMP 4 FINALE', format: 'chase_final' }
+            ];
+            championshipTitle = 'CUP SERIES DYNASTY CHAMPIONS';
+        }
+
+        // Gather contender opponent cities from database
+        const rawKeys = database ? Object.keys(database) : [];
+        const contenderCities = [];
+        const seen = {};
+        for (let i = 0; i < rawKeys.length; i++) {
+            const p = parseTeamKey(rawKeys[i]);
+            const city = (p.city && p.city !== 'UNKNOWN' ? p.city : stripMascot(rawKeys[i])).toUpperCase();
+            if (!seen[city]) {
+                seen[city] = true;
+                contenderCities.push(city);
+            }
+        }
+        const fallbackContenders = ['KANSAS CITY', 'SAN FRANCISCO', 'BALTIMORE', 'BOSTON', 'LOS ANGELES', 'DETROIT', 'DALLAS', 'GREEN BAY'];
+        while (contenderCities.length < 6) {
+            contenderCities.push(fallbackContenders[contenderCities.length % fallbackContenders.length]);
+        }
+
+        // Determine user emblem key
+        let userEmblemKey = 'YOUR DYNASTY';
+        const slots = (config && config.slots) || Object.keys(roster || {});
+        for (let s = 0; s < slots.length; s++) {
+            const pl = roster && roster[slots[s]];
+            if (pl) {
+                const origin = extractPlayerOrigin(pl);
+                userEmblemKey = usesManufacturerChemistry(config) && origin.manufacturer
+                    ? origin.manufacturer
+                    : (origin.city || 'YOUR DYNASTY');
+                break;
+            }
+        }
+
+        const rounds = [];
+        let eliminatedInRound = null;
+        let eliminatedRoundTitle = null;
+
+        for (let r = 0; r < roundDefs.length; r++) {
+            const def = roundDefs[r];
+            const oppCity = contenderCities[(r * 2 + 1) % contenderCities.length];
+            const isRound1Bye = Boolean(r === 0 && seeding && seeding.hasFirstRoundBye);
+
+            // Round win probability: perfect season guarantees championship; top seeds have ~85-92% per round; lower seeds ~62-75%
+            const baseWinProb = isPerfectSeason
+                ? 1.0
+                : Math.min(0.95, Math.max(0.55, 0.42 + (winRatio * 0.56) - (r * 0.03)));
+
+            let userWonRound = true;
+            if (!isRound1Bye && eliminatedInRound === null) {
+                userWonRound = isPerfectSeason ? true : (rand() < baseWinProb);
+            } else if (eliminatedInRound !== null) {
+                userWonRound = false;
+            }
+
+            let scoreBadge = '';
+            if (isRound1Bye) {
+                scoreBadge = 'BYE — AUTO ADVANCE ✓';
+            } else if (def.format === 'bo7') {
+                const oppWins = userWonRound ? (1 + Math.floor(rand() * 3)) : 4;
+                const usrWins = userWonRound ? 4 : (1 + Math.floor(rand() * 3));
+                scoreBadge = 'SERIES ' + usrWins + '-' + oppWins;
+            } else if (def.format === 'bo5') {
+                const oppWins = userWonRound ? (Math.floor(rand() * 3)) : 3;
+                const usrWins = userWonRound ? 3 : (1 + Math.floor(rand() * 2));
+                scoreBadge = 'SERIES ' + usrWins + '-' + oppWins;
+            } else if (def.format === 'bo3') {
+                scoreBadge = userWonRound ? 'SERIES 2-0' : 'SERIES 1-2';
+            } else if (def.format === 'chase') {
+                scoreBadge = userWonRound ? ('ADVANCE • P' + (1 + Math.floor(rand() * 3)) + ' AVG') : 'CUTLINE ELIMINATED (P11)';
+            } else if (def.format === 'chase_final') {
+                scoreBadge = userWonRound ? 'P1 • PHOENIX WINNER' : 'P3 • RUNNER-UP';
+            } else {
+                scoreBadge = generateRealisticGameScore(normSport, userWonRound, rand);
+            }
+
+            if (!userWonRound && eliminatedInRound === null) {
+                eliminatedInRound = def.roundNumber;
+                eliminatedRoundTitle = def.title;
+            }
+
+            rounds.push({
+                roundNumber: def.roundNumber,
+                title: def.title,
+                shortTitle: def.shortTitle,
+                isBye: isRound1Bye,
+                opponentCity: isRound1Bye ? 'FIRST-ROUND BYE' : oppCity,
+                opponentSeed: isRound1Bye ? null : Math.max(1, 8 - r - 1),
+                userEmblemKey: userEmblemKey,
+                userWon: userWonRound,
+                scoreBadge: scoreBadge,
+                highlight: isRound1Bye
+                    ? 'TOP SEED PRIVILEGE • RESTING STARTERS FOR DIVISIONAL ROUND'
+                    : generatePlayByPlayHighlight(roster, config, { rowIndex: r, isWin: userWonRound }, rand)
+            });
+        }
+
+        const isChampion = eliminatedInRound === null;
+
+        return {
+            sportId: normSport,
+            seeding: seeding,
+            userEmblemKey: userEmblemKey,
+            rounds: rounds,
+            revealedRoundCount: 0,
+            isComplete: false,
+            isChampion: isChampion,
+            championshipTitle: championshipTitle,
+            eliminatedInRound: eliminatedInRound,
+            eliminatedRoundTitle: eliminatedRoundTitle,
+            postseasonSummaryText: isChampion
+                ? ('🏆 ' + championshipTitle + ' (4-0 POSTSEASON)')
+                : ('ELIMINATED IN ' + (eliminatedRoundTitle || 'PLAYOFFS'))
+        };
+    }
+
     // --- MAIN ENGINE INITIALIZER ---
     function initDynastyEngine(userConfig) {
         const rawConfig = userConfig || {};
@@ -1014,6 +1902,12 @@
         let finalWins = 0;
         let finalLosses = 0;
         let lastRivalTeamName = null;
+        let seasonScheduleState = null;
+        let playoffState = null;
+        let seasonSimTimer = null;
+        let seasonSimMode = 'match'; // 'match' | 'instant'
+        let seasonRevealedCount = 0;
+        let lastLeaderboardSyncStatus = false;
 
         let currentLbMode = 'classic';
         let currentLbTime = 'all_time';
@@ -1024,8 +1918,31 @@
         });
 
         global.stripMascot = stripMascot;
+        global.getTeamEmblemSvg = getTeamEmblemSvg;
+        global.getTrophySvg = getTrophySvg;
+
+        function ensureDynamicScreensExist() {
+            if (typeof document === 'undefined') return;
+            const resultsEl = document.getElementById('screen-results');
+            const parentEl = resultsEl ? resultsEl.parentNode : document.querySelector('main');
+            if (!parentEl) return;
+
+            if (!document.getElementById('screen-season')) {
+                const seasonDiv = document.createElement('div');
+                seasonDiv.id = 'screen-season';
+                seasonDiv.className = 'hidden max-w-4xl mx-auto mt-4';
+                parentEl.insertBefore(seasonDiv, resultsEl);
+            }
+            if (!document.getElementById('screen-playoffs')) {
+                const playoffsDiv = document.createElement('div');
+                playoffsDiv.id = 'screen-playoffs';
+                playoffsDiv.className = 'hidden max-w-4xl mx-auto mt-4';
+                parentEl.insertBefore(playoffsDiv, resultsEl);
+            }
+        }
 
         function getElements() {
+            ensureDynamicScreensExist();
             return {
                 btnBackToGames: document.getElementById('btn-back-to-games'),
                 spinnerDisplay: document.getElementById('slot-machine-display'),
@@ -1051,6 +1968,8 @@
                 projectedRecordDisplay: document.getElementById('projected-record'),
                 screenLobby: document.getElementById('screen-lobby'),
                 screenGame: document.getElementById('screen-game'),
+                screenSeason: document.getElementById('screen-season'),
+                screenPlayoffs: document.getElementById('screen-playoffs'),
                 screenResults: document.getElementById('screen-results'),
                 screenLeaderboard: document.getElementById('screen-leaderboard'),
                 podiumContainer: document.getElementById('leaderboard-podium'),
@@ -1603,6 +2522,471 @@
                 '</div>';
         }
 
+        function stopSeasonSimTimer() {
+            if (seasonSimTimer) {
+                clearInterval(seasonSimTimer);
+                seasonSimTimer = null;
+            }
+        }
+
+        function populateResultsScreenDOM(postseasonPlayed) {
+            const chem = calculateRosterChemistry(roster, config);
+            const rosterGrid = document.getElementById('result-roster-grid');
+            const headerText = document.getElementById('result-header-text');
+            const gridTitle = document.getElementById('roster-grid-title');
+            const recordDisplay = document.getElementById('result-record-display');
+            const tierBadge = document.getElementById('result-tier-badge');
+            const messageDisplay = document.getElementById('result-message-display');
+
+            if (rosterGrid) rosterGrid.innerHTML = '';
+
+            const tier = resolveTierForWins(finalWins, config);
+            const isChamp = Boolean(postseasonPlayed && playoffState && playoffState.isChampion);
+
+            const tierHTML = isChamp
+                ? ('<span class="text-amberAccent flex items-center gap-1.5">🏆 PLAYOFF CHAMPIONS · [' + tier.code + '] ' + tier.label + '</span>')
+                : ('<span class="text-' + tier.color + '">[' + tier.code + '] ' + tier.label + '</span>');
+
+            let messageHtml = '';
+            if (isChamp) {
+                messageHtml +=
+                    '<div class="inline-flex items-center justify-center gap-2 px-4 py-1.5 rounded-full bg-amberAccent/15 border border-amberAccent/50 text-amberAccent font-mono text-xs sm:text-sm font-black tracking-widest uppercase shadow-[0_0_20px_rgba(245,158,11,0.3)]">' +
+                        getTrophySvg(config.sportId, 'w-5 h-5') +
+                        '<span>🏆 ' + playoffState.championshipTitle + '</span>' +
+                    '</div>';
+            }
+
+            messageHtml += '<div class="text-' + tier.color + '">' + tier.message + '</div>';
+
+            if (postseasonPlayed && playoffState) {
+                const postColor = playoffState.isChampion ? 'text-amberAccent' : 'text-cyanAccent';
+                messageHtml +=
+                    '<div class="font-mono text-xs tracking-widest uppercase ' + postColor + ' font-bold">' +
+                        'POSTSEASON RUN: ' + playoffState.postseasonSummaryText +
+                    '</div>';
+            } else if (seasonScheduleState && seasonScheduleState.seeding) {
+                const seedColor = seasonScheduleState.seeding.qualified ? 'text-cyanAccent' : 'text-slate-400';
+                messageHtml +=
+                    '<div class="font-mono text-xs tracking-widest uppercase ' + seedColor + '">' +
+                        'POSTSEASON STATUS: ' + seasonScheduleState.seeding.badgeText +
+                    '</div>';
+            }
+
+            if (config.seasonUnit) {
+                messageHtml +=
+                    '<div class="text-slate-400 font-mono text-xs tracking-widest uppercase">' +
+                        finalWins + ' ' + config.seasonUnit + ' / ' + getTotalGamesFromConfig(config) + ' Races' +
+                    '</div>';
+            }
+
+            if (chem.totalBonus > 0) {
+                messageHtml +=
+                    '<div class="inline-flex items-center justify-center gap-1.5 px-3 py-0.5 rounded-full bg-neon/10 border border-neon/30 text-neon font-mono text-[11px] font-bold whitespace-nowrap">' +
+                        '⚡ +' + chem.totalBonus + ' CHEMISTRY BOOST APPLIED' +
+                    '</div>';
+            }
+
+            if (lastLeaderboardSyncStatus) {
+                messageHtml +=
+                    '<div class="mt-1 text-neon text-[10px] sm:text-xs font-mono tracking-widest uppercase flex justify-center items-center gap-2">' +
+                        '<span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>' +
+                        'Score Synced to Global Ledger' +
+                    '</div>';
+            }
+
+            if (tierBadge) {
+                const badgeColor = isChamp ? 'amberAccent' : tier.color;
+                const glowClass = (isChamp || tier.glow) ? ' shadow-[0_0_15px_rgba(245,158,11,0.3)]' : '';
+                tierBadge.className = 'absolute top-0 right-0 bg-' + badgeColor + '/10 text-' + badgeColor + ' font-black px-4 py-1 rounded-bl-xl tracking-widest text-xs border-b border-l border-' + badgeColor + '/30' + glowClass;
+                tierBadge.innerHTML = tierHTML;
+            }
+
+            if (headerText) {
+                headerText.innerText = config.seasonUnit
+                    ? ('FINAL SIMULATED RECORD (' + config.seasonUnit.toUpperCase() + ')')
+                    : 'FINAL SIMULATED RECORD';
+            }
+            if (recordDisplay) {
+                recordDisplay.innerText = formatSeasonRecord(finalWins, finalLosses, config);
+                recordDisplay.className = 'text-6xl md:text-7xl lg:text-8xl font-black text-white tracking-tighter tabular-nums';
+            }
+
+            if (gridTitle) {
+                gridTitle.innerHTML = activeMode === config.iqModeKey
+                    ? (config.rosterTitle + ' <span class="ml-2 text-neon font-mono text-[10px]">[TELEMETRY UNLOCKED]</span>')
+                    : config.rosterTitle;
+            }
+            if (rosterGrid) {
+                rosterGrid.className = 'grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3 font-mono text-[10px] sm:text-xs';
+                config.slots.forEach(function (slot) {
+                    const p = roster[slot];
+                    const statDisplay = p ? p[config.statKey] : 0;
+                    const salarySuffix = (isSalaryCapMode(activeMode) && p && typeof p.draftedSalary === 'number')
+                        ? (' <span class="text-purpleAccent ml-1">$' + p.draftedSalary + 'M</span>')
+                        : '';
+                    rosterGrid.innerHTML +=
+                        '<div class="flex justify-between items-center border-b border-white/5 pb-1.5">' +
+                            '<div class="text-slate-500 w-10">' + slot + '</div>' +
+                            '<div class="text-white font-bold">' + (p ? p.name : 'N/A') + '</div>' +
+                            '<div class="text-slate-300 text-[10px] font-mono">' + config.statLabel + ':' + statDisplay + salarySuffix + '</div>' +
+                        '</div>';
+                });
+            }
+
+            renderScoutingReportUI();
+
+            if (messageDisplay) {
+                messageDisplay.className = 'font-mono mt-2 text-sm md:text-lg tracking-wide flex flex-col items-center justify-center gap-2.5';
+                messageDisplay.innerHTML = messageHtml;
+            }
+
+            const authCard = document.getElementById('auth-action-card');
+            if (authCard) {
+                if (lastLeaderboardSyncStatus) {
+                    authCard.classList.add('hidden');
+                } else {
+                    authCard.classList.remove('hidden');
+                }
+            }
+        }
+
+        function renderSeasonScheduleView() {
+            const els = getElements();
+            if (!els.screenSeason || !seasonScheduleState) return;
+
+            const rows = seasonScheduleState.rows;
+            const totalRows = rows.length;
+            const isComplete = seasonRevealedCount >= totalRows;
+            const currentRow = seasonRevealedCount > 0 ? rows[Math.min(seasonRevealedCount - 1, totalRows - 1)] : null;
+            const liveWins = currentRow ? currentRow.cumulativeWins : 0;
+            const liveLosses = currentRow ? currentRow.cumulativeLosses : 0;
+            const seeding = seasonScheduleState.seeding;
+            const normSport = seasonScheduleState.sportId;
+
+            let rowsHtml = '';
+            for (let i = 0; i < seasonRevealedCount && i < totalRows; i++) {
+                const r = rows[i];
+                const prefixColor = r.venuePrefix === 'VS' ? 'text-cyanAccent' : 'text-amberAccent';
+                const statusBadge = r.isWin
+                    ? '<span class="w-6 h-6 rounded-lg bg-neon/15 border border-neon/40 text-neon font-mono font-black text-xs inline-flex items-center justify-center shrink-0">✓</span>'
+                    : '<span class="w-6 h-6 rounded-lg bg-redAccent/15 border border-redAccent/40 text-redAccent font-mono font-black text-xs inline-flex items-center justify-center shrink-0">✕</span>';
+                const scoreColor = r.isWin ? 'text-white' : 'text-slate-400';
+
+                rowsHtml +=
+                    '<div data-season-row="' + i + '" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-black/50 border ' + (r.isWin ? 'border-white/10' : 'border-redAccent/20') + ' font-mono text-xs transition-all">' +
+                        '<div class="flex items-center gap-2.5 min-w-0">' +
+                            '<span class="text-[10px] text-slate-500 font-bold w-16 shrink-0 uppercase tracking-wider">' + r.rowLabel + '</span>' +
+                            getTeamEmblemSvg(normSport, r.userEmblemKey, 'w-5 h-5') +
+                            '<span class="text-[10px] font-black ' + prefixColor + ' w-6 text-center shrink-0">' + r.venuePrefix + '</span>' +
+                            getTeamEmblemSvg(normSport, r.opponentEmblemKey, 'w-5 h-5') +
+                            '<span class="text-white font-bold truncate uppercase tracking-wide">' + r.opponentCity + '</span>' +
+                        '</div>' +
+                        '<div class="flex items-center gap-3 shrink-0">' +
+                            '<span class="text-[10px] text-slate-500 hidden sm:inline tabular-nums">(' + r.cumulativeWins + '-' + r.cumulativeLosses + ')</span>' +
+                            '<span class="font-bold tabular-nums ' + scoreColor + ' w-14 text-right">' + r.scoreText + '</span>' +
+                            statusBadge +
+                        '</div>' +
+                    '</div>';
+            }
+
+            if (seasonRevealedCount === 0) {
+                rowsHtml = '<div class="py-12 text-center font-mono text-xs text-slate-500 animate-pulse">INITIALIZING SEASON SCHEDULE MATRIX...</div>';
+            }
+
+            const tickerText = currentRow
+                ? currentRow.highlight
+                : 'BROADCAST FEED ONLINE • SIMULATING OPENING TIP / KICKOFF...';
+
+            const seedBadgeHtml = isComplete
+                ? (seeding.qualified
+                    ? ('<div class="inline-flex flex-col items-center sm:items-end">' +
+                        '<span class="px-3.5 py-1.5 rounded-xl bg-neon/15 border border-neon/40 text-neon font-mono text-xs font-black uppercase tracking-widest shadow-[0_0_15px_rgba(57,255,20,0.2)]">' + seeding.badgeText + '</span>' +
+                        (seeding.subText ? '<span class="text-[10px] font-mono text-cyanAccent mt-1 uppercase tracking-widest">' + seeding.subText + '</span>' : '') +
+                      '</div>')
+                    : ('<div class="inline-flex flex-col items-center sm:items-end">' +
+                        '<span class="px-3.5 py-1.5 rounded-xl bg-redAccent/15 border border-redAccent/40 text-redAccent font-mono text-xs font-black uppercase tracking-widest">' + seeding.badgeText + '</span>' +
+                        (seeding.subText ? '<span class="text-[10px] font-mono text-slate-500 mt-1 uppercase tracking-widest">' + seeding.subText + '</span>' : '') +
+                      '</div>'))
+                : ('<div class="inline-flex flex-col items-center sm:items-end">' +
+                    '<span class="px-3.5 py-1.5 rounded-xl bg-white/5 border border-white/10 text-slate-400 font-mono text-xs font-bold uppercase tracking-widest animate-pulse">SIMULATING (' + seasonRevealedCount + '/' + totalRows + ')...</span>' +
+                  '</div>');
+
+            const matchBtnClass = seasonSimMode === 'match'
+                ? 'bg-cyanAccent text-background font-black shadow-[0_0_12px_rgba(6,182,212,0.4)]'
+                : 'text-slate-400 hover:text-white';
+            const instantBtnClass = seasonSimMode === 'instant'
+                ? 'bg-amberAccent text-background font-black shadow-[0_0_12px_rgba(245,158,11,0.4)]'
+                : 'text-slate-400 hover:text-white';
+
+            const playoffBtnHtml = seeding.qualified
+                ? ('<button type="button" id="btn-start-playoffs" onclick="openPlayoffsScreen()" ' + (!isComplete ? 'disabled ' : '') +
+                    'class="flex-1 py-3.5 px-6 rounded-xl font-heading font-black uppercase text-xs sm:text-sm tracking-widest transition-all ' +
+                    (isComplete
+                        ? 'bg-amberAccent text-background hover:brightness-110 shadow-[0_0_20px_rgba(245,158,11,0.45)] cursor-pointer'
+                        : 'bg-slate-800 text-slate-500 cursor-not-allowed') + '">' +
+                    '🏆 START PLAYOFFS →' +
+                  '</button>')
+                : ('<button type="button" disabled class="flex-1 py-3.5 px-6 rounded-xl font-mono font-bold uppercase text-xs tracking-widest bg-redAccent/10 border border-redAccent/30 text-redAccent/80 cursor-not-allowed">' +
+                    'MISSED PLAYOFFS' +
+                  '</button>');
+
+            els.screenSeason.innerHTML =
+                '<div class="bg-studio/85 backdrop-blur-md border border-white/10 rounded-2xl p-5 sm:p-7 shadow-2xl relative overflow-hidden">' +
+                    '<!-- Top Header + Segmented Mode Toggle -->' +
+                    '<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 mb-4 border-b border-white/10">' +
+                        '<div>' +
+                            '<div class="text-[10px] font-mono text-cyanAccent uppercase tracking-widest">REGULAR SEASON SIMULATOR</div>' +
+                            '<h2 class="text-xl sm:text-2xl font-black text-white uppercase tracking-wide font-heading mt-0.5">' + config.sportName + ' ' + seasonScheduleState.totalGames + '-Game Slate</h2>' +
+                        '</div>' +
+                        '<div class="inline-flex items-center p-1 rounded-xl bg-black/60 border border-white/10 self-start sm:self-auto">' +
+                            '<button type="button" id="btn-sim-mode-match" onclick="switchSeasonSimMode(\'match\')" class="px-3.5 py-1.5 rounded-lg font-mono text-[10px] uppercase tracking-widest transition-all ' + matchBtnClass + '">MATCH BY MATCH</button>' +
+                            '<button type="button" id="btn-sim-mode-instant" onclick="switchSeasonSimMode(\'instant\')" class="px-3.5 py-1.5 rounded-lg font-mono text-[10px] uppercase tracking-widest transition-all ' + instantBtnClass + '">INSTANT RESULT</button>' +
+                        '</div>' +
+                    '</div>' +
+
+                    '<!-- Scrollable Schedule List -->' +
+                    '<div id="season-schedule-scroll" class="space-y-2 max-h-[340px] overflow-y-auto custom-scrollbar pr-1.5 mb-4">' +
+                        rowsHtml +
+                    '</div>' +
+
+                    '<!-- Live Broadcast Play-by-Play Ticker -->' +
+                    '<div class="bg-black/70 border border-cyanAccent/30 rounded-xl px-4 py-2.5 mb-5 flex items-center gap-3">' +
+                        '<span class="px-2 py-0.5 rounded bg-cyanAccent/20 text-cyanAccent font-mono font-black text-[9px] uppercase tracking-widest shrink-0">LIVE WIRE</span>' +
+                        '<div id="season-live-ticker" class="font-mono text-xs text-slate-200 truncate">' + tickerText + '</div>' +
+                    '</div>' +
+
+                    '<!-- Live Record Readout & Seeding Footer -->' +
+                    '<div class="bg-black/50 border border-white/10 rounded-2xl p-4 sm:p-5 mb-5 flex flex-col sm:flex-row items-center justify-between gap-4">' +
+                        '<div class="text-center sm:text-left">' +
+                            '<div class="text-[10px] font-mono text-slate-500 uppercase tracking-widest">' + (config.seasonUnit ? ('SEASON RECORD (' + config.seasonUnit.toUpperCase() + ')') : 'REGULAR SEASON RECORD') + '</div>' +
+                            '<div id="season-live-record" class="text-4xl sm:text-5xl font-black text-white tracking-tighter tabular-nums mt-0.5">' + liveWins + '-' + liveLosses + '</div>' +
+                        '</div>' +
+                        seedBadgeHtml +
+                    '</div>' +
+
+                    '<!-- Action Buttons -->' +
+                    '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">' +
+                        '<button type="button" id="btn-view-season-card" onclick="openResultsScreenFromSeason(false)" ' + (!isComplete ? 'disabled ' : '') +
+                            'class="flex-1 py-3.5 px-6 rounded-xl font-mono font-bold uppercase text-xs sm:text-sm tracking-widest border transition-all ' +
+                            (isComplete
+                                ? 'bg-white/5 hover:bg-white/10 border-white/20 text-white cursor-pointer'
+                                : 'bg-black/30 border-white/5 text-slate-600 cursor-not-allowed') + '">' +
+                            'VIEW SEASON CARD' +
+                        '</button>' +
+                        playoffBtnHtml +
+                    '</div>' +
+                '</div>';
+
+            const scrollEl = document.getElementById('season-schedule-scroll');
+            if (scrollEl) {
+                scrollEl.scrollTop = scrollEl.scrollHeight;
+            }
+        }
+
+        function startMatchByMatchAnimation() {
+            stopSeasonSimTimer();
+            if (!seasonScheduleState) return;
+            const totalRows = seasonScheduleState.rows.length;
+            const intervalMs = seasonScheduleState.sportId === 'nascar' ? 85 : 130;
+
+            seasonSimTimer = setInterval(function () {
+                if (seasonRevealedCount < totalRows) {
+                    seasonRevealedCount++;
+                    renderSeasonScheduleView();
+                } else {
+                    stopSeasonSimTimer();
+                }
+            }, intervalMs);
+        }
+
+        global.switchSeasonSimMode = function (mode) {
+            if (!seasonScheduleState) return;
+            seasonSimMode = mode === 'instant' ? 'instant' : 'match';
+            if (seasonSimMode === 'instant') {
+                stopSeasonSimTimer();
+                seasonRevealedCount = seasonScheduleState.rows.length;
+                renderSeasonScheduleView();
+            } else {
+                seasonRevealedCount = 0;
+                renderSeasonScheduleView();
+                startMatchByMatchAnimation();
+            }
+        };
+
+        global.openResultsScreenFromSeason = function (fromPlayoffs) {
+            stopSeasonSimTimer();
+            const els = getElements();
+            populateResultsScreenDOM(Boolean(fromPlayoffs));
+            if (els.screenSeason) els.screenSeason.classList.add('hidden');
+            if (els.screenPlayoffs) els.screenPlayoffs.classList.add('hidden');
+            if (els.screenGame) els.screenGame.classList.add('hidden');
+            if (els.screenResults) els.screenResults.classList.remove('hidden');
+        };
+
+        function renderPlayoffBracketView() {
+            const els = getElements();
+            if (!els.screenPlayoffs || !playoffState) return;
+
+            const rounds = playoffState.rounds;
+            const revealed = playoffState.revealedRoundCount;
+            const normSport = playoffState.sportId;
+
+            let roundsHtml = '';
+            for (let i = 0; i < rounds.length; i++) {
+                const r = rounds[i];
+                const isRevealed = i < revealed;
+                const isLockedByElimination = playoffState.eliminatedInRound !== null && r.roundNumber > playoffState.eliminatedInRound;
+
+                if (!isRevealed) {
+                    roundsHtml +=
+                        '<div data-playoff-round="' + r.roundNumber + '" class="rounded-2xl border border-white/10 bg-black/40 p-4 flex items-center justify-between opacity-65">' +
+                            '<div class="flex items-center gap-3">' +
+                                '<span class="w-7 h-7 rounded-lg bg-white/5 border border-white/10 font-mono font-bold text-xs text-slate-400 flex items-center justify-center">R' + r.roundNumber + '</span>' +
+                                '<div>' +
+                                    '<div class="text-xs font-black text-white uppercase tracking-wider font-heading">' + r.title + '</div>' +
+                                    '<div class="text-[10px] font-mono text-slate-500 uppercase tracking-widest">' + (isLockedByElimination ? 'BRACKET LOCKED' : 'AWAITING SIMULATION...') + '</div>' +
+                                '</div>' +
+                            '</div>' +
+                            '<span class="font-mono text-[10px] text-slate-500 uppercase tracking-widest">LOCKED</span>' +
+                        '</div>';
+                } else {
+                    const borderClass = r.userWon ? 'border-neon/40 bg-neon/5' : 'border-redAccent/40 bg-redAccent/5';
+                    const outcomePill = r.userWon
+                        ? '<span class="px-3 py-1 rounded-lg bg-neon/15 border border-neon/40 text-neon font-mono font-black text-xs">' + r.scoreBadge + ' ✓</span>'
+                        : '<span class="px-3 py-1 rounded-lg bg-redAccent/15 border border-redAccent/40 text-redAccent font-mono font-black text-xs">' + r.scoreBadge + ' ✕</span>';
+
+                    roundsHtml +=
+                        '<div data-playoff-round="' + r.roundNumber + '" class="rounded-2xl border ' + borderClass + ' p-4 transition-all">' +
+                            '<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">' +
+                                '<div class="flex items-center gap-3 min-w-0">' +
+                                    '<span class="w-7 h-7 rounded-lg bg-black/60 border border-white/15 font-mono font-black text-xs text-amberAccent flex items-center justify-center shrink-0">R' + r.roundNumber + '</span>' +
+                                    '<div class="min-w-0">' +
+                                        '<div class="text-[10px] font-mono text-slate-400 uppercase tracking-widest">' + r.title + '</div>' +
+                                        '<div class="flex items-center gap-2 mt-1 flex-wrap">' +
+                                            getTeamEmblemSvg(normSport, r.userEmblemKey, 'w-5 h-5') +
+                                            '<span class="text-xs font-black text-white uppercase">YOUR DYNASTY (SEED #' + (playoffState.seeding.seed || 1) + ')</span>' +
+                                            (r.isBye
+                                                ? '<span class="text-xs font-mono font-bold text-neon">• FIRST-ROUND BYE</span>'
+                                                : ('<span class="text-[10px] font-mono text-cyanAccent font-bold">VS</span>' +
+                                                   getTeamEmblemSvg(normSport, r.opponentCity, 'w-5 h-5') +
+                                                   '<span class="text-xs font-bold text-slate-200 uppercase">' + r.opponentCity + '</span>')) +
+                                        '</div>' +
+                                    '</div>' +
+                                '</div>' +
+                                '<div class="shrink-0 self-start sm:self-center">' + outcomePill + '</div>' +
+                            '</div>' +
+                            '<div class="mt-2.5 pt-2 border-t border-white/10 font-mono text-[11px] text-slate-300 flex items-center gap-2">' +
+                                '<span class="text-cyanAccent font-bold">PLAY:</span>' +
+                                '<span class="truncate">' + r.highlight + '</span>' +
+                            '</div>' +
+                        '</div>';
+                }
+            }
+
+            let climaxBannerHtml = '';
+            if (playoffState.isComplete) {
+                if (playoffState.isChampion) {
+                    climaxBannerHtml =
+                        '<div class="mt-5 p-6 rounded-2xl bg-gradient-to-r from-amberAccent/20 via-yellow-500/15 to-amberAccent/20 border-2 border-amberAccent/60 text-center shadow-[0_0_30px_rgba(245,158,11,0.25)]">' +
+                            '<div class="flex justify-center mb-2">' + getTrophySvg(normSport, 'w-16 h-16') + '</div>' +
+                            '<div class="font-mono text-xs font-bold text-amberAccent uppercase tracking-widest">UNDISPUTED POSTSEASON DYNASTY</div>' +
+                            '<h3 class="text-2xl sm:text-3xl font-black text-white uppercase tracking-wider font-heading mt-1">🏆 ' + playoffState.championshipTitle + '</h3>' +
+                            '<p class="font-mono text-xs text-slate-300 mt-1">Regular Season: ' + formatSeasonRecord(finalWins, finalLosses, config) + ' • Postseason Bracket Swept</p>' +
+                        '</div>';
+                } else {
+                    climaxBannerHtml =
+                        '<div class="mt-5 p-5 rounded-2xl bg-redAccent/10 border border-redAccent/40 text-center">' +
+                            '<div class="font-mono text-xs font-black text-redAccent uppercase tracking-widest">POSTSEASON RUN ENDED</div>' +
+                            '<h3 class="text-xl sm:text-2xl font-black text-white uppercase tracking-wider font-heading mt-1">ELIMINATED IN ' + (playoffState.eliminatedRoundTitle || 'PLAYOFFS') + '</h3>' +
+                            '<p class="font-mono text-xs text-slate-400 mt-1">Regular Season Record: ' + formatSeasonRecord(finalWins, finalLosses, config) + '</p>' +
+                        '</div>';
+                }
+            }
+
+            const controlsHtml = !playoffState.isComplete
+                ? ('<div class="mt-5 flex flex-col sm:flex-row gap-3">' +
+                    '<button type="button" id="btn-sim-next-round" onclick="simNextPlayoffRound()" class="flex-1 py-3.5 px-6 rounded-xl bg-cyanAccent text-background font-heading font-black uppercase text-xs sm:text-sm tracking-widest hover:brightness-110 transition-all shadow-[0_0_15px_rgba(6,182,212,0.4)] cursor-pointer">' +
+                        'SIM NEXT ROUND →' +
+                    '</button>' +
+                    '<button type="button" id="btn-sim-full-playoffs" onclick="simFullPlayoffs()" class="flex-1 py-3.5 px-6 rounded-xl bg-amberAccent text-background font-heading font-black uppercase text-xs sm:text-sm tracking-widest hover:brightness-110 transition-all shadow-[0_0_15px_rgba(245,158,11,0.4)] cursor-pointer">' +
+                        'SIM FULL PLAYOFFS ⚡' +
+                    '</button>' +
+                  '</div>')
+                : ('<div class="mt-5 flex justify-center">' +
+                    '<button type="button" id="btn-view-championship-card" onclick="openResultsScreenFromSeason(true)" class="w-full sm:w-auto min-w-[280px] py-4 px-8 rounded-xl ' +
+                        (playoffState.isChampion
+                            ? 'bg-amberAccent text-background shadow-[0_0_25px_rgba(245,158,11,0.5)]'
+                            : 'bg-cyanAccent text-background shadow-[0_0_20px_rgba(6,182,212,0.4)]') +
+                        ' font-heading font-black uppercase text-xs sm:text-sm tracking-widest hover:brightness-110 transition-all cursor-pointer">' +
+                        (playoffState.isChampion ? '🏆 VIEW CHAMPIONSHIP CARD →' : 'VIEW SEASON CARD →') +
+                    '</button>' +
+                  '</div>');
+
+            els.screenPlayoffs.innerHTML =
+                '<div class="bg-studio/85 backdrop-blur-md border border-white/10 rounded-2xl p-5 sm:p-7 shadow-2xl relative overflow-hidden">' +
+                    '<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 mb-4 border-b border-white/10">' +
+                        '<div>' +
+                            '<div class="text-[10px] font-mono text-amberAccent uppercase tracking-widest">4-ROUND KNOCKOUT BRACKET</div>' +
+                            '<h2 class="text-xl sm:text-2xl font-black text-white uppercase tracking-wide font-heading mt-0.5">' + config.sportName + ' Postseason Tournament</h2>' +
+                        '</div>' +
+                        '<div class="font-mono text-xs text-neon font-bold uppercase tracking-widest">' +
+                            playoffState.seeding.badgeText +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="space-y-3">' +
+                        roundsHtml +
+                    '</div>' +
+                    climaxBannerHtml +
+                    controlsHtml +
+                '</div>';
+        }
+
+        global.openPlayoffsScreen = function () {
+            stopSeasonSimTimer();
+            const els = getElements();
+            if (!seasonScheduleState || !seasonScheduleState.seeding || !seasonScheduleState.seeding.qualified) {
+                return;
+            }
+            playoffState = generatePlayoffBracket(
+                roster,
+                finalWins,
+                seasonScheduleState.seeding,
+                database,
+                config
+            );
+            // Automatically reveal Round 1 if it's a First-Round Bye so user immediately sees their BYE ✓
+            if (playoffState.rounds.length > 0 && playoffState.rounds[0].isBye) {
+                playoffState.revealedRoundCount = 1;
+            }
+            if (els.screenSeason) els.screenSeason.classList.add('hidden');
+            if (els.screenPlayoffs) els.screenPlayoffs.classList.remove('hidden');
+            renderPlayoffBracketView();
+        };
+
+        global.simNextPlayoffRound = function () {
+            if (!playoffState || playoffState.isComplete) return;
+            const nextIdx = playoffState.revealedRoundCount;
+            if (nextIdx < playoffState.rounds.length) {
+                const roundObj = playoffState.rounds[nextIdx];
+                playoffState.revealedRoundCount = nextIdx + 1;
+                if (!roundObj.userWon || playoffState.revealedRoundCount >= playoffState.rounds.length) {
+                    playoffState.isComplete = true;
+                }
+                renderPlayoffBracketView();
+            }
+        };
+
+        global.simFullPlayoffs = function () {
+            if (!playoffState || playoffState.isComplete) return;
+            if (playoffState.eliminatedInRound !== null) {
+                playoffState.revealedRoundCount = playoffState.eliminatedInRound;
+            } else {
+                playoffState.revealedRoundCount = playoffState.rounds.length;
+            }
+            playoffState.isComplete = true;
+            renderPlayoffBracketView();
+        };
+
         function runSimulation() {
             const els = getElements();
             if (!els.btnSimulate) return;
@@ -1614,21 +2998,17 @@
             setTimeout(async function () {
                 const scoreStats = calculateRosterScore(roster, config);
                 const playerTotalScore = scoreStats.totalScore;
-                const chem = calculateRosterChemistry(roster, config);
-
-                const rosterGrid = document.getElementById('result-roster-grid');
-                const headerText = document.getElementById('result-header-text');
-                const gridTitle = document.getElementById('roster-grid-title');
-                const recordDisplay = document.getElementById('result-record-display');
-                const tierBadge = document.getElementById('result-tier-badge');
-                const messageDisplay = document.getElementById('result-message-display');
-
-                if (rosterGrid) rosterGrid.innerHTML = '';
-
-                let tierHTML = '';
-                let messageHtml = '';
 
                 if (activeMode === 'duel') {
+                    const rosterGrid = document.getElementById('result-roster-grid');
+                    const headerText = document.getElementById('result-header-text');
+                    const gridTitle = document.getElementById('roster-grid-title');
+                    const recordDisplay = document.getElementById('result-record-display');
+                    const tierBadge = document.getElementById('result-tier-badge');
+                    const messageDisplay = document.getElementById('result-message-display');
+
+                    if (rosterGrid) rosterGrid.innerHTML = '';
+
                     const rivalTeamName = availableTeams[Math.floor(Math.random() * availableTeams.length)];
                     lastRivalTeamName = rivalTeamName;
                     const rivalPlayers = database[rivalTeamName] || [];
@@ -1657,6 +3037,8 @@
 
                     finalWins = isWin ? 1 : 0;
                     finalLosses = isWin ? 0 : 1;
+                    seasonScheduleState = null;
+                    playoffState = null;
 
                     if (headerText) headerText.innerText = '1V1 DUEL OUTCOME';
                     if (recordDisplay) {
@@ -1665,12 +3047,17 @@
                     }
 
                     const outcomeColor = isWin ? 'neon' : 'redAccent';
-                    tierHTML = '<span class="text-' + outcomeColor + '">[⚔️] NEURAL NET MATCHUP</span>';
+                    const tierHTML = '<span class="text-' + outcomeColor + '">[⚔️] NEURAL NET MATCHUP</span>';
                     if (tierBadge) {
                         tierBadge.className = 'absolute top-0 right-0 bg-' + outcomeColor + '/10 text-' + outcomeColor + ' font-black px-4 py-1 rounded-bl-xl tracking-widest text-xs border-b border-l border-' + outcomeColor + '/30';
+                        tierBadge.innerHTML = tierHTML;
                     }
 
-                    messageHtml = '<div class="text-slate-400">vs. Neural Net GM: <span class="text-white font-bold">' + stripMascot(rivalTeamName) + '</span></div>';
+                    const messageHtml = '<div class="text-slate-400">vs. Neural Net GM: <span class="text-white font-bold">' + stripMascot(rivalTeamName) + '</span></div>';
+                    if (messageDisplay) {
+                        messageDisplay.className = 'font-mono mt-2 text-sm md:text-lg tracking-wide flex flex-col items-center justify-center gap-2.5';
+                        messageDisplay.innerHTML = messageHtml;
+                    }
 
                     if (gridTitle) gridTitle.innerText = 'Head-to-Head Roster Comparison';
                     if (rosterGrid) {
@@ -1693,99 +3080,47 @@
                         dualHtml += '</div>';
                         rosterGrid.innerHTML = dualHtml;
                     }
-                } else {
-                    const outcome = simulateSeasonOutcome(playerTotalScore, config);
-                    finalWins = outcome.wins;
-                    finalLosses = outcome.losses;
 
-                    savePersonalBestIfHigher(config.sportId, activeMode, finalWins, finalLosses, playerTotalScore);
-                    updatePersonalBestBadgesUI();
+                    renderScoutingReportUI();
 
-                    const tier = resolveTierForWins(finalWins, config);
-                    tierHTML = '<span class="text-' + tier.color + '">[' + tier.code + '] ' + tier.label + '</span>';
-                    messageHtml = '<div class="text-' + tier.color + '">' + tier.message + '</div>';
-
-                    if (config.seasonUnit) {
-                        messageHtml +=
-                            '<div class="text-slate-400 font-mono text-xs tracking-widest uppercase">' +
-                                finalWins + ' ' + config.seasonUnit + ' / ' + getTotalGamesFromConfig(config) + ' Races' +
-                            '</div>';
-                    }
-
-                    if (chem.totalBonus > 0) {
-                        messageHtml +=
-                            '<div class="inline-flex items-center justify-center gap-1.5 px-3 py-0.5 rounded-full bg-neon/10 border border-neon/30 text-neon font-mono text-[11px] font-bold whitespace-nowrap">' +
-                                '⚡ +' + chem.totalBonus + ' CHEMISTRY BOOST APPLIED' +
-                            '</div>';
-                    }
-
-                    if (tierBadge) {
-                        const glowClass = tier.glow ? ' shadow-[0_0_15px_rgba(57,255,20,0.2)]' : '';
-                        tierBadge.className = 'absolute top-0 right-0 bg-' + tier.color + '/10 text-' + tier.color + ' font-black px-4 py-1 rounded-bl-xl tracking-widest text-xs border-b border-l border-' + tier.color + '/30' + glowClass;
-                    }
-
-                    if (headerText) {
-                        headerText.innerText = config.seasonUnit
-                            ? ('FINAL SIMULATED RECORD (' + config.seasonUnit.toUpperCase() + ')')
-                            : 'FINAL SIMULATED RECORD';
-                    }
-                    if (recordDisplay) {
-                        recordDisplay.innerText = outcome.formatted;
-                        recordDisplay.className = 'text-6xl md:text-7xl lg:text-8xl font-black text-white tracking-tighter';
-                    }
-
-                    if (gridTitle) {
-                        gridTitle.innerHTML = activeMode === config.iqModeKey
-                            ? (config.rosterTitle + ' <span class="ml-2 text-neon font-mono text-[10px]">[TELEMETRY UNLOCKED]</span>')
-                            : config.rosterTitle;
-                    }
-                    if (rosterGrid) {
-                        rosterGrid.className = 'grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3 font-mono text-[10px] sm:text-xs';
-                        config.slots.forEach(function (slot) {
-                            const p = roster[slot];
-                            const statDisplay = p ? p[config.statKey] : 0;
-                            const salarySuffix = (isSalaryCapMode(activeMode) && p && typeof p.draftedSalary === 'number')
-                                ? (' <span class="text-purpleAccent ml-1">$' + p.draftedSalary + 'M</span>')
-                                : '';
-                            rosterGrid.innerHTML +=
-                                '<div class="flex justify-between items-center border-b border-white/5 pb-1.5">' +
-                                    '<div class="text-slate-500 w-10">' + slot + '</div>' +
-                                    '<div class="text-white font-bold">' + (p ? p.name : 'N/A') + '</div>' +
-                                    '<div class="text-slate-300 text-[10px] font-mono">' + config.statLabel + ':' + statDisplay + salarySuffix + '</div>' +
-                                '</div>';
-                        });
-                    }
+                    if (els.btnBackToGames) els.btnBackToGames.classList.add('hidden');
+                    if (els.screenGame) els.screenGame.classList.add('hidden');
+                    if (els.screenSeason) els.screenSeason.classList.add('hidden');
+                    if (els.screenPlayoffs) els.screenPlayoffs.classList.add('hidden');
+                    if (els.screenResults) els.screenResults.classList.remove('hidden');
+                    return;
                 }
 
-                renderScoutingReportUI();
+                // Classic, IQ, and Salary Cap modes: launch Visual Season Simulator (#screen-season)
+                const outcome = simulateSeasonOutcome(playerTotalScore, config);
+                finalWins = outcome.wins;
+                finalLosses = outcome.losses;
 
-                if (tierBadge) tierBadge.innerHTML = tierHTML;
-                if (messageDisplay) {
-                    messageDisplay.className = 'font-mono mt-2 text-sm md:text-lg tracking-wide flex flex-col items-center justify-center gap-2.5';
-                    messageDisplay.innerHTML = messageHtml;
-                }
+                savePersonalBestIfHigher(config.sportId, activeMode, finalWins, finalLosses, playerTotalScore);
+                updatePersonalBestBadgesUI();
 
-                if (activeMode !== 'duel') {
-                    const isLoggedIn = await pushToLeaderboard(finalWins, finalLosses, playerTotalScore);
-                    const authCard = document.getElementById('auth-action-card');
-                    if (!isLoggedIn) {
-                        if (authCard) authCard.classList.remove('hidden');
-                    } else {
-                        if (authCard) authCard.classList.add('hidden');
-                        if (messageDisplay) {
-                            messageDisplay.innerHTML +=
-                                '<div class="mt-2 text-neon text-[10px] sm:text-xs font-mono tracking-widest uppercase flex justify-center items-center gap-2">' +
-                                    '<span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>' +
-                                    'Score Synced to Global Ledger' +
-                                '</div>';
-                        }
-                    }
-                }
+                seasonScheduleState = generateSeasonSchedule(roster, finalWins, finalLosses, database, config);
+                playoffState = null;
+                seasonSimMode = 'match';
+                seasonRevealedCount = 0;
+
+                // Push regular season record to Supabase immediately so leaderboard scores are never lost
+                lastLeaderboardSyncStatus = await pushToLeaderboard(finalWins, finalLosses, playerTotalScore);
+                // Also pre-populate #screen-results DOM so it is always ready
+                populateResultsScreenDOM(false);
 
                 if (els.btnBackToGames) els.btnBackToGames.classList.add('hidden');
                 if (els.screenGame) els.screenGame.classList.add('hidden');
-                if (els.screenResults) els.screenResults.classList.remove('hidden');
-            }, 1500);
+                if (els.screenPlayoffs) els.screenPlayoffs.classList.add('hidden');
+                if (els.screenResults) els.screenResults.classList.add('hidden');
+                if (els.screenSeason) {
+                    els.screenSeason.classList.remove('hidden');
+                    renderSeasonScheduleView();
+                    startMatchByMatchAnimation();
+                } else if (els.screenResults) {
+                    els.screenResults.classList.remove('hidden');
+                }
+            }, 650);
         }
 
         // --- 9. SHAREABLE DYNASTY IMAGE CARD (HTML5 CANVAS) ---
@@ -1872,6 +3207,19 @@
             ctx.fillStyle = chem.totalBonus > 0 ? '#39ff14' : '#64748b';
             ctx.font = 'bold 16px "Space Mono", monospace';
             ctx.fillText('⚡ CHEMISTRY BONUS: +' + chem.totalBonus + ' CHEM', 88, 382);
+
+            if (playoffState && playoffState.isChampion) {
+                ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+                ctx.fillRect(620, 68, 272, 48);
+                ctx.strokeStyle = '#facc15';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(620, 68, 272, 48);
+                ctx.fillStyle = '#facc15';
+                ctx.font = 'bold 16px "Space Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText('🏆 PLAYOFF CHAMPIONS', 756, 98);
+                ctx.textAlign = 'left';
+            }
 
             const report = generateScoutingReport(roster, config);
             ctx.fillStyle = '#39ff14';
@@ -2160,6 +3508,7 @@
         };
 
         global.startGame = function (mode, subDifficulty) {
+            stopSeasonSimTimer();
             const els = getElements();
             if (mode === 'cap') {
                 activeMode = subDifficulty === 'hard' ? 'cap_hard' : 'cap_normal';
@@ -2169,6 +3518,8 @@
 
             if (els.btnBackToGames) els.btnBackToGames.classList.add('hidden');
             if (els.screenLobby) els.screenLobby.classList.add('hidden');
+            if (els.screenSeason) els.screenSeason.classList.add('hidden');
+            if (els.screenPlayoffs) els.screenPlayoffs.classList.add('hidden');
             if (els.screenResults) els.screenResults.classList.add('hidden');
             if (els.screenLeaderboard) els.screenLeaderboard.classList.add('hidden');
             if (els.screenGame) els.screenGame.classList.remove('hidden');
@@ -2190,11 +3541,16 @@
         };
 
         global.resetGame = function () {
+            stopSeasonSimTimer();
             const els = getElements();
             cityRespinsLeft = 2;
             yearRespinsLeft = 2;
             currentRoll = null;
             activePosFilter = 'ALL';
+            seasonScheduleState = null;
+            playoffState = null;
+            seasonRevealedCount = 0;
+            lastLeaderboardSyncStatus = false;
             config.slots.forEach(function (slot) {
                 roster[slot] = null;
             });
@@ -2247,6 +3603,8 @@
             }
 
             if (els.btnBackToGames) els.btnBackToGames.classList.remove('hidden');
+            if (els.screenSeason) els.screenSeason.classList.add('hidden');
+            if (els.screenPlayoffs) els.screenPlayoffs.classList.add('hidden');
             if (els.screenResults) els.screenResults.classList.add('hidden');
             if (els.screenGame) els.screenGame.classList.add('hidden');
             if (els.screenLeaderboard) els.screenLeaderboard.classList.add('hidden');
@@ -2258,6 +3616,7 @@
             const rosterLines = formatRosterLines();
             const chem = calculateRosterChemistry(roster, config);
             const chemLine = chem.totalBonus > 0 ? ('\n⚡ Chemistry: +' + chem.totalBonus + ' CHEM') : '';
+            const champLine = (playoffState && playoffState.isChampion) ? ('\n🏆 ' + playoffState.championshipTitle) : '';
             let shareText = '';
 
             if (activeMode === 'duel') {
@@ -2267,7 +3626,7 @@
                 const modeName = activeMode === config.iqModeKey
                     ? config.iqModeLabel
                     : (activeMode === 'cap_hard' ? '💰 Hard Cap' : (isSalaryCapMode(activeMode) ? '💰 Normal Cap' : '💯 Classic'));
-                shareText = config.share.simTitle + '\n🏆 Record: ' + formatSeasonRecord(finalWins, finalLosses, config) + '\n' + modeName + chemLine + '\n\n' + rosterLines + '\n\nCan you beat the math? ' + config.share.url;
+                shareText = config.share.simTitle + '\n🏆 Record: ' + formatSeasonRecord(finalWins, finalLosses, config) + champLine + '\n' + modeName + chemLine + '\n\n' + rosterLines + '\n\nCan you beat the math? ' + config.share.url;
             }
 
             if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -2369,10 +3728,13 @@
         };
 
         global.viewLeaderboard = function () {
+            stopSeasonSimTimer();
             const els = getElements();
             if (els.btnBackToGames) els.btnBackToGames.classList.add('hidden');
             if (els.screenLobby) els.screenLobby.classList.add('hidden');
             if (els.screenGame) els.screenGame.classList.add('hidden');
+            if (els.screenSeason) els.screenSeason.classList.add('hidden');
+            if (els.screenPlayoffs) els.screenPlayoffs.classList.add('hidden');
             if (els.screenResults) els.screenResults.classList.add('hidden');
             if (els.screenLeaderboard) els.screenLeaderboard.classList.remove('hidden');
 
@@ -2443,6 +3805,8 @@
             roster: roster,
             getActiveMode: function () { return activeMode; },
             getCurrentLbMode: function () { return currentLbMode; },
+            getSeasonScheduleState: function () { return seasonScheduleState; },
+            getPlayoffState: function () { return playoffState; },
             draftPlayer: draftPlayer,
             updateProjectedRecordUI: updateProjectedRecordUI,
             renderFormationBoard: renderFormationBoard,
@@ -2477,6 +3841,13 @@
             formatSeasonRecord: formatSeasonRecord,
             getFormationCoordinates: getFormationCoordinates,
             getFormationSvgBackground: getFormationSvgBackground,
+            resolveEmblemColors: resolveEmblemColors,
+            getTeamEmblemSvg: getTeamEmblemSvg,
+            getTrophySvg: getTrophySvg,
+            determinePlayoffSeeding: determinePlayoffSeeding,
+            generateSeasonSchedule: generateSeasonSchedule,
+            generatePlayByPlayHighlight: generatePlayByPlayHighlight,
+            generatePlayoffBracket: generatePlayoffBracket,
             calculateRosterScore: calculateRosterScore,
             calculateProjectedRecord: calculateProjectedRecord,
             simulateSeasonOutcome: simulateSeasonOutcome,

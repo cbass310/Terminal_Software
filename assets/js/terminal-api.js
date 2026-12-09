@@ -118,9 +118,13 @@ async function loadTickerData() {
                     tickerItems.push(`<span><span class="text-neon mr-1">●</span>${match} +${ev}% EV</span>`);
                 });
             }
-            const { data: rawKalshi } = await activeDb.from('kalshi_predictions').select('*');
+            const { data: rawKalshi } = await activeDb
+                .from('kalshi_predictions')
+                .select('id,event_title,ticker,volume_24h,volume_formatted,implied_probability')
+                .order('id', { ascending: false })
+                .limit(50);
             if (rawKalshi && rawKalshi.length > 0) {
-                const kalshi = rawKalshi.slice(-20).reverse();
+                const kalshi = rawKalshi.slice(0, 20);
                 kalshi.slice(0,2).forEach(k => {
                     let title = String(k.event_title || "Event").substring(0, 18);
                     let vol = k.volume_formatted || "$0.0K";
@@ -209,9 +213,13 @@ async function loadHeroWidgets() {
     try {
         let predData = [];
         if (activeDb) {
-            const { data: rawKalshi } = await activeDb.from('kalshi_predictions').select('*');
+            const { data: rawKalshi } = await activeDb
+                .from('kalshi_predictions')
+                .select('id,event_title,ticker,volume_24h,volume_formatted,implied_probability')
+                .order('id', { ascending: false })
+                .limit(50);
             if (rawKalshi && rawKalshi.length > 0) {
-                const data = rawKalshi.slice(-50).reverse();
+                const data = rawKalshi;
                 const uniqueMarkets = []; const seenTitles = new Set();
                 for (let m of data) {
                     let title = String(m.event_title || m.ticker || "Sim Event").trim();
@@ -347,9 +355,13 @@ setTimeout(() => {
                         });
                     }
                 } else if (action === 'kalshi_scan') {
-                    const { data } = await activeDb.from('kalshi_predictions').select('*');
+                    const { data } = await activeDb
+                        .from('kalshi_predictions')
+                        .select('id,event_title,ticker,volume_24h,volume_formatted,implied_probability')
+                        .order('id', { ascending: false })
+                        .limit(50);
                     if (data && data.length > 0) {
-                        const topData = data.slice(-10).reverse().sort((a,b) => parseFloat(String(b.volume_24h).replace(/[^0-9.-]+/g,"")||0) - parseFloat(String(a.volume_24h).replace(/[^0-9.-]+/g,"")||0)).slice(0,3);
+                        const topData = data.slice(0, 20).sort((a,b) => parseFloat(String(b.volume_24h).replace(/[^0-9.-]+/g,"")||0) - parseFloat(String(a.volume_24h).replace(/[^0-9.-]+/g,"")||0)).slice(0,3);
                         finalResponseText = "[SYSTEM SCAN]: Event Probability Contracts| |";
                         topData.forEach(k => {
                             finalResponseText += `* ${k.event_title} | Vol: ${k.volume_formatted} | Odds: ${k.implied_probability}|`;

@@ -461,8 +461,8 @@
             // 3. PREDICTIONS VOLUME
             try {
                 const { data: rawPredData, error: predError } = await window.db.from('kalshi_predictions')
-                    .select('*')
-                    .order('updated_at', { ascending: false })
+                    .select('id,event_title,ticker,volume_24h,volume_formatted,updated_at')
+                    .order('id', { ascending: false })
                     .limit(100);
                     
                 if (predError) throw predError;
@@ -488,7 +488,14 @@
                 } else {
                     document.getElementById('card-predictions').innerHTML = '<span class="text-slate-500 font-mono text-[9px] p-4">NO VOLUME DATA</span>';
                 }
-            } catch (err) { console.error("Prediction Widget Error", err); }
+            } catch (err) {
+                if (globalPredData.length === 0) {
+                    const cardEl = document.getElementById('card-predictions');
+                    if (cardEl) {
+                        cardEl.innerHTML = '<span class="text-slate-500 font-mono text-[9px] p-4">NO VOLUME DATA</span>';
+                    }
+                }
+            }
         }
 
         // --- ROTATION RENDERERS ---
