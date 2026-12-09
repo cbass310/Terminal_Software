@@ -298,24 +298,37 @@ function getAbbreviatedMatchup(matchName) {
 }
 
 function getSportsbookLogo(bookName, classes = "w-14 sm:w-16 h-4 sm:h-5 object-contain") {
-    if (!bookName) return `<span class="font-bold text-white tracking-widest text-[10px]">🏦 UNKNOWN</span>`;
+    if (!bookName) return `<span class="text-[9px] font-black text-white uppercase tracking-tighter">UNKNOWN</span>`;
+    const rawUpper = escapeHtml(String(bookName).toUpperCase().trim());
     const normalized = String(bookName).toLowerCase().replace(/[^a-z0-9]/g, '');
 
     if (normalized.includes('betonline')) {
-        return `<img src="assets/images/books/betonlineag.svg" alt="BetOnline" class="${classes}" onerror="this.onerror=null; this.src='assets/images/books/betonlineag.png';" />`;
+        return `<img src="assets/images/books/betonlineag.svg" alt="BetOnline" class="${classes}" onerror="this.outerHTML='<span class=\\'text-[9px] font-black text-white uppercase tracking-tighter\\'>BETONLINE</span>'">`;
     }
 
     const bookMap = {
-        'draftkings': 'draftkings', 'fanduel': 'fanduel', 'pinnacle': 'pinnacle', 'circa': 'circa', 'circasports': 'circa',
-        'betmgm': 'betmgm', 'mgm': 'betmgm', 'fanatics': 'fanatics', 'bovada': 'bovada', 'betrivers': 'betrivers', 'rivers': 'betrivers',
-        'prizepicks': 'prizepicks', 'underdog': 'underdog', 'underdogfantasy': 'underdog', 'caesars': 'caesars',
-        'pointsbetus': 'pointsbet', 'pointsbet': 'pointsbet', 'wynnbet': 'wynnbet', 'betanysports': 'betanysports'
+        'pinnacle': 'pinnacle',
+        'betmgm': 'betmgm', 'mgm': 'betmgm',
+        'betonlineag': 'betonlineag', 'betonline': 'betonlineag',
+        'bovada': 'bovada',
+        'draftkings': 'draftkings', 'dk': 'draftkings',
+        'fanduel': 'fanduel', 'fd': 'fanduel',
+        'fanatics': 'fanatics',
+        'betrivers': 'betrivers', 'rivers': 'betrivers',
+        'circa': 'circa', 'circasports': 'circa',
+        'prizepicks': 'prizepicks',
+        'underdog': 'underdog', 'underdogfantasy': 'underdog'
     };
     const fileName = bookMap[normalized];
     if (fileName) {
-        return `<img src="assets/images/books/${fileName}.svg" alt="${escapeHtml(bookName)}" class="${classes} transition-all" onerror="this.onerror=null; this.src='assets/images/books/${fileName}.png';">`;
+        return `<img src="assets/images/books/${fileName}.svg" alt="${rawUpper}" class="${classes} transition-all" onerror="this.outerHTML='<span class=\\'text-[9px] font-black text-white uppercase tracking-tighter\\'>${rawUpper}</span>'">`;
     }
-    return `<span class="font-bold text-white tracking-widest text-[10px]">🏦 ${escapeHtml(String(bookName).toUpperCase())}</span>`;
+    return `<span class="text-[9px] font-black text-white uppercase tracking-tighter">${rawUpper}</span>`;
+}
+
+function getTickerBookBadge(bookName) {
+    const logoHtml = getSportsbookLogo(bookName, "h-3.5 w-auto max-w-[56px] object-contain brightness-125");
+    return `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-white/10 border border-white/10 shrink-0">${logoHtml}</span>`;
 }
 
 function getSportIcon(sportStr, iconClasses = "w-5 h-5 text-neon opacity-80") {
@@ -404,14 +417,14 @@ window.fetchESPNLiveScores = async function() {
     if (!container) return;
 
     const endpoints = [
-        { id: 'nfl', label: 'NFL', url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard' },
-        { id: 'nba', label: 'NBA', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard' },
-        { id: 'nhl', label: 'NHL', url: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard' },
-        { id: 'ncaaf', label: 'NCAAF', url: 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard' },
-        { id: 'ncaab', label: 'NCAAB', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard' },
-        { id: 'mlb', label: 'MLB', url: 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard' },
-        { id: 'wnba', label: 'WNBA', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/scoreboard' },
-        { id: 'mls', label: 'MLS', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard' }
+        { id: 'nfl', label: 'NFL', espnSport: 'football', espnLeague: 'nfl', url: 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard' },
+        { id: 'nba', label: 'NBA', espnSport: 'basketball', espnLeague: 'nba', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard' },
+        { id: 'nhl', label: 'NHL', espnSport: 'hockey', espnLeague: 'nhl', url: 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard' },
+        { id: 'ncaaf', label: 'NCAAF', espnSport: 'football', espnLeague: 'college-football', url: 'https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard' },
+        { id: 'ncaab', label: 'NCAAB', espnSport: 'basketball', espnLeague: 'mens-college-basketball', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard' },
+        { id: 'mlb', label: 'MLB', espnSport: 'baseball', espnLeague: 'mlb', url: 'https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard' },
+        { id: 'wnba', label: 'WNBA', espnSport: 'basketball', espnLeague: 'wnba', url: 'https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/scoreboard' },
+        { id: 'mls', label: 'MLS', espnSport: 'soccer', espnLeague: 'usa.1', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard' }
     ];
 
     try {
@@ -420,7 +433,7 @@ window.fetchESPNLiveScores = async function() {
                 const res = await fetch(ep.url);
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
-                return { id: ep.id, label: ep.label, data };
+                return { id: ep.id, label: ep.label, espnSport: ep.espnSport, espnLeague: ep.espnLeague, data };
             })
         );
 
@@ -433,7 +446,7 @@ window.fetchESPNLiveScores = async function() {
 
         settled.forEach(item => {
             if (item.status !== 'fulfilled' || !item.value || !item.value.data || !Array.isArray(item.value.data.events)) return;
-            const { id, label, data } = item.value;
+            const { id, label, espnSport, espnLeague, data } = item.value;
 
             data.events.forEach(event => {
                 const state = event.status?.type?.state || 'pre'; // 'in', 'pre', 'post'
@@ -455,19 +468,24 @@ window.fetchESPNLiveScores = async function() {
                 activeLeaguesMap.set(id, label);
 
                 parsedEvents.push({
+                    eventId: String(event.id || ''),
                     sport: id,
                     sportLabel: label,
+                    espnSport,
+                    espnLeague,
                     state,
                     priority,
                     eventTimeMs,
                     isLive: state === 'in',
                     statusText: event.status?.type?.shortDetail || event.status?.type?.detail || (state === 'in' ? 'LIVE' : 'FINAL'),
                     away: {
+                        name: awayTeam.team?.displayName || awayTeam.team?.name || 'Away',
                         abbr: awayTeam.team?.abbreviation || (awayTeam.team?.name || 'AWY').substring(0, 3).toUpperCase(),
                         score: awayTeam.score || '0',
                         logo: awayTeam.team?.logo || (awayTeam.team?.logos && awayTeam.team.logos[0]?.href) || ''
                     },
                     home: {
+                        name: homeTeam.team?.displayName || homeTeam.team?.name || 'Home',
                         abbr: homeTeam.team?.abbreviation || (homeTeam.team?.name || 'HME').substring(0, 3).toUpperCase(),
                         score: homeTeam.score || '0',
                         logo: homeTeam.team?.logo || (homeTeam.team?.logos && homeTeam.team.logos[0]?.href) || ''
@@ -540,24 +558,36 @@ window.renderLiveTicker = function() {
                </div>`
             : `<span class="${game.state === 'post' ? 'text-slate-400' : 'text-cyanAccent/90'} tracking-widest uppercase text-right leading-tight text-[9px] whitespace-nowrap">${escapeHtml(game.statusText)}</span>`;
 
+        const safeEventId = escapeHtml(game.eventId);
+        const safeEspnSport = escapeHtml(game.espnSport);
+        const safeEspnLeague = escapeHtml(game.espnLeague);
+        const safeSportLabel = escapeHtml(game.sportLabel);
+
         html += `
-            <div class="h-16 inline-flex items-center justify-center gap-3.5 text-[10px] sm:text-xs font-mono font-bold transition-colors cursor-default shrink-0 px-5 border-r border-white/10 last:border-0 hover:bg-white/5">
+            <div
+                data-event-id="${safeEventId}"
+                data-sport="${safeEspnSport}"
+                data-league="${safeEspnLeague}"
+                onclick="openESPNGameModal('${safeEventId}', '${safeEspnSport}', '${safeEspnLeague}', '${safeSportLabel}')"
+                title="Click for Live Box Score, Team Stats & Highlights"
+                class="h-16 inline-flex items-center justify-center gap-3.5 text-[10px] sm:text-xs font-mono font-bold transition cursor-pointer shrink-0 px-5 border-r border-white/10 last:border-0 hover:bg-white/10 group"
+            >
                 <div class="flex flex-col items-center justify-center shrink-0">
-                    <span class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-neon font-black uppercase text-[8px] tracking-widest">${escapeHtml(game.sportLabel)}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 group-hover:border-neon/50 text-neon font-black uppercase text-[8px] tracking-widest transition-colors">${safeSportLabel}</span>
                 </div>
 
                 <div class="flex flex-col justify-center gap-1 min-w-[96px]">
                     <div class="flex justify-between items-center gap-2.5 w-full">
                         <div class="flex items-center gap-1.5">
                             ${renderScoreTeamLogo(game.away)}
-                            <span class="text-slate-200 font-bold">${escapeHtml(game.away.abbr)}</span>
+                            <span class="text-slate-200 group-hover:text-white font-bold">${escapeHtml(game.away.abbr)}</span>
                         </div>
                         <span class="font-black text-white tabular-nums">${game.state === 'pre' ? '-' : escapeHtml(String(game.away.score))}</span>
                     </div>
                     <div class="flex justify-between items-center gap-2.5 w-full">
                         <div class="flex items-center gap-1.5">
                             ${renderScoreTeamLogo(game.home)}
-                            <span class="text-slate-200 font-bold">${escapeHtml(game.home.abbr)}</span>
+                            <span class="text-slate-200 group-hover:text-white font-bold">${escapeHtml(game.home.abbr)}</span>
                         </div>
                         <span class="font-black text-white tabular-nums">${game.state === 'pre' ? '-' : escapeHtml(String(game.home.score))}</span>
                     </div>
@@ -571,6 +601,375 @@ window.renderLiveTicker = function() {
     });
 
     container.innerHTML = html;
+};
+
+// --- CLICKABLE ESPN GAME CENTER MODAL (BOX SCORE, LINESCORE, STATS, LEADERS & HIGHLIGHTS) ---
+window.closeESPNGameModal = function() {
+    const modal = document.getElementById('espn-game-modal');
+    const content = document.getElementById('espn-game-content');
+    if (!modal || !content) return;
+
+    modal.classList.add('opacity-0');
+    content.classList.add('scale-95');
+    setTimeout(() => {
+        modal.classList.remove('flex');
+        modal.classList.add('hidden');
+        content.innerHTML = '';
+    }, 250);
+};
+
+window.openESPNGameModal = async function(eventId, espnSport, espnLeague, sportLabel = '') {
+    if (!eventId || !espnSport || !espnLeague) return;
+    const modal = document.getElementById('espn-game-modal');
+    const content = document.getElementById('espn-game-content');
+    if (!modal || !content) return;
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    content.innerHTML = `
+        <div class="bg-[#0b1120]/95 border border-white/15 rounded-3xl p-8 shadow-[0_0_60px_rgba(0,0,0,0.9)] text-center relative overflow-hidden">
+            <div class="inline-block w-10 h-10 border-4 border-white/10 border-t-neon rounded-full animate-spin mb-4"></div>
+            <p class="font-mono font-bold text-neon text-xs uppercase tracking-widest animate-pulse">Synchronizing ESPN Live Box Score &amp; Telemetry...</p>
+        </div>
+    `;
+    setTimeout(() => {
+        modal.classList.remove('opacity-0');
+        content.classList.remove('scale-95');
+    }, 10);
+
+    try {
+        const summaryUrl = `https://site.api.espn.com/apis/site/v2/sports/${espnSport}/${espnLeague}/summary?event=${eventId}`;
+        const res = await fetch(summaryUrl);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        const headerComp = data.header?.competitions?.[0];
+        const competitors = headerComp?.competitors || [];
+        const awayComp = competitors.find(c => c.homeAway === 'away') || competitors[0] || {};
+        const homeComp = competitors.find(c => c.homeAway === 'home') || competitors[1] || {};
+
+        const awayTeam = awayComp.team || {};
+        const homeTeam = homeComp.team || {};
+        const awayLogo = awayTeam.logos?.[0]?.href || awayTeam.logo || '';
+        const homeLogo = homeTeam.logos?.[0]?.href || homeTeam.logo || '';
+        const awayName = awayTeam.displayName || awayTeam.name || 'Away';
+        const homeName = homeTeam.displayName || homeTeam.name || 'Home';
+        const awayAbbr = awayTeam.abbreviation || awayName.substring(0, 3).toUpperCase();
+        const homeAbbr = homeTeam.abbreviation || homeName.substring(0, 3).toUpperCase();
+        const awayScore = awayComp.score ?? '-';
+        const homeScore = homeComp.score ?? '-';
+        const awayRecord = awayComp.record?.[0]?.displayValue || '';
+        const homeRecord = homeComp.record?.[0]?.displayValue || '';
+
+        const statusState = headerComp?.status?.type?.state || 'pre';
+        const statusDetail = headerComp?.status?.type?.detail || headerComp?.status?.type?.shortDetail || 'SCHEDULED';
+        const venueName = data.gameInfo?.venue?.fullName || headerComp?.venue?.fullName || 'Official Venue';
+        const venueCity = data.gameInfo?.venue?.address?.city || '';
+        const broadcast = headerComp?.broadcasts?.[0]?.media?.shortName || '';
+
+        // 2. Linescore Table
+        const awayLines = Array.isArray(awayComp.linescores) ? awayComp.linescores : [];
+        const homeLines = Array.isArray(homeComp.linescores) ? homeComp.linescores : [];
+        const periodCount = Math.max(awayLines.length, homeLines.length);
+        let linescoreHtml = '';
+
+        if (periodCount > 0) {
+            const periodPrefix = espnSport === 'baseball' ? '' : (espnSport === 'hockey' ? 'P' : 'Q');
+            let periodHeaders = '';
+            let awayCells = '';
+            let homeCells = '';
+            for (let i = 0; i < periodCount; i++) {
+                const pLabel = espnSport === 'baseball' ? `${i + 1}` : (i >= 4 && espnSport !== 'baseball' ? `OT${i > 4 ? i - 3 : ''}` : `${periodPrefix}${i + 1}`);
+                periodHeaders += `<th class="px-2.5 py-2 text-center text-slate-400 font-mono text-[10px]">${pLabel}</th>`;
+                awayCells += `<td class="px-2.5 py-2 text-center text-slate-300 font-mono text-xs tabular-nums">${escapeHtml(String(awayLines[i]?.displayValue ?? awayLines[i]?.value ?? '-'))}</td>`;
+                homeCells += `<td class="px-2.5 py-2 text-center text-slate-300 font-mono text-xs tabular-nums">${escapeHtml(String(homeLines[i]?.displayValue ?? homeLines[i]?.value ?? '-'))}</td>`;
+            }
+
+            linescoreHtml = `
+                <div class="bg-black/50 border border-white/10 rounded-2xl p-4 mb-5 overflow-x-auto custom-scrollbar">
+                    <div class="text-[9px] font-mono font-bold text-slate-500 uppercase tracking-widest mb-2.5">Linescore Breakdown</div>
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-white/10">
+                                <th class="py-2 pr-4 font-mono text-[10px] text-slate-500 uppercase">Team</th>
+                                ${periodHeaders}
+                                <th class="px-3 py-2 text-right font-mono text-[10px] text-neon uppercase">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <td class="py-2.5 pr-4 font-heading font-black text-white text-xs uppercase whitespace-nowrap">${escapeHtml(awayAbbr)}</td>
+                                ${awayCells}
+                                <td class="px-3 py-2.5 text-right font-mono font-black text-white text-sm tabular-nums">${escapeHtml(String(awayScore))}</td>
+                            </tr>
+                            <tr>
+                                <td class="py-2.5 pr-4 font-heading font-black text-white text-xs uppercase whitespace-nowrap">${escapeHtml(homeAbbr)}</td>
+                                ${homeCells}
+                                <td class="px-3 py-2.5 text-right font-mono font-black text-white text-sm tabular-nums">${escapeHtml(String(homeScore))}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        // 3. Team Stats Comparison Bars
+        let teamStatsHtml = '';
+        const boxTeams = data.boxscore?.teams || [];
+        if (boxTeams.length === 2) {
+            const awayStatsArr = boxTeams.find(t => t.team?.abbreviation === awayAbbr)?.statistics || boxTeams[0]?.statistics || [];
+            const homeStatsArr = boxTeams.find(t => t.team?.abbreviation === homeAbbr)?.statistics || boxTeams[1]?.statistics || [];
+
+            const homeStatMap = {};
+            homeStatsArr.forEach(s => {
+                homeStatMap[s.name || s.label] = s.displayValue || s.value;
+            });
+
+            const statPairs = [];
+            awayStatsArr.forEach(s => {
+                const key = s.name || s.label;
+                const label = s.label || s.abbreviation || s.name;
+                const aValStr = String(s.displayValue ?? s.value ?? '');
+                const hValStr = String(homeStatMap[key] ?? '');
+                if (label && aValStr && hValStr && statPairs.length < 6) {
+                    statPairs.push({ label, aValStr, hValStr });
+                }
+            });
+
+            if (statPairs.length > 0) {
+                const barsHtml = statPairs.map(sp => {
+                    const aNum = parseFloat(sp.aValStr.replace(/[^0-9.-]/g, '')) || 0;
+                    const hNum = parseFloat(sp.hValStr.replace(/[^0-9.-]/g, '')) || 0;
+                    const total = (Math.abs(aNum) + Math.abs(hNum)) || 1;
+                    const aPct = Math.min(92, Math.max(8, Math.round((Math.abs(aNum) / total) * 100)));
+                    const hPct = 100 - aPct;
+
+                    return `
+                        <div class="space-y-1">
+                            <div class="flex justify-between items-center font-mono text-[11px]">
+                                <span class="text-cyanAccent font-bold tabular-nums">${escapeHtml(sp.aValStr)}</span>
+                                <span class="text-[9px] text-slate-400 uppercase tracking-widest">${escapeHtml(sp.label)}</span>
+                                <span class="text-neon font-bold tabular-nums">${escapeHtml(sp.hValStr)}</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden flex gap-0.5">
+                                <div class="h-full bg-cyanAccent rounded-l-full" style="width: ${aPct}%"></div>
+                                <div class="h-full bg-neon rounded-r-full" style="width: ${hPct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                teamStatsHtml = `
+                    <div class="bg-black/50 border border-white/10 rounded-2xl p-4">
+                        <div class="flex justify-between items-center mb-3">
+                            <span class="text-[9px] font-mono font-bold text-cyanAccent uppercase tracking-widest">${escapeHtml(awayAbbr)}</span>
+                            <span class="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest">Team Telemetry</span>
+                            <span class="text-[9px] font-mono font-bold text-neon uppercase tracking-widest">${escapeHtml(homeAbbr)}</span>
+                        </div>
+                        <div class="space-y-3">
+                            ${barsHtml}
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // Top Performers / Leaders
+        let leadersHtml = '';
+        const leaderGroups = data.leaders || [];
+        const performerCards = [];
+
+        leaderGroups.forEach(teamGroup => {
+            const tAbbr = teamGroup.team?.abbreviation || '';
+            (teamGroup.leaders || []).slice(0, 2).forEach(cat => {
+                const topLeader = cat.leaders?.[0];
+                if (!topLeader || !topLeader.athlete) return;
+                performerCards.push({
+                    teamAbbr: tAbbr,
+                    category: cat.displayName || cat.name || 'Leader',
+                    name: topLeader.athlete.displayName || topLeader.athlete.shortName || 'Player',
+                    headshot: topLeader.athlete.headshot?.href || '',
+                    stat: topLeader.displayValue || ''
+                });
+            });
+        });
+
+        if (performerCards.length > 0) {
+            const pItems = performerCards.slice(0, 4).map(p => `
+                <div class="bg-white/5 border border-white/10 rounded-xl p-2.5 flex items-center gap-2.5">
+                    ${p.headshot
+                        ? `<img src="${escapeHtml(p.headshot)}" alt="${escapeHtml(p.name)}" class="w-9 h-9 rounded-full object-cover bg-black/60 border border-white/15 shrink-0" onerror="this.style.display='none'">`
+                        : `<div class="w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center font-mono text-[9px] font-bold text-neon shrink-0">${escapeHtml(p.teamAbbr)}</div>`
+                    }
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="font-heading font-black text-white text-xs truncate">${escapeHtml(p.name)}</span>
+                            <span class="text-[8px] font-mono text-cyanAccent uppercase px-1.5 py-0.5 rounded bg-cyanAccent/10 border border-cyanAccent/20 shrink-0">${escapeHtml(p.teamAbbr)}</span>
+                        </div>
+                        <div class="text-[9px] font-mono text-slate-400 uppercase tracking-wider truncate">${escapeHtml(p.category)}: <span class="text-neon font-bold">${escapeHtml(p.stat)}</span></div>
+                    </div>
+                </div>
+            `).join('');
+
+            leadersHtml = `
+                <div class="bg-black/50 border border-white/10 rounded-2xl p-4">
+                    <div class="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest mb-3">Top Performers</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        ${pItems}
+                    </div>
+                </div>
+            `;
+        }
+
+        const statsAndLeadersGrid = (teamStatsHtml || leadersHtml)
+            ? `<div class="grid grid-cols-1 ${teamStatsHtml && leadersHtml ? 'lg:grid-cols-2' : ''} gap-4 mb-5">${teamStatsHtml}${leadersHtml}</div>`
+            : '';
+
+        // 4. Highlights & Media
+        const videos = Array.isArray(data.videos) ? data.videos : [];
+        let highlightsHtml = '';
+        const gamecastSlug = espnLeague === 'usa.1' ? 'soccer' : espnLeague;
+        const gamecastUrl = `https://www.espn.com/${gamecastSlug}/game/_/gameId/${eventId}`;
+
+        if (videos.length > 0) {
+            const vCards = videos.slice(0, 4).map(v => {
+                const thumb = v.thumbnail || '';
+                const headline = v.headline || v.title || 'Game Highlight';
+                const videoSrc = v.links?.source?.HD?.href || v.links?.source?.full?.href || v.links?.source?.href || v.links?.web?.href || gamecastUrl;
+                const isMp4 = String(videoSrc).endsWith('.mp4');
+
+                return `
+                    <a href="${escapeHtml(videoSrc)}" target="_blank" rel="noopener noreferrer" class="group bg-black/60 border border-white/10 hover:border-cyanAccent/50 rounded-xl overflow-hidden flex flex-col transition-all shadow-md">
+                        <div class="relative h-28 w-full bg-studio overflow-hidden">
+                            ${thumb
+                                ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(headline)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 opacity-85 group-hover:opacity-100">`
+                                : `<div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-studio to-black text-cyanAccent font-mono text-[10px]">ESPN MEDIA</div>`
+                            }
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent flex items-center justify-center">
+                                <span class="w-9 h-9 rounded-full bg-cyanAccent/90 text-black flex items-center justify-center shadow-[0_0_15px_rgba(6,182,212,0.8)] group-hover:scale-110 transition-transform">▶</span>
+                            </div>
+                            <span class="absolute bottom-1.5 right-2 px-1.5 py-0.5 rounded bg-black/80 text-[8px] font-mono text-white uppercase">${isMp4 ? 'HD CLIP' : 'WATCH'}</span>
+                        </div>
+                        <div class="p-2.5">
+                            <p class="font-sans font-bold text-white text-[11px] leading-snug line-clamp-2 group-hover:text-cyanAccent transition-colors">${escapeHtml(headline)}</p>
+                        </div>
+                    </a>
+                `;
+            }).join('');
+
+            highlightsHtml = `
+                <div class="bg-black/50 border border-white/10 rounded-2xl p-4 mb-5">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-[9px] font-mono font-bold text-cyanAccent uppercase tracking-widest">Highlights &amp; Media Wire (${videos.length})</span>
+                        <a href="${escapeHtml(gamecastUrl)}" target="_blank" rel="noopener noreferrer" class="text-[9px] font-mono text-slate-400 hover:text-white uppercase tracking-widest">ESPN Gamecast ↗</a>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        ${vCards}
+                    </div>
+                </div>
+            `;
+        } else {
+            highlightsHtml = `
+                <div class="bg-black/40 border border-white/10 rounded-2xl p-4 mb-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div>
+                        <span class="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest block">Live Play-by-Play &amp; Broadcast Feed</span>
+                        <p class="text-xs text-slate-300 mt-0.5">Video highlight clips populate automatically as key plays are indexed.</p>
+                    </div>
+                    <a href="${escapeHtml(gamecastUrl)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-mono text-[10px] font-bold uppercase tracking-widest whitespace-nowrap transition-all">
+                        Open ESPN Gamecast ↗
+                    </a>
+                </div>
+            `;
+        }
+
+        // 5. AI Integration Prompt
+        const aiMatchPrompt = `Analyze the ${sportLabel || espnLeague.toUpperCase()} matchup between ${awayName} (${awayScore}) and ${homeName} (${homeScore}) [${statusDetail}]. Evaluate team statistical edges, pace, and live/upcoming betting implications.`.replace(/'/g, "\\'");
+
+        content.innerHTML = `
+            <div class="bg-[#0b1120]/95 border border-white/15 rounded-3xl p-5 sm:p-7 shadow-[0_0_70px_rgba(0,0,0,0.95)] relative overflow-hidden text-left">
+                <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-48 bg-cyanAccent/10 blur-3xl rounded-full pointer-events-none"></div>
+
+                <!-- Top Bar -->
+                <div class="flex items-center justify-between border-b border-white/10 pb-3.5 mb-5 relative z-10">
+                    <div class="flex items-center gap-2.5">
+                        <span class="px-2.5 py-1 rounded-lg bg-neon/10 border border-neon/30 text-neon font-mono text-[9px] font-black uppercase tracking-widest">${escapeHtml(sportLabel || espnLeague.toUpperCase())}</span>
+                        <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest truncate">${escapeHtml(venueName)}${venueCity ? ` • ${escapeHtml(venueCity)}` : ''}${broadcast ? ` • 📺 ${escapeHtml(broadcast)}` : ''}</span>
+                    </div>
+                    <button onclick="closeESPNGameModal()" class="p-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                <!-- 1. Matchup Header -->
+                <div class="grid grid-cols-3 items-center gap-2 sm:gap-4 bg-black/50 border border-white/10 rounded-2xl p-4 sm:p-6 mb-5 relative z-10">
+                    <!-- Away Team -->
+                    <div class="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
+                        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/10 border border-white/15 p-2 flex items-center justify-center shrink-0">
+                            ${awayLogo ? `<img src="${escapeHtml(awayLogo)}" alt="${escapeHtml(awayAbbr)}" class="w-full h-full object-contain">` : `<span class="font-mono font-black text-sm text-white">${escapeHtml(awayAbbr)}</span>`}
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="font-heading font-black text-white text-xs sm:text-base uppercase tracking-wider truncate">${escapeHtml(awayName)}</h3>
+                            <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">${escapeHtml(awayRecord || 'AWAY')}</span>
+                        </div>
+                    </div>
+
+                    <!-- Center Score & Clock -->
+                    <div class="flex flex-col items-center justify-center">
+                        <div class="flex items-center gap-3 sm:gap-5">
+                            <span class="font-impact text-3xl sm:text-5xl text-white tabular-nums">${ statusState === 'pre' ? '-' : escapeHtml(String(awayScore)) }</span>
+                            <span class="font-mono text-xs text-slate-600 uppercase">VS</span>
+                            <span class="font-impact text-3xl sm:text-5xl text-white tabular-nums">${ statusState === 'pre' ? '-' : escapeHtml(String(homeScore)) }</span>
+                        </div>
+                        <span class="mt-2 px-2.5 py-0.5 rounded-full ${statusState === 'in' ? 'bg-redAccent/20 border border-redAccent/40 text-redAccent animate-pulse' : 'bg-white/10 border border-white/15 text-cyanAccent'} font-mono text-[9px] font-black uppercase tracking-widest">
+                            ${escapeHtml(statusDetail)}
+                        </span>
+                    </div>
+
+                    <!-- Home Team -->
+                    <div class="flex flex-col-reverse sm:flex-row items-center justify-end gap-3 text-center sm:text-right">
+                        <div class="min-w-0">
+                            <h3 class="font-heading font-black text-white text-xs sm:text-base uppercase tracking-wider truncate">${escapeHtml(homeName)}</h3>
+                            <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">${escapeHtml(homeRecord || 'HOME')}</span>
+                        </div>
+                        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/10 border border-white/15 p-2 flex items-center justify-center shrink-0">
+                            ${homeLogo ? `<img src="${escapeHtml(homeLogo)}" alt="${escapeHtml(homeAbbr)}" class="w-full h-full object-contain">` : `<span class="font-mono font-black text-sm text-white">${escapeHtml(homeAbbr)}</span>`}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Linescore -->
+                ${linescoreHtml}
+
+                <!-- 3. Team Stats & Top Performers -->
+                ${statsAndLeadersGrid}
+
+                <!-- 4. Highlights & Media -->
+                ${highlightsHtml}
+
+                <!-- 5. AI Integration -->
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-white/10 relative z-10">
+                    <button
+                        onclick="closeESPNGameModal(); if(window.openTerminalAIWithPrompt) window.openTerminalAIWithPrompt('${aiMatchPrompt}');"
+                        class="w-full sm:w-auto flex-1 py-3 px-5 rounded-xl bg-gradient-to-r from-cyanAccent/20 via-neon/15 to-brand/20 hover:from-cyanAccent/35 hover:to-neon/30 border border-cyanAccent/50 text-white font-heading font-black text-xs uppercase tracking-widest shadow-[0_0_20px_rgba(6,182,212,0.2)] transition-all cursor-pointer text-center"
+                    >
+                        [ ⚡ Ask AI to Analyze Matchup ]
+                    </button>
+                    <button onclick="closeESPNGameModal()" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 font-mono text-xs font-bold uppercase tracking-widest transition-all cursor-pointer">
+                        Close
+                    </button>
+                </div>
+            </div>
+        `;
+    } catch (err) {
+        console.error("ESPN Summary Fetch Error:", err);
+        content.innerHTML = `
+            <div class="bg-[#0b1120]/95 border border-redAccent/30 rounded-3xl p-8 text-center relative">
+                <p class="font-mono font-bold text-redAccent text-xs uppercase tracking-widest mb-2">Unable to load detailed box score telemetry for this event.</p>
+                <p class="font-mono text-[10px] text-slate-400 mb-5">${escapeHtml(err.message || 'ESPN endpoint unavailable')}</p>
+                <button onclick="closeESPNGameModal()" class="px-6 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-mono text-xs uppercase tracking-widest">Close</button>
+            </div>
+        `;
+    }
 };
 
 function generateSparklineSvg(dataArray) {
@@ -754,7 +1153,7 @@ function handleRowUpdate(updatedRow, type) {
     }
 }
 
-// --- CLEAN BOTTOM TICKER (NO REPETITIVE BRACKET PREFIXES) ---
+// --- CLEAN BOTTOM TICKER WITH INLINE SPORTSBOOK SVG PILLS ---
 function updateTicker(data, type) {
     const tickerContainer = document.getElementById('ticker-container');
     const wrapper = document.getElementById('global-ticker-wrapper');
@@ -775,24 +1174,28 @@ function updateTicker(data, type) {
                 const evVal = parseFloat(edge.ev || edge.value || edge.edge || 0);
                 const ev = evVal ? `+${evVal.toFixed(2)}% EV` : "LIVE";
                 const matchName = getAbbreviatedMatchup(edge.match_name || edge.game || edge.event || "MATCH");
-                const bookName = String(edge.sportsbook || edge.book || edge.platform || "BOOK").toUpperCase();
+                const bookName = String(edge.sportsbook || edge.book || edge.platform || "BOOK");
+                const bookBadge = getTickerBookBadge(bookName);
                 const targetName = edge.target || "LINE";
-                textBlock = `${tickerLogos} <span class="text-white font-bold">${escapeHtml(matchName)} / ${escapeHtml(targetName)}</span> <span class="text-slate-500">|</span> <span class="text-cyanAccent font-bold">${escapeHtml(bookName)}</span> <span class="text-slate-500">|</span> <span class="text-neon font-bold">${ev}</span>`;
+                textBlock = `${tickerLogos} <span class="text-white font-bold">${escapeHtml(matchName)} / ${escapeHtml(targetName)}</span> <span class="text-slate-500">|</span> ${bookBadge} <span class="text-slate-500">|</span> <span class="text-neon font-bold">${ev}</span>`;
             } else if (type === 'sports-arb') {
                 const isMiddle = String(edge.market || '').toUpperCase().includes('MIDDLE');
                 const arbVal = parseFloat(edge.arb_pct || edge.arb_percentage || edge.arb_percent || edge.arb || edge.edge || edge.value || edge.profit || edge.roi || 0);
                 const arbString = isMiddle ? `${arbVal.toFixed(1)} PTS` : `+${arbVal.toFixed(2)}% ARB`;
                 const matchName = getAbbreviatedMatchup(edge.match_name || edge.game || edge.event || "MATCH");
-                const book1 = String(edge.book1 || edge.book_1 || "BOOK 1").toUpperCase();
-                const book2 = String(edge.book2 || edge.book_2 || "BOOK 2").toUpperCase();
+                const book1 = String(edge.book1 || edge.book_1 || "BOOK 1");
+                const book2 = String(edge.book2 || edge.book_2 || "BOOK 2");
+                const book1Badge = getTickerBookBadge(book1);
+                const book2Badge = getTickerBookBadge(book2);
                 const marketLabel = formatSportMarketLabel(edge.market || edge.bet_type || "MARKET", detectedSport);
                 const highlightColor = isMiddle ? 'text-purple-400' : 'text-neon';
-                textBlock = `${tickerLogos} <span class="text-white font-bold">${escapeHtml(matchName)} / ${escapeHtml(marketLabel)}</span> <span class="text-slate-500">|</span> <span class="text-cyanAccent font-bold">${escapeHtml(book1)} vs ${escapeHtml(book2)}</span> <span class="text-slate-500">|</span> <span class="${highlightColor} font-bold">${arbString}</span>`;
+                textBlock = `${tickerLogos} <span class="text-white font-bold">${escapeHtml(matchName)} / ${escapeHtml(marketLabel)}</span> <span class="text-slate-500">|</span> <span class="inline-flex items-center gap-1">${book1Badge} <span class="text-slate-500 text-[9px]">VS</span> ${book2Badge}</span> <span class="text-slate-500">|</span> <span class="${highlightColor} font-bold">${arbString}</span>`;
             } else if (type === 'sports-dfs') {
                 const ev = parseFloat(edge.ev_pct || edge.edge_percent || edge.ev || edge.edge || edge.value || 0).toFixed(2);
-                const platformName = String(edge.book || edge.platform || edge.bookmaker || edge.sportsbook || "DFS").toUpperCase();
+                const platformName = String(edge.book || edge.platform || edge.bookmaker || edge.sportsbook || "DFS");
+                const bookBadge = getTickerBookBadge(platformName);
                 const propString = edge.target || edge.prop || edge.play || edge.selection || edge.player_name || "PROP";
-                textBlock = `${tickerLogos} <span class="text-white font-bold">${escapeHtml(propString)}</span> <span class="text-slate-500">|</span> <span class="text-cyanAccent font-bold">${escapeHtml(platformName)}</span> <span class="text-slate-500">|</span> <span class="text-neon font-bold">+${ev}% EV</span>`;
+                textBlock = `${tickerLogos} <span class="text-white font-bold">${escapeHtml(propString)}</span> <span class="text-slate-500">|</span> ${bookBadge} <span class="text-slate-500">|</span> <span class="text-neon font-bold">+${ev}% EV</span>`;
             }
 
             items.push(`<div class="inline-flex items-center gap-2.5 px-6 font-mono text-xs uppercase tracking-widest whitespace-nowrap shrink-0">${textBlock}</div>`);
@@ -1375,7 +1778,7 @@ function createEvCard(edge) {
                             <p class="text-[6px] sm:text-[7px] pt-0.5 text-slate-500 font-bold tracking-widest uppercase text-center w-full truncate">${abbrMatchName}</p>
                         </div>
                         <div class="flex-1 min-w-0 flex flex-col pt-0.5">
-                            <h2 class="font-impact text-xs sm:text-sm font-black uppercase tracking-wide text-white leading-tight break-words mb-0.5">${escapeHtml(rawMatchName)}</h2>
+                            <h2 class="font-impact text-xs font-black uppercase tracking-wide text-white leading-tight break-words mb-0.5">${escapeHtml(rawMatchName)}</h2>
                         </div>
                     </div>
                     

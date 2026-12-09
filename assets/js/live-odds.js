@@ -17,12 +17,44 @@ function matrixConvertToDecimal(americanStr) {
     return 1;
 }
 
-// --- UNIFORM DARK-GLASS PILL HEADER LOGO HELPER ---
+// --- STRICT SVG MAPPER & UNIFORM DARK-GLASS PILL HEADER HELPER ---
+const MATRIX_BOOK_SVG_MAP = {
+    'pinnacle': 'pinnacle.svg',
+    'betmgm': 'betmgm.svg',
+    'mgm': 'betmgm.svg',
+    'betonlineag': 'betonlineag.svg',
+    'betonline': 'betonlineag.svg',
+    'bovada': 'bovada.svg',
+    'draftkings': 'draftkings.svg',
+    'dk': 'draftkings.svg',
+    'fanduel': 'fanduel.svg',
+    'fd': 'fanduel.svg',
+    'fanatics': 'fanatics.svg',
+    'betrivers': 'betrivers.svg',
+    'rivers': 'betrivers.svg',
+    'circa': 'circa.svg',
+    'circasports': 'circa.svg',
+    'prizepicks': 'prizepicks.svg',
+    'underdog': 'underdog.svg',
+    'underdogfantasy': 'underdog.svg'
+};
+
 function getMatrixBookHeaderPill(bookName) {
-    const logoImg = getSportsbookLogo(bookName, "max-h-4 w-auto object-contain");
+    const rawUpper = escapeHtml(String(bookName || 'BOOK').toUpperCase().trim());
+    const normalized = String(bookName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    let svgFile = MATRIX_BOOK_SVG_MAP[normalized] || null;
+    if (!svgFile && normalized.includes('betonline')) {
+        svgFile = 'betonlineag.svg';
+    }
+
+    const innerContent = svgFile
+        ? `<img src="assets/images/books/${svgFile}" alt="${rawUpper}" class="max-h-4 max-w-full object-contain brightness-110" onerror="this.outerHTML='<span class=\\'text-[9px] font-black text-white uppercase tracking-tighter\\'>${rawUpper}</span>'">`
+        : `<span class="text-[9px] font-black text-white uppercase tracking-tighter truncate">${rawUpper}</span>`;
+
     return `
-        <div class="h-7 px-2.5 bg-white/10 border border-white/15 rounded-lg flex items-center justify-center shadow-inner mx-auto shrink-0" title="${escapeHtml(String(bookName).toUpperCase())}">
-            ${logoImg}
+        <div class="h-7 w-full max-w-[68px] mx-auto px-1.5 bg-white/10 border border-white/15 rounded-md flex items-center justify-center shadow-inner" title="${rawUpper}">
+            ${innerContent}
         </div>
     `;
 }
@@ -74,7 +106,7 @@ async function fetchMatrixData() {
     }
 }
 
-// --- RENDER ENGINE ---
+// --- RENDER ENGINE (COMPACT DESKTOP-FIT TABLE-FIXED / PROPORTIONAL GRID) ---
 function renderLiveOddsMatrix() {
     const matrixContainer = document.getElementById('matrix-rows-container');
     const headerContainer = document.getElementById('matrix-header-container');
@@ -103,7 +135,7 @@ function renderLiveOddsMatrix() {
 
     // 2. Pivot the Data
     const grouped = {};
-    const activeBooks = new Set();
+    const activeBooksMap = new Map(); // normalizedKey -> rawDisplayName
 
     finalData.forEach(edge => {
         const key = `${edge.match_name}_${edge.target}_${edge.market}`;
@@ -122,24 +154,31 @@ function renderLiveOddsMatrix() {
             };
         }
         
-        const bookNameRaw = String(edge.sportsbook || edge.book || '');
-        const bookName = bookNameRaw.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const bookNameRaw = String(edge.sportsbook || edge.book || '').trim();
+        let bookKey = bookNameRaw.toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (bookKey.includes('betonline')) bookKey = 'betonlineag';
         
-        if (bookName && bookName !== 'pinnacle') {
-            activeBooks.add(bookNameRaw);
+        if (bookKey && bookKey !== 'pinnacle') {
+            if (!activeBooksMap.has(bookKey)) {
+                activeBooksMap.set(bookKey, bookNameRaw);
+            }
         }
 
-        grouped[key].odds[bookName] = edge.odds;
-        grouped[key].edges[bookName] = parseFloat(edge.ev || 0);
+        grouped[key].odds[bookKey] = edge.odds;
+        grouped[key].edges[bookKey] = parseFloat(edge.ev || 0);
         
-        if (bookName === 'pinnacle' && edge.odds && edge.odds !== "N/A") {
+        if (bookKey === 'pinnacle' && edge.odds && edge.odds !== "N/A") {
             grouped[key].baseline = edge.odds;
         }
     });
 
-    const dynamicColumns = Array.from(activeBooks).sort();
-    // Columns: Matchup/Market | Target Asset | Pinnacle | ...Dynamic Books... | AI Action
-    const gridCols = `grid-template-columns: 1.8fr 1.4fr repeat(${dynamicColumns.length + 1}, minmax(78px, 1fr)) 82px;`;
+    const dynamicColumns = Array.from(activeBooksMap.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([k, raw]) => ({ key: k, raw }));
+
+    // Tightly proportioned CSS grid that fits 100% inside the card on desktop (minmax(0, 1fr))
+    const bookColCount = dynamicColumns.length + 1; // Pinnacle + active books
+    const gridCols = `grid-template-columns: minmax(95px, 1.35fr) minmax(90px, 1.2fr) repeat(${bookColCount}, minmax(0, 1fr)) 68px;`;
     
     // 3. Build Header: Static Sports Navigation + League Dropdown + Standby Pill
     const staticSports = ['all', 'baseball', 'basketball', 'football', 'hockey', 'soccer', 'tennis', 'mma', 'golf'];
@@ -164,20 +203,20 @@ function renderLiveOddsMatrix() {
 
     let sportsHtml = `
     ${standbyHtml}
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center w-full mb-4 gap-4">
-        <div class="flex overflow-x-auto hide-scrollbar gap-2 pb-2 w-full sm:w-auto">
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center w-full mb-4 gap-3">
+        <div class="flex overflow-x-auto hide-scrollbar gap-1.5 pb-1 w-full sm:w-auto">
     `;
     
     staticSports.forEach(sport => {
         const isActive = currentMatrixSportFilter === sport;
         const activeClass = isActive ? 'bg-neon/10 text-neon border-neon/50 shadow-[0_0_10px_rgba(57,255,20,0.1)]' : 'bg-white/5 text-slate-400 border-white/10 hover:border-white/30 hover:text-white';
-        sportsHtml += `<button onclick="setMatrixFilter('${sport}')" class="shrink-0 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border transition-all ${activeClass}">${sport === 'all' ? 'ALL SPORTS' : sport.toUpperCase()}</button>`;
+        sportsHtml += `<button onclick="setMatrixFilter('${sport}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest border transition-all ${activeClass}">${sport === 'all' ? 'ALL SPORTS' : sport.toUpperCase()}</button>`;
     });
 
     sportsHtml += `
         </div>
         <div class="shrink-0 relative group z-20">
-            <select id="matrix-league-filter" onchange="setMatrixLeagueFilter(this.value)" class="bg-black/60 border border-white/10 text-white font-bold uppercase tracking-widest text-[10px] rounded-full px-4 py-1.5 focus:outline-none cursor-pointer hover:border-neon hover:text-neon transition-colors shadow-lg appearance-none w-32 sm:w-48 pr-8">
+            <select id="matrix-league-filter" onchange="setMatrixLeagueFilter(this.value)" class="bg-black/60 border border-white/10 text-white font-bold uppercase tracking-widest text-[10px] rounded-full px-4 py-1.5 focus:outline-none cursor-pointer hover:border-neon hover:text-neon transition-colors shadow-lg appearance-none w-32 sm:w-44 pr-8">
                 ${leagueOptions}
             </select>
             <svg class="w-3 h-3 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none group-hover:text-neon transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M19 9l-7 7-7-7"></path></svg>
@@ -186,23 +225,23 @@ function renderLiveOddsMatrix() {
 
     let headerHtml = `
         ${sportsHtml}
-        <div class="w-full overflow-x-auto custom-scrollbar">
-            <div class="min-w-[960px]">
-                <div class="grid w-full text-[10px] sm:text-xs font-heading font-black text-slate-400 tracking-widest border-b border-white/10 pb-3 mb-3 items-center gap-1.5" style="${gridCols}">
-                    <div class="pl-2">MARKET</div>
-                    <div class="text-center">TARGET ASSET</div>
-                    <div class="flex justify-center">${getMatrixBookHeaderPill('pinnacle')}</div>
+        <div class="w-full overflow-x-auto lg:overflow-x-visible custom-scrollbar">
+            <div class="min-w-[680px] lg:min-w-0 w-full">
+                <div class="grid w-full text-[10px] font-heading font-black text-slate-400 tracking-wider border-b border-white/10 pb-2.5 mb-2 items-center gap-1" style="${gridCols}">
+                    <div class="px-1.5 truncate">MARKET</div>
+                    <div class="px-1.5 text-center truncate">TARGET</div>
+                    <div class="px-0.5 flex justify-center min-w-0">${getMatrixBookHeaderPill('pinnacle')}</div>
     `;
     
-    dynamicColumns.forEach(bookRaw => {
-        headerHtml += `<div class="flex justify-center">${getMatrixBookHeaderPill(bookRaw)}</div>`;
+    dynamicColumns.forEach(col => {
+        headerHtml += `<div class="px-0.5 flex justify-center min-w-0">${getMatrixBookHeaderPill(col.raw)}</div>`;
     });
-    headerHtml += `<div class="text-center text-cyanAccent text-[9px] font-mono uppercase tracking-widest">CO-PILOT</div></div></div></div>`;
+    headerHtml += `<div class="px-1 text-center text-cyanAccent text-[9px] font-mono uppercase tracking-wider truncate">CO-PILOT</div></div></div></div>`;
     
     headerContainer.innerHTML = headerHtml;
 
     // 4. Build HTML Rows
-    let html = `<div class="w-full overflow-x-auto custom-scrollbar"><div class="max-h-[560px] overflow-y-auto custom-scrollbar pr-1 min-w-[960px] transition-all pb-4">`;
+    let html = `<div class="w-full overflow-x-auto lg:overflow-x-visible custom-scrollbar"><div class="max-h-[560px] overflow-y-auto custom-scrollbar min-w-[680px] lg:min-w-0 w-full transition-all pb-4">`;
     let currentMatchName = '';
 
     Object.values(grouped).forEach(item => {
@@ -214,12 +253,12 @@ function renderLiveOddsMatrix() {
                 : '';
 
             html += `
-                <div class="w-full bg-neon/10 backdrop-blur-md border border-neon/25 mt-4 mb-2 py-2.5 px-4 rounded-xl flex justify-between items-center shadow-[0_0_12px_rgba(57,255,20,0.1)] sticky top-0 z-10">
-                    <div class="flex items-center gap-3 min-w-0">
+                <div class="w-full bg-neon/10 backdrop-blur-md border border-neon/25 mt-3 mb-1.5 py-2 px-3 rounded-xl flex justify-between items-center shadow-[0_0_12px_rgba(57,255,20,0.1)] sticky top-0 z-10">
+                    <div class="flex items-center gap-2.5 min-w-0">
                         ${teamLogosHtml}
-                        <span class="font-heading font-black text-white text-xs sm:text-sm tracking-widest uppercase truncate">${escapeHtml(item.match_name)}</span>
+                        <span class="font-heading font-black text-white text-xs tracking-wider uppercase truncate">${escapeHtml(item.match_name)}</span>
                     </div>
-                    <span class="font-mono text-[9px] sm:text-[10px] text-neon uppercase tracking-widest bg-black/50 px-2.5 py-1 rounded-lg border border-neon/30 shrink-0 ml-2">${escapeHtml(String(item.league || '').toUpperCase())} | ${escapeHtml(item.time_display)}</span>
+                    <span class="font-mono text-[9px] text-neon uppercase tracking-widest bg-black/50 px-2 py-0.5 rounded-lg border border-neon/30 shrink-0 ml-2">${escapeHtml(String(item.league || '').toUpperCase())} | ${escapeHtml(item.time_display)}</span>
                 </div>
             `;
             currentMatchName = item.match_name;
@@ -236,10 +275,9 @@ function renderLiveOddsMatrix() {
 
         // Collect best odds across columns for the [ Ask AI ] prompt
         let bestOddsSummary = [];
-        dynamicColumns.forEach(bookRaw => {
-            const bKey = bookRaw.toLowerCase().replace(/[^a-z0-9]/g, '');
-            if (item.odds[bKey] && item.odds[bKey] !== 'N/A') {
-                bestOddsSummary.push(`${bookRaw}: ${item.odds[bKey]}`);
+        dynamicColumns.forEach(col => {
+            if (item.odds[col.key] && item.odds[col.key] !== 'N/A') {
+                bestOddsSummary.push(`${col.raw}: ${item.odds[col.key]}`);
             }
         });
         const oddsPromptStr = bestOddsSummary.slice(0, 4).join(', ').replace(/'/g, "\\'") || 'Market Lines';
@@ -247,52 +285,55 @@ function renderLiveOddsMatrix() {
         const safeTargetJs = `${sportAwareMarket} - ${String(item.target || '')}`.replace(/'/g, "\\'");
         const safeBaselineJs = String(baselineAm || 'N/A').replace(/'/g, "\\'");
 
-        html += `<div class="grid w-full items-center py-2.5 border-b border-white/5 hover:bg-white/5 transition-colors group gap-1.5" style="${gridCols}">`;
+        html += `<div class="grid w-full items-center py-2 border-b border-white/5 hover:bg-white/5 transition-colors group gap-1 text-[11px]" style="${gridCols}">`;
         
         html += `
-            <div class="flex flex-col pl-2">
-                <span class="font-mono font-bold text-white text-[11px] sm:text-xs whitespace-normal break-words pr-2 tracking-wider">${escapeHtml(sportAwareMarket)}</span>
+            <div class="px-1.5 min-w-0">
+                <span class="font-mono font-bold text-white text-[10px] sm:text-[11px] leading-tight break-words block" title="${escapeHtml(sportAwareMarket)}">${escapeHtml(sportAwareMarket)}</span>
             </div>
-            <div class="text-center font-mono text-[9px] sm:text-[10px] text-slate-200 font-bold bg-black/40 py-1.5 rounded-lg border border-white/10 whitespace-normal px-2 mx-1 leading-tight break-words">
-                ${escapeHtml(item.target)}
+            <div class="px-1.5 min-w-0">
+                <div class="text-center font-mono text-[9px] sm:text-[10px] text-slate-200 font-bold bg-black/40 py-1 px-1.5 rounded-md border border-white/10 leading-tight truncate" title="${escapeHtml(item.target)}">
+                    ${escapeHtml(item.target)}
+                </div>
             </div>
-            <div class="text-center font-mono text-xs sm:text-sm text-white font-bold bg-white/5 py-1.5 rounded-lg mx-1 border border-white/5">
-                <span>${escapeHtml(String(baselineAm))}</span>
+            <div class="px-0.5 min-w-0">
+                <div class="text-center font-mono text-[11px] text-white font-bold bg-white/5 py-1 rounded-md border border-white/5 tabular-nums truncate">
+                    ${escapeHtml(String(baselineAm))}
+                </div>
             </div>
         `;
 
-        dynamicColumns.forEach(bookRaw => {
-            const bookKey = bookRaw.toLowerCase().replace(/[^a-z0-9]/g, '');
-            const rawOdds = item.odds[bookKey];
+        dynamicColumns.forEach(col => {
+            const rawOdds = item.odds[col.key];
             
             if (!rawOdds || rawOdds === "N/A") {
-                html += `<div class="text-center font-mono text-xs text-slate-600">-</div>`;
+                html += `<div class="px-0.5 text-center font-mono text-[11px] text-slate-600">-</div>`;
                 return;
             }
 
             const am = (!String(rawOdds).startsWith('-') && !String(rawOdds).startsWith('+')) ? '+' + rawOdds : rawOdds;
-            const isEdge = item.edges[bookKey] > 0;
+            const isEdge = item.edges[col.key] > 0;
 
             if (isEdge) {
                 html += `
-                <div class="flex justify-center px-1">
-                    <div class="w-full text-center font-mono text-xs sm:text-sm font-bold text-black bg-neon py-1 rounded-lg shadow-[0_0_10px_rgba(57,255,20,0.6)]">
-                        <span>${escapeHtml(String(am))}</span>
+                <div class="px-0.5 min-w-0">
+                    <div class="w-full text-center font-mono text-[11px] font-bold text-black bg-neon py-1 rounded-md shadow-[0_0_10px_rgba(57,255,20,0.6)] tabular-nums truncate">
+                        ${escapeHtml(String(am))}
                     </div>
                 </div>`;
             } else {
                 html += `
-                <div class="text-center font-mono text-xs sm:text-sm text-slate-300 font-bold">
-                    <span>${escapeHtml(String(am))}</span>
+                <div class="px-0.5 text-center font-mono text-[11px] text-slate-300 font-bold tabular-nums truncate">
+                    ${escapeHtml(String(am))}
                 </div>`;
             }
         });
 
         html += `
-            <div class="flex justify-center pr-1">
+            <div class="px-1 flex justify-center">
                 <button
                     onclick="triggerSportsAskAI('MATRIX', '${safeMatchJs}', '${safeTargetJs}', '${oddsPromptStr}', '', '${safeBaselineJs}', event)"
-                    class="px-2 py-1 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[9px] uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer"
+                    class="px-1.5 py-1 rounded-md bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[8px] sm:text-[9px] uppercase tracking-tighter transition-all whitespace-nowrap cursor-pointer"
                 >[ Ask AI ]</button>
             </div>
         </div>`;

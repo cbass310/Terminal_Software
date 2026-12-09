@@ -159,19 +159,9 @@
         
         <aside class="w-full lg:w-[250px] flex-shrink-0 flex flex-col gap-5 lg:sticky lg:top-[90px] lg:h-[calc(100vh-140px)] overflow-y-auto hide-scrollbar border-r border-white/5 pr-4 -mt-1">
             
-            <a href="terminal-ai.html" class="flex items-center justify-between px-3.5 py-4 border border-cyanAccent/35 hover:border-cyanAccent bg-black/60 backdrop-blur-md rounded-xl shadow-[0_0_22px_rgba(6,182,212,0.16)] hover:shadow-[0_0_30px_rgba(6,182,212,0.32)] group transition-all duration-300 cursor-pointer relative overflow-hidden">
-                <div class="absolute inset-0 bg-gradient-to-r from-cyanAccent/10 via-transparent to-neon/5 opacity-70 group-hover:opacity-100 transition-opacity pointer-events-none"></div>
-                <div class="flex flex-col relative z-10">
-                    <div class="flex items-center gap-1.5">
-                        <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.9)]"></span>
-                        <span class="text-[8px] font-mono text-cyanAccent/80 tracking-widest uppercase">AI CO-PILOT</span>
-                    </div>
-                    <span class="font-impact text-base sm:text-lg tracking-wider text-white font-black leading-tight mt-1">
-                        ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">ANYTHING</span>
-                    </span>
-                    <span class="text-[9px] font-mono text-slate-400 tracking-widest uppercase mt-0.5 group-hover:text-white transition-colors">LAUNCH COMMAND CENTER</span>
-                </div>
-                <span class="relative z-10 text-cyanAccent font-mono text-base font-bold transform group-hover:translate-x-1 transition-transform duration-200">&rarr;</span>
+            <a href="terminal-ai.html" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/5 border border-cyanAccent/30 hover:border-cyanAccent shadow-[0_0_15px_rgba(6,182,212,0.12)] transition-all">
+                <span class="font-heading font-black text-[10px] xl:text-[11px] tracking-wider uppercase leading-tight whitespace-nowrap text-white">ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">ANYTHING</span></span>
+                <span class="text-cyanAccent font-mono text-xs font-bold shrink-0">→</span>
             </a>
             
             <div id="folder-sports" class="flex flex-col gap-1">
@@ -329,8 +319,8 @@
                             </div>
                         </div>
 
-                        <div class="overflow-x-auto custom-scrollbar">
-                            <div class="min-w-[920px] p-6">
+                        <div class="w-full overflow-x-auto lg:overflow-x-visible custom-scrollbar">
+                            <div class="w-full p-4 sm:p-5">
                                 <div id="matrix-header-container"></div>
                                 
                                 <div id="matrix-rows-container">
@@ -481,6 +471,10 @@
 
     <div id="arb-premium-modal" class="fixed inset-0 z-[200] hidden items-center justify-center bg-black/80 backdrop-blur-md opacity-0 transition-opacity duration-300 px-4">
         <div id="arb-premium-content" class="w-full max-w-lg transform scale-95 transition-transform duration-300 relative"></div>
+    </div>
+
+    <div id="espn-game-modal" onclick="if(event.target === this && typeof closeESPNGameModal === 'function') closeESPNGameModal()" class="fixed inset-0 z-[210] hidden items-center justify-center bg-black/85 backdrop-blur-xl opacity-0 transition-opacity duration-300 px-3 sm:px-6 py-6 overflow-y-auto">
+        <div id="espn-game-content" class="w-full max-w-3xl transform scale-95 transition-transform duration-300 relative my-auto"></div>
     </div>
 
     <div id="bet-tracking-modal" class="fixed inset-0 z-[150] hidden items-center justify-center bg-background/90 backdrop-blur-md">

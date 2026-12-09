@@ -101,12 +101,9 @@
         
         <aside class="w-full lg:w-[250px] flex-shrink-0 flex flex-col gap-5 lg:sticky lg:top-[90px] lg:h-[calc(100vh-140px)] overflow-y-auto hide-scrollbar border-r border-white/5 pr-4 -mt-1">
             
-            <a href="terminal-ai.html" class="flex items-center justify-between px-3.5 py-4 border border-cyanAccent/20 hover:border-cyanAccent/60 bg-black/50 backdrop-blur-md rounded-xl shadow-[0_0_20px_rgba(6,182,212,0.1)] hover:shadow-[0_0_25px_rgba(6,182,212,0.25)] group transition-all duration-200 cursor-pointer">
-                <div class="flex flex-col">
-                    <span class="font-impact text-xl tracking-wider text-white font-black leading-none group-hover:text-cyanAccent transition-colors group-hover:drop-shadow-[0_0_8px_rgba(6,182,212,0.8)]">TERMINAL <span class="text-brand italic font-heading text-lg group-hover:text-cyanAccent transition-colors">A.I.</span></span>
-                    <span class="text-[9px] font-mono font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent via-neon to-brand tracking-widest uppercase mt-1.5">ASK TERMINAL ANYTHING</span>
-                </div>
-                <span class="text-cyanAccent font-mono text-sm font-bold group-hover:translate-x-1 transition-transform">→</span>
+            <a href="terminal-ai.html" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/5 border border-cyanAccent/30 hover:border-cyanAccent shadow-[0_0_15px_rgba(6,182,212,0.12)] transition-all">
+                <span class="font-heading font-black text-[10px] xl:text-[11px] tracking-wider uppercase leading-tight whitespace-nowrap text-white">ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">ANYTHING</span></span>
+                <span class="text-cyanAccent font-mono text-xs font-bold shrink-0">→</span>
             </a>
             
             <div class="flex flex-col gap-1">
@@ -168,7 +165,7 @@
             <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-4 border-b border-white/10 pb-6">
                 <div>
                     <h1 class="font-impact text-4xl sm:text-5xl font-black text-white uppercase tracking-widest mb-2">Performance Ledger</h1>
-                    <p class="text-slate-400 font-mono text-xs uppercase tracking-widest">Tracking Bankroll Trajectory & Expected Value</p>
+                    <p class="text-slate-400 font-mono text-xs uppercase tracking-widest">Tracking Bankroll Trajectory &amp; Expected Value</p>
                 </div>
                 <div class="bg-neon/10 border border-neon/30 px-4 py-2 rounded-lg flex items-center gap-3">
                     <span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>
@@ -203,11 +200,19 @@
                     </div>
                 </div>
 
-                <div class="bg-white/5 border border-white/10 rounded-2xl p-6 sm:p-8 shadow-xl">
-                    <div class="flex justify-between items-center mb-6">
-                        <h2 class="font-heading text-lg font-black uppercase tracking-widest text-white">Expected Bankroll Trajectory</h2>
+                <div class="bg-[#0b1120]/90 backdrop-blur-xl border border-white/10 hover:border-neon/30 transition-colors rounded-2xl p-6 sm:p-8 shadow-[0_0_30px_rgba(0,0,0,0.6)] relative overflow-hidden">
+                    <div class="absolute -top-24 right-10 w-64 h-64 bg-neon/5 blur-3xl rounded-full pointer-events-none"></div>
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-6 relative z-10">
+                        <div>
+                            <h2 class="font-heading text-lg font-black uppercase tracking-widest text-white flex items-center gap-2.5">
+                                <span class="w-2 h-2 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.9)]"></span>
+                                Expected Bankroll Trajectory
+                            </h2>
+                            <p class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mt-1">Cumulative +EV Growth Curve &amp; Execution ROI Telemetry</p>
+                        </div>
+                        <span class="px-3 py-1 rounded-lg bg-neon/10 border border-neon/30 font-mono text-[9px] font-bold text-neon uppercase tracking-widest">LIVE EQUITY CURVE</span>
                     </div>
-                    <div class="w-full h-[300px] sm:h-[400px] relative">
+                    <div class="w-full h-[300px] sm:h-[400px] relative z-10">
                         <canvas id="plChart"></canvas>
                     </div>
                 </div>
@@ -283,10 +288,12 @@
         function processDashboardData(bets) {
             let totalBets = bets.length;
             let cumulativeEv = 0;
+            let cumulativeStake = 0;
             let totalEdgePct = 0;
 
             const chartLabels = ['Start'];
             const chartData = [0];
+            const chartMeta = [{ tradeNum: 0, matchName: 'Initial Baseline', cumulativeEv: 0, roiPct: 0, tradeEdgePct: 0 }];
 
             let tableHtml = '';
 
@@ -297,10 +304,20 @@
                 const expectedProfit = stake * (edgePct / 100);
                 
                 cumulativeEv += expectedProfit;
+                cumulativeStake += stake;
                 totalEdgePct += edgePct;
 
-                chartLabels.push(`Trade ${index + 1}`);
-                chartData.push(cumulativeEv.toFixed(2));
+                const cumulativeRoi = cumulativeStake > 0 ? (cumulativeEv / cumulativeStake) * 100 : edgePct;
+
+                chartLabels.push(`Trade #${index + 1}`);
+                chartData.push(parseFloat(cumulativeEv.toFixed(2)));
+                chartMeta.push({
+                    tradeNum: index + 1,
+                    matchName: bet.match_name || `Trade #${index + 1}`,
+                    cumulativeEv: cumulativeEv,
+                    roiPct: cumulativeRoi,
+                    tradeEdgePct: edgePct
+                });
 
                 const date = new Date(bet.created_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
                 const typeColor = bet.edge_type === 'ARB' ? 'text-cyanAccent' : 'text-neon';
@@ -328,22 +345,43 @@
             }
             document.getElementById('bet-table-body').innerHTML = tableHtml;
 
-            renderChart(chartLabels, chartData);
+            renderChart(chartLabels, chartData, chartMeta);
         }
 
-        function renderChart(labels, data) {
-            const ctx = document.getElementById('plChart').getContext('2d');
+        function renderChart(labels, data, meta) {
+            const canvas = document.getElementById('plChart');
+            const ctx = canvas.getContext('2d');
             
-            let gradient = ctx.createLinearGradient(0, 0, 0, 400);
-            gradient.addColorStop(0, 'rgba(57, 255, 20, 0.4)');
+            // Vertical neon-to-transparent gradient fill
+            const chartHeight = canvas.parentElement?.clientHeight || 380;
+            const gradient = ctx.createLinearGradient(0, 0, 0, chartHeight);
+            gradient.addColorStop(0, 'rgba(57, 255, 20, 0.35)');
+            gradient.addColorStop(0.65, 'rgba(57, 255, 20, 0.08)');
             gradient.addColorStop(1, 'rgba(57, 255, 20, 0.0)');
 
             if (plChartInstance) {
                 plChartInstance.destroy();
             }
 
+            // Neon glow plugin for line stroke and data-point nodes
+            const neonGlowPlugin = {
+                id: 'neonGlow',
+                beforeDatasetsDraw(chart) {
+                    const c = chart.ctx;
+                    c.save();
+                    c.shadowColor = 'rgba(57, 255, 20, 0.65)';
+                    c.shadowBlur = 14;
+                    c.shadowOffsetX = 0;
+                    c.shadowOffsetY = 0;
+                },
+                afterDatasetsDraw(chart) {
+                    chart.ctx.restore();
+                }
+            };
+
             plChartInstance = new Chart(ctx, {
                 type: 'line',
+                plugins: [neonGlowPlugin],
                 data: {
                     labels: labels,
                     datasets: [{
@@ -351,14 +389,17 @@
                         data: data,
                         borderColor: '#39FF14',
                         backgroundColor: gradient,
-                        borderWidth: 3,
-                        pointBackgroundColor: '#0f172a',
+                        borderWidth: 2.5,
+                        pointBackgroundColor: '#020617',
                         pointBorderColor: '#39FF14',
                         pointBorderWidth: 2,
                         pointRadius: 4,
-                        pointHoverRadius: 6,
+                        pointHoverRadius: 7,
+                        pointHoverBackgroundColor: '#39FF14',
+                        pointHoverBorderColor: '#ffffff',
+                        pointHoverBorderWidth: 2,
                         fill: true,
-                        tension: 0.3
+                        tension: 0.35
                     }]
                 },
                 options: {
@@ -367,32 +408,59 @@
                     plugins: {
                         legend: { display: false },
                         tooltip: {
-                            backgroundColor: '#0f172a',
-                            titleColor: '#94a3b8',
+                            backgroundColor: 'rgba(11, 17, 32, 0.96)',
+                            titleColor: '#06b6d4',
+                            titleFont: { family: 'Space Mono', weight: 'bold', size: 11 },
                             bodyColor: '#39FF14',
-                            bodyFont: { family: 'Space Mono', weight: 'bold', size: 14 },
-                            borderColor: 'rgba(255,255,255,0.1)',
+                            bodyFont: { family: 'Space Mono', weight: 'bold', size: 12 },
+                            borderColor: 'rgba(57, 255, 20, 0.35)',
                             borderWidth: 1,
                             padding: 12,
                             displayColors: false,
                             callbacks: {
+                                title: function(items) {
+                                    const idx = items[0]?.dataIndex ?? 0;
+                                    const info = meta && meta[idx] ? meta[idx] : null;
+                                    if (!info || info.tradeNum === 0) return 'TRADE #0 // BASELINE';
+                                    return `TRADE #${info.tradeNum} // ${String(info.matchName).toUpperCase().slice(0, 28)}`;
+                                },
                                 label: function(context) {
-                                    return '+$' + context.parsed.y;
+                                    const idx = context.dataIndex ?? 0;
+                                    const info = meta && meta[idx] ? meta[idx] : null;
+                                    const evVal = Number(context.parsed.y || 0).toFixed(2);
+                                    const roiVal = info ? Number(info.roiPct || 0).toFixed(2) : '0.00';
+                                    return [
+                                        `CUMULATIVE +EV: +$${evVal}`,
+                                        `SYSTEM ROI:     +${roiVal}%`
+                                    ];
                                 }
                             }
                         }
                     },
                     scales: {
                         x: {
-                            grid: { color: 'rgba(255,255,255,0.05)', drawBorder: false },
-                            ticks: { color: '#64748b', font: { family: 'Space Mono', size: 10 } }
+                            border: { display: false },
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.06)',
+                                tickBorderDash: [4, 4]
+                            },
+                            ticks: {
+                                color: '#64748b',
+                                font: { family: 'Space Mono', size: 10 },
+                                maxRotation: 0,
+                                autoSkip: true,
+                                maxTicksLimit: 8
+                            }
                         },
                         y: {
-                            grid: { color: 'rgba(255,255,255,0.05)', drawBorder: false },
+                            border: { display: false, dash: [4, 4] },
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.06)'
+                            },
                             ticks: { 
                                 color: '#64748b', 
                                 font: { family: 'Space Mono', size: 10 },
-                                callback: function(value) { return '$' + value; }
+                                callback: function(value) { return '$' + Number(value).toFixed(0); }
                             }
                         }
                     },
