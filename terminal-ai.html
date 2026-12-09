@@ -975,28 +975,39 @@
             return yyyy + '-' + mm + '-' + dd;
         }
 
-        function getQuotaStorageKey() {
-            const userScope = activeUserState.email ? activeUserState.email.toLowerCase().replace(/[^a-z0-9]/g, '_') : 'guest';
-            return 'terminal_ai_quota_' + getLocalDayStamp() + '_' + userScope;
-        }
+        const SHARED_QUOTA_KEY = 'ts_ai_quota_usage';
 
         function getUsedQueriesToday() {
+            const today = getLocalDayStamp();
             try {
-                const raw = localStorage.getItem(getQuotaStorageKey());
-                const parsed = parseInt(raw, 10);
-                return isNaN(parsed) || parsed < 0 ? 0 : parsed;
-            } catch (e) {
-                return 0;
-            }
+                const raw = localStorage.getItem(SHARED_QUOTA_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && parsed.date === today && typeof parsed.count === 'number' && parsed.count >= 0) {
+                        return parsed.count;
+                    }
+                }
+            } catch (e) {}
+            return 0;
         }
 
         function incrementUsedQueriesToday() {
+            const today = getLocalDayStamp();
             try {
                 const current = getUsedQueriesToday();
-                localStorage.setItem(getQuotaStorageKey(), String(current + 1));
+                localStorage.setItem(SHARED_QUOTA_KEY, JSON.stringify({
+                    date: today,
+                    count: current + 1
+                }));
             } catch (e) {}
             updateQuotaBadgeUI();
         }
+
+        window.openTerminalAIWithPrompt = function (promptText) {
+            if (promptText && String(promptText).trim()) {
+                triggerQuickPrompt(String(promptText).trim());
+            }
+        };
 
         function getRemainingQueriesToday() {
             const used = getUsedQueriesToday();

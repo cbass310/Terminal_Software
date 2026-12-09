@@ -371,7 +371,7 @@ function renderGlobalComponents() {
 }
 
 // ----------------------------------------------------------------------
-// TERMINAL AI COPILOT GLOBAL INJECTION
+// TERMINAL AI COPILOT GLOBAL INJECTION & SITE-WIDE QUOTA ENGINE
 // ----------------------------------------------------------------------
 function injectTerminalAICopilot() {
     // Only inject if it doesn't already exist on the page
@@ -381,38 +381,115 @@ function injectTerminalAICopilot() {
     const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
-    // 1. Create and inject the modal HTML structure
+    const FIREHOSE_ENDPOINT = 'https://api.terminalsoftware.online/query';
+    const SHARED_QUOTA_KEY = 'ts_ai_quota_usage';
+    const QUOTA_LIMITS = {
+        GUEST: 3,
+        OBSERVER: 5,
+        OPERATOR: 30
+    };
+
+    let copilotUserTier = {
+        tierKey: 'GUEST',
+        tierLabel: 'GUEST',
+        limit: QUOTA_LIMITS.GUEST,
+        isSignedIn: false,
+        email: null
+    };
+
+    let copilotCooldownSec = 0;
+    let copilotCooldownInterval = null;
+
+    const INITIAL_BOOT_LOG_HTML = `
+        <div class="text-slate-400 font-mono text-xs uppercase tracking-widest border-l-2 border-cyanAccent/60 pl-4 py-1 w-full bg-white/[0.02] rounded-r-xl">
+            <span class="text-cyanAccent font-bold">&gt;</span> Initializing Master Terminal Node... <span class="text-neon">[OK]</span><br>
+            <span class="text-cyanAccent font-bold">&gt;</span> Establishing Quantitative DaaS Uplink... <span class="text-neon">[OK]</span><br>
+            <span class="text-cyanAccent font-bold">&gt;</span> Ready for Sports +EV, Crypto ADX, or Kalshi Contract queries.
+        </div>
+    `;
+
+    // 1. Create and inject the upgraded modal HTML structure
     const modalHTML = `
-        <div id="terminal-ai-modal" class="hidden fixed inset-0 z-[1000] bg-background/90 backdrop-blur-md flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
-            <div class="bg-studio/95 border border-cyanAccent/30 rounded-3xl shadow-[0_0_50px_rgba(6,182,212,0.15)] w-full max-w-4xl flex flex-col h-[80vh] overflow-hidden relative transform scale-95 transition-transform duration-300" id="terminal-ai-content">
-                
-                <div class="flex items-center justify-between p-5 border-b border-white/10 bg-black/60 shrink-0">
+        <div id="terminal-ai-modal" class="hidden fixed inset-0 z-[1000] bg-background/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 opacity-0 transition-opacity duration-300">
+            <div id="terminal-ai-content" class="bg-studio/95 backdrop-blur-2xl border border-cyanAccent/30 rounded-3xl shadow-[0_0_60px_rgba(6,182,212,0.2)] w-full max-w-4xl flex flex-col h-[84vh] max-h-[780px] overflow-hidden relative transform scale-95 transition-all duration-300">
+
+                <!-- Reactive Ambient Inner Glow Orbs -->
+                <div class="pointer-events-none absolute inset-0 overflow-hidden z-0">
+                    <div id="ai-modal-glow-primary" class="absolute -top-28 left-1/4 w-96 h-96 rounded-full blur-[120px] opacity-25 transition-all duration-700" style="background: radial-gradient(circle, #06b6d4 0%, transparent 70%);"></div>
+                    <div id="ai-modal-glow-secondary" class="absolute -bottom-28 right-10 w-80 h-80 rounded-full blur-[120px] opacity-20 transition-all duration-700" style="background: radial-gradient(circle, #f59e0b 0%, transparent 70%);"></div>
+                </div>
+
+                <!-- Modal Header -->
+                <div class="relative z-10 flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-white/10 bg-black/60 shrink-0">
                     <div class="flex items-center gap-3">
-                        <span class="w-2.5 h-2.5 bg-cyanAccent rounded-full animate-pulse shadow-[0_0_10px_rgba(6,182,212,0.6)]"></span>
-                        <h2 class="font-impact text-white tracking-widest uppercase text-xl">Terminal AI Copilot</h2>
+                        <span class="relative flex h-2.5 w-2.5">
+                            <span id="ai-modal-status-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyanAccent opacity-75"></span>
+                            <span id="ai-modal-status-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyanAccent shadow-[0_0_10px_rgba(6,182,212,0.8)]"></span>
+                        </span>
+                        <div>
+                            <h2 class="font-impact text-white tracking-widest uppercase text-lg sm:text-xl leading-none">TERMINAL AI COPILOT</h2>
+                            <span id="ai-modal-intent-tag" class="font-mono text-[9px] text-cyanAccent uppercase tracking-widest">OMNI-INDEX TELEMETRY NODE</span>
+                        </div>
                     </div>
-                    <button id="close-ai-modal" class="text-slate-500 hover:text-redAccent transition-colors p-1 focus:outline-none">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                    </button>
+
+                    <div class="flex items-center gap-2 sm:gap-2.5 ml-auto">
+                        <!-- Live Quota Pill -->
+                        <span id="ai-modal-quota-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyanAccent/15 border border-cyanAccent/40 text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(6,182,212,0.2)] transition-all">
+                            ⚡ QUOTA: 3 / 3
+                        </span>
+
+                        <!-- Reset Chat Button -->
+                        <button type="button" id="reset-ai-modal-chat" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-300 hover:text-white transition-all cursor-pointer" title="Reset Conversation">
+                            Reset
+                        </button>
+
+                        <!-- Close (X) Button -->
+                        <button type="button" id="close-ai-modal" class="text-slate-400 hover:text-redAccent transition-colors p-1 rounded-lg hover:bg-white/5 focus:outline-none cursor-pointer" aria-label="Close Copilot Modal">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
                 </div>
 
-                <div id="ai-chat-container" class="flex-grow overflow-y-auto p-6 sm:p-8 flex flex-col gap-6 hide-scrollbar relative">
-                    <div class="text-slate-500 font-mono text-xs uppercase tracking-widest mb-4 border-l-2 border-cyanAccent/50 pl-4 w-full">
-                        > Initializing Master Terminal Node... [OK]<br>
-                        > Establishing DAAS Uplink... [OK]<br>
-                        > Awaiting Query.
-                    </div>
+                <!-- Chat Stream Container -->
+                <div id="ai-chat-container" class="relative z-10 flex-grow overflow-y-auto p-5 sm:p-6 flex flex-col gap-4 hide-scrollbar">
+                    ${INITIAL_BOOT_LOG_HTML}
                 </div>
 
-                <div class="bg-black/80 border-t border-white/10 p-5 shrink-0">
-                    <div class="relative w-full max-w-4xl mx-auto">
-                        <div class="absolute left-4 top-1/2 -translate-y-1/2 text-cyanAccent font-bold font-mono">></div>
-                        <input type="text" id="ai-query-input" 
-                            class="w-full bg-background border border-white/20 rounded-xl py-4 pl-10 pr-16 text-white focus:outline-none focus:border-cyanAccent focus:ring-1 focus:ring-cyanAccent/50 transition-all shadow-[0_0_15px_rgba(0,0,0,0.3)] placeholder-slate-600 font-mono text-sm"
-                            placeholder="Query sports props, crypto telemetry, or tycoon stats..."
-                            autocomplete="off" spellcheck="false">
-                        <button id="ai-submit-btn" class="absolute right-3 top-1/2 -translate-y-1/2 bg-white/5 hover:bg-white/10 text-cyanAccent hover:text-white p-2.5 rounded-lg transition-colors focus:outline-none">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                <!-- Quick-Prompt Chips & Glowing Input Footer -->
+                <div class="relative z-10 bg-black/80 border-t border-white/10 p-4 sm:p-5 shrink-0 space-y-3">
+                    <!-- 4 Quick-Prompt Chips -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" data-ai-chip="Show me the top +EV sports betting edge on the matrix right now" class="ai-modal-chip px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-neon/15 border border-white/10 hover:border-neon/50 font-mono text-[11px] text-slate-300 hover:text-neon transition-all cursor-pointer">
+                            ⚡ Top +EV Play
+                        </button>
+                        <button type="button" data-ai-chip="Which crypto assets have the strongest ADX trend velocity and breakout regime right now?" class="ai-modal-chip px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/10 hover:border-cyanAccent/50 font-mono text-[11px] text-slate-300 hover:text-cyanAccent transition-all cursor-pointer">
+                            📈 Hot Crypto ADX
+                        </button>
+                        <button type="button" data-ai-chip="Show top Kalshi prediction market volume movers and implied probabilities" class="ai-modal-chip px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-purpleAccent/15 border border-white/10 hover:border-purpleAccent/50 font-mono text-[11px] text-slate-300 hover:text-purpleAccent transition-all cursor-pointer">
+                            🌍 Kalshi Movers
+                        </button>
+                        <button type="button" data-ai-chip="Give me the cross-market Morning Briefing across Sports +EV, Crypto ADX, and Kalshi Event Contracts" class="ai-modal-chip px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-brand/15 border border-white/10 hover:border-brand/50 font-mono text-[11px] text-slate-300 hover:text-brand transition-all cursor-pointer">
+                            ☀️ Market Briefing
+                        </button>
+                    </div>
+
+                    <!-- Glowing Input Bar -->
+                    <div class="w-full flex items-center gap-2 bg-background/90 border border-white/15 focus-within:border-cyanAccent/70 rounded-2xl p-1.5 shadow-[0_0_25px_rgba(6,182,212,0.15)] transition-all">
+                        <div class="pl-3 pr-1 text-cyanAccent font-bold font-mono text-sm select-none">&gt;</div>
+                        <input
+                            type="text"
+                            id="ai-query-input"
+                            class="w-full bg-transparent py-2.5 px-2 text-white focus:outline-none placeholder-slate-500 font-mono text-xs sm:text-sm disabled:opacity-50"
+                            placeholder="Query sports +EV edges, crypto ADX telemetry, or Kalshi contracts..."
+                            autocomplete="off"
+                            spellcheck="false"
+                        >
+                        <button
+                            type="button"
+                            id="ai-submit-btn"
+                            class="shrink-0 bg-gradient-to-r from-cyanAccent to-cyan-500 hover:from-cyan-400 hover:to-cyanAccent text-background font-heading font-black text-xs uppercase tracking-wider px-4 py-2.5 rounded-xl transition-all shadow-[0_0_18px_rgba(6,182,212,0.4)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            <span id="ai-submit-btn-text">EXECUTE -&gt;</span>
                         </button>
                     </div>
                 </div>
@@ -425,29 +502,235 @@ function injectTerminalAICopilot() {
     wrapper.innerHTML = modalHTML;
     document.body.appendChild(wrapper.firstElementChild);
 
-    // 2. Bind all logic and event listeners globally
+    // 2. Bind references
     const aiToggleBtn = document.getElementById('terminal-ai-toggle');
     const aiModalWindow = document.getElementById('terminal-ai-modal');
     const aiModalContent = document.getElementById('terminal-ai-content');
     const aiCloseBtn = document.getElementById('close-ai-modal');
+    const aiResetBtn = document.getElementById('reset-ai-modal-chat');
     const aiChatContainer = document.getElementById('ai-chat-container');
     const aiQueryInput = document.getElementById('ai-query-input');
     const aiSubmitBtn = document.getElementById('ai-submit-btn');
+    const aiSubmitBtnText = document.getElementById('ai-submit-btn-text');
+    const aiQuotaPill = document.getElementById('ai-modal-quota-pill');
 
-    const FIREHOSE_ENDPOINT = 'https://api.terminalsoftware.online/query'; 
+    // ------------------------------------------------------------------
+    // SHARED QUOTA & TIER ENGINE (localStorage: ts_ai_quota_usage)
+    // ------------------------------------------------------------------
+    function getLocalTodayString() {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+    }
 
-    if (aiToggleBtn) {
-        aiToggleBtn.addEventListener('click', () => {
-            aiModalWindow.classList.remove('hidden');
-            setTimeout(() => {
-                aiModalWindow.classList.remove('opacity-0');
-                aiModalContent.classList.remove('scale-95');
-                aiQueryInput.focus();
-            }, 10);
-        });
+    function readSharedQuotaUsage() {
+        const today = getLocalTodayString();
+        try {
+            const raw = localStorage.getItem(SHARED_QUOTA_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.date === today && typeof parsed.count === 'number' && parsed.count >= 0) {
+                    return { date: today, count: parsed.count };
+                }
+            }
+        } catch (e) {}
+        const fresh = { date: today, count: 0 };
+        try {
+            localStorage.setItem(SHARED_QUOTA_KEY, JSON.stringify(fresh));
+        } catch (e) {}
+        return fresh;
+    }
+
+    function incrementSharedQuotaUsage() {
+        const usage = readSharedQuotaUsage();
+        usage.count += 1;
+        try {
+            localStorage.setItem(SHARED_QUOTA_KEY, JSON.stringify(usage));
+        } catch (e) {}
+        refreshModalQuotaPill();
+        return usage.count;
+    }
+
+    function getRemainingModalQuota() {
+        const usage = readSharedQuotaUsage();
+        return Math.max(0, copilotUserTier.limit - usage.count);
+    }
+
+    function refreshModalQuotaPill() {
+        if (!aiQuotaPill) return;
+        const remaining = getRemainingModalQuota();
+        const total = copilotUserTier.limit;
+        aiQuotaPill.textContent = `⚡ QUOTA: ${remaining} / ${total}`;
+
+        if (remaining === 0) {
+            aiQuotaPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-500/20 border border-red-500/50 text-red-400 font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(239,68,68,0.28)] transition-all';
+        } else if (remaining <= 1) {
+            aiQuotaPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand/20 border border-brand/50 text-brand font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(245,158,11,0.25)] transition-all';
+        } else {
+            aiQuotaPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyanAccent/15 border border-cyanAccent/40 text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(6,182,212,0.2)] transition-all';
+        }
+    }
+
+    async function detectCopilotUserTier() {
+        try {
+            const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+            if (!activeDb || !activeDb.auth) {
+                refreshModalQuotaPill();
+                return;
+            }
+            const { data: { session } } = await activeDb.auth.getSession();
+            if (!session || !session.user || !session.user.email) {
+                copilotUserTier = {
+                    tierKey: 'GUEST',
+                    tierLabel: 'GUEST',
+                    limit: QUOTA_LIMITS.GUEST,
+                    isSignedIn: false,
+                    email: null
+                };
+                refreshModalQuotaPill();
+                return;
+            }
+
+            const email = session.user.email;
+            copilotUserTier = {
+                tierKey: 'OBSERVER',
+                tierLabel: 'OBSERVER',
+                limit: QUOTA_LIMITS.OBSERVER,
+                isSignedIn: true,
+                email: email
+            };
+
+            const { data: subData } = await activeDb
+                .from('client_keys')
+                .select('*')
+                .eq('email', email)
+                .single();
+
+            if (subData) {
+                const tierStr = String(subData.tier || '').toLowerCase();
+                const planStr = String(subData.plan_tier || subData.plan_level || subData.plan || '').toLowerCase();
+                const isPaidOperator =
+                    (tierStr && tierStr !== 'none' && tierStr !== 'free' && tierStr !== 'observer') ||
+                    planStr.includes('operator') ||
+                    planStr.includes('architect') ||
+                    planStr.includes('pro') ||
+                    subData.telegram_access === true;
+
+                if (isPaidOperator) {
+                    copilotUserTier.tierKey = 'OPERATOR';
+                    copilotUserTier.tierLabel = 'OPERATOR';
+                    copilotUserTier.limit = QUOTA_LIMITS.OPERATOR;
+                }
+            }
+        } catch (e) {
+            // Gracefully default to Guest or Observer if Supabase table lookup fails
+        }
+        refreshModalQuotaPill();
+    }
+
+    function startModalCooldown(seconds = 10) {
+        copilotCooldownSec = seconds;
+        if (copilotCooldownInterval) clearInterval(copilotCooldownInterval);
+
+        function updateCooldownState() {
+            if (copilotCooldownSec > 0) {
+                if (aiQueryInput) aiQueryInput.disabled = true;
+                if (aiSubmitBtn) aiSubmitBtn.disabled = true;
+                if (aiSubmitBtnText) aiSubmitBtnText.textContent = `WAIT ${copilotCooldownSec}s...`;
+            } else {
+                clearInterval(copilotCooldownInterval);
+                copilotCooldownInterval = null;
+                if (aiQueryInput) {
+                    aiQueryInput.disabled = false;
+                    aiQueryInput.focus();
+                }
+                if (aiSubmitBtn) aiSubmitBtn.disabled = false;
+                if (aiSubmitBtnText) aiSubmitBtnText.textContent = 'EXECUTE ->';
+            }
+        }
+
+        updateCooldownState();
+        copilotCooldownInterval = setInterval(() => {
+            copilotCooldownSec = Math.max(0, copilotCooldownSec - 1);
+            updateCooldownState();
+        }, 1000);
+    }
+
+    function setModalReactiveGlow(intent) {
+        const norm = String(intent || 'IDLE').toUpperCase();
+        const primaryOrb = document.getElementById('ai-modal-glow-primary');
+        const secondaryOrb = document.getElementById('ai-modal-glow-secondary');
+        const pingEl = document.getElementById('ai-modal-status-ping');
+        const dotEl = document.getElementById('ai-modal-status-dot');
+        const tagEl = document.getElementById('ai-modal-intent-tag');
+
+        let primaryHex = '#06b6d4';
+        let secondaryHex = '#f59e0b';
+        let dotClass = 'bg-cyanAccent';
+        let tagText = 'OMNI-INDEX TELEMETRY NODE';
+        let tagColor = 'text-cyanAccent';
+        let borderClass = 'border-cyanAccent/35';
+
+        if (norm === 'SPORTS') {
+            primaryHex = '#39FF14';
+            secondaryHex = '#10b981';
+            dotClass = 'bg-neon';
+            tagText = 'SPORTS +EV MATRIX NODE';
+            tagColor = 'text-neon';
+            borderClass = 'border-neon/40';
+        } else if (norm === 'CRYPTO') {
+            primaryHex = '#06b6d4';
+            secondaryHex = '#38bdf8';
+            dotClass = 'bg-cyanAccent';
+            tagText = 'CRYPTO ADX TELEMETRY NODE';
+            tagColor = 'text-cyanAccent';
+            borderClass = 'border-cyanAccent/45';
+        } else if (norm === 'PREDICTIONS') {
+            primaryHex = '#a855f7';
+            secondaryHex = '#c084fc';
+            dotClass = 'bg-purpleAccent';
+            tagText = 'KALSHI EVENT CONTRACT NODE';
+            tagColor = 'text-purpleAccent';
+            borderClass = 'border-purpleAccent/45';
+        }
+
+        if (primaryOrb) primaryOrb.style.background = `radial-gradient(circle, ${primaryHex} 0%, transparent 70%)`;
+        if (secondaryOrb) secondaryOrb.style.background = `radial-gradient(circle, ${secondaryHex} 0%, transparent 70%)`;
+        if (pingEl) pingEl.className = `animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${dotClass}`;
+        if (dotEl) dotEl.className = `relative inline-flex rounded-full h-2.5 w-2.5 ${dotClass}`;
+        if (tagEl) {
+            tagEl.className = `font-mono text-[9px] uppercase tracking-widest ${tagColor}`;
+            tagEl.textContent = tagText;
+        }
+        if (aiModalContent) {
+            aiModalContent.classList.remove('border-cyanAccent/30', 'border-cyanAccent/35', 'border-cyanAccent/45', 'border-neon/40', 'border-purpleAccent/45');
+            aiModalContent.classList.add(borderClass);
+        }
+    }
+
+    function detectModalPromptIntent(promptText) {
+        const q = String(promptText || '').toLowerCase();
+        if (q.includes('kalshi') || q.includes('prediction') || q.includes('contract') || q.includes('probability')) return 'PREDICTIONS';
+        if (q.includes('crypto') || q.includes('btc') || q.includes('bitcoin') || q.includes('sol') || q.includes('eth') || q.includes('adx')) return 'CRYPTO';
+        if (q.includes('+ev') || q.includes('sports') || q.includes('odds') || q.includes('line') || q.includes('pinnacle') || q.includes('prop')) return 'SPORTS';
+        return 'GENERAL';
+    }
+
+    function openAIModal() {
+        if (!aiModalWindow || !aiModalContent) return;
+        refreshModalQuotaPill();
+        aiModalWindow.classList.remove('hidden');
+        setTimeout(() => {
+            aiModalWindow.classList.remove('opacity-0');
+            aiModalContent.classList.remove('scale-95');
+            if (aiQueryInput && !aiQueryInput.disabled) aiQueryInput.focus();
+        }, 10);
     }
 
     function closeAI() {
+        if (!aiModalWindow || !aiModalContent) return;
         aiModalWindow.classList.add('opacity-0');
         aiModalContent.classList.add('scale-95');
         setTimeout(() => {
@@ -455,12 +738,37 @@ function injectTerminalAICopilot() {
         }, 300);
     }
 
+    function resetAIChat() {
+        if (!aiChatContainer) return;
+        aiChatContainer.innerHTML = INITIAL_BOOT_LOG_HTML;
+        setModalReactiveGlow('IDLE');
+        if (aiQueryInput && !aiQueryInput.disabled) {
+            aiQueryInput.value = '';
+            aiQueryInput.focus();
+        }
+    }
+
+    if (aiToggleBtn) {
+        aiToggleBtn.addEventListener('click', openAIModal);
+    }
     if (aiCloseBtn) aiCloseBtn.addEventListener('click', closeAI);
+    if (aiResetBtn) aiResetBtn.addEventListener('click', resetAIChat);
     if (aiModalWindow) {
         aiModalWindow.addEventListener('click', (e) => {
             if (e.target === aiModalWindow) closeAI();
         });
     }
+
+    // Bind Quick-Prompt Chips
+    document.querySelectorAll('.ai-modal-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+            const promptText = chip.getAttribute('data-ai-chip');
+            if (promptText && aiQueryInput) {
+                aiQueryInput.value = promptText;
+                handleAIQuery();
+            }
+        });
+    });
 
     if (aiQueryInput) {
         aiQueryInput.addEventListener('keypress', (e) => {
@@ -471,13 +779,66 @@ function injectTerminalAICopilot() {
         aiSubmitBtn.addEventListener('click', handleAIQuery);
     }
 
-    async function handleAIQuery() {
-        const text = aiQueryInput.value.trim();
+    function renderModalPaywallCard() {
+        const isGuest = !copilotUserTier.isSignedIn;
+        const card = document.createElement('div');
+        card.className = 'w-full max-w-3xl self-start font-mono';
+        card.innerHTML = `
+            <div class="bg-black/85 border-2 border-red-500/60 rounded-2xl p-5 sm:p-6 shadow-[0_0_30px_rgba(239,68,68,0.2)] relative overflow-hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-7 h-7 rounded-lg bg-red-500/20 border border-red-500/40 flex items-center justify-center text-red-400 font-bold text-xs">🔒</span>
+                        <div>
+                            <div class="text-[9px] text-red-400 font-bold uppercase tracking-widest">ACCESS CONTROL // RATE LIMIT GATE</div>
+                            <h3 class="font-impact text-white uppercase tracking-wider text-lg leading-none">DAILY CO-PILOT QUOTA EXHAUSTED</h3>
+                        </div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded bg-red-500/20 border border-red-500/40 text-[10px] font-bold text-red-400 uppercase">0 / ${copilotUserTier.limit} REMAINING</span>
+                </div>
+                <p class="text-xs text-slate-300 leading-relaxed mb-4">
+                    You have reached your daily AI query allowance for the <strong class="text-white">${escapeAIHtml(copilotUserTier.tierLabel)}</strong> tier.
+                    Guests receive <strong class="text-cyanAccent">3 daily queries</strong>, Free Observers receive <strong class="text-cyanAccent">5 daily queries</strong>, and
+                    <strong class="text-neon">Operators unlock 30 daily AI queries</strong> + real-time VIP Telegram execution alerts for <strong class="text-brand">$9.99/mo</strong>.
+                </p>
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <a href="${root}dashboard-store.html" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-brand to-amber-500 hover:from-amber-400 hover:to-brand text-background font-heading font-black text-xs uppercase tracking-wider text-center shadow-[0_0_20px_rgba(245,158,11,0.35)] transition-all no-underline">
+                        [ UPGRADE TO OPERATOR — $9.99/MO ]
+                    </a>
+                    ${isGuest ? `
+                    <a href="${root}login.html" class="py-3 px-4 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono font-bold text-xs uppercase tracking-wider text-center transition-all no-underline">
+                        [ SIGN IN FOR 5 FREE QUERIES ]
+                    </a>` : ''}
+                </div>
+            </div>
+        `;
+        aiChatContainer.appendChild(card);
+        scrollAIToBottom();
+    }
+
+    async function handleAIQuery(explicitPromptText) {
+        if (!aiQueryInput) return;
+        const text = String(explicitPromptText !== undefined ? explicitPromptText : aiQueryInput.value).trim();
         if (!text) return;
+
+        // 1. Block if 10-second anti-spam cooldown is active
+        if (copilotCooldownSec > 0) return;
+
+        // 2. Check remaining daily quota before calling API
+        if (getRemainingModalQuota() <= 0) {
+            renderAIUserMessage(text);
+            aiQueryInput.value = '';
+            renderModalPaywallCard();
+            return;
+        }
+
+        const prelimIntent = detectModalPromptIntent(text);
+        setModalReactiveGlow(prelimIntent);
 
         renderAIUserMessage(text);
         aiQueryInput.value = '';
-        aiQueryInput.disabled = true;
+
+        // Engage 10-second anti-spam cooldown immediately
+        startModalCooldown(10);
 
         const logId = `log-${Date.now()}`;
         renderAISystemLogs(logId);
@@ -488,66 +849,87 @@ function injectTerminalAICopilot() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ prompt: text })
             });
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+
             const data = await response.json();
 
             const logEl = document.getElementById(logId);
             if (logEl) logEl.remove();
 
-            if (data.status === "success" && data.node_response) {
-                routeAIResponse(data.intent, data.node_response);
+            if (data && data.status === 'blocked') {
+                renderModalPaywallCard();
+            } else if (data && data.status === 'success' && data.node_response) {
+                // Deduct 1 query only on valid backend response
+                incrementSharedQuotaUsage();
+                const resolvedIntent = data.intent || prelimIntent;
+                setModalReactiveGlow(resolvedIntent);
+                routeAIResponse(resolvedIntent, data.node_response);
             } else {
-                renderAIError("Invalid payload received from Master Node.");
+                renderAIError('Invalid payload received from Master Node. Query was not deducted from your daily quota.');
             }
-
         } catch (error) {
             const logEl = document.getElementById(logId);
             if (logEl) logEl.remove();
-            renderAIError("CONNECTION SEVERED: Backend API unreachable.");
+            renderAIError('CONNECTION SEVERED: Backend API unreachable. Query was not deducted from your daily quota.');
         } finally {
-            aiQueryInput.disabled = false;
-            aiQueryInput.focus();
             scrollAIToBottom();
         }
     }
 
     function routeAIResponse(intent, payload) {
         const chatWrapper = document.createElement('div');
-        chatWrapper.className = 'w-full md:w-3/4 max-w-3xl self-start font-mono';
+        chatWrapper.className = 'w-full md:w-5/6 max-w-3xl self-start font-mono';
+        const normIntent = String(intent || 'GENERAL').toUpperCase();
+        const safeModule = escapeAIHtml(payload.module || normIntent + '_NODE');
+        const safeStatus = escapeAIHtml(payload.status || 'VERIFIED');
+        const rawBody = payload.response || (payload.action ? `${payload.action} | ${payload.insights || ''}` : (payload.insights || 'Telemetry synthesis complete.'));
         let contentHtml = '';
 
-        switch(intent) {
-            case 'SPORTS':
-                contentHtml = `
-                    <div class="bg-black/60 border border-brand/40 rounded-2xl p-6 shadow-[0_0_20px_rgba(245,158,11,0.1)] relative overflow-hidden">
-                        <div class="flex items-center gap-3 mb-4 border-b border-white/10 pb-3">
-                            <span class="text-brand text-xl">⚡</span>
-                            <h3 class="font-impact text-white uppercase tracking-widest text-xl leading-none">${payload.module}</h3>
-                            <span class="ml-auto text-[9px] bg-brand/20 text-brand font-bold px-3 py-1 rounded border border-brand/30 uppercase tracking-widest">${payload.status}</span>
-                        </div>
-                        <div class="text-sm text-slate-300 ai-typewriter-target leading-relaxed" data-text="${payload.action} | ${payload.insights || 'Awaiting telemetry...'}"></div>
-                    </div>`;
-                break;
-            case 'CRYPTO':
-                contentHtml = `
-                    <div class="bg-black/60 border border-neon/40 rounded-2xl p-6 shadow-[0_0_20px_rgba(57,255,20,0.1)] relative overflow-hidden">
-                        <div class="flex items-center gap-3 mb-4 border-b border-white/10 pb-3">
-                            <span class="text-neon text-xl">🪙</span>
-                            <h3 class="font-impact text-white uppercase tracking-widest text-xl leading-none">${payload.module}</h3>
-                            <span class="ml-auto text-[9px] bg-neon/20 text-neon font-bold px-3 py-1 rounded border border-neon/30 uppercase tracking-widest">${payload.status}</span>
-                        </div>
-                        <div class="text-sm text-slate-300 ai-typewriter-target leading-relaxed" data-text="${payload.action} | ${payload.insights || 'Awaiting telemetry...'}"></div>
-                    </div>`;
-                break;
-            default:
-                contentHtml = `
-                    <div class="pl-5 border-l-2 border-cyanAccent/50 bg-cyanAccent/5 py-4 rounded-r-xl">
-                        <div class="text-[10px] font-bold text-cyanAccent uppercase tracking-widest mb-2 flex items-center gap-2">
-                            <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse"></span>
-                            Terminal AI Response
-                        </div>
-                        <div class="text-sm text-slate-300 ai-typewriter-target leading-relaxed" data-text="${payload.response || payload.action}"></div>
-                    </div>`;
-                break;
+        if (normIntent === 'SPORTS') {
+            contentHtml = `
+                <div class="bg-black/70 border border-neon/40 rounded-2xl p-5 shadow-[0_0_25px_rgba(57,255,20,0.1)] relative overflow-hidden">
+                    <div class="flex items-center gap-3 mb-3 border-b border-white/10 pb-2.5">
+                        <span class="w-2 h-2 rounded-full bg-neon shadow-[0_0_8px_#39FF14]"></span>
+                        <h3 class="font-impact text-white uppercase tracking-widest text-base sm:text-lg leading-none">${safeModule}</h3>
+                        <span class="ml-auto text-[9px] bg-neon/15 text-neon font-bold px-2.5 py-0.5 rounded border border-neon/40 uppercase tracking-widest">${safeStatus}</span>
+                    </div>
+                    <div class="text-xs sm:text-sm text-slate-200 ai-typewriter-target leading-relaxed"></div>
+                </div>`;
+        } else if (normIntent === 'CRYPTO') {
+            contentHtml = `
+                <div class="bg-black/70 border border-cyanAccent/45 rounded-2xl p-5 shadow-[0_0_25px_rgba(6,182,212,0.12)] relative overflow-hidden">
+                    <div class="flex items-center gap-3 mb-3 border-b border-white/10 pb-2.5">
+                        <span class="w-2 h-2 rounded-full bg-cyanAccent shadow-[0_0_8px_#06b6d4]"></span>
+                        <h3 class="font-impact text-white uppercase tracking-widest text-base sm:text-lg leading-none">${safeModule}</h3>
+                        <span class="ml-auto text-[9px] bg-cyanAccent/15 text-cyanAccent font-bold px-2.5 py-0.5 rounded border border-cyanAccent/40 uppercase tracking-widest">${safeStatus}</span>
+                    </div>
+                    <div class="text-xs sm:text-sm text-slate-200 ai-typewriter-target leading-relaxed"></div>
+                </div>`;
+        } else if (normIntent === 'PREDICTIONS') {
+            contentHtml = `
+                <div class="bg-black/70 border border-purpleAccent/45 rounded-2xl p-5 shadow-[0_0_25px_rgba(168,85,247,0.12)] relative overflow-hidden">
+                    <div class="flex items-center gap-3 mb-3 border-b border-white/10 pb-2.5">
+                        <span class="w-2 h-2 rounded-full bg-purpleAccent shadow-[0_0_8px_#a855f7]"></span>
+                        <h3 class="font-impact text-white uppercase tracking-widest text-base sm:text-lg leading-none">${safeModule}</h3>
+                        <span class="ml-auto text-[9px] bg-purpleAccent/15 text-purpleAccent font-bold px-2.5 py-0.5 rounded border border-purpleAccent/40 uppercase tracking-widest">${safeStatus}</span>
+                    </div>
+                    <div class="text-xs sm:text-sm text-slate-200 ai-typewriter-target leading-relaxed"></div>
+                </div>`;
+        } else {
+            contentHtml = `
+                <div class="bg-black/70 border border-brand/35 rounded-2xl p-5 shadow-lg">
+                    <div class="text-[10px] font-bold text-brand uppercase tracking-widest mb-2.5 pb-2 border-b border-white/10 flex items-center justify-between">
+                        <span class="flex items-center gap-2">
+                            <span class="w-1.5 h-1.5 rounded-full bg-brand animate-pulse"></span>
+                            TERMINAL AI CO-PILOT // ${safeModule}
+                        </span>
+                        <span class="text-slate-500">${safeStatus}</span>
+                    </div>
+                    <div class="text-xs sm:text-sm text-slate-200 ai-typewriter-target leading-relaxed"></div>
+                </div>`;
         }
 
         chatWrapper.innerHTML = contentHtml;
@@ -555,7 +937,7 @@ function injectTerminalAICopilot() {
 
         const target = chatWrapper.querySelector('.ai-typewriter-target');
         if (target) {
-            typeAIWriterEffect(target, target.getAttribute('data-text'));
+            typeAIWriterEffect(target, String(rawBody || ''));
         } else {
             scrollAIToBottom();
         }
@@ -563,10 +945,11 @@ function injectTerminalAICopilot() {
 
     function renderAIUserMessage(text) {
         const bubble = document.createElement('div');
-        bubble.className = 'w-full md:w-2/3 max-w-2xl self-end text-right mt-2';
+        bubble.className = 'w-full md:w-2/3 max-w-2xl self-end text-right mt-1';
         bubble.innerHTML = `
-            <div class="inline-block bg-white/10 border border-white/20 backdrop-blur-md rounded-2xl rounded-tr-sm px-5 py-3.5 text-sm text-white shadow-lg text-left font-mono">
-                ${escapeAIHtml(text)}
+            <div class="inline-block bg-cyanAccent/15 border border-cyanAccent/40 backdrop-blur-md rounded-2xl rounded-tr-sm px-4 py-3 text-xs sm:text-sm text-white shadow-lg text-left font-mono">
+                <div class="text-[9px] text-cyanAccent uppercase tracking-widest mb-1">OPERATOR_PROMPT //</div>
+                <div>${escapeAIHtml(text)}</div>
             </div>
         `;
         aiChatContainer.appendChild(bubble);
@@ -576,12 +959,12 @@ function injectTerminalAICopilot() {
     function renderAISystemLogs(id) {
         const logs = document.createElement('div');
         logs.id = id;
-        logs.className = 'w-full self-start pl-5 py-3 font-mono';
+        logs.className = 'w-full self-start pl-4 py-2 font-mono';
         logs.innerHTML = `
-            <div class="text-[10px] font-bold text-cyanAccent uppercase tracking-widest leading-loose animate-pulse">
-                > Intercepting query...<br>
-                > Routing to Master Terminal Node...<br>
-                > Synthesizing response<span class="animate-pulse">_</span>
+            <div class="text-[10px] font-bold text-cyanAccent uppercase tracking-widest leading-relaxed animate-pulse">
+                &gt; Intercepting telemetry query...<br>
+                &gt; Routing to Master Terminal Node...<br>
+                &gt; Synthesizing response<span class="animate-pulse">_</span>
             </div>
         `;
         aiChatContainer.appendChild(logs);
@@ -590,44 +973,65 @@ function injectTerminalAICopilot() {
 
     function renderAIError(msg) {
         const err = document.createElement('div');
-        err.className = 'w-full self-start pl-4 py-2 font-mono';
-        err.innerHTML = `<div class="text-xs text-red-500 font-bold uppercase tracking-widest border border-red-500/30 bg-red-500/10 p-4 rounded-xl">> ERROR: ${msg}</div>`;
+        err.className = 'w-full self-start py-1 font-mono';
+        err.innerHTML = `
+            <div class="text-xs text-amber-300 font-bold uppercase tracking-wider border border-amber-500/40 bg-amber-500/10 p-4 rounded-2xl flex items-center gap-2.5">
+                <span class="text-brand">⚠</span>
+                <span>&gt; TERMINAL WARNING: ${escapeAIHtml(msg)}</span>
+            </div>
+        `;
         aiChatContainer.appendChild(err);
         scrollAIToBottom();
     }
 
-    function typeAIWriterEffect(element, text, speed = 15) {
-        element.innerHTML = '';
+    function typeAIWriterEffect(element, text, speed = 12) {
+        element.textContent = '';
         let i = 0;
-        element.innerHTML += '<span class="animate-pulse">_</span>';
-        
+
         function type() {
             if (i < text.length) {
-                element.innerHTML = element.innerHTML.replace('<span class="animate-pulse">_</span>', '');
-                element.innerHTML += text.charAt(i) + '<span class="animate-pulse">_</span>';
-                i++;
+                const nextStep = Math.min(text.length, i + 2);
+                element.textContent = text.slice(0, nextStep) + '_';
+                i = nextStep;
                 scrollAIToBottom();
                 setTimeout(type, speed);
             } else {
-                setTimeout(() => {
-                    element.innerHTML = element.innerHTML.replace('<span class="animate-pulse">_</span>', '');
-                }, 2000);
+                element.textContent = text;
+                scrollAIToBottom();
             }
         }
         type();
     }
 
     function scrollAIToBottom() {
-        if(aiChatContainer) {
+        if (aiChatContainer) {
             aiChatContainer.scrollTop = aiChatContainer.scrollHeight;
         }
     }
 
     function escapeAIHtml(unsafe) {
-        return String(unsafe).replace(/[&<"'>]/g, function (m) {
+        return String(unsafe === null || unsafe === undefined ? '' : unsafe).replace(/[&<"'>]/g, function (m) {
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
         });
     }
+
+    // 5. GLOBAL CROSS-PAGE TRIGGER HELPER
+    window.openTerminalAIWithPrompt = function (promptText) {
+        openAIModal();
+        if (promptText && String(promptText).trim()) {
+            const cleanPrompt = String(promptText).trim();
+            if (aiQueryInput) {
+                aiQueryInput.value = cleanPrompt;
+            }
+            setTimeout(() => {
+                handleAIQuery(cleanPrompt);
+            }, 120);
+        }
+    };
+
+    // Initialize quota pill and detect Supabase tier
+    refreshModalQuotaPill();
+    detectCopilotUserTier();
 }
 
 // Ensure components populate right after load
@@ -638,6 +1042,7 @@ function setupSmartNavbar() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    injectGEOSchema(); 
+    injectGEOSchema();
     setupSmartNavbar();
 });
+
