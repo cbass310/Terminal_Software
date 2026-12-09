@@ -45,6 +45,8 @@ export interface BudgetCategory {
   monthlyLimit: number;
   rolloverEnabled: boolean;
   lastMonthCarryover?: number; // optional manual/calculated rollover override
+  group?: string;
+  iconKey?: string;
 }
 
 export interface MerchantRule {
@@ -168,6 +170,9 @@ export interface BudgetComputedStatus {
   percentUsed: number;
   colorState: 'emerald' | 'amber' | 'crimson';
   rolloverEnabled: boolean;
+  group?: string;
+  iconKey?: string;
+  isIncome?: boolean;
 }
 
 export interface PartnerReferralOffer {

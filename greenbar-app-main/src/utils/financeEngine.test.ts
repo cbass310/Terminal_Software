@@ -668,4 +668,109 @@ test('parseStatementTextDeterministically handles 6-column bank CSVs, RFC-4180 q
   assert.ok(parsedBad.metadata.parseWarning?.includes('Unrecognized CSV headers'));
 });
 
+test('Budget overhaul: case-insensitive & alias matching (Rent/Timbers, Citi/Amex, Workada/Paychecks), zero phantom rollover on new budgets, and unbudgeted tracking', async () => {
+  const {
+    BUDGET_CATEGORY_GROUPS,
+    ALL_PREINSTALLED_CATEGORIES,
+    computeBudgetStatuses,
+    getMatchingTransactionsForBudget,
+    getUnbudgetedTransactionsForMonth,
+    parseStatementTextDeterministically,
+  } = await import('./financeEngine');
+
+  // 1. Verify 11 standard groups exist in BUDGET_CATEGORY_GROUPS
+  assert.equal(BUDGET_CATEGORY_GROUPS.length, 11);
+  assert.ok(ALL_PREINSTALLED_CATEGORIES.includes('Rent'));
+  assert.ok(ALL_PREINSTALLED_CATEGORIES.includes('Paychecks'));
+  assert.ok(ALL_PREINSTALLED_CATEGORIES.includes('Loan Repayment'));
+
+  // 2. Parse a bank CSV containing Timbers rent, Citi autopay, Workada payroll, and an unbudgeted Coffee Shop row
+  const realUserCsv = `Account Number, Transaction Description, Transaction Date, Transaction Type, Transaction Amount, Balance
+001122334455, "TIMBERS PROPERTY MGMT LEASE", 12/02/26, Debit, 2150.00, 6200.00
+001122334455, "CITI CARD ONLINE AUTOPAY", 12/05/26, Debit, 420.50, 5779.50
+001122334455, "WORKADA DIRECT DEPOSIT PAYROLL", 12/06/26, Credit, 4500.00, 10279.50
+001122334455, "BLUE BOTTLE COFFEE", 12/07/26, Debit, 12.25, 10267.25`;
+
+  const parsed = parseStatementTextDeterministically(
+    realUserCsv,
+    [],
+    ['rent', 'Loan Repayment', 'Paychecks', ...ALL_PREINSTALLED_CATEGORIES]
+  );
+  assert.equal(parsed.transactions.length, 4);
+
+  const importedTxs = parsed.transactions.map((t, idx) => ({
+    id: `tx-import-${idx}`,
+    date: t.date,
+    rawDescription: t.rawDescription,
+    cleanMerchant: t.cleanMerchant,
+    amount: t.amount,
+    type: t.type,
+    category: t.category,
+    accountId: 'acc-1',
+    accountName: 'Checking',
+  }));
+
+  // User created lowercase "rent", "Loan Repayment", and "Paychecks" budgets with rolloverEnabled: true,
+  // and has ZERO November 2026 transactions.
+  const userBudgets = [
+    {
+      id: 'b-rent',
+      category: 'rent',
+      monthlyLimit: 2150,
+      rolloverEnabled: true,
+    },
+    {
+      id: 'b-loan',
+      category: 'Loan Repayment',
+      monthlyLimit: 400,
+      rolloverEnabled: true,
+    },
+    {
+      id: 'b-paychecks',
+      category: 'Paychecks',
+      monthlyLimit: 4500,
+      rolloverEnabled: false,
+      group: 'Income',
+    },
+  ];
+
+  const statuses = computeBudgetStatuses(userBudgets, importedTxs, '2026-12', '2026-11');
+
+  // Verify NO phantom rollover was added from 2026-11 (rolloverAmount MUST be 0, not 2150!)
+  const rentStatus = statuses.find((s) => s.id === 'b-rent')!;
+  assert.equal(rentStatus.rolloverAmount, 0);
+  assert.equal(rentStatus.effectiveLimit, 2150);
+  assert.equal(rentStatus.spent, 2150);
+  assert.equal(rentStatus.remaining, 0);
+  assert.equal(rentStatus.group, 'Housing');
+
+  // Verify Citi autopay matched Loan Repayment and shows over-budget by $20.50
+  const loanStatus = statuses.find((s) => s.id === 'b-loan')!;
+  assert.equal(loanStatus.rolloverAmount, 0);
+  assert.equal(loanStatus.spent, 420.5);
+  assert.equal(loanStatus.overBy, 20.5);
+  assert.equal(loanStatus.colorState, 'crimson');
+
+  // Verify Workada payroll (Credit / income) summed into Paychecks Actual earned
+  const paycheckStatus = statuses.find((s) => s.id === 'b-paychecks')!;
+  assert.equal(paycheckStatus.isIncome, true);
+  assert.equal(paycheckStatus.spent, 4500);
+
+  // Verify drill-down helper returns exact matching transactions
+  const rentMatches = getMatchingTransactionsForBudget(
+    importedTxs,
+    userBudgets[0],
+    userBudgets,
+    '2026-12'
+  );
+  assert.equal(rentMatches.length, 1);
+  assert.equal(rentMatches[0].matchedAmount, 2150);
+
+  // Verify unbudgeted Coffee Shops spend ($12.25) is surfaced in getUnbudgetedTransactionsForMonth
+  const unbudgeted = getUnbudgetedTransactionsForMonth(importedTxs, userBudgets, '2026-12');
+  assert.equal(unbudgeted.totalUnbudgetedExpenses, 12.25);
+  assert.equal(unbudgeted.unbudgetedExpenseGroups.length, 1);
+});
+
+
 

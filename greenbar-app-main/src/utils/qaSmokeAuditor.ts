@@ -23,6 +23,7 @@ import {
   DEFAULT_CATEGORIES,
   DEFAULT_USER_ENTITLEMENT,
   evaluateLiveBankMarginGuardrail,
+  findMatchingBudgetForTransactionEntry,
   getPlanTierBadgeLabel,
   getTransactionCategoryAmounts,
 } from './financeEngine.ts';
@@ -510,18 +511,19 @@ export function runFullQASmokeAudit(params: {
   // ============================================================================
   // CHECK 2: Budget Bar & Rollover Math Check (3 assertions)
   // ============================================================================
-  const directCategorySpend: Record<string, number> = {};
+  const directSpendByBudgetId: Record<string, number> = {};
   for (const tx of transactions) {
-    if (
-      tx.type !== 'expense' ||
-      tx.category === 'Transfer' ||
-      !tx.date.startsWith(currentMonthPrefix)
-    )
-      continue;
+    if (!tx.date.startsWith(currentMonthPrefix)) continue;
     for (const entry of getTransactionCategoryAmounts(tx)) {
-      if (entry.category === 'Transfer') continue;
-      directCategorySpend[entry.category] =
-        (directCategorySpend[entry.category] || 0) + entry.amount;
+      const matched = findMatchingBudgetForTransactionEntry(
+        tx,
+        entry.category,
+        entry.type,
+        budgets
+      );
+      if (!matched) continue;
+      directSpendByBudgetId[matched.id] =
+        (directSpendByBudgetId[matched.id] || 0) + entry.amount;
     }
   }
 
@@ -531,7 +533,7 @@ export function runFullQASmokeAudit(params: {
   const overBudgetCategories: string[] = [];
 
   for (const bStatus of budgetStatuses) {
-    const expectedSpent = Number((directCategorySpend[bStatus.category] || 0).toFixed(2));
+    const expectedSpent = Number((directSpendByBudgetId[bStatus.id] || 0).toFixed(2));
     if (Math.abs(bStatus.spent - expectedSpent) > 0.01) {
       spendMismatches.push(
         `${bStatus.category}: bar=$${bStatus.spent.toFixed(2)} vs txSum=$${expectedSpent.toFixed(2)}`
@@ -551,8 +553,17 @@ export function runFullQASmokeAudit(params: {
         : bStatus.spent > 0
         ? 100
         : 0;
-    const expectedColor: 'emerald' | 'amber' | 'crimson' =
-      rawPct > 100 ? 'crimson' : rawPct >= 80 ? 'amber' : 'emerald';
+    const expectedColor: 'emerald' | 'amber' | 'crimson' = bStatus.isIncome
+      ? rawPct >= 100
+        ? 'emerald'
+        : rawPct >= 50
+        ? 'amber'
+        : 'emerald'
+      : rawPct > 100
+      ? 'crimson'
+      : rawPct >= 80
+      ? 'amber'
+      : 'emerald';
     if (bStatus.colorState !== expectedColor) {
       colorMismatches.push(
         `${bStatus.category}: state=${bStatus.colorState} vs expected=${expectedColor} (${bStatus.percentUsed}%)`

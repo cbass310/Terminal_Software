@@ -46,6 +46,7 @@ import {
   PREVIOUS_MONTH_PREFIX,
 } from './utils/demoData';
 import {
+  ALL_PREINSTALLED_CATEGORIES,
   buildEntitlementForTier,
   computeBudgetStatuses,
   DEFAULT_CATEGORIES,
@@ -53,6 +54,7 @@ import {
   extractAccountLast4,
   getPlanTierBadgeLabel,
   launchStripeCheckout,
+  resolveCategoryMetadata,
 } from './utils/financeEngine';
 import {
   DEFAULT_PARTNER_REFERRAL_OFFERS,
@@ -717,14 +719,23 @@ export default function App() {
     );
   };
 
-  // Active categories list combining default categories + custom budget categories
+  // Active categories list prioritizing user budget categories, pre-installed categories, and default categories
   const activeCategories = useMemo(() => {
-    const set = new Set<string>(DEFAULT_CATEGORIES);
+    const set = new Set<string>();
     for (const b of budgets) {
-      set.add(b.category);
+      if (b.category) set.add(b.category);
+    }
+    for (const c of DEFAULT_CATEGORIES) {
+      set.add(c);
+    }
+    for (const c of ALL_PREINSTALLED_CATEGORIES) {
+      set.add(c);
+    }
+    for (const tx of transactions) {
+      if (tx.category) set.add(tx.category);
     }
     return Array.from(set);
-  }, [budgets]);
+  }, [budgets, transactions]);
 
   // Computed budget statuses with rollover math & color states
   const budgetStatuses = useMemo(() => {
@@ -966,8 +977,11 @@ export default function App() {
   const handleAddBudgetCategory = (
     category: string,
     monthlyLimit: number,
-    rolloverEnabled: boolean
+    rolloverEnabled: boolean,
+    group?: string,
+    iconKey?: string
   ) => {
+    const meta = resolveCategoryMetadata(category, group, iconKey);
     setBudgets((prev) => [
       ...prev,
       {
@@ -975,9 +989,17 @@ export default function App() {
         category,
         monthlyLimit,
         rolloverEnabled,
+        lastMonthCarryover: 0,
+        group: meta.group,
+        iconKey: meta.iconKey,
       },
     ]);
     showToast(`Added budget category: ${category}`);
+  };
+
+  const handleDeleteBudgetCategory = (budgetId: string) => {
+    setBudgets((prev) => prev.filter((b) => b.id !== budgetId));
+    showToast('Removed budget category');
   };
 
   // Investments Handlers
@@ -1842,9 +1864,12 @@ export default function App() {
                   budgetStatuses={budgetStatuses}
                   transactions={transactions}
                   goals={goals}
+                  categories={activeCategories}
                   onToggleRollover={handleToggleRollover}
                   onUpdateLimit={handleUpdateBudgetLimit}
                   onAddBudgetCategory={handleAddBudgetCategory}
+                  onDeleteBudgetCategory={handleDeleteBudgetCategory}
+                  onUpdateTransaction={handleUpdateTransaction}
                   retroDark={retroDark}
                 />
               )}

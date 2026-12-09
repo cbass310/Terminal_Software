@@ -32,6 +32,748 @@ export const DEFAULT_CATEGORIES = [
   'Travel',
 ];
 
+export interface PreinstalledCategoryOption {
+  name: string;
+  group: string;
+  iconKey: string;
+  isIncome: boolean;
+  aliases: string[];
+  keywords: string[];
+}
+
+export interface BudgetGroupDefinition {
+  group: string;
+  isIncome: boolean;
+  iconKey: string;
+  subcategories: PreinstalledCategoryOption[];
+}
+
+export const AVAILABLE_BUDGET_ICON_KEYS = [
+  'dollar-sign',
+  'wallet',
+  'key',
+  'home',
+  'hammer',
+  'fuel',
+  'wrench',
+  'car',
+  'shield',
+  'zap',
+  'smartphone',
+  'wifi',
+  'droplets',
+  'shopping-cart',
+  'utensils',
+  'coffee',
+  'plane',
+  'film',
+  'paw-print',
+  'shopping-bag',
+  'laptop',
+  'shirt',
+  'dumbbell',
+  'heart-pulse',
+  'landmark',
+  'credit-card',
+  'briefcase',
+  'code',
+  'gift',
+  'sparkles',
+  'tag',
+] as const;
+
+export const BUDGET_CATEGORY_GROUPS: BudgetGroupDefinition[] = [
+  {
+    group: 'Income',
+    isIncome: true,
+    iconKey: 'dollar-sign',
+    subcategories: [
+      {
+        name: 'Paychecks',
+        group: 'Income',
+        iconKey: 'dollar-sign',
+        isIncome: true,
+        aliases: ['paycheck', 'payroll', 'salary', 'wages', 'direct deposit'],
+        keywords: [
+          'WORKADA',
+          'WORKDAY',
+          'ADP',
+          'GUSTO',
+          'PAYCHEX',
+          'PAYROLL',
+          'DIRECT DEP',
+          'DIRECT DEPOSIT',
+          'SALARY',
+          'PAYCHECK',
+        ],
+      },
+      {
+        name: 'Other Income',
+        group: 'Income',
+        iconKey: 'wallet',
+        isIncome: true,
+        aliases: ['income', 'other income', 'interest', 'dividend', 'bonus', 'reimbursement'],
+        keywords: [
+          'DIVIDEND',
+          'INTEREST PAYMENT',
+          'BONUS',
+          'VENMO CASHOUT',
+          'ZELLE FROM',
+          'TAX REFUND',
+        ],
+      },
+    ],
+  },
+  {
+    group: 'Housing',
+    isIncome: false,
+    iconKey: 'home',
+    subcategories: [
+      {
+        name: 'Rent',
+        group: 'Housing',
+        iconKey: 'key',
+        isIncome: false,
+        aliases: ['rent', 'apartment', 'lease', 'apartment rent'],
+        keywords: [
+          'RENT',
+          'APARTMENT',
+          'LEASE',
+          'TIMBERS',
+          'PROPERTY MGMT',
+          'PROPERTY MANAGEMENT',
+          'AVALON',
+          'EQUITY RESIDENTIAL',
+          'GREYSTAR',
+          'BILT',
+        ],
+      },
+      {
+        name: 'Mortgage',
+        group: 'Housing',
+        iconKey: 'home',
+        isIncome: false,
+        aliases: ['mortgage', 'home loan', 'hoa'],
+        keywords: ['MORTGAGE', 'HOA', 'ROCKET MORTGAGE', 'MR COOPER', 'ESCROW'],
+      },
+      {
+        name: 'Home Improvement',
+        group: 'Housing',
+        iconKey: 'hammer',
+        isIncome: false,
+        aliases: ['home improvement', 'hardware', 'home repair', 'furniture'],
+        keywords: [
+          'HOME DEPOT',
+          'LOWES',
+          'ACE HARDWARE',
+          'WAYFAIR',
+          'WEST ELM',
+          'CRATE & BARREL',
+        ],
+      },
+    ],
+  },
+  {
+    group: 'Auto & Transport',
+    isIncome: false,
+    iconKey: 'car',
+    subcategories: [
+      {
+        name: 'Gas',
+        group: 'Auto & Transport',
+        iconKey: 'fuel',
+        isIncome: false,
+        aliases: ['gas', 'fuel', 'ev charging'],
+        keywords: [
+          'SHELL',
+          'CHEVRON',
+          'EXXON',
+          'MOBIL',
+          'ARCO',
+          'TESLA SUPERCHARGER',
+          'EVGO',
+          'CHARGEPOINT',
+          'GAS STATION',
+          'FUEL',
+        ],
+      },
+      {
+        name: 'Auto Maintenance',
+        group: 'Auto & Transport',
+        iconKey: 'wrench',
+        isIncome: false,
+        aliases: ['auto maintenance', 'car repair', 'parking', 'tolls'],
+        keywords: [
+          'JIFFY LUBE',
+          'MIDAS',
+          'FIRESTONE',
+          'DISCOUNT TIRE',
+          'AUTOZONE',
+          'OREILLY AUTO',
+          'PARKING',
+          'FASTRAK',
+          'EZPASS',
+        ],
+      },
+      {
+        name: 'Taxi & Ride Shares',
+        group: 'Auto & Transport',
+        iconKey: 'car',
+        isIncome: false,
+        aliases: ['taxi & ride shares', 'taxi', 'rideshare', 'uber', 'lyft', 'transit'],
+        keywords: ['UBER', 'LYFT', 'WAYMO', 'TAXI', 'YELLOW CAB', 'BART', 'MTA', 'CLIPPER', 'METRO'],
+      },
+      {
+        name: 'Auto Insurance',
+        group: 'Auto & Transport',
+        iconKey: 'shield',
+        isIncome: false,
+        aliases: ['auto insurance', 'car insurance'],
+        keywords: ['GEICO', 'STATE FARM', 'PROGRESSIVE', 'ALLSTATE', 'USAA AUTO', 'LIBERTY MUTUAL'],
+      },
+    ],
+  },
+  {
+    group: 'Bills & Utilities',
+    isIncome: false,
+    iconKey: 'zap',
+    subcategories: [
+      {
+        name: 'Gas & Electric',
+        group: 'Bills & Utilities',
+        iconKey: 'zap',
+        isIncome: false,
+        aliases: ['gas & electric', 'electric', 'electricity', 'power', 'energy'],
+        keywords: [
+          'PG&E',
+          'PGE',
+          'CON EDISON',
+          'CONED',
+          'DUKE ENERGY',
+          'SO CAL EDISON',
+          'NATIONAL GRID',
+          'ELECTRIC',
+        ],
+      },
+      {
+        name: 'Phone',
+        group: 'Bills & Utilities',
+        iconKey: 'smartphone',
+        isIncome: false,
+        aliases: ['phone', 'mobile', 'cell phone', 'wireless'],
+        keywords: [
+          'VERIZON',
+          'AT&T',
+          'T-MOBILE',
+          'TMOBILE',
+          'MINT MOBILE',
+          'GOOGLE FI',
+          'VISIBLE',
+        ],
+      },
+      {
+        name: 'Internet',
+        group: 'Bills & Utilities',
+        iconKey: 'wifi',
+        isIncome: false,
+        aliases: ['internet', 'cable', 'broadband', 'wifi', 'fiber'],
+        keywords: [
+          'COMCAST',
+          'XFINITY',
+          'SPECTRUM',
+          'ASTOUND',
+          'SONIC FIBER',
+          'GOOGLE FIBER',
+          'STARLINK',
+          'COX COMM',
+          'FIBER',
+        ],
+      },
+      {
+        name: 'Water & Trash',
+        group: 'Bills & Utilities',
+        iconKey: 'droplets',
+        isIncome: false,
+        aliases: ['water & trash', 'water', 'trash', 'sewer', 'garbage'],
+        keywords: [
+          'WATER',
+          'SEWER',
+          'RECOLOGY',
+          'WASTE MANAGEMENT',
+          'REPUBLIC SERVICES',
+          'MUNICIPAL UTILITY',
+          'UTILITY',
+        ],
+      },
+    ],
+  },
+  {
+    group: 'Food & Dining',
+    isIncome: false,
+    iconKey: 'utensils',
+    subcategories: [
+      {
+        name: 'Groceries',
+        group: 'Food & Dining',
+        iconKey: 'shopping-cart',
+        isIncome: false,
+        aliases: ['groceries', 'grocery', 'supermarket'],
+        keywords: [
+          'TRADER JOE',
+          'WHOLE FOODS',
+          'WHOLEFDS',
+          'SAFEWAY',
+          'KROGER',
+          'COSTCO',
+          'WEGMANS',
+          'ALDI',
+          'PUBLIX',
+          'SPROUTS',
+          'GROCERY',
+          'MARKET',
+          'H MART',
+          'RALPHS',
+          'VONS',
+        ],
+      },
+      {
+        name: 'Restaurants & Bars',
+        group: 'Food & Dining',
+        iconKey: 'utensils',
+        isIncome: false,
+        aliases: ['restaurants & bars', 'restaurants', 'dining out', 'dining', 'bars'],
+        keywords: [
+          'CHIPOTLE',
+          'SWEETGREEN',
+          'STATE BIRD',
+          'DOORDASH',
+          'UBER EATS',
+          'GRUBHUB',
+          'PIZZA',
+          'BISTRO',
+          'SUSHI',
+          'RESTAURANT',
+          'SHAKE SHACK',
+          'PANERA',
+          'DINER',
+          'GRILL',
+          'TACO',
+          'BURGER',
+          'BREWERY',
+          'TAVERN',
+        ],
+      },
+      {
+        name: 'Coffee Shops',
+        group: 'Food & Dining',
+        iconKey: 'coffee',
+        isIncome: false,
+        aliases: ['coffee shops', 'coffee', 'cafe', 'bakery'],
+        keywords: [
+          'BLUE BOTTLE',
+          'STARBUCKS',
+          'TARTINE',
+          'MANUFACTORY',
+          'BAKERY',
+          'PHILZ',
+          'PEETS',
+          'DUNKIN',
+          'CAFE',
+          'COFFEE',
+          'ESPRESSO',
+        ],
+      },
+    ],
+  },
+  {
+    group: 'Travel & Lifestyle',
+    isIncome: false,
+    iconKey: 'plane',
+    subcategories: [
+      {
+        name: 'Travel & Vacation',
+        group: 'Travel & Lifestyle',
+        iconKey: 'plane',
+        isIncome: false,
+        aliases: ['travel & vacation', 'travel', 'vacation', 'flights', 'hotels'],
+        keywords: [
+          'UNITED AIRLINES',
+          'DELTA AIR',
+          'AMERICAN AIR',
+          'SOUTHWEST',
+          'JETBLUE',
+          'ALASKA AIR',
+          'AIRBNB',
+          'MARRIOTT',
+          'HILTON',
+          'HYATT',
+          'EXPEDIA',
+          'BOOKING.COM',
+          'HOTEL',
+          'AIRLINE',
+        ],
+      },
+      {
+        name: 'Entertainment & Recreation',
+        group: 'Travel & Lifestyle',
+        iconKey: 'film',
+        isIncome: false,
+        aliases: ['entertainment & recreation', 'entertainment', 'streaming', 'movies', 'games'],
+        keywords: [
+          'NETFLIX',
+          'SPOTIFY',
+          'HULU',
+          'AMC',
+          'STEAM',
+          'PLAYSTATION',
+          'NINTENDO',
+          'HBO',
+          'APPLE.COM/BILL',
+          'NYTIMES',
+          'CINEMA',
+          'TICKETMASTER',
+          'YOUTUBE PREMIUM',
+          'DISNEY PLUS',
+        ],
+      },
+      {
+        name: 'Pets',
+        group: 'Travel & Lifestyle',
+        iconKey: 'paw-print',
+        isIncome: false,
+        aliases: ['pets', 'pet care', 'veterinary', 'vet'],
+        keywords: ['CHEWY', 'PETCO', 'PETSMART', 'VETERINARY', 'BANFIELD', 'ROVER.COM'],
+      },
+    ],
+  },
+  {
+    group: 'Shopping',
+    isIncome: false,
+    iconKey: 'shopping-bag',
+    subcategories: [
+      {
+        name: 'Shopping',
+        group: 'Shopping',
+        iconKey: 'shopping-bag',
+        isIncome: false,
+        aliases: ['shopping', 'general merchandise', 'amazon'],
+        keywords: [
+          'AMAZON',
+          'AMZN',
+          'TARGET',
+          'WALMART',
+          'ETSY',
+          'EBAY',
+          'NORDSTROM',
+          'MACYS',
+          'IKEA',
+        ],
+      },
+      {
+        name: 'Electronics',
+        group: 'Shopping',
+        iconKey: 'laptop',
+        isIncome: false,
+        aliases: ['electronics', 'tech', 'gadgets'],
+        keywords: ['APPLE STORE', 'BEST BUY', 'B&H PHOTO', 'MICRO CENTER', 'NEWEGG'],
+      },
+      {
+        name: 'Clothing',
+        group: 'Shopping',
+        iconKey: 'shirt',
+        isIncome: false,
+        aliases: ['clothing', 'apparel', 'shoes', 'fashion'],
+        keywords: [
+          'NIKE',
+          'UNIQLO',
+          'ZARA',
+          'LULULEMON',
+          'PATAGONIA',
+          'MADEWELL',
+          'ARITZIA',
+          'EVERLANE',
+        ],
+      },
+    ],
+  },
+  {
+    group: 'Health & Wellness',
+    isIncome: false,
+    iconKey: 'heart-pulse',
+    subcategories: [
+      {
+        name: 'Fitness',
+        group: 'Health & Wellness',
+        iconKey: 'dumbbell',
+        isIncome: false,
+        aliases: ['fitness', 'gym', 'workout', 'health & fitness'],
+        keywords: [
+          'EQUINOX',
+          'GYM',
+          'FITNESS',
+          'PELOTON',
+          'CLASSPASS',
+          'ORANGETHEORY',
+          'SOULCYCLE',
+          'YMCA',
+          'PLANET FITNESS',
+        ],
+      },
+      {
+        name: 'Medical & Pharmacy',
+        group: 'Health & Wellness',
+        iconKey: 'heart-pulse',
+        isIncome: false,
+        aliases: ['medical & pharmacy', 'medical', 'pharmacy', 'doctor', 'dental', 'healthcare'],
+        keywords: [
+          'CVS',
+          'WALGREENS',
+          'RITE AID',
+          'PHARMACY',
+          'KAISER',
+          'ONE MEDICAL',
+          'DENTAL',
+          'OPTOMETRY',
+          'CLINIC',
+          'HOSPITAL',
+        ],
+      },
+    ],
+  },
+  {
+    group: 'Financial',
+    isIncome: false,
+    iconKey: 'landmark',
+    subcategories: [
+      {
+        name: 'Insurance',
+        group: 'Financial',
+        iconKey: 'shield',
+        isIncome: false,
+        aliases: ['insurance', 'life insurance', 'renters insurance'],
+        keywords: ['LEMONADE INS', 'METLIFE', 'NORTHWESTERN MUTUAL', 'PRUDENTIAL', 'INSURANCE'],
+      },
+      {
+        name: 'Financial Fees',
+        group: 'Financial',
+        iconKey: 'landmark',
+        isIncome: false,
+        aliases: ['financial fees', 'bank fee', 'atm fee', 'annual fee', 'interest charge'],
+        keywords: [
+          'MONTHLY SERVICE FEE',
+          'OVERDRAFT FEE',
+          'ATM FEE',
+          'WIRE FEE',
+          'ANNUAL MEMBERSHIP FEE',
+          'FINANCE CHARGE',
+        ],
+      },
+      {
+        name: 'Loan Repayment',
+        group: 'Financial',
+        iconKey: 'credit-card',
+        isIncome: false,
+        aliases: [
+          'loan repayment',
+          'credit card',
+          'credit card payment',
+          'debt payment',
+          'student loan',
+          'autopay',
+          'citi',
+          'amex',
+        ],
+        keywords: [
+          'CITI',
+          'CITIBANK',
+          'CITICARD',
+          'AMEX',
+          'AMERICAN EXPRESS',
+          'AUTOPAY',
+          'AUTO PAY',
+          'EPAYMENT',
+          'CARD PAYMENT',
+          'CHASE CREDIT CRD',
+          'CAPITAL ONE PMT',
+          'DISCOVER PAYMENT',
+          'NAVIENT',
+          'NELNET',
+          'MOHELA',
+          'SOFI LOAN',
+          'AFFIRM',
+          'KLARNA',
+          'LOAN',
+        ],
+      },
+    ],
+  },
+  {
+    group: 'Business',
+    isIncome: false,
+    iconKey: 'briefcase',
+    subcategories: [
+      {
+        name: 'Software & Tools',
+        group: 'Business',
+        iconKey: 'code',
+        isIncome: false,
+        aliases: ['software & tools', 'software', 'saas', 'cloud'],
+        keywords: [
+          'GITHUB',
+          'VERCEL',
+          'SUPABASE',
+          'OPENAI',
+          'ANTHROPIC',
+          'CLAUDE',
+          'CHATGPT',
+          'FIGMA',
+          'NOTION',
+          'SLACK',
+          'ZOOM',
+          'GOOGLE WORKSPACE',
+          'AWS',
+          'DIGITALOCEAN',
+          'ADOBE',
+          '1PASSWORD',
+        ],
+      },
+      {
+        name: 'Contractors & Services',
+        group: 'Business',
+        iconKey: 'briefcase',
+        isIncome: false,
+        aliases: ['contractors & services', 'contractors', 'freelancers', 'professional services'],
+        keywords: ['UPWORK', 'FIVERR', 'GUSTO CONTRACTOR', 'DEEL', 'QUICKBOOKS', 'TURBOTAX'],
+      },
+    ],
+  },
+  {
+    group: 'Other',
+    isIncome: false,
+    iconKey: 'sparkles',
+    subcategories: [
+      {
+        name: 'Gifts & Donations',
+        group: 'Other',
+        iconKey: 'gift',
+        isIncome: false,
+        aliases: ['gifts & donations', 'gifts', 'charity', 'donations'],
+        keywords: ['GOFUNDME', 'PATREON', 'RED CROSS', 'CHARITY', 'DONATION', '1800FLOWERS'],
+      },
+      {
+        name: 'Miscellaneous',
+        group: 'Other',
+        iconKey: 'sparkles',
+        isIncome: false,
+        aliases: ['miscellaneous', 'other', 'uncategorized', 'general'],
+        keywords: ['MISC', 'MISCELLANEOUS'],
+      },
+    ],
+  },
+];
+
+export const ALL_PREINSTALLED_CATEGORIES: string[] = Array.from(
+  new Set([
+    ...BUDGET_CATEGORY_GROUPS.flatMap((g) => g.subcategories.map((s) => s.name)),
+    ...DEFAULT_CATEGORIES,
+  ])
+);
+
+const LEGACY_CATEGORY_META: Record<
+  string,
+  { group: string; iconKey: string; isIncome: boolean }
+> = {
+  housing: { group: 'Housing', iconKey: 'home', isIncome: false },
+  groceries: { group: 'Food & Dining', iconKey: 'shopping-cart', isIncome: false },
+  'dining out': { group: 'Food & Dining', iconKey: 'utensils', isIncome: false },
+  utilities: { group: 'Bills & Utilities', iconKey: 'zap', isIncome: false },
+  entertainment: { group: 'Travel & Lifestyle', iconKey: 'film', isIncome: false },
+  'auto/transport': { group: 'Auto & Transport', iconKey: 'car', isIncome: false },
+  'auto & transport': { group: 'Auto & Transport', iconKey: 'car', isIncome: false },
+  shopping: { group: 'Shopping', iconKey: 'shopping-bag', isIncome: false },
+  income: { group: 'Income', iconKey: 'dollar-sign', isIncome: true },
+  'health & fitness': { group: 'Health & Wellness', iconKey: 'dumbbell', isIncome: false },
+  travel: { group: 'Travel & Lifestyle', iconKey: 'plane', isIncome: false },
+};
+
+/**
+ * Resolves the parent group, iconKey, and whether a category is an Income category
+ * for any pre-installed, legacy, or custom budget category.
+ */
+export function resolveCategoryMetadata(
+  categoryName: string,
+  explicitGroup?: string,
+  explicitIconKey?: string
+): { group: string; iconKey: string; isIncome: boolean } {
+  const norm = (categoryName || '').trim().toLowerCase();
+
+  for (const grp of BUDGET_CATEGORY_GROUPS) {
+    for (const sub of grp.subcategories) {
+      if (sub.name.toLowerCase() === norm || sub.aliases.includes(norm)) {
+        const resolvedGroup = explicitGroup || sub.group;
+        return {
+          group: resolvedGroup,
+          iconKey: explicitIconKey || sub.iconKey,
+          isIncome: resolvedGroup === 'Income' || sub.isIncome,
+        };
+      }
+    }
+  }
+
+  if (LEGACY_CATEGORY_META[norm]) {
+    const legacy = LEGACY_CATEGORY_META[norm];
+    const resolvedGroup = explicitGroup || legacy.group;
+    return {
+      group: resolvedGroup,
+      iconKey: explicitIconKey || legacy.iconKey,
+      isIncome: resolvedGroup === 'Income' || legacy.isIncome,
+    };
+  }
+
+  for (const grp of BUDGET_CATEGORY_GROUPS) {
+    if (grp.group.toLowerCase() === norm) {
+      const resolvedGroup = explicitGroup || grp.group;
+      return {
+        group: resolvedGroup,
+        iconKey: explicitIconKey || grp.iconKey,
+        isIncome: resolvedGroup === 'Income' || grp.isIncome,
+      };
+    }
+  }
+
+  const inferredIncome =
+    explicitGroup === 'Income' ||
+    /\b(income|paycheck|payroll|salary|wage|dividend|bonus)\b/i.test(norm);
+
+  let inferredGroup = explicitGroup || (inferredIncome ? 'Income' : 'Other');
+  let inferredIcon = explicitIconKey || (inferredIncome ? 'dollar-sign' : 'tag');
+
+  if (!explicitGroup) {
+    if (/\b(rent|mortgage|apartment|lease|housing|hoa|timbers)\b/i.test(norm)) {
+      inferredGroup = 'Housing';
+      inferredIcon = explicitIconKey || 'key';
+    } else if (/\b(citi|amex|card|loan|debt|autopay|financial|fee)\b/i.test(norm)) {
+      inferredGroup = 'Financial';
+      inferredIcon = explicitIconKey || 'credit-card';
+    } else if (/\b(coffee|cafe|restaurant|dining|food|grocery|groceries|bar)\b/i.test(norm)) {
+      inferredGroup = 'Food & Dining';
+      inferredIcon = explicitIconKey || 'utensils';
+    } else if (/\b(gas|auto|car|uber|lyft|transit|parking)\b/i.test(norm)) {
+      inferredGroup = 'Auto & Transport';
+      inferredIcon = explicitIconKey || 'car';
+    } else if (/\b(utility|utilities|electric|water|trash|internet|wifi|phone)\b/i.test(norm)) {
+      inferredGroup = 'Bills & Utilities';
+      inferredIcon = explicitIconKey || 'zap';
+    }
+  }
+
+  return {
+    group: inferredGroup,
+    iconKey: inferredIcon,
+    isIncome: inferredGroup === 'Income' || inferredIncome,
+  };
+}
+
 /**
  * Calculates total assets, total debt, and net worth (Assets minus Debt).
  */
@@ -147,10 +889,72 @@ export function isInternalTransferDescription(
   );
 }
 
-const KEYWORD_CATEGORY_MAPPING: Array<{ keywords: string[]; category: string }> = [
+const KEYWORD_CATEGORY_MAPPING: Array<{
+  keywords: string[];
+  preferredSubcategory: string;
+  legacyCategory: string;
+}> = [
   {
-    keywords: ['RENT', 'MORTGAGE', 'AVALON', 'HOA', 'APARTMENT', 'PROPERTY', 'EQUITY RESIDENTIAL'],
-    category: 'Housing',
+    keywords: [
+      'RENT',
+      'APARTMENT',
+      'LEASE',
+      'TIMBERS',
+      'PROPERTY MGMT',
+      'PROPERTY MANAGEMENT',
+      'AVALON',
+      'EQUITY RESIDENTIAL',
+      'GREYSTAR',
+      'BILT',
+    ],
+    preferredSubcategory: 'Rent',
+    legacyCategory: 'Housing',
+  },
+  {
+    keywords: ['MORTGAGE', 'HOA', 'ROCKET MORTGAGE', 'MR COOPER', 'ESCROW', 'PROPERTY'],
+    preferredSubcategory: 'Mortgage',
+    legacyCategory: 'Housing',
+  },
+  {
+    keywords: ['HOME DEPOT', 'LOWES', 'ACE HARDWARE', 'WAYFAIR', 'WEST ELM', 'CRATE & BARREL'],
+    preferredSubcategory: 'Home Improvement',
+    legacyCategory: 'Housing',
+  },
+  {
+    keywords: [
+      'CITI',
+      'CITIBANK',
+      'CITICARD',
+      'AMEX',
+      'AMERICAN EXPRESS',
+      'AUTOPAY',
+      'AUTO PAY',
+      'EPAYMENT',
+      'CARD PAYMENT',
+      'CHASE CREDIT CRD',
+      'CAPITAL ONE PMT',
+      'DISCOVER PAYMENT',
+      'NAVIENT',
+      'NELNET',
+      'MOHELA',
+      'SOFI LOAN',
+      'STUDENT LOAN',
+      'LOAN REPAYMENT',
+    ],
+    preferredSubcategory: 'Loan Repayment',
+    legacyCategory: 'Financial Fees',
+  },
+  {
+    keywords: [
+      'MONTHLY SERVICE FEE',
+      'OVERDRAFT FEE',
+      'ATM FEE',
+      'WIRE FEE',
+      'ANNUAL MEMBERSHIP FEE',
+      'FINANCE CHARGE',
+    ],
+    preferredSubcategory: 'Financial Fees',
+    legacyCategory: 'Financial Fees',
   },
   {
     keywords: [
@@ -166,24 +970,38 @@ const KEYWORD_CATEGORY_MAPPING: Array<{ keywords: string[]; category: string }> 
       'SPROUTS',
       'GROCERY',
       'MARKET',
+      'H MART',
+      'RALPHS',
+      'VONS',
     ],
-    category: 'Groceries',
+    preferredSubcategory: 'Groceries',
+    legacyCategory: 'Groceries',
   },
   {
     keywords: [
       'BLUE BOTTLE',
       'STARBUCKS',
-      'CHIPOTLE',
-      'SWEETGREEN',
       'TARTINE',
       'MANUFACTORY',
       'BAKERY',
       'PHILZ',
+      'PEETS',
+      'DUNKIN',
+      'CAFE',
+      'COFFEE',
+      'ESPRESSO',
+    ],
+    preferredSubcategory: 'Coffee Shops',
+    legacyCategory: 'Dining Out',
+  },
+  {
+    keywords: [
+      'CHIPOTLE',
+      'SWEETGREEN',
       'STATE BIRD',
       'DOORDASH',
       'UBER EATS',
-      'CAFE',
-      'COFFEE',
+      'GRUBHUB',
       'PIZZA',
       'BISTRO',
       'SUSHI',
@@ -192,24 +1010,33 @@ const KEYWORD_CATEGORY_MAPPING: Array<{ keywords: string[]; category: string }> 
       'PANERA',
       'DINER',
       'GRILL',
+      'TACO',
+      'BURGER',
+      'BREWERY',
+      'TAVERN',
     ],
-    category: 'Dining Out',
+    preferredSubcategory: 'Restaurants & Bars',
+    legacyCategory: 'Dining Out',
   },
   {
-    keywords: [
-      'PG&E',
-      'CON EDISON',
-      'COMCAST',
-      'XFINITY',
-      'VERIZON',
-      'AT&T',
-      'T-MOBILE',
-      'WATER',
-      'ELECTRIC',
-      'UTILITY',
-      'FIBER',
-    ],
-    category: 'Utilities',
+    keywords: ['PG&E', 'PGE', 'CON EDISON', 'CONED', 'DUKE ENERGY', 'ELECTRIC'],
+    preferredSubcategory: 'Gas & Electric',
+    legacyCategory: 'Utilities',
+  },
+  {
+    keywords: ['COMCAST', 'XFINITY', 'SPECTRUM', 'ASTOUND', 'SONIC FIBER', 'GOOGLE FIBER', 'FIBER'],
+    preferredSubcategory: 'Internet',
+    legacyCategory: 'Utilities',
+  },
+  {
+    keywords: ['VERIZON', 'AT&T', 'T-MOBILE', 'TMOBILE', 'MINT MOBILE', 'GOOGLE FI'],
+    preferredSubcategory: 'Phone',
+    legacyCategory: 'Utilities',
+  },
+  {
+    keywords: ['WATER', 'SEWER', 'RECOLOGY', 'WASTE MANAGEMENT', 'UTILITY'],
+    preferredSubcategory: 'Water & Trash',
+    legacyCategory: 'Utilities',
   },
   {
     keywords: [
@@ -226,59 +1053,91 @@ const KEYWORD_CATEGORY_MAPPING: Array<{ keywords: string[]; category: string }> 
       'CINEMA',
       'TICKETMASTER',
     ],
-    category: 'Entertainment',
+    preferredSubcategory: 'Entertainment & Recreation',
+    legacyCategory: 'Entertainment',
   },
   {
-    keywords: [
-      'SHELL',
-      'CHEVRON',
-      'EXXON',
-      'UBER',
-      'LYFT',
-      'BART',
-      'MTA',
-      'PARKING',
-      'GEICO',
-      'STATE FARM',
-      'AUTO',
-      'GAS',
-      'TESLA SUPERCHARGER',
-    ],
-    category: 'Auto/Transport',
+    keywords: ['SHELL', 'CHEVRON', 'EXXON', 'MOBIL', 'ARCO', 'TESLA SUPERCHARGER', 'GAS'],
+    preferredSubcategory: 'Gas',
+    legacyCategory: 'Auto/Transport',
+  },
+  {
+    keywords: ['UBER', 'LYFT', 'WAYMO', 'TAXI', 'BART', 'MTA'],
+    preferredSubcategory: 'Taxi & Ride Shares',
+    legacyCategory: 'Auto/Transport',
+  },
+  {
+    keywords: ['GEICO', 'STATE FARM', 'PROGRESSIVE', 'ALLSTATE'],
+    preferredSubcategory: 'Auto Insurance',
+    legacyCategory: 'Auto/Transport',
+  },
+  {
+    keywords: ['PARKING', 'FASTRAK', 'EZPASS', 'AUTO', 'JIFFY LUBE', 'FIRESTONE'],
+    preferredSubcategory: 'Auto Maintenance',
+    legacyCategory: 'Auto/Transport',
+  },
+  {
+    keywords: ['APPLE STORE', 'BEST BUY', 'B&H PHOTO', 'MICRO CENTER'],
+    preferredSubcategory: 'Electronics',
+    legacyCategory: 'Shopping',
+  },
+  {
+    keywords: ['NIKE', 'UNIQLO', 'ZARA', 'LULULEMON', 'PATAGONIA'],
+    preferredSubcategory: 'Clothing',
+    legacyCategory: 'Shopping',
   },
   {
     keywords: [
       'AMAZON',
       'AMZN',
       'TARGET',
-      'APPLE STORE',
-      'BEST BUY',
-      'NIKE',
-      'UNIQLO',
-      'ZARA',
       'WALMART',
       'NORDSTROM',
       'ETSY',
       'IKEA',
     ],
-    category: 'Shopping',
+    preferredSubcategory: 'Shopping',
+    legacyCategory: 'Shopping',
   },
   {
-    keywords: ['EQUINOX', 'GYM', 'FITNESS', 'PELOTON', 'CVS', 'WALGREENS', 'PHARMACY'],
-    category: 'Health & Fitness',
+    keywords: ['EQUINOX', 'GYM', 'FITNESS', 'PELOTON', 'CLASSPASS', 'ORANGETHEORY'],
+    preferredSubcategory: 'Fitness',
+    legacyCategory: 'Health & Fitness',
+  },
+  {
+    keywords: ['CVS', 'WALGREENS', 'PHARMACY', 'KAISER', 'ONE MEDICAL', 'DENTAL'],
+    preferredSubcategory: 'Medical & Pharmacy',
+    legacyCategory: 'Health & Fitness',
   },
 ];
 
 export function hasKnownMerchantKeyword(rawDescription: string, cleanMerchant: string): boolean {
   if (isInternalTransferDescription(rawDescription, cleanMerchant)) return true;
   const combined = `${rawDescription || ''} ${cleanMerchant || ''}`.toUpperCase();
+  if (
+    /\b(WORKADA|WORKDAY|ADP|GUSTO|PAYCHEX|PAYROLL|DIRECT\s+DEP|DIRECT\s+DEPOSIT|SALARY)\b/i.test(
+      combined
+    )
+  ) {
+    return true;
+  }
   return KEYWORD_CATEGORY_MAPPING.some((item) =>
     item.keywords.some((kw) => combined.includes(kw))
   );
 }
 
+function findCaseInsensitiveCategory(
+  activeCategories: string[],
+  candidateName: string
+): string | null {
+  const norm = candidateName.trim().toLowerCase();
+  return activeCategories.find((c) => c.trim().toLowerCase() === norm) || null;
+}
+
 /**
  * Heuristic fallback categorization when Gemini is not needed or for instant local preview.
+ * Maps aliases/keywords automatically during CSV/PDF import (e.g., rent/apartment/lease/timbers/property mgmt -> Rent or Housing;
+ * citi/amex/autopay -> Loan Repayment or Financial Fees; workada/payroll/direct deposit -> Paychecks / Other Income / Income).
  */
 export function inferCategoryFromMerchant(
   rawDescription: string,
@@ -286,23 +1145,62 @@ export function inferCategoryFromMerchant(
   type: 'expense' | 'income',
   activeCategories: string[]
 ): string {
+  const combined = `${rawDescription || ''} ${cleanMerchant || ''}`.toUpperCase();
+
+  // Check if user has an explicit Loan Repayment / Credit Card budget category active for citi/amex/autopay
+  const isCreditCardOrLoanPayment =
+    /\b(CITI|CITIBANK|CITICARD|AMEX|AMERICAN\s+EXPRESS|EPAYMENT|CARD\s+PAYMENT|LOAN|NAVIENT|MOHELA|SOFI)\b/i.test(
+      combined
+    );
+  if (isCreditCardOrLoanPayment && !combined.includes('CREDIT CARD AUTOPAY')) {
+    const loanCat =
+      findCaseInsensitiveCategory(activeCategories, 'Loan Repayment') ||
+      findCaseInsensitiveCategory(activeCategories, 'Financial Fees') ||
+      findCaseInsensitiveCategory(activeCategories, 'Credit Card');
+    if (loanCat) return loanCat;
+  }
+
   if (isInternalTransferDescription(rawDescription, cleanMerchant)) {
     return 'Transfer';
   }
+
   if (type === 'income') {
-    return activeCategories.includes('Income') ? 'Income' : activeCategories[0] || 'Income';
+    const isPayrollKeyword =
+      /\b(WORKADA|WORKDAY|ADP|GUSTO|PAYCHEX|PAYROLL|DIRECT\s+DEP|DIRECT\s+DEPOSIT|SALARY|PAYCHECK|EMPLOYER)\b/i.test(
+        combined
+      );
+    if (isPayrollKeyword) {
+      const paycheckCat = findCaseInsensitiveCategory(activeCategories, 'Paychecks');
+      if (paycheckCat) return paycheckCat;
+    }
+    const incomeCat =
+      findCaseInsensitiveCategory(activeCategories, 'Income') ||
+      findCaseInsensitiveCategory(activeCategories, 'Paychecks') ||
+      findCaseInsensitiveCategory(activeCategories, 'Other Income');
+    return incomeCat || activeCategories[0] || 'Income';
   }
-  const combined = `${rawDescription} ${cleanMerchant}`.toUpperCase();
 
   for (const item of KEYWORD_CATEGORY_MAPPING) {
     if (item.keywords.some((kw) => combined.includes(kw))) {
-      if (activeCategories.includes(item.category)) {
-        return item.category;
+      // If activeCategories is the legacy DEFAULT_CATEGORIES list (which has legacyCategory),
+      // prefer whichever of preferredSubcategory or legacyCategory appears first in activeCategories.
+      const subMatch = findCaseInsensitiveCategory(activeCategories, item.preferredSubcategory);
+      const legMatch = findCaseInsensitiveCategory(activeCategories, item.legacyCategory);
+      if (subMatch && legMatch) {
+        const subIdx = activeCategories.indexOf(subMatch);
+        const legIdx = activeCategories.indexOf(legMatch);
+        return subIdx <= legIdx ? subMatch : legMatch;
       }
+      if (subMatch) return subMatch;
+      if (legMatch) return legMatch;
     }
   }
 
-  return activeCategories.includes('Shopping') ? 'Shopping' : activeCategories[0] || 'Shopping';
+  return (
+    findCaseInsensitiveCategory(activeCategories, 'Shopping') ||
+    activeCategories[0] ||
+    'Shopping'
+  );
 }
 
 /**
@@ -326,7 +1224,9 @@ export function isDuplicateTransaction(
     const txMerchant = tx.cleanMerchant.trim().toLowerCase();
     const sameMerchant =
       txMerchant === normMerchant ||
-      (txMerchant.length > 3 && normMerchant.length > 3 && (txMerchant.includes(normMerchant) || normMerchant.includes(txMerchant)));
+      (txMerchant.length > 3 &&
+        normMerchant.length > 3 &&
+        (txMerchant.includes(normMerchant) || normMerchant.includes(txMerchant)));
     return sameDate && sameAmount && sameMerchant;
   });
 }
@@ -347,8 +1247,313 @@ export function getTransactionCategoryAmounts(
   return [{ category: tx.category, amount: tx.amount, type: tx.type }];
 }
 
+const PARENT_SUBCATEGORY_EQUIVALENTS: Record<string, string[]> = {
+  housing: ['rent', 'mortgage', 'home improvement'],
+  rent: ['housing', 'apartment', 'lease'],
+  mortgage: ['housing'],
+  'home improvement': ['housing'],
+  income: ['paychecks', 'other income', 'payroll', 'salary'],
+  paychecks: ['income', 'other income', 'payroll', 'salary'],
+  'other income': ['income', 'paychecks'],
+  'dining out': ['restaurants & bars', 'coffee shops', 'restaurants', 'coffee'],
+  'restaurants & bars': ['dining out', 'coffee shops'],
+  'coffee shops': ['dining out'],
+  'auto/transport': ['gas', 'auto maintenance', 'taxi & ride shares', 'auto insurance', 'auto & transport'],
+  'auto & transport': ['gas', 'auto maintenance', 'taxi & ride shares', 'auto insurance', 'auto/transport'],
+  gas: ['auto/transport', 'auto & transport'],
+  'auto maintenance': ['auto/transport', 'auto & transport'],
+  'taxi & ride shares': ['auto/transport', 'auto & transport'],
+  'auto insurance': ['auto/transport', 'auto & transport'],
+  utilities: ['gas & electric', 'phone', 'internet', 'water & trash', 'bills & utilities'],
+  'bills & utilities': ['gas & electric', 'phone', 'internet', 'water & trash', 'utilities'],
+  'gas & electric': ['utilities', 'bills & utilities'],
+  phone: ['utilities', 'bills & utilities'],
+  internet: ['utilities', 'bills & utilities'],
+  'water & trash': ['utilities', 'bills & utilities'],
+  entertainment: ['entertainment & recreation'],
+  'entertainment & recreation': ['entertainment'],
+  travel: ['travel & vacation'],
+  'travel & vacation': ['travel'],
+  'health & fitness': ['fitness', 'medical & pharmacy', 'health & wellness'],
+  fitness: ['health & fitness'],
+  'medical & pharmacy': ['health & fitness'],
+  'loan repayment': ['financial fees', 'credit card', 'financial', 'autopay'],
+  'financial fees': ['loan repayment', 'financial'],
+};
+
 /**
- * Computes Classic Mint Rollover Budget status for each budgeted category.
+ * Deterministically finds the unique matching BudgetCategory (if any) for a transaction entry.
+ * 1) Normalizes category names to be case-insensitive and trimmed (e.g., "rent" matches "Rent").
+ * 2) Matches Income budgets against inflows (tx.type === 'income') and Expense budgets against outflows (tx.type === 'expense').
+ * 3) Maps common merchant keywords and category aliases (e.g., rent/apartment/lease/timbers/property mgmt -> Rent under Housing;
+ *    citi/amex/autopay -> Loan Repayment / Financial; workada/payroll/direct deposit -> Paychecks / Other Income)
+ *    when the transaction's stored category is not itself a separate active budget.
+ */
+export function findMatchingBudgetForTransactionEntry(
+  tx: Transaction,
+  entryCategory: string,
+  entryType: 'expense' | 'income',
+  budgets: BudgetCategory[]
+): BudgetCategory | null {
+  if (!budgets || budgets.length === 0) return null;
+
+  const candidateBudgets = budgets.filter((b) => {
+    const meta = resolveCategoryMetadata(b.category, b.group, b.iconKey);
+    return entryType === 'income' ? meta.isIncome : !meta.isIncome;
+  });
+  if (candidateBudgets.length === 0) return null;
+
+  const txCatNorm = (entryCategory || '').trim().toLowerCase();
+
+  // Pass 1: Exact case-insensitive trimmed category match (e.g., "rent" === "Rent")
+  const exactMatch = candidateBudgets.find(
+    (b) => (b.category || '').trim().toLowerCase() === txCatNorm
+  );
+  if (exactMatch) {
+    return exactMatch;
+  }
+
+  const combinedUpper = `${tx.rawDescription || ''} ${tx.cleanMerchant || ''}`.toUpperCase();
+
+  // If transaction is marked 'Transfer', keep it neutral UNLESS it is a credit card / loan payment
+  // (e.g. citi, amex, autopay, loan) AND the user has an explicit Loan Repayment / Financial / Credit Card budget.
+  if (txCatNorm === 'transfer') {
+    const isCardOrLoanAutopay =
+      /\b(CITI|CITIBANK|CITICARD|AMEX|AMERICAN\s+EXPRESS|AUTOPAY|AUTO\s+PAY|EPAYMENT|CARD\s+PAYMENT|LOAN)\b/i.test(
+        combinedUpper
+      );
+    if (!isCardOrLoanAutopay) return null;
+
+    const financialBudget = candidateBudgets.find((b) => {
+      const bNorm = b.category.trim().toLowerCase();
+      const meta = resolveCategoryMetadata(b.category, b.group, b.iconKey);
+      return (
+        meta.group === 'Financial' ||
+        /\b(loan|credit\s*card|autopay|citi|amex|debt|financial)\b/i.test(bNorm)
+      );
+    });
+    return financialBudget || null;
+  }
+
+  // Pass 2: Merchant/Description keyword matching against pre-installed subcategories
+  for (const grp of BUDGET_CATEGORY_GROUPS) {
+    if ((entryType === 'income') !== grp.isIncome) continue;
+    for (const sub of grp.subcategories) {
+      if (sub.keywords.some((kw) => combinedUpper.includes(kw))) {
+        const subNorm = sub.name.toLowerCase();
+        const bySubName = candidateBudgets.find((b) => {
+          const bNorm = b.category.trim().toLowerCase();
+          return bNorm === subNorm || sub.aliases.includes(bNorm);
+        });
+        if (bySubName) return bySubName;
+
+        // Also check if user budgeted the parent group or legacy equivalent (e.g. 'Housing' for 'Rent')
+        const equivalents = PARENT_SUBCATEGORY_EQUIVALENTS[subNorm] || [];
+        const byParent = candidateBudgets.find((b) => {
+          const bNorm = b.category.trim().toLowerCase();
+          return bNorm === sub.group.toLowerCase() || equivalents.includes(bNorm);
+        });
+        if (byParent) return byParent;
+      }
+    }
+  }
+
+  // Pass 3: Stored category alias equivalence (e.g. tx has category 'Housing' and user budgeted 'Rent',
+  // or tx has category 'Income' and user budgeted 'Paychecks')
+  const storedEquivalents = PARENT_SUBCATEGORY_EQUIVALENTS[txCatNorm] || [];
+  if (storedEquivalents.length > 0) {
+    const byStoredAlias = candidateBudgets.find((b) =>
+      storedEquivalents.includes(b.category.trim().toLowerCase())
+    );
+    if (byStoredAlias) return byStoredAlias;
+  }
+
+  // Also check reverse alias equivalence (if the budget category is in PARENT_SUBCATEGORY_EQUIVALENTS)
+  for (const b of candidateBudgets) {
+    const bNorm = b.category.trim().toLowerCase();
+    const bEquivs = PARENT_SUBCATEGORY_EQUIVALENTS[bNorm] || [];
+    if (bEquivs.includes(txCatNorm)) {
+      return b;
+    }
+  }
+
+  // Pass 4: Custom budget name substring match in merchant/description (e.g. custom budget named "Timbers" or "Workada")
+  for (const b of candidateBudgets) {
+    const bUpper = b.category.trim().toUpperCase();
+    if (
+      bUpper.length >= 3 &&
+      !['OTHER', 'SHOPPING', 'INCOME', 'MISCELLANEOUS'].includes(bUpper) &&
+      combinedUpper.includes(bUpper)
+    ) {
+      return b;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Returns true if the given transaction contributes to the specified budget category.
+ */
+export function doesTransactionMatchBudgetCategory(
+  tx: Transaction,
+  budget: BudgetCategory,
+  allBudgets: BudgetCategory[]
+): boolean {
+  const entries = getTransactionCategoryAmounts(tx);
+  return entries.some((entry) => {
+    const matched = findMatchingBudgetForTransactionEntry(tx, entry.category, entry.type, allBudgets);
+    return matched !== null && matched.id === budget.id;
+  });
+}
+
+/**
+ * Returns all transactions in `monthPrefix` (e.g., "2026-12") that match `budget`,
+ * along with the matched dollar amount from each transaction.
+ */
+export function getMatchingTransactionsForBudget(
+  transactions: Transaction[],
+  budget: BudgetCategory,
+  allBudgets: BudgetCategory[],
+  monthPrefix: string
+): Array<{ transaction: Transaction; matchedAmount: number }> {
+  const results: Array<{ transaction: Transaction; matchedAmount: number }> = [];
+  for (const tx of transactions) {
+    if (!tx.date.startsWith(monthPrefix)) continue;
+    const entries = getTransactionCategoryAmounts(tx);
+    let matchedSum = 0;
+    for (const entry of entries) {
+      const matched = findMatchingBudgetForTransactionEntry(
+        tx,
+        entry.category,
+        entry.type,
+        allBudgets
+      );
+      if (matched && matched.id === budget.id) {
+        matchedSum += entry.amount;
+      }
+    }
+    if (matchedSum > 0) {
+      results.push({
+        transaction: tx,
+        matchedAmount: Number(matchedSum.toFixed(2)),
+      });
+    }
+  }
+  return results;
+}
+
+/**
+ * Returns all non-Transfer transactions in `monthPrefix` that do not match any active budget category,
+ * grouped by their normalized category name so the UI can surface a "Show X unbudgeted" section.
+ */
+export function getUnbudgetedTransactionsForMonth(
+  transactions: Transaction[],
+  budgets: BudgetCategory[],
+  monthPrefix: string
+): {
+  unbudgetedExpenseGroups: Array<{
+    category: string;
+    group: string;
+    iconKey: string;
+    spent: number;
+    transactions: Transaction[];
+  }>;
+  unbudgetedIncomeGroups: Array<{
+    category: string;
+    group: string;
+    iconKey: string;
+    earned: number;
+    transactions: Transaction[];
+  }>;
+  totalUnbudgetedExpenses: number;
+  totalUnbudgetedIncome: number;
+} {
+  const expMap = new Map<
+    string,
+    { category: string; group: string; iconKey: string; spent: number; transactions: Transaction[] }
+  >();
+  const incMap = new Map<
+    string,
+    { category: string; group: string; iconKey: string; earned: number; transactions: Transaction[] }
+  >();
+
+  for (const tx of transactions) {
+    if (!tx.date.startsWith(monthPrefix)) continue;
+    const entries = getTransactionCategoryAmounts(tx);
+    for (const entry of entries) {
+      if ((entry.category || '').trim().toLowerCase() === 'transfer') continue;
+      const matched = findMatchingBudgetForTransactionEntry(
+        tx,
+        entry.category,
+        entry.type,
+        budgets
+      );
+      if (matched) continue;
+
+      const displayCat = (entry.category || 'Uncategorized').trim() || 'Uncategorized';
+      const key = displayCat.toLowerCase();
+      const meta = resolveCategoryMetadata(displayCat);
+
+      if (entry.type === 'income') {
+        const existing = incMap.get(key);
+        if (existing) {
+          existing.earned = Number((existing.earned + entry.amount).toFixed(2));
+          if (!existing.transactions.some((t) => t.id === tx.id)) {
+            existing.transactions.push(tx);
+          }
+        } else {
+          incMap.set(key, {
+            category: displayCat,
+            group: meta.group,
+            iconKey: meta.iconKey,
+            earned: Number(entry.amount.toFixed(2)),
+            transactions: [tx],
+          });
+        }
+      } else {
+        const existing = expMap.get(key);
+        if (existing) {
+          existing.spent = Number((existing.spent + entry.amount).toFixed(2));
+          if (!existing.transactions.some((t) => t.id === tx.id)) {
+            existing.transactions.push(tx);
+          }
+        } else {
+          expMap.set(key, {
+            category: displayCat,
+            group: meta.group,
+            iconKey: meta.iconKey,
+            spent: Number(entry.amount.toFixed(2)),
+            transactions: [tx],
+          });
+        }
+      }
+    }
+  }
+
+  const unbudgetedExpenseGroups = Array.from(expMap.values()).sort((a, b) => b.spent - a.spent);
+  const unbudgetedIncomeGroups = Array.from(incMap.values()).sort((a, b) => b.earned - a.earned);
+  const totalUnbudgetedExpenses = Number(
+    unbudgetedExpenseGroups.reduce((sum, g) => sum + g.spent, 0).toFixed(2)
+  );
+  const totalUnbudgetedIncome = Number(
+    unbudgetedIncomeGroups.reduce((sum, g) => sum + g.earned, 0).toFixed(2)
+  );
+
+  return {
+    unbudgetedExpenseGroups,
+    unbudgetedIncomeGroups,
+    totalUnbudgetedExpenses,
+    totalUnbudgetedIncome,
+  };
+}
+
+/**
+ * Computes Classic Mint / Monarch Rollover Budget status for each budgeted category.
+ * - Normalizes category matching (case-insensitive, trimmed, and keyword/alias aware).
+ * - Sums outflows (expense) into `spent` for Expense categories and inflows (income) into `spent` for Income categories.
+ * - Fixes the Phantom Rollover Bug: never auto-generates a prior-month rollover if no prior-month transaction history
+ *   existed (`prevSpent === 0`) unless the user explicitly configured `lastMonthCarryover`.
  * Color logic:
  * - Emerald green when under 80% (< 80)
  * - Amber yellow between 80%–100% (>= 80 && <= 100)
@@ -360,35 +1565,45 @@ export function computeBudgetStatuses(
   currentMonthPrefix: string, // e.g., "2026-12"
   previousMonthPrefix: string // e.g., "2026-11"
 ): BudgetComputedStatus[] {
-  const currentSpendByCat: Record<string, number> = {};
-  const prevSpendByCat: Record<string, number> = {};
+  const currentAmountByBudgetId: Record<string, number> = {};
+  const prevAmountByBudgetId: Record<string, number> = {};
 
   for (const tx of transactions) {
-    if (tx.type !== 'expense' || tx.category === 'Transfer') continue;
     const isCurr = tx.date.startsWith(currentMonthPrefix);
     const isPrev = tx.date.startsWith(previousMonthPrefix);
     if (!isCurr && !isPrev) continue;
 
     const entries = getTransactionCategoryAmounts(tx);
     for (const entry of entries) {
-      if (entry.category === 'Transfer') continue;
+      const matchedBudget = findMatchingBudgetForTransactionEntry(
+        tx,
+        entry.category,
+        entry.type,
+        budgets
+      );
+      if (!matchedBudget) continue;
+
       if (isCurr) {
-        currentSpendByCat[entry.category] = (currentSpendByCat[entry.category] || 0) + entry.amount;
+        currentAmountByBudgetId[matchedBudget.id] =
+          (currentAmountByBudgetId[matchedBudget.id] || 0) + entry.amount;
       } else if (isPrev) {
-        prevSpendByCat[entry.category] = (prevSpendByCat[entry.category] || 0) + entry.amount;
+        prevAmountByBudgetId[matchedBudget.id] =
+          (prevAmountByBudgetId[matchedBudget.id] || 0) + entry.amount;
       }
     }
   }
 
   return budgets.map((b) => {
-    const spent = Number((currentSpendByCat[b.category] || 0).toFixed(2));
-    const prevSpent = Number((prevSpendByCat[b.category] || 0).toFixed(2));
+    const meta = resolveCategoryMetadata(b.category, b.group, b.iconKey);
+    const spent = Number((currentAmountByBudgetId[b.id] || 0).toFixed(2));
+    const prevSpent = Number((prevAmountByBudgetId[b.id] || 0).toFixed(2));
 
     let rolloverAmount = 0;
-    if (b.rolloverEnabled) {
+    if (b.rolloverEnabled && !meta.isIncome) {
       if (typeof b.lastMonthCarryover === 'number') {
         rolloverAmount = b.lastMonthCarryover;
-      } else {
+      } else if (prevSpent > 0) {
+        // Only carry over unused budget from the prior month if there was actual tracked spend in that prior month
         rolloverAmount = Math.max(0, Number((b.monthlyLimit - prevSpent).toFixed(2)));
       }
     }
@@ -400,7 +1615,9 @@ export function computeBudgetStatuses(
     const overBy = spent > effectiveLimit ? Number((spent - effectiveLimit).toFixed(2)) : 0;
 
     let colorState: 'emerald' | 'amber' | 'crimson' = 'emerald';
-    if (rawPercent > 100) {
+    if (meta.isIncome) {
+      colorState = rawPercent >= 100 ? 'emerald' : rawPercent >= 50 ? 'amber' : 'emerald';
+    } else if (rawPercent > 100) {
       colorState = 'crimson';
     } else if (rawPercent >= 80) {
       colorState = 'amber';
@@ -420,6 +1637,9 @@ export function computeBudgetStatuses(
       percentUsed,
       colorState,
       rolloverEnabled: b.rolloverEnabled,
+      group: meta.group,
+      iconKey: meta.iconKey,
+      isIncome: meta.isIncome,
     };
   });
 }
@@ -1319,7 +2539,7 @@ export function parseStatementTextDeterministically(
 
     const hasIncomeKeyword =
       !isTransfer &&
-      /\b(payroll|direct\s+dep|ach\s+deposit|ach\s+credit|salary|dividend|refund|interest\s+payment|employer|deposit)\b/i.test(
+      /\b(workada|workday|adp|gusto|paychex|payroll|direct\s+dep|direct\s+deposit|ach\s+deposit|ach\s+credit|salary|dividend|refund|interest\s+payment|employer|deposit)\b/i.test(
         rawDescription
       );
 
@@ -1330,7 +2550,11 @@ export function parseStatementTextDeterministically(
       type = hasExplicitPlus && !hasExplicitMinus ? 'income' : 'expense';
     } else if (hasExplicitMinus) {
       type = 'expense';
-    } else if (hasExplicitPlus || hasIncomeKeyword || ruleHit?.category === 'Income') {
+    } else if (
+      hasExplicitPlus ||
+      hasIncomeKeyword ||
+      (ruleHit && resolveCategoryMetadata(ruleHit.category).isIncome)
+    ) {
       type = 'income';
     } else if (csvHasSignedNegatives) {
       // In a signed CSV where outflows are negative (-14.75) and inflows are unsigned positive (2500.00)

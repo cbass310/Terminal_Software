@@ -420,17 +420,30 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       <td className="py-2.5 px-3">
                         <select
                           aria-label={`Category for ${tx.cleanMerchant}`}
-                          value={categories.includes(tx.category) ? tx.category : categories[0]}
+                          value={
+                            categories.find(
+                              (c) => c.trim().toLowerCase() === (tx.category || '').trim().toLowerCase()
+                            ) ||
+                            tx.category ||
+                            categories[0]
+                          }
                           onChange={(e) =>
-                            onUpdateTransaction({
-                              ...tx,
-                              category: e.target.value,
-                              isSplit: false,
-                              splits: undefined,
-                            })
+                            onUpdateTransaction(
+                              {
+                                ...tx,
+                                category: e.target.value,
+                                isSplit: false,
+                                splits: undefined,
+                              },
+                              ruleActive
+                            )
                           }
                           className="w-full px-2.5 py-1.5 text-xs font-medium bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-800 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-[#00A86B]"
                         >
+                          {!categories.some(
+                            (c) => c.trim().toLowerCase() === (tx.category || '').trim().toLowerCase()
+                          ) &&
+                            tx.category && <option value={tx.category}>{tx.category}</option>}
                           {categories.map((cat) => (
                             <option key={cat} value={cat}>
                               {cat}
@@ -473,7 +486,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         <div className="flex items-center justify-between gap-2">
                           <label
                             className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-zinc-400 cursor-pointer"
-                            title={`Always categorize ${tx.cleanMerchant} as ${tx.category}`}
+                            title={`Apply "${tx.category}" to all future transactions from ${tx.cleanMerchant}`}
                           >
                             <input
                               type="checkbox"
@@ -485,8 +498,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                               }}
                               className="rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
                             />
-                            <span className="truncate max-w-[135px]">
-                              {ruleActive ? 'Rule active' : 'Always categorize'}
+                            <span className="truncate max-w-[155px]">
+                              {ruleActive ? 'Rule active (all future)' : 'Apply to all future'}
                             </span>
                           </label>
 
