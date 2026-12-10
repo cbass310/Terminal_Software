@@ -90,10 +90,10 @@ function injectGEOSchema() {
         schema = {
             "@context": "https://schema.org",
             "@type": "SoftwareApplication",
-            "name": "Terminal Operator Dashboard",
+            "name": "Ask Terminal Anything — Operations Dashboard",
             "applicationCategory": "FinanceApplication",
             "operatingSystem": "Web Browser",
-            "description": "Institutional-grade retail execution dashboard for +EV sports betting, real-time cross-market arbitrage, and AI-correlated DFS props.",
+            "description": "Unified AI operating system connecting live sports, crypto, and prediction market telemetry, personal finance utilities, and browser-based strategy engines.",
             "publisher": {
                 "@type": "Organization",
                 "name": "Terminal Software"
@@ -223,19 +223,21 @@ function renderGlobalComponents() {
                             Resources
                             <svg class="w-3 h-3 transition-transform group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                         </button>
-                        <div class="absolute left-0 mt-2 w-56 rounded-xl bg-studio/95 backdrop-blur-xl border border-white/10 shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 z-50 overflow-hidden">
+                        <div class="absolute left-0 mt-2 w-60 rounded-xl bg-studio/95 backdrop-blur-xl border border-white/10 shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 z-50 overflow-hidden">
                             <a href="${root}operator.html" class="block px-5 py-3 text-[10px] font-bold text-neon hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between">
                                 Operator Dashboard
                                 <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.8)]"></span>
                             </a>
+                            <a href="${root}dashboard.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-neon uppercase tracking-widest border-b border-white/5">Sports Matrix</a>
+                            <a href="${root}crypto-dashboard.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-b border-white/5">Crypto Radar</a>
+                            <a href="${root}predictions-dashboard.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-[#a855f7] uppercase tracking-widest border-b border-white/5">Prediction Markets</a>
                             <a href="${root}greenbar.html" class="block px-5 py-3 text-[10px] font-bold text-[#00FF41] hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between">
                                 GreenBar Personal Finance
                             </a>
-                            <a href="${root}education.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-b border-white/5">Education Hub</a>
-                            <a href="${root}b2b.html" class="block px-5 py-3 text-[10px] font-bold text-brand hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between">
+                            <a href="${root}games.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-b border-white/5">Terminal Arcade</a>
+                            <a href="${root}b2b.html" class="block px-5 py-3 text-[10px] font-bold text-brand hover:bg-white/10 uppercase tracking-widest flex items-center justify-between">
                                 B2B Consultations
                             </a>
-                            <a href="${root}games.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest">Terminal Arcade</a>
                             <a href="${root}api.html" class="hidden px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-t border-white/5">Developer API</a>
                         </div>
                     </div>
@@ -248,7 +250,8 @@ function renderGlobalComponents() {
                             <svg class="w-3 h-3 transition-transform group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                         </button>
                         <div class="absolute left-0 mt-2 w-52 rounded-xl bg-studio/95 backdrop-blur-xl border border-white/10 shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 z-50 overflow-hidden">
-                            <a href="${root}ev-calculator.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-neon uppercase tracking-widest border-b border-white/5">Calculators</a>
+                            <a href="${root}calculators.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-neon uppercase tracking-widest border-b border-white/5">Calculators</a>
+                            <a href="${root}education.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-b border-white/5">Education Hub</a>
                             <a href="${root}ledger.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-neon uppercase tracking-widest flex items-center justify-between border-b border-white/5">
                                 Public Ledger
                                 <svg class="w-3 h-3 text-neon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
@@ -287,23 +290,26 @@ function renderGlobalComponents() {
                         <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.8)]"></span>
                         Operator Dashboard
                     </a>
+                    <a href="${root}dashboard.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-neon transition">- Sports Matrix</a>
+                    <a href="${root}crypto-dashboard.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Crypto Radar</a>
+                    <a href="${root}predictions-dashboard.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-[#a855f7] transition">- Prediction Markets</a>
                     <a href="${root}greenbar.html" class="block px-6 py-2 text-sm text-[#00FF41] hover:text-white transition">- GreenBar Personal Finance</a>
-                    <a href="${root}education.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Education Hub</a>
-                    <a href="${root}b2b.html" class="block px-6 py-2 text-sm text-brand hover:text-white transition">- B2B Consultations</a>
                     <a href="${root}games.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Terminal Arcade</a>
+                    <a href="${root}b2b.html" class="block px-6 py-2 text-sm text-brand hover:text-white transition">- B2B Consultations</a>
                     <a href="${root}api.html" class="hidden px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Developer API</a>
                 </div>
                 
                 <div class="pt-2 pb-2 border-b border-white/5 my-2">
                     <span class="block px-4 py-2 text-[10px] font-bold text-slate-500 tracking-widest">FREE TOOLS</span>
-                    <a href="${root}ev-calculator.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-neon transition">- Calculators</a>
+                    <a href="${root}calculators.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-neon transition">- Calculators</a>
+                    <a href="${root}education.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Education Hub</a>
                     <a href="${root}ledger.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-neon transition flex items-center gap-2">
                         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                        Verified Ledger
+                        Public Ledger
                     </a>
                     <a href="${root}tracker.html" class="block px-6 py-2 text-sm text-neon hover:text-white transition flex items-center gap-2">
                         <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
-                        Performance Tracker
+                        Tracker
                     </a>
                 </div>
 
@@ -1327,10 +1333,11 @@ function injectAuthModal() {
             }
             try {
                 googleBtn.disabled = true;
+                const cleanReturnUrl = window.location.origin + window.location.pathname + window.location.search;
                 const { error } = await activeDb.auth.signInWithOAuth({
                     provider: 'google',
                     options: {
-                        redirectTo: window.location.href
+                        redirectTo: cleanReturnUrl
                     }
                 });
                 if (error) throw error;
@@ -1440,6 +1447,8 @@ function injectAuthModal() {
         });
     }
 }
+
+window.updateAuthStatus = updateAuthStatus;
 
 // Ensure components populate right after load
 function setupSmartNavbar() {

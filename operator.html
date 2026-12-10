@@ -1,21 +1,19 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Terminal Software Operator Dashboard. Institutional-grade quantitative edge detection, built for the retail bettor.">
-    <title>Operator Dashboard | Terminal Software</title>
-    
-    <link rel="icon" type="image/png" href="assets/images/favicon.png">
-    
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Oswald:wght@700;900&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
-    
-    <style>
-        .hide-scrollbar::-webkit-scrollbar { display: none; }
-        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    </style>
+    <meta name="description" content="Terminal Software Operations &amp; Platform Architecture — Powered by Ask Terminal Anything, unifying live market telemetry, everyday financial utilities, and browser-based strategy engines.">
+    <title>Operations Dashboard | Ask Terminal Anything</title>
 
+    <link rel="icon" type="image/png" href="assets/images/favicon.png">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Oswald:wght@700;900&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -28,6 +26,8 @@
                         redAccent: '#ef4444',
                         neon: '#39FF14',
                         purpleAccent: '#a855f7',
+                        emerald: '#00A86B',
+                        greenbarNeon: '#00FF41',
                     },
                     fontFamily: {
                         heading: ['Montserrat', 'sans-serif'],
@@ -39,355 +39,610 @@
             }
         }
     </script>
-</head>
-<body class="bg-background text-slate-300 font-sans selection:bg-neon selection:text-background overflow-x-hidden relative">
 
-    <div id="ambient-sports" class="fixed top-[-20%] left-[-10%] w-[800px] h-[800px] bg-[radial-gradient(circle_at_center,rgba(57,255,20,0.08)_0%,transparent_60%)] rounded-full pointer-events-none -z-10 transition-opacity duration-700"></div>
-    <div id="ambient-crypto" class="fixed top-[-20%] left-[-10%] w-[800px] h-[800px] bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.08)_0%,transparent_60%)] rounded-full pointer-events-none -z-10 transition-opacity duration-700 opacity-0"></div>
-    <div id="ambient-predictions" class="fixed top-[-20%] left-[-10%] w-[800px] h-[800px] bg-[radial-gradient(circle_at_center,rgba(168,85,247,0.08)_0%,transparent_60%)] rounded-full pointer-events-none -z-10 transition-opacity duration-700 opacity-0"></div>
+    <style>
+        body {
+            background-color: #020617;
+            color: #e2e8f0;
+        }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Subtle scanline matching terminal-ai.html */
+        .scanline {
+            width: 100%;
+            height: 90px;
+            background: linear-gradient(0deg, rgba(0,0,0,0) 0%, rgba(6, 182, 212, 0.04) 50%, rgba(0,0,0,0) 100%);
+            opacity: 0.14;
+            position: fixed;
+            bottom: 100%;
+            animation: scanline 9s linear infinite;
+            pointer-events: none;
+            z-index: 45;
+        }
+        @keyframes scanline {
+            0% { bottom: 100%; }
+            100% { bottom: -100px; }
+        }
+
+        /* Flagship dark-glass terminal corner brackets */
+        .terminal-panel {
+            position: relative;
+        }
+        .terminal-panel::before,
+        .terminal-panel::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border: 1px solid rgba(6, 182, 212, 0.35);
+            pointer-events: none;
+            transition: border-color 0.25s ease;
+        }
+        .terminal-panel::before {
+            top: -1px;
+            left: -1px;
+            border-right: none;
+            border-bottom: none;
+            border-top-left-radius: 6px;
+        }
+        .terminal-panel::after {
+            bottom: -1px;
+            right: -1px;
+            border-left: none;
+            border-top: none;
+            border-bottom-right-radius: 6px;
+        }
+        .terminal-panel:hover::before,
+        .terminal-panel:hover::after {
+            border-color: rgba(6, 182, 212, 0.75);
+        }
+    </style>
+</head>
+<body class="bg-background text-slate-300 font-sans antialiased selection:bg-cyanAccent selection:text-background flex flex-col min-h-screen relative overflow-x-hidden">
+
+    <div class="scanline" aria-hidden="true"></div>
+
+    <!-- Ambient Flagship Dark-Glass Glows -->
+    <div class="fixed top-0 left-1/2 -translate-x-1/2 w-[900px] h-[460px] bg-cyanAccent/10 blur-[160px] rounded-full pointer-events-none -z-10" aria-hidden="true"></div>
+    <div class="fixed bottom-0 right-0 w-[640px] h-[520px] bg-neon/5 blur-[160px] rounded-full pointer-events-none -z-10" aria-hidden="true"></div>
+    <div class="fixed top-1/2 left-0 w-[480px] h-[480px] bg-purpleAccent/5 blur-[150px] rounded-full pointer-events-none -z-10" aria-hidden="true"></div>
 
     <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
 
-    <header class="relative pt-24 pb-16 overflow-hidden px-6 text-center border-b border-white/5">
-        <div class="max-w-4xl mx-auto relative z-10">
-            <div class="inline-flex items-center gap-3 bg-white/5 border border-white/10 rounded-full px-4 py-1.5 mb-8 shadow-[0_0_15px_rgba(6,182,212,0.15)]">
-                <span class="w-2 h-2 rounded-full bg-cyanAccent animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.8)]" id="hero-pulse"></span>
-                <span class="font-mono text-[10px] text-cyanAccent uppercase tracking-widest font-bold">Ask Terminal Anything // Terminal A.I. Co-Pilot</span>
+    <!-- HERO SECTION: THE TERMINAL OPERATING SYSTEM -->
+    <header class="relative pt-20 pb-16 sm:pt-24 sm:pb-20 px-4 sm:px-6 lg:px-8 border-b border-white/10 overflow-hidden">
+        <div class="max-w-5xl mx-auto text-center relative z-10">
+            <div class="inline-flex items-center gap-2.5 bg-cyanAccent/10 border border-cyanAccent/30 rounded-full px-4 py-1.5 mb-7 shadow-[0_0_20px_rgba(6,182,212,0.18)]">
+                <span class="font-mono text-[10px] sm:text-xs text-cyanAccent uppercase tracking-widest font-bold">
+                    • SYSTEM ARCHITECTURE // UNIFIED AI OS
+                </span>
             </div>
-            
-            <h1 class="font-impact text-5xl sm:text-6xl md:text-8xl text-white uppercase tracking-tight leading-none mb-6">
-                Stop Gambling.<br>
-                <span id="header-accent" class="text-transparent bg-clip-text bg-gradient-to-r from-neon to-green-600 transition-colors duration-500">Start Operating.</span>
+
+            <h1 class="font-heading text-4xl sm:text-6xl md:text-7xl font-black text-white uppercase tracking-tight leading-[1.05] mb-4" style="text-wrap: balance;">
+                Powered By<br>
+                <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent via-emerald-300 to-neon">Ask Terminal Anything</span>
             </h1>
-            
-            <p class="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto mb-10 leading-relaxed">
-                Institutional-grade quantitative data-feeds and momentum telemetry, driven by <strong class="text-white">Ask Terminal Anything</strong> — your <strong class="text-cyanAccent">Terminal A.I. Co-Pilot</strong>. Exploit mathematical inefficiencies across active markets in real-time.
+
+            <p class="font-mono text-xs sm:text-sm font-bold text-cyanAccent uppercase tracking-[0.22em] mb-6">
+                Terminal A.I. Co-Pilot — The Unified Studio Operating System
             </p>
-            
-            <div class="flex flex-col sm:flex-row justify-center items-center gap-4">
-                <a href="store.html" class="w-full sm:w-auto bg-white/5 hover:bg-white/10 text-white font-bold px-8 py-4 rounded-xl border border-white/10 text-sm uppercase tracking-widest transition-all">
-                    View Subscriptions
+
+            <p class="text-slate-300 text-base sm:text-lg max-w-3xl mx-auto leading-relaxed mb-10">
+                <strong class="text-white">ASK TERMINAL ANYTHING</strong> is the central operating system connecting every engine in the Terminal Software ecosystem—unifying real-time sports, crypto, and prediction telemetry, zero-cost personal finance utilities, and browser-based strategy worlds inside one responsive natural-language interface.
+            </p>
+
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
+                <a href="terminal-ai.html" class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 bg-cyanAccent hover:bg-white text-background font-heading font-black text-xs sm:text-sm uppercase tracking-widest px-8 py-4 rounded-xl transition-all duration-300 shadow-[0_0_28px_rgba(6,182,212,0.4)] whitespace-nowrap">
+                    <span>⚡</span>
+                    <span>Launch Ask Terminal Anything</span>
+                    <span>→</span>
                 </a>
-            </div>
-            
-            <div class="flex justify-center mt-12 w-full">
-                <div class="inline-flex bg-white/5 backdrop-blur-xl border border-white/10 rounded-xl p-1 shadow-lg overflow-x-auto hide-scrollbar max-w-full">
-                    <button id="tab-sports" onclick="switchDivision('sports')" class="px-6 md:px-8 py-3 rounded-lg font-heading text-xs md:text-sm font-black tracking-widest uppercase transition-all duration-300 bg-white text-background shadow-md shrink-0">
-                        Sports Telemetry
-                    </button>
-                    <button id="tab-crypto" onclick="switchDivision('crypto')" class="px-6 md:px-8 py-3 rounded-lg font-heading text-xs md:text-sm font-black tracking-widest uppercase transition-all duration-300 text-slate-400 hover:text-white hover:bg-white/5 shrink-0">
-                        Crypto Data-Feed
-                    </button>
-                    <button id="tab-predictions" onclick="switchDivision('predictions')" class="px-6 md:px-8 py-3 rounded-lg font-heading text-xs md:text-sm font-black tracking-widest uppercase transition-all duration-300 text-slate-400 hover:text-white hover:bg-white/5 shrink-0">
-                        Event Contracts
-                    </button>
-                </div>
+                <a href="#ai-os" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white/5 hover:bg-white/10 text-white border border-white/15 hover:border-cyanAccent/50 font-mono font-bold text-xs uppercase tracking-widest px-7 py-4 rounded-xl transition-all duration-300 whitespace-nowrap">
+                    <span>Explore System Blueprint</span>
+                    <svg class="w-4 h-4 text-cyanAccent" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                </a>
             </div>
         </div>
     </header>
 
-    <div id="view-sports" class="transition-opacity duration-500 opacity-100 block">
-        <section class="py-20 px-6 bg-studio/30 border-y border-white/5">
+    <main class="flex-grow relative z-10">
+
+        <!-- SECTION 1: 01. THE AI OPERATING SYSTEM (ASK TERMINAL ANYTHING) -->
+        <section id="ai-os" class="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-white/10 bg-studio/25">
             <div class="max-w-7xl mx-auto">
-                <div class="mb-16">
-                    <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest border-l-4 border-neon pl-4 mb-8">1. The Terminal A.I. Engine</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="bg-white/5 border border-white/10 p-8 rounded-2xl hover:border-neon/30 transition-colors group">
-                            <svg class="w-8 h-8 text-neon mb-4 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path></svg>
-                            <h3 class="font-impact text-xl text-white uppercase tracking-wider mb-2">Multi-League Live Sportsboard</h3>
-                            <p class="text-sm text-slate-400">Real-time scores, spreads, totals, and moneylines across NFL, NBA, NHL, MLB, NCAA, WNBA, and MLS with instant American-to-Implied % conversion.</p>
-                        </div>
-                        <div class="bg-white/5 border border-white/10 p-8 rounded-2xl hover:border-neon/30 transition-colors group">
-                            <svg class="w-8 h-8 text-neon mb-4 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                            <h3 class="font-impact text-xl text-white uppercase tracking-wider mb-2">No VIP Tiers for Live Data</h3>
-                            <p class="text-sm text-slate-400">Unlike competitors, real-time telemetry isn't locked behind a mandatory sales call or a $200+/mo paywall. Unrestricted live data is baked into the standard tier.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="mb-16">
-                    <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest border-l-4 border-neon pl-4 mb-8">2. Live Odds, Intel &amp; Ledger</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="bg-white/5 border border-white/10 p-8 rounded-2xl hover:border-neon/30 transition-colors group">
-                            <h3 class="font-impact text-xl text-white uppercase tracking-wider mb-2">Real-Time Win Probability &amp; Box Score Intel</h3>
-                            <p class="text-sm text-slate-400 mb-4">Click any matchup for live win-probability trendlines, ATS records, key performers, and injury reports.</p>
-                            <div class="bg-neon/10 border border-neon/20 rounded p-3 text-neon font-mono text-[10px] tracking-widest uppercase">⚡ GAME INTEL // LIVE LINESCORE, BOX SCORE STATS &amp; IMPLIED ODDS</div>
-                        </div>
-                        <div class="bg-white/5 border border-white/10 p-8 rounded-2xl hover:border-neon/30 transition-colors group">
-                            <h3 class="font-impact text-xl text-white uppercase tracking-wider mb-2">1-Click Bet Ledger &amp; Performance Tracker</h3>
-                            <p class="text-sm text-slate-400 mb-4">Log plays directly from the Live Sportsboard into your personal <strong class="text-white">Settled Ledger</strong> and monitor bankroll trajectory and ROI on the <strong class="text-white">Performance Tracker</strong>.</p>
-                            <div class="flex items-center gap-2"><span class="bg-neon/15 border border-neon/30 text-neon px-2.5 py-1 rounded text-[10px] font-mono font-black uppercase tracking-widest">[ + LOG PLAY ]</span> <span class="font-mono font-bold text-slate-300 text-xs">Direct Sync &rarr; Ledger &amp; Tracker</span></div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-16">
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
                     <div>
-                        <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest border-l-4 border-neon pl-4 mb-8">3. Cross-Market Telemetry</h2>
-                        <div class="space-y-6">
-                            <div class="bg-white/5 border border-white/10 p-6 rounded-2xl hover:border-cyanAccent/40 transition-colors">
-                                <h3 class="font-impact text-lg text-white uppercase tracking-wider mb-2 flex items-center gap-2">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent shadow-[0_0_8px_rgba(6,182,212,0.8)]"></span>
-                                    Crypto ADX Radar
+                        <p class="font-mono text-[11px] font-bold uppercase tracking-widest text-cyanAccent mb-2">
+                            Core Intelligence Layer
+                        </p>
+                        <h2 class="font-heading text-2xl sm:text-3xl md:text-4xl font-black text-white uppercase tracking-tight">
+                            01. The AI Operating System <span class="text-cyanAccent">(Ask Terminal Anything)</span>
+                        </h2>
+                    </div>
+                    <p class="text-slate-400 text-sm max-w-md leading-relaxed">
+                        One persistent Terminal A.I. Co-pilot wired directly into every dashboard, ticker, matchup card, and headline across the platform.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Pillar A: Global Co-pilot Modal -->
+                    <article class="terminal-panel bg-studio/75 backdrop-blur-xl border border-cyanAccent/30 hover:border-cyanAccent/70 rounded-2xl p-7 flex flex-col justify-between transition-all duration-300 shadow-[0_0_30px_rgba(6,182,212,0.08)]">
+                        <div>
+                            <div class="flex items-center justify-between gap-3 mb-5">
+                                <div class="w-11 h-11 rounded-xl bg-cyanAccent/10 border border-cyanAccent/30 flex items-center justify-center text-cyanAccent font-mono font-black text-base">
+                                    &gt;_
+                                </div>
+                                <span class="font-mono text-[10px] uppercase tracking-widest text-cyanAccent font-bold">
+                                    Site-Wide Layer
+                                </span>
+                            </div>
+                            <h3 class="font-heading text-lg font-black text-white uppercase tracking-wide mb-3">
+                                Global Co-pilot Modal
+                            </h3>
+                            <p class="text-sm text-slate-300 leading-relaxed mb-6">
+                                Accessible on every dashboard with one-click <span class="font-mono text-cyanAccent font-bold">[ Ask AI ]</span> triggers embedded directly on crypto tickers, sports matchups, prediction contracts, and breaking news headlines.
+                            </p>
+                        </div>
+                        <div class="pt-4 border-t border-white/10">
+                            <p class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mb-2.5">Try an inline trigger:</p>
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button" onclick="triggerCopilotDemo('Give me a quick cross-market briefing covering top live sports matchups, BTC momentum, and key prediction markets today.')" class="px-3 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-[10px] font-bold uppercase tracking-wider transition-all whitespace-nowrap">
+                                    [ Ask AI ] Daily Briefing
+                                </button>
+                                <button type="button" onclick="triggerCopilotDemo('Analyze current BTC and ETH momentum regimes and major macro catalysts.')" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-cyanAccent/20 text-slate-200 hover:text-cyanAccent border border-white/15 hover:border-cyanAccent/40 font-mono text-[10px] font-bold uppercase tracking-wider transition-all whitespace-nowrap">
+                                    [ Ask AI ] Crypto Pulse
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+
+                    <!-- Pillar B: Contextual Intelligence -->
+                    <article class="terminal-panel bg-studio/75 backdrop-blur-xl border border-white/10 hover:border-neon/60 rounded-2xl p-7 flex flex-col justify-between transition-all duration-300">
+                        <div>
+                            <div class="flex items-center justify-between gap-3 mb-5">
+                                <div class="w-11 h-11 rounded-xl bg-neon/10 border border-neon/30 flex items-center justify-center text-neon">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                                </div>
+                                <span class="font-mono text-[10px] uppercase tracking-widest text-neon font-bold">
+                                    Zero Tab Switching
+                                </span>
+                            </div>
+                            <h3 class="font-heading text-lg font-black text-white uppercase tracking-wide mb-3">
+                                Contextual Intelligence
+                            </h3>
+                            <p class="text-sm text-slate-300 leading-relaxed mb-6">
+                                Automatically detects query intent and shifts seamlessly between <strong class="text-white">Sports</strong>, <strong class="text-white">Crypto</strong>, <strong class="text-white">Macro</strong>, and <strong class="text-white">Prediction</strong> telemetry without forcing you to change pages or reconfigure filters.
+                            </p>
+                        </div>
+                        <div class="pt-4 border-t border-white/10 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[11px] text-slate-400">
+                            <span class="text-neon font-bold">Sports</span>
+                            <span aria-hidden="true">·</span>
+                            <span class="text-cyanAccent font-bold">Crypto</span>
+                            <span aria-hidden="true">·</span>
+                            <span class="text-brand font-bold">Macro</span>
+                            <span aria-hidden="true">·</span>
+                            <span class="text-purpleAccent font-bold">Predictions</span>
+                        </div>
+                    </article>
+
+                    <!-- Pillar C: Daily Command Deck -->
+                    <article class="terminal-panel bg-studio/75 backdrop-blur-xl border border-white/10 hover:border-purpleAccent/60 rounded-2xl p-7 flex flex-col justify-between transition-all duration-300">
+                        <div>
+                            <div class="flex items-center justify-between gap-3 mb-5">
+                                <div class="w-11 h-11 rounded-xl bg-purpleAccent/10 border border-purpleAccent/30 flex items-center justify-center text-purpleAccent">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10"/></svg>
+                                </div>
+                                <span class="font-mono text-[10px] uppercase tracking-widest text-purpleAccent font-bold">
+                                    Flagship Workspace
+                                </span>
+                            </div>
+                            <h3 class="font-heading text-lg font-black text-white uppercase tracking-wide mb-3">
+                                Daily Command Deck
+                            </h3>
+                            <p class="text-sm text-slate-300 leading-relaxed mb-6">
+                                Combines live local weather radar, global crypto KPIs, macro stock index pulse, and an actionable <strong class="text-white">Global Intel Wire</strong> into one morning-to-midnight operational hub.
+                            </p>
+                        </div>
+                        <div class="pt-4 border-t border-white/10 flex items-center justify-between">
+                            <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">Weather · Macro · Intel Wire</span>
+                            <a href="terminal-ai.html" class="font-mono text-xs font-bold text-cyanAccent hover:text-white transition-colors whitespace-nowrap">
+                                Open Deck →
+                            </a>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: 02. MULTI-DIVISION DATA ENGINES -->
+        <section id="data-engines" class="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-white/10">
+            <div class="max-w-7xl mx-auto">
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+                    <div>
+                        <p class="font-mono text-[11px] font-bold uppercase tracking-widest text-neon mb-2">
+                            Live Market Telemetry &amp; Studio Divisions
+                        </p>
+                        <h2 class="font-heading text-2xl sm:text-3xl md:text-4xl font-black text-white uppercase tracking-tight">
+                            02. Multi-Division Data Engines
+                        </h2>
+                    </div>
+                    <p class="text-slate-400 text-sm max-w-md leading-relaxed">
+                        Three live quantitative terminals paired with sovereign personal finance software and browser-native strategy simulations.
+                    </p>
+                </div>
+
+                <!-- Primary 3-Column Market Telemetry Engines -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                    <!-- Sports Matrix -->
+                    <article class="terminal-panel bg-studio/70 backdrop-blur-xl border border-neon/25 hover:border-neon/70 rounded-2xl p-7 flex flex-col justify-between transition-all duration-300">
+                        <div>
+                            <div class="flex items-center justify-between mb-5">
+                                <span class="w-11 h-11 rounded-xl bg-neon/10 border border-neon/30 flex items-center justify-center text-neon text-xl">⚡</span>
+                                <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-neon">Engine 01</span>
+                            </div>
+                            <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide mb-3">
+                                Sports Matrix
+                            </h3>
+                            <p class="text-sm text-slate-300 leading-relaxed mb-6">
+                                Multi-league live scoreboards across NFL, NBA, NHL, MLB, NCAA, WNBA, and MLS—complete with clickable box scores, highlights, win probability, and real-time implied market odds.
+                            </p>
+                        </div>
+                        <div class="pt-4 border-t border-white/10">
+                            <a href="dashboard.html" class="w-full inline-flex items-center justify-center gap-2 bg-neon/10 hover:bg-neon text-neon hover:text-background border border-neon/30 font-mono text-xs font-bold uppercase tracking-widest py-3 px-4 rounded-xl transition-all whitespace-nowrap">
+                                <span>Open Sports Matrix</span>
+                                <span>→</span>
+                            </a>
+                        </div>
+                    </article>
+
+                    <!-- Crypto Radar -->
+                    <article class="terminal-panel bg-studio/70 backdrop-blur-xl border border-cyanAccent/25 hover:border-cyanAccent/70 rounded-2xl p-7 flex flex-col justify-between transition-all duration-300">
+                        <div>
+                            <div class="flex items-center justify-between mb-5">
+                                <span class="w-11 h-11 rounded-xl bg-cyanAccent/10 border border-cyanAccent/30 flex items-center justify-center text-cyanAccent text-xl">🪙</span>
+                                <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-cyanAccent">Engine 02</span>
+                            </div>
+                            <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide mb-3">
+                                Crypto Radar
+                            </h3>
+                            <p class="text-sm text-slate-300 leading-relaxed mb-6">
+                                Real-time ADX momentum scanners, automated trend-vs-chop regime analysis, 10-year BTC monthly seasonality heatmaps, and live global digital-asset market telemetry.
+                            </p>
+                        </div>
+                        <div class="pt-4 border-t border-white/10">
+                            <a href="crypto-dashboard.html" class="w-full inline-flex items-center justify-center gap-2 bg-cyanAccent/10 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/30 font-mono text-xs font-bold uppercase tracking-widest py-3 px-4 rounded-xl transition-all whitespace-nowrap">
+                                <span>Open Crypto Radar</span>
+                                <span>→</span>
+                            </a>
+                        </div>
+                    </article>
+
+                    <!-- Prediction Matrix -->
+                    <article class="terminal-panel bg-studio/70 backdrop-blur-xl border border-purpleAccent/25 hover:border-purpleAccent/70 rounded-2xl p-7 flex flex-col justify-between transition-all duration-300">
+                        <div>
+                            <div class="flex items-center justify-between mb-5">
+                                <span class="w-11 h-11 rounded-xl bg-purpleAccent/10 border border-purpleAccent/30 flex items-center justify-center text-purpleAccent text-xl">🌍</span>
+                                <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-purpleAccent">Engine 03</span>
+                            </div>
+                            <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide mb-3">
+                                Prediction Matrix
+                            </h3>
+                            <p class="text-sm text-slate-300 leading-relaxed mb-6">
+                                Live Polymarket &amp; Kalshi probability feeds, multi-outcome frontrunner tracking, 24H liquidity monitoring, and macro catalyst analysis across politics, finance, and tech.
+                            </p>
+                        </div>
+                        <div class="pt-4 border-t border-white/10">
+                            <a href="predictions-dashboard.html" class="w-full inline-flex items-center justify-center gap-2 bg-purpleAccent/10 hover:bg-purpleAccent text-purpleAccent hover:text-background border border-purpleAccent/30 font-mono text-xs font-bold uppercase tracking-widest py-3 px-4 rounded-xl transition-all whitespace-nowrap">
+                                <span>Open Prediction Matrix</span>
+                                <span>→</span>
+                            </a>
+                        </div>
+                    </article>
+                </div>
+
+                <!-- Secondary 2-Column Strip: Green Bar Utilities & Terminal Arcade -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Green Bar Utilities -->
+                    <article class="bg-[#030906]/90 backdrop-blur-xl border border-[#00A86B]/40 hover:border-[#00FF41]/80 rounded-2xl p-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 transition-all duration-300">
+                        <div class="flex items-start gap-4">
+                            <div class="w-12 h-12 rounded-xl bg-black border border-[#00A86B]/50 flex items-center justify-center shrink-0">
+                                <svg viewBox="0 0 24 24" class="w-7 h-7" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12 2L4 5.2V11.2C4 16.25 7.41 20.86 12 22C16.59 20.86 20 16.25 20 11.2V5.2L12 2Z" stroke="#10B981" stroke-width="1.8" stroke-linejoin="round"/><rect x="7.5" y="8" width="9" height="1.8" rx="0.9" fill="#10B981"/><rect x="7.5" y="11.2" width="7" height="1.8" rx="0.9" fill="#10B981"/><rect x="7.5" y="14.4" width="4.8" height="1.8" rx="0.9" fill="#F59E0B"/></svg>
+                            </div>
+                            <div>
+                                <p class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#00FF41] mb-1">Utilities Division</p>
+                                <h3 class="font-heading text-lg font-black text-white uppercase tracking-wide mb-1.5">
+                                    Green Bar Utilities
                                 </h3>
-                                <p class="text-sm text-slate-400">Real-time crypto momentum scanning, trend strength (ADX) gauges, and regime analysis across major assets.</p>
+                                <p class="text-sm text-slate-300 leading-relaxed">
+                                    Zero-cost personal budgeting, classic rollover categories, 12-month PDF statement stitching, and net-worth tracking without recurring SaaS subscriptions.
+                                </p>
                             </div>
-                            <div class="bg-white/5 border border-white/10 p-6 rounded-2xl hover:border-purpleAccent/40 transition-colors">
-                                <h3 class="font-impact text-lg text-white uppercase tracking-wider mb-2 flex items-center gap-2">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-purpleAccent shadow-[0_0_8px_rgba(168,85,247,0.8)]"></span>
-                                    Prediction Markets Matrix
+                        </div>
+                        <a href="greenbar.html" class="w-full sm:w-auto shrink-0 inline-flex items-center justify-center bg-[#00A86B]/20 hover:bg-[#00FF41] text-[#00FF41] hover:text-black border border-[#00A86B]/50 font-mono text-xs font-bold uppercase tracking-widest py-3 px-5 rounded-xl transition-all whitespace-nowrap">
+                            Explore GreenBar →
+                        </a>
+                    </article>
+
+                    <!-- Terminal Arcade -->
+                    <article class="bg-studio/70 backdrop-blur-xl border border-brand/30 hover:border-brand/80 rounded-2xl p-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 transition-all duration-300">
+                        <div class="flex items-start gap-4">
+                            <div class="w-12 h-12 rounded-xl bg-background border border-brand/40 flex items-center justify-center text-brand text-2xl shrink-0">
+                                🕹️
+                            </div>
+                            <div>
+                                <p class="font-mono text-[10px] font-bold uppercase tracking-widest text-brand mb-1">Strategy &amp; Simulation</p>
+                                <h3 class="font-heading text-lg font-black text-white uppercase tracking-wide mb-1.5">
+                                    Terminal Arcade
                                 </h3>
-                                <p class="text-sm text-slate-400">Live event-contract probabilities, 24H volume tracking, and market-shift telemetry.</p>
+                                <p class="text-sm text-slate-300 leading-relaxed">
+                                    Browser-based sports sims, business tycoons, dynasty drafts, and daily card &amp; logic challenges—instant play with zero pay-to-win walls.
+                                </p>
                             </div>
                         </div>
-                    </div>
-
-                    <div>
-                        <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest border-l-4 border-neon pl-4 mb-8">4. Execution Infrastructure</h2>
-                        <div class="space-y-6">
-                            <!-- A.I. CO-PILOT CARD -->
-                            <div class="bg-white/5 border border-cyanAccent/40 p-6 rounded-2xl hover:border-cyanAccent transition-colors shadow-[0_0_20px_rgba(6,182,212,0.15)] relative overflow-hidden group">
-                                <div class="absolute -top-10 -right-10 w-32 h-32 bg-cyanAccent/10 blur-[50px] rounded-full pointer-events-none transition-all duration-700"></div>
-                                <h3 class="font-impact text-lg text-cyanAccent uppercase tracking-wider relative z-10 flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse"></span> Ask Terminal Anything</h3>
-                                <p class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mb-2.5 pl-3.5 relative z-10">Terminal A.I. Co-Pilot</p>
-                                <p class="text-sm text-slate-300 relative z-10">Engage the Master Node via natural language. Instantly query live matchups, win probabilities, crypto momentum, and prediction market shifts without touching a menu.</p>
-                            </div>
-
-                            <div class="bg-white/5 border border-white/10 p-6 rounded-2xl hover:border-neon/30 transition-colors">
-                                <h3 class="font-impact text-lg text-white uppercase tracking-wider mb-2">Real-Time Telegram Alerts</h3>
-                                <p class="text-sm text-slate-400">A direct firehose to your phone. Get push notifications the second a massive edge crosses our mathematical threshold to beat the line movement.</p>
-                            </div>
-                            <div class="bg-white/5 border border-white/10 p-6 rounded-2xl hover:border-neon/30 transition-colors">
-                                <h3 class="font-impact text-lg text-white uppercase tracking-wider mb-2">The "Operator" Bet Ledger</h3>
-                                <p class="text-sm text-slate-400">A day-trader style portfolio tracker. Log your bets, track Actual Fill Price, and flag sportsbooks that are limiting your accounts.</p>
-                            </div>
-                            <div class="bg-white/5 border border-white/10 p-6 rounded-2xl hover:border-neon/30 transition-colors">
-                                <h3 class="font-impact text-lg text-white uppercase tracking-wider mb-2">Quantitative Calculator Suite</h3>
-                                <p class="text-sm text-slate-400">Instant access to our live free quantitative tools, including Arbitrage, Expected Value (+EV), and Kelly/Bankroll sizing calculators.</p>
-                            </div>
-                        </div>
-                    </div>
+                        <a href="games.html" class="w-full sm:w-auto shrink-0 inline-flex items-center justify-center bg-brand/15 hover:bg-brand text-brand hover:text-background border border-brand/40 font-mono text-xs font-bold uppercase tracking-widest py-3 px-5 rounded-xl transition-all whitespace-nowrap">
+                            Enter Arcade →
+                        </a>
+                    </article>
                 </div>
             </div>
         </section>
-    </div>
 
-    <div id="view-crypto" class="transition-opacity duration-500 opacity-0 hidden">
-        <section class="py-20 px-6 bg-studio/30 border-y border-white/5">
+        <!-- SECTION 3: 03. PERSONAL TRACKING & MARKET ROUTING -->
+        <section id="tracking-routing" class="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 border-b border-white/10 bg-studio/25">
             <div class="max-w-7xl mx-auto">
-                <div class="mb-16">
-                    <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest border-l-4 border-cyanAccent pl-4 mb-8">1. Terminal A.I. Crypto Radar</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="bg-white/5 border border-white/10 p-8 rounded-2xl hover:border-cyanAccent/30 transition-colors group">
-                            <svg class="w-8 h-8 text-cyanAccent mb-4 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path></svg>
-                            <h3 class="font-impact text-xl text-white uppercase tracking-wider mb-2">24/7 Exchange Scanning</h3>
-                            <p class="text-sm text-slate-400">Continuous momentum scraping. Terminal A.I. monitors volume bursts and volatility across centralized exchanges and decentralized venues globally.</p>
-                        </div>
-                        <div class="bg-white/5 border border-white/10 p-8 rounded-2xl hover:border-cyanAccent/30 transition-colors group">
-                            <svg class="w-8 h-8 text-cyanAccent mb-4 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                            <h3 class="font-impact text-xl text-white uppercase tracking-wider mb-2">Sub-Second Processing</h3>
-                            <p class="text-sm text-slate-400">Institutional grade feeds. View live calculations of market floors, ceilings, and momentum indicators without rate-limiting constraints.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="mb-16">
-                    <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest border-l-4 border-cyanAccent pl-4 mb-8">2. Momentum & Regime Feeds</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="bg-white/5 border border-white/10 p-8 rounded-2xl hover:border-cyanAccent/30 transition-colors group">
-                            <h3 class="font-impact text-xl text-white uppercase tracking-wider mb-2">Live Regime Analysis</h3>
-                            <p class="text-sm text-slate-400 mb-4">Instantly identifying whether an asset is in a HOT trending phase, breaking down, or stuck in CHOP consolidation.</p>
-                            <div class="bg-cyanAccent/10 border border-cyanAccent/20 rounded p-3 text-cyanAccent font-mono text-[10px] tracking-widest uppercase">🟢 STATUS: HOT READY TO STRIKE | ACTIVE SCAN</div>
-                        </div>
-                        <div class="bg-white/5 border border-white/10 p-8 rounded-2xl hover:border-cyanAccent/30 transition-colors group">
-                            <h3 class="font-impact text-xl text-white uppercase tracking-wider mb-2">Mathematical Momentum (ADX)</h3>
-                            <p class="text-sm text-slate-400 mb-4">Stop relying on gut feelings. Our radar displays the exact ADX metric and calculates precise 80H floor/ceiling ranges for every asset.</p>
-                            <div class="flex items-center gap-2"><span class="bg-slate-500/20 border border-slate-500/30 text-slate-400 px-2 py-1 rounded text-[10px] font-black uppercase tracking-widest">ADX VELOCITY</span> <span class="font-heading font-black text-cyanAccent text-sm">46.87</span></div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-16">
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
                     <div>
-                        <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest border-l-4 border-cyanAccent pl-4 mb-8">3. Signal Radar Generator</h2>
-                        <div class="space-y-6">
-                            <div class="bg-white/5 border border-white/10 p-6 rounded-2xl hover:border-cyanAccent/30 transition-colors">
-                                <h3 class="font-impact text-lg text-white uppercase tracking-wider mb-2">Active Trend Bursts</h3>
-                                <p class="text-sm text-slate-400">The engine automatically aggregates assets breaking through momentum thresholds and populates them as actionable signals on the dashboard.</p>
-                            </div>
-                            <div class="bg-white/5 border border-white/10 p-6 rounded-2xl hover:border-cyanAccent/30 transition-colors">
-                                <h3 class="font-impact text-lg text-white uppercase tracking-wider mb-2">DFS-Style Visual UI</h3>
-                                <p class="text-sm text-slate-400">Review assets in a clean, high-density format featuring native sparkline graphs visually plotting the last 24H of momentum shifts.</p>
-                            </div>
-                        </div>
+                        <p class="font-mono text-[11px] font-bold uppercase tracking-widest text-cyanAccent mb-2">
+                            Informational Analytics &amp; Source Links
+                        </p>
+                        <h2 class="font-heading text-2xl sm:text-3xl md:text-4xl font-black text-white uppercase tracking-tight">
+                            03. Personal Tracking &amp; Market Routing
+                        </h2>
                     </div>
-
-                    <div>
-                        <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest border-l-4 border-cyanAccent pl-4 mb-8">4. Execution Infrastructure</h2>
-                        <div class="space-y-6">
-                            <!-- NEW A.I. COPILOT CARD -->
-                            <div class="bg-white/5 border border-cyanAccent/40 p-6 rounded-2xl hover:border-cyanAccent transition-colors shadow-[0_0_20px_rgba(6,182,212,0.15)] relative overflow-hidden group">
-                                <div class="absolute -top-10 -right-10 w-32 h-32 bg-cyanAccent/10 blur-[50px] rounded-full pointer-events-none transition-all duration-700"></div>
-                                <h3 class="font-impact text-lg text-cyanAccent uppercase tracking-wider mb-2 relative z-10 flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse"></span> Terminal A.I. Copilot</h3>
-                                <p class="text-sm text-slate-300 relative z-10">Command the crypto telemetry engine via chat. Instantly pull up momentum scores and asset regime states directly from the master node.</p>
-                            </div>
-
-                            <div class="bg-white/5 border border-white/10 p-6 rounded-2xl hover:border-cyanAccent/30 transition-colors">
-                                <h3 class="font-impact text-lg text-white uppercase tracking-wider mb-2">Real-Time Telegram Alerts</h3>
-                                <p class="text-sm text-slate-400">Get push notifications sent directly to your phone the exact second a major crypto asset triggers an algorithmic transition phase.</p>
-                            </div>
-                            <div class="bg-white/5 border border-white/10 p-6 rounded-2xl hover:border-cyanAccent/30 transition-colors">
-                                <h3 class="font-impact text-lg text-white uppercase tracking-wider mb-2">Direct API Endpoints</h3>
-                                <p class="text-sm text-slate-400">Connect the Terminal Software firehose directly into your own algorithmic execution bots via our REST API interface.</p>
-                            </div>
-                            <div class="bg-white/5 border border-white/10 p-6 rounded-2xl hover:border-cyanAccent/30 transition-colors">
-                                <h3 class="font-impact text-lg text-white uppercase tracking-wider mb-2">Custom Ticker Filtering</h3>
-                                <p class="text-sm text-slate-400">Sort the data the way you want to see it. Instantly filter thousands of active tokens by Volume, Market Cap, or Peak Velocity.</p>
-                            </div>
-                        </div>
-                    </div>
+                    <p class="text-slate-400 text-sm max-w-md leading-relaxed">
+                        Built for disciplined quantitative tracking and fast verification—keeping all positions simulated and all source links one click away.
+                    </p>
                 </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- 1-CLICK PORTFOLIO TRACKER -->
+                    <article class="terminal-panel bg-studio/75 backdrop-blur-xl border border-cyanAccent/25 hover:border-cyanAccent/60 rounded-2xl p-8 flex flex-col justify-between transition-all duration-300">
+                        <div>
+                            <div class="flex items-center justify-between gap-3 mb-5">
+                                <div class="w-11 h-11 rounded-xl bg-cyanAccent/10 border border-cyanAccent/30 flex items-center justify-center text-cyanAccent">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                                </div>
+                                <span class="font-mono text-[10px] uppercase tracking-widest text-cyanAccent font-bold">
+                                    Personal Analytics Log
+                                </span>
+                            </div>
+                            <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide mb-3">
+                                1-Click Portfolio Tracker
+                            </h3>
+                            <p class="text-sm text-slate-300 leading-relaxed mb-6">
+                                Track simulated positions, benchmark implied probabilities, and review historical accuracy inside your personal performance ledger—built strictly for informational analytics with zero wagers placed.
+                            </p>
+                        </div>
+                        <div class="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+                            <span class="font-mono text-[11px] text-slate-400">Simulated Positions · Implied Benchmarks</span>
+                            <div class="flex items-center gap-3">
+                                <a href="tracker.html" class="font-mono text-xs font-bold text-cyanAccent hover:text-white transition-colors whitespace-nowrap">
+                                    Open Tracker →
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+
+                    <!-- DIRECT SOURCE ROUTING -->
+                    <article class="terminal-panel bg-studio/75 backdrop-blur-xl border border-purpleAccent/25 hover:border-purpleAccent/60 rounded-2xl p-8 flex flex-col justify-between transition-all duration-300">
+                        <div>
+                            <div class="flex items-center justify-between gap-3 mb-5">
+                                <div class="w-11 h-11 rounded-xl bg-purpleAccent/10 border border-purpleAccent/30 flex items-center justify-center text-purpleAccent">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                                </div>
+                                <span class="font-mono text-[10px] uppercase tracking-widest text-purpleAccent font-bold">
+                                    Verified Deep Links
+                                </span>
+                            </div>
+                            <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide mb-3">
+                                Direct Source Routing
+                            </h3>
+                            <p class="text-sm text-slate-300 leading-relaxed mb-6">
+                                Jump seamlessly from live telemetry cards straight to official public market pages, box scores, and external exchanges.
+                            </p>
+                        </div>
+                        <div class="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+                            <span class="font-mono text-[11px] text-slate-400">Box Scores · Polymarket · Kalshi · CoinGecko</span>
+                            <a href="predictions-dashboard.html" class="font-mono text-xs font-bold text-purpleAccent hover:text-white transition-colors whitespace-nowrap">
+                                Inspect Feeds →
+                            </a>
+                        </div>
+                    </article>
+                </div>
+
+                <!-- Legacy alert channel intentionally preserved as hidden non-destructive container -->
+                <div class="hidden" aria-hidden="true" data-legacy-channel="disabled"></div>
             </div>
         </section>
-    </div>
 
-    <div id="view-predictions" class="transition-opacity duration-500 opacity-0 hidden">
-        <section class="py-20 px-6 bg-studio/30 border-y border-white/5">
+        <!-- SECTION 4: 04. SMART SIGNAL CURATION & FILTERING -->
+        <section id="signal-curation" class="py-16 sm:py-20 px-4 sm:px-6 lg:px-8">
             <div class="max-w-7xl mx-auto">
-                <div class="mb-16">
-                    <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest border-l-4 border-purpleAccent pl-4 mb-8">1. Terminal A.I. Prediction Matrix</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="bg-white/5 border border-white/10 p-8 rounded-2xl hover:border-purpleAccent/30 transition-colors group">
-                            <svg class="w-8 h-8 text-purpleAccent mb-4 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                            <h3 class="font-impact text-xl text-white uppercase tracking-wider mb-2">Institutional Prediction Markets</h3>
-                            <p class="text-sm text-slate-400">Direct integration with Kalshi and Polymarket order books. Track real-world events, politics, economics, and pop culture directly at the source.</p>
-                        </div>
-                        <div class="bg-white/5 border border-white/10 p-8 rounded-2xl hover:border-purpleAccent/30 transition-colors group">
-                            <svg class="w-8 h-8 text-purpleAccent mb-4 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                            <h3 class="font-impact text-xl text-white uppercase tracking-wider mb-2">Event Contract Telemetry</h3>
-                            <p class="text-sm text-slate-400">We bypass the noise. Instantly view 24H Volume flows, target end dates, and exact Liquidity Pool depth across thousands of global contracts.</p>
-                        </div>
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+                    <div>
+                        <p class="font-mono text-[11px] font-bold uppercase tracking-widest text-purpleAccent mb-2">
+                            Noise Reduction Pipeline
+                        </p>
+                        <h2 class="font-heading text-2xl sm:text-3xl md:text-4xl font-black text-white uppercase tracking-tight">
+                            04. Smart Signal Curation &amp; Filtering
+                        </h2>
                     </div>
+                    <p class="text-slate-400 text-sm max-w-md leading-relaxed">
+                        Every feed applies automated sector classification and liquidity filtering before data reaches your screen.
+                    </p>
                 </div>
 
-                <div class="mb-16">
-                    <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest border-l-4 border-purpleAccent pl-4 mb-8">2. Whale Flow & Asymmetric Odds</h2>
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="bg-white/5 border border-white/10 p-8 rounded-2xl hover:border-purpleAccent/30 transition-colors group">
-                            <h3 class="font-impact text-xl text-white uppercase tracking-wider mb-2">Whale Sentiment Tracking</h3>
-                            <p class="text-sm text-slate-400 mb-4">Follow the smart money. The matrix analyzes anomalous volume spikes to reveal exactly where institutional capital is flowing before the market shifts.</p>
-                            <div class="bg-purpleAccent/10 border border-purpleAccent/20 rounded p-3 text-purpleAccent font-mono text-[10px] tracking-widest uppercase">🐋 WHALE FLOW: HIGH VOLUME | $1.2M 24H</div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-14">
+                    <!-- SECTOR TARGETING -->
+                    <article class="terminal-panel bg-studio/75 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/50 rounded-2xl p-8 flex flex-col justify-between transition-all duration-300">
+                        <div>
+                            <div class="flex items-center justify-between gap-3 mb-4">
+                                <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">
+                                    Sector Targeting
+                                </h3>
+                                <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-cyanAccent">
+                                    5 Core Verticals
+                                </span>
+                            </div>
+                            <p class="text-sm text-slate-300 leading-relaxed mb-6">
+                                Dynamically isolate high-signal markets across <strong class="text-white">Sports</strong>, <strong class="text-white">Crypto</strong>, <strong class="text-white">Finance &amp; Econ</strong>, <strong class="text-white">Politics</strong>, and <strong class="text-white">Tech</strong> with instant client-side filtering.
+                            </p>
+
+                            <!-- Interactive Sector Preview Filter -->
+                            <div class="flex flex-wrap gap-2 mb-4" role="tablist" aria-label="Sector targeting preview">
+                                <button type="button" role="tab" aria-selected="true" data-sector="sports" onclick="selectSectorPreview('sports')" class="sector-tab px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-cyanAccent text-background transition-colors whitespace-nowrap">Sports</button>
+                                <button type="button" role="tab" aria-selected="false" data-sector="crypto" onclick="selectSectorPreview('crypto')" class="sector-tab px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10 transition-colors whitespace-nowrap">Crypto</button>
+                                <button type="button" role="tab" aria-selected="false" data-sector="finance" onclick="selectSectorPreview('finance')" class="sector-tab px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10 transition-colors whitespace-nowrap">Finance &amp; Econ</button>
+                                <button type="button" role="tab" aria-selected="false" data-sector="politics" onclick="selectSectorPreview('politics')" class="sector-tab px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10 transition-colors whitespace-nowrap">Politics</button>
+                                <button type="button" role="tab" aria-selected="false" data-sector="tech" onclick="selectSectorPreview('tech')" class="sector-tab px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10 transition-colors whitespace-nowrap">Tech</button>
+                            </div>
                         </div>
-                        <div class="bg-white/5 border border-white/10 p-8 rounded-2xl hover:border-purpleAccent/30 transition-colors group">
-                            <h3 class="font-impact text-xl text-white uppercase tracking-wider mb-2">Probability Discrepancies</h3>
-                            <p class="text-sm text-slate-400 mb-4">Our mathematical engine automatically converts percentage-based probability outcomes into standard American Moneylines for seamless edge-hunting.</p>
-                            <div class="flex items-center gap-2"><span class="bg-purpleAccent/20 border border-purpleAccent/30 text-purpleAccent px-2 py-1 rounded text-[10px] font-black uppercase tracking-widest">IMPLIED: 18.5%</span> <span class="font-heading font-black text-white text-sm">ML: +441</span></div>
+
+                        <div id="sector-preview-box" class="bg-background/80 border border-white/10 rounded-xl p-4 font-mono text-xs text-slate-300 leading-relaxed">
+                            <span class="text-neon font-bold uppercase">SPORTS FEED:</span> Live NFL, NBA, NHL, MLB, NCAA, WNBA &amp; MLS scoreboards, box scores, win probabilities, and implied market lines.
                         </div>
-                    </div>
+                    </article>
+
+                    <!-- DEAD NODE CULLING -->
+                    <article class="terminal-panel bg-studio/75 backdrop-blur-xl border border-white/10 hover:border-purpleAccent/50 rounded-2xl p-8 flex flex-col justify-between transition-all duration-300">
+                        <div>
+                            <div class="flex items-center justify-between gap-3 mb-4">
+                                <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">
+                                    Dead Node Culling
+                                </h3>
+                                <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-purpleAccent">
+                                    Liquidity Guard
+                                </span>
+                            </div>
+                            <p class="text-sm text-slate-300 leading-relaxed mb-6">
+                                Sort by highest 24H volume, deepest liquidity pool, or nearest resolution window. Our ingestion layer automatically strips out <span class="font-mono text-white font-bold">$0-volume</span> and inactive markets so you only see live, liquid data.
+                            </p>
+                        </div>
+
+                        <div class="bg-background/80 border border-white/10 rounded-xl p-4 space-y-2.5 font-mono text-xs">
+                            <div class="flex items-center justify-between text-slate-400">
+                                <span>$0-Volume / Stale Nodes</span>
+                                <span class="text-redAccent font-bold uppercase">Auto-Culled</span>
+                            </div>
+                            <div class="flex items-center justify-between text-slate-300 border-t border-white/5 pt-2.5">
+                                <span>Active High-Liquidity Contracts</span>
+                                <span class="text-neon font-bold uppercase">Prioritized Live</span>
+                            </div>
+                            <div class="flex items-center justify-between text-slate-300 border-t border-white/5 pt-2.5">
+                                <span>Sort Modes</span>
+                                <span class="text-cyanAccent font-bold">Volume · Liquidity · Ending Soon</span>
+                            </div>
+                        </div>
+                    </article>
                 </div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-16">
-                    <div>
-                        <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest border-l-4 border-purpleAccent pl-4 mb-8">3. Execution Infrastructure</h2>
-                        <div class="space-y-6">
-                            <!-- NEW A.I. COPILOT CARD -->
-                            <div class="bg-white/5 border border-cyanAccent/40 p-6 rounded-2xl hover:border-cyanAccent transition-colors shadow-[0_0_20px_rgba(6,182,212,0.15)] relative overflow-hidden group">
-                                <div class="absolute -top-10 -right-10 w-32 h-32 bg-cyanAccent/10 blur-[50px] rounded-full pointer-events-none transition-all duration-700"></div>
-                                <h3 class="font-impact text-lg text-cyanAccent uppercase tracking-wider mb-2 relative z-10 flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse"></span> Terminal A.I. Copilot</h3>
-                                <p class="text-sm text-slate-300 relative z-10">Cross-reference geopolitical events and global finance probabilities instantly using the Terminal A.I. natural language interface.</p>
-                            </div>
+                <!-- BOTTOM CTA BANNER -->
+                <div class="terminal-panel relative rounded-3xl bg-gradient-to-br from-studio/95 via-[#071427] to-background border border-cyanAccent/40 p-8 sm:p-12 overflow-hidden shadow-[0_0_45px_rgba(6,182,212,0.14)]">
+                    <div class="absolute -top-24 -right-24 w-72 h-72 bg-cyanAccent/15 blur-[90px] rounded-full pointer-events-none" aria-hidden="true"></div>
+                    <div class="absolute -bottom-24 -left-24 w-72 h-72 bg-neon/10 blur-[90px] rounded-full pointer-events-none" aria-hidden="true"></div>
 
-                            <div class="bg-white/5 border border-white/10 p-6 rounded-2xl hover:border-purpleAccent/30 transition-colors">
-                                <h3 class="font-impact text-lg text-white uppercase tracking-wider mb-2">Log Edge Ledger</h3>
-                                <p class="text-sm text-slate-400">Don't just watch the market. Use our built-in 1-click execution to lock your prediction edges directly into your Verified Ledger portfolio.</p>
-                            </div>
-                            <div class="bg-white/5 border border-white/10 p-6 rounded-2xl hover:border-purpleAccent/30 transition-colors">
-                                <h3 class="font-impact text-lg text-white uppercase tracking-wider mb-2">Platform Routing</h3>
-                                <p class="text-sm text-slate-400">Seamlessly bridge the gap. Instantly route from our telemetry dashboard directly into the native exchanges to place your trades.</p>
-                            </div>
+                    <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+                        <div class="max-w-2xl">
+                            <p class="font-mono text-[11px] font-bold uppercase tracking-widest text-cyanAccent mb-2">
+                                Ready To Enter The Terminal
+                            </p>
+                            <h2 class="font-heading text-2xl sm:text-4xl font-black text-white uppercase tracking-tight mb-3">
+                                Launch Into Live Intelligence
+                            </h2>
+                            <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+                                Start with <strong class="text-white">Ask Terminal Anything</strong> or jump straight into any live division terminal.
+                            </p>
                         </div>
-                    </div>
 
-                    <div>
-                        <h2 class="font-heading text-2xl font-black text-white uppercase tracking-widest border-l-4 border-purpleAccent pl-4 mb-8">4. Custom Market Filtering</h2>
-                        <div class="space-y-6">
-                            <div class="bg-white/5 border border-white/10 p-6 rounded-2xl hover:border-purpleAccent/30 transition-colors">
-                                <h3 class="font-impact text-lg text-white uppercase tracking-wider mb-2">Sector Targeting</h3>
-                                <p class="text-sm text-slate-400">Instantly isolate Political markets, Macroeconomic shifts, or Pop Culture events with our dynamic sector pills.</p>
-                            </div>
-                            <div class="bg-white/5 border border-white/10 p-6 rounded-2xl hover:border-purpleAccent/30 transition-colors">
-                                <h3 class="font-impact text-lg text-white uppercase tracking-wider mb-2">Dead Node Culling</h3>
-                                <p class="text-sm text-slate-400">Sort by Highest Volume, Max Liquidity, or Ending Soonest. Our engine automatically strips out dead $0 volume nodes so you only see actionable data.</p>
-                            </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
+                            <a href="terminal-ai.html" class="inline-flex items-center justify-center gap-2 bg-cyanAccent hover:bg-white text-background font-heading font-black text-xs uppercase tracking-widest py-3.5 px-6 rounded-xl transition-all shadow-[0_0_24px_rgba(6,182,212,0.35)] whitespace-nowrap">
+                                <span>⚡ Ask Terminal Anything</span>
+                            </a>
+                            <a href="dashboard.html" class="inline-flex items-center justify-center gap-2 bg-neon/15 hover:bg-neon text-neon hover:text-background border border-neon/40 font-mono font-bold text-xs uppercase tracking-widest py-3.5 px-6 rounded-xl transition-all whitespace-nowrap">
+                                <span>Sports Matrix →</span>
+                            </a>
+                            <a href="crypto-dashboard.html" class="inline-flex items-center justify-center gap-2 bg-white/5 hover:bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/35 font-mono font-bold text-xs uppercase tracking-widest py-3.5 px-6 rounded-xl transition-all whitespace-nowrap">
+                                <span>Crypto Radar →</span>
+                            </a>
+                            <a href="predictions-dashboard.html" class="inline-flex items-center justify-center gap-2 bg-white/5 hover:bg-purpleAccent/20 text-purpleAccent border border-purpleAccent/35 font-mono font-bold text-xs uppercase tracking-widest py-3.5 px-6 rounded-xl transition-all whitespace-nowrap">
+                                <span>Prediction Matrix →</span>
+                            </a>
                         </div>
                     </div>
                 </div>
             </div>
         </section>
-    </div>
+
+    </main>
 
     <footer id="global-footer" class="bg-background py-12 border-t border-slate-800 mt-auto relative z-20"></footer>
 
+    <script src="assets/js/auth.js"></script>
     <script src="assets/js/components.js"></script>
     <script>
-        let currentDivision = 'sports'; 
+        const SECTOR_PREVIEWS = {
+            sports: {
+                color: 'text-neon',
+                label: 'SPORTS FEED:',
+                copy: 'Live NFL, NBA, NHL, MLB, NCAA, WNBA & MLS scoreboards, box scores, win probabilities, and implied market lines.'
+            },
+            crypto: {
+                color: 'text-cyanAccent',
+                label: 'CRYPTO FEED:',
+                copy: 'Real-time ADX momentum scanners, trend-vs-chop regime detection, 10-year BTC monthly seasonality, and 24H liquidity shifts.'
+            },
+            finance: {
+                color: 'text-brand',
+                label: 'FINANCE & ECON FEED:',
+                copy: 'Federal Reserve rate expectations, CPI & macro prints, equity index momentum, and live Treasury catalysts.'
+            },
+            politics: {
+                color: 'text-purpleAccent',
+                label: 'POLITICS FEED:',
+                copy: 'Verified Polymarket & Kalshi election probabilities, legislative outcomes, and multi-candidate frontrunner tracking.'
+            },
+            tech: {
+                color: 'text-emerald-400',
+                label: 'TECH FEED:',
+                copy: 'AI model releases, major product milestones, semiconductor catalysts, and high-volume tech event markets.'
+            }
+        };
 
-        function switchDivision(division) {
-            if (division === currentDivision) return;
-
-            const tabs = {
-                sports: document.getElementById('tab-sports'),
-                crypto: document.getElementById('tab-crypto'),
-                predictions: document.getElementById('tab-predictions')
-            };
-            const views = {
-                sports: document.getElementById('view-sports'),
-                crypto: document.getElementById('view-crypto'),
-                predictions: document.getElementById('view-predictions')
-            };
-            const ambients = {
-                sports: document.getElementById('ambient-sports'),
-                crypto: document.getElementById('ambient-crypto'),
-                predictions: document.getElementById('ambient-predictions')
-            };
-            const headerAccent = document.getElementById('header-accent');
-            const heroPulse = document.getElementById('hero-pulse');
-
-            // Update Tabs
-            Object.keys(tabs).forEach(key => {
-                if (key === division) {
-                    tabs[key].className = 'px-6 md:px-8 py-3 rounded-lg font-heading text-xs md:text-sm font-black tracking-widest uppercase transition-all duration-300 bg-white text-background shadow-md shrink-0';
-                } else {
-                    tabs[key].className = 'px-6 md:px-8 py-3 rounded-lg font-heading text-xs md:text-sm font-black tracking-widest uppercase transition-all duration-300 text-slate-400 hover:text-white hover:bg-white/5 shrink-0';
-                }
-            });
-
-            // Handle Fade Out
-            views[currentDivision].classList.replace('opacity-100', 'opacity-0');
-            views[currentDivision].classList.add('hidden');
-            
-            // Handle Fade In
-            views[division].classList.remove('hidden');
-            void views[division].offsetWidth; // trigger reflow
-            views[division].classList.replace('opacity-0', 'opacity-100');
-
-            // Handle Ambient Glow
-            ambients[currentDivision].classList.replace('opacity-100', 'opacity-0');
-            ambients[division].classList.replace('opacity-0', 'opacity-100');
-
-            // Handle Theming
-            if (division === 'sports') {
-                headerAccent.className = 'text-transparent bg-clip-text bg-gradient-to-r from-neon to-green-600 transition-colors duration-500';
-                heroPulse.className = 'w-2 h-2 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.8)]';
-            } else if (division === 'crypto') {
-                headerAccent.className = 'text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-blue-500 transition-colors duration-500';
-                heroPulse.className = 'w-2 h-2 rounded-full bg-cyanAccent animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.8)]';
-            } else if (division === 'predictions') {
-                headerAccent.className = 'text-transparent bg-clip-text bg-gradient-to-r from-purpleAccent to-pink-500 transition-colors duration-500';
-                heroPulse.className = 'w-2 h-2 rounded-full bg-purpleAccent animate-pulse shadow-[0_0_8px_rgba(168,85,247,0.8)]';
+        function selectSectorPreview(sectorKey) {
+            const info = SECTOR_PREVIEWS[sectorKey] || SECTOR_PREVIEWS.sports;
+            const box = document.getElementById('sector-preview-box');
+            if (box) {
+                box.innerHTML = `<span class="${info.color} font-bold uppercase">${info.label}</span> ${info.copy}`;
             }
 
-            currentDivision = division;
+            document.querySelectorAll('.sector-tab').forEach(btn => {
+                const isActive = btn.getAttribute('data-sector') === sectorKey;
+                btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                if (isActive) {
+                    btn.className = 'sector-tab px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-cyanAccent text-background transition-colors whitespace-nowrap';
+                } else {
+                    btn.className = 'sector-tab px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10 transition-colors whitespace-nowrap';
+                }
+            });
+        }
+
+        function triggerCopilotDemo(promptText) {
+            if (typeof window.openTerminalAIWithPrompt === 'function') {
+                window.openTerminalAIWithPrompt(promptText);
+            } else {
+                window.location.href = 'terminal-ai.html';
+            }
         }
 
         document.addEventListener('DOMContentLoaded', () => {

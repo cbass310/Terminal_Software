@@ -595,7 +595,7 @@ function initScoreboardAutoScroll() {
         } else {
             wrapper.scrollBy({ left: 540, behavior: 'smooth' });
         }
-    }, 6000);
+    }, 16000);
 }
 
 window.renderLiveTicker = function() {
@@ -741,6 +741,8 @@ window.openESPNGameModal = async function(eventId, espnSport, espnLeague, sportL
         const homeLogo = homeTeam.logos?.[0]?.href || homeTeam.logo || '';
         const awayName = awayTeam.displayName || awayTeam.name || 'Away';
         const homeName = homeTeam.displayName || homeTeam.name || 'Home';
+        const awayShortName = awayTeam.shortDisplayName || awayTeam.name || awayName;
+        const homeShortName = homeTeam.shortDisplayName || homeTeam.name || homeName;
         const awayAbbr = awayTeam.abbreviation || awayName.substring(0, 3).toUpperCase();
         const homeAbbr = homeTeam.abbreviation || homeName.substring(0, 3).toUpperCase();
         const awayScore = awayComp.score ?? '-';
@@ -883,17 +885,17 @@ window.openESPNGameModal = async function(eventId, espnSport, espnLeague, sportL
 
         if (performerCards.length > 0) {
             const pItems = performerCards.slice(0, 4).map(p => `
-                <div class="bg-white/5 border border-white/10 rounded-xl p-2.5 flex items-center gap-2.5">
+                <div class="bg-white/5 border border-white/10 rounded-xl p-2.5 flex items-start gap-2.5">
                     ${p.headshot
-                        ? `<img src="${escapeHtml(p.headshot)}" alt="${escapeHtml(p.name)}" class="w-9 h-9 rounded-full object-cover bg-black/60 border border-white/15 shrink-0" onerror="this.style.display='none'">`
-                        : `<div class="w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center font-mono text-[9px] font-bold text-neon shrink-0">${escapeHtml(p.teamAbbr)}</div>`
+                        ? `<img src="${escapeHtml(p.headshot)}" alt="${escapeHtml(p.name)}" class="w-8 h-8 rounded-full object-cover bg-black/60 border border-white/15 shrink-0 mt-0.5" onerror="this.style.display='none'">`
+                        : `<div class="w-8 h-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center font-mono text-[9px] font-bold text-neon shrink-0 mt-0.5">${escapeHtml(p.teamAbbr)}</div>`
                     }
                     <div class="min-w-0 flex-1">
-                        <div class="flex items-center justify-between gap-1">
-                            <span class="font-heading font-black text-white text-xs truncate">${escapeHtml(p.name)}</span>
-                            <span class="text-[8px] font-mono text-cyanAccent uppercase px-1.5 py-0.5 rounded bg-cyanAccent/10 border border-cyanAccent/20 shrink-0">${escapeHtml(p.teamAbbr)}</span>
+                        <div class="flex items-start justify-between gap-1.5">
+                            <span class="font-heading text-[11px] font-bold text-white leading-tight whitespace-normal break-words">${escapeHtml(p.name)}</span>
+                            <span class="text-[9px] font-mono text-cyanAccent uppercase px-1.5 py-0.5 rounded bg-cyanAccent/10 border border-cyanAccent/20 shrink-0 leading-none">${escapeHtml(p.teamAbbr)}</span>
                         </div>
-                        <div class="text-[9px] font-mono text-slate-400 uppercase tracking-wider truncate">${escapeHtml(p.category)}: <span class="text-neon font-bold">${escapeHtml(p.stat)}</span></div>
+                        <div class="text-[9px] font-mono text-slate-400 uppercase tracking-wider leading-snug whitespace-normal mt-1">${escapeHtml(p.category)}: <span class="text-neon font-bold">${escapeHtml(p.stat)}</span></div>
                     </div>
                 </div>
             `).join('');
@@ -987,39 +989,48 @@ window.openESPNGameModal = async function(eventId, espnSport, espnLeague, sportL
                     </button>
                 </div>
 
-                <!-- 1. Matchup Header -->
-                <div class="grid grid-cols-3 items-center gap-2 sm:gap-4 bg-black/50 border border-white/10 rounded-2xl p-4 sm:p-6 mb-5 relative z-10">
-                    <!-- Away Team -->
-                    <div class="flex flex-col sm:flex-row items-center gap-3 text-center sm:text-left">
-                        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/10 border border-white/15 p-2 flex items-center justify-center shrink-0">
-                            ${awayLogo ? `<img src="${escapeHtml(awayLogo)}" alt="${escapeHtml(awayAbbr)}" class="w-full h-full object-contain">` : `<span class="font-mono font-black text-sm text-white">${escapeHtml(awayAbbr)}</span>`}
-                        </div>
-                        <div class="min-w-0">
-                            <h3 class="font-heading font-black text-white text-xs sm:text-base uppercase tracking-wider truncate">${escapeHtml(awayName)}</h3>
-                            <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">${escapeHtml(awayRecord || 'AWAY')}</span>
-                        </div>
-                    </div>
-
-                    <!-- Center Score & Clock -->
-                    <div class="flex flex-col items-center justify-center">
-                        <div class="flex items-center gap-3 sm:gap-5">
-                            <span class="font-impact text-3xl sm:text-5xl text-white tabular-nums">${ statusState === 'pre' ? '-' : escapeHtml(String(awayScore)) }</span>
-                            <span class="font-mono text-xs text-slate-600 uppercase">VS</span>
-                            <span class="font-impact text-3xl sm:text-5xl text-white tabular-nums">${ statusState === 'pre' ? '-' : escapeHtml(String(homeScore)) }</span>
-                        </div>
-                        <span class="mt-2 px-2.5 py-0.5 rounded-full ${statusState === 'in' ? 'bg-redAccent/20 border border-redAccent/40 text-redAccent animate-pulse' : 'bg-white/10 border border-white/15 text-cyanAccent'} font-mono text-[9px] font-black uppercase tracking-widest">
+                <!-- 1. Matchup Header (Mobile-Safe 2-Row Layout) -->
+                <div class="bg-black/50 border border-white/10 rounded-2xl p-4 sm:p-6 mb-5 relative z-10">
+                    <!-- Dedicated Centered Status Row -->
+                    <div class="flex justify-center mb-3">
+                        <span class="inline-flex items-center px-3 py-1 rounded-full ${statusState === 'in' ? 'bg-redAccent/20 border border-redAccent/40 text-redAccent animate-pulse' : 'bg-white/10 border border-white/15 text-cyanAccent'} font-mono text-[10px] font-black uppercase tracking-widest text-center">
                             ${escapeHtml(statusDetail)}
                         </span>
                     </div>
 
-                    <!-- Home Team -->
-                    <div class="flex flex-col-reverse sm:flex-row items-center justify-end gap-3 text-center sm:text-right">
-                        <div class="min-w-0">
-                            <h3 class="font-heading font-black text-white text-xs sm:text-base uppercase tracking-wider truncate">${escapeHtml(homeName)}</h3>
-                            <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">${escapeHtml(homeRecord || 'HOME')}</span>
+                    <!-- Teams & Score Row -->
+                    <div class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4">
+                        <!-- Away Team -->
+                        <div class="flex flex-col items-center gap-2 min-w-0">
+                            <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-white/10 border border-white/15 p-2 flex items-center justify-center shrink-0">
+                                ${awayLogo ? `<img src="${escapeHtml(awayLogo)}" alt="${escapeHtml(awayAbbr)}" class="w-full h-full object-contain">` : `<span class="font-mono font-black text-sm text-white">${escapeHtml(awayAbbr)}</span>`}
+                            </div>
+                            <div class="min-w-0 w-full text-center">
+                                <h3 class="font-heading text-sm md:text-base font-black text-white uppercase tracking-wide text-center leading-tight whitespace-normal break-words">
+                                    ${escapeHtml(awayName)}
+                                </h3>
+                                <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest block mt-0.5">${escapeHtml(awayRecord || 'AWAY')}</span>
+                            </div>
                         </div>
-                        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-white/10 border border-white/15 p-2 flex items-center justify-center shrink-0">
-                            ${homeLogo ? `<img src="${escapeHtml(homeLogo)}" alt="${escapeHtml(homeAbbr)}" class="w-full h-full object-contain">` : `<span class="font-mono font-black text-sm text-white">${escapeHtml(homeAbbr)}</span>`}
+
+                        <!-- Center Score -->
+                        <div class="flex items-center justify-center gap-2 sm:gap-4 shrink-0 px-1">
+                            <span class="font-impact text-3xl sm:text-5xl text-white tabular-nums leading-none">${ statusState === 'pre' ? '-' : escapeHtml(String(awayScore)) }</span>
+                            <span class="font-mono text-[10px] sm:text-xs text-slate-600 uppercase">VS</span>
+                            <span class="font-impact text-3xl sm:text-5xl text-white tabular-nums leading-none">${ statusState === 'pre' ? '-' : escapeHtml(String(homeScore)) }</span>
+                        </div>
+
+                        <!-- Home Team -->
+                        <div class="flex flex-col items-center gap-2 min-w-0">
+                            <div class="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-white/10 border border-white/15 p-2 flex items-center justify-center shrink-0">
+                                ${homeLogo ? `<img src="${escapeHtml(homeLogo)}" alt="${escapeHtml(homeAbbr)}" class="w-full h-full object-contain">` : `<span class="font-mono font-black text-sm text-white">${escapeHtml(homeAbbr)}</span>`}
+                            </div>
+                            <div class="min-w-0 w-full text-center">
+                                <h3 class="font-heading text-sm md:text-base font-black text-white uppercase tracking-wide text-center leading-tight whitespace-normal break-words">
+                                    ${escapeHtml(homeName)}
+                                </h3>
+                                <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest block mt-0.5">${escapeHtml(homeRecord || 'HOME')}</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1094,34 +1105,52 @@ function generateSparklineSvg(dataArray) {
 
 async function checkAccess() {
     try {
-        if (typeof db === 'undefined') return;
+        if (typeof db === 'undefined') {
+            userAccessTier = "observer";
+            const defaultTab = window.TEMP_BRIDGE_DEFAULT ? 'live-bridge' : 'sports-ev';
+            switchTab(defaultTab);
+            return;
+        }
         const { data: { session }, error } = await db.auth.getSession();
-        if (error || !session) window.location.replace('login.html');
-        else {
+        if (error || !session) {
+            userEmail = "";
+            window.userEmail = "";
+            userAccessTier = "observer";
+            const defaultTab = window.TEMP_BRIDGE_DEFAULT ? 'live-bridge' : 'sports-ev';
+            switchTab(defaultTab);
+        } else {
             userEmail = session.user.email;
             window.userEmail = userEmail;
-            fetchUserData(); 
-            initRealtimeListeners(); 
+            fetchUserData();
+            initRealtimeListeners();
         }
-    } catch(e) { console.error(e); }
+    } catch(e) {
+        console.error(e);
+        userAccessTier = "observer";
+        const defaultTab = window.TEMP_BRIDGE_DEFAULT ? 'live-bridge' : 'sports-ev';
+        switchTab(defaultTab);
+    }
 }
 
 async function fetchUserData() {
     try {
         const { data, error } = await db.from('client_keys').select('*').eq('email', userEmail).single();
-        if (!error && data && data.tier) { 
+        if (!error && data && data.tier) {
             userAccessTier = data.tier.toLowerCase();
             window.sportsApiKey = data.sports_api_key || "";
             window.cryptoApiKey = data.crypto_api_key || "";
-        } else { userAccessTier = "none"; } 
-        
-        if (userAccessTier === 'crypto') {
-            window.location.replace('crypto-dashboard.html');
         } else {
-            const defaultTab = window.TEMP_BRIDGE_DEFAULT ? 'live-bridge' : 'sports-ev';
-            switchTab(defaultTab); 
+            userAccessTier = "observer";
         }
-    } catch(e) { console.error(e); }
+
+        const defaultTab = window.TEMP_BRIDGE_DEFAULT ? 'live-bridge' : 'sports-ev';
+        switchTab(defaultTab);
+    } catch(e) {
+        console.error(e);
+        userAccessTier = "observer";
+        const defaultTab = window.TEMP_BRIDGE_DEFAULT ? 'live-bridge' : 'sports-ev';
+        switchTab(defaultTab);
+    }
 }
 checkAccess();
 
@@ -1147,7 +1176,6 @@ function switchTab(target) {
     const activeClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/15 border-l-2 border-l-neon bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1';
     const inactiveBridgeClass = 'sidebar-link w-full text-left flex items-center justify-between gap-2 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1';
     const activeBridgeClass = 'sidebar-link w-full text-left flex items-center justify-between gap-2 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/15 border-l-2 border-l-neon bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1';
-    const lockedClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/30 px-3 py-2.5 rounded-xl group transition-all duration-200';
 
     const resetTabs = () => {
         Object.entries(tabs).forEach(([key, t]) => {
@@ -1155,16 +1183,6 @@ function switchTab(target) {
             t.className = key === 'live-bridge' ? inactiveBridgeClass : inactiveClass;
         });
     };
-
-    if (target !== 'live-bridge' && (userAccessTier === 'crypto' || userAccessTier === 'none')) {
-        Object.values(views).forEach(v => { if(v) v.classList.add('hidden'); });
-        resetTabs();
-        if (tabs[target]) tabs[target].className = lockedClass;
-        if (views.locked) views.locked.classList.remove('hidden');
-        const tickerWrap = document.getElementById('global-ticker-wrapper');
-        if (tickerWrap) tickerWrap.classList.add('hidden');
-        return;
-    }
 
     Object.values(views).forEach(v => { if(v) v.classList.add('hidden'); });
     resetTabs();

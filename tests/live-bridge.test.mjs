@@ -146,3 +146,46 @@ test('buildBetSidesForGame builds selectable Moneyline, Spread, and Over/Under s
     assert.equal(sides[4].target, 'OVER 224.5');
     assert.equal(sides[5].target, 'UNDER 224.5');
 });
+
+test('hasBridgeOddsData returns false when spread, total, and moneylines are empty or dashes', () => {
+    assert.equal(bridge.hasBridgeOddsData({
+        away: { moneyline: null },
+        home: { moneyline: null },
+        odds: { details: '', overUnder: null, awayML: null, homeML: null }
+    }), false);
+
+    assert.equal(bridge.hasBridgeOddsData({
+        away: { moneyline: '-' },
+        home: { moneyline: '—' },
+        odds: { details: '—', overUnder: null, awayML: null, homeML: null }
+    }), false);
+
+    assert.equal(bridge.hasBridgeOddsData({
+        away: { moneyline: '+140' },
+        home: { moneyline: '-165' },
+        odds: { details: '', overUnder: null, awayML: '+140', homeML: '-165' }
+    }), true);
+
+    assert.equal(bridge.hasBridgeOddsData({
+        away: { moneyline: null },
+        home: { moneyline: null },
+        odds: { details: 'DET -1.5', overUnder: 6.5 }
+    }), true);
+});
+
+const authGuards = require('../assets/js/auth.js');
+
+test('shouldRedirectToHubOnAuth only redirects on SIGNED_IN while on login.html', () => {
+    assert.equal(authGuards.isLoginPagePath('/login.html'), true);
+    assert.equal(authGuards.isLoginPagePath('login.html'), true);
+    assert.equal(authGuards.isLoginPagePath('/dashboard.html'), false);
+    assert.equal(authGuards.isLoginPagePath('/greenbar.html'), false);
+
+    assert.equal(authGuards.shouldRedirectToHubOnAuth('SIGNED_IN', '/login.html'), true);
+    assert.equal(authGuards.shouldRedirectToHubOnAuth('TOKEN_REFRESHED', '/login.html'), false);
+    assert.equal(authGuards.shouldRedirectToHubOnAuth('INITIAL_SESSION', '/login.html'), false);
+    assert.equal(authGuards.shouldRedirectToHubOnAuth('SIGNED_IN', '/dashboard.html'), false);
+    assert.equal(authGuards.shouldRedirectToHubOnAuth('TOKEN_REFRESHED', '/dashboard.html'), false);
+    assert.equal(authGuards.shouldRedirectToHubOnAuth('SIGNED_IN', '/games.html'), false);
+});
+

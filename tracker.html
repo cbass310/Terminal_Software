@@ -3,26 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Performance Ledger | Terminal Software</title>
+    <title>Performance Tracker | Terminal Software</title>
     <link rel="icon" type="image/png" href="assets/images/favicon.png">
-    
+
     <meta name="robots" content="noindex, nofollow">
-    
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script> 
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Oswald:wght@700;900&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
-    
+
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
-      "name": "Terminal Software Performance Ledger",
+      "name": "Terminal Software Performance Tracker",
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "Web Browser",
-      "description": "Secure, personalized performance ledger and bankroll tracking dashboard for Terminal Software. Monitor cumulative expected value (+EV), average system edge, and full execution logs for sports arbitrage and prop betting.",
+      "description": "Interactive simulated portfolio tracker and execution telemetry dashboard for Market Odds and Event Contracts on Terminal Software.",
       "publisher": {
         "@type": "Organization",
         "name": "Terminal Software",
@@ -43,6 +43,7 @@
                         redAccent: '#ef4444',
                         void: '#0A0A0A',
                         neon: '#39FF14',
+                        purpleAccent: '#a855f7'
                     },
                     fontFamily: {
                         heading: ['Montserrat', 'sans-serif'],
@@ -67,40 +68,47 @@
         .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(57, 255, 20, 0.25); border-radius: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(57, 255, 20, 0.5); }
 
-        /* Ad Container Glitch/Border Effects for Sidebar */
+        .terminal-panel {
+            position: relative;
+        }
+        .terminal-panel::before,
+        .terminal-panel::after {
+            content: '';
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border: 1.5px solid rgba(6, 182, 212, 0.45);
+            pointer-events: none;
+            z-index: 20;
+        }
+        .terminal-panel::before {
+            top: -1px; left: -1px;
+            border-right: none; border-bottom: none;
+            border-top-left-radius: 14px;
+        }
+        .terminal-panel::after {
+            bottom: -1px; right: -1px;
+            border-left: none; border-top: none;
+            border-bottom-right-radius: 14px;
+        }
+
         .ad-terminal-bracket {
             position: relative;
             background-color: #000000;
-        }
-        .ad-terminal-bracket::before,
-        .ad-terminal-bracket::after {
-            content: '';
-            position: absolute;
-            width: 10px;
-            height: 10px;
-            border: 1px solid rgba(6, 182, 212, 0.5);
-            pointer-events: none;
-        }
-        .ad-terminal-bracket::before {
-            top: 0; left: 0;
-            border-right: none; border-bottom: none;
-        }
-        .ad-terminal-bracket::after {
-            bottom: 0; right: 0;
-            border-left: none; border-top: none;
         }
     </style>
 </head>
 <body class="text-slate-300 font-sans min-h-screen flex flex-col selection:bg-neon selection:text-black overflow-x-hidden relative pb-12">
 
-    <div class="fixed top-0 left-1/4 w-[800px] h-[600px] bg-[radial-gradient(circle_at_center,rgba(57,255,20,0.03)_0%,transparent_60%)] rounded-full pointer-events-none -z-10"></div>
+    <div class="fixed top-0 left-1/4 w-[800px] h-[550px] bg-[radial-gradient(circle_at_center,rgba(57,255,20,0.05)_0%,transparent_60%)] rounded-full pointer-events-none -z-10"></div>
+    <div class="fixed bottom-0 right-0 w-[600px] h-[450px] bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.05)_0%,transparent_65%)] rounded-full pointer-events-none -z-10"></div>
 
     <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
 
     <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 relative z-10 flex flex-col md:flex-row gap-8">
-        
-        <aside class="w-full lg:w-[250px] flex-shrink-0 flex flex-col gap-5 lg:sticky lg:top-[90px] lg:h-[calc(100vh-140px)] overflow-y-auto hide-scrollbar border-r border-white/5 pr-4 -mt-1">
-            
+
+        <aside class="w-full lg:w-[250px] flex-shrink-0 flex flex-col gap-5 lg:sticky lg:top-[90px] lg:h-[calc(100vh-140px)] overflow-y-auto hide-scrollbar lg:border-r lg:border-white/5 lg:pr-4 -mt-1">
+
             <a href="terminal-ai.html" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/5 border border-cyanAccent/30 hover:border-cyanAccent shadow-[0_0_15px_rgba(6,182,212,0.12)] transition-all">
                 <div class="min-w-0 flex flex-col">
                     <span class="font-heading font-black text-[10px] xl:text-[11px] tracking-wider uppercase leading-tight whitespace-nowrap text-white">ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">ANYTHING</span></span>
@@ -108,25 +116,25 @@
                 </div>
                 <span class="text-cyanAccent font-mono text-xs font-bold shrink-0">→</span>
             </a>
-            
+
             <div class="flex flex-col gap-1">
                 <div class="flex justify-between items-center pl-3 mb-2 pr-2">
                     <div class="text-[10px] text-slate-500 font-mono uppercase tracking-widest">Sports Matrix</div>
                 </div>
                 <a href="dashboard.html" class="sidebar-link w-full text-left flex items-center justify-between gap-2 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
-                    <span class="flex items-center gap-3"><span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Live Sportsboard</span>
+                    <span class="flex items-center gap-3"><span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Live Scoreboard</span>
                     <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.85)] shrink-0"></span>
                 </a>
-                <a href="dashboard.html" class="hidden sidebar-link w-full text-left items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
+                <a href="dashboard.html" hidden class="hidden sidebar-link w-full text-left items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> +EV Ledger
                 </a>
-                <a href="dashboard.html" class="hidden sidebar-link w-full text-left items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
+                <a href="dashboard.html" hidden class="hidden sidebar-link w-full text-left items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Arbitrage Scanner
                 </a>
-                <a href="dashboard.html" class="hidden sidebar-link w-full text-left items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
+                <a href="dashboard.html" hidden class="hidden sidebar-link w-full text-left items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> DFS Prop Engine
                 </a>
-                
+
                 <a href="ledger.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> View Settled Ledger
                 </a>
@@ -134,7 +142,7 @@
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Tracker
                 </a>
             </div>
-            
+
             <div class="flex flex-col gap-1 mt-2">
                 <div class="text-[10px] text-slate-500 font-mono uppercase tracking-widest pl-3 mb-2">Cross-Division</div>
                 <a href="crypto-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
@@ -148,15 +156,16 @@
                 </a>
             </div>
 
-            <div class="w-full flex flex-col mt-4 border-t border-white/5 pt-4">
+            <!-- Non-destructively hidden ad slot -->
+            <div hidden class="hidden w-full flex-col mt-4 border-t border-white/5 pt-4">
                 <div class="flex items-center gap-2 mb-2 px-2">
                     <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.8)]"></span>
-                    <span class="text-[9px] font-mono font-bold text-slate-500 uppercase tracking-widest">> INCOMING_TRANSMISSION</span>
+                    <span class="text-[9px] font-mono font-bold text-slate-500 uppercase tracking-widest">&gt; INCOMING_TRANSMISSION</span>
                 </div>
                 <div class="ad-terminal-bracket w-full min-h-[250px] md:min-h-[600px] flex items-center justify-center border-y border-white/10 transition-colors">
                     <a href="https://play.underdogfantasy.com/cbass310-bbbdfc02f9d75f4b" target="_blank" class="flex flex-col items-center justify-center w-full h-full bg-[#0a0a0a] border border-[#eab308]/30 hover:border-[#eab308]/80 transition-all p-6 group cursor-pointer no-underline relative overflow-hidden block">
                         <div class="absolute top-0 left-0 w-full h-1 bg-[#eab308]/40 group-hover:bg-[#eab308] transition-colors"></div>
-                        <span class="text-[#eab308] font-mono text-[10px] uppercase tracking-widest mb-4 opacity-70">> SYSTEM ALERT</span>
+                        <span class="text-[#eab308] font-mono text-[10px] uppercase tracking-widest mb-4 opacity-70">&gt; SYSTEM ALERT</span>
                         <span class="text-white font-mono text-xl md:text-2xl font-black text-center mb-2 tracking-tighter leading-none">+EV EDGE DETECTED</span>
                         <span class="text-gray-500 font-mono text-[10px] md:text-xs text-center mb-4 md:mb-8 leading-relaxed px-2">Exploit inefficiencies with a $100 Underdog Fantasy match.</span>
                         <div class="bg-transparent border border-[#eab308] text-[#eab308] font-mono text-sm px-6 py-3 font-bold group-hover:bg-[#eab308] group-hover:text-black transition-all w-full text-center">
@@ -168,74 +177,93 @@
         </aside>
 
         <div class="flex-grow w-full min-h-[500px] min-w-0">
-            
-            <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-4 border-b border-white/10 pb-6">
+
+            <div class="flex flex-col xl:flex-row justify-between items-start xl:items-end mb-6 gap-4 border-b border-white/10 pb-6">
                 <div>
-                    <h1 class="font-impact text-4xl sm:text-5xl font-black text-white uppercase tracking-widest mb-2">Performance Ledger</h1>
-                    <p class="text-slate-400 font-mono text-xs uppercase tracking-widest">Tracking Bankroll Trajectory &amp; Expected Value</p>
+                    <div id="tracker-mode-pill-wrap" class="mb-3">
+                        <button type="button" id="guest-sandbox-pill" onclick="if(typeof openAuthModal === 'function') openAuthModal('signin')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyanAccent/10 border border-cyanAccent/35 hover:border-cyanAccent text-cyanAccent font-mono font-bold text-[10px] uppercase tracking-widest transition-all cursor-pointer">
+                            <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse"></span>
+                            <span id="user-email-display">GUEST SANDBOX MODE — SIGN IN TO SYNC ACROSS DEVICES</span>
+                        </button>
+                    </div>
+                    <h1 class="font-heading text-2xl sm:text-4xl font-black text-white uppercase tracking-widest leading-none">
+                        Performance <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">Tracker</span>
+                    </h1>
+                    <p class="text-slate-400 font-mono text-[10px] sm:text-xs uppercase tracking-widest mt-2">TRACKING SIMULATED PORTFOLIO TRAJECTORY — MARKET ODDS &amp; EVENT CONTRACTS</p>
                 </div>
-                <div class="bg-neon/10 border border-neon/30 px-4 py-2 rounded-lg flex items-center gap-3">
-                    <span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>
-                    <span class="text-neon font-mono font-bold text-xs tracking-widest uppercase" id="user-email-display">Authenticating...</span>
+
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button type="button" id="audit-portfolio-ai-btn" onclick="auditPortfolioWithAI()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyanAccent/20 to-neon/20 border border-cyanAccent/45 hover:border-neon text-white font-mono font-bold text-[11px] uppercase tracking-widest shadow-[0_0_20px_rgba(6,182,212,0.18)] hover:shadow-[0_0_24px_rgba(57,255,20,0.25)] transition-all cursor-pointer">
+                        <span class="text-neon">⚡</span> Ask AI to Audit My Portfolio
+                    </button>
                 </div>
             </div>
 
             <div id="loading-state" class="text-center py-20">
                 <div class="inline-block w-10 h-10 border-4 border-white/10 border-t-neon rounded-full animate-spin mb-6"></div>
-                <p class="font-mono font-bold text-neon text-sm uppercase tracking-widest animate-pulse">Aggregating Ledger Data...</p>
+                <p class="font-mono font-bold text-neon text-sm uppercase tracking-widest animate-pulse">Aggregating Portfolio Telemetry...</p>
             </div>
 
-            <div id="dashboard-content" class="hidden space-y-8">
-                
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div class="bg-white/5 border border-white/10 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+            <div id="dashboard-content" class="hidden space-y-6">
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/40 transition-colors rounded-2xl p-6 shadow-xl relative overflow-hidden">
                         <div class="absolute top-0 right-0 w-24 h-24 bg-white/5 rounded-bl-full pointer-events-none"></div>
-                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 block font-mono">Total Edges Logged</span>
-                        <span id="stat-total-bets" class="font-impact text-4xl text-white tracking-widest">0</span>
-                    </div>
-                    
-                    <div class="bg-white/5 border border-neon/30 rounded-2xl p-6 shadow-[0_0_20px_rgba(57,255,20,0.05)] relative overflow-hidden group">
-                        <div class="absolute top-0 right-0 w-24 h-24 bg-neon/10 rounded-bl-full pointer-events-none group-hover:scale-110 transition-transform"></div>
-                        <span class="text-[10px] font-bold text-neon uppercase tracking-widest mb-2 block font-mono">Cumulative Expected Profit (+EV)</span>
-                        <span id="stat-total-ev" class="font-impact text-4xl text-neon tracking-widest">$0.00</span>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block font-mono">Total Positions Logged</span>
+                        <span id="stat-total-bets" class="font-impact text-4xl text-white tracking-widest tabular-nums">0</span>
                     </div>
 
-                    <div class="bg-white/5 border border-white/10 rounded-2xl p-6 shadow-xl relative overflow-hidden">
-                        <div class="absolute top-0 right-0 w-24 h-24 bg-white/5 rounded-bl-full pointer-events-none"></div>
-                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 block font-mono">Average System Edge</span>
-                        <span id="stat-avg-edge" class="font-impact text-4xl text-white tracking-widest">0.00%</span>
+                    <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-neon/30 hover:border-neon/60 transition-colors rounded-2xl p-6 shadow-[0_0_24px_rgba(57,255,20,0.06)] relative overflow-hidden group">
+                        <div class="absolute top-0 right-0 w-24 h-24 bg-neon/10 rounded-bl-full pointer-events-none group-hover:scale-110 transition-transform"></div>
+                        <span class="text-[10px] font-bold text-neon uppercase tracking-widest mb-2 block font-mono">Cumulative Simulated PnL</span>
+                        <span id="stat-total-ev" class="font-impact text-4xl text-neon tracking-widest tabular-nums">+$0.00</span>
+                    </div>
+
+                    <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/40 transition-colors rounded-2xl p-6 shadow-xl relative overflow-hidden">
+                        <div class="absolute top-0 right-0 w-24 h-24 bg-cyanAccent/10 rounded-bl-full pointer-events-none"></div>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block font-mono">Average Implied ROI</span>
+                        <span id="stat-avg-edge" class="font-impact text-4xl text-white tracking-widest tabular-nums">+0.00%</span>
                     </div>
                 </div>
 
-                <div class="bg-[#0b1120]/90 backdrop-blur-xl border border-white/10 hover:border-neon/30 transition-colors rounded-2xl p-6 sm:p-8 shadow-[0_0_30px_rgba(0,0,0,0.6)] relative overflow-hidden">
+                <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-neon/30 transition-colors rounded-2xl p-6 sm:p-8 shadow-[0_0_30px_rgba(0,0,0,0.5)] relative overflow-hidden">
                     <div class="absolute -top-24 right-10 w-64 h-64 bg-neon/5 blur-3xl rounded-full pointer-events-none"></div>
-                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-6 relative z-10">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 relative z-10">
                         <div>
                             <h2 class="font-heading text-lg font-black uppercase tracking-widest text-white flex items-center gap-2.5">
                                 <span class="w-2 h-2 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.9)]"></span>
-                                Expected Bankroll Trajectory
+                                Portfolio Trajectory
                             </h2>
-                            <p class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mt-1">Cumulative +EV Growth Curve &amp; Execution ROI Telemetry</p>
+                            <p class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mt-1">Simulated Growth Curve &amp; Execution Telemetry</p>
                         </div>
-                        <span class="px-3 py-1 rounded-lg bg-neon/10 border border-neon/30 font-mono text-[9px] font-bold text-neon uppercase tracking-widest">LIVE EQUITY CURVE</span>
+                        <span id="curve-source-badge" class="px-3 py-1 rounded-lg bg-neon/10 border border-neon/30 font-mono text-[9px] font-bold text-neon uppercase tracking-widest">SANDBOX SIMULATION</span>
                     </div>
-                    <div class="w-full h-[300px] sm:h-[400px] relative z-10">
+                    <div class="w-full h-[290px] sm:h-[380px] relative z-10">
                         <canvas id="plChart"></canvas>
                     </div>
                 </div>
 
-                <div class="bg-white/5 border border-white/10 rounded-2xl p-6 shadow-xl overflow-hidden">
-                    <h2 class="font-heading text-lg font-black uppercase tracking-widest text-white mb-6">Recent Execution Log</h2>
+                <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 rounded-2xl p-6 shadow-xl overflow-hidden">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+                        <div>
+                            <h2 class="font-heading text-lg font-black uppercase tracking-widest text-white">Recent Execution Log</h2>
+                            <p id="sandbox-helper-note" class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mt-1">Log positions directly from the Live Scoreboard or sign in to sync across devices.</p>
+                        </div>
+                        <a href="dashboard.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 hover:border-neon/40 font-mono text-[10px] font-bold text-slate-200 hover:text-neon uppercase tracking-widest transition-all w-max">
+                            + Log From Scoreboard →
+                        </a>
+                    </div>
                     <div class="w-full overflow-x-auto custom-scrollbar">
                         <table class="w-full text-left font-mono text-xs border-collapse">
                             <thead>
-                                <tr class="text-slate-500 uppercase tracking-widest border-b border-white/10 text-[9px]">
+                                <tr class="text-slate-400 uppercase tracking-widest border-b border-white/10 text-[9px]">
                                     <th class="px-3 py-3 whitespace-nowrap">Date</th>
                                     <th class="px-3 py-3">Match / Target</th>
-                                    <th class="px-3 py-3 whitespace-nowrap">Type</th>
-                                    <th class="px-3 py-3 text-right whitespace-nowrap">Edge %</th>
+                                    <th class="px-3 py-3 whitespace-nowrap">Market</th>
+                                    <th class="px-3 py-3 text-right whitespace-nowrap">Implied ROI %</th>
                                     <th class="px-3 py-3 text-right whitespace-nowrap">Stake</th>
-                                    <th class="px-3 py-3 text-right whitespace-nowrap">+EV</th>
+                                    <th class="px-3 py-3 text-right whitespace-nowrap">PnL</th>
+                                    <th class="px-3 py-3 text-right whitespace-nowrap">Intel</th>
                                 </tr>
                             </thead>
                             <tbody id="bet-table-body" class="text-slate-300">
@@ -253,24 +281,178 @@
     <script src="assets/js/auth.js"></script>
     <script src="assets/js/components.js"></script>
     <script>
+        const GUEST_TRACKER_STORAGE_KEY = 'ts_guest_tracker_plays';
+
+        const SAMPLE_SANDBOX_PLAYS = [
+            {
+                id: 'sample-1',
+                created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 6).toISOString(),
+                match_name: 'Celtics vs. Knicks — Moneyline (-135)',
+                edge_type: 'MARKET ODDS',
+                edge_pct: 4.8,
+                stake: 150
+            },
+            {
+                id: 'sample-2',
+                created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5).toISOString(),
+                match_name: 'Fed Rate Hold Q2 — YES Contract @ 62¢',
+                edge_type: 'EVENT CONTRACTS',
+                edge_pct: 6.5,
+                stake: 200
+            },
+            {
+                id: 'sample-3',
+                created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 4).toISOString(),
+                match_name: 'Avalanche vs. Oilers — Over 6.5 (-110)',
+                edge_type: 'MARKET ODDS',
+                edge_pct: 3.9,
+                stake: 125
+            },
+            {
+                id: 'sample-4',
+                created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3).toISOString(),
+                match_name: 'BTC Above $100K Month-End — YES @ 48¢',
+                edge_type: 'EVENT CONTRACTS',
+                edge_pct: 7.2,
+                stake: 175
+            },
+            {
+                id: 'sample-5',
+                created_at: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2).toISOString(),
+                match_name: 'Dodgers vs. Padres — Run Line -1.5 (+115)',
+                edge_type: 'MARKET ODDS',
+                edge_pct: 5.4,
+                stake: 150
+            },
+            {
+                id: 'sample-6',
+                created_at: new Date(Date.now() - 1000 * 60 * 60 * 14).toISOString(),
+                match_name: 'US CPI YoY Below 2.8% — YES @ 54¢',
+                edge_type: 'EVENT CONTRACTS',
+                edge_pct: 6.1,
+                stake: 200
+            }
+        ];
+
         let userEmail = "";
         let plChartInstance = null;
+        let currentPortfolioSummary = {
+            mode: 'sandbox',
+            totalPositions: 0,
+            cumulativePnl: 0,
+            avgRoi: 0,
+            positions: []
+        };
+        let trackerPromptRegistry = [];
+
+        function escapeHtml(unsafe) {
+            if (unsafe === null || unsafe === undefined) return "";
+            return String(unsafe)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function normalizeMarketLabel(rawType) {
+            const upper = String(rawType || '').toUpperCase();
+            if (upper.includes('EVENT') || upper.includes('PRED') || upper.includes('KALSHI') || upper.includes('POLY')) {
+                return 'EVENT CONTRACTS';
+            }
+            return 'MARKET ODDS';
+        }
+
+        function launchTrackerRowAi(idx) {
+            const prompt = trackerPromptRegistry[idx];
+            if (!prompt) return;
+            if (typeof window.openTerminalAIWithPrompt === 'function') {
+                window.openTerminalAIWithPrompt(prompt);
+            } else {
+                window.location.href = `terminal-ai.html?q=${encodeURIComponent(prompt)}`;
+            }
+        }
+
+        function auditPortfolioWithAI() {
+            const s = currentPortfolioSummary;
+            const recentList = (s.positions || []).slice(-4).map(p => `${p.match_name} (${normalizeMarketLabel(p.edge_type)}, $${Number(p.stake || 0).toFixed(0)} stake)`).join('; ');
+            const prompt = `Audit my Terminal Software simulated portfolio (${s.mode === 'synced' ? 'Synced Account' : 'Guest Sandbox Preview'}): ${s.totalPositions} total positions logged, +$${Number(s.cumulativePnl || 0).toFixed(2)} cumulative simulated PnL, and +${Number(s.avgRoi || 0).toFixed(2)}% average implied ROI. Recent positions: ${recentList || 'None yet'}. Give me a disciplined risk-management critique, bankroll sizing check, and concentration review.`;
+            if (typeof window.openTerminalAIWithPrompt === 'function') {
+                window.openTerminalAIWithPrompt(prompt);
+            } else {
+                window.location.href = `terminal-ai.html?q=${encodeURIComponent(prompt)}`;
+            }
+        }
+
+        function loadGuestSandboxData() {
+            let localPlays = [];
+            try {
+                const raw = localStorage.getItem(GUEST_TRACKER_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    localPlays = parsed;
+                }
+            } catch (e) {
+                console.warn('Could not read local tracker storage:', e);
+            }
+
+            const usingLocal = localPlays.length > 0;
+            const dataset = usingLocal ? localPlays : SAMPLE_SANDBOX_PLAYS;
+
+            const pillBtn = document.getElementById('guest-sandbox-pill');
+            const badgeEl = document.getElementById('user-email-display');
+            const curveBadge = document.getElementById('curve-source-badge');
+            const helperNote = document.getElementById('sandbox-helper-note');
+
+            if (badgeEl) badgeEl.innerText = 'GUEST SANDBOX MODE — SIGN IN TO SYNC ACROSS DEVICES';
+            if (pillBtn) {
+                pillBtn.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyanAccent/10 border border-cyanAccent/35 hover:border-cyanAccent text-cyanAccent font-mono font-bold text-[10px] uppercase tracking-widest transition-all cursor-pointer';
+            }
+            if (curveBadge) {
+                curveBadge.innerText = usingLocal ? 'LOCAL SANDBOX LOG' : 'SAMPLE PORTFOLIO PREVIEW';
+            }
+            if (helperNote) {
+                helperNote.innerText = usingLocal
+                    ? 'Showing positions saved locally in this browser. Sign in to sync across devices.'
+                    : 'Showing sample portfolio preview. Log plays from Live Scoreboard or sign in to sync your live ledger.';
+            }
+
+            currentPortfolioSummary.mode = 'sandbox';
+            processDashboardData(dataset);
+            document.getElementById('loading-state').classList.add('hidden');
+            document.getElementById('dashboard-content').classList.remove('hidden');
+        }
 
         async function checkAccess() {
             try {
                 if (typeof db === 'undefined') {
-                    console.error("Supabase not initialized");
+                    loadGuestSandboxData();
                     return;
                 }
                 const { data: { session }, error } = await db.auth.getSession();
                 if (error || !session) {
-                    window.location.replace('login.html');
+                    loadGuestSandboxData();
                 } else {
-                    userEmail = session.user.email;
-                    document.getElementById('user-email-display').innerText = userEmail.split('@')[0];
-                    fetchLedgerData(); 
+                    userEmail = session.user.email || 'OPERATOR';
+                    const pillBtn = document.getElementById('guest-sandbox-pill');
+                    const badgeEl = document.getElementById('user-email-display');
+                    const curveBadge = document.getElementById('curve-source-badge');
+                    const helperNote = document.getElementById('sandbox-helper-note');
+
+                    if (badgeEl) badgeEl.innerText = `SYNCED OPERATOR // ${userEmail.split('@')[0].toUpperCase()}`;
+                    if (pillBtn) {
+                        pillBtn.onclick = null;
+                        pillBtn.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-neon/10 border border-neon/35 text-neon font-mono font-bold text-[10px] uppercase tracking-widest';
+                    }
+                    if (curveBadge) curveBadge.innerText = 'LIVE SYNCED CURVE';
+                    if (helperNote) helperNote.innerText = 'Cloud-synced execution history across Market Odds and Event Contracts.';
+                    currentPortfolioSummary.mode = 'synced';
+                    fetchLedgerData();
                 }
-            } catch(e) { console.error(e); }
+            } catch (e) {
+                console.error(e);
+                loadGuestSandboxData();
+            }
         }
 
         async function fetchLedgerData() {
@@ -282,73 +464,90 @@
                 if (error) throw error;
 
                 processDashboardData(data || []);
-                
+
                 document.getElementById('loading-state').classList.add('hidden');
                 document.getElementById('dashboard-content').classList.remove('hidden');
 
-            } catch(err) {
-                console.error("Failed to load ledger:", err);
-                document.getElementById('loading-state').innerHTML = `<p class="text-redAccent font-mono uppercase tracking-widest text-xs">Error synchronizing ledger.</p>`;
+            } catch (err) {
+                console.error("Failed to load synced ledger, falling back to local sandbox:", err);
+                loadGuestSandboxData();
             }
         }
 
         function processDashboardData(bets) {
             let totalBets = bets.length;
-            let cumulativeEv = 0;
+            let cumulativePnl = 0;
             let cumulativeStake = 0;
-            let totalEdgePct = 0;
+            let totalRoiPct = 0;
 
             const chartLabels = ['Start'];
             const chartData = [0];
-            const chartMeta = [{ tradeNum: 0, matchName: 'Initial Baseline', cumulativeEv: 0, roiPct: 0, tradeEdgePct: 0 }];
+            const chartMeta = [{ tradeNum: 0, matchName: 'Initial Baseline', cumulativePnl: 0, roiPct: 0, tradeRoiPct: 0 }];
 
+            trackerPromptRegistry = [];
             let tableHtml = '';
 
             bets.forEach((bet, index) => {
-                const edgePct = parseFloat(bet.edge_pct) || 0;
+                const roiPct = parseFloat(bet.edge_pct) || 0;
                 const stake = parseFloat(bet.stake) || 0;
-                
-                const expectedProfit = stake * (edgePct / 100);
-                
-                cumulativeEv += expectedProfit;
+                const simulatedPnl = stake * (roiPct / 100);
+
+                cumulativePnl += simulatedPnl;
                 cumulativeStake += stake;
-                totalEdgePct += edgePct;
+                totalRoiPct += roiPct;
 
-                const cumulativeRoi = cumulativeStake > 0 ? (cumulativeEv / cumulativeStake) * 100 : edgePct;
+                const cumulativeRoi = cumulativeStake > 0 ? (cumulativePnl / cumulativeStake) * 100 : roiPct;
+                const matchLabel = bet.match_name || bet.target || `Position #${index + 1}`;
+                const marketLabel = normalizeMarketLabel(bet.edge_type);
 
-                chartLabels.push(`Trade #${index + 1}`);
-                chartData.push(parseFloat(cumulativeEv.toFixed(2)));
+                chartLabels.push(`Pos #${index + 1}`);
+                chartData.push(parseFloat(cumulativePnl.toFixed(2)));
                 chartMeta.push({
                     tradeNum: index + 1,
-                    matchName: bet.match_name || `Trade #${index + 1}`,
-                    cumulativeEv: cumulativeEv,
+                    matchName: matchLabel,
+                    cumulativePnl: cumulativePnl,
                     roiPct: cumulativeRoi,
-                    tradeEdgePct: edgePct
+                    tradeRoiPct: roiPct
                 });
 
-                const date = new Date(bet.created_at).toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
-                const typeColor = bet.edge_type === 'ARB' ? 'text-cyanAccent' : 'text-neon';
-                
+                const dateObj = bet.created_at ? new Date(bet.created_at) : new Date();
+                const date = dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+                const marketColor = marketLabel === 'EVENT CONTRACTS' ? 'text-[#a855f7]' : 'text-neon';
+                const safeMatch = escapeHtml(matchLabel);
+
+                const promptIdx = trackerPromptRegistry.length;
+                trackerPromptRegistry.push(`Review this simulated position from my Performance Tracker: "${matchLabel}" (Market: ${marketLabel}, Stake: $${stake.toFixed(2)}, Implied ROI: +${roiPct.toFixed(2)}%, Simulated PnL: +$${simulatedPnl.toFixed(2)}). Assess the risk-reward profile and potential blind spots.`);
+
                 tableHtml = `
                     <tr class="border-b border-white/5 hover:bg-white/5 transition-colors group text-xs">
-                        <td class="px-3 py-3 text-slate-500 whitespace-nowrap">${date}</td>
-                        <td class="px-3 py-3 font-bold text-white truncate max-w-[200px]" title="${bet.match_name}">${bet.match_name}</td>
-                        <td class="px-3 py-3 font-black ${typeColor} tracking-widest whitespace-nowrap">${bet.edge_type}</td>
-                        <td class="px-3 py-3 text-right whitespace-nowrap">+${edgePct.toFixed(2)}%</td>
-                        <td class="px-3 py-3 text-right whitespace-nowrap">$${stake.toFixed(2)}</td>
-                        <td class="px-3 py-3 text-right text-neon font-bold whitespace-nowrap">+$${expectedProfit.toFixed(2)}</td>
+                        <td class="px-3 py-3 text-slate-400 whitespace-nowrap">${date}</td>
+                        <td class="px-3 py-3 font-bold text-white truncate max-w-[240px]" title="${safeMatch}">${safeMatch}</td>
+                        <td class="px-3 py-3 font-black ${marketColor} tracking-widest text-[10px] whitespace-nowrap">${marketLabel}</td>
+                        <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums text-cyanAccent">+${roiPct.toFixed(2)}%</td>
+                        <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">$${stake.toFixed(2)}</td>
+                        <td class="px-3 py-3 text-right text-neon font-bold whitespace-nowrap tabular-nums">+$${simulatedPnl.toFixed(2)}</td>
+                        <td class="px-3 py-3 text-right whitespace-nowrap">
+                            <button type="button" onclick="launchTrackerRowAi(${promptIdx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyanAccent/10 border border-cyanAccent/30 hover:bg-cyanAccent hover:text-background text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer">
+                                ⚡ Ask AI
+                            </button>
+                        </td>
                     </tr>
                 ` + tableHtml;
             });
 
-            const avgEdge = totalBets > 0 ? (totalEdgePct / totalBets) : 0;
-            
+            const avgRoi = totalBets > 0 ? (totalRoiPct / totalBets) : 0;
+
+            currentPortfolioSummary.totalPositions = totalBets;
+            currentPortfolioSummary.cumulativePnl = cumulativePnl;
+            currentPortfolioSummary.avgRoi = avgRoi;
+            currentPortfolioSummary.positions = bets;
+
             document.getElementById('stat-total-bets').innerText = totalBets;
-            document.getElementById('stat-total-ev').innerText = `+$${cumulativeEv.toFixed(2)}`;
-            document.getElementById('stat-avg-edge').innerText = `+${avgEdge.toFixed(2)}%`;
-            
+            document.getElementById('stat-total-ev').innerText = `${cumulativePnl >= 0 ? '+' : '-'}$${Math.abs(cumulativePnl).toFixed(2)}`;
+            document.getElementById('stat-avg-edge').innerText = `${avgRoi >= 0 ? '+' : ''}${avgRoi.toFixed(2)}%`;
+
             if (totalBets === 0) {
-                tableHtml = `<tr><td colspan="6" class="text-center py-8 text-slate-500 border border-dashed border-white/10 rounded-xl block mt-4">NO TRADES LOGGED YET</td></tr>`;
+                tableHtml = `<tr><td colspan="7" class="text-center py-10 text-slate-500 font-mono uppercase tracking-widest text-[10px]">No positions logged yet. Open Live Scoreboard to track your first market.</td></tr>`;
             }
             document.getElementById('bet-table-body').innerHTML = tableHtml;
 
@@ -358,25 +557,23 @@
         function renderChart(labels, data, meta) {
             const canvas = document.getElementById('plChart');
             const ctx = canvas.getContext('2d');
-            
-            // Vertical neon-to-transparent gradient fill
-            const chartHeight = canvas.parentElement?.clientHeight || 380;
+
+            const chartHeight = canvas.parentElement?.clientHeight || 360;
             const gradient = ctx.createLinearGradient(0, 0, 0, chartHeight);
-            gradient.addColorStop(0, 'rgba(57, 255, 20, 0.35)');
-            gradient.addColorStop(0.65, 'rgba(57, 255, 20, 0.08)');
-            gradient.addColorStop(1, 'rgba(57, 255, 20, 0.0)');
+            gradient.addColorStop(0, 'rgba(57, 255, 20, 0.32)');
+            gradient.addColorStop(0.65, 'rgba(6, 182, 212, 0.08)');
+            gradient.addColorStop(1, 'rgba(6, 182, 212, 0.0)');
 
             if (plChartInstance) {
                 plChartInstance.destroy();
             }
 
-            // Neon glow plugin for line stroke and data-point nodes
             const neonGlowPlugin = {
                 id: 'neonGlow',
                 beforeDatasetsDraw(chart) {
                     const c = chart.ctx;
                     c.save();
-                    c.shadowColor = 'rgba(57, 255, 20, 0.65)';
+                    c.shadowColor = 'rgba(57, 255, 20, 0.6)';
                     c.shadowBlur = 14;
                     c.shadowOffsetX = 0;
                     c.shadowOffsetY = 0;
@@ -392,7 +589,7 @@
                 data: {
                     labels: labels,
                     datasets: [{
-                        label: 'Cumulative Expected Value ($)',
+                        label: 'Cumulative Simulated PnL ($)',
                         data: data,
                         borderColor: '#39FF14',
                         backgroundColor: gradient,
@@ -428,17 +625,17 @@
                                 title: function(items) {
                                     const idx = items[0]?.dataIndex ?? 0;
                                     const info = meta && meta[idx] ? meta[idx] : null;
-                                    if (!info || info.tradeNum === 0) return 'TRADE #0 // BASELINE';
-                                    return `TRADE #${info.tradeNum} // ${String(info.matchName).toUpperCase().slice(0, 28)}`;
+                                    if (!info || info.tradeNum === 0) return 'POSITION #0 // BASELINE';
+                                    return `POSITION #${info.tradeNum} // ${String(info.matchName).toUpperCase().slice(0, 30)}`;
                                 },
                                 label: function(context) {
                                     const idx = context.dataIndex ?? 0;
                                     const info = meta && meta[idx] ? meta[idx] : null;
-                                    const evVal = Number(context.parsed.y || 0).toFixed(2);
+                                    const pnlVal = Number(context.parsed.y || 0).toFixed(2);
                                     const roiVal = info ? Number(info.roiPct || 0).toFixed(2) : '0.00';
                                     return [
-                                        `CUMULATIVE +EV: +$${evVal}`,
-                                        `SYSTEM ROI:     +${roiVal}%`
+                                        `CUMULATIVE PNL: +$${pnlVal}`,
+                                        `IMPLIED ROI:    +${roiVal}%`
                                     ];
                                 }
                             }
@@ -464,8 +661,8 @@
                             grid: {
                                 color: 'rgba(255, 255, 255, 0.06)'
                             },
-                            ticks: { 
-                                color: '#64748b', 
+                            ticks: {
+                                color: '#64748b',
                                 font: { family: 'Space Mono', size: 10 },
                                 callback: function(value) { return '$' + Number(value).toFixed(0); }
                             }
@@ -479,7 +676,23 @@
             });
         }
 
-        window.addEventListener('DOMContentLoaded', checkAccess);
+        window.addEventListener('DOMContentLoaded', () => {
+            if (typeof renderGlobalComponents === 'function') {
+                renderGlobalComponents();
+            }
+            if (typeof setupSmartNavbar === 'function') {
+                setupSmartNavbar();
+            }
+            checkAccess();
+
+            if (typeof db !== 'undefined' && db?.auth?.onAuthStateChange) {
+                db.auth.onAuthStateChange((event) => {
+                    if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
+                        checkAccess();
+                    }
+                });
+            }
+        });
     </script>
 </body>
 </html>

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ask Terminal Anything | Terminal A.I. Co-Pilot</title>
-    <meta name="description" content="Ask Terminal Anything — your Terminal A.I. Co-Pilot for Live Sportsboard intel, Crypto ADX Momentum, Prediction Markets, and Studio Utilities.">
+    <meta name="description" content="Ask Terminal Anything — your Terminal A.I. Co-Pilot for Live Scoreboard intel, Crypto ADX Momentum, Prediction Markets, and Studio Utilities.">
 
     <link rel="icon" type="image/png" href="assets/images/favicon.png">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -205,7 +205,7 @@
                         Terminal A.I. Co-Pilot
                     </p>
                     <p id="hero-subtitle" class="font-mono text-[11px] sm:text-xs text-slate-400 mt-1.5 tracking-wide">
-                        Live Sportsboard • Crypto Momentum • Event Contracts • Studio Utilities
+                        Live Scoreboard • Crypto Momentum • Event Contracts • Studio Utilities
                     </p>
                 </div>
 
@@ -219,7 +219,7 @@
                         </div>
                         <div id="ai-quota-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyanAccent/10 border border-cyanAccent/40 text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(6,182,212,0.18)] transition-all">
                             <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                            <span id="ai-quota-text">⚡ AI QUOTA: 3 / 3 REMAINING</span>
+                            <span id="ai-quota-text">AI QUOTA: 3 / 3 REMAINING</span>
                         </div>
                     </div>
 
@@ -232,7 +232,7 @@
                             id="query-input"
                             autocomplete="off"
                             class="w-full bg-transparent text-white placeholder-slate-500 font-mono text-xs sm:text-sm py-3 px-2 focus:outline-none"
-                            placeholder="Ask for top +EV edges, crypto ADX breakouts, Kalshi odds, or calculate a hedge..."
+                            placeholder="Ask about live games, crypto momentum, or prediction markets..."
                         >
                         <button
                             type="submit"
@@ -247,9 +247,9 @@
 
                     <!-- Quick-Prompt Chips -->
                     <div class="flex flex-wrap items-center justify-center gap-2 mt-3.5">
-                        <button type="button" onclick="triggerQuickPrompt('Show me the top +EV sports betting edge on the matrix right now', 'SPORTS')" class="px-3 py-1.5 rounded-xl bg-black/50 hover:bg-neon/10 border border-white/10 hover:border-neon/50 text-xs font-mono text-slate-300 hover:text-neon transition-all flex items-center gap-1.5 cursor-pointer group">
+                        <button type="button" onclick="triggerQuickPrompt('Give me live matchup intel, win probabilities, and key storylines across today\'s games', 'SPORTS')" class="px-3 py-1.5 rounded-xl bg-black/50 hover:bg-neon/10 border border-white/10 hover:border-neon/50 text-xs font-mono text-slate-300 hover:text-neon transition-all flex items-center gap-1.5 cursor-pointer group">
                             <svg class="w-3.5 h-3.5 text-neon drop-shadow-[0_0_6px_rgba(57,255,20,0.7)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                            <span>Top +EV Play</span>
+                            <span>Top Matchup Intel</span>
                         </button>
 
                         <button type="button" onclick="triggerQuickPrompt('Which crypto assets have the strongest ADX trend velocity and breakout regime right now?', 'CRYPTO')" class="px-3 py-1.5 rounded-xl bg-black/50 hover:bg-cyanAccent/10 border border-white/10 hover:border-cyanAccent/50 text-xs font-mono text-slate-300 hover:text-cyanAccent transition-all flex items-center gap-1.5 cursor-pointer group">
@@ -257,12 +257,12 @@
                             <span>Hot Crypto ADX</span>
                         </button>
 
-                        <button type="button" onclick="triggerQuickPrompt('Show top Kalshi prediction market volume movers and implied probabilities', 'PREDICTIONS')" class="px-3 py-1.5 rounded-xl bg-black/50 hover:bg-purpleAccent/10 border border-white/10 hover:border-purpleAccent/50 text-xs font-mono text-slate-300 hover:text-purpleAccent transition-all flex items-center gap-1.5 cursor-pointer group">
+                        <button type="button" onclick="triggerQuickPrompt('Show top Polymarket volume movers and implied probabilities', 'PREDICTIONS')" class="px-3 py-1.5 rounded-xl bg-black/50 hover:bg-purpleAccent/10 border border-white/10 hover:border-purpleAccent/50 text-xs font-mono text-slate-300 hover:text-purpleAccent transition-all flex items-center gap-1.5 cursor-pointer group">
                             <svg class="w-3.5 h-3.5 text-purpleAccent drop-shadow-[0_0_6px_rgba(168,85,247,0.7)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                            <span>Kalshi Movers</span>
+                            <span>Polymarket Movers</span>
                         </button>
 
-                        <button type="button" onclick="triggerQuickPrompt('Give me the cross-market Morning Briefing across Sports +EV, Crypto ADX, and Kalshi Event Contracts', 'GENERAL')" class="px-3 py-1.5 rounded-xl bg-black/50 hover:bg-brand/10 border border-white/10 hover:border-brand/50 text-xs font-mono text-slate-300 hover:text-brand transition-all flex items-center gap-1.5 cursor-pointer group">
+                        <button type="button" onclick="triggerQuickPrompt('Give me the cross-market Morning Briefing across Live Scoreboard matchups, Crypto ADX, and Prediction Markets', 'GENERAL')" class="px-3 py-1.5 rounded-xl bg-black/50 hover:bg-brand/10 border border-white/10 hover:border-brand/50 text-xs font-mono text-slate-300 hover:text-brand transition-all flex items-center gap-1.5 cursor-pointer group">
                             <svg class="w-3.5 h-3.5 text-brand drop-shadow-[0_0_6px_rgba(245,158,11,0.7)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
                             <span>Morning Briefing</span>
                         </button>
@@ -300,14 +300,14 @@
                                 <div class="w-9 h-9 rounded-xl bg-neon/10 border border-neon/30 flex items-center justify-center text-neon group-hover:scale-105 transition-transform">
                                     <svg class="w-5 h-5 drop-shadow-[0_0_8px_rgba(57,255,20,0.65)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
                                 </div>
-                                <span id="explore-badge-sports" class="px-2 py-0.5 rounded-md bg-neon/15 border border-neon/40 text-neon font-mono text-[10px] font-bold uppercase tracking-wider">LIVE +EV &amp; ARB</span>
+                                <span id="explore-badge-sports" class="px-2 py-0.5 rounded-md bg-neon/15 border border-neon/40 text-neon font-mono text-[10px] font-bold uppercase tracking-wider">LIVE SCOREBOARD</span>
                             </div>
                             <div>
                                 <div class="flex items-center justify-between">
                                     <h3 class="font-heading font-bold text-sm text-white group-hover:text-neon transition-colors">Sports Matrix</h3>
                                     <span class="font-mono text-xs text-slate-500 group-hover:text-neon group-hover:translate-x-0.5 transition-all">→</span>
                                 </div>
-                                <p id="explore-sub-sports" class="font-mono text-[11px] text-slate-400 mt-1 truncate">Real-time offshore vs. retail +EV scanner</p>
+                                <p id="explore-sub-sports" class="font-mono text-[11px] text-slate-400 mt-1 truncate">Real-time scores, odds, win probability &amp; bet ledger</p>
                             </div>
                         </a>
 
@@ -334,7 +334,7 @@
                                 <div class="w-9 h-9 rounded-xl bg-purpleAccent/10 border border-purpleAccent/30 flex items-center justify-center text-purpleAccent group-hover:scale-105 transition-transform">
                                     <svg class="w-5 h-5 drop-shadow-[0_0_8px_rgba(168,85,247,0.65)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                                 </div>
-                                <span id="explore-badge-preds" class="px-2 py-0.5 rounded-md bg-purpleAccent/15 border border-purpleAccent/40 text-purpleAccent font-mono text-[10px] font-bold uppercase tracking-wider">KALSHI TELEMETRY</span>
+                                <span id="explore-badge-preds" class="px-2 py-0.5 rounded-md bg-purpleAccent/15 border border-purpleAccent/40 text-purpleAccent font-mono text-[10px] font-bold uppercase tracking-wider">POLYMARKET TELEMETRY</span>
                             </div>
                             <div>
                                 <div class="flex items-center justify-between">
@@ -646,10 +646,7 @@
         const API_ENDPOINT = 'https://api.terminalsoftware.online/query';
 
         // Cached live telemetry from Supabase / APIs for instant Generative UI cards & Studio Pulse ticker
-        let liveSportsEdges = [
-            { match_name: 'Kansas City @ Buffalo', book: 'pinnacle', retail_book: 'draftkings', ev: 6.85, line: '-2.5 (+108)', fair_line: '-2.5 (-104)', league: 'NFL' },
-            { match_name: 'Boston @ Milwaukee', book: 'fanduel', retail_book: 'prizepicks', ev: 5.42, line: 'O 224.5 (-105)', fair_line: 'O 224.5 (-118)', league: 'NBA' }
-        ];
+        let liveSportsEdges = [];
         let liveCryptoAssets = [
             { asset: 'BTC', name: 'Bitcoin', price: 67420.50, change_24h: 2.84, adx: 36.4, floor_80h: 64120, ceiling_80h: 68200, regime: 'BULL BREAKOUT' },
             { asset: 'SOL', name: 'Solana', price: 164.80, change_24h: 6.15, adx: 41.8, floor_80h: 149.20, ceiling_80h: 168.50, regime: 'HIGH VELOCITY' },
@@ -660,10 +657,10 @@
             { event_title: 'US Spot Crypto ETF Weekly Inflows > $1.5B', ticker: 'KXETF-FLOW', implied_probability: 74, volume_formatted: '$890K', volume_24h: 890000 }
         ];
         const MACRO_STOCKS = [
-            { ticker: 'SPY', name: 'S&P 500', slug: 'spglobal', price: '5,892.45', change: '+0.64%', isUp: true },
-            { ticker: 'NDX', name: 'NASDAQ', slug: 'nasdaq', price: '20,640.18', change: '+0.92%', isUp: true },
-            { ticker: 'DOW', name: 'DOW JONES', slug: 'dowjones', price: '43,910.22', change: '+0.38%', isUp: true },
-            { ticker: 'VIX', name: 'CBOE VIX', slug: 'cboe', price: '13.84', change: '-4.15%', isUp: false }
+            { symbol: '^GSPC', ticker: 'SPY', name: 'S&P 500', slug: 'spglobal', price: '--', change: '0.00%', isUp: true },
+            { symbol: '^IXIC', ticker: 'NDX', name: 'NASDAQ', slug: 'nasdaq', price: '--', change: '0.00%', isUp: true },
+            { symbol: '^DJI', ticker: 'DOW', name: 'DOW JONES', slug: 'dowjones', price: '--', change: '0.00%', isUp: true },
+            { symbol: '^VIX', ticker: 'VIX', name: 'CBOE VIX', slug: 'cboe', price: '--', change: '0.00%', isUp: false }
         ];
 
         let queryCount = 0;
@@ -781,7 +778,12 @@
             if (type === 'book') {
                 src = 'assets/images/books/' + (slug || 'pinnacle') + '.svg';
             } else if (type === 'exchange') {
-                src = 'assets/images/exchanges/' + (slug || 'coinbase') + '.svg';
+                if (slug === 'polymarket') {
+                    monogram = 'PM';
+                    src = '';
+                } else {
+                    src = 'assets/images/exchanges/' + (slug || 'coinbase') + '.svg';
+                }
             } else if (type === 'crypto') {
                 const symbol = normalizeCryptoSymbol(cleanId);
                 monogram = escapeHtml(symbol.toUpperCase().substring(0, 4));
@@ -1038,7 +1040,7 @@
             }
 
             if (textEl) {
-                textEl.innerText = '⚡ AI QUOTA: ' + remaining + ' / ' + limit + ' REMAINING';
+                textEl.innerText = 'AI QUOTA: ' + remaining + ' / ' + limit + ' REMAINING';
             }
 
             if (pillEl) {
@@ -1859,6 +1861,105 @@
             }
         }
 
+        const MACRO_CACHE_KEY = 'terminal_macro_pulse_cache_v1';
+
+        function hydrateMacroStocksFromCache() {
+            try {
+                const raw = localStorage.getItem(MACRO_CACHE_KEY);
+                if (!raw) return;
+                const cached = JSON.parse(raw);
+                if (!cached || typeof cached !== 'object') return;
+                MACRO_STOCKS.forEach(function (item) {
+                    const entry = cached[item.symbol];
+                    if (entry && entry.price && entry.change) {
+                        item.price = entry.price;
+                        item.change = entry.change;
+                        item.isUp = !!entry.isUp;
+                    }
+                });
+            } catch (e) {}
+        }
+
+        function saveMacroStocksCache() {
+            try {
+                const payload = {};
+                MACRO_STOCKS.forEach(function (item) {
+                    if (item.price && item.price !== '--') {
+                        payload[item.symbol] = { price: item.price, change: item.change, isUp: item.isUp };
+                    }
+                });
+                if (Object.keys(payload).length > 0) {
+                    localStorage.setItem(MACRO_CACHE_KEY, JSON.stringify(payload));
+                }
+            } catch (e) {}
+        }
+
+        function parseYahooChartQuote(payload) {
+            const meta = payload && payload.chart && Array.isArray(payload.chart.result) && payload.chart.result[0]
+                ? payload.chart.result[0].meta
+                : null;
+            if (!meta) return null;
+
+            const price = Number(meta.regularMarketPrice);
+            const prevClose = Number(meta.chartPreviousClose != null ? meta.chartPreviousClose : meta.previousClose);
+            if (!Number.isFinite(price) || price <= 0) return null;
+
+            const pctChange = (Number.isFinite(prevClose) && prevClose > 0)
+                ? ((price - prevClose) / prevClose) * 100
+                : 0;
+
+            return {
+                price: price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                change: (pctChange >= 0 ? '+' : '') + pctChange.toFixed(2) + '%',
+                isUp: pctChange >= 0
+            };
+        }
+
+        async function fetchSingleYahooQuote(symbol) {
+            const yahooUrl = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(symbol) + '?interval=1d&range=1d';
+            const candidates = [
+                '/api/macro-quote?symbol=' + encodeURIComponent(symbol),
+                'https://corsproxy.io/?' + encodeURIComponent(yahooUrl),
+                'https://api.allorigins.win/raw?url=' + encodeURIComponent(yahooUrl)
+            ];
+
+            for (let i = 0; i < candidates.length; i++) {
+                try {
+                    const res = await fetch(candidates[i], { cache: 'no-store' });
+                    if (!res.ok) continue;
+                    const json = await res.json();
+                    const parsed = parseYahooChartQuote(json);
+                    if (parsed) return parsed;
+                } catch (err) {
+                    // Try next source; fallback preserves last known values if all fail
+                }
+            }
+            return null;
+        }
+
+        async function fetchLiveMacroStocks() {
+            let updatedAny = false;
+            await Promise.all(MACRO_STOCKS.map(async function (item) {
+                try {
+                    const parsed = await fetchSingleYahooQuote(item.symbol);
+                    if (parsed) {
+                        item.price = parsed.price;
+                        item.change = parsed.change;
+                        item.isUp = parsed.isUp;
+                        updatedAny = true;
+                    }
+                } catch (err) {
+                    // Retain last known values on network/CORS/rate-limit fallback
+                }
+            }));
+
+            if (updatedAny) {
+                saveMacroStocksCache();
+                renderMacroStockPulse();
+                renderStudioPulseTicker();
+            }
+        }
+
         function renderMacroStockPulse() {
             const container = document.getElementById('macro-stock-pulse-list');
             if (!container) return;
@@ -1866,8 +1967,8 @@
             container.innerHTML = MACRO_STOCKS.map(function (item) {
                 const pillClass = item.isUp
                     ? 'bg-neon/10 border-neon/40 text-neon'
-                    : 'bg-redAccent/10 border-redAccent/40 text-redAccent';
-                const askPrompt = 'How does today\'s ' + item.name + ' (' + item.ticker + ' ' + item.change + ' at ' + item.price + ') move impact Bitcoin, high-beta crypto ADX trends, and Kalshi macro event contracts?';
+                    : 'bg-rose-500/10 border-rose-500/40 text-rose-400';
+                const askPrompt = 'How does today\'s ' + item.name + ' (' + item.ticker + ' ' + item.change + ' at ' + item.price + ') move impact Bitcoin, high-beta crypto ADX trends, and Polymarket macro event contracts?';
 
                 return (
                     '<div class="bg-black/45 border border-white/10 hover:border-white/20 rounded-xl px-3 py-2 flex items-center justify-between gap-2 transition-all">' +
@@ -1875,11 +1976,11 @@
                             getAssetBadge('stock', item.ticker) +
                             '<div class="min-w-0">' +
                                 '<div class="font-heading font-bold text-xs text-white truncate">' + escapeHtml(item.name) + '</div>' +
-                                '<div class="font-mono text-[10px] text-slate-400">' + escapeHtml(item.price) + '</div>' +
+                                '<div class="font-mono text-[10px] text-slate-400 tabular-nums">' + escapeHtml(item.price) + '</div>' +
                             '</div>' +
                         '</div>' +
                         '<div class="flex items-center gap-2 shrink-0">' +
-                            '<span class="px-2 py-0.5 rounded border font-mono font-bold text-[10px] ' + pillClass + '">' + escapeHtml(item.change) + '</span>' +
+                            '<span class="px-2 py-0.5 rounded border font-mono font-bold text-[10px] tabular-nums ' + pillClass + '">' + escapeHtml(item.change) + '</span>' +
                             '<button type="button" onclick="triggerQuickPrompt(\'' + askPrompt.replace(/'/g, "\\'") + '\', \'CRYPTO\')" class="px-2 py-1 rounded-lg bg-white/5 hover:bg-cyanAccent hover:text-background border border-white/15 font-mono font-bold text-[10px] text-cyanAccent transition-all cursor-pointer">[ Ask AI ]</button>' +
                         '</div>' +
                     '</div>'
@@ -2094,20 +2195,14 @@
 
             const itemsHtml = [];
 
-            // 1. Top 2 Sports +EV Highlights
-            liveSportsEdges.slice(0, 2).forEach(function (s) {
-                const match = s.match_name || s.game || 'KC @ BUF';
-                const ev = parseFloat(s.ev || s.value || 6.4).toFixed(2);
-                const book = s.retail_book || s.book || 'pinnacle';
-                const prompt = ('Break down the +' + ev + '% +EV edge on ' + match).replace(/'/g, "\\'");
-                itemsHtml.push(
-                    '<button type="button" onclick="triggerQuickPrompt(\'' + prompt + '\', \'SPORTS\')" class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer">' +
-                        getAssetBadge('book', book) +
-                        '<span class="font-mono text-[11px] font-bold text-white">' + escapeHtml(match) + '</span>' +
-                        '<span class="font-mono text-[11px] font-black text-neon">+' + escapeHtml(ev) + '% EV</span>' +
-                    '</button>'
-                );
-            });
+            // 1. Live Scoreboard Highlight (No hardcoded +EV fallbacks)
+            itemsHtml.push(
+                '<button type="button" onclick="triggerQuickPrompt(\'Give me live matchup intel, win probabilities, and key storylines across today\\\'s games\', \'SPORTS\')" class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer">' +
+                    '<span class="w-2 h-2 rounded-full bg-neon shadow-[0_0_6px_rgba(57,255,20,0.8)]"></span>' +
+                    '<span class="font-mono text-[11px] font-bold text-white">LIVE SCOREBOARD</span>' +
+                    '<span class="font-mono text-[11px] font-black text-neon">MULTI-LEAGUE INTEL</span>' +
+                '</button>'
+            );
 
             // 2. Top 2 Crypto ADX Highlights
             liveCryptoAssets.slice(0, 2).forEach(function (c) {
@@ -2126,28 +2221,28 @@
 
             // 3. Top 2 Predictions Highlights
             livePredictionMarkets.slice(0, 2).forEach(function (p) {
-                const rawTitle = String(p.event_title || p.ticker || 'Kalshi Contract');
+                const rawTitle = String(p.event_title || p.ticker || 'Polymarket Contract');
                 const shortTitle = rawTitle.length > 26 ? rawTitle.substring(0, 26) + '...' : rawTitle;
                 const prob = parseFloat(String(p.implied_probability || 68).replace(/[^0-9.]/g, '')) || 68;
                 const vol = p.volume_formatted || '$890K';
-                const prompt = ('Analyze Kalshi contract: ' + rawTitle + ' (' + prob + '% YES)').replace(/'/g, "\\'");
+                const prompt = ('Analyze Polymarket contract: ' + rawTitle + ' (' + prob + '% YES)').replace(/'/g, "\\'");
                 itemsHtml.push(
                     '<button type="button" onclick="triggerQuickPrompt(\'' + prompt + '\', \'PREDICTIONS\')" class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer">' +
-                        getAssetBadge('exchange', 'kalshi') +
+                        getAssetBadge('exchange', 'polymarket') +
                         '<span class="font-mono text-[11px] font-bold text-white">' + escapeHtml(shortTitle) + '</span>' +
                         '<span class="font-mono text-[11px] font-bold text-purpleAccent">' + escapeHtml(prob) + '% YES (' + escapeHtml(vol) + ')</span>' +
                     '</button>'
                 );
             });
 
-            // 4. Top 2 Macro Stock Highlights
+            // 4. Top 2 Macro Stock Highlights (S&P 500 & NASDAQ live synced)
             MACRO_STOCKS.slice(0, 2).forEach(function (m) {
                 const prompt = ('How does ' + m.name + ' (' + m.change + ') impact crypto and event contracts today?').replace(/'/g, "\\'");
                 itemsHtml.push(
                     '<button type="button" onclick="triggerQuickPrompt(\'' + prompt + '\', \'GENERAL\')" class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full hover:bg-white/10 transition-colors cursor-pointer">' +
                         getAssetBadge('stock', m.ticker) +
                         '<span class="font-mono text-[11px] font-bold text-white">' + escapeHtml(m.name) + ' ' + escapeHtml(m.price) + '</span>' +
-                        '<span class="font-mono text-[11px] font-bold ' + (m.isUp ? 'text-neon' : 'text-redAccent') + '">' + escapeHtml(m.change) + '</span>' +
+                        '<span class="font-mono text-[11px] font-bold ' + (m.isUp ? 'text-neon' : 'text-rose-400') + '">' + escapeHtml(m.change) + '</span>' +
                     '</button>'
                 );
             });
@@ -2163,26 +2258,12 @@
             const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
             if (!activeDb) return;
 
-            // 1. Sports +EV
+            // 1. Keep Sports Matrix card synced to Live Scoreboard (do not overwrite with paused +EV badges)
             try {
-                const { data: sportsRows } = await activeDb
-                    .from('ev_live_data')
-                    .select('*')
-                    .order('created_at', { ascending: false })
-                    .limit(40);
-                if (Array.isArray(sportsRows) && sportsRows.length > 0) {
-                    const valid = sportsRows
-                        .filter(function (r) { return parseFloat(r.ev || r.value || 0) > 0 && String(r.status || '').toLowerCase() !== 'expired'; })
-                        .sort(function (a, b) { return parseFloat(b.ev || b.value || 0) - parseFloat(a.ev || a.value || 0); });
-                    if (valid.length > 0) {
-                        liveSportsEdges = valid.slice(0, 4);
-                        const topEdge = liveSportsEdges[0];
-                        const badgeEl = document.getElementById('explore-badge-sports');
-                        const subEl = document.getElementById('explore-sub-sports');
-                        if (badgeEl) badgeEl.innerText = 'TOP +' + parseFloat(topEdge.ev || topEdge.value || 0).toFixed(2) + '% EV';
-                        if (subEl && (topEdge.match_name || topEdge.game)) subEl.innerText = topEdge.match_name || topEdge.game;
-                    }
-                }
+                const badgeEl = document.getElementById('explore-badge-sports');
+                const subEl = document.getElementById('explore-sub-sports');
+                if (badgeEl) badgeEl.innerText = 'LIVE SCOREBOARD';
+                if (subEl) subEl.innerText = 'Real-time scores, odds, win probability & bet ledger';
             } catch (e) {}
 
             // 2. Crypto Telemetry
@@ -2205,7 +2286,7 @@
                 }
             } catch (e) {}
 
-            // 3. Kalshi Predictions (Indexed primary key order to prevent statement timeout)
+            // 3. Prediction Markets (Indexed primary key order to prevent statement timeout)
             try {
                 const { data: predRows } = await activeDb
                     .from('kalshi_predictions')
@@ -2237,8 +2318,11 @@
 
             updateQuotaBadgeUI();
             detectUserQuotaTier();
+            hydrateMacroStocksFromCache();
             renderMacroStockPulse();
             renderStudioPulseTicker();
+            fetchLiveMacroStocks();
+            setInterval(fetchLiveMacroStocks, 60000);
             initWeatherModule();
             fetchBriefingCryptoKpis();
             filterIntelWire('ALL');

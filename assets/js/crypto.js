@@ -417,52 +417,51 @@ async function fetchGlobalCryptoKpiStrip() {
 }
 
 function getNativeAdCard() {
-    return `
-    <div class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-3 sm:p-4 hover:border-purpleAccent/30 transition-all duration-300 shadow-xl group relative overflow-hidden w-full flex flex-col justify-center min-h-[220px]">
-        <div class="absolute top-2 right-3 text-[8px] font-mono text-purpleAccent/50 uppercase tracking-widest flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-purpleAccent animate-pulse"></span> SPONSORED</div>
-        <div class="ad-terminal-bracket w-full flex-grow flex items-center justify-center border border-white/5 mt-5 rounded bg-[#000000]">
-            <a href="https://proinvite.kraken.com/9f1e/54blhvv4" target="_blank" class="flex flex-col justify-between w-full h-full bg-black border border-purpleAccent/40 hover:border-purpleAccent transition-all p-5 group cursor-pointer no-underline block">
-                <div>
-                    <div class="text-purpleAccent font-mono text-[10px] uppercase tracking-widest mb-2 opacity-80">> INSTITUTIONAL LIQUIDITY</div>
-                    <div class="text-white font-mono text-xl font-bold tracking-tight leading-tight group-hover:text-gray-200 transition-colors">TRADE ON KRAKEN PRO</div>
-                </div>
-                <div class="mt-4 text-purpleAccent font-mono text-xs group-hover:translate-x-1 transition-transform">
-                    ACCESS EXCHANGE ->
-                </div>
-            </a>
-        </div>
-    </div>`;
+    // Sponsored inline ad injection suppressed site-wide
+    return '';
 }
 
-// --- BOUNCER & TABS ---
+// --- OPEN ACCESS & TABS ---
 async function checkAccess() {
     try {
-        if (typeof db === 'undefined') return;
-        const { data: { session }, error } = await db.auth.getSession();
-        if (error || !session) window.location.replace('login.html');
-        else {
-            userEmail = session.user.email;
-            fetchUserData(); 
+        if (typeof db === 'undefined') {
+            userAccessTier = "observer";
+            switchTab('crypto-mom');
+            return;
         }
-    } catch(e) { console.error(e); }
+        const { data: { session }, error } = await db.auth.getSession();
+        if (error || !session) {
+            userEmail = "";
+            userAccessTier = "observer";
+            switchTab('crypto-mom');
+        } else {
+            userEmail = session.user.email;
+            fetchUserData();
+        }
+    } catch(e) {
+        console.error(e);
+        userAccessTier = "observer";
+        switchTab('crypto-mom');
+    }
 }
 
 async function fetchUserData() {
     try {
         const { data, error } = await db.from('client_keys').select('*').eq('email', userEmail).single();
-        if (!error && data && data.tier) { 
+        if (!error && data && data.tier) {
             userAccessTier = data.tier.toLowerCase();
             window.cryptoApiKey = data.crypto_api_key || "";
-        } else { userAccessTier = "none"; } 
-        
-        if (userAccessTier === 'sports') {
-            document.getElementById('view-crypto-mom').classList.add('hidden');
-            document.getElementById('view-locked').classList.remove('hidden');
         } else {
-            switchTab('crypto-mom'); 
+            userAccessTier = "observer";
         }
-        fetchUserApiKey(data);
-    } catch(e) { console.error(e); }
+
+        switchTab('crypto-mom');
+        if (typeof fetchUserApiKey === 'function') fetchUserApiKey(data);
+    } catch(e) {
+        console.error(e);
+        userAccessTier = "observer";
+        switchTab('crypto-mom');
+    }
 }
 checkAccess();
 
@@ -487,16 +486,6 @@ function switchTab(target) {
 
     const inactiveClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1';
     const activeClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/15 border-l-2 border-l-cyanAccent bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1 hover:text-white';
-    const lockedClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-red-400 bg-red-500/10 border border-red-500/30 px-3 py-2.5 rounded-xl group transition-all duration-200';
-
-    if (userAccessTier === 'sports' || userAccessTier === 'none') {
-        Object.values(views).forEach(v => { if(v) v.classList.add('hidden'); });
-        Object.values(tabs).forEach(t => { if(t) t.className = inactiveClass; });
-        if (tabs[target]) tabs[target].className = lockedClass;
-        views.locked.classList.remove('hidden');
-        document.getElementById('global-ticker-wrapper').classList.add('hidden');
-        return;
-    }
 
     Object.values(views).forEach(v => { if(v) v.classList.add('hidden'); });
     Object.entries(tabs).forEach(([key, t]) => {
@@ -804,61 +793,61 @@ function renderCryptoMomentumFeed(sourceData) {
 
             rowsHtml += `
                 <tr class="border-b border-white/5 hover:bg-white/[0.04] transition-colors group">
-                    <td class="py-3 pl-4 pr-2 font-mono text-xs text-slate-500">${idx + 1}</td>
-                    <td class="py-3 px-2">
+                    <td class="px-2 py-2.5 font-mono text-xs text-slate-500 whitespace-nowrap">${idx + 1}</td>
+                    <td class="px-2 py-2.5 whitespace-nowrap">
                         <button
                             onclick="toggleCryptoWatchlist('${escapeHtml(ticker)}', event)"
-                            class="w-7 h-7 rounded-full border ${starred ? 'border-amber-400/50 bg-amber-400/15 text-amber-400' : 'border-white/10 bg-white/5 text-slate-500 hover:text-white'} flex items-center justify-center transition-colors"
+                            class="w-6 h-6 rounded-full border ${starred ? 'border-amber-400/50 bg-amber-400/15 text-amber-400' : 'border-white/10 bg-white/5 text-slate-500 hover:text-white'} flex items-center justify-center text-[11px] transition-colors cursor-pointer"
                             title="${starred ? 'Remove from Watchlist' : 'Add to Watchlist'}"
                         >★</button>
                     </td>
-                    <td class="py-3 px-3">
-                        <div class="flex items-center gap-2.5 min-w-[140px]">
-                            ${getCircularCryptoBadge(ticker, "w-7 h-7", "text-[9px]")}
+                    <td class="px-2 py-2.5 max-w-[140px]">
+                        <div class="flex items-center gap-2 max-w-[140px]">
+                            ${getCircularCryptoBadge(ticker, "w-6 h-6 shrink-0", "text-[8px]")}
                             <div class="flex flex-col min-w-0">
-                                <span class="font-bold text-white text-xs sm:text-sm leading-tight truncate">${escapeHtml(fullName)}</span>
-                                <span class="font-mono text-[10px] text-slate-500 uppercase">${escapeHtml(ticker)}</span>
+                                <span class="font-bold text-white text-xs leading-tight truncate" title="${escapeHtml(fullName)}">${escapeHtml(fullName)}</span>
+                                <span class="font-mono text-[10px] text-slate-500 uppercase truncate">${escapeHtml(ticker)}</span>
                             </div>
                         </div>
                     </td>
-                    <td class="py-3 px-2">
+                    <td class="px-2 py-2.5 whitespace-nowrap">
                         <button
                             onclick="triggerCryptoAskAI('${escapeHtml(ticker)}', '${escapeHtml(String(coin.price || '0.00'))}', '${adxVal.toFixed(2)}', '${escapeHtml(rawRegime)}', '24H change: ${coin.change_24h || 0}%', event)"
-                            class="px-2.5 py-1 rounded-full bg-white/5 hover:bg-cyanAccent/20 border border-white/15 hover:border-cyanAccent/50 text-[10px] font-mono font-bold text-slate-200 hover:text-cyanAccent transition-all whitespace-nowrap shadow-sm"
+                            class="px-2 py-1 rounded-full bg-white/5 hover:bg-cyanAccent/20 border border-white/15 hover:border-cyanAccent/50 text-[10px] font-mono font-bold text-slate-200 hover:text-cyanAccent transition-all whitespace-nowrap shadow-sm cursor-pointer"
                         >Ask AI</button>
                     </td>
-                    <td class="py-3 px-3 text-right font-mono font-bold text-xs sm:text-sm text-white whitespace-nowrap">$${escapeHtml(String(coin.price || '0.00'))}</td>
-                    <td class="py-3 px-2.5 text-right font-mono text-xs whitespace-nowrap">${formatPercent(coin.change_1h)}</td>
-                    <td class="py-3 px-2.5 text-right font-mono text-xs whitespace-nowrap">${formatPercent(coin.change_24h)}</td>
-                    <td class="py-3 px-2.5 text-right font-mono text-xs whitespace-nowrap">${formatPercent(coin.change_7d)}</td>
-                    <td class="py-3 px-3 text-right font-mono text-xs whitespace-nowrap ${adxClass}">${adxVal.toFixed(1)}</td>
-                    <td class="py-3 px-3 text-right font-mono text-xs text-slate-300 whitespace-nowrap">${formatCap}</td>
-                    <td class="py-3 px-3 text-right font-mono text-xs text-slate-300 whitespace-nowrap">${formatVol}</td>
-                    <td class="py-3 pl-2 pr-4 w-28">
-                        <div class="w-24 h-7 ml-auto">${sparkSvg}</div>
+                    <td class="px-2 py-2.5 text-right font-mono font-bold text-xs text-white whitespace-nowrap tabular-nums">$${escapeHtml(String(coin.price || '0.00'))}</td>
+                    <td class="px-2 py-2.5 text-right font-mono text-xs whitespace-nowrap tabular-nums">${formatPercent(coin.change_1h)}</td>
+                    <td class="px-2 py-2.5 text-right font-mono text-xs whitespace-nowrap tabular-nums">${formatPercent(coin.change_24h)}</td>
+                    <td class="px-2 py-2.5 text-right font-mono text-xs whitespace-nowrap tabular-nums">${formatPercent(coin.change_7d)}</td>
+                    <td class="px-2 py-2.5 text-right font-mono text-xs whitespace-nowrap tabular-nums ${adxClass}">${adxVal.toFixed(1)}</td>
+                    <td class="px-2 py-2.5 text-right font-mono text-xs text-slate-300 whitespace-nowrap tabular-nums">${formatCap}</td>
+                    <td class="px-2 py-2.5 text-right font-mono text-xs text-slate-300 whitespace-nowrap tabular-nums">${formatVol}</td>
+                    <td class="px-2 py-2.5 w-20 whitespace-nowrap">
+                        <div class="w-16 h-6 ml-auto">${sparkSvg}</div>
                     </td>
                 </tr>
             `;
         });
 
         container.innerHTML = `
-            <div class="bg-[#0b1120]/90 backdrop-blur-xl border border-white/10 rounded-2xl overflow-hidden shadow-2xl">
-                <div class="overflow-x-auto">
+            <div class="bg-[#0b1120]/90 backdrop-blur-xl border border-white/10 rounded-2xl overflow-hidden shadow-2xl w-full">
+                <div class="w-full overflow-x-auto custom-scrollbar">
                     <table class="w-full text-left border-collapse">
                         <thead>
-                            <tr class="border-b border-white/10 bg-black/50 text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest">
-                                <th class="py-3.5 pl-4 pr-2">#</th>
-                                <th class="py-3.5 px-2">★</th>
-                                <th class="py-3.5 px-3">Coin</th>
-                                <th class="py-3.5 px-2">Copilot</th>
-                                <th class="py-3.5 px-3 text-right">Price</th>
-                                <th class="py-3.5 px-2.5 text-right">1H</th>
-                                <th class="py-3.5 px-2.5 text-right">24H</th>
-                                <th class="py-3.5 px-2.5 text-right">7D</th>
-                                <th class="py-3.5 px-3 text-right">ADX</th>
-                                <th class="py-3.5 px-3 text-right">Market Cap</th>
-                                <th class="py-3.5 px-3 text-right">24H Volume</th>
-                                <th class="py-3.5 pl-2 pr-4 text-right">7D Sparkline</th>
+                            <tr class="border-b border-white/10 bg-black/50 text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider">
+                                <th class="px-2 py-2.5 whitespace-nowrap">#</th>
+                                <th class="px-2 py-2.5 whitespace-nowrap">★</th>
+                                <th class="px-2 py-2.5 max-w-[140px] whitespace-nowrap">Coin</th>
+                                <th class="px-2 py-2.5 whitespace-nowrap">Copilot</th>
+                                <th class="px-2 py-2.5 text-right whitespace-nowrap">Price</th>
+                                <th class="px-2 py-2.5 text-right whitespace-nowrap">1H</th>
+                                <th class="px-2 py-2.5 text-right whitespace-nowrap">24H</th>
+                                <th class="px-2 py-2.5 text-right whitespace-nowrap">7D</th>
+                                <th class="px-2 py-2.5 text-right whitespace-nowrap">ADX</th>
+                                <th class="px-2 py-2.5 text-right whitespace-nowrap">Market Cap</th>
+                                <th class="px-2 py-2.5 text-right whitespace-nowrap">24H Vol</th>
+                                <th class="px-2 py-2.5 text-right whitespace-nowrap">7D Sparkline</th>
                             </tr>
                         </thead>
                         <tbody>

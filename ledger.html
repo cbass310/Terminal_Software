@@ -3,17 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Terminal Software Verified Ledger. Track real-world execution, Closing Line Value (CLV), and System ROI.">
-    <title>Verified Matrix Ledger | Terminal Software</title>
-    
+    <meta name="description" content="Terminal Software Verified Ledger. Transparent public performance log for Market Odds and Event Contracts.">
+    <title>Verified Ledger | Terminal Software</title>
+
     <link rel="icon" type="image/png" href="assets/images/favicon.png">
-    
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Oswald:wght@700;900&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
-    
+
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -27,6 +27,7 @@
                         redAccent: '#ef4444',
                         void: '#0A0A0A',
                         neon: '#39FF14',
+                        purpleAccent: '#a855f7'
                     },
                     fontFamily: {
                         heading: ['Montserrat', 'sans-serif'],
@@ -46,28 +47,34 @@
         .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(57, 255, 20, 0.25); border-radius: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(57, 255, 20, 0.5); }
-        
-        /* Ad Container Glitch/Border Effects */
+
+        .terminal-panel {
+            position: relative;
+        }
+        .terminal-panel::before,
+        .terminal-panel::after {
+            content: '';
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border: 1.5px solid rgba(6, 182, 212, 0.45);
+            pointer-events: none;
+            z-index: 20;
+        }
+        .terminal-panel::before {
+            top: -1px; left: -1px;
+            border-right: none; border-bottom: none;
+            border-top-left-radius: 14px;
+        }
+        .terminal-panel::after {
+            bottom: -1px; right: -1px;
+            border-left: none; border-top: none;
+            border-bottom-right-radius: 14px;
+        }
+
         .ad-terminal-bracket {
             position: relative;
             background-color: #000000;
-        }
-        .ad-terminal-bracket::before,
-        .ad-terminal-bracket::after {
-            content: '';
-            position: absolute;
-            width: 10px;
-            height: 10px;
-            border: 1px solid rgba(6, 182, 212, 0.5);
-            pointer-events: none;
-        }
-        .ad-terminal-bracket::before {
-            top: 0; left: 0;
-            border-right: none; border-bottom: none;
-        }
-        .ad-terminal-bracket::after {
-            bottom: 0; right: 0;
-            border-left: none; border-top: none;
         }
     </style>
 
@@ -81,11 +88,11 @@
 
         function loadGA4() {
             const script = document.createElement('script');
-            script.src = 'https://www.googletagmanager.com/gtag/js?id=G-75T58KCS89'; 
+            script.src = 'https://www.googletagmanager.com/gtag/js?id=G-75T58KCS89';
             script.async = true;
             document.head.appendChild(script);
             gtag('js', new Date());
-            gtag('config', 'G-75T58KCS89'); 
+            gtag('config', 'G-75T58KCS89');
         }
 
         function acceptCookies() {
@@ -112,14 +119,16 @@
         }
     </script>
 
-    <div id="ambient-glow" class="fixed top-0 left-1/4 w-[800px] h-[600px] bg-[radial-gradient(circle_at_center,rgba(57,255,20,0.05)_0%,transparent_60%)] rounded-full pointer-events-none -z-10"></div>
+    <!-- Ambient Cyberpunk Glows -->
+    <div id="ambient-glow" class="fixed top-0 left-1/4 w-[800px] h-[550px] bg-[radial-gradient(circle_at_center,rgba(57,255,20,0.055)_0%,transparent_60%)] rounded-full pointer-events-none -z-10"></div>
+    <div class="fixed bottom-0 right-0 w-[600px] h-[450px] bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.05)_0%,transparent_65%)] rounded-full pointer-events-none -z-10"></div>
 
     <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
 
     <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 relative z-10 flex flex-col md:flex-row gap-8">
-        
-        <aside class="w-full lg:w-[250px] flex-shrink-0 flex flex-col gap-5 lg:sticky lg:top-[90px] lg:h-[calc(100vh-140px)] overflow-y-auto hide-scrollbar border-r border-white/5 pr-4 -mt-1">
-            
+
+        <aside class="w-full lg:w-[250px] flex-shrink-0 flex flex-col gap-5 lg:sticky lg:top-[90px] lg:h-[calc(100vh-140px)] overflow-y-auto hide-scrollbar lg:border-r lg:border-white/5 lg:pr-4 -mt-1">
+
             <a href="terminal-ai.html" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/5 border border-cyanAccent/30 hover:border-cyanAccent shadow-[0_0_15px_rgba(6,182,212,0.12)] transition-all">
                 <div class="min-w-0 flex flex-col">
                     <span class="font-heading font-black text-[10px] xl:text-[11px] tracking-wider uppercase leading-tight whitespace-nowrap text-white">ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">ANYTHING</span></span>
@@ -127,25 +136,25 @@
                 </div>
                 <span class="text-cyanAccent font-mono text-xs font-bold shrink-0">→</span>
             </a>
-            
+
             <div class="flex flex-col gap-1">
                 <div class="flex justify-between items-center pl-3 mb-2 pr-2">
                     <div class="text-[10px] text-slate-500 font-mono uppercase tracking-widest">Sports Matrix</div>
                 </div>
                 <a href="dashboard.html" class="sidebar-link w-full text-left flex items-center justify-between gap-2 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
-                    <span class="flex items-center gap-3"><span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Live Sportsboard</span>
+                    <span class="flex items-center gap-3"><span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Live Scoreboard</span>
                     <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.85)] shrink-0"></span>
                 </a>
-                <a href="dashboard.html" class="hidden sidebar-link w-full text-left items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
+                <a href="dashboard.html" hidden class="hidden sidebar-link w-full text-left items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> +EV Ledger
                 </a>
-                <a href="dashboard.html" class="hidden sidebar-link w-full text-left items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
+                <a href="dashboard.html" hidden class="hidden sidebar-link w-full text-left items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Arbitrage Scanner
                 </a>
-                <a href="dashboard.html" class="hidden sidebar-link w-full text-left items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
+                <a href="dashboard.html" hidden class="hidden sidebar-link w-full text-left items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> DFS Prop Engine
                 </a>
-                
+
                 <a href="ledger.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/20 border-l-2 border-l-neon bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> View Settled Ledger
                 </a>
@@ -153,7 +162,7 @@
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Tracker
                 </a>
             </div>
-            
+
             <div class="flex flex-col gap-1 mt-2">
                 <div class="text-[10px] text-slate-500 font-mono uppercase tracking-widest pl-3 mb-2">Cross-Division</div>
                 <a href="crypto-dashboard.html" class="w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-white/5 px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
@@ -167,15 +176,16 @@
                 </a>
             </div>
 
-            <div class="w-full flex flex-col mt-4 border-t border-white/5 pt-4">
+            <!-- Non-destructively hidden ad slot -->
+            <div hidden class="hidden w-full flex-col mt-4 border-t border-white/5 pt-4">
                 <div class="flex items-center gap-2 mb-2 px-2">
                     <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.8)]"></span>
-                    <span class="text-[9px] font-mono font-bold text-slate-500 uppercase tracking-widest">> INCOMING_TRANSMISSION</span>
+                    <span class="text-[9px] font-mono font-bold text-slate-500 uppercase tracking-widest">&gt; INCOMING_TRANSMISSION</span>
                 </div>
                 <div class="ad-terminal-bracket w-full min-h-[250px] md:min-h-[600px] flex items-center justify-center border-y border-white/10 transition-colors">
                     <a href="https://play.underdogfantasy.com/cbass310-bbbdfc02f9d75f4b" target="_blank" class="flex flex-col items-center justify-center w-full h-full bg-[#0a0a0a] border border-[#eab308]/30 hover:border-[#eab308]/80 transition-all p-6 group cursor-pointer no-underline relative overflow-hidden block">
                         <div class="absolute top-0 left-0 w-full h-1 bg-[#eab308]/40 group-hover:bg-[#eab308] transition-colors"></div>
-                        <span class="text-[#eab308] font-mono text-[10px] uppercase tracking-widest mb-4 opacity-70">> SYSTEM ALERT</span>
+                        <span class="text-[#eab308] font-mono text-[10px] uppercase tracking-widest mb-4 opacity-70">&gt; SYSTEM ALERT</span>
                         <span class="text-white font-mono text-xl md:text-2xl font-black text-center mb-2 tracking-tighter leading-none">+EV EDGE DETECTED</span>
                         <span class="text-gray-500 font-mono text-[10px] md:text-xs text-center mb-4 md:mb-8 leading-relaxed px-2">Exploit inefficiencies with a $100 Underdog Fantasy match.</span>
                         <div class="bg-transparent border border-[#eab308] text-[#eab308] font-mono text-sm px-6 py-3 font-bold group-hover:bg-[#eab308] group-hover:text-black transition-all w-full text-center">
@@ -187,65 +197,77 @@
         </aside>
 
         <div class="flex-grow w-full min-h-[500px] min-w-0">
-            
-            <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-6 gap-4 w-full border-b border-white/10 pb-6">
+
+            <div class="flex flex-col xl:flex-row justify-between items-start xl:items-end mb-6 gap-4 w-full border-b border-white/10 pb-6">
                 <div>
-                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neon/10 border border-neon/30 text-neon text-[9px] font-black uppercase tracking-widest mb-3 shadow-[0_0_15px_rgba(57,255,20,0.2)]">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neon/10 border border-neon/30 text-neon text-[9px] font-black uppercase tracking-widest mb-3 shadow-[0_0_15px_rgba(57,255,20,0.18)]">
                         <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>
                         Public Verification Portal
                     </div>
-                    <h1 class="font-heading text-2xl sm:text-3xl font-black text-white uppercase tracking-widest shrink-0 leading-none">Verified Ledger</h1>
-                    <p class="text-slate-400 font-mono text-[10px] uppercase tracking-widest mt-2">Transparent performance tracking. Every edge accounted for.</p>
+                    <h1 class="font-heading text-2xl sm:text-3xl font-black text-white uppercase tracking-widest shrink-0 leading-none">
+                        Verified <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">Ledger</span>
+                    </h1>
+                    <p class="text-slate-400 font-mono text-[10px] uppercase tracking-widest mt-2">TRANSPARENT PUBLIC PERFORMANCE LOG FOR MARKET ODDS &amp; EVENT CONTRACTS.</p>
                 </div>
-                
-                <div class="flex overflow-x-auto hide-scrollbar gap-2 w-full xl:w-auto flex-nowrap bg-black/40 border border-white/10 p-1.5 rounded-2xl shadow-lg shrink-0">
-                    <button id="toggle-ev" onclick="switchLedgerView('ev')" class="shrink-0 px-6 py-2.5 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 text-slate-500 hover:text-white border border-transparent focus:outline-none">
+
+                <div class="flex overflow-x-auto hide-scrollbar gap-2 w-full xl:w-auto flex-nowrap bg-studio/70 backdrop-blur-xl border border-white/10 p-1.5 rounded-2xl shadow-lg shrink-0">
+                    <!-- Non-destructively hidden legacy tabs -->
+                    <button id="toggle-ev" hidden onclick="switchLedgerView('ev')" class="hidden shrink-0 px-6 py-2.5 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 text-slate-500 hover:text-white border border-transparent focus:outline-none">
                         +EV Matrix
                     </button>
-                    <button id="toggle-dfs" onclick="switchLedgerView('dfs')" class="shrink-0 px-6 py-2.5 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 bg-white/10 text-white shadow-md focus:outline-none">
+                    <button id="toggle-dfs" hidden onclick="switchLedgerView('dfs')" class="hidden shrink-0 px-6 py-2.5 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 text-slate-500 hover:text-white border border-transparent focus:outline-none">
                         DFS Props
                     </button>
-                    <button id="toggle-pred" onclick="switchLedgerView('predictions')" class="shrink-0 px-6 py-2.5 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 text-slate-500 hover:text-white border border-transparent focus:outline-none">
-                        Event Contracts
+                    <!-- Active public ledger tabs -->
+                    <button id="toggle-market" onclick="switchLedgerView('market')" class="shrink-0 px-6 py-2.5 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 bg-white/10 text-white border border-neon/30 shadow-[0_0_14px_rgba(57,255,20,0.15)] focus:outline-none">
+                        MARKET ODDS
+                    </button>
+                    <button id="toggle-pred" onclick="switchLedgerView('predictions')" class="shrink-0 px-6 py-2.5 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 text-slate-400 hover:text-white border border-transparent focus:outline-none">
+                        EVENT CONTRACTS
                     </button>
                 </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-                <div class="bg-black/30 border border-white/10 rounded-2xl p-5 relative overflow-hidden group hover:border-white/30 transition-colors shadow-lg">
-                    <div class="absolute -right-6 -top-6 w-24 h-24 bg-white/5 rounded-full blur-xl group-hover:bg-white/10 transition-colors"></div>
-                    <h3 class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1 relative z-10">Total Settled Plays</h3>
-                    <p id="metric-settled" class="font-impact text-3xl text-white relative z-10">0</p>
+                <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 rounded-2xl p-5 relative overflow-hidden group hover:border-cyanAccent/40 transition-colors shadow-xl">
+                    <div class="absolute -right-6 -top-6 w-24 h-24 bg-white/5 rounded-full blur-xl group-hover:bg-cyanAccent/10 transition-colors"></div>
+                    <h3 class="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest mb-1.5 relative z-10">Total Settled Plays</h3>
+                    <p id="metric-settled" class="font-impact text-3xl text-white tracking-wider relative z-10 tabular-nums">0</p>
                 </div>
-                <div class="bg-black/30 border border-white/10 rounded-2xl p-5 relative overflow-hidden group hover:border-neon/30 transition-colors shadow-lg">
+                <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-neon/25 rounded-2xl p-5 relative overflow-hidden group hover:border-neon/50 transition-colors shadow-xl">
                     <div class="absolute -right-6 -top-6 w-24 h-24 bg-neon/10 rounded-full blur-xl group-hover:bg-neon/20 transition-colors"></div>
-                    <h3 class="text-[10px] font-bold text-neon uppercase tracking-widest mb-1 relative z-10">System Win Rate</h3>
-                    <p id="metric-winrate" class="font-impact text-3xl text-neon relative z-10">0.00%</p>
+                    <h3 class="text-[10px] font-mono font-bold text-neon uppercase tracking-widest mb-1.5 relative z-10">System Win Rate</h3>
+                    <p id="metric-winrate" class="font-impact text-3xl text-neon tracking-wider relative z-10 tabular-nums">0.00%</p>
                 </div>
-                <div class="bg-black/30 border border-white/10 rounded-2xl p-5 relative overflow-hidden group hover:border-neon/30 transition-colors shadow-lg">
-                    <div class="absolute -right-6 -top-6 w-24 h-24 bg-neon/10 rounded-full blur-xl group-hover:bg-neon/20 transition-colors"></div>
-                    <h3 class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1 relative z-10">System ROI</h3>
-                    <p id="metric-roi" class="font-impact text-3xl text-white relative z-10">+0.00%</p>
+                <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 rounded-2xl p-5 relative overflow-hidden group hover:border-cyanAccent/40 transition-colors shadow-xl">
+                    <div class="absolute -right-6 -top-6 w-24 h-24 bg-cyanAccent/10 rounded-full blur-xl group-hover:bg-cyanAccent/20 transition-colors"></div>
+                    <h3 class="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest mb-1.5 relative z-10">System ROI</h3>
+                    <p id="metric-roi" class="font-impact text-3xl text-white tracking-wider relative z-10 tabular-nums">+0.00%</p>
                 </div>
             </div>
 
-            <div class="bg-black/40 border border-white/10 rounded-2xl overflow-hidden shadow-2xl backdrop-blur-md">
-                <div class="p-5 border-b border-white/10 flex justify-between items-center bg-black/60">
-                    <h2 id="ledger-title" class="font-heading text-lg font-black text-white uppercase tracking-widest flex items-center gap-3">
-                        <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse shadow-[0_0_10px_rgba(6,182,212,0.8)]"></span>
-                        Player Prop Scouting Log
+            <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 rounded-2xl overflow-hidden shadow-2xl">
+                <div class="p-5 border-b border-white/10 flex flex-wrap justify-between items-center gap-3 bg-background/60">
+                    <h2 id="ledger-title" class="font-heading text-base sm:text-lg font-black text-white uppercase tracking-widest flex items-center gap-3">
+                        <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_10px_rgba(57,255,20,0.8)]"></span>
+                        Market Odds Verification Log
                     </h2>
-                    <button onclick="fetchLedgerData()" class="text-slate-400 hover:text-neon transition-colors focus:outline-none p-1 bg-white/5 hover:bg-white/10 rounded-md border border-transparent hover:border-neon/30" title="Refresh Ledger">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="askAiAboutCurrentLedger()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyanAccent/10 border border-cyanAccent/35 hover:bg-cyanAccent hover:text-background text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-widest transition-all cursor-pointer">
+                            <span>⚡</span> Ask AI About Ledger
+                        </button>
+                        <button onclick="fetchLedgerData()" class="text-slate-400 hover:text-neon transition-colors focus:outline-none p-1.5 bg-white/5 hover:bg-white/10 rounded-lg border border-white/10 hover:border-neon/30 cursor-pointer" title="Refresh Ledger">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        </button>
+                    </div>
                 </div>
-                
+
                 <div class="w-full overflow-x-auto custom-scrollbar">
                     <table class="w-full text-left border-collapse">
                         <thead id="table-head"></thead>
                         <tbody id="ledger-table-body" class="divide-y divide-white/5 font-mono text-xs">
                             <tr>
-                                <td colspan="8" class="py-20 text-center">
+                                <td colspan="9" class="py-20 text-center">
                                     <div class="inline-block w-8 h-8 border-4 border-white/10 border-t-neon rounded-full animate-spin mb-4"></div>
                                     <p class="text-neon font-bold tracking-widest uppercase text-[10px] animate-pulse">Querying Verification Matrix...</p>
                                 </td>
@@ -264,51 +286,92 @@
     <script src="assets/js/components.js"></script>
 
     <script>
-        let currentLedgerView = 'dfs';
+        let currentLedgerView = 'market';
+        let latestLedgerMetrics = { settled: 0, winRate: '0.00%', roi: '+0.00%' };
+        let ledgerPromptRegistry = [];
+
+        function launchLedgerAiPrompt(idx) {
+            const prompt = ledgerPromptRegistry[idx];
+            if (!prompt) return;
+            if (typeof window.openTerminalAIWithPrompt === 'function') {
+                window.openTerminalAIWithPrompt(prompt);
+            } else {
+                window.location.href = `terminal-ai.html?q=${encodeURIComponent(prompt)}`;
+            }
+        }
+
+        function askAiAboutCurrentLedger() {
+            const viewLabel = currentLedgerView === 'predictions' ? 'Event Contracts' : 'Market Odds';
+            const prompt = `Analyze our public Verified Ledger telemetry for ${viewLabel}: ${latestLedgerMetrics.settled} settled entries, ${latestLedgerMetrics.winRate} win rate, and ${latestLedgerMetrics.roi} cumulative ROI. Explain how to evaluate sample size stability and risk-adjusted variance from these figures.`;
+            if (typeof window.openTerminalAIWithPrompt === 'function') {
+                window.openTerminalAIWithPrompt(prompt);
+            } else {
+                window.location.href = `terminal-ai.html?q=${encodeURIComponent(prompt)}`;
+            }
+        }
 
         function switchLedgerView(view) {
             currentLedgerView = view;
+            const btnMarket = document.getElementById('toggle-market');
             const btnEv = document.getElementById('toggle-ev');
             const btnDfs = document.getElementById('toggle-dfs');
             const btnPred = document.getElementById('toggle-pred');
             const thead = document.getElementById('table-head');
-            
-            const activeClass = "shrink-0 px-6 py-2.5 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 bg-white/10 text-white shadow-md focus:outline-none";
-            const inactiveClass = "shrink-0 px-6 py-2.5 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 text-slate-500 hover:text-white border border-transparent focus:outline-none";
 
-            [btnEv, btnDfs, btnPred].forEach(btn => {
-                btn.className = inactiveClass;
-            });
+            const activeMarketClass = "shrink-0 px-6 py-2.5 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 bg-white/10 text-white border border-neon/30 shadow-[0_0_14px_rgba(57,255,20,0.15)] focus:outline-none";
+            const activePredClass = "shrink-0 px-6 py-2.5 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 bg-white/10 text-white border border-[#a855f7]/40 shadow-[0_0_14px_rgba(168,85,247,0.2)] focus:outline-none";
+            const inactiveClass = "shrink-0 px-6 py-2.5 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 text-slate-400 hover:text-white border border-transparent focus:outline-none";
 
-            if (view === 'dfs') {
-                btnDfs.className = activeClass;
+            if (btnMarket) btnMarket.className = inactiveClass;
+            if (btnPred) btnPred.className = inactiveClass;
+            // Preserve hidden class on paused legacy buttons
+            if (btnEv) btnEv.className = "hidden " + inactiveClass;
+            if (btnDfs) btnDfs.className = "hidden " + inactiveClass;
+
+            if (view === 'market') {
+                if (btnMarket) btnMarket.className = activeMarketClass;
+                document.getElementById('ledger-title').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_10px_rgba(57,255,20,0.8)]"></span>Market Odds Verification Log`;
+                thead.innerHTML = `
+                    <tr class="bg-background/50 border-b border-white/10 text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+                        <th class="px-3 py-3 font-medium whitespace-nowrap">Date / Time</th>
+                        <th class="px-3 py-3 font-medium">Matchup</th>
+                        <th class="px-3 py-3 font-medium">Market / Line</th>
+                        <th class="px-3 py-3 font-medium whitespace-nowrap">Source</th>
+                        <th class="px-3 py-3 font-medium text-right whitespace-nowrap">Odds / Implied</th>
+                        <th class="px-3 py-3 font-medium text-center whitespace-nowrap">Status</th>
+                        <th class="px-3 py-3 font-medium text-right whitespace-nowrap">Intel</th>
+                    </tr>`;
+            } else if (view === 'dfs') {
+                if (btnDfs) btnDfs.className = "hidden " + activeMarketClass;
                 document.getElementById('ledger-title').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_10px_rgba(57,255,20,0.8)]"></span>Player Prop Scouting Log`;
                 thead.innerHTML = `
-                    <tr class="bg-black/30 border-b border-white/10 text-[9px] font-bold text-slate-500 uppercase tracking-widest">
+                    <tr class="bg-background/50 border-b border-white/10 text-[9px] font-bold text-slate-400 uppercase tracking-widest">
                         <th class="px-3 py-3 font-medium whitespace-nowrap">Date / Time</th>
                         <th class="px-3 py-3 font-medium">Matchup</th>
                         <th class="px-3 py-3 font-medium">Target Prop</th>
                         <th class="px-3 py-3 font-medium whitespace-nowrap">Platform</th>
-                        <th class="px-3 py-3 font-medium text-right whitespace-nowrap">Edge %</th>
+                        <th class="px-3 py-3 font-medium text-right whitespace-nowrap">Margin %</th>
                         <th class="px-3 py-3 font-medium text-center whitespace-nowrap">Status</th>
+                        <th class="px-3 py-3 font-medium text-right whitespace-nowrap">Intel</th>
                     </tr>`;
             } else if (view === 'ev') {
-                btnEv.className = activeClass;
-                document.getElementById('ledger-title').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-brand animate-pulse shadow-[0_0_10px_rgba(245,158,11,0.8)]"></span>+EV Edge Scouting Log`;
+                if (btnEv) btnEv.className = "hidden " + activeMarketClass;
+                document.getElementById('ledger-title').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-brand animate-pulse shadow-[0_0_10px_rgba(245,158,11,0.8)]"></span>Market Edge Scouting Log`;
                 thead.innerHTML = `
-                    <tr class="bg-black/30 border-b border-white/10 text-[9px] font-bold text-slate-500 uppercase tracking-widest">
+                    <tr class="bg-background/50 border-b border-white/10 text-[9px] font-bold text-slate-400 uppercase tracking-widest">
                         <th class="px-3 py-3 font-medium whitespace-nowrap">Date / Time</th>
                         <th class="px-3 py-3 font-medium">Matchup</th>
                         <th class="px-3 py-3 font-medium">Market / Target</th>
-                        <th class="px-3 py-3 font-medium whitespace-nowrap">Sportsbook</th>
-                        <th class="px-3 py-3 font-medium text-right whitespace-nowrap">Edge %</th>
+                        <th class="px-3 py-3 font-medium whitespace-nowrap">Source</th>
+                        <th class="px-3 py-3 font-medium text-right whitespace-nowrap">Margin %</th>
                         <th class="px-3 py-3 font-medium text-center whitespace-nowrap">Status</th>
+                        <th class="px-3 py-3 font-medium text-right whitespace-nowrap">Intel</th>
                     </tr>`;
             } else if (view === 'predictions') {
-                btnPred.className = activeClass;
+                if (btnPred) btnPred.className = activePredClass;
                 document.getElementById('ledger-title').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#a855f7] animate-pulse shadow-[0_0_10px_rgba(168,85,247,0.8)]"></span>Event Contracts Log`;
                 thead.innerHTML = `
-                    <tr class="bg-black/30 border-b border-white/10 text-[9px] font-bold text-slate-500 uppercase tracking-widest">
+                    <tr class="bg-background/50 border-b border-white/10 text-[9px] font-bold text-slate-400 uppercase tracking-widest">
                         <th class="px-3 py-3 font-medium whitespace-nowrap">Logged</th>
                         <th class="px-3 py-3 font-medium whitespace-nowrap">Ticker</th>
                         <th class="px-3 py-3 font-medium max-w-[200px]">Market Title</th>
@@ -317,26 +380,35 @@
                         <th class="px-3 py-3 font-medium text-center whitespace-nowrap">Odds</th>
                         <th class="px-3 py-3 font-medium text-center whitespace-nowrap">Status</th>
                         <th class="px-3 py-3 font-medium text-right whitespace-nowrap">PnL</th>
+                        <th class="px-3 py-3 font-medium text-right whitespace-nowrap">Intel</th>
                     </tr>`;
             }
-            
+
             fetchLedgerData();
         }
 
         function convertToDecimal(americanStr) {
             let odds = parseFloat(String(americanStr).replace('+', ''));
-            if (isNaN(odds)) odds = -110; 
+            if (isNaN(odds)) odds = -110;
             if (odds > 0) return (odds / 100) + 1;
             if (odds < 0) return (100 / Math.abs(odds)) + 1;
-            return 1; 
+            return 1;
+        }
+
+        function formatImpliedProbFromOdds(americanStr) {
+            const raw = parseFloat(String(americanStr || '').replace('+', ''));
+            if (isNaN(raw) || raw === 0) return null;
+            const prob = raw < 0 ? (Math.abs(raw) / (Math.abs(raw) + 100)) * 100 : (100 / (raw + 100)) * 100;
+            return `${raw > 0 ? '+' : ''}${raw} (${prob.toFixed(1)}%)`;
         }
 
         async function fetchLedgerData() {
             const tbody = document.getElementById('ledger-table-body');
-            
-            tbody.innerHTML = `<tr><td colspan="8" class="py-20 text-center">
+            ledgerPromptRegistry = [];
+
+            tbody.innerHTML = `<tr><td colspan="9" class="py-20 text-center">
                 <div class="inline-block w-8 h-8 border-4 border-white/10 border-t-cyanAccent rounded-full animate-spin mb-4"></div>
-                <p class="text-cyanAccent font-bold tracking-widest uppercase text-[10px] animate-pulse">Syncing Dual-Brain Engine...</p>
+                <p class="text-cyanAccent font-bold tracking-widest uppercase text-[10px] animate-pulse">Syncing Verification Matrix...</p>
             </td></tr>`;
 
             try {
@@ -382,22 +454,21 @@
                 if (tableData && tableData.length > 0) {
                     tableData.forEach(row => {
                         const status = String(row.status || '').toLowerCase();
-                        
-                        // PREDICTION LEDGER RENDERING
+
                         if (currentLedgerView === 'predictions') {
                             const stake = parseFloat(row.stake_amount || 0);
                             const pnl = parseFloat(row.pnl || 0);
 
                             if (status === 'won') { wonPlays++; totalStakeSettled += stake; totalProfit += pnl; }
                             else if (status === 'lost') { lostPlays++; totalStakeSettled += stake; totalProfit += pnl; }
-                            else if (status === 'void') { pushPlays++; }
+                            else if (status === 'void' || status === 'push') { pushPlays++; }
 
                             const dateObj = row.logged_at ? new Date(row.logged_at) : new Date();
                             const dateStr = dateObj.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
 
                             let statusHtml = '';
                             let pnlClass = 'text-slate-400';
-                            
+
                             if (status === 'won') {
                                 statusHtml = `<span class="inline-flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-[0_0_10px_rgba(16,185,129,0.1)]">WON</span>`;
                                 pnlClass = "text-emerald-400 font-bold";
@@ -410,25 +481,34 @@
                                 statusHtml = `<span class="inline-flex items-center gap-1.5 bg-[#a855f7]/10 border border-[#a855f7]/30 text-[#a855f7] px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest animate-pulse shadow-[0_0_10px_rgba(168,85,247,0.1)]">OPEN</span>`;
                             }
 
-                            const safeTitle = escapeHtml(row.event_title);
-                            const safeTicker = escapeHtml(row.ticker);
+                            const safeTitle = escapeHtml(row.event_title || 'Event Contract');
+                            const safeTicker = escapeHtml(row.ticker || '--');
+                            const safeSector = escapeHtml(row.target_sector || 'MACRO');
+                            const safeOdds = escapeHtml(row.fill_odds || '--');
+
+                            const promptIdx = ledgerPromptRegistry.length;
+                            ledgerPromptRegistry.push(`Break down this Event Contract from the Verified Ledger: "${row.event_title || row.ticker}" (Ticker: ${row.ticker || 'N/A'}, Sector: ${row.target_sector || 'General'}, Fill Odds: ${row.fill_odds || 'N/A'}, Status: ${status.toUpperCase()}). Explain the implied probability dynamics and key risk catalysts for this contract.`);
 
                             rowsHtml += `
                                 <tr class="hover:bg-white/5 transition-colors group text-xs">
                                     <td class="px-3 py-3 text-slate-400 whitespace-nowrap">${dateStr}</td>
                                     <td class="px-3 py-3 font-bold text-[#a855f7] truncate max-w-[120px] whitespace-nowrap" title="${safeTicker}">${safeTicker}</td>
                                     <td class="px-3 py-3 text-white truncate max-w-[200px]" title="${safeTitle}">${safeTitle}</td>
-                                    <td class="px-3 py-3 text-slate-400 uppercase text-[10px] tracking-wider whitespace-nowrap">${escapeHtml(row.target_sector)}</td>
-                                    <td class="px-3 py-3 text-right whitespace-nowrap">$${stake.toFixed(2)}</td>
-                                    <td class="px-3 py-3 text-center text-slate-300 font-bold whitespace-nowrap">${escapeHtml(row.fill_odds)}</td>
+                                    <td class="px-3 py-3 text-slate-400 uppercase text-[10px] tracking-wider whitespace-nowrap">${safeSector}</td>
+                                    <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">$${stake.toFixed(2)}</td>
+                                    <td class="px-3 py-3 text-center text-slate-300 font-bold whitespace-nowrap tabular-nums">${safeOdds}</td>
                                     <td class="px-3 py-3 text-center whitespace-nowrap">${statusHtml}</td>
-                                    <td class="px-3 py-3 text-right whitespace-nowrap ${pnlClass}">${status === 'open' ? '--' : (pnl > 0 ? '+' : '') + pnl.toFixed(2)}</td>
+                                    <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums ${pnlClass}">${status === 'open' ? '--' : (pnl > 0 ? '+' : '') + pnl.toFixed(2)}</td>
+                                    <td class="px-3 py-3 text-right whitespace-nowrap">
+                                        <button type="button" onclick="launchLedgerAiPrompt(${promptIdx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyanAccent/10 border border-cyanAccent/30 hover:bg-cyanAccent hover:text-background text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer">
+                                            ⚡ Ask AI
+                                        </button>
+                                    </td>
                                 </tr>`;
 
-                        // SPORTS (DFS/EV) RENDERING
                         } else {
                             const stake = 100;
-                            
+
                             if (status === 'won') {
                                 wonPlays++;
                                 totalStakeSettled += stake;
@@ -451,23 +531,34 @@
                             const timeStr = dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 
                             let statusHtml = '';
-                            let edgeColorClass = '';
+                            let metricColorClass = '';
 
                             if (status === 'won') {
                                 statusHtml = `<div class="inline-flex items-center gap-1.5 bg-neon/10 border border-neon/30 text-neon px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-[0_0_10px_rgba(57,255,20,0.1)]">WON</div>`;
-                                edgeColorClass = "text-neon font-bold";
+                                metricColorClass = "text-neon font-bold";
                             } else if (status === 'lost') {
                                 statusHtml = `<div class="inline-flex items-center gap-1.5 bg-redAccent/10 border border-redAccent/30 text-redAccent px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-[0_0_10px_rgba(239,68,68,0.1)]">LOST</div>`;
-                                edgeColorClass = "text-redAccent line-through opacity-70";
+                                metricColorClass = "text-redAccent opacity-80";
                             } else {
                                 statusHtml = `<div class="inline-flex items-center gap-1.5 bg-slate-500/10 border border-slate-500/30 text-slate-400 px-2.5 py-0.5 rounded-lg text-[9px] font-black uppercase tracking-widest">PUSH</div>`;
-                                edgeColorClass = "text-yellow-500 font-bold";
+                                metricColorClass = "text-yellow-500 font-bold";
                             }
 
-                            const edgePct = parseFloat(row.ev_pct || row.edge_percent || row.ev || row.edge || 0).toFixed(2);
-                            const propStr = escapeHtml(row.target || row.prop || row.market || row.play || "UNKNOWN TARGET");
-                            const bookStr = escapeHtml(row.sportsbook || row.book || row.platform || "PLATFORM");
-                            const matchStr = escapeHtml(row.match_name || row.team || 'MATCH');
+                            const rawTarget = row.target || row.prop || row.market || row.play || "MARKET LINE";
+                            const rawBook = row.sportsbook || row.book || row.platform || "MARKET";
+                            const rawMatch = row.match_name || row.team || 'MATCHUP';
+                            const propStr = escapeHtml(rawTarget);
+                            const bookStr = escapeHtml(rawBook);
+                            const matchStr = escapeHtml(rawMatch);
+
+                            const formattedOdds = formatImpliedProbFromOdds(row.odds);
+                            const marginPct = parseFloat(row.ev_pct || row.edge_percent || row.ev || row.edge || 0).toFixed(2);
+                            const metricDisplay = currentLedgerView === 'market'
+                                ? (formattedOdds || `${marginPct}%`)
+                                : `+${marginPct}%`;
+
+                            const promptIdx = ledgerPromptRegistry.length;
+                            ledgerPromptRegistry.push(`Analyze this settled Market Odds entry from our Verified Ledger: ${rawMatch} — ${rawTarget} (${rawBook}, Odds/Implied: ${formattedOdds || row.odds || 'N/A'}, Result: ${status.toUpperCase()}). Break down the implied probability pricing and what signals to watch in similar matchups.`);
 
                             rowsHtml += `
                                 <tr class="hover:bg-white/5 transition-colors group text-xs">
@@ -483,49 +574,57 @@
                                         <span class="text-white font-bold block truncate max-w-[200px]" title="${propStr}">${propStr}</span>
                                     </td>
                                     <td class="px-3 py-3 whitespace-nowrap">
-                                        <span class="bg-black border border-white/10 px-2 py-1 rounded text-[9px] font-black text-slate-300 uppercase tracking-widest">${bookStr}</span>
+                                        <span class="bg-background/80 border border-white/10 px-2 py-1 rounded text-[9px] font-black text-slate-300 uppercase tracking-widest">${bookStr}</span>
                                     </td>
-                                    <td class="px-3 py-3 text-right whitespace-nowrap ${edgeColorClass}">+${edgePct}%</td>
+                                    <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums ${metricColorClass}">${escapeHtml(metricDisplay)}</td>
                                     <td class="px-3 py-3 text-center whitespace-nowrap">${statusHtml}</td>
+                                    <td class="px-3 py-3 text-right whitespace-nowrap">
+                                        <button type="button" onclick="launchLedgerAiPrompt(${promptIdx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyanAccent/10 border border-cyanAccent/30 hover:bg-cyanAccent hover:text-background text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer">
+                                            ⚡ Ask AI
+                                        </button>
+                                    </td>
                                 </tr>`;
                         }
                     });
                 }
 
                 const totalDecided = wonPlays + lostPlays;
-                const totalSettledDisplay = totalDecided + pushPlays; 
+                const totalSettledDisplay = totalDecided + pushPlays;
 
                 document.getElementById('metric-settled').innerText = totalSettledDisplay;
 
+                let winRateDisplay = "0.00%";
                 if (totalDecided > 0) {
-                    const winRate = ((wonPlays / totalDecided) * 100).toFixed(2);
-                    document.getElementById('metric-winrate').innerText = winRate + "%";
-                } else {
-                    document.getElementById('metric-winrate').innerText = "0.00%";
+                    winRateDisplay = ((wonPlays / totalDecided) * 100).toFixed(2) + "%";
                 }
+                document.getElementById('metric-winrate').innerText = winRateDisplay;
 
+                let roiDisplay = "+0.00%";
+                const roiEl = document.getElementById('metric-roi');
                 if (totalStakeSettled > 0) {
                     const roi = ((totalProfit / totalStakeSettled) * 100).toFixed(2);
-                    const roiEl = document.getElementById('metric-roi');
-                    roiEl.innerText = (totalProfit >= 0 ? "+" : "") + roi + "%";
-                    
+                    roiDisplay = (totalProfit >= 0 ? "+" : "") + roi + "%";
+                    roiEl.innerText = roiDisplay;
+
                     if (totalProfit < 0) {
-                        roiEl.classList.remove('text-white', 'text-neon', 'text-cyanAccent', 'text-[#a855f7]');
+                        roiEl.classList.remove('text-white', 'text-neon', 'text-cyanAccent', 'text-[#a855f7]', 'text-brand');
                         roiEl.classList.add('text-redAccent');
                     } else {
                         roiEl.classList.remove('text-white', 'text-redAccent');
-                        if (currentLedgerView === 'dfs') roiEl.classList.add('text-neon');
+                        if (currentLedgerView === 'predictions') roiEl.classList.add('text-[#a855f7]');
                         else if (currentLedgerView === 'ev') roiEl.classList.add('text-brand');
-                        else if (currentLedgerView === 'predictions') roiEl.classList.add('text-[#a855f7]');
+                        else roiEl.classList.add('text-neon');
                     }
                 } else {
-                    document.getElementById('metric-roi').innerText = "+0.00%";
-                    document.getElementById('metric-roi').classList.remove('text-redAccent', 'text-neon', 'text-brand', 'text-[#a855f7]');
-                    document.getElementById('metric-roi').classList.add('text-white');
+                    roiEl.innerText = roiDisplay;
+                    roiEl.classList.remove('text-redAccent', 'text-neon', 'text-brand', 'text-[#a855f7]');
+                    roiEl.classList.add('text-white');
                 }
 
+                latestLedgerMetrics = { settled: totalSettledDisplay, winRate: winRateDisplay, roi: roiDisplay };
+
                 if (rowsHtml === '') {
-                    tbody.innerHTML = `<tr><td colspan="8" class="py-12 text-center text-slate-500 font-bold uppercase tracking-widest text-[10px]">Matrix Empty. Awaiting Verifications.</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="9" class="py-14 text-center text-slate-500 font-bold uppercase tracking-widest text-[10px]">Verification Log Empty. Awaiting Settled Entries.</td></tr>`;
                 } else {
                     tbody.innerHTML = rowsHtml;
                 }
@@ -534,9 +633,9 @@
                 console.error("Matrix Sync Error:", err);
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="8" class="py-12 text-center bg-red-500/5">
-                            <span class="text-redAccent font-black uppercase tracking-widest text-[10px]">SYSTEM OFFLINE: SUPABASE CONNECTION FAILED</span><br>
-                            <span class="text-slate-500 font-mono text-[9px] mt-2 block">${err.message}</span>
+                        <td colspan="9" class="py-12 text-center bg-red-500/5">
+                            <span class="text-redAccent font-black uppercase tracking-widest text-[10px]">TELEMETRY OFFLINE: UNABLE TO REACH VERIFICATION FEED</span><br>
+                            <span class="text-slate-500 font-mono text-[9px] mt-2 block">${escapeHtml(err.message)}</span>
                         </td>
                     </tr>
                 `;
@@ -547,23 +646,24 @@
         }
 
         function escapeHtml(unsafe) {
-            if (!unsafe) return "";
+            if (unsafe === null || unsafe === undefined) return "";
             return String(unsafe)
                  .replace(/&/g, "&amp;")
                  .replace(/</g, "&lt;")
                  .replace(/>/g, "&gt;")
                  .replace(/"/g, "&quot;")
-                 .replace(/'/g, "&#039;"); 
+                 .replace(/'/g, "&#039;");
         }
 
         document.addEventListener('DOMContentLoaded', () => {
-            if (typeof setupSmartNavbar === "function") {
-                setupSmartNavbar();
-            } else if (typeof renderGlobalComponents === 'function') {
+            if (typeof renderGlobalComponents === 'function') {
                 renderGlobalComponents();
             }
-            
-            switchLedgerView('dfs'); 
+            if (typeof setupSmartNavbar === 'function') {
+                setupSmartNavbar();
+            }
+
+            switchLedgerView('market');
         });
     </script>
 </body>

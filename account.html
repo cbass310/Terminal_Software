@@ -3,48 +3,83 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Terminal Software Account Management. Manage telemetry subscriptions and API keys.">
-    <title>Account Management | Terminal Software</title>
-    
+    <meta name="description" content="Terminal Software Account Hub. Manage Ask Terminal Anything (AI Co-Pilot), GreenBar Personal Finance, and Terminal Arcade status.">
+    <title>Account Hub | Terminal Software</title>
+
     <link rel="icon" type="image/png" href="assets/images/favicon.png">
-    
     <meta name="robots" content="noindex, nofollow">
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Oswald:wght@700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     colors: {
-                        brand: '#f59e0b', studio: '#0f172a', background: '#020617', cyanAccent: '#06b6d4', neon: '#39FF14', purpleAccent: '#a855f7'
+                        brand: { DEFAULT: '#f59e0b', hover: '#d97706' },
+                        studio: '#0f172a',
+                        background: '#020617',
+                        cyanAccent: '#06b6d4',
+                        redAccent: '#ef4444',
+                        neon: '#39FF14',
+                        purpleAccent: '#a855f7'
                     },
-                    fontFamily: { heading: ['Montserrat', 'sans-serif'], sans: ['Inter', 'sans-serif'], mono: ['Space Mono', 'monospace'] }
+                    fontFamily: {
+                        heading: ['Montserrat', 'sans-serif'],
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Space Mono', 'monospace'],
+                        impact: ['Oswald', 'sans-serif']
+                    }
                 }
             }
         }
     </script>
+    <style>
+        body { background-color: #020617; }
+        .terminal-panel {
+            position: relative;
+        }
+        .terminal-panel::before,
+        .terminal-panel::after {
+            content: '';
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            border: 1.5px solid rgba(6, 182, 212, 0.45);
+            pointer-events: none;
+            z-index: 20;
+        }
+        .terminal-panel::before {
+            top: -1px; left: -1px;
+            border-right: none; border-bottom: none;
+            border-top-left-radius: 18px;
+        }
+        .terminal-panel::after {
+            bottom: -1px; right: -1px;
+            border-left: none; border-top: none;
+            border-bottom-right-radius: 18px;
+        }
+    </style>
 
     <script>
-        // Initialize dataLayer
         window.dataLayer = window.dataLayer || [];
         function gtag(){dataLayer.push(arguments);}
 
-        // Check for consent
         if (localStorage.getItem('terminal_cookie_consent') === 'granted') {
             loadGA4();
         }
 
         function loadGA4() {
             const script = document.createElement('script');
-            script.src = 'https://www.googletagmanager.com/gtag/js?id=G-75T58KCS89'; 
+            script.src = 'https://www.googletagmanager.com/gtag/js?id=G-75T58KCS89';
             script.async = true;
             document.head.appendChild(script);
-
             gtag('js', new Date());
-            gtag('config', 'G-75T58KCS89'); 
+            gtag('config', 'G-75T58KCS89');
         }
 
         function acceptCookies() {
@@ -54,7 +89,7 @@
         }
     </script>
 </head>
-<body class="bg-background text-slate-300 font-sans min-h-screen flex flex-col relative overflow-x-hidden selection:bg-brand selection:text-background">
+<body class="bg-background text-slate-300 font-sans min-h-screen flex flex-col relative overflow-x-hidden selection:bg-cyanAccent selection:text-background">
 
     <div id="cookie-banner" class="fixed bottom-0 left-0 w-full bg-studio/95 backdrop-blur-xl border-t border-white/10 z-[100] p-4 sm:p-6 transform transition-transform duration-500 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-[0_-10px_30px_rgba(0,0,0,0.5)]" style="display: none;">
         <div class="text-sm text-slate-300 font-medium">
@@ -66,210 +101,480 @@
     </div>
 
     <script>
-        // Show banner if no consent is logged
         if (!localStorage.getItem('terminal_cookie_consent')) {
             document.getElementById('cookie-banner').style.display = 'flex';
         }
     </script>
 
-    <div class="fixed top-0 right-0 w-[800px] h-[600px] bg-brand/5 blur-[150px] rounded-full -z-10"></div>
+    <!-- Ambient Cyberpunk Glows -->
+    <div class="fixed top-0 left-1/4 w-[850px] h-[500px] bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.08)_0%,rgba(57,255,20,0.03)_50%,transparent_72%)] rounded-full pointer-events-none -z-10"></div>
+    <div class="fixed bottom-0 right-0 w-[650px] h-[480px] bg-[radial-gradient(circle_at_center,rgba(245,158,11,0.06)_0%,transparent_70%)] rounded-full pointer-events-none -z-10"></div>
 
     <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
 
-    <header class="relative py-16 overflow-hidden z-10 border-b border-white/10">
-        <div class="absolute inset-0 bg-studio transform -skew-y-2 origin-top-left -z-10 shadow-2xl"></div>
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <h1 class="font-heading text-4xl md:text-6xl font-black text-white mb-2 uppercase tracking-tight italic">
-                Account & <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-blue-500">Provisioning</span>
-            </h1>
-            <p class="text-lg text-slate-400 font-medium tracking-wide uppercase font-mono" id="account-email-display">Loading Account Data...</p>
+    <!-- Flagship Dark-Glass Account Header -->
+    <header class="relative py-12 sm:py-16 overflow-hidden z-10 border-b border-white/10">
+        <div class="absolute inset-0 bg-gradient-to-b from-studio/60 via-background/85 to-background -z-10"></div>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div>
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyanAccent/10 border border-cyanAccent/35 text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-widest mb-4">
+                    <span id="account-status-dot" class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse"></span>
+                    <span id="account-session-label">STUDIO ECOSYSTEM STATUS HUB</span>
+                </div>
+                <h1 class="font-heading text-3xl sm:text-5xl font-black text-white uppercase tracking-tight italic leading-none">
+                    ACCOUNT <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">HUB</span>
+                </h1>
+                <p id="account-email-display" class="text-xs sm:text-sm text-slate-400 font-mono uppercase tracking-widest mt-3">
+                    Checking operator session...
+                </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 shrink-0">
+                <button type="button" id="account-signin-cta" onclick="if(typeof openAuthModal === 'function') openAuthModal('signin')" class="hidden inline-flex items-center justify-center gap-2 bg-gradient-to-r from-cyanAccent to-neon text-background font-mono font-black py-3 px-6 rounded-xl hover:brightness-110 transition-all uppercase tracking-widest text-xs shadow-[0_0_20px_rgba(6,182,212,0.3)] cursor-pointer">
+                    Sign In to Sync Account
+                </button>
+                <a href="https://terminal-software.lemonsqueezy.com/billing" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 bg-white/5 hover:bg-white text-white hover:text-background font-mono font-bold py-3 px-6 rounded-xl transition-all duration-300 uppercase tracking-widest text-xs border border-white/20 hover:border-white shadow-lg">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
+                    OPEN BILLING PORTAL
+                </a>
+            </div>
         </div>
     </header>
 
-    <main class="flex-grow py-16 relative z-10">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                
-                <div class="space-y-8 lg:col-span-1">
-                    <div class="bg-white/5 backdrop-blur-md p-8 rounded-3xl border border-white/10 shadow-2xl relative overflow-hidden">
-                        <h3 class="font-heading text-xl font-black text-white uppercase tracking-wider mb-6">Subscription Status</h3>
-                        <div class="flex items-center justify-between mb-4 pb-4 border-b border-white/10">
-                            <span class="text-slate-400 text-sm font-bold uppercase tracking-widest">Active Tier</span>
-                            <span id="ui-tier-name" class="text-white font-black tracking-wide uppercase">Locating...</span>
-                        </div>
-                        <div class="flex items-center justify-between mb-8">
-                            <span class="text-slate-400 text-sm font-bold uppercase tracking-widest">System Status</span>
-                            <span id="ui-status-badge" class="px-3 py-1 rounded-md text-xs font-black tracking-widest uppercase">Checking...</span>
-                        </div>
-                        <a href="https://terminal-software.lemonsqueezy.com/billing" target="_blank" class="flex justify-center items-center w-full bg-white/10 hover:bg-white text-white hover:text-background font-bold py-3 rounded-xl transition duration-300 uppercase tracking-widest text-xs border border-white/20">
-                            Open Billing Portal
-                        </a>
-                    </div>
-                </div>
+    <main class="flex-grow py-12 sm:py-16 relative z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
 
-                <div class="space-y-8 lg:col-span-2">
-                    
-                    <!-- NEW TERMINAL AI LAUNCHPAD -->
-                    <div class="w-full mb-6">
-                        <div id="dashboard-access-card" class="hidden bg-white/5 backdrop-blur-md p-8 rounded-3xl border border-cyanAccent/50 shadow-[0_0_30px_rgba(6,182,212,0.15)] relative group overflow-hidden">
-                            <div class="absolute -top-10 -right-10 w-32 h-32 bg-cyanAccent/10 blur-[50px] rounded-full pointer-events-none transition-all duration-700"></div>
-                            <h3 class="font-heading text-2xl font-black text-white uppercase tracking-wider mb-1 relative z-10">Ask Terminal Anything</h3>
-                            <p class="font-mono text-[11px] font-bold text-cyanAccent uppercase tracking-widest mb-3 relative z-10">Terminal A.I. Co-Pilot</p>
-                            <p class="text-slate-400 text-sm mb-6 font-medium relative z-10">Access the central intelligence hub and navigate your provisioned quantitative matrices.</p>
-                            <a href="terminal-ai.html" class="flex items-center justify-center w-full bg-cyanAccent text-background font-black text-lg py-4 rounded-xl hover:bg-cyan-400 transition-all uppercase tracking-widest shadow-[0_0_15px_rgba(6,182,212,0.3)] relative z-10">
-                                Launch Ask Terminal Anything
+            <!-- 3-CARD PRODUCT STATUS GRID -->
+            <section aria-label="Terminal Software 3-Product Status">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+                    <!-- CARD 1: ASK TERMINAL ANYTHING (AI CO-PILOT) -->
+                    <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-cyanAccent/35 hover:border-cyanAccent rounded-3xl p-7 flex flex-col justify-between shadow-[0_0_35px_rgba(6,182,212,0.12)] transition-all duration-300">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-5">
+                                <span class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-cyanAccent">01 // AI Co-Pilot</span>
+                                <span id="ai-tier-badge" class="px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-slate-200 font-mono text-[10px] font-bold uppercase tracking-widest">
+                                    Checking...
+                                </span>
+                            </div>
+
+                            <h2 class="font-heading text-2xl font-black text-white uppercase tracking-tight leading-tight">
+                                ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">ANYTHING</span>
+                            </h2>
+                            <p class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mt-1 mb-5">Terminal A.I. Co-Pilot</p>
+
+                            <div class="bg-background/70 border border-white/10 rounded-2xl p-4 mb-5 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-mono text-[10px] uppercase tracking-widest text-slate-400">Active Plan</span>
+                                    <span id="ai-plan-label" class="font-mono text-xs font-bold text-white uppercase">Free Observer</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-mono text-[10px] uppercase tracking-widest text-slate-400">Daily Allocation</span>
+                                    <span id="ai-allocation-label" class="font-mono text-xs font-bold text-cyanAccent whitespace-nowrap">5 queries / day</span>
+                                </div>
+
+                                <!-- Live Daily Quota Bar -->
+                                <div class="pt-2 border-t border-white/10">
+                                    <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider mb-1.5">
+                                        <span class="text-slate-400">Live Daily Quota</span>
+                                        <span id="ai-quota-counter" class="text-neon font-bold tabular-nums">5 / 5 REMAINING</span>
+                                    </div>
+                                    <div class="w-full h-2 bg-white/5 rounded-full overflow-hidden border border-white/10">
+                                        <div id="ai-quota-bar" class="h-full bg-gradient-to-r from-cyanAccent to-neon rounded-full transition-all duration-500" style="width: 100%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2.5 pt-4 border-t border-white/10">
+                            <a href="terminal-ai.html" class="flex items-center justify-center w-full bg-gradient-to-r from-cyanAccent to-neon text-background hover:brightness-110 font-mono font-black py-3.5 px-4 rounded-xl transition-all uppercase tracking-widest text-xs shadow-[0_0_20px_rgba(6,182,212,0.28)]">
+                                LAUNCH ASK TERMINAL ANYTHING
+                            </a>
+                            <a id="ai-upgrade-btn" href="store.html" class="flex items-center justify-center w-full bg-white/5 hover:bg-white/10 text-cyanAccent hover:text-white font-mono font-bold py-3 px-4 rounded-xl border border-cyanAccent/35 hover:border-cyanAccent transition-all uppercase tracking-widest text-[11px]">
+                                UPGRADE TO OPERATOR ($9.99/MO)
                             </a>
                         </div>
                     </div>
 
-                    <div id="telegram-container" class="space-y-6">
+                    <!-- CARD 2: GREENBAR PERSONAL FINANCE -->
+                    <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-emerald-400/30 hover:border-emerald-400/70 rounded-3xl p-7 flex flex-col justify-between shadow-xl transition-all duration-300">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-5">
+                                <span class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-400">02 // Personal Finance</span>
+                                <span id="greenbar-status-badge" class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 font-mono text-[10px] font-bold uppercase tracking-widest">
+                                    ACTIVE
+                                </span>
+                            </div>
+
+                            <h2 class="font-heading text-2xl font-black text-white uppercase tracking-tight leading-tight">
+                                GREENBAR <span class="text-emerald-400">PERSONAL FINANCE</span>
+                            </h2>
+                            <p class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mt-1 mb-5">Sovereign Budgeting &amp; Bank Sync</p>
+
+                            <div class="bg-background/70 border border-white/10 rounded-2xl p-4 mb-5 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-mono text-[10px] uppercase tracking-widest text-slate-400">Active Tier</span>
+                                    <span id="greenbar-tier-name" class="font-mono text-xs font-bold text-white uppercase">Free Core</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-mono text-[10px] uppercase tracking-widest text-slate-400">Tier Entitlement</span>
+                                    <span id="greenbar-price-tag" class="font-mono text-xs font-bold text-emerald-400">$0 / Forever</span>
+                                </div>
+                                <p id="greenbar-tier-desc" class="text-xs text-slate-400 leading-relaxed pt-2 border-t border-white/10">
+                                    Personal finance dashboard, manual transaction tracking, rollover budgets, and net worth overview. Upgrade anytime to Classic Pro Lifetime ($4.99) or Automated Bank Sync ($19.99/yr).
+                                </p>
+                            </div>
                         </div>
 
-                    <div class="bg-white/5 backdrop-blur-md p-8 rounded-3xl border border-white/10 shadow-2xl relative overflow-hidden">
-                        <h3 class="font-heading text-2xl font-black text-white uppercase tracking-wider mb-2">Authentication Vault</h3>
-                        <p class="text-slate-400 text-sm mb-8 font-medium italic">These keys grant direct access to your provisioned DaaS buckets. <span class="text-brand">Do not share.</span></p>
-                        <div id="api-key-container" class="space-y-8"></div>
+                        <div class="space-y-2.5 pt-4 border-t border-white/10">
+                            <a href="/greenbar/" class="flex items-center justify-center w-full bg-emerald-500/15 hover:bg-emerald-400 text-emerald-300 hover:text-background font-mono font-black py-3.5 px-4 rounded-xl border border-emerald-400/45 transition-all uppercase tracking-widest text-xs">
+                                OPEN GREENBAR
+                            </a>
+                            <a id="greenbar-upgrade-btn" href="store.html#greenbar-store-section" class="flex items-center justify-center w-full bg-white/5 hover:bg-white/10 text-slate-200 hover:text-white font-mono font-bold py-3 px-4 rounded-xl border border-white/15 hover:border-emerald-400/40 transition-all uppercase tracking-widest text-[11px]">
+                                UPGRADE ($4.99 / $19.99 YR)
+                            </a>
+                        </div>
                     </div>
-                </div>
 
+                    <!-- CARD 3: TERMINAL ARCADE -->
+                    <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-brand/30 hover:border-brand/70 rounded-3xl p-7 flex flex-col justify-between shadow-xl transition-all duration-300">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-5">
+                                <span class="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-brand">03 // Strategy &amp; Arcade</span>
+                                <span id="arcade-status-badge" class="px-2.5 py-1 rounded-full bg-brand/15 border border-brand/40 text-brand font-mono text-[10px] font-bold uppercase tracking-widest">
+                                    ACTIVE
+                                </span>
+                            </div>
+
+                            <h2 class="font-heading text-2xl font-black text-white uppercase tracking-tight leading-tight">
+                                TERMINAL <span class="text-brand">ARCADE</span>
+                            </h2>
+                            <p class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mt-1 mb-5">12-Title Catalog &amp; Global Hall of Fame</p>
+
+                            <div class="bg-background/70 border border-white/10 rounded-2xl p-4 mb-5 space-y-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-mono text-[10px] uppercase tracking-widest text-slate-400">Operator Handle</span>
+                                    <span id="arcade-operator-handle" class="font-mono text-xs font-bold text-white uppercase truncate max-w-[165px]">GUEST_OPERATOR</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="font-mono text-[10px] uppercase tracking-widest text-slate-400">Leaderboard Sync</span>
+                                    <span id="arcade-sync-status" class="font-mono text-xs font-bold text-brand uppercase">LOCAL SCOREBOARD</span>
+                                </div>
+                                <p class="text-xs text-slate-400 leading-relaxed pt-2 border-t border-white/10">
+                                    Full access to all 12 browser strategy, sports dynasty, and card titles plus live Global Hall of Fame leaderboard rankings.
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2.5 pt-4 border-t border-white/10">
+                            <a href="games.html" class="flex items-center justify-center w-full bg-brand hover:bg-amber-400 text-background font-mono font-black py-3.5 px-4 rounded-xl transition-all uppercase tracking-widest text-xs shadow-[0_0_20px_rgba(245,158,11,0.28)]">
+                                ENTER TERMINAL ARCADE →
+                            </a>
+                            <a href="store.html#squared-circle-tycoon-section" class="flex items-center justify-center w-full bg-white/5 hover:bg-white/10 text-slate-200 hover:text-white font-mono font-bold py-3 px-4 rounded-xl border border-white/15 hover:border-brand/40 transition-all uppercase tracking-widest text-[11px]">
+                                SQUARED CIRCLE TYCOON
+                            </a>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- NON-DESTRUCTIVELY HIDDEN LEGACY SECTIONS (Preserved for instant reactivation if needed) -->
+            <div hidden class="hidden" aria-hidden="true">
+                <span id="ui-tier-name"></span>
+                <span id="ui-status-badge"></span>
+                <div id="dashboard-access-card" class="hidden"></div>
+                <div id="telegram-container" class="hidden space-y-6"></div>
+                <div id="auth-vault-section" class="hidden bg-white/5 backdrop-blur-md p-8 rounded-3xl border border-white/10 shadow-2xl relative overflow-hidden">
+                    <h3 class="font-heading text-2xl font-black text-white uppercase tracking-wider mb-2">Authentication Vault</h3>
+                    <p class="text-slate-400 text-sm mb-8 font-medium italic">These keys grant direct access to your provisioned DaaS buckets. <span class="text-brand">Do not share.</span></p>
+                    <div id="api-key-container" class="space-y-8"></div>
+                </div>
             </div>
+
         </div>
     </main>
 
     <footer id="global-footer" class="bg-background py-12 border-t border-slate-800 mt-auto relative z-20"></footer>
 
     <script src="assets/js/auth.js"></script>
-    <script src="assets/js/components.js"></script> 
+    <script src="assets/js/components.js"></script>
     <script>
+        const SHARED_QUOTA_KEY = 'ts_ai_quota_usage';
+
+        function getTodayStr() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            return `${yyyy}-${mm}-${dd}`;
+        }
+
+        function getUsedQueriesToday() {
+            const today = getTodayStr();
+            try {
+                const raw = localStorage.getItem(SHARED_QUOTA_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && parsed.date === today && typeof parsed.count === 'number' && parsed.count >= 0) {
+                        return parsed.count;
+                    }
+                }
+            } catch (e) {}
+            return 0;
+        }
+
+        function renderQuotaWidget(dailyLimit) {
+            const used = getUsedQueriesToday();
+            const remaining = Math.max(0, dailyLimit - used);
+            const pct = dailyLimit > 0 ? Math.min(100, Math.max(0, Math.round((remaining / dailyLimit) * 100))) : 0;
+
+            const counterEl = document.getElementById('ai-quota-counter');
+            const barEl = document.getElementById('ai-quota-bar');
+
+            if (counterEl) {
+                counterEl.innerText = `${remaining} / ${dailyLimit} REMAINING`;
+                counterEl.className = remaining === 0
+                    ? 'text-redAccent font-bold tabular-nums'
+                    : (remaining <= 1 ? 'text-brand font-bold tabular-nums' : 'text-neon font-bold tabular-nums');
+            }
+            if (barEl) {
+                barEl.style.width = `${pct}%`;
+            }
+        }
+
+        function detectGreenBarTier(subData) {
+            const rawGb = String(
+                (subData && (subData.greenbar_tier || subData.greenbar_plan || subData.finance_tier)) ||
+                localStorage.getItem('greenbar_plan') ||
+                ''
+            ).toLowerCase();
+
+            if (rawGb.includes('annual') || rawGb.includes('bank') || rawGb.includes('sync') || rawGb.includes('pro_annual')) {
+                return {
+                    name: 'Automated Bank Sync',
+                    price: '$19.99 / yr',
+                    badge: 'BANK SYNC PRO',
+                    badgeClass: 'px-2.5 py-1 rounded-full bg-neon/15 border border-neon/40 text-neon font-mono text-[10px] font-bold uppercase tracking-widest',
+                    desc: 'Direct automated bank syncing across 10,000+ institutions plus unlimited PDF & CSV imports and 256-bit AES Cloud Vault sync.',
+                    showUpgrade: false
+                };
+            }
+            if (rawGb.includes('lifetime') || rawGb.includes('classic') || rawGb.includes('pdf')) {
+                return {
+                    name: 'Classic Pro Lifetime',
+                    price: '$4.99 One-Time',
+                    badge: 'LIFETIME PRO',
+                    badgeClass: 'px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-mono text-[10px] font-bold uppercase tracking-widest',
+                    desc: 'Unlimited multi-PDF & CSV statement imports, automated categorization, and 256-bit AES Cloud Vault sync.',
+                    showUpgrade: true
+                };
+            }
+            return {
+                name: 'Free Core',
+                price: '$0 / Forever',
+                badge: 'FREE CORE',
+                badgeClass: 'px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 font-mono text-[10px] font-bold uppercase tracking-widest',
+                desc: 'Personal finance dashboard, manual transaction tracking, rollover budgets, and net worth overview. Upgrade anytime to Classic Pro Lifetime ($4.99) or Automated Bank Sync ($19.99/yr).',
+                showUpgrade: true
+            };
+        }
+
         async function initializePortal() {
-            if (typeof db === 'undefined') return;
-            const { data: { session } } = await db.auth.getSession();
-            if (!session) { window.location.href = 'login.html'; return; }
+            const emailEl = document.getElementById('account-email-display');
+            const sessionLabel = document.getElementById('account-session-label');
+            const signInCta = document.getElementById('account-signin-cta');
+            const aiTierBadge = document.getElementById('ai-tier-badge');
+            const aiPlanLabel = document.getElementById('ai-plan-label');
+            const aiAllocLabel = document.getElementById('ai-allocation-label');
+            const aiUpgradeBtn = document.getElementById('ai-upgrade-btn');
+            const gbBadge = document.getElementById('greenbar-status-badge');
+            const gbTierName = document.getElementById('greenbar-tier-name');
+            const gbPriceTag = document.getElementById('greenbar-price-tag');
+            const gbTierDesc = document.getElementById('greenbar-tier-desc');
+            const gbUpgradeBtn = document.getElementById('greenbar-upgrade-btn');
+            const arcadeBadge = document.getElementById('arcade-status-badge');
+            const arcadeHandleEl = document.getElementById('arcade-operator-handle');
+            const arcadeSyncEl = document.getElementById('arcade-sync-status');
 
-            const userEmail = session.user.email;
-            document.getElementById('account-email-display').innerText = userEmail;
+            const storedArcadeHandle = localStorage.getItem('ts_arcade_handle') || localStorage.getItem('terminal_operator_handle') || '';
 
-            const { data: subData } = await db.from('client_keys').select('*').eq('email', userEmail).single();
+            // Default guest/observer rendering first so UI never hangs
+            let session = null;
+            try {
+                if (typeof db !== 'undefined' && db?.auth) {
+                    const res = await db.auth.getSession();
+                    session = res?.data?.session || null;
+                }
+            } catch (e) {
+                console.warn('Session check fallback:', e);
+            }
 
+            if (!session) {
+                if (emailEl) emailEl.innerText = 'GUEST SESSION — SIGN IN TO SYNC SUBSCRIPTIONS & LEADERBOARDS';
+                if (sessionLabel) sessionLabel.innerText = 'GUEST OBSERVER SESSION';
+                if (signInCta) signInCta.classList.remove('hidden');
+
+                if (aiTierBadge) {
+                    aiTierBadge.innerText = 'FREE OBSERVER';
+                    aiTierBadge.className = 'px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-slate-200 font-mono text-[10px] font-bold uppercase tracking-widest';
+                }
+                if (aiPlanLabel) aiPlanLabel.innerText = 'Free Observer';
+                if (aiAllocLabel) aiAllocLabel.innerText = '5 queries / day';
+                renderQuotaWidget(5);
+
+                const gb = detectGreenBarTier(null);
+                if (gbBadge) { gbBadge.innerText = gb.badge; gbBadge.className = gb.badgeClass; }
+                if (gbTierName) gbTierName.innerText = gb.name;
+                if (gbPriceTag) gbPriceTag.innerText = gb.price;
+                if (gbTierDesc) gbTierDesc.innerText = gb.desc;
+
+                if (arcadeHandleEl) arcadeHandleEl.innerText = storedArcadeHandle ? storedArcadeHandle.toUpperCase() : 'GUEST_OPERATOR';
+                if (arcadeSyncEl) arcadeSyncEl.innerText = 'LOCAL SCOREBOARD';
+                if (arcadeBadge) arcadeBadge.innerText = 'GUEST PROFILE';
+                return;
+            }
+
+            // Authenticated session
+            const userEmail = session.user.email || 'operator@terminalsoftware.online';
+            const handle = storedArcadeHandle || userEmail.split('@')[0];
+            if (emailEl) emailEl.innerText = `AUTHENTICATED OPERATOR // ${userEmail}`;
+            if (sessionLabel) sessionLabel.innerText = 'VERIFIED OPERATOR SESSION';
+            if (signInCta) signInCta.classList.add('hidden');
+
+            let subData = null;
+            try {
+                const { data } = await db.from('client_keys').select('*').eq('email', userEmail).single();
+                subData = data || null;
+            } catch (e) {
+                subData = null;
+            }
+
+            // 1. Ask Terminal Anything Status
+            const tierStr = String(subData?.tier || '').toLowerCase();
+            const planStr = String(subData?.plan_tier || subData?.plan_level || subData?.plan || '').toLowerCase();
+            const isOperatorPro = Boolean(
+                subData && (
+                    (tierStr && tierStr !== 'none' && tierStr !== 'free' && tierStr !== 'observer') ||
+                    planStr.includes('operator') ||
+                    planStr.includes('architect') ||
+                    planStr.includes('pro') ||
+                    subData.telegram_access === true
+                )
+            );
+
+            if (isOperatorPro) {
+                if (aiTierBadge) {
+                    aiTierBadge.innerText = 'OPERATOR PRO';
+                    aiTierBadge.className = 'px-2.5 py-1 rounded-full bg-neon/15 border border-neon/45 text-neon font-mono text-[10px] font-bold uppercase tracking-widest shadow-[0_0_12px_rgba(57,255,20,0.2)]';
+                }
+                if (aiPlanLabel) aiPlanLabel.innerText = 'Operator Pro ($9.99/mo)';
+                if (aiAllocLabel) aiAllocLabel.innerText = '30 queries / day';
+                renderQuotaWidget(30);
+                if (aiUpgradeBtn) {
+                    aiUpgradeBtn.innerText = 'MANAGE OPERATOR PLAN';
+                    aiUpgradeBtn.href = 'https://terminal-software.lemonsqueezy.com/billing';
+                    aiUpgradeBtn.target = '_blank';
+                }
+            } else {
+                if (aiTierBadge) {
+                    aiTierBadge.innerText = 'FREE OBSERVER';
+                    aiTierBadge.className = 'px-2.5 py-1 rounded-full bg-cyanAccent/15 border border-cyanAccent/35 text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-widest';
+                }
+                if (aiPlanLabel) aiPlanLabel.innerText = 'Free Observer';
+                if (aiAllocLabel) aiAllocLabel.innerText = '5 queries / day';
+                renderQuotaWidget(5);
+                if (aiUpgradeBtn) {
+                    aiUpgradeBtn.innerText = 'UPGRADE TO OPERATOR ($9.99/MO)';
+                    aiUpgradeBtn.href = 'store.html';
+                    aiUpgradeBtn.removeAttribute('target');
+                }
+            }
+
+            // 2. GreenBar Personal Finance Status
+            const gb = detectGreenBarTier(subData);
+            if (gbBadge) { gbBadge.innerText = gb.badge; gbBadge.className = gb.badgeClass; }
+            if (gbTierName) gbTierName.innerText = gb.name;
+            if (gbPriceTag) gbPriceTag.innerText = gb.price;
+            if (gbTierDesc) gbTierDesc.innerText = gb.desc;
+            if (gbUpgradeBtn && !gb.showUpgrade) {
+                gbUpgradeBtn.innerText = 'MANAGE GREENBAR BILLING';
+                gbUpgradeBtn.href = 'https://terminal-software.lemonsqueezy.com/billing';
+                gbUpgradeBtn.target = '_blank';
+            }
+
+            // 3. Terminal Arcade Status
+            if (arcadeHandleEl) arcadeHandleEl.innerText = handle.toUpperCase();
+            if (arcadeSyncEl) {
+                arcadeSyncEl.innerText = 'CONNECTED // CLOUD SYNC';
+                arcadeSyncEl.className = 'font-mono text-xs font-bold text-neon uppercase';
+            }
+            if (arcadeBadge) {
+                arcadeBadge.innerText = 'CONNECTED';
+                arcadeBadge.className = 'px-2.5 py-1 rounded-full bg-neon/15 border border-neon/40 text-neon font-mono text-[10px] font-bold uppercase tracking-widest';
+            }
+
+            // Preserve legacy hidden DOM updates non-destructively
+            populateLegacyHiddenSections(subData);
+        }
+
+        function populateLegacyHiddenSections(subData) {
             const tierName = document.getElementById('ui-tier-name');
             const statusBadge = document.getElementById('ui-status-badge');
-            const dashCard = document.getElementById('dashboard-access-card');
             const telegramContainer = document.getElementById('telegram-container');
             const apiVault = document.getElementById('api-key-container');
+            if (!tierName || !statusBadge || !telegramContainer || !apiVault) return;
 
             if (!subData || subData.tier === 'none') {
-                tierName.innerText = "Free Tier";
-                statusBadge.innerText = "Inactive";
-                statusBadge.className = "bg-red-500/20 text-red-400 px-3 py-1 rounded-md text-xs font-black uppercase";
-                apiVault.innerHTML = `<p class="text-slate-500 font-mono text-xs uppercase tracking-widest text-center py-10 border border-dashed border-white/10 rounded-xl">No API keys provisioned. <a href="store.html" class="text-brand underline">Upgrade here</a></p>`;
+                tierName.innerText = 'Free Tier';
+                statusBadge.innerText = 'Inactive';
+                apiVault.innerHTML = '';
                 telegramContainer.innerHTML = generateLockedTelegramCard();
-            } else {
-                const currentTier = subData.tier.toLowerCase();
-                tierName.innerText = currentTier + " Tier";
-                statusBadge.innerText = "Provisioned";
-                statusBadge.className = "bg-neon/20 text-neon px-3 py-1 rounded-md text-xs font-black uppercase";
-                dashCard.classList.remove('hidden');
-
-                // Check for Premium Level to Unlock Telegram
-                const planLevel = (subData.plan_tier || subData.plan_level || subData.plan || '').toLowerCase();
-                const isPremium = planLevel.includes('operator') || planLevel.includes('architect') || subData.telegram_access === true;
-                
-                let telegramHtml = '';
-                if (isPremium) {
-                    if (currentTier.includes('sport') || currentTier === 'both' || currentTier === 'all') {
-                        telegramHtml += generateTelegramCard('Sports', 'https://t.me/+u6E-2EtLqyQ3NzEx', 'Includes instant access to our live automated alert threads: +EV Sniper, Risk-Free Arbitrage, and DFS Player Props.', 'blue-500');
-                    }
-                    if (currentTier.includes('crypto') || currentTier === 'both' || currentTier === 'all') {
-                        telegramHtml += generateTelegramCard('Crypto', 'https://t.me/+B4ZbQsEaXT8zYWUx', 'Includes instant access to our live automated alert threads: ADX Recon Drone (General Market Sweeps) and Structural Regime Analysis.', 'cyanAccent');
-                    }
-                    if (currentTier.includes('prediction') || currentTier === 'both' || currentTier === 'all') {
-                        telegramHtml += generateTelegramCard('Predictions', 'https://t.me/+Meckyl5z2D1lNGYx', 'Includes instant access to our live automated alert threads tracking probability shifts and anomalous prediction market volume.', 'purpleAccent');
-                    }
-                } else {
-                    telegramHtml = generateLockedTelegramCard();
-                }
-                telegramContainer.innerHTML = telegramHtml;
-
-                // Render Vault Keys
-                let vaultHtml = "";
-                if (currentTier.includes('sport') || currentTier === 'both' || currentTier === 'all') {
-                    vaultHtml += generateKeyBlock('Sports Telemetry Bucket', subData.sports_api_key, 'neon');
-                }
-                if (currentTier.includes('crypto') || currentTier === 'both' || currentTier === 'all') {
-                    vaultHtml += generateKeyBlock('Crypto Radar Bucket', subData.crypto_api_key, 'cyanAccent');
-                }
-                if (currentTier.includes('prediction') || currentTier === 'both' || currentTier === 'all') {
-                    vaultHtml += generateKeyBlock('Predictions Telemetry Bucket', subData.predictions_api_key, 'purpleAccent');
-                }
-                apiVault.innerHTML = vaultHtml;
+                return;
             }
+
+            const currentTier = String(subData.tier || '').toLowerCase();
+            tierName.innerText = currentTier + ' Tier';
+            statusBadge.innerText = 'Provisioned';
+
+            let vaultHtml = '';
+            if (currentTier.includes('sport') || currentTier === 'both' || currentTier === 'all') {
+                vaultHtml += generateKeyBlock('Sports Telemetry Bucket', subData.sports_api_key, 'neon');
+            }
+            if (currentTier.includes('crypto') || currentTier === 'both' || currentTier === 'all') {
+                vaultHtml += generateKeyBlock('Crypto Radar Bucket', subData.crypto_api_key, 'cyanAccent');
+            }
+            if (currentTier.includes('prediction') || currentTier === 'both' || currentTier === 'all') {
+                vaultHtml += generateKeyBlock('Predictions Telemetry Bucket', subData.predictions_api_key, 'purpleAccent');
+            }
+            apiVault.innerHTML = vaultHtml;
         }
 
         function generateTelegramCard(division, link, description, color) {
-            let shadowColor = 'rgba(59,130,246,0.15)';
-            let bgGlow = 'bg-blue-500/20';
-            let btnColor = 'bg-blue-500 hover:bg-blue-400';
-
-            if (color === 'cyanAccent') {
-                shadowColor = 'rgba(6,182,212,0.15)';
-                bgGlow = 'bg-cyanAccent/20';
-                btnColor = 'bg-cyanAccent hover:bg-cyan-400 text-background';
-            } else if (color === 'purpleAccent') {
-                shadowColor = 'rgba(168,85,247,0.15)';
-                bgGlow = 'bg-purpleAccent/20';
-                btnColor = 'bg-purpleAccent hover:bg-purple-400 text-white';
-            }
-            
-            return `
-                <div class="bg-white/5 backdrop-blur-md p-8 rounded-3xl border border-${color}/50 shadow-[0_0_30px_${shadowColor}] relative group overflow-hidden mb-6">
-                    <div class="absolute -top-10 -right-10 w-32 h-32 ${bgGlow} blur-[50px] rounded-full pointer-events-none"></div>
-                    <div class="flex items-center gap-3 mb-2 relative z-10">
-                        <h3 class="font-heading text-2xl font-black text-white uppercase tracking-wider">VIP ${division} Telegram</h3>
-                    </div>
-                    <p class="text-slate-300 text-sm mb-6 font-medium relative z-10">Connect your account to the Master ${division} Telegram Forum to receive real-time execution alerts.</p>
-                    <a href="${link}" target="_blank" class="flex items-center justify-center w-full ${btnColor} font-black text-lg py-4 rounded-xl shadow-lg transition-all uppercase tracking-widest relative z-10">
-                        Join the VIP ${division} Forum
-                    </a>
-                    <div class="mt-6 border-t border-white/10 pt-5 relative z-10">
-                        <p class="text-xs text-slate-400 font-mono uppercase tracking-widest leading-relaxed">
-                            <span class="text-${color} font-bold block mb-2">${description}</span>
-                        </p>
-                    </div>
-                </div>`;
+            return `<div hidden class="hidden" data-legacy-telegram="${division}" data-href="${link}">${description}</div>`;
         }
 
         function generateLockedTelegramCard() {
-            return `
-                <div class="bg-white/5 backdrop-blur-md p-8 rounded-3xl border border-white/10 shadow-lg relative group opacity-60 grayscale">
-                    <div class="flex items-center gap-4 mb-2">
-                        <h3 class="font-heading text-2xl font-black text-white uppercase tracking-wider">VIP Telegram Forum</h3>
-                        <span class="bg-slate-800 text-slate-400 text-[10px] px-2 py-1 rounded font-bold uppercase tracking-widest border border-white/5">Locked</span>
-                    </div>
-                    <p class="text-slate-400 text-sm mb-6 font-medium">Upgrade to the Operator tier to receive real-time push notifications for zero-latency execution.</p>
-                    <a href="store.html" class="flex items-center justify-center w-full bg-slate-800 text-slate-400 font-black text-sm py-4 rounded-xl hover:bg-slate-700 hover:text-white transition-all uppercase tracking-widest border border-white/10">
-                        <span class="mr-2">🔒</span> Upgrade to Premium for Live Alerts
-                    </a>
-                </div>`;
+            return `<div hidden class="hidden" data-legacy-telegram="locked"></div>`;
         }
 
         function generateKeyBlock(label, key, color) {
-            return `
-                <div class="border-l-2 border-${color} pl-6">
-                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-[0.2em] mb-3">${label}</label>
-                    <div class="bg-black/40 border border-white/5 p-4 rounded-xl flex items-center gap-4">
-                        <code class="flex-grow font-mono text-sm text-white break-all">${key || 'GENERATING...'}</code>
-                        <button onclick="navigator.clipboard.writeText('${key}'); alert('Key Copied');" class="bg-white/5 hover:bg-white/10 text-white p-3 rounded-lg transition-all">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-                        </button>
-                    </div>
-                </div>`;
+            return `<div hidden class="hidden" data-legacy-key="${label}"><code>${key || ''}</code></div>`;
         }
 
-        window.onload = () => {
+        window.addEventListener('DOMContentLoaded', () => {
             if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
             if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
             initializePortal();
-        };
+
+            if (typeof db !== 'undefined' && db?.auth?.onAuthStateChange) {
+                db.auth.onAuthStateChange((event) => {
+                    if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
+                        initializePortal();
+                    }
+                });
+            }
+        });
     </script>
 </body>
 </html>

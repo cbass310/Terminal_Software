@@ -251,9 +251,9 @@
         // DATABASE & FORM LOGIC
         document.addEventListener('DOMContentLoaded', async () => {
             
-            // Route logged-in users directly to the new hub
+            // Route logged-in users directly to the hub ONLY when on login.html
             try {
-                if (typeof window.db !== 'undefined') {
+                if (typeof window.db !== 'undefined' && window.location.pathname.endsWith('login.html')) {
                     const { data: { session } } = await window.db.auth.getSession();
                     if (session) {
                         window.location.href = 'terminal-ai.html';
@@ -335,7 +335,9 @@
                     else if (authMode === 'register') submitBtn.innerText = 'Initialize Account';
                     else submitBtn.innerText = 'Send Reset Link';
                 } else if (authMode === 'login') {
-                    window.location.href = 'terminal-ai.html';
+                    if (window.location.pathname.endsWith('login.html')) {
+                        window.location.href = 'terminal-ai.html';
+                    }
                 }
             });
         });

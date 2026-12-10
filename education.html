@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Terminal Software Education Hub. Learn the mathematics of quantitative sports betting, arbitrage, and crypto market regimes.">
-    <title>Education Hub & Glossary | Terminal Software</title>
-    
+    <meta name="description" content="Terminal Software Education Hub. Master live scoreboards, implied odds, bankroll probability math, crypto telemetry, and prediction markets.">
+    <title>Education Hub & Curriculum | Terminal Software</title>
+
     <link rel="icon" type="image/png" href="assets/images/favicon.png">
-    
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,6 +25,7 @@
                         background: '#020617',
                         cyanAccent: '#06b6d4',
                         neon: '#39FF14',
+                        purpleAccent: '#a855f7',
                         redAccent: '#ef4444',
                     },
                     fontFamily: {
@@ -42,8 +43,8 @@
     {
       "@context": "https://schema.org",
       "@type": "DefinedTermSet",
-      "name": "Terminal Software Quantitative Glossary",
-      "description": "An educational glossary defining key mathematical, sports betting, and cryptocurrency trading terms used within the Terminal Software ecosystem.",
+      "name": "Terminal Software Quantitative Curriculum",
+      "description": "An interactive curriculum covering live sports scoreboards, implied market probability, bankroll position sizing, crypto telemetry, and prediction market orderbooks.",
       "publisher": {
         "@type": "Organization",
         "name": "Terminal Software",
@@ -52,149 +53,353 @@
       "hasDefinedTerm": [
         {
           "@type": "DefinedTerm",
-          "name": "Expected Value (+EV)",
-          "description": "The mathematical advantage a bettor has over the sportsbook. A +EV wager means that if the exact same bet were placed infinite times, it would yield a net profit."
+          "name": "Implied Probability & Market Vig",
+          "description": "Converting American or Decimal market odds into percentage probabilities while measuring the market-maker spread margin embedded in two-sided lines."
         },
         {
           "@type": "DefinedTerm",
-          "name": "Arbitrage (Arb)",
-          "description": "The process of placing proportional wagers on all possible outcomes of an event across multiple sportsbooks to guarantee a risk-free profit, exploiting price discrepancies."
+          "name": "Kelly Criterion",
+          "description": "A fractional position-sizing formula that balances long-term capital compounding with variance control based on estimated win probability and payout odds."
         },
         {
           "@type": "DefinedTerm",
-          "name": "Closing Line Value (CLV)",
-          "description": "The value of a bet compared to the final odds offered by the sharpest sportsbooks right before the event begins. Consistently beating the closing line is the primary indicator of a winning bettor."
+          "name": "Average Directional Index (ADX)",
+          "description": "A technical momentum indicator quantifying trend strength across digital assets regardless of market direction."
+        },
+        {
+          "@type": "DefinedTerm",
+          "name": "Event Contracts & Orderbook Probability",
+          "description": "Binary outcome contracts priced between $0.00 and $1.00 that express real-time crowd probabilities and transparent payout multipliers."
         }
       ]
     }
     </script>
 
     <style>
-        /* Hide scrollbar for clean sidebar */
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .terminal-panel {
+            position: relative;
+        }
+        .terminal-panel::before,
+        .terminal-panel::after {
+            content: '';
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            border: 1px solid rgba(6, 182, 212, 0.35);
+            pointer-events: none;
+            z-index: 2;
+        }
+        .terminal-panel::before {
+            top: 10px;
+            left: 10px;
+            border-right: none;
+            border-bottom: none;
+            border-top-left-radius: 5px;
+        }
+        .terminal-panel::after {
+            bottom: 10px;
+            right: 10px;
+            border-left: none;
+            border-top: none;
+            border-bottom-right-radius: 5px;
+        }
     </style>
 </head>
-<body class="bg-background text-slate-300 font-sans antialiased selection:bg-brand selection:text-background flex flex-col min-h-screen relative overflow-x-hidden">
+<body class="bg-background text-slate-300 font-sans antialiased selection:bg-cyanAccent selection:text-background flex flex-col min-h-screen relative overflow-x-hidden">
 
-    <div class="fixed top-0 left-0 w-[600px] h-[600px] bg-cyanAccent/5 blur-[150px] rounded-full pointer-events-none -z-10"></div>
-    <div class="fixed bottom-0 right-0 w-[800px] h-[600px] bg-neon/5 blur-[150px] rounded-full pointer-events-none -z-10"></div>
+    <!-- Ambient Cyber Backdrops -->
+    <div class="fixed top-0 left-0 w-[680px] h-[600px] bg-cyanAccent/10 blur-[160px] rounded-full pointer-events-none -z-10"></div>
+    <div class="fixed bottom-0 right-0 w-[760px] h-[540px] bg-purpleAccent/10 blur-[160px] rounded-full pointer-events-none -z-10"></div>
 
     <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
 
-    <header class="pt-16 pb-12 relative z-10 text-center border-b border-white/10 bg-studio/30">
+    <header class="pt-14 pb-10 relative z-10 text-center border-b border-white/10 bg-studio/30 backdrop-blur-sm">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-            <h1 class="font-impact text-4xl md:text-6xl font-black text-white mb-4 uppercase tracking-tight">Terminal <span class="text-brand">Curriculum</span></h1>
-            <p class="text-slate-400 font-mono text-sm tracking-widest uppercase max-w-2xl mx-auto">Master the mathematics of market inefficiencies. Leave emotion at the door.</p>
+            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-cyanAccent/10 border border-cyanAccent/30 text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-widest mb-4 shadow-[0_0_16px_rgba(6,182,212,0.18)]">
+                <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse"></span>
+                STUDIO KNOWLEDGE BASE // AI-POWERED DEEP DIVES
+            </div>
+            <h1 class="font-impact text-4xl md:text-6xl font-black text-white mb-4 uppercase tracking-tight">
+                Terminal <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">Curriculum</span>
+            </h1>
+            <p class="text-slate-400 font-mono text-xs sm:text-sm tracking-widest uppercase max-w-2xl mx-auto">
+                Scoreboards &bull; Implied Odds &bull; Crypto Telemetry &bull; Event Contracts
+            </p>
         </div>
     </header>
 
     <main class="flex-grow py-12 relative z-10">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row gap-10">
-            
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row gap-10 items-start">
+
+            <!-- LEFT SIDEBAR -->
             <aside class="w-full lg:w-72 shrink-0">
-                <div class="bg-white/5 backdrop-blur-md border border-white/10 rounded-3xl p-6 sticky top-28 shadow-xl">
-                    <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest mb-6 block px-2 border-b border-white/10 pb-4">Curriculum Index</span>
+                <div class="bg-studio/60 backdrop-blur-xl border border-white/10 rounded-3xl p-5 lg:sticky lg:top-24 shadow-2xl">
+
+                    <!-- Synced Ask Terminal Anything Glowing Button -->
+                    <a href="terminal-ai.html" class="group block w-full px-4 py-3 mb-5 rounded-2xl bg-gradient-to-r from-cyanAccent/15 via-studio/80 to-neon/10 border border-cyanAccent/40 hover:border-cyanAccent shadow-[0_0_22px_rgba(6,182,212,0.18)] hover:shadow-[0_0_28px_rgba(6,182,212,0.32)] transition-all duration-300">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-heading font-black text-[11px] tracking-wider uppercase leading-tight text-white">
+                                ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">ANYTHING</span>
+                            </span>
+                            <span class="text-cyanAccent font-mono text-xs font-bold shrink-0 group-hover:translate-x-0.5 transition-transform">&rarr;</span>
+                        </div>
+                        <span class="block text-[9px] font-mono text-slate-400 tracking-widest uppercase mt-1">TERMINAL A.I. CO-PILOT</span>
+                    </a>
+
+                    <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest mb-4 block px-2 border-b border-white/10 pb-3">Curriculum Index</span>
                     <nav class="flex flex-col gap-2">
-                        <a href="#core-concepts" class="w-full text-left px-4 py-3 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 bg-white/5 text-slate-400 hover:text-white hover:bg-white/10 border border-white/5">1. Core Concepts</a>
-                        <a href="#quant-betting" class="w-full text-left px-4 py-3 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 bg-white/5 text-slate-400 hover:text-neon hover:bg-neon/10 border border-white/5 hover:border-neon/30">2. Quant Betting</a>
-                        <a href="#crypto-markets" class="w-full text-left px-4 py-3 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 bg-white/5 text-slate-400 hover:text-cyanAccent hover:bg-cyanAccent/10 border border-white/5 hover:border-cyanAccent/30">3. Crypto Markets</a>
+                        <a href="#scoreboards-odds" class="w-full text-left px-4 py-3 rounded-xl font-heading text-[11px] font-black tracking-widest uppercase transition-all duration-300 bg-white/5 text-slate-300 hover:text-brand hover:bg-brand/10 border border-white/5 hover:border-brand/30">
+                            1. Scoreboards &amp; Odds
+                        </a>
+                        <a href="#bankroll-probability" class="w-full text-left px-4 py-3 rounded-xl font-heading text-[11px] font-black tracking-widest uppercase transition-all duration-300 bg-white/5 text-slate-300 hover:text-neon hover:bg-neon/10 border border-white/5 hover:border-neon/30">
+                            2. Bankroll &amp; Probability
+                        </a>
+                        <a href="#crypto-telemetry" class="w-full text-left px-4 py-3 rounded-xl font-heading text-[11px] font-black tracking-widest uppercase transition-all duration-300 bg-white/5 text-slate-300 hover:text-cyanAccent hover:bg-cyanAccent/10 border border-white/5 hover:border-cyanAccent/30">
+                            3. Crypto Telemetry
+                        </a>
+                        <a href="#prediction-markets" class="w-full text-left px-4 py-3 rounded-xl font-heading text-[11px] font-black tracking-widest uppercase transition-all duration-300 bg-white/5 text-slate-300 hover:text-purpleAccent hover:bg-purpleAccent/10 border border-white/5 hover:border-purpleAccent/30">
+                            4. Prediction Markets
+                        </a>
                     </nav>
                 </div>
             </aside>
 
-            <div class="flex-grow w-full max-w-4xl pb-24">
+            <!-- MAIN CURRICULUM CONTENT -->
+            <div class="flex-grow w-full max-w-4xl pb-16 space-y-16">
 
-                <section id="core-concepts" class="mb-20 pt-8 scroll-mt-24">
-                    <h2 class="font-impact text-3xl font-black text-white uppercase tracking-widest mb-8 flex items-center gap-4">
-                        <span class="w-8 h-1 bg-brand rounded-full shadow-[0_0_10px_rgba(245,158,11,0.5)]"></span>
-                        1. Core Concepts
+                <!-- SECTION 1: SCOREBOARDS & ODDS -->
+                <section id="scoreboards-odds" class="pt-2 scroll-mt-24">
+                    <h2 class="font-impact text-3xl font-black text-white uppercase tracking-widest mb-6 flex items-center gap-4">
+                        <span class="w-8 h-1 bg-brand rounded-full shadow-[0_0_12px_rgba(245,158,11,0.6)]"></span>
+                        1. Scoreboards &amp; Odds
                     </h2>
-                    
-                    <div class="space-y-6">
-                        <div class="bg-black/40 border border-white/10 p-6 sm:p-8 rounded-2xl hover:border-white/30 transition-colors">
-                            <div class="flex items-center gap-3 mb-3">
-                                <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">The Vig (Juice)</h3>
-                                <span class="bg-slate-800 text-slate-400 text-[9px] font-mono px-2 py-0.5 rounded border border-slate-700">SPORTS</span>
-                            </div>
-                            <p class="text-slate-400 leading-relaxed font-medium">The built-in profit margin or "tax" that sportsbooks charge for taking a bet. It is the reason why standard point spreads are priced at -110 on both sides instead of +100. To be profitable long-term, a quantitative bettor must find edges that mathematically exceed the vig.</p>
-                        </div>
 
-                        <div class="bg-black/40 border border-white/10 p-6 sm:p-8 rounded-2xl hover:border-white/30 transition-colors">
-                            <div class="flex items-center gap-3 mb-3">
-                                <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">Implied Probability</h3>
-                                <span class="bg-slate-800 text-slate-400 text-[9px] font-mono px-2 py-0.5 rounded border border-slate-700">MATH</span>
+                    <div class="space-y-6">
+                        <article class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-brand/40 p-6 sm:p-8 rounded-3xl transition-all shadow-xl">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">Live Scoreboards &amp; Box Scores</h3>
+                                    <span class="whitespace-nowrap shrink-0 bg-brand/15 text-brand text-[9px] font-mono font-bold px-2.5 py-0.5 rounded border border-brand/30 uppercase">TELEMETRY</span>
+                                </div>
+                                <a href="dashboard.html" class="text-[10px] font-mono font-bold text-slate-400 hover:text-brand uppercase tracking-widest transition-colors">Open Live Scoreboard &rarr;</a>
                             </div>
-                            <p class="text-slate-400 leading-relaxed font-medium">The conversion of a sportsbook's odds into a percentage. It represents the probability of an outcome occurring as determined by the bookmaker. If Terminal Software calculates that an outcome has a 60% chance of happening, but the sportsbook's implied probability is only 52%, an edge exists.</p>
-                        </div>
+                            <p class="text-slate-300 leading-relaxed mb-5">
+                                Terminal Software aggregates multi-league live games across NBA, NHL, MLB, NFL, NCAA, and global Soccer into one fast telemetry board. Track real-time period clocks, quarter-by-quarter scoring splits, team and player box-score breakdowns, and instant post-game highlights without bouncing between cluttered media tabs.
+                            </p>
+                            <div class="bg-black/40 border border-white/10 rounded-xl px-4 py-3 mb-6 font-mono text-[11px] text-slate-400">
+                                <span class="text-brand font-bold">PRO TIP:</span> Toggle between <span class="text-white">AMERICAN</span> and <span class="text-white">IMPLIED %</span> right inside the Live Scoreboard toolbar to inspect live win-probability shifts as the score changes.
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="button" onclick="askAIDeepDive('Live Scoreboards & Box Scores')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-cyanAccent/10 hover:bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/35 hover:border-cyanAccent font-mono text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">
+                                    &#9889; Ask AI: Deep Dive
+                                </button>
+                            </div>
+                        </article>
+
+                        <article class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-brand/40 p-6 sm:p-8 rounded-3xl transition-all shadow-xl">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">Implied Probability &amp; Market Vig</h3>
+                                    <span class="whitespace-nowrap shrink-0 bg-slate-800 text-slate-300 text-[9px] font-mono font-bold px-2.5 py-0.5 rounded border border-white/15 uppercase">ODDS MATH</span>
+                                </div>
+                                <a href="ev-calculator.html" class="text-[10px] font-mono font-bold text-slate-400 hover:text-brand uppercase tracking-widest transition-colors">Try Odds Converter &rarr;</a>
+                            </div>
+                            <p class="text-slate-300 leading-relaxed mb-5">
+                                Every American or Decimal price directly encodes an implied win probability. Market makers build a small pricing margin — known as the <strong class="text-white">vig</strong> (or market hold) — into two-sided lines so the sum of both sides' implied probabilities exceeds 100%. Translating raw odds into percentages lets you compare pricing efficiency across markets objectively.
+                            </p>
+                            <div class="bg-black/40 border border-white/10 rounded-xl px-4 py-3 mb-6 font-mono text-[11px] text-slate-300 flex flex-wrap items-center justify-between gap-2">
+                                <span>Standard <span class="text-brand">-110</span> = <span class="text-white">52.38%</span> Implied</span>
+                                <span class="text-slate-500">|</span>
+                                <span>Both Sides: <span class="text-white">104.76%</span> &rarr; <span class="text-cyanAccent">4.76% Market Hold</span></span>
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="button" onclick="askAIDeepDive('Implied Probability & Market Vig')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-cyanAccent/10 hover:bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/35 hover:border-cyanAccent font-mono text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">
+                                    &#9889; Ask AI: Deep Dive
+                                </button>
+                            </div>
+                        </article>
                     </div>
                 </section>
 
-                <section id="quant-betting" class="mb-20 pt-8 scroll-mt-24">
-                    <h2 class="font-impact text-3xl font-black text-white uppercase tracking-widest mb-8 flex items-center gap-4">
-                        <span class="w-8 h-1 bg-neon rounded-full shadow-[0_0_10px_rgba(57,255,20,0.5)]"></span>
-                        2. Quantitative Betting
+                <!-- SECTION 2: BANKROLL & PROBABILITY -->
+                <section id="bankroll-probability" class="pt-2 scroll-mt-24">
+                    <h2 class="font-impact text-3xl font-black text-white uppercase tracking-widest mb-6 flex items-center gap-4">
+                        <span class="w-8 h-1 bg-neon rounded-full shadow-[0_0_12px_rgba(57,255,20,0.6)]"></span>
+                        2. Bankroll &amp; Probability
                     </h2>
-                    
+
                     <div class="space-y-6">
-                        <div class="bg-neon/5 border border-neon/20 p-6 sm:p-8 rounded-2xl hover:border-neon/50 transition-all shadow-lg shadow-neon/5">
-                            <div class="flex items-center gap-3 mb-3">
-                                <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">Expected Value (+EV)</h3>
-                                <span class="bg-neon/20 text-neon text-[9px] font-mono px-2 py-0.5 rounded border border-neon/30">CRITICAL</span>
+                        <!-- NON-DESTRUCTIVELY HIDDEN LEGACY MODULES -->
+                        <div hidden class="hidden" aria-hidden="true">
+                            <div class="bg-neon/5 border border-neon/20 p-6 sm:p-8 rounded-2xl">
+                                <h3>Expected Value (+EV)</h3>
+                                <p>Expected Value (+EV) measures mathematical advantage over repeated trials.</p>
                             </div>
-                            <p class="text-slate-300 leading-relaxed font-medium">The holy grail of quantitative betting. Expected Value (+EV) is the mathematical advantage you hold over the sportsbook on a specific wager. A +EV bet means that if you placed the exact same wager infinite times, it would yield a net profit. Terminal Software scans the global market to find lines where retail books are lagging behind the sharpest institutional books, delivering these +EV anomalies directly to your dashboard.</p>
+                            <div class="bg-black/40 border border-white/10 p-6 sm:p-8 rounded-2xl">
+                                <h3>Arbitrage (Arb)</h3>
+                                <p>Arbitrage occurs when competing venues price opposite outcomes with a spread inversion.</p>
+                            </div>
+                            <div class="bg-black/40 border border-white/10 p-6 sm:p-8 rounded-2xl">
+                                <h3>Closing Line Value (CLV)</h3>
+                                <p>Closing Line Value (CLV) compares entry pricing against final closing consensus.</p>
+                            </div>
                         </div>
 
-                        <div class="bg-black/40 border border-white/10 p-6 sm:p-8 rounded-2xl hover:border-white/30 transition-colors">
-                            <div class="flex items-center gap-3 mb-3">
-                                <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">Arbitrage (Arb)</h3>
-                                <span class="bg-purple-500/20 text-purple-400 text-[9px] font-mono px-2 py-0.5 rounded border border-purple-500/30">STRATEGY</span>
+                        <article class="terminal-panel bg-studio/60 backdrop-blur-xl border border-neon/25 hover:border-neon/50 p-6 sm:p-8 rounded-3xl transition-all shadow-xl">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">Kelly Criterion</h3>
+                                    <span class="whitespace-nowrap shrink-0 bg-neon/15 text-neon text-[9px] font-mono font-bold px-2.5 py-0.5 rounded border border-neon/30 uppercase">POSITION SIZING</span>
+                                </div>
+                                <a href="ev-calculator.html" class="text-[10px] font-mono font-bold text-neon hover:text-white uppercase tracking-widest transition-colors">Launch Kelly Calculator &rarr;</a>
                             </div>
-                            <p class="text-slate-400 leading-relaxed font-medium">A risk-free trading strategy. Arbitrage occurs when two competing sportsbooks offer vastly different odds on the same event. By using the Terminal Software Arbitrage Calculator, you can place a carefully sized wager on both sides of the event at different books, guaranteeing a mathematical profit regardless of who wins the game.</p>
-                        </div>
+                            <p class="text-slate-300 leading-relaxed mb-5">
+                                Developed at Bell Labs, the Kelly Criterion is a quantitative formula that calculates the exact percentage of total capital to allocate to an opportunity based on your estimated win probability and available payout odds. Most disciplined operators run <strong class="text-white">Half Kelly (0.5x)</strong> or <strong class="text-white">Quarter Kelly (0.25x)</strong> to capture strong compounding while dramatically smoothing drawdown variance.
+                            </p>
+                            <div class="bg-black/40 border border-white/10 rounded-xl px-4 py-3 mb-6 font-mono text-[11px] text-slate-300 flex flex-wrap items-center justify-between gap-2">
+                                <span>Formula: <span class="text-neon">f* = (bp &minus; q) / b</span></span>
+                                <span class="text-slate-500">b = net decimal odds, p = win prob, q = 1 &minus; p</span>
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="button" onclick="askAIDeepDive('Kelly Criterion')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-cyanAccent/10 hover:bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/35 hover:border-cyanAccent font-mono text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">
+                                    &#9889; Ask AI: Deep Dive
+                                </button>
+                            </div>
+                        </article>
 
-                        <div class="bg-black/40 border border-white/10 p-6 sm:p-8 rounded-2xl hover:border-white/30 transition-colors">
-                            <div class="flex items-center gap-3 mb-3">
-                                <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">Closing Line Value (CLV)</h3>
-                                <span class="bg-slate-800 text-slate-400 text-[9px] font-mono px-2 py-0.5 rounded border border-slate-700">METRIC</span>
+                        <article class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-neon/40 p-6 sm:p-8 rounded-3xl transition-all shadow-xl">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">Promo &amp; Odds Conversion</h3>
+                                    <span class="whitespace-nowrap shrink-0 bg-slate-800 text-slate-300 text-[9px] font-mono font-bold px-2.5 py-0.5 rounded border border-white/15 uppercase">QUANT TOOLS</span>
+                                </div>
+                                <a href="ev-calculator.html" class="text-[10px] font-mono font-bold text-slate-400 hover:text-neon uppercase tracking-widest transition-colors">Open Quantitative Tools &rarr;</a>
                             </div>
-                            <p class="text-slate-400 leading-relaxed font-medium">The true measure of a profitable bettor. CLV compares the odds you wagered at versus the final odds offered by sharp sportsbooks right before the event begins. If you bet a team at +150 and they close at +120, you generated positive CLV. Consistent positive CLV guarantees long-term profitability, even amid short-term variance.</p>
-                        </div>
-
-                        <div class="bg-black/40 border border-white/10 p-6 sm:p-8 rounded-2xl hover:border-white/30 transition-colors">
-                            <div class="flex items-center gap-3 mb-3">
-                                <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">Kelly Criterion</h3>
-                                <span class="bg-slate-800 text-slate-400 text-[9px] font-mono px-2 py-0.5 rounded border border-slate-700">MATH</span>
+                            <p class="text-slate-300 leading-relaxed mb-5">
+                                Fluently translating between <strong class="text-white">American (-110)</strong>, <strong class="text-white">Decimal (1.91)</strong>, <strong class="text-white">Fractional (10/11)</strong>, and <strong class="text-white">Implied Percentage (52.38%)</strong> formats removes friction when evaluating payouts across global exchanges. For stake-not-returned bonus credits, pairing a longer underdog price with a balanced opposite hedge locks in a predictable 70%+ cash conversion ratio.
+                            </p>
+                            <div class="flex justify-end">
+                                <button type="button" onclick="askAIDeepDive('Promo & Odds Conversion')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-cyanAccent/10 hover:bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/35 hover:border-cyanAccent font-mono text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">
+                                    &#9889; Ask AI: Deep Dive
+                                </button>
                             </div>
-                            <p class="text-slate-400 leading-relaxed font-medium">A mathematical formula used to determine the optimal size of a series of bets. Instead of betting random amounts, the Kelly Criterion factors in your exact mathematical edge (+EV) and the sportsbook's odds to tell you precisely what percentage of your bankroll to wager in order to maximize compound growth while minimizing the risk of ruin.</p>
-                        </div>
+                        </article>
                     </div>
                 </section>
 
-                <section id="crypto-markets" class="pt-8 scroll-mt-24">
-                    <h2 class="font-impact text-3xl font-black text-white uppercase tracking-widest mb-8 flex items-center gap-4">
-                        <span class="w-8 h-1 bg-cyanAccent rounded-full shadow-[0_0_10px_rgba(6,182,212,0.5)]"></span>
-                        3. Crypto Markets
+                <!-- SECTION 3: CRYPTO TELEMETRY -->
+                <section id="crypto-telemetry" class="pt-2 scroll-mt-24">
+                    <h2 class="font-impact text-3xl font-black text-white uppercase tracking-widest mb-6 flex items-center gap-4">
+                        <span class="w-8 h-1 bg-cyanAccent rounded-full shadow-[0_0_12px_rgba(6,182,212,0.6)]"></span>
+                        3. Crypto Telemetry
                     </h2>
-                    
-                    <div class="space-y-6">
-                        <div class="bg-cyanAccent/5 border border-cyanAccent/20 p-6 sm:p-8 rounded-2xl hover:border-cyanAccent/50 transition-all shadow-lg shadow-cyanAccent/5">
-                            <div class="flex items-center gap-3 mb-3">
-                                <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">Average Directional Index (ADX)</h3>
-                                <span class="bg-cyanAccent/20 text-cyanAccent text-[9px] font-mono px-2 py-0.5 rounded border border-cyanAccent/30">INDICATOR</span>
-                            </div>
-                            <p class="text-slate-300 leading-relaxed font-medium">The primary momentum engine used in the Terminal Software Crypto Radar. ADX does not indicate whether an asset is moving up or down; rather, it measures the sheer strength of the current trend. An ADX above 25 signifies a strong trend, while an ADX above 40 signifies extreme momentum, making it highly viable for breakout trading strategies.</p>
-                        </div>
 
-                        <div class="bg-black/40 border border-white/10 p-6 sm:p-8 rounded-2xl hover:border-white/30 transition-colors">
-                            <div class="flex items-center gap-3 mb-3">
-                                <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">Market Regime</h3>
-                                <span class="bg-slate-800 text-slate-400 text-[9px] font-mono px-2 py-0.5 rounded border border-slate-700">ANALYSIS</span>
+                    <div class="space-y-6">
+                        <article class="terminal-panel bg-studio/60 backdrop-blur-xl border border-cyanAccent/25 hover:border-cyanAccent/55 p-6 sm:p-8 rounded-3xl transition-all shadow-xl">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">Average Directional Index (ADX)</h3>
+                                    <span class="whitespace-nowrap shrink-0 bg-cyanAccent/15 text-cyanAccent text-[9px] font-mono font-bold px-2.5 py-0.5 rounded border border-cyanAccent/30 uppercase">INDICATOR</span>
+                                </div>
+                                <a href="crypto-dashboard.html" class="text-[10px] font-mono font-bold text-cyanAccent hover:text-white uppercase tracking-widest transition-colors">Open Crypto Radar &rarr;</a>
                             </div>
-                            <p class="text-slate-400 leading-relaxed font-medium">The overarching state of an asset's market environment (e.g., Bullish Trending, Bearish Trending, Mean Reverting, or Ranging). Terminal Software algorithms analyze volatility and momentum to categorize assets into specific regimes, allowing traders to deploy the mathematically correct strategy for that specific environment rather than guessing.</p>
-                        </div>
+                            <p class="text-slate-300 leading-relaxed mb-5">
+                                The core momentum gauge powering Terminal Software's Crypto Radar. ADX does not predict direction; instead, it measures the velocity and conviction of the prevailing trend. Readings below <strong class="text-white">20</strong> signal sideways consolidation, <strong class="text-cyanAccent">25+</strong> confirms an active directional trend, and <strong class="text-neon">40+</strong> flags high-velocity momentum regimes.
+                            </p>
+                            <div class="flex justify-end">
+                                <button type="button" onclick="askAIDeepDive('Average Directional Index (ADX)')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-cyanAccent/10 hover:bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/35 hover:border-cyanAccent font-mono text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">
+                                    &#9889; Ask AI: Deep Dive
+                                </button>
+                            </div>
+                        </article>
+
+                        <article class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/45 p-6 sm:p-8 rounded-3xl transition-all shadow-xl">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">Market Regime</h3>
+                                    <span class="whitespace-nowrap shrink-0 bg-slate-800 text-slate-300 text-[9px] font-mono font-bold px-2.5 py-0.5 rounded border border-white/15 uppercase">ANALYSIS</span>
+                                </div>
+                            </div>
+                            <p class="text-slate-300 leading-relaxed mb-5">
+                                The structural state of an asset's price environment — such as <strong class="text-white">Bullish Trending</strong>, <strong class="text-white">Bearish Trending</strong>, <strong class="text-white">Mean Reverting</strong>, or <strong class="text-white">Ranging</strong>. Classifying volatility and directional flow prevents applying breakout tactics inside choppy range-bound markets.
+                            </p>
+                            <div class="flex justify-end">
+                                <button type="button" onclick="askAIDeepDive('Crypto Market Regimes')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-cyanAccent/10 hover:bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/35 hover:border-cyanAccent font-mono text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">
+                                    &#9889; Ask AI: Deep Dive
+                                </button>
+                            </div>
+                        </article>
+
+                        <article class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/45 p-6 sm:p-8 rounded-3xl transition-all shadow-xl">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">BTC Seasonality &amp; Global Dominance</h3>
+                                    <span class="whitespace-nowrap shrink-0 bg-cyanAccent/15 text-cyanAccent text-[9px] font-mono font-bold px-2.5 py-0.5 rounded border border-cyanAccent/30 uppercase">MACRO RADAR</span>
+                                </div>
+                                <a href="crypto-dashboard.html" class="text-[10px] font-mono font-bold text-slate-400 hover:text-cyanAccent uppercase tracking-widest transition-colors">Inspect Heatmap &rarr;</a>
+                            </div>
+                            <p class="text-slate-300 leading-relaxed mb-5">
+                                Inside the Crypto Radar header and analytics views, the <strong class="text-white">10-Year BTC Monthly Returns Heatmap</strong> highlights recurring historical strength and drawdown windows, while <strong class="text-white">BTC.D / ETH.D Dominance</strong> tracks whether institutional capital is concentrating into Bitcoin or rotating outward into altcoins. Combine both with the live <strong class="text-white">Fear &amp; Greed Gauge</strong> to spot sentiment extremes.
+                            </p>
+                            <div class="flex justify-end">
+                                <button type="button" onclick="askAIDeepDive('BTC Seasonality, Global Dominance & Fear and Greed')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-cyanAccent/10 hover:bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/35 hover:border-cyanAccent font-mono text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">
+                                    &#9889; Ask AI: Deep Dive
+                                </button>
+                            </div>
+                        </article>
                     </div>
                 </section>
+
+                <!-- SECTION 4: PREDICTION MARKETS -->
+                <section id="prediction-markets" class="pt-2 scroll-mt-24">
+                    <h2 class="font-impact text-3xl font-black text-white uppercase tracking-widest mb-6 flex items-center gap-4">
+                        <span class="w-8 h-1 bg-purpleAccent rounded-full shadow-[0_0_12px_rgba(168,85,247,0.65)]"></span>
+                        4. Prediction Markets
+                    </h2>
+
+                    <div class="space-y-6">
+                        <article class="terminal-panel bg-studio/60 backdrop-blur-xl border border-purpleAccent/30 hover:border-purpleAccent/60 p-6 sm:p-8 rounded-3xl transition-all shadow-xl">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <h3 class="font-heading text-xl font-black text-white uppercase tracking-wide">Event Contracts &amp; Orderbook Probability</h3>
+                                    <span class="whitespace-nowrap shrink-0 bg-purpleAccent/15 text-purpleAccent text-[9px] font-mono font-bold px-2.5 py-0.5 rounded border border-purpleAccent/35 uppercase">EVENT MARKETS</span>
+                                </div>
+                                <a href="predictions-dashboard.html" class="text-[10px] font-mono font-bold text-purpleAccent hover:text-white uppercase tracking-widest transition-colors">Open Prediction Markets &rarr;</a>
+                            </div>
+                            <p class="text-slate-300 leading-relaxed mb-5">
+                                Live <strong class="text-white">Polymarket</strong> event contract feeds price macroeconomic policy, crypto milestones, and geopolitical outcomes as binary shares between <strong class="text-white">$0.00 and $1.00</strong> — directly reflecting crowd-implied <strong class="text-purpleAccent">0%&ndash;100% probabilities</strong>. If a YES contract trades at <strong class="text-white">$0.67 (67%)</strong> and settles to $1.00, it delivers a transparent <strong class="text-neon">1.49x implied payout multiplier</strong> (<span class="font-mono text-xs text-slate-200">1.00 / 0.67</span>).
+                            </p>
+                            <div class="bg-black/40 border border-white/10 rounded-xl px-4 py-3 mb-6 font-mono text-[11px] text-slate-300 flex flex-wrap items-center justify-between gap-2">
+                                <span>Share Price: <span class="text-purpleAccent">$0.67</span> = <span class="text-white">67% Implied</span></span>
+                                <span class="text-slate-500">|</span>
+                                <span>Settlement Payout: <span class="text-neon">1.49x Multiplier</span></span>
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="button" onclick="askAIDeepDive('Event Contracts & Orderbook Probability on Polymarket')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-cyanAccent/10 hover:bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/35 hover:border-cyanAccent font-mono text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">
+                                    &#9889; Ask AI: Deep Dive
+                                </button>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+
+                <!-- BOTTOM AI STUDY CTA -->
+                <div class="bg-studio/70 backdrop-blur-xl border border-cyanAccent/40 p-7 sm:p-8 rounded-3xl shadow-[0_0_36px_rgba(6,182,212,0.14)] relative overflow-hidden group hover:border-cyanAccent transition-colors duration-500">
+                    <div class="absolute inset-0 bg-gradient-to-r from-cyanAccent/10 via-transparent to-neon/10 opacity-70 group-hover:opacity-100 transition duration-500 pointer-events-none"></div>
+                    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
+                        <div class="text-left max-w-xl">
+                            <span class="inline-block text-[10px] font-mono font-bold text-cyanAccent uppercase tracking-widest mb-2">INTERACTIVE QUANT MENTOR</span>
+                            <h3 class="font-heading text-2xl font-black text-white uppercase tracking-tight mb-2">WANT A CUSTOM WALKTHROUGH?</h3>
+                            <p class="text-slate-300 text-sm leading-relaxed">Ask any question about implied odds, Kelly sizing, ADX breakouts, or Polymarket pricing directly inside our AI Co-pilot.</p>
+                        </div>
+                        <a href="terminal-ai.html" class="shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-2 bg-gradient-to-r from-cyanAccent to-neon text-background font-heading font-black text-xs sm:text-sm py-4 px-7 rounded-xl hover:brightness-110 hover:shadow-[0_0_30px_rgba(6,182,212,0.5)] transition-all duration-300 uppercase tracking-widest">
+                            &#9889; ASK TERMINAL ANYTHING &rarr;
+                        </a>
+                    </div>
+                </div>
 
             </div>
         </div>
@@ -204,5 +409,20 @@
 
     <script src="assets/js/auth.js"></script>
     <script src="assets/js/components.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
+            if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+        });
+
+        function askAIDeepDive(topicTitle) {
+            const prompt = `Teach me more about ${topicTitle} with a practical real-world example.`;
+            if (typeof window.openTerminalAIWithPrompt === 'function') {
+                window.openTerminalAIWithPrompt(prompt);
+            } else {
+                window.location.href = 'terminal-ai.html';
+            }
+        }
+    </script>
 </body>
 </html>

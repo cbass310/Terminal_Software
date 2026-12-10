@@ -32,23 +32,36 @@ const MINOR_NOISE_PATTERNS = [
     /\bliga pro\b/i, /\becs t10\b/i, /\branji trophy\b/i
 ];
 
-// --- 2. AUTHENTICATION & BOUNCER ---
+// --- 2. OPEN ACCESS INITIALIZATION ---
+async function launchPredictionFeed() {
+    const mainView = document.getElementById('view-pred-main');
+    const lockedView = document.getElementById('view-locked');
+    if (mainView) mainView.classList.remove('hidden');
+    if (lockedView) lockedView.classList.add('hidden');
+
+    await fetchPredictionMarkets(false);
+    if (dataPollingInterval) clearInterval(dataPollingInterval);
+    // Silent 60-second real-time auto-polling that preserves search & category filters
+    dataPollingInterval = setInterval(() => fetchPredictionMarkets(true), 60000);
+}
+
 async function checkAccess() {
     try {
-        if (typeof db === 'undefined') {
-            setTimeout(checkAccess, 500);
-            return;
+        if (typeof db !== 'undefined' && db.auth) {
+            const { data: { session }, error } = await db.auth.getSession();
+            if (!error && session) {
+                userEmail = session.user.email;
+                fetchUserData();
+                return;
+            }
         }
-
-        const { data: { session }, error } = await db.auth.getSession();
-        if (error || !session) {
-            window.location.replace('login.html');
-        } else {
-            userEmail = session.user.email;
-            fetchUserData();
-        }
+        userEmail = "";
+        userAccessTier = "observer";
+        await launchPredictionFeed();
     } catch (e) {
-        injectUIError("Authentication verification failed.");
+        userEmail = "";
+        userAccessTier = "observer";
+        await launchPredictionFeed();
     }
 }
 
@@ -58,26 +71,12 @@ async function fetchUserData() {
         if (!error && data && data.tier) {
             userAccessTier = data.tier.toLowerCase();
         } else {
-            userAccessTier = "none";
+            userAccessTier = "observer";
         }
-
-        const mainView = document.getElementById('view-pred-main');
-        const lockedView = document.getElementById('view-locked');
-
-        if (userAccessTier === 'none') {
-            if (mainView) mainView.classList.add('hidden');
-            if (lockedView) lockedView.classList.remove('hidden');
-        } else {
-            if (mainView) mainView.classList.remove('hidden');
-            if (lockedView) lockedView.classList.add('hidden');
-
-            await fetchPredictionMarkets(false);
-            if (dataPollingInterval) clearInterval(dataPollingInterval);
-            // Silent 60-second real-time auto-polling that preserves search & category filters
-            dataPollingInterval = setInterval(() => fetchPredictionMarkets(true), 60000);
-        }
+        await launchPredictionFeed();
     } catch (e) {
-        injectUIError("Failed to verify user access tier.");
+        userAccessTier = "observer";
+        await launchPredictionFeed();
     }
 }
 
@@ -816,24 +815,9 @@ function renderActiveFeed() {
                 </div>
             `;
 
-            // Preserve inline Kraken Pro affiliate card every 5th slot
-            if ((index + 1) % 5 === 0 && index !== filteredMarkets.length - 1) {
-                feedHtml += `
-                    <div class="bg-void border border-white/10 rounded-2xl p-3 sm:p-4 hover:border-purpleAccent/30 transition-all duration-300 shadow-xl group relative overflow-hidden w-full flex flex-col justify-center min-h-[220px]">
-                        <div class="absolute top-2 right-3 text-[8px] font-mono text-purpleAccent/50 uppercase tracking-widest flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-purpleAccent animate-pulse"></span> SPONSORED</div>
-                        <div class="ad-terminal-bracket w-full flex-grow flex items-center justify-center border border-white/5 mt-5 rounded bg-[#000000]">
-                            <a href="https://proinvite.kraken.com/9f1e/54blhvv4" target="_blank" class="flex flex-col justify-between w-full h-full bg-black border border-purpleAccent/40 hover:border-purpleAccent transition-all p-5 group cursor-pointer no-underline block">
-                                <div>
-                                    <div class="text-purpleAccent font-mono text-[10px] uppercase tracking-widest mb-2 opacity-80">&gt; INSTITUTIONAL LIQUIDITY</div>
-                                    <div class="text-white font-mono text-xl font-bold tracking-tight leading-tight group-hover:text-gray-200 transition-colors">TRADE ON KRAKEN PRO</div>
-                                </div>
-                                <div class="mt-4 text-purpleAccent font-mono text-xs group-hover:translate-x-1 transition-transform">
-                                    ACCESS EXCHANGE -&gt;
-                                </div>
-                            </a>
-                        </div>
-                    </div>
-                `;
+            // Inline Kraken Pro affiliate card suppressed site-wide
+            if (false && (index + 1) % 5 === 0 && index !== filteredMarkets.length - 1) {
+                feedHtml += '';
             }
         });
 
