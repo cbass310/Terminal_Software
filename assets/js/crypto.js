@@ -1154,26 +1154,25 @@ async function loadCryptoAnalysis(isInitialLoad = false) {
 
             feedHtml += `
                 <div class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-4 sm:p-5 hover:bg-white/10 transition-all duration-300 w-full flex flex-col justify-between">
-                    <div class="flex items-start justify-between gap-4 w-full mb-3">
-                        <div class="flex items-center gap-3 min-w-0">
+                    <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 w-full mb-3">
+                        <div class="flex items-center gap-3 shrink-0 min-w-[110px]">
                             ${getCircularCryptoBadge(item.clean_asset, "w-10 h-10 sm:w-12 sm:h-12", "text-[10px]")}
-                            <div class="flex flex-col justify-center min-w-0">
-                                <h3 class="font-impact text-xl sm:text-2xl font-black text-white uppercase tracking-widest leading-none truncate">${escapeHtml(coin)}</h3>
-                                <span class="text-[9px] sm:text-[10px] text-slate-500 font-mono tracking-widest uppercase mt-0.5 block">$${escapeHtml(String(price))}</span>
+                            <div class="flex flex-col justify-center">
+                                <h3 class="font-impact text-xl sm:text-2xl font-black text-white uppercase tracking-widest leading-none whitespace-nowrap">${escapeHtml(item.clean_asset || coin)}</h3>
+                                <span class="text-[9px] sm:text-[10px] text-slate-500 font-mono tracking-widest uppercase mt-0.5 block whitespace-nowrap">$${escapeHtml(String(price))}</span>
                             </div>
                         </div>
-                        
-                        <div class="shrink-0 flex items-center gap-2">
-                            <div class="px-3 py-1.5 rounded border ${actionColor} font-mono font-black text-[10px] sm:text-xs uppercase tracking-widest shadow-inner shrink-0">
-                                ${escapeHtml(action)}
-                            </div>
-                            <button
-                                onclick="triggerCryptoAskAI('${escapeHtml(item.clean_asset)}', '${escapeHtml(String(price))}', '${adxVal.toFixed(2)}', '${escapeHtml(status)}', 'System Action: ${escapeHtml(action)}', event)"
-                                class="px-3 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[10px] sm:text-xs uppercase tracking-wider transition-all shadow-[0_0_12px_rgba(6,182,212,0.15)] whitespace-nowrap"
-                            >
-                                [ Ask AI ]
-                            </button>
+
+                        <div class="flex-1 min-w-0 px-3 py-1.5 rounded border ${actionColor} font-mono font-bold text-[11px] leading-snug uppercase tracking-wide shadow-inner">
+                            ${escapeHtml(action)}
                         </div>
+
+                        <button
+                            onclick="triggerCryptoAskAI('${escapeHtml(item.clean_asset)}', '${escapeHtml(String(price))}', '${adxVal.toFixed(2)}', '${escapeHtml(status)}', 'System Action: ${escapeHtml(action)}', event)"
+                            class="shrink-0 px-3 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[10px] sm:text-xs uppercase tracking-wider transition-all shadow-[0_0_12px_rgba(6,182,212,0.15)] whitespace-nowrap"
+                        >
+                            [ Ask AI ]
+                        </button>
                     </div>
 
                     ${adxGaugeHtml}

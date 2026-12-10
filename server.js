@@ -45,9 +45,9 @@ function createApp() {
     }
   });
 
-  // Route alias so /calculators.html and /calculators resolve cleanly to Quantitative Tools
+  // Route alias so /calculators resolves cleanly to Quantitative Tools
   app.get(['/calculators', '/calculators.html'], (_req, res) => {
-    res.sendFile(path.join(ROOT_DIR, 'ev-calculator.html'));
+    res.sendFile(path.join(ROOT_DIR, 'calculators.html'));
   });
 
   app.use(

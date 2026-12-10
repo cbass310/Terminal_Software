@@ -349,6 +349,86 @@ const TEMP_BRIDGE_DEFAULT = true;
         return hasSpread || hasTotal || hasAwayML || hasHomeML;
     }
 
+    function computeTelemetryBadgeState(games, isLoading = false) {
+        const list = Array.isArray(games) ? games : [];
+        const totalGamesCount = list.length;
+        const liveGamesCount = list.filter(g => g && (g.isLive || g.state === 'in')).length;
+        const upcomingGamesCount = list.filter(g => g && g.state === 'pre').length;
+
+        if (isLoading && totalGamesCount === 0) {
+            return {
+                mode: 'syncing',
+                text: 'SYNCING SLATE...',
+                pillClass: 'inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-black/60 border border-cyanAccent/35 shadow-[0_0_16px_rgba(6,182,212,0.14)] shrink-0',
+                dotClass: 'w-2 h-2 rounded-full bg-cyanAccent animate-pulse',
+                textClass: 'font-mono text-[10px] font-bold text-cyanAccent uppercase tracking-widest'
+            };
+        }
+
+        if (liveGamesCount > 0) {
+            return {
+                mode: 'live',
+                text: `${liveGamesCount} GAMES LIVE`,
+                pillClass: 'inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-redAccent/10 border border-redAccent/45 shadow-[0_0_16px_rgba(239,68,68,0.2)] shrink-0',
+                dotClass: 'w-2 h-2 rounded-full bg-redAccent animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.9)]',
+                textClass: 'font-mono text-[10px] font-black text-redAccent uppercase tracking-widest'
+            };
+        }
+
+        if (upcomingGamesCount > 0) {
+            return {
+                mode: 'scheduled',
+                text: `${totalGamesCount} GAMES SCHEDULED`,
+                pillClass: 'inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-cyanAccent/10 border border-cyanAccent/35 shadow-[0_0_14px_rgba(6,182,212,0.12)] shrink-0',
+                dotClass: 'w-2 h-2 rounded-full bg-cyanAccent shadow-[0_0_6px_rgba(6,182,212,0.75)]',
+                textClass: 'font-mono text-[10px] font-bold text-cyanAccent uppercase tracking-widest'
+            };
+        }
+
+        return {
+            mode: 'final',
+            text: 'FINAL SCORES UPDATED',
+            pillClass: 'inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-emerald-500/10 border border-emerald-400/35 shadow-[0_0_12px_rgba(16,185,129,0.1)] shrink-0',
+            dotClass: 'w-2 h-2 rounded-full bg-emerald-400',
+            textClass: 'font-mono text-[10px] font-bold text-emerald-300 uppercase tracking-widest'
+        };
+    }
+
+    function renderOddsProviderLogoPill(providerName, extraClass = '') {
+        const cleanName = String(providerName || '').trim();
+        if (!cleanName) return '';
+        const normalized = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const safeName = escapeBridgeHtml(cleanName);
+        const safeUpper = escapeBridgeHtml(cleanName.toUpperCase());
+        const clsSuffix = extraClass ? ` ${extraClass}` : '';
+
+        const knownBookSlugs = {
+            draftkings: 'draftkings', dk: 'draftkings',
+            fanduel: 'fanduel', fd: 'fanduel',
+            betmgm: 'betmgm', mgm: 'betmgm',
+            betrivers: 'betrivers', rivers: 'betrivers',
+            betonline: 'betonlineag', betonlineag: 'betonlineag',
+            bovada: 'bovada',
+            circa: 'circa', circasports: 'circa',
+            fanatics: 'fanatics',
+            pinnacle: 'pinnacle',
+            prizepicks: 'prizepicks',
+            underdog: 'underdog', underdogfantasy: 'underdog'
+        };
+
+        const slug = knownBookSlugs[normalized];
+        if (typeof window !== 'undefined' && typeof window.getSportsbookLogo === 'function' && slug) {
+            const logoHtml = window.getSportsbookLogo(cleanName, 'h-3.5 w-auto object-contain brightness-125');
+            return `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/10 border border-white/10 shrink-0${clsSuffix}" title="Market Line Source: ${safeName}">${logoHtml}</span>`;
+        }
+
+        if (slug) {
+            return `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/10 border border-white/10 shrink-0${clsSuffix}" title="Market Line Source: ${safeName}"><img src="assets/images/books/${slug}.svg" alt="${safeName}" class="h-3.5 w-auto object-contain brightness-125" onerror="this.outerHTML='<span class=\\'text-[10px] font-black text-white\\'>${safeUpper}</span>'"></span>`;
+        }
+
+        return `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400 shrink-0${clsSuffix}" title="Market Line Source: ${safeName}">${safeUpper}</span>`;
+    }
+
     // Export pure helpers for Node unit testing
     const bridgeExports = {
         TEMP_BRIDGE_DEFAULT,
@@ -362,7 +442,9 @@ const TEMP_BRIDGE_DEFAULT = true;
         sortBridgeGames,
         filterBridgeGames,
         buildBetSidesForGame,
-        hasBridgeOddsData
+        hasBridgeOddsData,
+        computeTelemetryBadgeState,
+        renderOddsProviderLogoPill
     };
 
     if (typeof module === 'object' && module.exports) {
@@ -464,8 +546,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         const selectEl = document.getElementById('bridge-league-filter');
         if (!selectEl) return;
 
-        const totalCount = state.games.length;
-        let html = `<option value="all">ALL SPORTS (${totalCount})</option>`;
+        let html = `<option value="all">ALL SPORTS</option>`;
         state.activeLeagues.forEach(lg => {
             const selectedAttr = state.selectedLeague === lg.id ? 'selected' : '';
             html += `<option value="${escapeBridgeHtml(lg.id)}" ${selectedAttr}>${escapeBridgeHtml(lg.label)} (${lg.count})</option>`;
@@ -475,17 +556,18 @@ const TEMP_BRIDGE_DEFAULT = true;
     }
 
     function updateLiveSyncPill() {
+        const pillEl = document.getElementById('bridge-sync-pill');
+        const dotEl = document.getElementById('bridge-sync-dot');
         const textEl = document.getElementById('bridge-sync-text');
         const liveCountEl = document.getElementById('bridge-live-only-count');
-        const total = state.games.length;
         const liveCount = state.games.filter(g => g.isLive).length;
+        const badgeState = computeTelemetryBadgeState(state.games, state.isLoading);
 
+        if (pillEl) pillEl.className = badgeState.pillClass;
+        if (dotEl) dotEl.className = badgeState.dotClass;
         if (textEl) {
-            if (state.isLoading && total === 0) {
-                textEl.textContent = 'LIVE TELEMETRY FEED // SYNCING SLATE...';
-            } else {
-                textEl.textContent = `LIVE TELEMETRY FEED // ${total} GAMES ACTIVE`;
-            }
+            textEl.className = badgeState.textClass;
+            textEl.textContent = badgeState.text;
         }
         if (liveCountEl) {
             liveCountEl.textContent = String(liveCount);
@@ -597,7 +679,7 @@ const TEMP_BRIDGE_DEFAULT = true;
             : `<span class="px-2 py-1 rounded-lg bg-black/40 border border-white/5 font-mono text-[10px] text-slate-500 whitespace-nowrap">O/U —</span>`;
 
         const providerPill = game.odds?.provider
-            ? `<span class="ml-auto font-mono text-[8px] font-bold uppercase tracking-widest text-slate-500 px-1.5 py-0.5 rounded bg-white/5 border border-white/5 truncate max-w-[90px]" title="Market Line Source">${escapeBridgeHtml(game.odds.provider)}</span>`
+            ? renderOddsProviderLogoPill(game.odds.provider, 'ml-auto')
             : '';
 
         const mlHeaderLabel = state.oddsFormat === 'implied' ? 'IMP %' : 'ML';
@@ -965,37 +1047,41 @@ const TEMP_BRIDGE_DEFAULT = true;
             (group.leaders || []).slice(0, 2).forEach(cat => {
                 const top = cat.leaders?.[0];
                 if (!top || !top.athlete) return;
+                const shortCat = cat.shortDisplayName || cat.abbreviation || cat.displayName || cat.name || '';
+                const rawStat = String(top.displayValue || '').trim();
+                const hasAlpha = /[a-zA-Z]/.test(rawStat);
+                const statDisplay = rawStat
+                    ? (hasAlpha || !shortCat ? rawStat : `${rawStat} ${shortCat.toUpperCase()}`)
+                    : shortCat.toUpperCase();
                 performerCards.push({
                     teamAbbr: tAbbr,
-                    category: cat.displayName || cat.name || 'Leader',
+                    category: shortCat || 'LEADER',
                     name: top.athlete.displayName || top.athlete.shortName || 'Player',
                     headshot: top.athlete.headshot?.href || '',
-                    stat: top.displayValue || ''
+                    statDisplay
                 });
             });
         });
 
         if (performerCards.length > 0) {
             const pItems = performerCards.slice(0, 4).map(p => `
-                <div class="bg-white/5 border border-white/10 rounded-xl p-2.5 flex items-center gap-2.5">
-                    ${p.headshot
-                        ? `<img src="${escapeBridgeHtml(p.headshot)}" alt="${escapeBridgeHtml(p.name)}" class="w-9 h-9 rounded-full object-cover bg-black/60 border border-white/15 shrink-0" onerror="this.style.display='none'">`
-                        : `<div class="w-9 h-9 rounded-full bg-white/10 border border-white/15 flex items-center justify-center font-mono text-[9px] font-bold text-neon shrink-0">${escapeBridgeHtml(p.teamAbbr)}</div>`
-                    }
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-center justify-between gap-1">
-                            <span class="font-heading font-black text-white text-xs truncate">${escapeBridgeHtml(p.name)}</span>
-                            <span class="text-[8px] font-mono text-cyanAccent uppercase px-1.5 py-0.5 rounded bg-cyanAccent/10 border border-cyanAccent/20 shrink-0">${escapeBridgeHtml(p.teamAbbr)}</span>
-                        </div>
-                        <div class="text-[9px] font-mono text-slate-400 uppercase tracking-wider truncate">${escapeBridgeHtml(p.category)}: <span class="text-neon font-bold">${escapeBridgeHtml(p.stat)}</span></div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        ${p.headshot
+                            ? `<img src="${escapeBridgeHtml(p.headshot)}" alt="${escapeBridgeHtml(p.name)}" class="w-8 h-8 rounded-full object-cover bg-black/60 border border-white/15 shrink-0" onerror="this.style.display='none'">`
+                            : `<div class="w-8 h-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center font-mono text-[9px] font-bold text-neon shrink-0">${escapeBridgeHtml(p.teamAbbr)}</div>`
+                        }
+                        <span class="font-heading text-xs font-bold text-white whitespace-nowrap">${escapeBridgeHtml(p.name)}</span>
+                        <span class="text-[9px] font-mono font-black uppercase px-1.5 py-0.5 rounded bg-cyanAccent/10 border border-cyanAccent/20 text-cyanAccent shrink-0 leading-none">${escapeBridgeHtml(p.teamAbbr)}</span>
                     </div>
+                    <span class="text-xs font-mono font-black text-neon whitespace-nowrap shrink-0">${escapeBridgeHtml(p.statDisplay)}</span>
                 </div>
             `).join('');
 
             leadersHtml = `
                 <div class="bg-black/50 border border-white/10 rounded-2xl p-4">
                     <div class="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest mb-3">Top Performers</div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${pItems}</div>
+                    <div class="grid grid-cols-1 gap-2">${pItems}</div>
                 </div>
             `;
         }
@@ -1027,7 +1113,7 @@ const TEMP_BRIDGE_DEFAULT = true;
                     <div class="flex flex-wrap items-center gap-2">
                         ${oddsPills.join('')}
                     </div>
-                    ${game.odds?.provider ? `<span class="text-[9px] text-slate-500 uppercase tracking-widest">LINE: ${escapeBridgeHtml(game.odds.provider)}</span>` : ''}
+                    ${game.odds?.provider ? `<div class="inline-flex items-center gap-2 text-[9px] text-slate-400 uppercase tracking-widest"><span>LINE:</span>${renderOddsProviderLogoPill(game.odds.provider)}</div>` : ''}
                 </div>
         ` : '';
 

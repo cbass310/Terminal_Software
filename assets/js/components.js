@@ -338,7 +338,7 @@ function renderGlobalComponents() {
                 <a href="${root}games.html" class="hover:text-brand transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Terminal Arcade</a>
                 <a href="${root}operator.html" class="hover:text-cyanAccent transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Telemetry &amp; DaaS</a>
                 <a href="${root}education.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Education</a>
-                <a href="${root}ev-calculator.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Calculators</a>
+                <a href="${root}calculators.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Calculators</a>
                 <a href="${root}ledger.html" class="hover:text-neon transition uppercase tracking-wide text-[10px] md:text-xs font-bold text-slate-400 flex items-center gap-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>
                     Live Ledger

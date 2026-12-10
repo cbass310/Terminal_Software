@@ -321,9 +321,12 @@ function getSportsbookLogo(bookName, classes = "w-14 sm:w-16 h-4 sm:h-5 object-c
     };
     const fileName = bookMap[normalized];
     if (fileName) {
-        return `<img src="assets/images/books/${fileName}.svg" alt="${rawUpper}" class="${classes} transition-all" onerror="this.outerHTML='<span class=\\'text-[9px] font-black text-white uppercase tracking-tighter\\'>${rawUpper}</span>'">`;
+        return `<img src="assets/images/books/${fileName}.svg" alt="${rawUpper}" class="${classes} transition-all" onerror="this.outerHTML='<span class=\\'text-[10px] font-black text-white uppercase tracking-tighter\\'>${rawUpper}</span>'">`;
     }
-    return `<span class="text-[9px] font-black text-white uppercase tracking-tighter">${rawUpper}</span>`;
+    return `<span class="text-[10px] font-black text-white uppercase tracking-tighter">${rawUpper}</span>`;
+}
+if (typeof window !== 'undefined') {
+    window.getSportsbookLogo = getSportsbookLogo;
 }
 
 function getTickerBookBadge(bookName) {
@@ -873,37 +876,41 @@ window.openESPNGameModal = async function(eventId, espnSport, espnLeague, sportL
             (teamGroup.leaders || []).slice(0, 2).forEach(cat => {
                 const topLeader = cat.leaders?.[0];
                 if (!topLeader || !topLeader.athlete) return;
+                const shortCat = cat.shortDisplayName || cat.abbreviation || cat.displayName || cat.name || '';
+                const rawStat = String(topLeader.displayValue || '').trim();
+                const hasAlpha = /[a-zA-Z]/.test(rawStat);
+                const statDisplay = rawStat
+                    ? (hasAlpha || !shortCat ? rawStat : `${rawStat} ${shortCat.toUpperCase()}`)
+                    : shortCat.toUpperCase();
                 performerCards.push({
                     teamAbbr: tAbbr,
-                    category: cat.displayName || cat.name || 'Leader',
+                    category: shortCat || 'LEADER',
                     name: topLeader.athlete.displayName || topLeader.athlete.shortName || 'Player',
                     headshot: topLeader.athlete.headshot?.href || '',
-                    stat: topLeader.displayValue || ''
+                    statDisplay
                 });
             });
         });
 
         if (performerCards.length > 0) {
             const pItems = performerCards.slice(0, 4).map(p => `
-                <div class="bg-white/5 border border-white/10 rounded-xl p-2.5 flex items-start gap-2.5">
-                    ${p.headshot
-                        ? `<img src="${escapeHtml(p.headshot)}" alt="${escapeHtml(p.name)}" class="w-8 h-8 rounded-full object-cover bg-black/60 border border-white/15 shrink-0 mt-0.5" onerror="this.style.display='none'">`
-                        : `<div class="w-8 h-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center font-mono text-[9px] font-bold text-neon shrink-0 mt-0.5">${escapeHtml(p.teamAbbr)}</div>`
-                    }
-                    <div class="min-w-0 flex-1">
-                        <div class="flex items-start justify-between gap-1.5">
-                            <span class="font-heading text-[11px] font-bold text-white leading-tight whitespace-normal break-words">${escapeHtml(p.name)}</span>
-                            <span class="text-[9px] font-mono text-cyanAccent uppercase px-1.5 py-0.5 rounded bg-cyanAccent/10 border border-cyanAccent/20 shrink-0 leading-none">${escapeHtml(p.teamAbbr)}</span>
-                        </div>
-                        <div class="text-[9px] font-mono text-slate-400 uppercase tracking-wider leading-snug whitespace-normal mt-1">${escapeHtml(p.category)}: <span class="text-neon font-bold">${escapeHtml(p.stat)}</span></div>
+                <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/5 border border-white/10">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        ${p.headshot
+                            ? `<img src="${escapeHtml(p.headshot)}" alt="${escapeHtml(p.name)}" class="w-8 h-8 rounded-full object-cover bg-black/60 border border-white/15 shrink-0" onerror="this.style.display='none'">`
+                            : `<div class="w-8 h-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center font-mono text-[9px] font-bold text-neon shrink-0">${escapeHtml(p.teamAbbr)}</div>`
+                        }
+                        <span class="font-heading text-xs font-bold text-white whitespace-nowrap">${escapeHtml(p.name)}</span>
+                        <span class="text-[9px] font-mono font-black uppercase px-1.5 py-0.5 rounded bg-cyanAccent/10 border border-cyanAccent/20 text-cyanAccent shrink-0 leading-none">${escapeHtml(p.teamAbbr)}</span>
                     </div>
+                    <span class="text-xs font-mono font-black text-neon whitespace-nowrap shrink-0">${escapeHtml(p.statDisplay)}</span>
                 </div>
             `).join('');
 
             leadersHtml = `
                 <div class="bg-black/50 border border-white/10 rounded-2xl p-4">
                     <div class="text-[9px] font-mono font-bold text-slate-400 uppercase tracking-widest mb-3">Top Performers</div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-1 gap-2">
                         ${pItems}
                     </div>
                 </div>

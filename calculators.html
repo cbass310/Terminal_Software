@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Terminal Software Quantitative Tools: Kelly Criterion, Promo Converter, and Implied Odds Converter with integrated AI explanation.">
+    <title>Quantitative Tools & Calculators | Terminal Software</title>
+
+    <link rel="icon" type="image/png" href="assets/images/favicon.png">
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: { DEFAULT: '#f59e0b', hover: '#d97706' },
+                        studio: '#0f172a',
+                        background: '#020617',
+                        cyanAccent: '#06b6d4',
+                        redAccent: '#ef4444',
+                        purpleAccent: '#a855f7',
+                        neon: '#39FF14'
+                    },
+                    fontFamily: {
+                        heading: ['Montserrat', 'sans-serif'],
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Space Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Hide number input arrows */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+
+        /* Dark-glass Terminal Panel Corner Brackets */
+        .terminal-panel {
+            position: relative;
+        }
+        .terminal-panel::before,
+        .terminal-panel::after {
+            content: '';
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            border: 1px solid rgba(6, 182, 212, 0.45);
+            pointer-events: none;
+            z-index: 2;
+        }
+        .terminal-panel::before {
+            top: 10px;
+            left: 10px;
+            border-right: none;
+            border-bottom: none;
+            border-top-left-radius: 6px;
+        }
+        .terminal-panel::after {
+            bottom: 10px;
+            right: 10px;
+            border-left: none;
+            border-top: none;
+            border-bottom-right-radius: 6px;
+        }
+
+        /* Legacy Ad Container Glitch/Border Effects (kept intact for hidden blocks) */
+        .ad-terminal-bracket {
+            position: relative;
+            background-color: #000000;
+        }
+        .ad-terminal-bracket::before,
+        .ad-terminal-bracket::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border: 1px solid rgba(57, 255, 20, 0.5);
+            pointer-events: none;
+        }
+        .ad-terminal-bracket::before {
+            top: 0; left: 0;
+            border-right: none; border-bottom: none;
+        }
+        .ad-terminal-bracket::after {
+            bottom: 0; right: 0;
+            border-left: none; border-top: none;
+        }
+    </style>
+</head>
+<body class="bg-background text-slate-300 font-sans antialiased selection:bg-cyanAccent selection:text-background flex flex-col min-h-screen relative overflow-x-hidden">
+
+    <!-- Ambient Cyber Backdrop -->
+    <div class="fixed top-0 left-1/2 -translate-x-1/2 w-[900px] h-[420px] bg-cyanAccent/10 blur-[160px] rounded-full pointer-events-none -z-10"></div>
+    <div class="fixed bottom-0 right-0 w-[600px] h-[500px] bg-neon/5 blur-[150px] rounded-full pointer-events-none -z-10"></div>
+
+    <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
+
+    <header class="pt-12 pb-8 relative z-10 text-center">
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-cyanAccent/10 border border-cyanAccent/30 text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-widest mb-4 shadow-[0_0_16px_rgba(6,182,212,0.18)]">
+                <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse"></span>
+                STUDIO QUANT UTILITIES // LIVE MATH ENGINE
+            </div>
+            <h1 class="font-heading text-4xl md:text-5xl font-black text-white mb-3 uppercase tracking-tight">
+                Quantitative <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">Tools</span>
+            </h1>
+            <p class="text-slate-400 font-mono text-xs sm:text-sm tracking-widest uppercase">
+                PROMO CONVERTER &bull; KELLY CRITERION &bull; ODDS CONVERTER
+            </p>
+        </div>
+    </header>
+
+    <main class="flex-grow pb-24 relative z-10">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row gap-8 items-start">
+
+            <!-- LEFT SIDEBAR -->
+            <aside class="w-full lg:w-72 shrink-0">
+                <div class="bg-studio/60 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-5 lg:sticky lg:top-24 shadow-2xl">
+
+                    <!-- Synced Ask Terminal Anything Glowing Button -->
+                    <a href="terminal-ai.html" class="group block w-full px-4 py-3 mb-5 rounded-2xl bg-gradient-to-r from-cyanAccent/15 via-studio/80 to-neon/10 border border-cyanAccent/40 hover:border-cyanAccent shadow-[0_0_22px_rgba(6,182,212,0.18)] hover:shadow-[0_0_28px_rgba(6,182,212,0.32)] transition-all duration-300">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-heading font-black text-[11px] tracking-wider uppercase leading-tight text-white">
+                                ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">ANYTHING</span>
+                            </span>
+                            <span class="text-cyanAccent font-mono text-xs font-bold shrink-0 group-hover:translate-x-0.5 transition-transform">&rarr;</span>
+                        </div>
+                        <span class="block text-[9px] font-mono text-slate-400 tracking-widest uppercase mt-1">TERMINAL A.I. CO-PILOT</span>
+                    </a>
+
+                    <span class="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-widest mb-3 block px-2">Select Calculator</span>
+                    <div class="flex flex-col gap-2">
+                        <!-- Non-destructively hidden Arbitrage tab -->
+                        <button onclick="switchTool('arb')" id="btn-arb" class="hidden w-full text-left px-4 py-3 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 bg-white/5 text-slate-400 hover:text-white border border-white/5 hover:border-white/20">Arbitrage Calc</button>
+
+                        <button onclick="switchTool('kelly')" id="btn-kelly" class="w-full text-left px-4 py-3 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 flex items-center justify-between bg-cyanAccent/15 text-cyanAccent border border-cyanAccent/40 shadow-[0_0_16px_rgba(6,182,212,0.16)]">
+                            <span>Kelly Criterion</span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent"></span>
+                        </button>
+                        <button onclick="switchTool('promo')" id="btn-promo" class="w-full text-left px-4 py-3 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 flex items-center justify-between bg-white/5 text-slate-400 hover:text-white border border-white/5 hover:border-white/20">
+                            <span>Promo Converter</span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+                        </button>
+                        <button onclick="switchTool('odds')" id="btn-odds" class="w-full text-left px-4 py-3 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 flex items-center justify-between bg-white/5 text-slate-400 hover:text-white border border-white/5 hover:border-white/20">
+                            <span>Odds Converter</span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+                        </button>
+                    </div>
+
+                    <div class="mt-5 pt-4 border-t border-white/10 px-1">
+                        <span class="text-[9px] font-mono text-slate-500 uppercase tracking-widest block mb-2">Study Reference</span>
+                        <a href="education.html" class="flex items-center justify-between text-xs font-mono text-slate-300 hover:text-cyanAccent transition-colors px-2 py-1.5 rounded-lg hover:bg-white/5">
+                            <span>Terminal Curriculum</span>
+                            <span>&rarr;</span>
+                        </a>
+                    </div>
+
+                    <!-- Non-destructively hidden Underdog Sidebar Ad -->
+                    <div hidden class="hidden w-full flex-col mt-8 border-t border-white/5 pt-6">
+                        <div class="flex items-center gap-2 mb-2 px-2">
+                            <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.8)]"></span>
+                            <span class="text-[9px] font-mono font-bold text-slate-500 uppercase tracking-widest">&gt; INCOMING_TRANSMISSION</span>
+                        </div>
+                        <div class="ad-terminal-bracket w-full min-h-[250px] md:min-h-[400px] flex items-center justify-center border-y border-white/10 transition-colors">
+                            <a href="https://play.underdogfantasy.com/cbass310-bbbdfc02f9d75f4b" target="_blank" class="flex flex-col items-center justify-center w-full h-full bg-[#0a0a0a] border border-[#eab308]/30 hover:border-[#eab308]/80 transition-all p-4 md:p-5 group cursor-pointer no-underline relative overflow-hidden">
+                                <div class="absolute top-0 left-0 w-full h-1 bg-[#eab308]/40 group-hover:bg-[#eab308] transition-colors"></div>
+                                <span class="text-[#eab308] font-mono text-[9px] md:text-[10px] uppercase tracking-widest mb-3 opacity-70">&gt; SYSTEM ALERT</span>
+                                <span class="text-white font-mono text-lg xl:text-xl font-black text-center mb-2 tracking-tighter leading-none">+EV EDGE DETECTED</span>
+                                <span class="text-gray-500 font-mono text-[9px] md:text-[10px] text-center mb-5 leading-relaxed px-1">Exploit inefficiencies with a $100 Underdog Fantasy match.</span>
+                                <div class="bg-transparent border border-[#eab308] text-[#eab308] font-mono text-xs px-4 py-2 font-bold group-hover:bg-[#eab308] group-hover:text-black transition-all w-full text-center whitespace-nowrap">
+                                    INITIALIZE
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- MAIN CALCULATOR WORKSPACE -->
+            <div class="flex-grow w-full min-w-0 space-y-8">
+
+                <!-- LEGACY HIDDEN ARBITRAGE PANEL (NON-DESTRUCTIVE) -->
+                <div id="tool-arb" hidden class="hidden terminal-panel bg-studio/60 backdrop-blur-xl p-6 sm:p-10 rounded-3xl border border-white/10 shadow-2xl transition-opacity duration-300">
+                    <h2 class="font-heading text-2xl font-black text-white mb-2 uppercase tracking-wide">Arbitrage Calculator</h2>
+                    <p class="text-slate-400 text-sm mb-8">Calculate exact stake sizing to guarantee a risk-free profit across disparate lines.</p>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
+                        <div>
+                            <label class="text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-2 block">Total Investment Size ($)</label>
+                            <input type="number" id="arb-total-stake" value="1000" class="w-full bg-black/50 border border-white/20 rounded-xl py-3 px-4 text-white font-mono text-lg focus:outline-none focus:border-neon transition-colors" oninput="calculateArb()">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
+                        <div class="bg-black/30 p-4 rounded-xl border border-white/5">
+                            <label class="text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-2 block text-neon">Book 1 Odds (American)</label>
+                            <input type="number" id="arb-odds-1" value="150" placeholder="+150" class="w-full bg-black/50 border border-white/20 rounded-xl py-3 px-4 text-white font-mono text-lg focus:outline-none focus:border-neon transition-colors" oninput="calculateArb()">
+                            <div class="mt-4 pt-4 border-t border-white/5 flex justify-between items-center">
+                                <span class="text-[10px] font-mono text-slate-500 uppercase tracking-widest">Hedge Stake:</span>
+                                <span id="arb-stake-1" class="font-mono font-bold text-white text-lg">$0.00</span>
+                            </div>
+                        </div>
+                        <div class="bg-black/30 p-4 rounded-xl border border-white/5">
+                            <label class="text-[10px] font-mono text-slate-500 uppercase tracking-widest mb-2 block text-cyanAccent">Book 2 Odds (American)</label>
+                            <input type="number" id="arb-odds-2" value="-130" placeholder="-130" class="w-full bg-black/50 border border-white/20 rounded-xl py-3 px-4 text-white font-mono text-lg focus:outline-none focus:border-cyanAccent transition-colors" oninput="calculateArb()">
+                            <div class="mt-4 pt-4 border-t border-white/5 flex justify-between items-center">
+                                <span class="text-[10px] font-mono text-slate-500 uppercase tracking-widest">Hedge Stake:</span>
+                                <span id="arb-stake-2" class="font-mono font-bold text-white text-lg">$0.00</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-neon/10 border border-neon/30 p-6 rounded-2xl flex flex-col sm:flex-row justify-between items-center gap-4">
+                        <div>
+                            <span class="text-[10px] font-mono text-neon uppercase tracking-widest mb-1 block">Guaranteed Profit</span>
+                            <span id="arb-profit" class="font-mono font-black text-3xl text-white">$0.00</span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[10px] font-mono text-neon uppercase tracking-widest mb-1 block">ROI %</span>
+                            <span id="arb-roi" class="font-mono font-black text-3xl text-white">0.00%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TOOL 1 (DEFAULT ACTIVE): KELLY CRITERION -->
+                <div id="tool-kelly" class="terminal-panel bg-studio/60 backdrop-blur-xl p-6 sm:p-10 rounded-3xl border border-white/10 shadow-2xl transition-opacity duration-300">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-5 border-b border-white/10">
+                        <div>
+                            <span class="text-[10px] font-mono font-bold text-cyanAccent uppercase tracking-widest block mb-1">CAPITAL ALLOCATION MODEL</span>
+                            <h2 class="font-heading text-2xl sm:text-3xl font-black text-white uppercase tracking-wide">Kelly Criterion</h2>
+                        </div>
+                        <button type="button" onclick="resetKellyDefaults()" class="self-start sm:self-auto text-[10px] font-mono font-bold uppercase tracking-widest px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors">
+                            Reset Example
+                        </button>
+                    </div>
+                    <p class="text-slate-400 text-sm mb-8 leading-relaxed">Optimize long-term bankroll compounding by sizing each position mathematically from your estimated win probability and current market odds.</p>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-6">
+                        <div class="bg-black/40 p-4 rounded-2xl border border-white/10">
+                            <label for="kelly-bankroll" class="text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-2 block">Total Bankroll ($)</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-3.5 flex items-center text-cyanAccent font-mono font-bold pointer-events-none">$</span>
+                                <input type="number" id="kelly-bankroll" value="1000" min="1" step="any" class="w-full bg-background/80 border border-white/15 rounded-xl py-3 pl-8 pr-4 text-white font-mono text-lg tabular-nums focus:outline-none focus:border-cyanAccent transition-colors" oninput="calculateKelly()">
+                            </div>
+                        </div>
+                        <div class="bg-black/40 p-4 rounded-2xl border border-white/10">
+                            <label for="kelly-fraction" class="text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-2 block">Fractional Kelly Multiplier</label>
+                            <div class="relative">
+                                <select id="kelly-fraction" class="w-full bg-background/80 border border-white/15 rounded-xl py-3 px-4 pr-10 text-white font-mono text-sm sm:text-base focus:outline-none focus:border-cyanAccent transition-colors appearance-none cursor-pointer" onchange="calculateKelly()">
+                                    <option value="1" class="bg-studio text-white">Full Kelly (1.0x)</option>
+                                    <option value="0.5" selected class="bg-studio text-white">Half Kelly (0.5x)</option>
+                                    <option value="0.25" class="bg-studio text-white">Quarter Kelly (0.25x)</option>
+                                </select>
+                                <svg class="w-4 h-4 text-cyanAccent absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 mb-8">
+                        <div class="bg-black/40 p-4 rounded-2xl border border-white/10">
+                            <label for="kelly-odds" class="text-[10px] font-mono text-neon uppercase tracking-widest mb-2 block">Market Odds (American)</label>
+                            <input type="number" id="kelly-odds" value="-110" placeholder="-110" step="1" class="w-full bg-background/80 border border-white/15 rounded-xl py-3 px-4 text-white font-mono text-lg tabular-nums focus:outline-none focus:border-neon transition-colors" oninput="calculateKelly()">
+                        </div>
+                        <div class="bg-black/40 p-4 rounded-2xl border border-white/10">
+                            <label for="kelly-prob" class="text-[10px] font-mono text-cyanAccent uppercase tracking-widest mb-2 block">Estimated Win Probability (%)</label>
+                            <input type="number" id="kelly-prob" value="55" placeholder="55" min="0.1" max="99.9" step="0.1" class="w-full bg-background/80 border border-white/15 rounded-xl py-3 px-4 text-white font-mono text-lg tabular-nums focus:outline-none focus:border-cyanAccent transition-colors" oninput="calculateKelly()">
+                        </div>
+                    </div>
+
+                    <!-- Kelly Live Readout Panel -->
+                    <div class="bg-background/80 border border-cyanAccent/35 rounded-2xl p-6 shadow-[inset_0_0_30px_rgba(6,182,212,0.06)]">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 pb-5 border-b border-white/10">
+                            <div>
+                                <span class="text-[10px] font-mono text-cyanAccent uppercase tracking-widest mb-1 block">Recommended Allocation</span>
+                                <span id="kelly-wager-amt" class="font-mono font-black text-3xl sm:text-4xl text-white tabular-nums">$27.50</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1 block">% of Bankroll</span>
+                                <span id="kelly-wager-pct" class="font-mono font-black text-3xl sm:text-4xl text-neon tabular-nums">2.75%</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1 block">Market Implied %</span>
+                                <span id="kelly-implied-pct" class="font-mono font-bold text-2xl sm:text-3xl text-slate-200 tabular-nums">52.38%</span>
+                                <span id="kelly-edge-note" class="block text-[10px] font-mono text-emerald-400 uppercase tracking-wider mt-0.5">+2.62% Probability Edge</span>
+                            </div>
+                        </div>
+
+                        <div class="pt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <p class="text-[11px] font-mono text-slate-400">Formula: <span class="text-slate-200">f* = ((b &times; p) &minus; q) / b</span> &times; Kelly Multiplier</p>
+                            <button type="button" onclick="askAIForTool('kelly')" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent/25 text-cyanAccent border border-cyanAccent/40 hover:border-cyanAccent font-mono text-[11px] font-bold uppercase tracking-wider shadow-[0_0_16px_rgba(6,182,212,0.18)] transition-all cursor-pointer">
+                                <span>&#9889; Ask AI to Explain This Calculation</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TOOL 2: PROMO CONVERTER -->
+                <div id="tool-promo" class="hidden terminal-panel bg-studio/60 backdrop-blur-xl p-6 sm:p-10 rounded-3xl border border-white/10 shadow-2xl transition-opacity duration-300">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-5 border-b border-white/10">
+                        <div>
+                            <span class="text-[10px] font-mono font-bold text-cyanAccent uppercase tracking-widest block mb-1">BONUS CONVERSION ENGINE</span>
+                            <h2 class="font-heading text-2xl sm:text-3xl font-black text-white uppercase tracking-wide">Promo Converter</h2>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="resetPromoDefaults()" class="text-[10px] font-mono font-bold uppercase tracking-widest px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors">
+                                Reset Example
+                            </button>
+                            <button type="button" onclick="clearPromoCalculator()" class="text-[10px] font-mono font-bold uppercase tracking-widest px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-500 hover:text-white border border-white/10 transition-colors">
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-slate-400 text-sm mb-8 leading-relaxed">Convert stake-not-returned bonus credits into locked-in cash value by pairing an underdog line with a balanced opposite hedge.</p>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-7">
+                        <div class="xl:col-span-5 space-y-5">
+                            <div class="bg-black/40 p-4 rounded-2xl border border-white/10">
+                                <label for="promo-stake" class="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-2">Bonus Credit Amount ($)</label>
+                                <div class="relative">
+                                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                                        <span class="text-cyanAccent font-mono font-bold">$</span>
+                                    </div>
+                                    <input type="number" id="promo-stake" value="100" placeholder="100" step="any" oninput="calculatePromo()" class="w-full bg-background/80 border border-white/15 rounded-xl py-3 pl-8 pr-4 text-white focus:outline-none focus:border-cyanAccent font-mono text-lg tabular-nums transition-colors placeholder-slate-600">
+                                </div>
+                            </div>
+                            <div class="bg-black/40 p-4 rounded-2xl border border-white/10">
+                                <label for="promo-fb-odds" class="block text-[10px] font-mono text-cyanAccent uppercase tracking-widest mb-2">Bonus Side Odds (+)</label>
+                                <input type="number" id="promo-fb-odds" value="350" placeholder="+350" step="1" oninput="calculatePromo()" class="w-full bg-background/80 border border-white/15 rounded-xl py-3 px-4 text-white focus:outline-none focus:border-cyanAccent font-mono text-lg tabular-nums transition-colors placeholder-slate-600">
+                            </div>
+                            <div class="bg-black/40 p-4 rounded-2xl border border-white/10">
+                                <label for="promo-hedge-odds" class="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-2">Opposite Hedge Odds (-)</label>
+                                <input type="number" id="promo-hedge-odds" value="-300" placeholder="-300" step="1" oninput="calculatePromo()" class="w-full bg-background/80 border border-white/15 rounded-xl py-3 px-4 text-white focus:outline-none focus:border-cyanAccent font-mono text-lg tabular-nums transition-colors placeholder-slate-600">
+                            </div>
+                        </div>
+
+                        <div class="xl:col-span-7 bg-background/80 border border-cyanAccent/30 rounded-2xl p-6 relative overflow-hidden flex flex-col justify-between shadow-[inset_0_0_30px_rgba(6,182,212,0.06)]">
+                            <div class="absolute -top-12 -right-12 w-44 h-44 bg-cyanAccent/10 blur-[60px] rounded-full pointer-events-none"></div>
+
+                            <div>
+                                <h3 class="font-mono text-[10px] text-cyanAccent font-bold uppercase tracking-widest mb-5">Execution Strategy</h3>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                                    <div class="bg-studio/80 border border-white/10 rounded-xl p-4">
+                                        <span class="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest mb-1 block">Hedge Stake Required</span>
+                                        <span id="promo-out-stake" class="font-mono font-black text-3xl text-white tabular-nums">$262.50</span>
+                                    </div>
+                                    <div class="bg-studio/80 border border-neon/35 rounded-xl p-4 shadow-[inset_0_0_20px_rgba(57,255,20,0.06)]">
+                                        <span class="text-[10px] font-mono font-bold text-neon uppercase tracking-widest mb-1 block">Locked-In Cash Value</span>
+                                        <span id="promo-out-profit" class="font-mono font-black text-3xl text-neon tabular-nums">+$87.50</span>
+                                    </div>
+                                </div>
+
+                                <div class="bg-white/5 border border-white/10 rounded-xl p-5 mb-6">
+                                    <div class="flex justify-between items-center mb-3">
+                                        <span class="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-widest">Conversion Efficiency</span>
+                                        <span id="promo-out-conversion" class="font-mono font-black text-xl text-white tabular-nums">87.50%</span>
+                                    </div>
+                                    <div class="w-full bg-studio rounded-full h-2.5 overflow-hidden mb-3 border border-white/5">
+                                        <div id="promo-conversion-bar" class="bg-gradient-to-r from-neon to-emerald-400 h-2.5 rounded-full transition-all duration-500" style="width: 87.5%"></div>
+                                    </div>
+                                    <p class="text-[10px] text-slate-400 font-mono uppercase tracking-wider leading-relaxed">Benchmark &gt;70%. Pair higher positive odds with a tight opposite hedge line to maximize retained cash value.</p>
+                                </div>
+                            </div>
+
+                            <div class="pt-4 border-t border-white/10 flex justify-end">
+                                <button type="button" onclick="askAIForTool('promo')" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent/25 text-cyanAccent border border-cyanAccent/40 hover:border-cyanAccent font-mono text-[11px] font-bold uppercase tracking-wider shadow-[0_0_16px_rgba(6,182,212,0.18)] transition-all cursor-pointer">
+                                    <span>&#9889; Ask AI to Explain This Calculation</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TOOL 3: ODDS CONVERTER -->
+                <div id="tool-odds" class="hidden terminal-panel bg-studio/60 backdrop-blur-xl p-6 sm:p-10 rounded-3xl border border-white/10 shadow-2xl transition-opacity duration-300">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-5 border-b border-white/10">
+                        <div>
+                            <span class="text-[10px] font-mono font-bold text-brand uppercase tracking-widest block mb-1">PROBABILITY TRANSLATOR</span>
+                            <h2 class="font-heading text-2xl sm:text-3xl font-black text-white uppercase tracking-wide">Odds Converter</h2>
+                        </div>
+                        <button type="button" onclick="resetOddsDefaults()" class="self-start sm:self-auto text-[10px] font-mono font-bold uppercase tracking-widest px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white border border-white/10 transition-colors">
+                            Reset Example
+                        </button>
+                    </div>
+                    <p class="text-slate-400 text-sm mb-8 leading-relaxed">Instantly convert between American, Decimal, Fractional, and Implied Probability formats to read any market price at a glance.</p>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8">
+                        <div class="bg-black/40 p-4 rounded-2xl border border-white/10">
+                            <label for="conv-american" class="text-[10px] font-mono text-brand uppercase tracking-widest mb-2 block">American Odds</label>
+                            <input type="number" id="conv-american" value="-110" placeholder="-110" step="1" class="w-full bg-background/80 border border-white/15 rounded-xl py-3.5 px-4 text-white font-mono text-xl tabular-nums focus:outline-none focus:border-brand transition-colors" oninput="convertOdds('american')">
+                        </div>
+
+                        <div class="bg-black/40 p-4 rounded-2xl border border-white/10">
+                            <label for="conv-decimal" class="text-[10px] font-mono text-cyanAccent uppercase tracking-widest mb-2 block">Decimal Odds</label>
+                            <input type="number" id="conv-decimal" value="1.91" placeholder="1.91" step="0.01" class="w-full bg-background/80 border border-white/15 rounded-xl py-3.5 px-4 text-white font-mono text-xl tabular-nums focus:outline-none focus:border-cyanAccent transition-colors" oninput="convertOdds('decimal')">
+                        </div>
+
+                        <div class="bg-black/40 p-4 rounded-2xl border border-white/10">
+                            <label for="conv-prob-input" class="text-[10px] font-mono text-neon uppercase tracking-widest mb-2 block">Implied Prob (%)</label>
+                            <input type="number" id="conv-prob-input" value="52.38" placeholder="52.38" min="0.1" max="99.9" step="0.1" class="w-full bg-background/80 border border-white/15 rounded-xl py-3.5 px-4 text-white font-mono text-xl tabular-nums focus:outline-none focus:border-neon transition-colors" oninput="convertOdds('implied')">
+                        </div>
+                    </div>
+
+                    <div class="bg-background/80 border border-brand/35 rounded-2xl p-6 shadow-[inset_0_0_30px_rgba(245,158,11,0.06)]">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-5 pb-5 border-b border-white/10">
+                            <div>
+                                <span class="text-[10px] font-mono text-brand uppercase tracking-widest mb-1 block">Implied Probability</span>
+                                <span id="conv-implied" class="font-mono font-black text-3xl sm:text-4xl text-white tabular-nums">52.38%</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1 block">Fractional Odds</span>
+                                <span id="conv-fractional" class="font-mono font-black text-3xl sm:text-4xl text-cyanAccent tabular-nums">10/11</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-1 block">Payout Multiplier</span>
+                                <span id="conv-multiplier" class="font-mono font-black text-3xl sm:text-4xl text-neon tabular-nums">1.91x</span>
+                            </div>
+                        </div>
+
+                        <div class="pt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <p class="text-[11px] font-mono text-slate-400">Break-even win rate needed to stay neutral at this market price.</p>
+                            <button type="button" onclick="askAIForTool('odds')" class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent/25 text-cyanAccent border border-cyanAccent/40 hover:border-cyanAccent font-mono text-[11px] font-bold uppercase tracking-wider shadow-[0_0_16px_rgba(6,182,212,0.18)] transition-all cursor-pointer">
+                                <span>&#9889; Ask AI to Explain This Calculation</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Non-destructively hidden PrizePicks Banner -->
+                <div hidden class="hidden w-full mt-8 mb-8 py-3 bg-[#020617] rounded-xl overflow-hidden shadow-2xl flex-col items-center justify-center">
+                    <div class="w-full flex justify-between items-end mb-1 max-w-[728px] mx-auto px-2">
+                        <span class="text-[8px] font-mono text-neon/70 uppercase tracking-widest pl-2">SPONSORED_TELEMETRY</span>
+                        <span class="text-[8px] font-mono text-slate-600 uppercase pr-2">SYS.NET.ID: 0x99E</span>
+                    </div>
+                    <div class="ad-terminal-bracket w-full max-w-[728px] mx-auto min-h-[90px] flex items-center justify-center border-y border-white/10 group hover:border-neon/30 transition-colors">
+                        <a href="https://app.prizepicks.com/sign-up?invite_code=PR-X3HWR8P" target="_blank" class="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-3 sm:gap-0 w-full h-full bg-black border border-[#9333ea]/40 hover:border-[#9333ea] transition-all px-4 sm:px-6 py-4 group cursor-pointer no-underline text-center sm:text-left">
+                            <div class="flex flex-col justify-center">
+                                <span class="text-[#9333ea] font-mono text-[10px] uppercase tracking-widest mb-1 opacity-80">&gt; TARGET ACQUIRED: PRIZEPICKS</span>
+                                <span class="text-white font-mono text-sm sm:text-lg font-bold tracking-tight group-hover:text-gray-200 transition-colors">100% INITIAL DEPOSIT MATCH</span>
+                            </div>
+                            <div class="bg-[#9333ea]/20 border border-[#9333ea] text-[#9333ea] font-mono text-[10px] sm:text-xs px-4 py-2 rounded-sm group-hover:bg-[#9333ea] group-hover:text-white transition-all shadow-[0_0_10px_rgba(147,51,234,0.2)] whitespace-nowrap">
+                                [ EXECUTE_MATCH ]
+                            </div>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- BOTTOM CYAN-GLOWING ASK TERMINAL ANYTHING CTA BANNER -->
+                <div class="bg-studio/70 backdrop-blur-xl border border-cyanAccent/40 p-7 sm:p-8 rounded-3xl shadow-[0_0_36px_rgba(6,182,212,0.14)] relative overflow-hidden group hover:border-cyanAccent transition-colors duration-500">
+                    <div class="absolute inset-0 bg-gradient-to-r from-cyanAccent/10 via-transparent to-neon/10 opacity-70 group-hover:opacity-100 transition duration-500 pointer-events-none"></div>
+
+                    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
+                        <div class="text-left max-w-xl">
+                            <span class="inline-block text-[10px] font-mono font-bold text-cyanAccent uppercase tracking-widest mb-2">ASK TERMINAL ANYTHING &bull; TERMINAL A.I. CO-PILOT</span>
+                            <h3 class="font-heading text-2xl font-black text-white uppercase tracking-tight mb-2">NEED INSTANT MARKET MATH?</h3>
+                            <p class="text-slate-300 text-sm leading-relaxed">Run live odds conversions, probability breakdowns, and crypto regime checks directly inside our AI Co-pilot.</p>
+                        </div>
+
+                        <a href="terminal-ai.html" class="w-full md:w-auto md:shrink-0 md:whitespace-nowrap inline-flex items-center justify-center gap-2 bg-gradient-to-r from-cyanAccent to-neon text-background font-heading font-black text-[11px] sm:text-sm py-3.5 sm:py-4 px-4 sm:px-7 rounded-xl hover:brightness-110 hover:shadow-[0_0_30px_rgba(6,182,212,0.5)] transition-all duration-300 uppercase tracking-wider sm:tracking-widest text-center">
+                            &#9889; LAUNCH ASK TERMINAL ANYTHING &rarr;
+                        </a>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <footer id="global-footer" class="bg-background py-12 border-t border-slate-800 mt-auto relative z-20"></footer>
+
+    <script src="assets/js/auth.js"></script>
+    <script src="assets/js/components.js"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
+            if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+
+            // Pre-populate all calculators immediately on load (eliminating $0.00 initial state)
+            calculateKelly();
+            calculatePromo();
+            convertOdds('american');
+            calculateArb();
+            switchTool('kelly');
+        });
+
+        // --- UI NAVIGATION ---
+        function switchTool(target) {
+            const tools = ['tool-arb', 'tool-promo', 'tool-kelly', 'tool-odds'];
+            tools.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+
+            const activeButtons = ['btn-promo', 'btn-kelly', 'btn-odds'];
+            activeButtons.forEach(id => {
+                const btn = document.getElementById(id);
+                if (!btn) return;
+                btn.className = 'w-full text-left px-4 py-3 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 flex items-center justify-between bg-white/5 text-slate-400 hover:text-white border border-white/5 hover:border-white/20';
+                const dot = btn.querySelector('span:last-child');
+                if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-600';
+            });
+
+            const targetPanel = document.getElementById(`tool-${target}`);
+            if (targetPanel) targetPanel.classList.remove('hidden');
+
+            let accentColorClass = 'bg-cyanAccent/15 text-cyanAccent border-cyanAccent/40 shadow-[0_0_16px_rgba(6,182,212,0.16)]';
+            let dotClass = 'w-1.5 h-1.5 rounded-full bg-cyanAccent';
+            if (target === 'promo') {
+                accentColorClass = 'bg-neon/15 text-neon border-neon/40 shadow-[0_0_16px_rgba(57,255,20,0.15)]';
+                dotClass = 'w-1.5 h-1.5 rounded-full bg-neon';
+            } else if (target === 'odds') {
+                accentColorClass = 'bg-brand/15 text-brand border-brand/40 shadow-[0_0_16px_rgba(245,158,11,0.15)]';
+                dotClass = 'w-1.5 h-1.5 rounded-full bg-brand';
+            }
+
+            const activeBtn = document.getElementById(`btn-${target}`);
+            if (activeBtn && target !== 'arb') {
+                activeBtn.className = `w-full text-left px-4 py-3 rounded-xl font-heading text-xs font-black tracking-widest uppercase transition-all duration-300 flex items-center justify-between border ${accentColorClass}`;
+                const dot = activeBtn.querySelector('span:last-child');
+                if (dot) dot.className = dotClass;
+            }
+
+            // Re-run active calculator math on every tab switch
+            if (target === 'kelly') calculateKelly();
+            else if (target === 'promo') calculatePromo();
+            else if (target === 'odds') convertOdds('american');
+            else if (target === 'arb') calculateArb();
+        }
+
+        // --- CORE MATH HELPERS ---
+        function americanToDecimal(american) {
+            if (!american || isNaN(american)) return 0;
+            if (american >= 100) return (american / 100) + 1;
+            if (american <= -100) return (100 / Math.abs(american)) + 1;
+            if (american > 0) return (american / 100) + 1;
+            if (american < 0) return (100 / Math.abs(american)) + 1;
+            return 1;
+        }
+
+        function decimalToAmerican(decimal) {
+            if (!decimal || isNaN(decimal) || decimal <= 1) return 0;
+            if (decimal >= 2.0) return Math.round((decimal - 1) * 100);
+            return Math.round(-100 / (decimal - 1));
+        }
+
+        function decimalToImplied(decimal) {
+            if (!decimal || isNaN(decimal) || decimal <= 0) return 0;
+            return (1 / decimal) * 100;
+        }
+
+        function impliedToDecimal(impliedPct) {
+            if (!impliedPct || isNaN(impliedPct) || impliedPct <= 0 || impliedPct >= 100) return 0;
+            return 100 / impliedPct;
+        }
+
+        function decimalToFractional(decimal) {
+            if (!decimal || isNaN(decimal) || decimal <= 1) return '--';
+            const net = decimal - 1;
+            const tolerance = 1.0E-3;
+            let h1 = 1, h2 = 0, k1 = 0, k2 = 1;
+            let b = net;
+            for (let i = 0; i < 12; i++) {
+                const a = Math.floor(b);
+                let aux = h1; h1 = a * h1 + h2; h2 = aux;
+                aux = k1; k1 = a * k1 + k2; k2 = aux;
+                if (Math.abs(net - h1 / k1) < net * tolerance) break;
+                const diff = b - a;
+                if (diff < 1e-9) break;
+                b = 1 / diff;
+            }
+            return `${h1}/${k1}`;
+        }
+
+        // --- PROMO CONVERTER LOGIC ---
+        function calculatePromo() {
+            const stake = parseFloat(document.getElementById('promo-stake').value);
+            const fbOdds = parseFloat(document.getElementById('promo-fb-odds').value);
+            const hedgeOdds = parseFloat(document.getElementById('promo-hedge-odds').value);
+
+            if (isNaN(stake) || isNaN(fbOdds) || isNaN(hedgeOdds) || stake <= 0) {
+                clearPromoOutputs();
+                return;
+            }
+
+            const fbDec = americanToDecimal(fbOdds);
+            const hedgeDec = americanToDecimal(hedgeOdds);
+            if (fbDec <= 1 || hedgeDec <= 1) {
+                clearPromoOutputs();
+                return;
+            }
+
+            const fbWinnings = stake * (fbDec - 1);
+            const hedgeStake = fbWinnings / hedgeDec;
+            const guaranteedProfit = hedgeStake * (hedgeDec - 1);
+            const conversionRate = (guaranteedProfit / stake) * 100;
+
+            document.getElementById('promo-out-stake').innerText = '$' + hedgeStake.toFixed(2);
+            document.getElementById('promo-out-profit').innerText = '+$' + guaranteedProfit.toFixed(2);
+            document.getElementById('promo-out-conversion').innerText = conversionRate.toFixed(2) + '%';
+
+            const visualWidth = Math.max(0, Math.min(conversionRate, 100));
+            const bar = document.getElementById('promo-conversion-bar');
+            bar.style.width = visualWidth + '%';
+
+            if (conversionRate >= 70) {
+                bar.className = 'bg-gradient-to-r from-neon to-emerald-400 h-2.5 rounded-full transition-all duration-500';
+            } else if (conversionRate >= 60) {
+                bar.className = 'bg-gradient-to-r from-brand to-yellow-400 h-2.5 rounded-full transition-all duration-500';
+            } else {
+                bar.className = 'bg-gradient-to-r from-redAccent to-rose-500 h-2.5 rounded-full transition-all duration-500';
+            }
+        }
+
+        function clearPromoOutputs() {
+            document.getElementById('promo-out-stake').innerText = '$0.00';
+            document.getElementById('promo-out-profit').innerText = '+$0.00';
+            document.getElementById('promo-out-conversion').innerText = '0.00%';
+            document.getElementById('promo-conversion-bar').style.width = '0%';
+        }
+
+        function clearPromoCalculator() {
+            document.getElementById('promo-stake').value = '';
+            document.getElementById('promo-fb-odds').value = '';
+            document.getElementById('promo-hedge-odds').value = '';
+            clearPromoOutputs();
+        }
+
+        function resetPromoDefaults() {
+            document.getElementById('promo-stake').value = '100';
+            document.getElementById('promo-fb-odds').value = '350';
+            document.getElementById('promo-hedge-odds').value = '-300';
+            calculatePromo();
+        }
+
+        // --- LEGACY ARBITRAGE LOGIC (PRESERVED NON-DESTRUCTIVELY) ---
+        function calculateArb() {
+            const totalStake = parseFloat(document.getElementById('arb-total-stake').value);
+            const odds1 = parseFloat(document.getElementById('arb-odds-1').value);
+            const odds2 = parseFloat(document.getElementById('arb-odds-2').value);
+
+            if (isNaN(totalStake) || totalStake <= 0 || isNaN(odds1) || isNaN(odds2)) {
+                resetArbUI();
+                return;
+            }
+
+            const dec1 = americanToDecimal(odds1);
+            const dec2 = americanToDecimal(odds2);
+            const prob1 = 1 / dec1;
+            const prob2 = 1 / dec2;
+            const totalProb = prob1 + prob2;
+
+            const stake1 = (totalStake * prob1) / totalProb;
+            const stake2 = (totalStake * prob2) / totalProb;
+            const return1 = stake1 * dec1;
+            const profit = return1 - totalStake;
+            const roi = (profit / totalStake) * 100;
+
+            document.getElementById('arb-stake-1').innerText = '$' + stake1.toFixed(2);
+            document.getElementById('arb-stake-2').innerText = '$' + stake2.toFixed(2);
+
+            const profitEl = document.getElementById('arb-profit');
+            const roiEl = document.getElementById('arb-roi');
+            if (profit > 0) {
+                profitEl.innerText = '+$' + profit.toFixed(2);
+                profitEl.className = 'font-mono font-black text-3xl text-neon';
+                roiEl.innerText = '+' + roi.toFixed(2) + '%';
+                roiEl.className = 'font-mono font-black text-3xl text-neon';
+            } else {
+                profitEl.innerText = '-$' + Math.abs(profit).toFixed(2);
+                profitEl.className = 'font-mono font-black text-3xl text-redAccent';
+                roiEl.innerText = roi.toFixed(2) + '%';
+                roiEl.className = 'font-mono font-black text-3xl text-redAccent';
+            }
+        }
+
+        function resetArbUI() {
+            document.getElementById('arb-stake-1').innerText = '$0.00';
+            document.getElementById('arb-stake-2').innerText = '$0.00';
+            document.getElementById('arb-profit').innerText = '$0.00';
+            document.getElementById('arb-profit').className = 'font-mono font-black text-3xl text-white';
+            document.getElementById('arb-roi').innerText = '0.00%';
+            document.getElementById('arb-roi').className = 'font-mono font-black text-3xl text-white';
+        }
+
+        // --- KELLY CRITERION LOGIC ---
+        function calculateKelly() {
+            const bankroll = parseFloat(document.getElementById('kelly-bankroll').value);
+            const odds = parseFloat(document.getElementById('kelly-odds').value);
+            const trueProbPct = parseFloat(document.getElementById('kelly-prob').value);
+            const fraction = parseFloat(document.getElementById('kelly-fraction').value);
+
+            const wagerAmtEl = document.getElementById('kelly-wager-amt');
+            const wagerPctEl = document.getElementById('kelly-wager-pct');
+            const impliedEl = document.getElementById('kelly-implied-pct');
+            const edgeNoteEl = document.getElementById('kelly-edge-note');
+
+            if (isNaN(bankroll) || bankroll <= 0 || isNaN(odds) || isNaN(trueProbPct)) {
+                resetKellyUI();
+                return;
+            }
+
+            const decOdds = americanToDecimal(odds);
+            if (decOdds <= 1) {
+                resetKellyUI();
+                return;
+            }
+
+            const b = decOdds - 1;
+            const p = trueProbPct / 100;
+            const q = 1 - p;
+            const impliedPct = decimalToImplied(decOdds);
+            const probDiff = trueProbPct - impliedPct;
+
+            impliedEl.innerText = impliedPct.toFixed(2) + '%';
+
+            let kellyPct = ((b * p) - q) / b;
+
+            if (kellyPct <= 0) {
+                wagerPctEl.innerText = '0.00%';
+                wagerPctEl.className = 'font-mono font-black text-3xl sm:text-4xl text-redAccent tabular-nums';
+                wagerAmtEl.innerText = '$0.00';
+                wagerAmtEl.className = 'font-mono font-black text-3xl sm:text-4xl text-redAccent tabular-nums';
+                edgeNoteEl.innerText = `${probDiff.toFixed(2)}% Below Market Implied — Pass`;
+                edgeNoteEl.className = 'block text-[10px] font-mono text-redAccent uppercase tracking-wider mt-0.5';
+                return;
+            }
+
+            kellyPct = kellyPct * fraction;
+            const wagerAmt = bankroll * kellyPct;
+
+            wagerPctEl.innerText = (kellyPct * 100).toFixed(2) + '%';
+            wagerPctEl.className = 'font-mono font-black text-3xl sm:text-4xl text-neon tabular-nums';
+            wagerAmtEl.innerText = '$' + wagerAmt.toFixed(2);
+            wagerAmtEl.className = 'font-mono font-black text-3xl sm:text-4xl text-white tabular-nums';
+            edgeNoteEl.innerText = `+${probDiff.toFixed(2)}% Probability Edge`;
+            edgeNoteEl.className = 'block text-[10px] font-mono text-emerald-400 uppercase tracking-wider mt-0.5';
+        }
+
+        function resetKellyUI() {
+            document.getElementById('kelly-wager-pct').innerText = '0.00%';
+            document.getElementById('kelly-wager-amt').innerText = '$0.00';
+            document.getElementById('kelly-wager-amt').className = 'font-mono font-black text-3xl sm:text-4xl text-white tabular-nums';
+            document.getElementById('kelly-implied-pct').innerText = '0.00%';
+            document.getElementById('kelly-edge-note').innerText = 'Enter valid inputs';
+        }
+
+        function resetKellyDefaults() {
+            document.getElementById('kelly-bankroll').value = '1000';
+            document.getElementById('kelly-fraction').value = '0.5';
+            document.getElementById('kelly-odds').value = '-110';
+            document.getElementById('kelly-prob').value = '55';
+            calculateKelly();
+        }
+
+        // --- ODDS CONVERTER LOGIC ---
+        function convertOdds(source) {
+            const americanInput = document.getElementById('conv-american');
+            const decimalInput = document.getElementById('conv-decimal');
+            const probInput = document.getElementById('conv-prob-input');
+            const impliedOutput = document.getElementById('conv-implied');
+            const fractionalOutput = document.getElementById('conv-fractional');
+            const multiplierOutput = document.getElementById('conv-multiplier');
+
+            let dec = 0;
+
+            if (source === 'american') {
+                const am = parseFloat(americanInput.value);
+                if (isNaN(am) || am === 0) {
+                    clearOddsOutputs(source);
+                    return;
+                }
+                dec = americanToDecimal(am);
+                decimalInput.value = dec.toFixed(2);
+                probInput.value = decimalToImplied(dec).toFixed(2);
+            } else if (source === 'decimal') {
+                dec = parseFloat(decimalInput.value);
+                if (isNaN(dec) || dec <= 1) {
+                    clearOddsOutputs(source);
+                    return;
+                }
+                const am = decimalToAmerican(dec);
+                americanInput.value = am;
+                probInput.value = decimalToImplied(dec).toFixed(2);
+            } else if (source === 'implied') {
+                const pct = parseFloat(probInput.value);
+                if (isNaN(pct) || pct <= 0 || pct >= 100) {
+                    clearOddsOutputs(source);
+                    return;
+                }
+                dec = impliedToDecimal(pct);
+                decimalInput.value = dec.toFixed(2);
+                americanInput.value = decimalToAmerican(dec);
+            }
+
+            if (dec <= 1) {
+                clearOddsOutputs(source);
+                return;
+            }
+
+            impliedOutput.innerText = decimalToImplied(dec).toFixed(2) + '%';
+            fractionalOutput.innerText = decimalToFractional(dec);
+            multiplierOutput.innerText = dec.toFixed(2) + 'x';
+        }
+
+        function clearOddsOutputs(source) {
+            if (source !== 'american') document.getElementById('conv-american').value = '';
+            if (source !== 'decimal') document.getElementById('conv-decimal').value = '';
+            if (source !== 'implied') document.getElementById('conv-prob-input').value = '';
+            document.getElementById('conv-implied').innerText = '0.00%';
+            document.getElementById('conv-fractional').innerText = '--';
+            document.getElementById('conv-multiplier').innerText = '0.00x';
+        }
+
+        function resetOddsDefaults() {
+            document.getElementById('conv-american').value = '-110';
+            convertOdds('american');
+        }
+
+        // --- ASK TERMINAL ANYTHING CO-PILOT BRIDGE ---
+        function askAIForTool(tool) {
+            let prompt = '';
+            if (tool === 'kelly') {
+                const bankroll = document.getElementById('kelly-bankroll').value || '1000';
+                const odds = document.getElementById('kelly-odds').value || '-110';
+                const prob = document.getElementById('kelly-prob').value || '55';
+                const fracSelect = document.getElementById('kelly-fraction');
+                const fracLabel = fracSelect.options[fracSelect.selectedIndex]?.text || 'Half Kelly';
+                const amt = document.getElementById('kelly-wager-amt').innerText;
+                const pct = document.getElementById('kelly-wager-pct').innerText;
+                const implied = document.getElementById('kelly-implied-pct').innerText;
+                prompt = `Explain my Kelly Criterion calculation step by step: Bankroll $${bankroll}, ${fracLabel}, Market Odds ${odds} (Implied ${implied}), Estimated Win Probability ${prob}%, resulting in a recommended allocation of ${amt} (${pct} of bankroll). Include why fractional Kelly helps manage variance.`;
+            } else if (tool === 'promo') {
+                const stake = document.getElementById('promo-stake').value || '100';
+                const fbOdds = document.getElementById('promo-fb-odds').value || '+350';
+                const hedgeOdds = document.getElementById('promo-hedge-odds').value || '-300';
+                const hedgeStake = document.getElementById('promo-out-stake').innerText;
+                const profit = document.getElementById('promo-out-profit').innerText;
+                const conv = document.getElementById('promo-out-conversion').innerText;
+                prompt = `Explain my Promo Converter calculation step by step: $${stake} stake-not-returned bonus credit at ${fbOdds} odds hedged on the opposite side at ${hedgeOdds} odds, requiring a ${hedgeStake} hedge stake to lock in ${profit} (${conv} conversion efficiency).`;
+            } else if (tool === 'odds') {
+                const am = document.getElementById('conv-american').value || '-110';
+                const dec = document.getElementById('conv-decimal').value || '1.91';
+                const implied = document.getElementById('conv-implied').innerText;
+                const frac = document.getElementById('conv-fractional').innerText;
+                const mult = document.getElementById('conv-multiplier').innerText;
+                prompt = `Explain my Odds Converter readout: American odds ${am} equals Decimal ${dec}, Fractional ${frac}, Payout Multiplier ${mult}, and Implied Probability ${implied}. Give a quick real-world example of what this break-even rate means.`;
+            }
+
+            if (typeof window.openTerminalAIWithPrompt === 'function') {
+                window.openTerminalAIWithPrompt(prompt);
+            } else {
+                window.location.href = 'terminal-ai.html';
+            }
+        }
+    </script>
+</body>
+</html>

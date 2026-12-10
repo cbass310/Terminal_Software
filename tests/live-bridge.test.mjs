@@ -189,3 +189,45 @@ test('shouldRedirectToHubOnAuth only redirects on SIGNED_IN while on login.html'
     assert.equal(authGuards.shouldRedirectToHubOnAuth('SIGNED_IN', '/games.html'), false);
 });
 
+test('computeTelemetryBadgeState switches dynamically between live, scheduled, and final states', () => {
+    const liveBadge = bridge.computeTelemetryBadgeState([
+        { state: 'in', isLive: true },
+        { state: 'in', isLive: true },
+        { state: 'pre', isLive: false }
+    ], false);
+    assert.equal(liveBadge.mode, 'live');
+    assert.equal(liveBadge.text, '2 GAMES LIVE');
+    assert.match(liveBadge.dotClass, /animate-pulse/);
+
+    const scheduledBadge = bridge.computeTelemetryBadgeState([
+        { state: 'pre', isLive: false },
+        { state: 'pre', isLive: false },
+        { state: 'post', isLive: false }
+    ], false);
+    assert.equal(scheduledBadge.mode, 'scheduled');
+    assert.equal(scheduledBadge.text, '3 GAMES SCHEDULED');
+
+    const finalBadge = bridge.computeTelemetryBadgeState([
+        { state: 'post', isLive: false },
+        { state: 'post', isLive: false }
+    ], false);
+    assert.equal(finalBadge.mode, 'final');
+    assert.equal(finalBadge.text, 'FINAL SCORES UPDATED');
+});
+
+test('renderOddsProviderLogoPill renders SVG logo pill for DraftKings/FanDuel/BetMGM and fallback for Consensus', () => {
+    const dkHtml = bridge.renderOddsProviderLogoPill('DraftKings');
+    assert.match(dkHtml, /assets\/images\/books\/draftkings\.svg/);
+    assert.match(dkHtml, /brightness-125/);
+
+    const fdHtml = bridge.renderOddsProviderLogoPill('FanDuel');
+    assert.match(fdHtml, /assets\/images\/books\/fanduel\.svg/);
+
+    const mgmHtml = bridge.renderOddsProviderLogoPill('BetMGM');
+    assert.match(mgmHtml, /assets\/images\/books\/betmgm\.svg/);
+
+    const consensusHtml = bridge.renderOddsProviderLogoPill('Consensus');
+    assert.match(consensusHtml, /CONSENSUS/);
+});
+
+
