@@ -2,8 +2,12 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#00A86B" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#059669" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Greenbar" />
     <title>GreenBar — Personal Finance, Rollover Budgets &amp; Net Worth</title>
     <meta
       name="description"
@@ -16,10 +20,10 @@
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M12 2L4 5.2V11.2C4 16.25 7.41 20.86 12 22C16.59 20.86 20 16.25 20 11.2V5.2L12 2Z' stroke='%2310B981' stroke-width='1.8' stroke-linejoin='round'/%3E%3Crect x='7.5' y='8' width='9' height='1.8' rx='0.9' fill='%2310B981'/%3E%3Crect x='7.5' y='11.2' width='7' height='1.8' rx='0.9' fill='%2310B981'/%3E%3Crect x='7.5' y='14.4' width='4.8' height='1.8' rx='0.9' fill='%23F59E0B'/%3E%3C/svg%3E"
     />
-    <link rel="apple-touch-icon" sizes="180x180" href="/greenbar/apple-touch-icon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
 
-    <!-- Web App Manifest for Standalone Desktop & Mobile PWA Installation -->
-    <link rel="manifest" href="/greenbar/manifest.webmanifest" />
+    <!-- Scoped Web App Manifest for Standalone Greenbar PWA Installation -->
+    <link rel="manifest" href="./manifest.json" />
 
     <!-- OpenGraph Social Cards -->
     <meta property="og:type" content="website" />
@@ -69,6 +73,7 @@
     />
     <script type="module" crossorigin src="/greenbar/assets/index-M1uFYYEO.js"></script>
     <link rel="stylesheet" crossorigin href="/greenbar/assets/index-DssPBpXl.css">
+    <script src="./pwa-install.js"></script>
   </head>
   <body class="bg-[#F1F5F9] text-[#0F172A] dark:bg-[#0B111E] dark:text-slate-100 antialiased selection:bg-[#00A86B]/20 selection:text-[#00A86B]">
     <div id="root"></div>

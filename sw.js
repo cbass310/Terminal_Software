@@ -1,5 +1,5 @@
 // Terminal Software PWA Service Worker — Network-First for App Shell (HTML/JS/CSS)
-const CACHE_NAME = 'terminal-software-v2026-04-pwa';
+const CACHE_NAME = 'terminal-software-v2026-04-scrollfix';
 
 const CORE_SHELL_ASSETS = [
     '/favicon.svg',

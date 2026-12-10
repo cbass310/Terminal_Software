@@ -190,3 +190,119 @@ test('PWA install banner pure helpers enforce 7-day dismissal TTL, standalone de
     assert.equal(isTerminalIOSSafari({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8)', standalone: false }), false);
 });
 
+test('Greenbar scoped manifest.json, opaque emerald shield PNG icons, sw.js, and index.html are properly configured', () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'greenbar/manifest.json'), 'utf8'));
+    assert.equal(manifest.id, '/greenbar/');
+    assert.equal(manifest.name, 'Greenbar Financial');
+    assert.equal(manifest.short_name, 'Greenbar');
+    assert.equal(manifest.start_url, '/greenbar/');
+    assert.equal(manifest.scope, '/greenbar/');
+    assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.background_color, '#f8fafc');
+    assert.equal(manifest.theme_color, '#059669');
+    assert.equal(manifest.icons.length, 4);
+
+    const iconSpecs = [
+        { rel: 'greenbar/icons/apple-touch-icon.png', w: 180, h: 180 },
+        { rel: 'greenbar/icons/icon-192.png', w: 192, h: 192 },
+        { rel: 'greenbar/icons/icon-512.png', w: 512, h: 512 },
+        { rel: 'greenbar/icons/icon-192-maskable.png', w: 192, h: 192 },
+        { rel: 'greenbar/icons/icon-512-maskable.png', w: 512, h: 512 },
+    ];
+    for (const spec of iconSpecs) {
+        const full = path.join(ROOT, spec.rel);
+        assert.ok(fs.existsSync(full), `${spec.rel} must exist`);
+        const ihdr = readPngIhdr(full);
+        assert.equal(ihdr.width, spec.w);
+        assert.equal(ihdr.height, spec.h);
+        assert.equal(ihdr.colorType, 2, `${spec.rel} must be opaque RGB`);
+    }
+
+    const gbHtml = fs.readFileSync(path.join(ROOT, 'greenbar/index.html'), 'utf8');
+    assert.ok(gbHtml.includes('<link rel="manifest" href="./manifest.json" />'));
+    assert.ok(gbHtml.includes('<meta name="theme-color" content="#059669" />'));
+    assert.ok(gbHtml.includes('<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />'));
+    assert.ok(gbHtml.includes('<script src="./pwa-install.js"></script>'));
+
+    const gbSw = fs.readFileSync(path.join(ROOT, 'greenbar/sw.js'), 'utf8');
+    assert.ok(gbSw.includes("/greenbar/"));
+    assert.ok(gbSw.includes("fetch(req, { cache: 'no-cache' })"));
+});
+
+test('Greenbar pwa-install.js pure helpers enforce 7-day dismissal TTL, standalone mode, iOS Safari detection, and exact UI copy', async () => {
+    const vm = await import('node:vm');
+    const js = fs.readFileSync(path.join(ROOT, 'greenbar/pwa-install.js'), 'utf8');
+    assert.ok(js.includes('window._greenbarInstallPrompt'));
+    assert.ok(js.includes('greenbar_pwa_dismissed'));
+    assert.ok(js.includes('Install Greenbar'));
+    assert.ok(js.includes('Track your net worth, budgets &amp; cashflow in one tap'));
+    assert.ok(js.includes('Add to Home Screen'));
+    assert.ok(js.includes("register('/greenbar/sw.js', { scope: '/greenbar/'"));
+    assert.ok(js.includes('appinstalled'));
+
+    const sandbox = {
+        window: { location: { pathname: '/greenbar/' } },
+        document: {},
+        localStorage: { getItem: () => null, setItem: () => {} },
+        navigator: { userAgent: 'Mozilla/5.0' },
+        console,
+        setTimeout,
+        clearTimeout,
+    };
+    vm.runInNewContext(js, sandbox);
+
+    const { isGreenbarStandalone, isGreenbarIOSSafari, isGreenbarDismissedRecently, markGreenbarDismissed } = sandbox.window;
+    const map = new Map();
+    const store = { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, String(v)) };
+    const t0 = 1_700_000_000_000;
+    assert.equal(isGreenbarDismissedRecently(store, t0), false);
+    markGreenbarDismissed(store, t0);
+    assert.equal(map.get('greenbar_pwa_dismissed'), String(t0));
+    assert.equal(isGreenbarDismissedRecently(store, t0 + 6 * 24 * 60 * 60 * 1000), true);
+    assert.equal(isGreenbarDismissedRecently(store, t0 + 7 * 24 * 60 * 60 * 1000 + 1), false);
+
+    assert.equal(isGreenbarStandalone({ matchMedia: () => ({ matches: true }), navigator: {} }), true);
+    assert.equal(isGreenbarStandalone({ matchMedia: () => ({ matches: false }), navigator: { standalone: false } }), false);
+    assert.equal(isGreenbarIOSSafari({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X)', standalone: false }), true);
+    assert.equal(isGreenbarIOSSafari({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X)', standalone: true }), false);
+});
+
+test('Site-wide html/body rules use overflow-x: clip (never overflow-x: hidden) and inactive overlays use pointer-events-none', () => {
+    const componentsJs = fs.readFileSync(path.join(ROOT, 'assets/js/components.js'), 'utf8');
+    const pwaStyleBlock = componentsJs.match(/styleEl\.id\s*=\s*'terminal-pwa-polish'[\s\S]*?`;/)?.[0] || '';
+    assert.ok(pwaStyleBlock.length > 0, 'terminal-pwa-polish style block must exist');
+    assert.ok(!/overflow-x:\s*hidden/i.test(pwaStyleBlock), 'terminal-pwa-polish must NOT set overflow-x: hidden');
+    assert.match(pwaStyleBlock, /html\s*\{[^}]*overflow-x:\s*clip/i);
+    assert.match(pwaStyleBlock, /html\s*\{[^}]*overflow-y:\s*auto/i);
+    assert.match(pwaStyleBlock, /html\s*\{[^}]*height:\s*auto/i);
+    assert.match(pwaStyleBlock, /body\s*\{[^}]*overflow-x:\s*clip/i);
+    assert.match(pwaStyleBlock, /body\s*\{[^}]*overflow-y:\s*visible/i);
+    assert.match(pwaStyleBlock, /body\s*\{[^}]*min-height:\s*100svh/i);
+    assert.ok(componentsJs.includes('id="terminal-ai-modal" class="hidden pointer-events-none'));
+    assert.ok(componentsJs.includes('id="terminal-auth-modal" class="hidden pointer-events-none'));
+    assert.ok(componentsJs.includes('opacity-0 invisible pointer-events-none group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto'));
+
+    const dashCss = fs.readFileSync(path.join(ROOT, 'assets/css/dashboard.css'), 'utf8');
+    assert.match(dashCss, /html\s*\{[^}]*overflow-x:\s*clip/i);
+    assert.match(dashCss, /body\s*\{[^}]*overflow-x:\s*clip/i);
+
+    const dirs = [
+        '.', 'gridiron', 'hardwood', 'baseball', 'hockey', 'nascar', 'sportsbook',
+        'poker', 'blackjack', 'solitaire', 'lastcard', 'sudoku',
+        'Terminal_Tetris', 'chess', 'checkers', 'tutorials'
+    ];
+    for (const d of dirs) {
+        const dirPath = path.join(ROOT, d);
+        if (!fs.existsSync(dirPath)) continue;
+        for (const f of fs.readdirSync(dirPath)) {
+            if (!f.endsWith('.html')) continue;
+            const rel = d === '.' ? f : path.join(d, f);
+            const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+            assert.ok(!/<body\b[^>]*\boverflow-x-hidden\b/i.test(html), `${rel} <body> must not use overflow-x-hidden`);
+            assert.ok(!/overflow-x:\s*hidden/i.test(html), `${rel} must not use inline overflow-x: hidden`);
+        }
+    }
+});
+
+
+

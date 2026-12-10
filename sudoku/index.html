@@ -40,10 +40,21 @@
         };
     </script>
     <style>
+        html {
+            overflow-x: clip;
+            overflow-y: auto;
+            height: auto;
+
+        }
+
         body {
             background-color: #020617;
             color: #f8fafc;
-            overflow-x: hidden;
+            overflow-x: clip;
+            overflow-y: visible;
+            min-height: 100svh;
+            height: auto;
+
         }
         /* Crisp 9x9 Sudoku Matrix with reinforced 3x3 subgrid borders */
         .sudoku-grid {

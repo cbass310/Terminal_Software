@@ -247,7 +247,7 @@ function renderGlobalComponents() {
                             Resources
                             <svg class="w-3 h-3 transition-transform group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                         </button>
-                        <div class="absolute left-0 mt-2 w-60 rounded-xl bg-studio/95 backdrop-blur-xl border border-white/10 shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 z-50 overflow-hidden">
+                        <div class="absolute left-0 mt-2 w-60 rounded-xl bg-studio/95 backdrop-blur-xl border border-white/10 shadow-2xl opacity-0 invisible pointer-events-none group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto transition-all duration-300 z-50 overflow-hidden">
                             <a href="${root}terminal-ai.html" class="px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between gap-2">
                                 <span>ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon font-black">ANYTHING</span></span>
                                 <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.8)] shrink-0"></span>
@@ -273,7 +273,7 @@ function renderGlobalComponents() {
                             Free Tools
                             <svg class="w-3 h-3 transition-transform group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                         </button>
-                        <div class="absolute left-0 mt-2 w-52 rounded-xl bg-studio/95 backdrop-blur-xl border border-white/10 shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 z-50 overflow-hidden">
+                        <div class="absolute left-0 mt-2 w-52 rounded-xl bg-studio/95 backdrop-blur-xl border border-white/10 shadow-2xl opacity-0 invisible pointer-events-none group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto transition-all duration-300 z-50 overflow-hidden">
                             <a href="${root}calculators.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-neon uppercase tracking-widest border-b border-white/5">Calculators</a>
                             <a href="${root}education.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-b border-white/5">Education Hub</a>
                             <a href="${root}ledger.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-neon uppercase tracking-widest flex items-center justify-between border-b border-white/5">
@@ -452,7 +452,7 @@ function injectTerminalAICopilot() {
 
     // 1. Create and inject the upgraded modal HTML structure
     const modalHTML = `
-        <div id="terminal-ai-modal" class="hidden fixed inset-0 z-[1000] bg-background/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 opacity-0 transition-opacity duration-300">
+        <div id="terminal-ai-modal" class="hidden pointer-events-none fixed inset-0 z-[1000] bg-background/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 opacity-0 transition-opacity duration-300">
             <div id="terminal-ai-content" class="bg-studio/95 backdrop-blur-2xl border border-cyanAccent/30 rounded-3xl shadow-[0_0_60px_rgba(6,182,212,0.2)] w-full max-w-4xl flex flex-col h-[84vh] max-h-[780px] overflow-hidden relative transform scale-95 transition-all duration-300">
 
                 <!-- Reactive Ambient Inner Glow Orbs -->
@@ -765,7 +765,7 @@ function injectTerminalAICopilot() {
     function openAIModal() {
         if (!aiModalWindow || !aiModalContent) return;
         refreshModalQuotaPill();
-        aiModalWindow.classList.remove('hidden');
+        aiModalWindow.classList.remove('hidden', 'pointer-events-none');
         setTimeout(() => {
             aiModalWindow.classList.remove('opacity-0');
             aiModalContent.classList.remove('scale-95');
@@ -775,7 +775,7 @@ function injectTerminalAICopilot() {
 
     function closeAI() {
         if (!aiModalWindow || !aiModalContent) return;
-        aiModalWindow.classList.add('opacity-0');
+        aiModalWindow.classList.add('opacity-0', 'pointer-events-none');
         aiModalContent.classList.add('scale-95');
         setTimeout(() => {
             aiModalWindow.classList.add('hidden');
@@ -1093,7 +1093,7 @@ function injectAuthModal() {
     const root = isSubdir ? '../' : '';
 
     const authModalHTML = `
-        <div id="terminal-auth-modal" class="hidden fixed inset-0 z-[1100] bg-background/80 backdrop-blur-md flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div id="terminal-auth-modal" class="hidden pointer-events-none fixed inset-0 z-[1100] bg-background/80 backdrop-blur-md flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
             <div id="terminal-auth-card" class="bg-studio/95 backdrop-blur-2xl border border-white/15 rounded-3xl p-7 sm:p-8 max-w-md w-full shadow-[0_0_50px_rgba(0,0,0,0.8)] relative overflow-hidden transform scale-95 transition-all duration-300">
 
                 <!-- Ambient Top Glow -->
@@ -1330,7 +1330,7 @@ function injectAuthModal() {
             mobileMenu.classList.add('hidden');
         }
 
-        modalEl.classList.remove('hidden');
+        modalEl.classList.remove('hidden', 'pointer-events-none');
         setTimeout(() => {
             modalEl.classList.remove('opacity-0');
             cardEl.classList.remove('scale-95');
@@ -1340,7 +1340,7 @@ function injectAuthModal() {
 
     window.closeAuthModal = function () {
         if (!modalEl || !cardEl) return;
-        modalEl.classList.add('opacity-0');
+        modalEl.classList.add('opacity-0', 'pointer-events-none');
         cardEl.classList.add('scale-95');
         setTimeout(() => {
             modalEl.classList.add('hidden');
@@ -2007,10 +2007,18 @@ function injectMobilePWAPolish() {
         html {
             background-color: #020617 !important;
             color-scheme: dark;
+            overflow-x: clip !important;
+            overflow-y: auto;
+            height: auto;
+            overscroll-behavior-y: none;
+            -webkit-tap-highlight-color: transparent;
         }
-        html, body {
+        body {
             background-color: #020617;
-            overflow-x: hidden;
+            overflow-x: clip !important;
+            overflow-y: visible;
+            min-height: 100svh;
+            height: auto;
             overscroll-behavior-y: none;
             -webkit-tap-highlight-color: transparent;
         }
@@ -2019,7 +2027,7 @@ function injectMobilePWAPolish() {
             to { opacity: 1; }
         }
         body {
-            animation: terminalPwaFadeIn 160ms ease-out both;
+            animation: terminalPwaFadeIn 160ms ease-out;
         }
         @media (prefers-reduced-motion: reduce) {
             body {
