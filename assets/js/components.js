@@ -293,13 +293,18 @@ function renderGlobalComponents() {
                     
                     ${desktopFocusBtnHtml}
 
+                    <button type="button" id="terminal-pwa-install-btn" class="hidden px-2.5 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent/25 border border-cyanAccent/45 text-cyanAccent hover:text-white font-mono text-[10px] font-bold uppercase tracking-widest transition-all cursor-pointer items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[0_0_12px_rgba(6,182,212,0.18)]" aria-label="Install Terminal Software App">
+                        <span aria-hidden="true" class="leading-none">⬇</span>
+                        <span>INSTALL APP</span>
+                    </button>
+
                     <div id="desktop-auth-container" class="flex items-center gap-4 ml-2 pl-4 border-l border-white/10">
                     </div>
                 </div>
                 
                 <div class="md:hidden flex items-center">
                     ${mobileFocusBtnHtml}
-                    <button id="mobile-menu-btn" class="text-slate-400 hover:text-white p-2 transition focus:outline-none">
+                    <button id="mobile-menu-btn" aria-label="Open Navigation Menu" class="text-slate-400 hover:text-white p-2 transition focus:outline-none">
                         <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
                     </button>
                 </div>
@@ -343,6 +348,11 @@ function renderGlobalComponents() {
                 <a href="${root}store.html" class="block px-4 py-2 text-white">Store</a>
                 <a href="${root}account.html" class="block px-4 py-2 text-brand">Account</a>
 
+                <button type="button" id="terminal-pwa-install-mobile-btn" class="hidden w-full items-center justify-center gap-2 px-4 py-3 mt-2 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent/25 border border-cyanAccent/45 text-cyanAccent font-mono text-xs font-black uppercase tracking-widest transition-all cursor-pointer shadow-[0_0_14px_rgba(6,182,212,0.18)]" aria-label="Install Terminal Software App">
+                    <span aria-hidden="true" class="leading-none">⬇</span>
+                    <span>INSTALL APP</span>
+                </button>
+
                 <div id="mobile-auth-container" class="pt-2">
                 </div>
             </div>
@@ -355,7 +365,7 @@ function renderGlobalComponents() {
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center text-sm text-slate-500 font-medium gap-8 md:gap-4">
             
             <div class="flex items-center gap-3">
-                <img src="${root}assets/images/teminal-logo.jpg" alt="Icon" class="h-8 w-auto grayscale opacity-50 rounded" onerror="this.src='${root}assets/images/favicon.png'">
+                <img src="${root}assets/images/teminal-logo.jpg" alt="Icon" class="h-8 w-auto grayscale opacity-50 rounded" onerror="this.src='${root}favicon.svg'">
                 &copy; 2026 Terminal Software.
             </div>
             
@@ -1984,21 +1994,422 @@ function initGameViewportFitAndFocusMode() {
     }
 }
 
+// ----------------------------------------------------------------------
+// MOBILE WEB APP LAUNCH, SAFE-AREA POLISH, SW & IN-APP PWA INSTALL UI
+// ----------------------------------------------------------------------
+function injectMobilePWAPolish() {
+    if (typeof document === 'undefined' || !document.head || typeof document.createElement !== 'function' || typeof document.getElementById !== 'function') return;
+    if (document.getElementById('terminal-pwa-polish')) return;
+
+    const styleEl = document.createElement('style');
+    styleEl.id = 'terminal-pwa-polish';
+    styleEl.textContent = `
+        html {
+            background-color: #020617 !important;
+            color-scheme: dark;
+        }
+        html, body {
+            background-color: #020617;
+            overflow-x: hidden;
+            overscroll-behavior-y: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        @keyframes terminalPwaFadeIn {
+            from { opacity: 0.01; }
+            to { opacity: 1; }
+        }
+        body {
+            animation: terminalPwaFadeIn 160ms ease-out both;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            body {
+                animation: none !important;
+            }
+        }
+        /* Standalone iOS/Android Safe-Area Insets (Dynamic Island / Notch / Home Bar) */
+        #global-nav {
+            padding-top: env(safe-area-inset-top, 0px);
+        }
+        #global-footer {
+            padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1.5rem);
+        }
+        #cookie-banner,
+        .touch-controls-only,
+        .bj-controls-dock,
+        [data-mobile-bottom-bar] {
+            padding-bottom: max(env(safe-area-inset-bottom, 0px), 0.35rem);
+        }
+        #terminal-focus-pill {
+            top: calc(env(safe-area-inset-top, 0px) + 0.55rem);
+        }
+        /* Prevent iOS Safari input auto-zoom on mobile (< 768px) */
+        @media (max-width: 767px) {
+            input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]),
+            select,
+            textarea {
+                font-size: max(16px, 1rem) !important;
+            }
+        }
+    `;
+    document.head.appendChild(styleEl);
+
+    if (!window.__terminalPwaPageshowBound) {
+        window.__terminalPwaPageshowBound = true;
+        window.addEventListener('pageshow', (e) => {
+            if (e.persisted && document.body) {
+                document.body.style.opacity = '1';
+            }
+        });
+    }
+}
+
+function registerTerminalServiceWorker() {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+    if (window.location.protocol === 'file:' || window.__terminalSwRegistered) return;
+    window.__terminalSwRegistered = true;
+
+    const registerNow = () => {
+        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+            .then((reg) => {
+                if (reg && typeof reg.update === 'function') {
+                    reg.update().catch(() => {});
+                }
+            })
+            .catch(() => {});
+    };
+
+    if (document.readyState === 'complete') {
+        registerNow();
+    } else {
+        window.addEventListener('load', registerNow, { once: true });
+    }
+}
+
+const TERMINAL_PWA_DISMISS_KEY = 'terminal_pwa_dismissed';
+const TERMINAL_PWA_DISMISS_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const TERMINAL_PWA_BANNER_DELAY_MS = 3000; // 3-second delay
+
+function isTerminalStandaloneMode(win) {
+    const w = win || (typeof window !== 'undefined' ? window : null);
+    if (!w) return false;
+    try {
+        if (w.matchMedia && w.matchMedia('(display-mode: standalone)').matches) return true;
+    } catch (_e) {}
+    return Boolean(w.navigator && w.navigator.standalone === true);
+}
+
+function isTerminalIOSSafari(nav) {
+    const n = nav || (typeof navigator !== 'undefined' ? navigator : null);
+    if (!n) return false;
+    return /iphone|ipad|ipod/i.test(n.userAgent || '') && !n.standalone;
+}
+
+function isPwaBannerDismissedRecently(storage, nowMs) {
+    const store = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+    if (!store) return false;
+    try {
+        const raw = store.getItem(TERMINAL_PWA_DISMISS_KEY);
+        if (!raw) return false;
+        const ts = Number(raw);
+        if (!Number.isFinite(ts) || ts <= 0) return false;
+        const now = typeof nowMs === 'number' ? nowMs : Date.now();
+        return (now - ts) < TERMINAL_PWA_DISMISS_TTL_MS;
+    } catch (_e) {
+        return false;
+    }
+}
+
+function markPwaBannerDismissed(storage, nowMs) {
+    const store = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+    if (!store) return;
+    try {
+        const now = typeof nowMs === 'number' ? nowMs : Date.now();
+        store.setItem(TERMINAL_PWA_DISMISS_KEY, String(now));
+    } catch (_e) {}
+}
+
+// Early capture of beforeinstallprompt in case browser fires it before DOMContentLoaded
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !window.__terminalEarlyInstallPromptBound) {
+    window.__terminalEarlyInstallPromptBound = true;
+    window._deferredInstallPrompt = window._deferredInstallPrompt || null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        window._deferredInstallPrompt = e;
+        if (typeof window.__terminalOnBeforeInstallPrompt === 'function') {
+            window.__terminalOnBeforeInstallPrompt(e);
+        }
+    });
+    window.addEventListener('appinstalled', () => {
+        window._deferredInstallPrompt = null;
+        if (typeof window.__terminalOnAppInstalled === 'function') {
+            window.__terminalOnAppInstalled();
+        }
+    });
+}
+
+function initPWAInstallUI() {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    if (typeof document.createElement !== 'function') return;
+
+    const isSubdir = isTerminalGamePage() || window.location.pathname.includes('/tutorials/');
+    const root = isSubdir ? '../' : '/';
+    const faviconSrc = `${root}favicon.svg`;
+
+    let bannerTimerId = null;
+
+    function clearBannerTimer() {
+        if (bannerTimerId !== null) {
+            clearTimeout(bannerTimerId);
+            bannerTimerId = null;
+        }
+    }
+
+    function hideInstallBanner(persistDismiss) {
+        clearBannerTimer();
+        if (persistDismiss) {
+            markPwaBannerDismissed();
+        }
+        const existing = document.getElementById('terminal-pwa-banner');
+        if (!existing) return;
+        existing.classList.add('opacity-0', 'translate-y-4', 'md:-translate-y-4', 'pointer-events-none');
+        existing.classList.remove('opacity-100', 'translate-y-0');
+        setTimeout(() => {
+            if (existing.parentNode) existing.remove();
+        }, 260);
+    }
+
+    function syncInstallButtons() {
+        const deskBtn = document.getElementById('terminal-pwa-install-btn');
+        const mobBtn = document.getElementById('terminal-pwa-install-mobile-btn');
+        const show = !isTerminalStandaloneMode() && Boolean(window._deferredInstallPrompt);
+
+        [deskBtn, mobBtn].forEach((btn) => {
+            if (!btn) return;
+            btn.classList.toggle('hidden', !show);
+            btn.classList.toggle('flex', show);
+        });
+    }
+
+    async function triggerNativeInstall() {
+        const promptEvent = window._deferredInstallPrompt;
+        if (!promptEvent || typeof promptEvent.prompt !== 'function') {
+            syncInstallButtons();
+            return;
+        }
+        try {
+            await promptEvent.prompt();
+            if (promptEvent.userChoice) {
+                await promptEvent.userChoice;
+            }
+        } catch (_e) {}
+        window._deferredInstallPrompt = null;
+        hideInstallBanner(false);
+        syncInstallButtons();
+    }
+
+    function showInstallBanner(mode) {
+        if (isTerminalStandaloneMode() || isPwaBannerDismissedRecently()) return;
+        if (mode === 'native' && !window._deferredInstallPrompt) return;
+        if (mode === 'ios' && !isTerminalIOSSafari()) return;
+
+        // Avoid duplicate banner
+        const existing = document.getElementById('terminal-pwa-banner');
+        if (existing) existing.remove();
+
+        const isIOSMode = mode === 'ios';
+        const actionHtml = isIOSMode
+            ? `
+                <div class="mt-3 flex items-center justify-between gap-2 rounded-xl bg-white/[0.04] border border-cyanAccent/25 px-2.5 py-2">
+                    <div class="text-[11px] font-mono text-slate-200 leading-snug">
+                        <span class="whitespace-nowrap">Tap Share <svg class="w-3.5 h-3.5 text-cyanAccent inline-block align-[-2px] mx-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></span>
+                        <span>&rarr; <strong class="text-white whitespace-nowrap">&ldquo;Add to Home Screen&rdquo;</strong></span>
+                    </div>
+                    <button type="button" id="terminal-pwa-ios-gotit" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-[#06b6d4] to-[#10b981] text-[#020617] font-heading font-black text-[10px] uppercase tracking-wider hover:brightness-110 transition cursor-pointer shadow-[0_0_12px_rgba(16,185,129,0.3)]">
+                        GOT IT
+                    </button>
+                </div>
+            `
+            : `
+                <div class="mt-3 flex items-center gap-2">
+                    <button type="button" id="terminal-pwa-banner-install-btn" class="flex-1 py-2 px-3.5 rounded-xl bg-gradient-to-r from-[#06b6d4] via-[#14b8a6] to-[#10b981] hover:brightness-110 text-[#020617] font-heading font-black text-xs uppercase tracking-widest transition-all shadow-[0_0_20px_rgba(6,182,212,0.38)] cursor-pointer flex items-center justify-center gap-1.5">
+                        <span aria-hidden="true">⬇</span>
+                        <span>INSTALL</span>
+                    </button>
+                    <button type="button" id="terminal-pwa-banner-later-btn" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-400 hover:text-white font-mono text-[10px] font-bold uppercase tracking-wider transition cursor-pointer">
+                        LATER
+                    </button>
+                </div>
+            `;
+
+        const banner = document.createElement('aside');
+        banner.id = 'terminal-pwa-banner';
+        banner.setAttribute('role', 'region');
+        banner.setAttribute('aria-label', 'Install Terminal Software App');
+        banner.setAttribute('data-pwa-mode', mode);
+        banner.className = [
+            'fixed z-[1060] transition-all duration-300 ease-out',
+            'left-1/2 -translate-x-1/2 w-[calc(100vw-1.5rem)] max-w-[390px]',
+            'md:left-auto md:translate-x-0 md:right-5 md:top-[84px] md:bottom-auto md:w-[370px]',
+            'opacity-0 translate-y-4 md:-translate-y-4 pointer-events-none'
+        ].join(' ');
+        // Keep mobile banner cleanly above the iOS/Android safe-area home bar
+        banner.style.bottom = 'calc(env(safe-area-inset-bottom, 0px) + 0.85rem)';
+
+        banner.innerHTML = `
+            <div class="relative overflow-hidden rounded-2xl bg-[#0f172a]/95 backdrop-blur-xl border border-cyanAccent/40 p-3.5 shadow-[0_14px_40px_rgba(2,6,23,0.85),0_0_24px_rgba(6,182,212,0.18)]">
+                <div class="pointer-events-none absolute -top-10 -right-10 w-32 h-32 rounded-full bg-cyanAccent/15 blur-2xl"></div>
+                <div class="pointer-events-none absolute -bottom-10 -left-10 w-28 h-28 rounded-full bg-emerald-400/10 blur-2xl"></div>
+                <div class="relative z-10 flex items-start gap-3">
+                    <img src="${faviconSrc}" alt="Terminal Software" class="w-11 h-11 rounded-xl shrink-0 border border-brand/35 shadow-[0_0_14px_rgba(245,158,11,0.25)] bg-[#020617]">
+                    <div class="min-w-0 flex-1 pr-5">
+                        <div class="font-heading text-xs sm:text-[13px] font-black uppercase tracking-wider text-white leading-tight">
+                            INSTALL TERMINAL SOFTWARE
+                        </div>
+                        <p class="mt-1 font-mono text-[11px] text-slate-300 leading-snug">
+                            Instant access to Terminal AI, Live Ledger &amp; 15 Arcade Games
+                        </p>
+                    </div>
+                    <button type="button" id="terminal-pwa-banner-close" aria-label="Dismiss Install Banner" class="absolute -top-0.5 -right-0.5 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition cursor-pointer leading-none text-sm font-bold">
+                        &#10005;
+                    </button>
+                </div>
+                <div class="relative z-10">
+                    ${actionHtml}
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(banner);
+
+        // On desktop (>= 768px), clear inline bottom so md:top-[84px] controls position cleanly
+        const syncPosition = () => {
+            if (window.innerWidth >= 768) {
+                banner.style.bottom = '';
+            } else {
+                banner.style.bottom = 'calc(env(safe-area-inset-bottom, 0px) + 0.85rem)';
+            }
+        };
+        syncPosition();
+        if (!window.__terminalPwaResizeBound) {
+            window.__terminalPwaResizeBound = true;
+            window.addEventListener('resize', () => {
+                const el = document.getElementById('terminal-pwa-banner');
+                if (!el) return;
+                el.style.bottom = window.innerWidth >= 768 ? '' : 'calc(env(safe-area-inset-bottom, 0px) + 0.85rem)';
+            });
+        }
+
+        const closeBtn = banner.querySelector('#terminal-pwa-banner-close');
+        const laterBtn = banner.querySelector('#terminal-pwa-banner-later-btn');
+        const iosGotItBtn = banner.querySelector('#terminal-pwa-ios-gotit');
+        const installBtn = banner.querySelector('#terminal-pwa-banner-install-btn');
+
+        if (closeBtn) closeBtn.addEventListener('click', () => hideInstallBanner(true));
+        if (laterBtn) laterBtn.addEventListener('click', () => hideInstallBanner(true));
+        if (iosGotItBtn) iosGotItBtn.addEventListener('click', () => hideInstallBanner(true));
+        if (installBtn) installBtn.addEventListener('click', triggerNativeInstall);
+
+        requestAnimationFrame(() => {
+            banner.classList.remove('opacity-0', 'translate-y-4', 'md:-translate-y-4', 'pointer-events-none');
+            banner.classList.add('opacity-100', 'translate-y-0');
+        });
+    }
+
+    function scheduleInstallBanner(mode) {
+        if (isTerminalStandaloneMode() || isPwaBannerDismissedRecently()) return;
+        clearBannerTimer();
+        bannerTimerId = setTimeout(() => {
+            bannerTimerId = null;
+            showInstallBanner(mode);
+        }, TERMINAL_PWA_BANNER_DELAY_MS);
+    }
+
+    ['terminal-pwa-install-btn', 'terminal-pwa-install-mobile-btn'].forEach((id) => {
+        const btn = document.getElementById(id);
+        if (btn && !btn.dataset.pwaBound) {
+            btn.dataset.pwaBound = '1';
+            btn.addEventListener('click', triggerNativeInstall);
+        }
+    });
+
+    window.__terminalOnBeforeInstallPrompt = () => {
+        syncInstallButtons();
+        scheduleInstallBanner('native');
+    };
+
+    window.__terminalOnAppInstalled = () => {
+        window._deferredInstallPrompt = null;
+        hideInstallBanner(false);
+        syncInstallButtons();
+    };
+
+    // Subtle offline banner only when connectivity drops
+    function syncOfflineToast() {
+        const offline = navigator.onLine === false;
+        let toast = document.getElementById('terminal-offline-toast');
+        if (!offline) {
+            if (toast) toast.remove();
+            return;
+        }
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'terminal-offline-toast';
+            toast.setAttribute('role', 'status');
+            toast.setAttribute('data-mobile-bottom-bar', 'true');
+            toast.className = 'fixed bottom-3 left-3 z-[1050] flex items-center gap-2 rounded-xl bg-amber-500/95 text-background px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider shadow-lg';
+            toast.innerHTML = '<span class="h-2 w-2 rounded-full bg-background animate-pulse"></span><span>Offline Mode — Cached View</span>';
+            document.body.appendChild(toast);
+        }
+    }
+
+    if (!window.__terminalOfflineListenersBound) {
+        window.__terminalOfflineListenersBound = true;
+        window.addEventListener('online', syncOfflineToast);
+        window.addEventListener('offline', syncOfflineToast);
+    }
+
+    syncInstallButtons();
+    syncOfflineToast();
+
+    // If beforeinstallprompt already fired before DOMContentLoaded, schedule native banner now;
+    // otherwise on iOS Safari (non-standalone), schedule the iOS fallback banner after 3 seconds.
+    if (!isTerminalStandaloneMode()) {
+        if (window._deferredInstallPrompt) {
+            scheduleInstallBanner('native');
+        } else if (isTerminalIOSSafari()) {
+            scheduleInstallBanner('ios');
+        }
+    }
+}
+
+// Inject dark-mode PWA styles immediately to prevent white flash on launch
+injectMobilePWAPolish();
+
 window.TERMINAL_GAME_SUBDIRS = TERMINAL_GAME_SUBDIRS;
 window.isTerminalGamePage = isTerminalGamePage;
 window.updateAuthStatus = updateAuthStatus;
+window.injectMobilePWAPolish = injectMobilePWAPolish;
+window.isTerminalStandaloneMode = isTerminalStandaloneMode;
+window.isTerminalIOSSafari = isTerminalIOSSafari;
+window.isPwaBannerDismissedRecently = isPwaBannerDismissedRecently;
+window.markPwaBannerDismissed = markPwaBannerDismissed;
 
 // Ensure components populate right after load
 function setupSmartNavbar() {
+    injectMobilePWAPolish();
     renderGlobalComponents();
     injectAuthModal(); // Inject Global Glassmorphic Sign-In Modal
     updateAuthStatus();
     injectTerminalAICopilot(); // Inject AI Modal globally
     initGameViewportFitAndFocusMode(); // Inject Viewport-Fit & Focus Mode on game pages
+    initPWAInstallUI(); // Wire floating PWA Install banner, iOS fallback & navbar button
+    registerTerminalServiceWorker(); // Ensure Network-First SW is registered site-wide
 }
 
 document.addEventListener('DOMContentLoaded', () => {
     injectGEOSchema();
     setupSmartNavbar();
 });
+
+
 
