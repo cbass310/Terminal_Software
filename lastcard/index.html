@@ -59,6 +59,207 @@
         .shout-alert-pulse {
             animation: shoutPulse 0.85s infinite ease-in-out;
         }
+
+        /* Compact Laptop & Focus Mode Fit for Last Card */
+        @media (max-height: 820px) and (min-width: 768px) {
+            :root { --card-scale: 0.82; }
+            body.terminal-game-page main > header { margin-bottom: 0 !important; padding: 0.35rem 0.8rem !important; }
+            .lc-telemetry-bar > div { padding: 0.2rem 0.6rem !important; }
+            .lc-arena-section { padding: 0.55rem 0.85rem !important; gap: 0.45rem !important; }
+            #ai-bots-row > div { padding: 0.35rem 0.6rem !important; }
+            .lc-center-table { margin-top: 0 !important; margin-bottom: 0 !important; padding: 0.45rem 0.8rem !important; gap: 0.45rem !important; }
+            .lc-ticker-bar { padding: 0.28rem 0.6rem !important; }
+            .lc-center-cluster { padding-top: 0 !important; padding-bottom: 0 !important; gap: 1.5rem !important; }
+            .lc-hand-dock { padding: 0.45rem 0.7rem !important; gap: 0.35rem !important; }
+            #player-hand-container { min-height: 102px !important; padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; }
+            .lc-arena-section .group\/card,
+            .lc-arena-section #draw-pile-slot > div { width: 4.6rem !important; height: 6.25rem !important; padding: 0.32rem !important; border-radius: 0.85rem !important; }
+            .lc-arena-section .group\/card > div:nth-child(2) { width: 2.25rem !important; height: 2.25rem !important; border-radius: 0.65rem !important; }
+            .lc-arena-section .group\/card > div:nth-child(2) span { font-size: 1.2rem !important; }
+            main > section:last-of-type { padding: 0.45rem 0.75rem !important; }
+        }
+        @media (max-height: 780px) and (min-width: 768px) {
+            body.terminal-game-page main { gap: 0.35rem !important; row-gap: 0.35rem !important; }
+            body.terminal-game-page main > header { padding: 0.32rem 0.75rem !important; margin-bottom: 0 !important; }
+            body.terminal-game-page main > header a,
+            body.terminal-game-page main > header button { padding-top: 0.26rem !important; padding-bottom: 0.26rem !important; font-size: 10px !important; }
+            .lc-telemetry-bar > div { padding: 0.16rem 0.55rem !important; }
+            .lc-arena-section { padding: 0.45rem 0.75rem !important; gap: 0.4rem !important; }
+            #ai-bots-row { gap: 0.5rem !important; }
+            #ai-bots-row > div {
+                flex-direction: row !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                padding: 0.32rem 0.7rem !important;
+                gap: 0.5rem !important;
+                border-radius: 0.85rem !important;
+            }
+            #ai-bots-row > div > div:last-child { padding-top: 0 !important; gap: 0.45rem !important; }
+            .lc-center-table { padding: 0.35rem 0.7rem !important; gap: 0.35rem !important; }
+            .lc-ticker-bar { padding: 0.22rem 0.55rem !important; }
+            .lc-center-cluster { padding-top: 0 !important; padding-bottom: 0 !important; gap: 1.35rem !important; }
+            .lc-center-cluster > div { gap: 0.2rem !important; }
+            .lc-hand-dock { padding: 0.4rem 0.65rem !important; gap: 0.3rem !important; }
+            #player-hand-container { min-height: 94px !important; padding-top: 0.2rem !important; padding-bottom: 0.2rem !important; gap: 0.4rem !important; }
+            .lc-arena-section .tce-card.tce-size-md,
+            .lc-arena-section .group\/card,
+            .lc-arena-section #draw-pile-slot > div {
+                width: var(--tce-card-w, 62px) !important;
+                height: var(--tce-card-h, 88px) !important;
+                padding: 0.26rem !important;
+                border-radius: 0.75rem !important;
+            }
+            .lc-arena-section .tce-color-card .tce-center-emblem,
+            .lc-arena-section .group\/card > div:nth-child(2) {
+                width: 1.9rem !important;
+                height: 1.9rem !important;
+                border-radius: 0.55rem !important;
+            }
+            .lc-arena-section .tce-color-card .tce-center-emblem span,
+            .lc-arena-section .group\/card > div:nth-child(2) span { font-size: 1rem !important; }
+            main > section:last-of-type { padding: 0.35rem 0.65rem !important; }
+        }
+        body.terminal-focus-mode main > header { margin-bottom: 0 !important; padding: 0.32rem 10.75rem 0.32rem 0.8rem !important; }
+        body.terminal-focus-mode .lc-telemetry-bar > div { padding: 0.2rem 0.55rem !important; }
+        body.terminal-focus-mode .lc-arena-section { padding: 0.6rem 0.9rem !important; gap: 0.45rem !important; }
+        body.terminal-focus-mode .lc-center-table { padding: 0.5rem 0.85rem !important; gap: 0.45rem !important; }
+        body.terminal-focus-mode .lc-hand-dock { padding: 0.45rem 0.7rem !important; gap: 0.35rem !important; }
+        body.terminal-focus-mode #player-hand-container { min-height: 108px !important; padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; }
+
+        /* Mobile-First Zero-Scroll Layout (phones 375px-430px, strictly <= 767px) */
+        @media (max-width: 767px) {
+            .lc-telemetry-bar {
+                margin-top: 0 !important;
+                padding-top: 0 !important;
+            }
+            .lc-arena-section {
+                padding: 0.45rem !important;
+                gap: 0.4rem !important;
+                border-radius: 1rem !important;
+            }
+            /* Slim 3-column mini-pills for AI bots: [Name] • [7] */
+            #ai-bots-row {
+                gap: 0.25rem !important;
+            }
+            #ai-bots-row > div {
+                padding: 0.25rem 0.38rem !important;
+                border-radius: 0.65rem !important;
+                flex-direction: row !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                gap: 0.2rem !important;
+            }
+            #ai-bots-row > div > div:first-child {
+                min-width: 0 !important;
+                gap: 0.2rem !important;
+            }
+            #ai-bots-row > div > div:first-child > div {
+                gap: 0.25rem !important;
+            }
+            #ai-bots-row > div > div:first-child span.font-heading {
+                font-size: 9.5px !important;
+            }
+            #ai-bots-row > div > div:last-child {
+                padding-top: 0 !important;
+                gap: 0 !important;
+                shrink: 0;
+            }
+            #ai-bots-row > div > div:last-child > div.pl-1 {
+                display: none !important;
+            }
+            #ai-bots-row > div > div:last-child span {
+                font-size: 9.5px !important;
+                white-space: nowrap !important;
+            }
+            /* Center Table: single 3-column horizontal row */
+            .lc-center-table {
+                margin: 0 !important;
+                padding: 0.4rem 0.38rem !important;
+                gap: 0.35rem !important;
+                border-radius: 0.85rem !important;
+            }
+            .lc-ticker-bar {
+                padding: 0.24rem 0.45rem !important;
+                border-radius: 0.55rem !important;
+            }
+            #live-action-ticker {
+                font-size: 10px !important;
+            }
+            #turn-owner-pill {
+                font-size: 8.5px !important;
+                padding: 0.14rem 0.38rem !important;
+            }
+            .lc-center-cluster {
+                display: grid !important;
+                grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+                align-items: center !important;
+                justify-items: center !important;
+                gap: 0.375rem !important;
+                padding-top: 0.25rem !important;
+                padding-bottom: 0.25rem !important;
+                width: 100% !important;
+            }
+            .lc-center-cluster > div {
+                min-width: 0 !important;
+                gap: 0.22rem !important;
+                width: 100% !important;
+            }
+            .lc-center-cluster span.uppercase {
+                font-size: 8px !important;
+            }
+            #draw-action-btn {
+                padding: 0.18rem 0.38rem !important;
+                font-size: 8.5px !important;
+            }
+            #active-color-pill {
+                padding: 0.24rem 0.55rem !important;
+                font-size: 10px !important;
+                border-radius: 0.6rem !important;
+            }
+            .lc-arena-section .tce-card.tce-size-md,
+            .lc-arena-section .group\/card,
+            .lc-arena-section #draw-pile-slot > div {
+                width: var(--tce-card-w, 54px) !important;
+                height: var(--tce-card-h, 76px) !important;
+                padding: 0.22rem !important;
+                border-radius: 0.65rem !important;
+            }
+            .lc-arena-section .tce-color-card .tce-center-emblem,
+            .lc-arena-section .group\/card > div:nth-child(2) {
+                width: 1.65rem !important;
+                height: 1.65rem !important;
+                border-radius: 0.45rem !important;
+            }
+            .lc-arena-section .tce-color-card .tce-center-emblem span,
+            .lc-arena-section .group\/card > div:nth-child(2) span {
+                font-size: 0.92rem !important;
+            }
+            /* Operator Hand Dock directly underneath */
+            .lc-hand-dock {
+                padding: 0.42rem 0.45rem !important;
+                gap: 0.3rem !important;
+                border-radius: 0.85rem !important;
+            }
+            .lc-hand-dock h2 {
+                font-size: 11px !important;
+            }
+            #playable-hint-badge {
+                display: none !important;
+            }
+            #sort-hand-btn,
+            #last-card-shout-btn {
+                padding: 0.24rem 0.48rem !important;
+                font-size: 9.5px !important;
+                border-radius: 0.55rem !important;
+            }
+            #player-hand-container {
+                min-height: 88px !important;
+                padding-top: 0.2rem !important;
+                padding-bottom: 0.2rem !important;
+                gap: 0.35rem !important;
+                flex-wrap: nowrap !important;
+            }
+        }
     </style>
 </head>
 <body class="bg-background text-slate-200 font-sans min-h-screen flex flex-col selection:bg-roseAccent selection:text-white">
@@ -139,7 +340,7 @@
         </header>
 
         <!-- TOP TELEMETRY BAR -->
-        <section class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <section class="lc-telemetry-bar grid grid-cols-2 sm:grid-cols-5 gap-2">
             <div class="bg-studio/85 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
                 <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">TURN</span>
                 <span id="stat-turn-count" class="font-mono text-sm sm:text-base font-black text-white">1</span>
@@ -163,7 +364,7 @@
         </section>
 
         <!-- MAIN 4-PLAYER ARENA TABLE -->
-        <section class="bg-studio/90 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col justify-between gap-4 relative overflow-hidden">
+        <section class="lc-arena-section bg-studio/90 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col justify-between gap-4 relative overflow-hidden">
 
             <!-- Subtle Table Grid Aura -->
             <div id="arena-ambient-aura" class="pointer-events-none absolute inset-0 opacity-20 transition-all duration-500" style="background: radial-gradient(circle at 50% 48%, rgba(6, 182, 212, 0.35), transparent 68%);"></div>
@@ -174,10 +375,10 @@
             </div>
 
             <!-- CENTER TABLE: DRAW PILE + ACTIVE COLOR & DIRECTION + DISCARD PILE -->
-            <div class="relative z-10 my-1 py-4 px-3 sm:px-6 rounded-2xl bg-background/85 border border-white/10 flex flex-col items-center justify-center gap-3.5 shadow-inner">
+            <div class="lc-center-table relative z-10 my-1 py-4 px-3 sm:px-6 rounded-2xl bg-background/85 border border-white/10 flex flex-col items-center justify-center gap-3.5 shadow-inner">
 
                 <!-- Live Action Ticker Bar -->
-                <div class="w-full max-w-2xl flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-studio/95 border border-white/10">
+                <div class="lc-ticker-bar w-full max-w-2xl flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-studio/95 border border-white/10">
                     <div class="flex items-center gap-2 min-w-0">
                         <span id="ticker-pulse-dot" class="w-2 h-2 rounded-full bg-cyanAccent animate-ping shrink-0"></span>
                         <span id="live-action-ticker" class="font-mono text-xs sm:text-sm font-bold text-white truncate">
@@ -190,7 +391,7 @@
                 </div>
 
                 <!-- Center Cards & Telemetry Cluster -->
-                <div class="flex flex-wrap items-center justify-center gap-5 sm:gap-10 py-1">
+                <div class="lc-center-cluster flex flex-wrap items-center justify-center gap-5 sm:gap-10 py-1">
 
                     <!-- Draw Pile -->
                     <div class="flex flex-col items-center gap-1.5">
@@ -252,7 +453,7 @@
             </div>
 
             <!-- BOTTOM ROW: PLAYER HAND + LAST CARD! SHOUT BUTTON -->
-            <div class="relative z-10 bg-background/80 border border-white/10 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3">
+            <div class="lc-hand-dock relative z-10 bg-background/80 border border-white/10 rounded-2xl p-3.5 sm:p-4 flex flex-col gap-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2.5">
                         <span class="w-2 h-2 rounded-full bg-neon"></span>

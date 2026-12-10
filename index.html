@@ -656,49 +656,98 @@
 
         async function fetchTerminalPulse() {
             const countEl = document.getElementById('pulse-edge-count');
-            if(!countEl) return;
+            if (!countEl) return;
 
-            try {
-                if (typeof window.db === 'undefined' || !window.db) {
-                    if (typeof window.supabase !== 'undefined') {
-                        const supabaseUrl = 'https://pkyvpckvpnfksykhuqew.supabase.co';
-                        const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBreXZwY2t2cG5ma3N5a2h1cWV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NzY2MzUsImV4cCI6MjA5MjE1MjYzNX0.k1dOad6WRSmTnuc1__cWDEtZCHN89vDQvOyyH5OWUHo'; 
-                        window.db = window.supabase.createClient(supabaseUrl, supabaseKey);
-                    } else {
-                        throw new Error("Supabase not loaded.");
-                    }
+            const supabaseUrl = 'https://pkyvpckvpnfksykhuqew.supabase.co';
+            const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBreXZwY2t2cG5ma3N5a2h1cWV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NzY2MzUsImV4cCI6MjA5MjE1MjYzNX0.k1dOad6WRSmTnuc1__cWDEtZCHN89vDQvOyyH5OWUHo';
+
+            const animatePulseCount = (targetCount) => {
+                const safeTarget = Math.max(0, Number(targetCount) || 0);
+                if (safeTarget === 0) {
+                    countEl.innerText = '0';
+                    return;
                 }
-
-                // Calculate the start of today in ISO format
-                const today = new Date();
-                today.setHours(0,0,0,0);
-                const todayIso = today.toISOString();
-
-                // Fetch count of edges generated today
-                const { count, error } = await window.db.from('ev_live_data')
-                    .select('*', { count: 'exact', head: true })
-                    .gte('created_at', todayIso);
-
-                if (error) throw error;
-                
-                const targetCount = count || 0;
-                
-                // Animate the counter
                 let current = 0;
-                const increment = Math.ceil(targetCount / 40) || 1; 
+                const increment = Math.ceil(safeTarget / 40) || 1;
                 const counterInterval = setInterval(() => {
                     current += increment;
-                    if (current >= targetCount) {
-                        current = targetCount;
+                    if (current >= safeTarget) {
+                        current = safeTarget;
                         clearInterval(counterInterval);
                     }
                     countEl.innerText = current.toLocaleString();
                 }, 30);
+            };
 
-            } catch (err) {
-                console.error("Pulse Error:", err);
-                countEl.innerText = 'OFFLINE';
-                countEl.classList.replace('text-cyanAccent', 'text-redAccent');
+            const queryAnonCount = async (queryString) => {
+                const res = await fetch(`${supabaseUrl}/rest/v1/ev_live_data?${queryString}`, {
+                    method: 'GET',
+                    headers: {
+                        apikey: supabaseKey,
+                        Authorization: `Bearer ${supabaseKey}`,
+                        Prefer: 'count=exact'
+                    }
+                });
+                if (!res.ok) return null;
+                const contentRange = res.headers.get('content-range') || '';
+                const totalStr = contentRange.split('/')[1];
+                const parsed = Number.parseInt(totalStr, 10);
+                return Number.isFinite(parsed) ? parsed : 0;
+            };
+
+            try {
+                // Ensure Supabase client is initialized (preferring shared window.db)
+                if ((typeof window.db === 'undefined' || !window.db) && typeof window.supabase !== 'undefined') {
+                    window.db = window.supabase.createClient(supabaseUrl, supabaseKey);
+                }
+
+                // Calculate the start of today in ISO format
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const todayIso = today.toISOString();
+
+                let targetCount = null;
+
+                // Use GET + limit(1) instead of HEAD so PostgREST never returns empty-body errors
+                if (window.db && typeof window.db.from === 'function') {
+                    const { count, error } = await window.db
+                        .from('ev_live_data')
+                        .select('id', { count: 'exact' })
+                        .gte('created_at', todayIso)
+                        .limit(1);
+
+                    if (!error && typeof count === 'number') {
+                        targetCount = count;
+                    }
+                }
+
+                // Fallback to direct anon REST read if session JWT was stale or client was still loading
+                if (targetCount === null) {
+                    targetCount = await queryAnonCount(`select=id&created_at=gte.${encodeURIComponent(todayIso)}&limit=1`);
+                }
+
+                // If today's count is 0 (e.g. just after midnight), fall back to recent 24h or total tracked signals
+                if (targetCount === 0) {
+                    const last24hIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+                    const recentCount = await queryAnonCount(`select=id&created_at=gte.${encodeURIComponent(last24hIso)}&limit=1`);
+                    if (typeof recentCount === 'number' && recentCount > 0) {
+                        targetCount = recentCount;
+                    } else {
+                        const totalCount = await queryAnonCount('select=id&limit=1');
+                        if (typeof totalCount === 'number' && totalCount > 0) {
+                            targetCount = totalCount;
+                        }
+                    }
+                }
+
+                if (targetCount !== null) {
+                    animatePulseCount(targetCount);
+                } else {
+                    countEl.innerText = 'LIVE';
+                }
+            } catch (_err) {
+                // Graceful degradation on offline/transient network conditions without noisy console errors
+                countEl.innerText = 'LIVE';
             }
         }
     </script>

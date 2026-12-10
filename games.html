@@ -174,7 +174,7 @@
                     <div class="px-3 py-2 rounded-xl bg-studio/80 border border-neon/30 flex items-center gap-2 shadow-[0_0_15px_rgba(57,255,20,0.12)]">
                         <span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>
                         <span class="text-slate-400 uppercase">LIVE ENGINES:</span>
-                        <span class="text-white font-bold">12 ONLINE</span>
+                        <span class="text-white font-bold">15 ONLINE</span>
                     </div>
                     <div class="px-3 py-2 rounded-xl bg-studio/80 border border-white/10 hidden sm:flex items-center gap-2">
                         <span class="text-slate-400 uppercase">CATALOG:</span>
@@ -537,6 +537,71 @@
                     <line x1="3" y1="9" x2="21" y2="9"/>
                     <line x1="3" y1="15" x2="21" y2="15"/>
                 </svg>`
+            },
+            {
+                id: 'neon-blocks',
+                title: 'Neon Blocks',
+                subtitle: 'Falling Matrix // 7-Bag & Daily Seed',
+                category: 'board',
+                categoryLabel: 'BOARD & ARCADE',
+                sportId: null,
+                bestStorageKey: 'terminal_best_neonblocks',
+                href: 'Terminal_Tetris/index.html',
+                status: 'live',
+                featured: false,
+                ctaLabel: 'Launch Matrix',
+                accent: 'cyan',
+                tags: ['neon blocks', 'blocks', 'falling', 'matrix', 'arcade', 'puzzle', 'daily', 'marathon'],
+                description: 'High-speed 10x20 falling-block matrix with deterministic daily seeds, Ghost Piece, Hold queue, and SRS wall kicks.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="14" width="6" height="6" rx="1"/>
+                    <rect x="9" y="14" width="6" height="6" rx="1"/>
+                    <rect x="15" y="14" width="6" height="6" rx="1"/>
+                    <rect x="9" y="8" width="6" height="6" rx="1"/>
+                    <rect x="9" y="2" width="6" height="6" rx="1"/>
+                </svg>`
+            },
+            {
+                id: 'quant-chess',
+                title: 'Quant Chess',
+                subtitle: '8x8 Engine // Alpha-Beta Minimax',
+                category: 'board',
+                categoryLabel: 'BOARD & ARCADE',
+                sportId: null,
+                bestStorageKey: 'terminal_best_chess',
+                href: 'chess/index.html',
+                status: 'live',
+                featured: false,
+                ctaLabel: 'Challenge Engine',
+                accent: 'brand',
+                tags: ['chess', 'quant chess', 'board', 'strategy', 'ai', 'minimax', 'checkmate', '8x8'],
+                description: 'Complete 8x8 dark-mode chess engine with custom cyan & gold vector pieces, castling, en passant, and 3 AI tiers.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-[#f59e0b]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3v3M10.5 4.5h3"/>
+                    <path d="M7 18h10l1-7-3.5 2L12 7l-2.5 6L6 11l1 7z"/>
+                    <line x1="6" y1="21" x2="18" y2="21"/>
+                </svg>`
+            },
+            {
+                id: 'neon-checkers',
+                title: 'Neon Checkers',
+                subtitle: '8x8 Tactics // Multi-Jump Engine',
+                category: 'board',
+                categoryLabel: 'BOARD & ARCADE',
+                sportId: null,
+                bestStorageKey: 'terminal_best_checkers',
+                href: 'checkers/index.html',
+                status: 'live',
+                featured: false,
+                ctaLabel: 'Enter 8x8 Arena',
+                accent: 'roseAmber',
+                tags: ['checkers', 'neon checkers', 'board', 'tactics', 'strategy', 'jumps', 'kings', '8x8'],
+                description: 'Fast 8x8 American Checkers with glowing 3D neon discs, mandatory captures, multi-jump chains, and 3 AI tiers.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-rose-400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="8"/>
+                    <circle cx="12" cy="12" r="4"/>
+                    <path d="M9.5 12.5l1-2 1.5 1.5 1.5-1.5 1 2h-5z"/>
+                </svg>`
             }
         ];
 
@@ -544,6 +609,7 @@
             { id: 'all', label: 'ALL CATEGORIES' },
             { id: 'sports', label: 'SPORTS DYNASTY' },
             { id: 'cards', label: 'CARD & STRATEGY' },
+            { id: 'board', label: 'BOARD & ARCADE' },
             { id: 'tycoon', label: 'TYCOON & SIMS' },
             { id: 'puzzles', label: 'DAILY PUZZLES' }
         ];
@@ -724,6 +790,8 @@
                 href: 'gridiron/index.html',
                 table: 'gridiron_leaderboard',
                 orderCol: 'wins',
+                secondaryOrderCol: 'total_av',
+                statSuffix: 'AV',
                 type: 'record',
                 accentText: 'text-[#39ff14]',
                 borderHover: 'hover:border-[#39ff14]/50'
@@ -733,6 +801,8 @@
                 href: 'hardwood/index.html',
                 table: 'hardwood_leaderboard',
                 orderCol: 'wins',
+                secondaryOrderCol: 'total_ws',
+                statSuffix: 'WS',
                 type: 'record',
                 accentText: 'text-orange-400',
                 borderHover: 'hover:border-orange-400/50'
@@ -742,6 +812,8 @@
                 href: 'baseball/index.html',
                 table: 'baseball_leaderboard',
                 orderCol: 'wins',
+                secondaryOrderCol: 'total_war',
+                statSuffix: 'WAR',
                 type: 'record',
                 accentText: 'text-emerald-400',
                 borderHover: 'hover:border-emerald-400/50'
@@ -751,6 +823,8 @@
                 href: 'hockey/index.html',
                 table: 'hockey_leaderboard',
                 orderCol: 'wins',
+                secondaryOrderCol: 'total_ps',
+                statSuffix: 'PS',
                 type: 'record',
                 accentText: 'text-sky-400',
                 borderHover: 'hover:border-sky-400/50'
@@ -760,9 +834,29 @@
                 href: 'nascar/index.html',
                 table: 'nascar_leaderboard',
                 orderCol: 'wins',
+                secondaryOrderCol: 'total_rating',
+                statSuffix: 'RTG',
                 type: 'record',
                 accentText: 'text-red-400',
                 borderHover: 'hover:border-red-400/50'
+            },
+            {
+                gameTitle: 'Offshore Tycoon',
+                href: 'sportsbook/index.html',
+                table: 'offshore_tycoon_leaderboard',
+                orderCol: 'final_bankroll',
+                type: 'bankroll',
+                accentText: 'text-amber-400',
+                borderHover: 'hover:border-amber-400/50'
+            },
+            {
+                gameTitle: 'Blackjack +EV Blitz',
+                href: 'blackjack/index.html',
+                table: 'blackjack_blitz_leaderboard',
+                orderCol: 'score',
+                type: 'points',
+                accentText: 'text-cyanAccent',
+                borderHover: 'hover:border-cyanAccent/50'
             },
             {
                 gameTitle: 'Grid Poker 4x4',
@@ -774,13 +868,13 @@
                 borderHover: 'hover:border-purple-400/50'
             },
             {
-                gameTitle: 'Blackjack +EV Blitz',
-                href: 'blackjack/index.html',
-                table: 'blackjack_blitz_leaderboard',
+                gameTitle: 'Last Card Clash',
+                href: 'lastcard/index.html',
+                table: 'last_card_leaderboard',
                 orderCol: 'score',
-                type: 'currency',
-                accentText: 'text-cyanAccent',
-                borderHover: 'hover:border-cyanAccent/50'
+                type: 'points',
+                accentText: 'text-rose-400',
+                borderHover: 'hover:border-rose-400/50'
             },
             {
                 gameTitle: 'Terminal Solitaire',
@@ -792,15 +886,6 @@
                 borderHover: 'hover:border-emerald-400/50'
             },
             {
-                gameTitle: 'Last Card Clash',
-                href: 'lastcard/index.html',
-                table: 'last_card_leaderboard',
-                orderCol: 'score',
-                type: 'points',
-                accentText: 'text-rose-400',
-                borderHover: 'hover:border-rose-400/50'
-            },
-            {
                 gameTitle: 'Quant Sudoku',
                 href: 'sudoku/index.html',
                 table: 'sudoku_leaderboard',
@@ -810,15 +895,42 @@
                 borderHover: 'hover:border-[#39ff14]/50'
             },
             {
-                gameTitle: 'Offshore Tycoon',
-                href: 'sportsbook/index.html',
-                table: 'offshore_tycoon_leaderboard',
-                orderCol: 'final_bankroll',
-                type: 'bankroll',
-                accentText: 'text-amber-400',
-                borderHover: 'hover:border-amber-400/50'
+                gameTitle: 'Neon Blocks',
+                href: 'Terminal_Tetris/index.html',
+                table: 'neon_blocks_leaderboard',
+                orderCol: 'score',
+                type: 'points',
+                accentText: 'text-cyanAccent',
+                borderHover: 'hover:border-cyanAccent/50'
+            },
+            {
+                gameTitle: 'Quant Chess',
+                href: 'chess/index.html',
+                table: 'chess_leaderboard',
+                orderCol: 'score',
+                type: 'points',
+                accentText: 'text-brand',
+                borderHover: 'hover:border-brand/50'
+            },
+            {
+                gameTitle: 'Neon Checkers',
+                href: 'checkers/index.html',
+                table: 'checkers_leaderboard',
+                orderCol: 'score',
+                type: 'points',
+                accentText: 'text-rose-400',
+                borderHover: 'hover:border-rose-400/50'
             }
         ];
+
+        function escapeHofHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
 
         function renderHofSkeleton() {
             const hofGrid = document.getElementById('arcade-hof-grid');
@@ -842,36 +954,35 @@
             if (row.operator_handle && String(row.operator_handle).trim()) {
                 return String(row.operator_handle).trim().toUpperCase();
             }
-            if (row.username && String(row.username).trim()) {
-                return String(row.username).trim().toUpperCase();
-            }
             if (row.user_email && String(row.user_email).includes('@')) {
-                const prefix = String(row.user_email).split('@')[0];
-                return (prefix.slice(0, 6) + '***').toUpperCase();
+                const prefix = String(row.user_email).split('@')[0].trim();
+                if (prefix) return prefix.toUpperCase();
             }
-            return 'OPERATOR_01';
+            return 'OPERATOR';
         }
 
         function formatHofTopMetric(cfg, row) {
-            if (!row) return 'CLAIM #1';
+            if (!row) return 'BE FIRST →';
             if (cfg.type === 'record') {
-                const w = typeof row.wins === 'number' ? row.wins : Number(row.wins || 0);
-                const l = typeof row.losses === 'number' ? row.losses : Number(row.losses || 0);
+                const w = Number(row.wins ?? 0);
+                const l = Number(row.losses ?? 0);
+                const rawSecondary = cfg.secondaryOrderCol ? row[cfg.secondaryOrderCol] : null;
+                const secondaryNum = Number(rawSecondary);
+                if (rawSecondary !== null && rawSecondary !== undefined && Number.isFinite(secondaryNum) && cfg.statSuffix) {
+                    const formattedStat = Number.isInteger(secondaryNum)
+                        ? String(secondaryNum)
+                        : secondaryNum.toFixed(1).replace(/\.0$/, '');
+                    return `${w}-${l} (${formattedStat} ${cfg.statSuffix})`;
+                }
                 return `${w}-${l}`;
             }
-            if (cfg.type === 'points') {
-                const pts = Number(row.score || 0);
-                return `${pts.toLocaleString()} PTS`;
-            }
-            if (cfg.type === 'currency') {
-                const amt = Number(row.score || row.bankroll || 0);
-                return `$${amt.toLocaleString()}`;
-            }
             if (cfg.type === 'bankroll') {
-                const b = Number(row.final_bankroll || row.bankroll || row.score || 0);
-                if (b >= 1000000) return `$${(b / 1000000).toFixed(2)}M`;
-                if (b >= 1000) return `$${(b / 1000).toFixed(0)}K`;
-                return `$${b.toLocaleString()}`;
+                const b = Number(row.final_bankroll ?? 0);
+                return `$${(Number.isFinite(b) ? b : 0).toLocaleString()}`;
+            }
+            if (cfg.type === 'points') {
+                const pts = Number(row.score ?? 0);
+                return `${(Number.isFinite(pts) ? pts : 0).toLocaleString()} PTS`;
             }
             return 'ACTIVE';
         }
@@ -891,16 +1002,23 @@
                         'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBreXZwY2t2cG5ma3N5a2h1cWV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NzY2MzUsImV4cCI6MjA5MjE1MjYzNX0.k1dOad6WRSmTnuc1__cWDEtZCHN89vDQvOyyH5OWUHo'
                     );
                     window.db = dbClient;
-                } catch (e) {}
+                } catch (e) {
+                    console.warn('[Hall of Fame] Supabase client initialization failed:', e);
+                }
             }
 
             const queries = HOF_LEADERBOARD_CONFIGS.map(cfg => {
-                if (!dbClient) return Promise.resolve({ data: null, error: new Error('No client') });
-                return dbClient
+                if (!dbClient) {
+                    return Promise.resolve({ data: null, error: new Error('Supabase client unavailable') });
+                }
+                let q = dbClient
                     .from(cfg.table)
                     .select('*')
-                    .order(cfg.orderCol, { ascending: false })
-                    .limit(1);
+                    .order(cfg.orderCol, { ascending: false });
+                if (cfg.secondaryOrderCol) {
+                    q = q.order(cfg.secondaryOrderCol, { ascending: false });
+                }
+                return q.limit(1);
             });
 
             const results = await Promise.allSettled(queries);
@@ -908,13 +1026,20 @@
             hofGrid.innerHTML = HOF_LEADERBOARD_CONFIGS.map((cfg, idx) => {
                 const res = results[idx];
                 let topRow = null;
-                if (res && res.status === 'fulfilled' && res.value && Array.isArray(res.value.data) && res.value.data.length > 0) {
-                    topRow = res.value.data[0];
+
+                if (res && res.status === 'rejected') {
+                    console.warn(`[Hall of Fame] Query failed for ${cfg.table}:`, res.reason);
+                } else if (res && res.status === 'fulfilled' && res.value) {
+                    if (res.value.error) {
+                        console.warn(`[Hall of Fame] Supabase error for ${cfg.table}:`, res.value.error);
+                    } else if (Array.isArray(res.value.data) && res.value.data.length > 0) {
+                        topRow = res.value.data[0];
+                    }
                 }
 
                 const hasLeader = Boolean(topRow);
-                const handleStr = hasLeader ? formatHofOperatorHandle(topRow) : 'OPEN THRONE';
-                const metricStr = hasLeader ? formatHofTopMetric(cfg, topRow) : 'CLAIM #1 →';
+                const handleStr = hasLeader ? formatHofOperatorHandle(topRow) : 'UNCLAIMED';
+                const metricStr = hasLeader ? formatHofTopMetric(cfg, topRow) : 'BE FIRST →';
 
                 return `
                     <a href="${cfg.href}" class="group bg-background/85 hover:bg-white/[0.04] border border-white/10 ${cfg.borderHover} rounded-xl p-3 flex flex-col justify-between gap-1.5 transition-all no-underline shadow-md">
@@ -923,8 +1048,8 @@
                             <span class="font-mono text-[9px] font-black px-1.5 py-0.5 rounded bg-white/5 border border-white/10 ${cfg.accentText}">👑 #1</span>
                         </div>
                         <div class="flex items-center justify-between gap-2 pt-1 border-t border-white/5">
-                            <span class="font-mono text-xs font-black ${hasLeader ? 'text-white' : 'text-slate-400'} truncate">${handleStr}</span>
-                            <span class="font-mono text-[11px] font-black ${cfg.accentText} whitespace-nowrap">${metricStr}</span>
+                            <span class="font-mono text-xs font-black ${hasLeader ? 'text-white' : 'text-slate-500'} truncate">${escapeHofHtml(handleStr)}</span>
+                            <span class="font-mono text-[11px] font-black ${hasLeader ? cfg.accentText : 'text-slate-400 group-hover:text-white'} whitespace-nowrap">${escapeHofHtml(metricStr)}</span>
                         </div>
                     </a>
                 `;

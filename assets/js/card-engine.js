@@ -300,7 +300,7 @@
 
         if (faceDown || !card) {
             return `
-                <div class="${sz.box} bg-[#0f172a] border border-cyan-500/30 relative overflow-hidden flex items-center justify-center select-none shadow-lg ${extraClasses}" ${dataAttrs}>
+                <div class="tce-card tce-size-${size} ${sz.box} bg-[#0f172a] border border-cyan-500/30 relative overflow-hidden flex items-center justify-center select-none shadow-lg ${extraClasses}" ${dataAttrs}>
                     <div class="absolute inset-1.5 rounded-lg border border-dashed border-cyan-400/25 bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.12)_0%,transparent_75%)] flex items-center justify-center">
                         <span class="font-mono text-[10px] font-bold text-cyan-400/60 tracking-widest">&gt;_</span>
                     </div>
@@ -319,27 +319,27 @@
             <div
                 ${clickAttr}
                 ${dataAttrs}
-                class="group/card relative ${sz.box} bg-gradient-to-br ${palette.subtleBg} border ${stateClasses} transition-all duration-200 flex flex-col justify-between select-none overflow-hidden ${extraClasses}"
+                class="tce-card tce-size-${size} group/card relative ${sz.box} bg-gradient-to-br ${palette.subtleBg} border ${stateClasses} transition-all duration-200 flex flex-col justify-between select-none overflow-hidden ${extraClasses}"
                 aria-label="${card.rank} of ${card.suitName || card.suit}"
             >
                 <!-- Top-left corner rank + mini suit -->
                 <div class="flex items-center justify-between w-full leading-none z-10">
                     <div class="flex flex-col items-center ${palette.text}">
-                        <span class="font-mono font-black ${sz.rank} tracking-tighter leading-none">${card.rank}</span>
-                        <span class="mt-0.5">${getSuitSvg(card.suit, sz.cornerSuit)}</span>
+                        <span class="tce-rank font-mono font-black ${sz.rank} tracking-tighter leading-none">${card.rank}</span>
+                        <span class="tce-corner-suit mt-0.5">${getSuitSvg(card.suit, sz.cornerSuit)}</span>
                     </div>
-                    <span class="font-mono text-[8px] uppercase tracking-widest opacity-35 ${palette.text} hidden sm:inline">${card.suit}</span>
+                    <span class="tce-suit-code font-mono text-[8px] uppercase tracking-widest opacity-35 ${palette.text} hidden sm:inline">${card.suit}</span>
                 </div>
 
                 <!-- Large Center Suit Emblem -->
-                <div class=" inset-0 flex items-center justify-center pointer-events-none my-auto ${palette.text} drop-shadow-[0_0_10px_currentColor]">
+                <div class="tce-center-emblem inset-0 flex items-center justify-center pointer-events-none my-auto ${palette.text} drop-shadow-[0_0_10px_currentColor]">
                     ${getSuitSvg(card.suit, sz.centerSuit)}
                 </div>
 
                 <!-- Bottom-right mirrored corner rank -->
                 <div class="flex items-center justify-end w-full leading-none z-10">
                     <div class="flex items-center gap-0.5 ${palette.text} opacity-80">
-                        <span class="font-mono font-bold text-[10px] sm:text-xs leading-none">${card.rank}</span>
+                        <span class="tce-rank-bottom font-mono font-bold text-[10px] sm:text-xs leading-none">${card.rank}</span>
                     </div>
                 </div>
             </div>
@@ -510,7 +510,7 @@
 
         if (faceDown || !card) {
             return `
-                <div ${onClick && !disabled ? `onclick="${onClick}"` : ''} class="${sz.box} bg-[#0f172a] border border-rose-500/35 relative overflow-hidden flex items-center justify-center select-none shadow-lg ${onClick && !disabled ? 'cursor-pointer hover:border-rose-400 hover:-translate-y-0.5' : ''} transition-all ${extraClasses}" ${dataAttrs}>
+                <div ${onClick && !disabled ? `onclick="${onClick}"` : ''} class="tce-card tce-color-card tce-size-${size} ${sz.box} bg-[#0f172a] border border-rose-500/35 relative overflow-hidden flex items-center justify-center select-none shadow-lg ${onClick && !disabled ? 'cursor-pointer hover:border-rose-400 hover:-translate-y-0.5' : ''} transition-all ${extraClasses}" ${dataAttrs}>
                     <div class="absolute inset-1.5 rounded-lg border border-dashed border-rose-400/30 bg-[radial-gradient(circle_at_center,rgba(244,63,94,0.16)_0%,transparent_75%)] flex flex-col items-center justify-center gap-0.5">
                         <span class="font-mono text-[9px] font-black text-rose-400 tracking-widest">LAST</span>
                         <span class="font-mono text-[8px] font-bold text-cyan-400 tracking-widest">CARD</span>
@@ -536,24 +536,24 @@
             <div
                 ${clickAttr}
                 ${dataAttrs}
-                class="group/card relative ${sz.box} bg-gradient-to-br ${palette.bg} border ${stateClasses} transition-all duration-200 flex flex-col justify-between select-none overflow-hidden ${extraClasses}"
+                class="tce-card tce-color-card tce-size-${size} group/card relative ${sz.box} bg-gradient-to-br ${palette.bg} border ${stateClasses} transition-all duration-200 flex flex-col justify-between select-none overflow-hidden ${extraClasses}"
                 aria-label="${palette.label} ${card.rank}"
             >
                 <!-- Top-left corner rank + color code -->
                 <div class="flex items-center justify-between w-full leading-none z-10">
-                    <span class="font-mono font-black ${sz.cornerRank} ${palette.text} tracking-tighter leading-none">${cornerLabel}</span>
-                    <span class="font-mono text-[7px] sm:text-[8px] font-bold uppercase tracking-widest opacity-60 ${palette.text}">${palette.label.slice(0, 3)}</span>
+                    <span class="tce-rank font-mono font-black ${sz.cornerRank} ${palette.text} tracking-tighter leading-none">${cornerLabel}</span>
+                    <span class="tce-suit-code font-mono text-[7px] sm:text-[8px] font-bold uppercase tracking-widest opacity-60 ${palette.text}">${palette.label.slice(0, 3)}</span>
                 </div>
 
                 <!-- Center Neon Emblem -->
-                <div class="my-auto mx-auto flex items-center justify-center rounded-2xl border ${palette.centerRing} w-11 h-11 sm:w-14 sm:h-14 ${palette.text} drop-shadow-[0_0_10px_currentColor]">
+                <div class="tce-center-emblem my-auto mx-auto flex items-center justify-center rounded-2xl border ${palette.centerRing} w-11 h-11 sm:w-14 sm:h-14 ${palette.text} drop-shadow-[0_0_10px_currentColor]">
                     ${getColorActionCenterHtml(card, sz)}
                 </div>
 
                 <!-- Bottom-right mirrored corner rank -->
                 <div class="flex items-center justify-between w-full leading-none z-10">
                     <span class="w-1.5 h-1.5 rounded-full ${palette.dot}"></span>
-                    <span class="font-mono font-black text-[10px] sm:text-xs ${palette.text} opacity-85 leading-none">${cornerLabel}</span>
+                    <span class="tce-rank-bottom font-mono font-black text-[10px] sm:text-xs ${palette.text} opacity-85 leading-none">${cornerLabel}</span>
                 </div>
             </div>
         `;
@@ -642,6 +642,34 @@
 
     function getPaytable() {
         return GRID_POKER_PAYTABLE.slice();
+    }
+
+    function injectMobileCardVars() {
+        if (typeof document === 'undefined' || !document.head) return;
+        if (document.getElementById('tce-mobile-card-vars')) return;
+        const style = document.createElement('style');
+        style.id = 'tce-mobile-card-vars';
+        style.textContent = `
+            @media (max-width: 767px) {
+                :root {
+                    --tce-card-w: 54px;
+                    --tce-card-h: 76px;
+                    --tce-card-sm-w: 46px;
+                    --tce-card-sm-h: 64px;
+                    --tce-card-lg-w: 62px;
+                    --tce-card-lg-h: 88px;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+    }
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', injectMobileCardVars);
+        } else {
+            injectMobileCardVars();
+        }
     }
 
     return {

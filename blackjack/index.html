@@ -45,6 +45,159 @@
         .animate-card-flip {
             animation: cardFlipIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
+
+        /* Compact Laptop & Focus Mode Fit for Blackjack */
+        @media (max-height: 820px) and (min-width: 768px) {
+            :root { --card-scale: 0.84; }
+            .bj-header-eyebrow { display: none !important; }
+            main > header > div:first-child { gap: 0.5rem !important; }
+            main > header a, main > header button {
+                padding: 0.3rem 0.55rem !important;
+                font-size: 10px !important;
+                white-space: nowrap !important;
+            }
+            main > header h1 { font-size: 1.2rem !important; white-space: nowrap !important; }
+            main > header > div:first-child > div:last-child { flex-wrap: nowrap !important; gap: 0.35rem !important; }
+            .bj-kpi-strip { margin-top: 0.4rem !important; padding-top: 0.4rem !important; gap: 0.4rem !important; }
+            .bj-kpi-strip > div { padding: 0.25rem 0.65rem !important; }
+            .bj-kpi-strip #hud-bankroll { font-size: 1rem !important; }
+            #bj-table-view { padding: 0.75rem 1.1rem !important; }
+            .bj-table-top { padding-bottom: 0.45rem !important; margin-bottom: 0.5rem !important; }
+            .bj-felt-zone { min-height: 265px !important; gap: 0.75rem !important; padding-top: 0.15rem !important; padding-bottom: 0.15rem !important; }
+            #dealer-cards-row, #player-hands-container .min-h-\[112px\] { min-height: 106px !important; }
+            #bj-table-view .group\/card,
+            #bj-table-view .w-20.h-28 { width: 4.85rem !important; height: 6.6rem !important; padding: 0.38rem !important; }
+            .bj-controls-dock { margin-top: 0.65rem !important; padding-top: 0.6rem !important; }
+            .bj-controls-dock button { padding-top: 0.55rem !important; padding-bottom: 0.55rem !important; }
+        }
+        @media (max-height: 780px) and (min-width: 768px) {
+            body.terminal-game-page main > header { padding: 0.375rem 0.75rem !important; margin-bottom: 0.5rem !important; }
+            .bj-kpi-strip { margin-top: 0.3rem !important; padding-top: 0.3rem !important; gap: 0.35rem !important; }
+            .bj-kpi-strip > div { padding: 0.18rem 0.55rem !important; }
+            #bj-table-view { padding: 0.65rem 0.9rem !important; }
+            .bj-table-top { padding-bottom: 0.35rem !important; margin-bottom: 0.35rem !important; gap: 0.4rem !important; }
+            .bj-felt-zone { min-height: 222px !important; gap: 0.5rem !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+            #dealer-cards-row, #player-hands-container .min-h-\[112px\] { min-height: 90px !important; gap: 0.5rem !important; }
+            .bj-felt-zone > div > div:first-child { margin-bottom: 0.25rem !important; }
+            #bj-table-view .tce-card.tce-size-md,
+            #bj-table-view .group\/card,
+            #bj-table-view .w-20.h-28 {
+                width: var(--tce-card-w, 62px) !important;
+                height: var(--tce-card-h, 88px) !important;
+                padding: 0.28rem !important;
+            }
+            .bj-controls-dock { margin-top: 0.45rem !important; padding-top: 0.45rem !important; }
+            .bj-controls-dock button { padding-top: 0.45rem !important; padding-bottom: 0.45rem !important; }
+        }
+        body.terminal-focus-mode .bj-header-eyebrow { display: none !important; }
+        body.terminal-focus-mode main > header a,
+        body.terminal-focus-mode main > header button {
+            padding: 0.28rem 0.5rem !important;
+            font-size: 10px !important;
+            white-space: nowrap !important;
+        }
+        body.terminal-focus-mode main > header h1 { font-size: 1.15rem !important; white-space: nowrap !important; }
+        body.terminal-focus-mode .bj-kpi-strip { margin-top: 0.35rem !important; padding-top: 0.35rem !important; gap: 0.4rem !important; }
+        body.terminal-focus-mode .bj-kpi-strip > div { padding: 0.22rem 0.6rem !important; }
+        body.terminal-focus-mode #bj-table-view { padding: 0.75rem 1.1rem !important; }
+        body.terminal-focus-mode .bj-felt-zone { min-height: 290px !important; gap: 0.9rem !important; }
+        body.terminal-focus-mode .bj-controls-dock { margin-top: 0.65rem !important; padding-top: 0.6rem !important; }
+
+        /* Mobile-First Zero-Scroll Layout (phones 375px-430px, strictly <= 767px) */
+        @media (max-width: 767px) {
+            body.terminal-game-page main > header > div:first-child > div:first-child {
+                flex-direction: row !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                gap: 0.4rem !important;
+            }
+            #bj-table-view {
+                padding: 0.5rem !important;
+                border-radius: 1rem !important;
+            }
+            .bj-table-top {
+                padding-bottom: 0.35rem !important;
+                margin-bottom: 0.35rem !important;
+                gap: 0.28rem !important;
+            }
+            .bj-table-top > div:first-child span {
+                font-size: 8.5px !important;
+                padding: 0.16rem 0.4rem !important;
+            }
+            #ev-grader-toast {
+                font-size: 9.5px !important;
+                padding: 0.22rem 0.5rem !important;
+                border-radius: 0.6rem !important;
+            }
+            .bj-felt-zone {
+                min-height: 215px !important;
+                gap: 0.5rem !important;
+                padding-top: 0.1rem !important;
+                padding-bottom: 0.1rem !important;
+            }
+            .bj-felt-zone > div > div:first-child {
+                margin-bottom: 0.2rem !important;
+            }
+            #dealer-cards-row,
+            #player-hands-container .min-h-\[112px\] {
+                min-height: 78px !important;
+                gap: 0.4rem !important;
+            }
+            #player-hands-container {
+                gap: 0.5rem !important;
+            }
+            #player-hands-container > div {
+                padding: 0.4rem 0.55rem !important;
+                border-radius: 0.85rem !important;
+            }
+            #bj-table-view .tce-card.tce-size-md,
+            #bj-table-view .group\/card,
+            #bj-table-view .w-20.h-28 {
+                width: var(--tce-card-w, 54px) !important;
+                height: var(--tce-card-h, 76px) !important;
+                padding: 0.22rem !important;
+                border-radius: 0.65rem !important;
+            }
+            #round-outcome-banner {
+                padding: 0.22rem 0.65rem !important;
+                font-size: 11px !important;
+                border-radius: 0.75rem !important;
+            }
+            .bj-controls-dock {
+                margin-top: 0.42rem !important;
+                padding-top: 0.42rem !important;
+            }
+            #controls-betting-row {
+                gap: 0.4rem !important;
+            }
+            #controls-betting-row .bet-pill {
+                padding: 0.3rem 0.55rem !important;
+                font-size: 10px !important;
+                border-radius: 0.6rem !important;
+            }
+            #active-wager-label {
+                margin-left: 0.15rem !important;
+                padding: 0.22rem 0.45rem !important;
+                font-size: 10px !important;
+            }
+            #btn-deal-hand {
+                padding-top: 0.6rem !important;
+                padding-bottom: 0.6rem !important;
+                font-size: 11px !important;
+                border-radius: 0.75rem !important;
+            }
+            #controls-betting-row button[title="Restart Session"] {
+                padding: 0.6rem 0.75rem !important;
+            }
+            #controls-action-row {
+                gap: 0.38rem !important;
+            }
+            #controls-action-row button {
+                padding: 0.55rem 0.5rem !important;
+                font-size: 11px !important;
+                border-radius: 0.7rem !important;
+            }
+        }
     </style>
 </head>
 <body class="bg-background text-slate-300 font-sans antialiased min-h-screen flex flex-col selection:bg-cyanAccent selection:text-background relative overflow-x-hidden">
@@ -70,7 +223,7 @@
                         <span>Back to Arcade</span>
                     </a>
                     <div>
-                        <div class="flex items-center gap-2">
+                        <div class="bj-header-eyebrow flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full bg-cyanAccent animate-pulse"></span>
                             <span class="font-mono text-[10px] font-bold text-cyanAccent uppercase tracking-widest">TERMINAL CARD ENGINE // S17 QUANT 21</span>
                         </div>
@@ -126,7 +279,7 @@
             </div>
 
             <!-- TOP TELEMETRY BAR -->
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-4 pt-4 border-t border-white/10 font-mono">
+            <div class="bj-kpi-strip grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-4 pt-4 border-t border-white/10 font-mono">
                 <div class="bg-background/80 border border-neon/35 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
                     <span class="text-[10px] text-slate-400 uppercase tracking-wider">BANKROLL</span>
                     <span id="hud-bankroll" class="text-base sm:text-xl font-black text-neon">$1,000</span>
@@ -156,7 +309,7 @@
             <div class="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_center,rgba(6,182,212,0.08)_0%,transparent_75%)]"></div>
 
             <!-- TOP TABLE STATUS + LIVE +EV GRADER FEEDBACK PILL -->
-            <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-white/10">
+            <div class="bj-table-top relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-white/10">
                 <div class="flex items-center gap-2.5">
                     <span class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-[10px] text-slate-300 font-bold uppercase tracking-wider">
                         DEALER STANDS ON ALL 17s • BLACKJACK PAYS 3:2
@@ -174,7 +327,7 @@
             </div>
 
             <!-- CENTER TABLE FELT: DEALER HAND (TOP) & PLAYER HAND(S) (BOTTOM) -->
-            <div class="relative z-10 flex flex-col justify-between min-h-[370px] sm:min-h-[410px] gap-6 py-2">
+            <div class="bj-felt-zone relative z-10 flex flex-col justify-between min-h-[370px] sm:min-h-[410px] gap-6 py-2">
 
                 <!-- DEALER ZONE -->
                 <div class="flex flex-col items-center">
@@ -201,7 +354,7 @@
             </div>
 
             <!-- CONTROLS DOCK: BETTING PILLS + DEAL BUTTON OR ACTION BUTTONS -->
-            <div class="relative z-10 mt-6 pt-5 border-t border-white/10">
+            <div class="bj-controls-dock relative z-10 mt-6 pt-5 border-t border-white/10">
 
                 <!-- STATE A: PRE-HAND BETTING CONTROLS -->
                 <div id="controls-betting-row" class="flex flex-col sm:flex-row items-center justify-between gap-4">

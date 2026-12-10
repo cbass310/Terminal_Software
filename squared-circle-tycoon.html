@@ -206,6 +206,32 @@
                     clip-path: polygon(15% 0, 100% 0, 100% 100%, 0% 100%);
                 }
             }
+            @media (max-width: 767px) {
+                main {
+                    min-height: auto !important;
+                }
+                main > div.relative.z-10 {
+                    padding-top: 1rem !important;
+                    padding-bottom: 1.5rem !important;
+                }
+                main .space-y-8 > :not([hidden]) ~ :not([hidden]) {
+                    margin-top: 0.9rem !important;
+                }
+                main img[alt="Squared Circle Tycoon Logo"] {
+                    max-width: 240px !important;
+                }
+                main p {
+                    font-size: 0.92rem !important;
+                    padding-left: 0.85rem !important;
+                }
+                main .pt-4 {
+                    padding-top: 0.25rem !important;
+                }
+                main a.py-4 {
+                    padding-top: 0.65rem !important;
+                    padding-bottom: 0.65rem !important;
+                }
+            }
         </style>
     </main>
 

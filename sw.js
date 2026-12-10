@@ -10,6 +10,13 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-    // Simply pass through requests to the network
-    event.respondWith(fetch(event.request));
+    const req = event.request;
+    if (req.method !== 'GET') return;
+    try {
+        const url = new URL(req.url);
+        if (url.origin !== self.location.origin) return;
+    } catch (_e) {
+        return;
+    }
+    event.respondWith(fetch(req));
 });

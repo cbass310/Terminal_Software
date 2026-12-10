@@ -3792,7 +3792,236 @@
             }
         }
 
+        function injectDynastyViewportFitStyles() {
+            if (typeof document === 'undefined' || document.getElementById('dynasty-viewport-fit')) return;
+            const style = document.createElement('style');
+            style.id = 'dynasty-viewport-fit';
+            style.textContent = `
+                @media (max-height: 780px) and (min-width: 768px) {
+                    body.terminal-game-page main > header {
+                        padding-top: 0.3rem !important;
+                        padding-bottom: 0.35rem !important;
+                        margin-bottom: 0.5rem !important;
+                    }
+                    body.terminal-game-page main > header h1 {
+                        font-size: 1.45rem !important;
+                        line-height: 1.1 !important;
+                    }
+                    #screen-game {
+                        gap: 0.75rem !important;
+                    }
+                    #screen-game > div:first-child {
+                        display: flex;
+                        flex-direction: column;
+                        gap: 0.6rem !important;
+                    }
+                    #screen-game > div:first-child > * {
+                        margin-top: 0 !important;
+                    }
+                    #screen-game > div:first-child > div:first-child {
+                        padding: 0.75rem !important;
+                    }
+                    #screen-game > div:first-child > div:first-child > div:first-child {
+                        margin-bottom: 0.4rem !important;
+                    }
+                    #screen-game > div:first-child > div:first-child .grid {
+                        gap: 0.5rem !important;
+                    }
+                    #screen-game > div:first-child > div:first-child .grid > div {
+                        padding: 0.5rem 0.65rem !important;
+                    }
+                    #roll-city-display,
+                    #roll-year-display {
+                        font-size: 1.15rem !important;
+                        min-height: 1.5rem !important;
+                    }
+                    #btn-respin-city,
+                    #btn-respin-year {
+                        margin-top: 0.35rem !important;
+                        padding-top: 0.25rem !important;
+                        padding-bottom: 0.25rem !important;
+                        font-size: 10px !important;
+                    }
+                    #screen-game > div:first-child > div:first-child > div:last-child {
+                        margin-top: 0.5rem !important;
+                    }
+                    #btn-spin,
+                    #btn-reroll {
+                        padding-top: 0.45rem !important;
+                        padding-bottom: 0.45rem !important;
+                        font-size: 0.78rem !important;
+                    }
+                    #draft-options-container {
+                        padding: 0.75rem !important;
+                    }
+                    #draft-options-container > div:first-child {
+                        margin-bottom: 0.4rem !important;
+                    }
+                    #position-filter-pills {
+                        margin-bottom: 0.4rem !important;
+                        padding-bottom: 0.35rem !important;
+                    }
+                    #player-buttons {
+                        max-height: 200px !important;
+                    }
+                    #screen-game > div:last-child {
+                        padding: 0.75rem !important;
+                        top: 3.25rem !important;
+                    }
+                    #screen-game > div:last-child > div:first-child {
+                        margin-bottom: 0.4rem !important;
+                        padding-bottom: 0.35rem !important;
+                    }
+                    #cap-space-panel {
+                        margin-bottom: 0.4rem !important;
+                        padding: 0.3rem 0.65rem !important;
+                    }
+                    #roster-slots {
+                        height: 270px !important;
+                    }
+                    #chemistry-bonus-badge {
+                        margin-top: 0.45rem !important;
+                        padding: 0.3rem 0.65rem !important;
+                    }
+                    #btn-simulate {
+                        margin-top: 0.5rem !important;
+                        padding-top: 0.55rem !important;
+                        padding-bottom: 0.55rem !important;
+                        font-size: 0.78rem !important;
+                    }
+                }
+                body.terminal-focus-mode #screen-game > div:last-child {
+                    top: 0.5rem !important;
+                }
+                body.terminal-focus-mode #roster-slots {
+                    height: 300px !important;
+                }
+                body.terminal-focus-mode #player-buttons {
+                    max-height: 235px !important;
+                }
+                /* Mobile-First Zero-Scroll Layout (phones 375px-430px, strictly <= 767px) */
+                @media (max-width: 767px) {
+                    #screen-game {
+                        gap: 0.5rem !important;
+                    }
+                    #screen-game > div:first-child {
+                        display: flex !important;
+                        flex-direction: column !important;
+                        gap: 0.5rem !important;
+                    }
+                    #screen-game > div:first-child > * {
+                        margin-top: 0 !important;
+                    }
+                    /* Compact Franchise Matrix Header */
+                    #screen-game > div:first-child > div:first-child {
+                        padding: 0.625rem !important;
+                        margin-bottom: 0.25rem !important;
+                        border-radius: 0.9rem !important;
+                    }
+                    #screen-game > div:first-child > div:first-child > div:first-child {
+                        margin-bottom: 0.3rem !important;
+                    }
+                    #screen-game > div:first-child > div:first-child .grid {
+                        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                        gap: 0.35rem !important;
+                    }
+                    #screen-game > div:first-child > div:first-child .grid > div {
+                        padding: 0.4rem 0.45rem !important;
+                        border-radius: 0.65rem !important;
+                    }
+                    #roll-city-display,
+                    #roll-year-display {
+                        font-size: 0.92rem !important;
+                        min-height: 1.25rem !important;
+                    }
+                    #btn-respin-city,
+                    #btn-respin-year {
+                        margin-top: 0.25rem !important;
+                        padding: 0.22rem 0.3rem !important;
+                        font-size: 9px !important;
+                    }
+                    #screen-game > div:first-child > div:first-child > div:last-child {
+                        margin-top: 0.4rem !important;
+                        gap: 0.4rem !important;
+                    }
+                    #btn-spin,
+                    #btn-reroll {
+                        padding: 0.42rem 0.9rem !important;
+                        font-size: 0.72rem !important;
+                        border-radius: 0.65rem !important;
+                    }
+                    /* Compact Prospect Draft Panel */
+                    #draft-options-container {
+                        padding: 0.625rem !important;
+                        border-radius: 0.9rem !important;
+                    }
+                    #draft-options-container > div:first-child {
+                        margin-bottom: 0.3rem !important;
+                    }
+                    #position-filter-pills {
+                        margin-bottom: 0.3rem !important;
+                        padding-bottom: 0.25rem !important;
+                        gap: 0.25rem !important;
+                    }
+                    #position-filter-pills button {
+                        padding: 0.16rem 0.42rem !important;
+                        font-size: 9.5px !important;
+                    }
+                    #player-buttons {
+                        max-height: 210px !important;
+                        overflow-y: auto !important;
+                    }
+                    #player-buttons button {
+                        padding: 0.375rem 0.625rem !important;
+                        font-size: 0.75rem !important;
+                        border-radius: 0.65rem !important;
+                    }
+                    /* Compact SVG Tactical Formation / Court / Diamond / Rink / Pit Grid */
+                    #screen-game > div:last-child {
+                        position: static !important;
+                        padding: 0.625rem !important;
+                        border-radius: 0.9rem !important;
+                    }
+                    #screen-game > div:last-child > div:first-child {
+                        margin-bottom: 0.3rem !important;
+                        padding-bottom: 0.25rem !important;
+                    }
+                    #cap-space-panel {
+                        margin-bottom: 0.3rem !important;
+                        padding: 0.28rem 0.5rem !important;
+                    }
+                    #roster-slots {
+                        height: 220px !important;
+                        border-radius: 0.85rem !important;
+                    }
+                    #chemistry-bonus-badge {
+                        margin-top: 0.35rem !important;
+                        padding: 0.25rem 0.5rem !important;
+                    }
+                    #btn-simulate {
+                        margin-top: 0.4rem !important;
+                        padding: 0.52rem 0.75rem !important;
+                        font-size: 0.75rem !important;
+                    }
+                    /* Compact Season Mode Schedule & Playoff Trigger */
+                    #screen-season {
+                        margin-top: 0.25rem !important;
+                    }
+                    #screen-season > div {
+                        padding: 0.625rem !important;
+                        border-radius: 0.9rem !important;
+                    }
+                    #season-schedule-scroll {
+                        max-height: 300px !important;
+                        margin-bottom: 0.5rem !important;
+                    }
+                }
+            `;
+            document.head.appendChild(style);
+        }
+
         if (typeof document !== 'undefined') {
+            injectDynastyViewportFitStyles();
             if (document.readyState === 'loading') {
                 document.addEventListener('DOMContentLoaded', loadDataAndBind);
             } else {

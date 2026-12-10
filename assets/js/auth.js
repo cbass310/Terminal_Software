@@ -55,10 +55,19 @@ if (typeof window !== 'undefined') {
             update: () => emptyQuery,
             delete: () => emptyQuery,
             eq: () => emptyQuery,
+            neq: () => emptyQuery,
+            gt: () => emptyQuery,
+            gte: () => emptyQuery,
+            lt: () => emptyQuery,
+            lte: () => emptyQuery,
+            in: () => emptyQuery,
+            is: () => emptyQuery,
+            ilike: () => emptyQuery,
             order: () => emptyQuery,
             limit: () => emptyQuery,
             single: async () => ({ data: null, error: null }),
-            then: (resolve) => Promise.resolve({ data: [], error: null }).then(resolve)
+            maybeSingle: async () => ({ data: null, error: null }),
+            then: (resolve) => Promise.resolve({ data: [], count: 0, error: null }).then(resolve)
         };
         return {
             auth: {

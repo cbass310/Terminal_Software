@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Checkers // 8x8 Tactics | Terminal Arcade</title>
+    <meta name="description" content="Neon Checkers: Fast 8x8 American Checkers with glowing 3D neon vector discs, mandatory captures, multi-jump chains, Alpha-Beta AI, and Global Hall of Fame.">
+    <link rel="icon" type="image/png" href="../assets/images/favicon.png">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,600;0,700;0,800;0,900;1,900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        background: '#020617',
+                        studio: '#0f172a',
+                        brand: '#f59e0b',
+                        neon: '#39FF14',
+                        emeraldAccent: '#10b981',
+                        cyanAccent: '#06b6d4',
+                        roseAccent: '#f43f5e'
+                    },
+                    fontFamily: {
+                        sans: ['Montserrat', 'sans-serif'],
+                        heading: ['Montserrat', 'sans-serif'],
+                        impact: ['Montserrat', 'sans-serif'],
+                        mono: ['"Space Mono"', 'monospace']
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        body {
+            background-color: #020617;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        .checkers-grid {
+            display: grid;
+            grid-template-columns: repeat(8, minmax(0, 1fr));
+            border: 2px solid rgba(244, 63, 94, 0.45);
+            border-radius: 0.9rem;
+            overflow: hidden;
+            box-shadow: 0 0 42px rgba(244, 63, 94, 0.14), 0 0 28px rgba(16, 185, 129, 0.1);
+            background: #060b19;
+        }
+        .chk-sq {
+            aspect-ratio: 1 / 1;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            user-select: none;
+            transition: background-color 120ms ease, box-shadow 120ms ease;
+        }
+        .chk-light { background-color: #162238; }
+        .chk-dark  { background-color: #080f1f; }
+        .chk-last  { box-shadow: inset 0 0 0 999px rgba(16, 185, 129, 0.14); }
+        .chk-selected { box-shadow: inset 0 0 0 3px #06b6d4, inset 0 0 20px rgba(6, 182, 212, 0.45); }
+        @keyframes jumpPulse {
+            0%, 100% { box-shadow: inset 0 0 0 2.5px #10b981, inset 0 0 18px rgba(16, 185, 129, 0.5); }
+            50%      { box-shadow: inset 0 0 0 3.5px #34d399, inset 0 0 26px rgba(16, 185, 129, 0.85); }
+        }
+        .chk-mandatory { animation: jumpPulse 1.15s ease-in-out infinite; }
+        .disc-cyan { filter: drop-shadow(0 4px 10px rgba(6, 182, 212, 0.5)); transition: transform 140ms ease; }
+        .disc-rose { filter: drop-shadow(0 4px 10px rgba(244, 63, 94, 0.5)); transition: transform 140ms ease; }
+        .chk-sq:hover .disc-cyan { transform: scale(1.05); }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+
+        /* Viewport-clamped 8x8 square board */
+        .board-square-clamp {
+            width: min(92vw, calc(100svh - 210px));
+            max-width: min(100%, 560px);
+            aspect-ratio: 1 / 1;
+        }
+        .board-width-match {
+            width: min(92vw, calc(100svh - 210px));
+            max-width: min(100%, 560px);
+        }
+        body.terminal-focus-mode .board-square-clamp {
+            width: min(94vw, calc(100svh - 120px));
+            max-width: min(100%, 680px);
+        }
+        body.terminal-focus-mode .board-width-match {
+            width: min(94vw, calc(100svh - 120px));
+            max-width: min(100%, 680px);
+        }
+        @media (max-height: 820px) and (min-width: 768px) {
+            body.terminal-game-page main > header { margin-bottom: 0 !important; padding: 0.32rem 0.75rem !important; }
+            body.terminal-game-page main > header button,
+            body.terminal-game-page main > header a { padding-top: 0.3rem !important; padding-bottom: 0.3rem !important; }
+            .checkers-board-card { padding: 0.35rem 0.65rem !important; }
+            .checkers-strip { padding: 0.16rem 0.55rem !important; margin-top: 0.22rem !important; margin-bottom: 0.22rem !important; }
+            .checkers-side-panel { padding: 0.7rem !important; gap: 0.55rem !important; }
+            .checkers-side-panel #turn-status-card { padding: 0.6rem 0.75rem !important; }
+            .checkers-rules-box { padding: 0.6rem 0.75rem !important; font-size: 10px !important; }
+        }
+        body.terminal-focus-mode main > header { margin-bottom: 0 !important; padding: 0.32rem 10.75rem 0.32rem 0.75rem !important; }
+        body.terminal-focus-mode .checkers-board-card { padding: 0.3rem 0.6rem !important; }
+        body.terminal-focus-mode .checkers-strip { padding: 0.14rem 0.55rem !important; margin-top: 0.18rem !important; margin-bottom: 0.18rem !important; }
+        body.terminal-focus-mode .checkers-side-panel { padding: 0.7rem !important; gap: 0.55rem !important; }
+
+        /* Mobile-First Zero-Scroll Layout (phones 375px-430px, strictly <= 767px) */
+        @media (max-width: 767px) {
+            html body.terminal-game-page .board-square-clamp {
+                width: min(94vw, 360px) !important;
+                max-width: 360px !important;
+                aspect-ratio: 1 / 1 !important;
+            }
+            html body.terminal-game-page .board-width-match {
+                width: min(94vw, 360px) !important;
+                max-width: 360px !important;
+            }
+            body.terminal-game-page main > header h1 > span.block {
+                display: none !important;
+            }
+            body.terminal-game-page main > section {
+                gap: 0.4rem !important;
+            }
+            .checkers-board-card {
+                padding: 0.4rem !important;
+                border-radius: 1rem !important;
+            }
+            .checkers-strip {
+                padding: 0.16rem 0.45rem !important;
+                margin-top: 0.2rem !important;
+                margin-bottom: 0.2rem !important;
+                border-radius: 0.55rem !important;
+            }
+            .checkers-strip span,
+            .checkers-strip div {
+                font-size: 9.5px !important;
+            }
+            .checkers-side-panel {
+                padding: 0.48rem !important;
+                gap: 0.35rem !important;
+                border-radius: 1rem !important;
+            }
+            .checkers-side-panel #turn-status-card {
+                padding: 0.38rem 0.55rem !important;
+                border-radius: 0.75rem !important;
+            }
+            .checkers-side-panel #turn-status-card > div:first-child,
+            .checkers-side-panel #turn-sub-alert {
+                display: none !important;
+            }
+            .checkers-side-panel #turn-status-text {
+                font-size: 0.82rem !important;
+                margin-top: 0 !important;
+            }
+            /* Collapse 2x2 stat grid into a single 4-column horizontal strip */
+            .checkers-side-panel > div.grid.grid-cols-2 {
+                grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+                gap: 0.25rem !important;
+            }
+            .checkers-side-panel > div.grid.grid-cols-2 > div {
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+                padding: 0.22rem 0.2rem !important;
+                border-radius: 0.55rem !important;
+                text-align: center !important;
+            }
+            .checkers-side-panel > div.grid.grid-cols-2 > div > span:first-child {
+                font-size: 7.5px !important;
+                letter-spacing: 0.02em !important;
+            }
+            .checkers-side-panel > div.grid.grid-cols-2 > div > span:last-child {
+                font-size: 0.82rem !important;
+                line-height: 1.1 !important;
+            }
+            .checkers-side-panel > div.grid.grid-cols-3 button {
+                padding: 0.42rem 0.35rem !important;
+                font-size: 10px !important;
+                border-radius: 0.65rem !important;
+            }
+            /* Push Rules box cleanly below the fold */
+            .checkers-rules-box {
+                margin-top: 0.55rem !important;
+                padding: 0.6rem !important;
+                font-size: 10px !important;
+            }
+        }
+    </style>
+</head>
+<body data-state="playing" class="bg-background text-slate-200 font-sans min-h-screen flex flex-col selection:bg-roseAccent selection:text-white">
+
+    <!-- Global Navigation -->
+    <nav id="global-nav" class="bg-background/90 backdrop-blur-md border-b border-white/10 sticky top-0 z-50"></nav>
+
+    <!-- Ambient Cyberpunk Orbs -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        <div class="absolute -top-36 left-1/4 w-96 h-96 rounded-full bg-roseAccent/10 blur-[130px]"></div>
+        <div class="absolute top-1/2 -right-24 w-96 h-96 rounded-full bg-emeraldAccent/10 blur-[130px]"></div>
+    </div>
+
+    <!-- Shared SVG Gradients for Neon Discs (unique IDs) -->
+    <svg class="sr-only" aria-hidden="true" focusable="false">
+        <defs>
+            <radialGradient id="discGradCyan" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#67e8f9"/>
+                <stop offset="55%" stop-color="#06b6d4"/>
+                <stop offset="100%" stop-color="#0e7490"/>
+            </radialGradient>
+            <radialGradient id="discGradRose" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#fda4af"/>
+                <stop offset="55%" stop-color="#f43f5e"/>
+                <stop offset="100%" stop-color="#9f1239"/>
+            </radialGradient>
+        </defs>
+    </svg>
+
+    <main class="flex-grow max-w-[1320px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-5 relative z-10 flex flex-col gap-4">
+
+        <!-- TOP HEADER BAR -->
+        <header class="bg-studio/90 border border-white/10 rounded-2xl px-4 py-3 shadow-2xl flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap sm:flex-nowrap items-center gap-3">
+                <a href="../games.html" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-roseAccent/50 font-mono text-[10px] sm:text-xs font-bold text-slate-300 hover:text-white uppercase tracking-wider transition-all flex items-center gap-1.5 no-underline whitespace-nowrap shrink-0">
+                    <span aria-hidden="true">←</span>
+                    <span>BACK TO ARCADE</span>
+                </a>
+                <div>
+                    <h1 class="font-impact text-lg sm:text-2xl font-black text-white uppercase tracking-wider leading-tight">
+                        NEON <span class="text-transparent bg-clip-text bg-gradient-to-r from-roseAccent via-amber-400 to-emeraldAccent">CHECKERS</span>
+                        <span class="block sm:inline text-slate-400 font-mono text-xs sm:text-sm font-bold sm:align-middle sm:ml-1.5">// 8x8 TACTICS</span>
+                    </h1>
+                    <p class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mt-1">
+                        Mandatory Captures · Multi-Jump Chains · Alpha-Beta Minimax
+                    </p>
+                </div>
+            </div>
+
+            <!-- AI Difficulty Pills + New Match + Leaderboard -->
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex rounded-xl bg-background/90 p-1 border border-white/10" role="group" aria-label="AI Difficulty">
+                    <button type="button" id="diff-casual" onclick="setCheckersDifficulty('casual')" class="px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white whitespace-nowrap">CASUAL</button>
+                    <button type="button" id="diff-sharp" onclick="setCheckersDifficulty('sharp')" class="px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer bg-emeraldAccent/20 text-emerald-300 border border-emeraldAccent/40 whitespace-nowrap">SHARP</button>
+                    <button type="button" id="diff-brutal" onclick="setCheckersDifficulty('brutal')" class="px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white whitespace-nowrap">BRUTAL</button>
+                </div>
+
+                <button
+                    type="button"
+                    onclick="startNewMatch()"
+                    class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-white font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap"
+                >
+                    NEW MATCH
+                </button>
+
+                <button
+                    type="button"
+                    onclick="openLeaderboardModal()"
+                    class="px-3 py-2 rounded-xl bg-brand/15 hover:bg-brand text-brand hover:text-background border border-brand/40 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                >
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M8 21h8m-4-4v4m-5-9a5 5 0 0 0 10 0V4H7v8zm10-6h3v2a3 3 0 0 1-3 3M7 6H4v2a3 3 0 0 0 3 3"/></svg>
+                    <span>LEADERBOARD</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN WORKSPACE: 8x8 BOARD + RIGHT TACTICAL CONSOLE -->
+        <section class="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-4 w-full">
+
+            <!-- LEFT / CENTER: 8x8 CHECKERS BOARD -->
+            <div class="checkers-board-card w-full lg:w-auto bg-studio/90 border border-white/10 rounded-3xl p-3 sm:p-4 shadow-2xl flex flex-col items-center">
+                <!-- AI Top Strip -->
+                <div class="checkers-strip board-width-match flex items-center justify-between gap-2 mb-2 px-3.5 py-1.5 rounded-xl bg-background/85 border border-roseAccent/25">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-roseAccent shadow-[0_0_8px_rgba(244,63,94,0.8)]"></span>
+                        <span id="ai-side-label" class="font-mono text-[11px] font-bold text-rose-300 uppercase tracking-wider">AI ENGINE [SHARP]</span>
+                    </div>
+                    <div class="font-mono text-[11px] text-slate-300 tabular-nums">
+                        DISCS: <strong id="ai-disc-count" class="text-roseAccent">12</strong> · KINGS: <strong id="ai-king-count" class="text-amber-300">0</strong>
+                    </div>
+                </div>
+
+                <!-- 8x8 BOARD -->
+                <div id="checkers-board" class="checkers-grid board-square-clamp" role="grid" aria-label="Neon Checkers 8x8 Board">
+                    <!-- 64 squares rendered dynamically -->
+                </div>
+
+                <!-- Player Bottom Strip -->
+                <div class="checkers-strip board-width-match flex items-center justify-between gap-2 mt-2 px-3.5 py-1.5 rounded-xl bg-background/85 border border-cyanAccent/25">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-cyanAccent shadow-[0_0_8px_rgba(6,182,212,0.8)]"></span>
+                        <span class="font-mono text-[11px] font-bold text-cyanAccent uppercase tracking-wider">OPERATOR (CYAN)</span>
+                    </div>
+                    <div class="font-mono text-[11px] text-slate-300 tabular-nums">
+                        DISCS: <strong id="player-disc-count" class="text-cyanAccent">12</strong> · KINGS: <strong id="player-king-count" class="text-emerald-400">0</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT: STATUS, MANDATORY CAPTURE ALERT, TELEMETRY & CONTROLS -->
+            <aside class="checkers-side-panel w-full lg:w-[360px] xl:w-[390px] shrink-0 bg-studio/90 border border-white/10 rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col gap-3.5">
+
+                <!-- Turn / Mandatory Jump Status Card -->
+                <div id="turn-status-card" class="bg-background/90 border border-cyanAccent/35 rounded-2xl p-4">
+                    <div class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">TACTICAL STATE</div>
+                    <div id="turn-status-text" class="font-heading text-base sm:text-lg font-black text-cyanAccent uppercase tracking-wide mt-0.5">
+                        YOUR TURN — SELECT A CYAN DISC
+                    </div>
+                    <div id="turn-sub-alert" class="font-mono text-[11px] text-slate-400 mt-1">
+                        Click a glowing disc to preview legal diagonal moves.
+                    </div>
+                </div>
+
+                <!-- 4-Stat Telemetry Grid -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="bg-background/85 border border-white/10 rounded-xl p-3.5 flex items-center justify-between">
+                        <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">CAPTURES</span>
+                        <span id="stat-captures" class="font-mono text-lg font-black text-emerald-400 tabular-nums">0</span>
+                    </div>
+                    <div class="bg-background/85 border border-white/10 rounded-xl p-3.5 flex items-center justify-between">
+                        <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">KINGS CROWNED</span>
+                        <span id="stat-kings" class="font-mono text-lg font-black text-amber-300 tabular-nums">0</span>
+                    </div>
+                    <div class="bg-background/85 border border-white/10 rounded-xl p-3.5 flex items-center justify-between">
+                        <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">WIN STREAK</span>
+                        <span id="stat-streak" class="font-mono text-lg font-black text-rose-400 tabular-nums">0</span>
+                    </div>
+                    <div class="bg-background/85 border border-neon/30 rounded-xl p-3.5 flex items-center justify-between">
+                        <span class="font-mono text-[10px] text-neon uppercase tracking-widest">BEST SCORE</span>
+                        <span id="stat-best" class="font-mono text-lg font-black text-neon tabular-nums">--</span>
+                    </div>
+                </div>
+
+                <!-- Action Controls -->
+                <div class="grid grid-cols-3 gap-2">
+                    <button
+                        type="button"
+                        id="btn-undo"
+                        onclick="undoTurn()"
+                        class="py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-white font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                        UNDO
+                    </button>
+                    <button
+                        type="button"
+                        id="btn-mute"
+                        onclick="toggleMute()"
+                        class="py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-300 hover:text-white font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
+                    >
+                        SFX: ON
+                    </button>
+                    <button
+                        type="button"
+                        onclick="startNewMatch()"
+                        class="py-2.5 px-3 rounded-xl bg-roseAccent/15 hover:bg-roseAccent text-rose-300 hover:text-white border border-roseAccent/40 font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
+                    >
+                        RESET
+                    </button>
+                </div>
+
+                <!-- Rules & Scoring Quick Reference -->
+                <div class="checkers-rules-box bg-background/85 border border-white/10 rounded-2xl p-4 space-y-2 font-mono text-[11px] text-slate-300">
+                    <div class="text-[10px] font-bold text-emerald-400 uppercase tracking-widest pb-1.5 border-b border-white/10">AMERICAN CHECKERS RULES</div>
+                    <p class="text-slate-400 leading-relaxed"><strong class="text-white">Mandatory Jumps:</strong> If a capture is available, jump-capable discs pulse emerald and must take the capture.</p>
+                    <p class="text-slate-400 leading-relaxed"><strong class="text-white">Multi-Jump Chains:</strong> After landing a jump, your active disc stays locked if another capture is available.</p>
+                    <p class="text-slate-400 leading-relaxed"><strong class="text-white">King Crowns:</strong> Reach row 8 to earn a glowing Crown SVG and unlock backward diagonal movement &amp; captures.</p>
+                </div>
+            </aside>
+        </section>
+    </main>
+
+    <!-- MATCH RESULTS MODAL -->
+    <div id="results-modal" class="hidden fixed inset-0 z-[100] bg-background/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-studio border border-emeraldAccent/45 rounded-3xl max-w-md w-full p-6 shadow-[0_0_50px_rgba(16,185,129,0.2)]">
+            <div class="text-center mb-5">
+                <div id="results-tag" class="font-mono text-[10px] font-bold text-emerald-400 uppercase tracking-widest mb-1">MATCH COMPLETE</div>
+                <h2 id="results-headline" class="font-impact text-3xl font-black text-white uppercase tracking-wider">VICTORY</h2>
+                <p id="results-subline" class="font-mono text-xs text-slate-400 mt-1"></p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 mb-5">
+                <div class="col-span-3 bg-background/90 border border-emeraldAccent/30 rounded-2xl p-3.5 text-center">
+                    <div class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">FINAL SCORE</div>
+                    <div id="res-score" class="font-mono text-3xl font-black text-emerald-400 tabular-nums mt-0.5">0 PTS</div>
+                </div>
+                <div class="bg-background/90 border border-white/10 rounded-xl p-2.5 text-center">
+                    <div class="font-mono text-[9px] text-slate-400 uppercase">CAPTURES</div>
+                    <div id="res-captures" class="font-mono text-base font-black text-white tabular-nums mt-0.5">0</div>
+                </div>
+                <div class="bg-background/90 border border-white/10 rounded-xl p-2.5 text-center">
+                    <div class="font-mono text-[9px] text-slate-400 uppercase">KINGS</div>
+                    <div id="res-kings" class="font-mono text-base font-black text-amber-300 tabular-nums mt-0.5">0</div>
+                </div>
+                <div class="bg-background/90 border border-white/10 rounded-xl p-2.5 text-center">
+                    <div class="font-mono text-[9px] text-slate-400 uppercase">STREAK</div>
+                    <div id="res-streak" class="font-mono text-base font-black text-rose-400 tabular-nums mt-0.5">0</div>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label for="operator-handle-input" class="block font-mono text-[10px] text-slate-400 uppercase tracking-widest mb-1.5">OPERATOR HANDLE (HALL OF FAME)</label>
+                <div class="flex gap-2">
+                    <input type="text" id="operator-handle-input" maxlength="20" placeholder="OPERATOR_01" class="flex-grow bg-background border border-white/15 focus:border-emeraldAccent rounded-xl px-3 py-2 font-mono text-xs text-white uppercase focus:outline-none">
+                    <button type="button" onclick="syncCheckersScoreToSupabase(true)" class="px-3.5 py-2 rounded-xl bg-neon/15 hover:bg-neon text-neon hover:text-background border border-neon/40 font-mono text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">SYNC</button>
+                </div>
+                <div id="supabase-sync-status" class="font-mono text-[10px] text-slate-400 mt-1.5"></div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+                <button type="button" id="copy-share-btn" onclick="copyShareSummary()" class="w-full py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">COPY SHARE SUMMARY</button>
+                <button type="button" onclick="startNewMatch()" class="w-full py-3 px-4 rounded-xl bg-emeraldAccent hover:bg-emerald-400 text-background font-heading font-black text-xs uppercase tracking-widest transition-all cursor-pointer">PLAY AGAIN</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LEADERBOARD MODAL -->
+    <div id="leaderboard-modal" class="hidden fixed inset-0 z-[100] bg-background/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-studio border border-brand/40 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
+                <div>
+                    <h2 class="font-impact text-xl font-black text-white uppercase tracking-wider">NEON CHECKERS HALL OF FAME</h2>
+                    <p class="font-mono text-[10px] text-brand uppercase tracking-widest">TOP 10 GLOBAL OPERATORS</p>
+                </div>
+                <button type="button" onclick="closeLeaderboardModal()" aria-label="Close Leaderboard" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-white/10 cursor-pointer font-mono text-sm">✕</button>
+            </div>
+            <div id="leaderboard-list-container" class="flex flex-col gap-2 max-h-[360px] overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- Global Footer -->
+    <footer id="global-footer" class="bg-background py-12 border-t border-white/10 mt-auto relative z-20"></footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script src="../assets/js/components.js"></script>
+    <script src="../assets/js/neon-checkers-engine.js"></script>
+    <script>
+        (function () {
+            'use strict';
+
+            const E = window.NeonCheckersEngine;
+            const BEST_STORAGE_KEY = 'terminal_best_checkers';
+            const STREAK_STORAGE_KEY = 'terminal_streak_checkers';
+            const HANDLE_STORAGE_KEY = 'terminal_arcade_operator_handle';
+
+            let state = null;
+            let historyStack = [];
+            let selectedSq = null;
+            let difficulty = 'sharp'; // 'casual' | 'sharp' | 'brutal'
+            let isAiThinking = false;
+            let aiTimeoutId = null;
+            let isMuted = false;
+            let audioCtx = null;
+            let lastMatchResult = null;
+
+            // ================================================================
+            // 3D-STYLED NEON VECTOR DISCS & CROWN SVG
+            // ================================================================
+            function getDiscSvg(piece) {
+                if (!piece) return '';
+                const isPlayer = piece === 'p' || piece === 'P';
+                const king = piece === 'P' || piece === 'A';
+                const gradId = isPlayer ? 'discGradCyan' : 'discGradRose';
+                const cLight = isPlayer ? '#67e8f9' : '#fda4af';
+                const cMid   = isPlayer ? '#06b6d4' : '#f43f5e';
+                const cDark  = isPlayer ? '#0e7490' : '#9f1239';
+                const rim    = isPlayer ? '#cffafe' : '#ffe4e6';
+                const cls    = `w-[78%] h-[78%] pointer-events-none ${isPlayer ? 'disc-cyan' : 'disc-rose'}`;
+
+                const crown = king ? `
+                    <path d="M18 33l-2.5-11 6.5 5 5-8 5 8 6.5-5L36 33H18z" fill="#fde047" stroke="#713f12" stroke-width="1.6" stroke-linejoin="round"/>
+                    <rect x="18" y="34" width="18" height="3" rx="1" fill="#f59e0b" stroke="#713f12" stroke-width="1.2"/>
+                ` : `
+                    <circle cx="27" cy="27" r="9.5" fill="none" stroke="${rim}" stroke-opacity="0.45" stroke-width="1.6"/>
+                    <circle cx="27" cy="27" r="4" fill="${rim}" fill-opacity="0.35"/>
+                `;
+
+                return `
+                    <svg viewBox="0 0 54 54" class="${cls}" aria-hidden="true">
+                        <ellipse cx="27" cy="30" rx="21" ry="20" fill="${cDark}" opacity="0.9"/>
+                        <circle cx="27" cy="26.5" r="20.5" fill="url(#${gradId})" stroke="${rim}" stroke-width="2"/>
+                        <circle cx="27" cy="26.5" r="15.5" fill="none" stroke="${cDark}" stroke-opacity="0.65" stroke-width="2"/>
+                        ${crown}
+                    </svg>
+                `;
+            }
+
+            // ================================================================
+            // SOUND EFFECTS
+            // ================================================================
+            function playTone(freq, dur, type, gainVal) {
+                if (isMuted) return;
+                try {
+                    if (!audioCtx) {
+                        const Ctx = window.AudioContext || window.webkitAudioContext;
+                        if (!Ctx) return;
+                        audioCtx = new Ctx();
+                    }
+                    if (audioCtx.state === 'suspended') audioCtx.resume();
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = type || 'triangle';
+                    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                    gain.gain.setValueAtTime(gainVal || 0.05, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + dur);
+                } catch (e) {}
+            }
+
+            function playSfx(kind) {
+                if (kind === 'move') playTone(320, 0.055, 'triangle', 0.045);
+                else if (kind === 'jump') { playTone(440, 0.06, 'sine', 0.055); setTimeout(() => playTone(620, 0.08, 'triangle', 0.055), 55); }
+                else if (kind === 'king') {
+                    playTone(523.25, 0.09, 'triangle', 0.055);
+                    setTimeout(() => playTone(783.99, 0.14, 'triangle', 0.06), 80);
+                } else if (kind === 'win') {
+                    playTone(523.25, 0.1, 'triangle', 0.06);
+                    setTimeout(() => playTone(659.25, 0.1, 'triangle', 0.06), 90);
+                    setTimeout(() => playTone(783.99, 0.2, 'triangle', 0.06), 180);
+                } else if (kind === 'loss') {
+                    playTone(230, 0.16, 'sawtooth', 0.05);
+                    setTimeout(() => playTone(155, 0.24, 'sawtooth', 0.05), 140);
+                }
+            }
+
+            // ================================================================
+            // LIFECYCLE & DIFFICULTY
+            // ================================================================
+            window.setCheckersDifficulty = function (diff) {
+                if (!['casual', 'sharp', 'brutal'].includes(diff)) return;
+                difficulty = diff;
+                ['casual', 'sharp', 'brutal'].forEach(d => {
+                    const btn = document.getElementById(`diff-${d}`);
+                    if (!btn) return;
+                    if (d === difficulty) {
+                        btn.className = 'px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer bg-emeraldAccent/20 text-emerald-300 border border-emeraldAccent/40 whitespace-nowrap';
+                    } else {
+                        btn.className = 'px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white whitespace-nowrap';
+                    }
+                });
+                startNewMatch();
+            };
+
+            window.startNewMatch = function () {
+                if (aiTimeoutId) { clearTimeout(aiTimeoutId); aiTimeoutId = null; }
+                isAiThinking = false;
+                selectedSq = null;
+                historyStack = [];
+                lastMatchResult = null;
+                state = E.createInitialState();
+
+                document.body.dataset.state = 'playing';
+                document.getElementById('results-modal').classList.add('hidden');
+                renderAll();
+            };
+
+            window.toggleMute = function () {
+                isMuted = !isMuted;
+                const btn = document.getElementById('btn-mute');
+                if (btn) btn.textContent = isMuted ? 'SFX: OFF' : 'SFX: ON';
+            };
+
+            window.undoTurn = function () {
+                if (isAiThinking || historyStack.length === 0) return;
+                let restored = historyStack.pop();
+                while (restored && (restored.turn !== 'p' || restored.chainSq !== null) && historyStack.length > 0) {
+                    restored = historyStack.pop();
+                }
+                if (restored) {
+                    state = restored;
+                    selectedSq = state.chainSq;
+                    document.body.dataset.state = 'playing';
+                    document.getElementById('results-modal').classList.add('hidden');
+                    renderAll();
+                }
+            };
+
+            // ================================================================
+            // BOARD INTERACTION & AI MULTI-JUMP EXECUTION
+            // ================================================================
+            window.__clickCheckersSq = function (sq) {
+                if (isAiThinking || state.turn !== 'p') return;
+                const status = E.getGameStatus(state);
+                if (status.status !== 'playing') return;
+
+                const legalInfo = E.getLegalMovesInfo(state);
+                const movesForSelected = selectedSq !== null
+                    ? legalInfo.moves.filter(m => m.from === selectedSq)
+                    : [];
+
+                // Check if user clicked a valid destination square
+                const chosenMove = movesForSelected.find(m => m.to === sq);
+                if (chosenMove) {
+                    // Save snapshot at start of player's turn (not mid-chain)
+                    if (state.chainSq === null) {
+                        historyStack.push(E.cloneState(state));
+                    }
+                    state = E.applyMove(state, chosenMove);
+                    if (state.lastMove && state.lastMove.justCrowned) playSfx('king');
+                    else if (chosenMove.isCapture) playSfx('jump');
+                    else playSfx('move');
+
+                    // Keep active piece auto-selected if a multi-jump chain continues
+                    selectedSq = state.chainSq !== null ? state.chainSq : null;
+                    renderAll();
+
+                    const afterStatus = E.getGameStatus(state);
+                    if (afterStatus.status !== 'playing') {
+                        handleMatchEnd(afterStatus);
+                        return;
+                    }
+
+                    if (state.turn === 'a') {
+                        scheduleAiMove(280);
+                    }
+                    return;
+                }
+
+                // If mid multi-jump chain, player cannot deselect the locked piece
+                if (state.chainSq !== null) {
+                    selectedSq = state.chainSq;
+                    renderBoard();
+                    return;
+                }
+
+                // Otherwise select a legal movable Cyan piece
+                const piece = state.board[sq];
+                if (piece && E.getOwner(piece) === 'p') {
+                    const hasLegal = legalInfo.moves.some(m => m.from === sq);
+                    if (hasLegal) {
+                        selectedSq = selectedSq === sq ? null : sq;
+                    } else if (legalInfo.mustCapture) {
+                        selectedSq = legalInfo.captureSources[0] ?? null;
+                    }
+                    renderBoard();
+                } else {
+                    selectedSq = null;
+                    renderBoard();
+                }
+            };
+
+            function scheduleAiMove(delayMs) {
+                isAiThinking = true;
+                updateTelemetry();
+                aiTimeoutId = setTimeout(() => {
+                    aiTimeoutId = null;
+                    const aiMove = E.chooseBestAIMove(state, difficulty);
+                    if (!aiMove) {
+                        isAiThinking = false;
+                        handleMatchEnd(E.getGameStatus(state));
+                        return;
+                    }
+
+                    state = E.applyMove(state, aiMove);
+                    if (state.lastMove && state.lastMove.justCrowned) playSfx('king');
+                    else if (aiMove.isCapture) playSfx('jump');
+                    else playSfx('move');
+
+                    const afterStatus = E.getGameStatus(state);
+                    if (afterStatus.status !== 'playing') {
+                        isAiThinking = false;
+                        renderAll();
+                        handleMatchEnd(afterStatus);
+                        return;
+                    }
+
+                    // If AI has another jump in a multi-jump chain, step it visually!
+                    if (state.turn === 'a' && state.chainSq !== null) {
+                        renderAll();
+                        scheduleAiMove(340);
+                        return;
+                    }
+
+                    isAiThinking = false;
+                    // Auto-select if player has only 1 mandatory capture source
+                    const nextInfo = E.getLegalMovesInfo(state);
+                    if (nextInfo.mustCapture && nextInfo.captureSources.length === 1) {
+                        selectedSq = nextInfo.captureSources[0];
+                    }
+                    renderAll();
+                }, delayMs);
+            }
+
+            function handleMatchEnd(status) {
+                document.body.dataset.state = 'gameover';
+                const won = status.status === 'win';
+                const isDraw = status.status === 'draw';
+                const counts = E.countPieces(state.board);
+
+                let streak = Number(localStorage.getItem(STREAK_STORAGE_KEY) || 0);
+                if (won) {
+                    streak += 1;
+                    localStorage.setItem(STREAK_STORAGE_KEY, String(streak));
+                    playSfx('win');
+                } else if (!isDraw) {
+                    streak = 0;
+                    localStorage.setItem(STREAK_STORAGE_KEY, '0');
+                    playSfx('loss');
+                }
+
+                const score = E.calculateMatchScore({
+                    won,
+                    difficulty,
+                    captures: state.playerCaptures,
+                    kingsCrowned: state.playerKingsCrowned,
+                    piecesRemaining: counts.playerTotal,
+                    winStreak: streak
+                });
+
+                if (won) {
+                    const prevBest = Number(localStorage.getItem(BEST_STORAGE_KEY) || 0);
+                    if (score > prevBest) localStorage.setItem(BEST_STORAGE_KEY, String(score));
+                }
+
+                lastMatchResult = {
+                    won,
+                    isDraw,
+                    score,
+                    difficulty,
+                    captures: state.playerCaptures,
+                    kings: state.playerKingsCrowned,
+                    streak,
+                    reason: status.reason
+                };
+
+                document.getElementById('results-tag').textContent = won ? 'BOARD CLEARED' : isDraw ? 'STALEMATE DRAW' : 'OUTMANEUVERED';
+                document.getElementById('results-headline').textContent = won ? 'TACTICAL VICTORY' : isDraw ? 'MATCH DRAWN' : 'DEFEAT';
+                document.getElementById('results-subline').textContent = status.reason;
+                document.getElementById('res-score').textContent = `${score.toLocaleString()} PTS`;
+                document.getElementById('res-captures').textContent = String(state.playerCaptures);
+                document.getElementById('res-kings').textContent = String(state.playerKingsCrowned);
+                document.getElementById('res-streak').textContent = String(streak);
+
+                const handleInput = document.getElementById('operator-handle-input');
+                if (handleInput && !handleInput.value) {
+                    handleInput.value = localStorage.getItem(HANDLE_STORAGE_KEY) || '';
+                }
+
+                updateTelemetry();
+                document.getElementById('results-modal').classList.remove('hidden');
+
+                if (won && score > 0) {
+                    syncCheckersScoreToSupabase(false);
+                }
+            }
+
+            // ================================================================
+            // RENDERERS
+            // ================================================================
+            function renderBoard() {
+                const boardEl = document.getElementById('checkers-board');
+                if (!boardEl || !state) return;
+
+                const legalInfo = state.turn === 'p' && !isAiThinking
+                    ? E.getLegalMovesInfo(state)
+                    : { moves: [], mustCapture: false, captureSources: [] };
+
+                const mandatorySet = new Set(legalInfo.mustCapture ? legalInfo.captureSources : []);
+                const targetMap = new Map();
+                if (selectedSq !== null) {
+                    legalInfo.moves
+                        .filter(m => m.from === selectedSq)
+                        .forEach(m => targetMap.set(m.to, m));
+                }
+
+                const html = [];
+                for (let sq = 0; sq < 64; sq++) {
+                    const r = sq >> 3;
+                    const c = sq & 7;
+                    const playable = E.isPlayableSquare(r, c);
+                    const piece = state.board[sq];
+                    const isSelected = selectedSq === sq;
+                    const isMandatory = mandatorySet.has(sq);
+                    const legalTarget = targetMap.get(sq);
+                    const isLast = state.lastMove && (state.lastMove.from === sq || state.lastMove.to === sq);
+
+                    const classes = ['chk-sq', playable ? 'chk-dark' : 'chk-light'];
+                    if (isLast && playable) classes.push('chk-last');
+                    if (isMandatory) classes.push('chk-mandatory');
+                    if (isSelected) classes.push('chk-selected');
+
+                    const canInteract = playable && (
+                        legalTarget ||
+                        (state.turn === 'p' && !isAiThinking && piece && E.getOwner(piece) === 'p' && legalInfo.moves.some(m => m.from === sq))
+                    );
+                    if (canInteract) classes.push('cursor-pointer');
+
+                    const pieceDesc = piece === 'p' ? 'Cyan Disc'
+                        : piece === 'P' ? 'Cyan King'
+                        : piece === 'a' ? 'Rose Disc'
+                        : piece === 'A' ? 'Rose King'
+                        : 'Empty';
+                    const aria = `Row ${8 - r} Col ${c + 1}, ${pieceDesc}${legalTarget ? (legalTarget.isCapture ? ', jump capture' : ', legal move') : ''}`;
+
+                    let indicator = '';
+                    if (legalTarget) {
+                        if (legalTarget.isCapture) {
+                            indicator = `<span class="pointer-events-none w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-emeraldAccent/80 ring-4 ring-emeraldAccent/30 shadow-[0_0_16px_rgba(16,185,129,0.9)]"></span>`;
+                        } else {
+                            indicator = `<span class="pointer-events-none w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full bg-cyanAccent/75 shadow-[0_0_12px_rgba(6,182,212,0.85)]"></span>`;
+                        }
+                    }
+
+                    html.push(`
+                        <button
+                            type="button"
+                            data-sq="${sq}"
+                            aria-label="${aria}"
+                            ${playable ? `onclick="window.__clickCheckersSq(${sq})"` : 'disabled'}
+                            class="${classes.join(' ')} focus:outline-none focus-visible:ring-2 focus-visible:ring-emeraldAccent"
+                        >
+                            ${piece ? getDiscSvg(piece) : ''}
+                            ${indicator}
+                        </button>
+                    `);
+                }
+
+                boardEl.innerHTML = html.join('');
+            }
+
+            function updateTelemetry() {
+                if (!state) return;
+                const counts = E.countPieces(state.board);
+                const status = E.getGameStatus(state);
+                const legalInfo = state.turn === 'p' ? E.getLegalMovesInfo(state) : { mustCapture: false };
+
+                document.getElementById('ai-side-label').textContent = `AI ENGINE [${difficulty.toUpperCase()}]`;
+                document.getElementById('ai-disc-count').textContent = String(counts.aiTotal);
+                document.getElementById('ai-king-count').textContent = String(counts.aiKings);
+                document.getElementById('player-disc-count').textContent = String(counts.playerTotal);
+                document.getElementById('player-king-count').textContent = String(counts.playerKings);
+
+                document.getElementById('stat-captures').textContent = String(state.playerCaptures);
+                document.getElementById('stat-kings').textContent = String(state.playerKingsCrowned);
+                document.getElementById('stat-streak').textContent = String(Number(localStorage.getItem(STREAK_STORAGE_KEY) || 0));
+                const best = Number(localStorage.getItem(BEST_STORAGE_KEY) || 0);
+                document.getElementById('stat-best').textContent = best > 0 ? best.toLocaleString() : '--';
+
+                const undoBtn = document.getElementById('btn-undo');
+                if (undoBtn) undoBtn.disabled = isAiThinking || historyStack.length === 0;
+
+                const card = document.getElementById('turn-status-card');
+                const title = document.getElementById('turn-status-text');
+                const sub = document.getElementById('turn-sub-alert');
+
+                if (status.status !== 'playing') {
+                    title.textContent = status.status === 'win' ? 'VICTORY ACHIEVED' : status.status === 'draw' ? 'MATCH DRAWN' : 'DEFEAT';
+                    title.className = `font-heading text-base sm:text-lg font-black uppercase tracking-wide mt-0.5 ${status.status === 'win' ? 'text-emerald-400' : 'text-roseAccent'}`;
+                    sub.textContent = status.reason;
+                    card.className = 'bg-background/90 border border-white/20 rounded-2xl p-4';
+                } else if (isAiThinking) {
+                    title.textContent = state.chainSq !== null ? 'AI EXECUTING MULTI-JUMP...' : 'AI EVALUATING BOARD...';
+                    title.className = 'font-heading text-base sm:text-lg font-black text-rose-400 uppercase tracking-wide mt-0.5';
+                    sub.textContent = 'Minimax Alpha-Beta scanning tactical lines.';
+                    card.className = 'bg-background/90 border border-roseAccent/45 rounded-2xl p-4';
+                } else if (state.chainSq !== null) {
+                    title.textContent = 'MULTI-JUMP CHAIN ACTIVE!';
+                    title.className = 'font-heading text-base sm:text-lg font-black text-emerald-400 uppercase tracking-wide mt-0.5';
+                    sub.textContent = 'Continue jumping with your locked glowing disc.';
+                    card.className = 'bg-background/90 border border-emeraldAccent/60 rounded-2xl p-4 shadow-[0_0_20px_rgba(16,185,129,0.2)]';
+                } else if (legalInfo.mustCapture) {
+                    title.textContent = 'MANDATORY CAPTURE REQUIRED';
+                    title.className = 'font-heading text-base sm:text-lg font-black text-emerald-400 uppercase tracking-wide mt-0.5';
+                    sub.textContent = 'Select a pulsing emerald-ringed disc to execute the jump.';
+                    card.className = 'bg-background/90 border border-emeraldAccent/55 rounded-2xl p-4';
+                } else {
+                    title.textContent = 'YOUR TURN — SELECT A CYAN DISC';
+                    title.className = 'font-heading text-base sm:text-lg font-black text-cyanAccent uppercase tracking-wide mt-0.5';
+                    sub.textContent = 'Tap any front-line Cyan disc to preview legal diagonal moves.';
+                    card.className = 'bg-background/90 border border-cyanAccent/35 rounded-2xl p-4';
+                }
+            }
+
+            function renderAll() {
+                renderBoard();
+                updateTelemetry();
+            }
+
+            // ================================================================
+            // SUPABASE SYNC & LEADERBOARD MODAL
+            // ================================================================
+            window.syncCheckersScoreToSupabase = async function (manualTrigger) {
+                const statusEl = document.getElementById('supabase-sync-status');
+                const handleInput = document.getElementById('operator-handle-input');
+                const rawHandle = (handleInput && handleInput.value.trim()) || localStorage.getItem(HANDLE_STORAGE_KEY) || 'OPERATOR_01';
+                const cleanHandle = rawHandle.toUpperCase().slice(0, 20);
+                localStorage.setItem(HANDLE_STORAGE_KEY, cleanHandle);
+
+                if (!lastMatchResult || !lastMatchResult.won) {
+                    if (statusEl) statusEl.textContent = 'Win a match to submit a Global Hall of Fame score.';
+                    return;
+                }
+
+                const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+                if (!activeDb) {
+                    if (statusEl) statusEl.textContent = 'Personal Best saved locally.';
+                    return;
+                }
+
+                try {
+                    if (statusEl) statusEl.textContent = 'Syncing victory to Global Hall of Fame...';
+                    let userEmail = null;
+                    try {
+                        const { data: { session } } = await activeDb.auth.getSession();
+                        if (session && session.user) userEmail = session.user.email || null;
+                    } catch (e) {}
+
+                    const payload = {
+                        operator_handle: cleanHandle,
+                        user_email: userEmail,
+                        score: lastMatchResult.score,
+                        difficulty: lastMatchResult.difficulty.toUpperCase(),
+                        captures: lastMatchResult.captures,
+                        kings_crowned: lastMatchResult.kings,
+                        created_at: new Date().toISOString()
+                    };
+                    const { error } = await activeDb.from('checkers_leaderboard').insert([payload]);
+                    if (error) throw error;
+                    if (statusEl) {
+                        statusEl.className = 'font-mono text-[10px] text-neon mt-1.5';
+                        statusEl.textContent = `Synced ${lastMatchResult.score.toLocaleString()} PTS as ${cleanHandle}!`;
+                    }
+                } catch (e) {
+                    console.warn('[Neon Checkers] Leaderboard sync fallback:', e);
+                    if (statusEl) {
+                        statusEl.className = 'font-mono text-[10px] text-brand mt-1.5';
+                        statusEl.textContent = manualTrigger ? 'Saved locally to Personal Best.' : 'Personal Best saved locally.';
+                    }
+                }
+            };
+
+            window.copyShareSummary = function () {
+                if (!lastMatchResult) return;
+                const outcome = lastMatchResult.won ? 'TACTICAL VICTORY' : lastMatchResult.isDraw ? 'DRAW' : 'DEFEAT';
+                const text = [
+                    `TERMINAL ARCADE // NEON CHECKERS (${lastMatchResult.difficulty.toUpperCase()})`,
+                    `Result: ${outcome} | Score: ${lastMatchResult.score.toLocaleString()} PTS | Captures: ${lastMatchResult.captures} | Kings: ${lastMatchResult.kings}`,
+                    `Play free at https://terminalsoftware.online/checkers/`
+                ].join('\n');
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(() => {
+                        const btn = document.getElementById('copy-share-btn');
+                        if (btn) {
+                            btn.textContent = 'SUMMARY COPIED!';
+                            setTimeout(() => { btn.textContent = 'COPY SHARE SUMMARY'; }, 2000);
+                        }
+                    });
+                }
+            };
+
+            window.openLeaderboardModal = async function () {
+                const modal = document.getElementById('leaderboard-modal');
+                const container = document.getElementById('leaderboard-list-container');
+                if (!modal || !container) return;
+                modal.classList.remove('hidden');
+                container.innerHTML = `<div class="font-mono text-xs text-slate-400 py-6 text-center">LOADING GLOBAL RANKINGS...</div>`;
+
+                const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+                let rows = [];
+                if (activeDb) {
+                    try {
+                        const { data } = await activeDb
+                            .from('checkers_leaderboard')
+                            .select('*')
+                            .order('score', { ascending: false })
+                            .limit(10);
+                        if (Array.isArray(data)) rows = data;
+                    } catch (e) {}
+                }
+
+                if (rows.length === 0) {
+                    const localBest = Number(localStorage.getItem(BEST_STORAGE_KEY) || 0);
+                    if (localBest > 0) {
+                        rows.push({
+                            operator_handle: localStorage.getItem(HANDLE_STORAGE_KEY) || 'YOU (LOCAL)',
+                            score: localBest,
+                            difficulty: difficulty.toUpperCase()
+                        });
+                    }
+                }
+
+                if (rows.length === 0) {
+                    container.innerHTML = `<div class="font-mono text-xs text-slate-400 py-6 text-center">No victories logged yet. Clear the board to claim #1!</div>`;
+                    return;
+                }
+
+                container.innerHTML = rows.map((r, i) => `
+                    <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-background/85 border border-white/10 font-mono text-xs">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-6 h-6 rounded-lg ${i === 0 ? 'bg-brand/20 text-brand border border-brand/40' : 'bg-white/5 text-slate-400'} flex items-center justify-center font-black text-[11px] shrink-0">#${i + 1}</span>
+                            <span class="font-bold text-white uppercase truncate">${String(r.operator_handle || (r.user_email ? r.user_email.split('@')[0] : 'OPERATOR')).slice(0, 18)}</span>
+                            ${r.difficulty ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-emeraldAccent/15 text-emerald-300 shrink-0">${r.difficulty}</span>` : ''}
+                        </div>
+                        <span class="font-black text-neon tabular-nums shrink-0">${Number(r.score || 0).toLocaleString()} PTS</span>
+                    </div>
+                `).join('');
+            };
+
+            window.closeLeaderboardModal = function () {
+                const modal = document.getElementById('leaderboard-modal');
+                if (modal) modal.classList.add('hidden');
+            };
+
+            // ================================================================
+            // BOOTSTRAP
+            // ================================================================
+            document.addEventListener('DOMContentLoaded', () => {
+                if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
+                if (typeof updateAuthStatus === 'function') updateAuthStatus();
+                startNewMatch();
+            });
+        })();
+    </script>
+</body>
+</html>

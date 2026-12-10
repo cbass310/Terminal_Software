@@ -3,6 +3,17 @@
  * Manages Navbar, Unified Compliance Footer, GEO Schema Injection, and Terminal AI Copilot
  */
 
+const TERMINAL_GAME_SUBDIRS = [
+    '/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/',
+    '/poker/', '/blackjack/', '/solitaire/', '/lastcard/', '/sudoku/',
+    '/Terminal_Tetris/', '/chess/', '/checkers/'
+];
+
+function isTerminalGamePage(pathname) {
+    const p = String(pathname !== undefined ? pathname : (typeof window !== 'undefined' ? window.location.pathname : ''));
+    return TERMINAL_GAME_SUBDIRS.some(dir => p.includes(dir));
+}
+
 function injectGEOSchema() {
     const path = window.location.pathname;
     let schema = {};
@@ -61,7 +72,7 @@ function injectGEOSchema() {
         };
     } 
     // 3. GEO Video Game Schema for SCT & Games Hub
-    else if (path.includes('squared-circle-tycoon.html') || path.includes('games.html') || ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/lastcard/', '/sudoku/'].some(dir => path.includes(dir))) {
+    else if (path.includes('squared-circle-tycoon.html') || path.includes('games.html') || ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/'].some(dir => path.includes(dir))) {
         schema = {
             "@context": "https://schema.org",
             "@graph": [
@@ -170,7 +181,7 @@ function updateAuthStatus() {
     const mobileAuth = document.getElementById('mobile-auth-container');
     
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
+    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     // Check if user is logged in by scanning for Supabase auth token
@@ -200,8 +211,21 @@ function renderGlobalComponents() {
     const footer = document.getElementById('global-footer');
 
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
+    const isGamePage = isTerminalGamePage();
+    const isSubdir = isGamePage || window.location.pathname.includes('/tutorials/');
     const root = isSubdir ? '../' : '';
+
+    const desktopFocusBtnHtml = isGamePage ? `
+                    <button type="button" id="terminal-focus-toggle-btn" onclick="toggleTerminalFocusMode()" aria-label="Toggle Focus Mode" aria-pressed="false" title="Focus Mode (F)" class="px-2.5 py-1.5 rounded-lg bg-cyanAccent/10 hover:bg-cyanAccent/20 border border-cyanAccent/35 text-cyanAccent hover:text-white font-mono text-[10px] font-bold uppercase tracking-widest transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                        <span aria-hidden="true" class="text-xs leading-none">⛶</span>
+                        <span>FOCUS</span>
+                    </button>` : '';
+
+    const mobileFocusBtnHtml = isGamePage ? `
+                    <button type="button" id="terminal-focus-toggle-mobile-btn" onclick="toggleTerminalFocusMode()" aria-label="Toggle Focus Mode" aria-pressed="false" title="Focus Mode" class="px-2 py-1 rounded-lg bg-cyanAccent/10 hover:bg-cyanAccent/20 border border-cyanAccent/35 text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider mr-1.5 cursor-pointer flex items-center gap-1 whitespace-nowrap">
+                        <span aria-hidden="true">⛶</span>
+                        <span>FOCUS</span>
+                    </button>` : '';
 
     // 1. NAVBAR HTML
     if (navbar) {
@@ -224,9 +248,9 @@ function renderGlobalComponents() {
                             <svg class="w-3 h-3 transition-transform group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                         </button>
                         <div class="absolute left-0 mt-2 w-60 rounded-xl bg-studio/95 backdrop-blur-xl border border-white/10 shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 z-50 overflow-hidden">
-                            <a href="${root}operator.html" class="block px-5 py-3 text-[10px] font-bold text-neon hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between">
-                                Operator Dashboard
-                                <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.8)]"></span>
+                            <a href="${root}terminal-ai.html" class="px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between gap-2">
+                                <span>ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon font-black">ANYTHING</span></span>
+                                <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.8)] shrink-0"></span>
                             </a>
                             <a href="${root}dashboard.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-neon uppercase tracking-widest border-b border-white/5">Sports Matrix</a>
                             <a href="${root}crypto-dashboard.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-b border-white/5">Crypto Radar</a>
@@ -267,11 +291,14 @@ function renderGlobalComponents() {
                     
                     <a href="${root}account.html" class="text-xs font-semibold text-brand tracking-wide uppercase border-b-2 border-brand pb-1 ml-2">Account</a>
                     
-                    <div id="desktop-auth-container" class="flex items-center gap-4 ml-4 pl-4 border-l border-white/10">
+                    ${desktopFocusBtnHtml}
+
+                    <div id="desktop-auth-container" class="flex items-center gap-4 ml-2 pl-4 border-l border-white/10">
                     </div>
                 </div>
                 
                 <div class="md:hidden flex items-center">
+                    ${mobileFocusBtnHtml}
                     <button id="mobile-menu-btn" class="text-slate-400 hover:text-white p-2 transition focus:outline-none">
                         <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
                     </button>
@@ -286,9 +313,9 @@ function renderGlobalComponents() {
                 
                 <div class="pt-2 pb-2 border-y border-white/5 my-2">
                     <span class="block px-4 py-2 text-[10px] font-bold text-slate-500 tracking-widest">RESOURCES</span>
-                    <a href="${root}operator.html" class="block px-6 py-2 text-sm text-neon hover:text-white flex items-center gap-2 transition">
-                        <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.8)]"></span>
-                        Operator Dashboard
+                    <a href="${root}terminal-ai.html" class="px-6 py-2 text-sm text-white hover:text-cyanAccent flex items-center justify-between gap-2 transition">
+                        <span>ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon font-black">ANYTHING</span></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.8)] shrink-0"></span>
                     </a>
                     <a href="${root}dashboard.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-neon transition">- Sports Matrix</a>
                     <a href="${root}crypto-dashboard.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Crypto Radar</a>
@@ -383,7 +410,7 @@ function injectTerminalAICopilot() {
     if (document.getElementById('terminal-ai-modal')) return;
 
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
+    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     const FIREHOSE_ENDPOINT = 'https://api.terminalsoftware.online/query';
@@ -1052,7 +1079,7 @@ function injectTerminalAICopilot() {
 function injectAuthModal() {
     if (document.getElementById('terminal-auth-modal')) return;
 
-    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
+    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     const authModalHTML = `
@@ -1448,6 +1475,517 @@ function injectAuthModal() {
     }
 }
 
+// ----------------------------------------------------------------------
+// UNIVERSAL VIEWPORT-FIT & FOCUS MODE SYSTEM (ALL TERMINAL ARCADE GAMES)
+// ----------------------------------------------------------------------
+function hasVisibleOverlayModal() {
+    const modalSelectors = [
+        '#terminal-auth-modal',
+        '#terminal-ai-modal',
+        '#results-modal',
+        '#leaderboard-modal',
+        '#promotion-modal',
+        '#paytable-modal',
+        '#wild-color-modal',
+        '#rules-modal'
+    ];
+    for (let i = 0; i < modalSelectors.length; i++) {
+        const el = document.querySelector(modalSelectors[i]);
+        if (el && !el.classList.contains('hidden')) return true;
+    }
+    return false;
+}
+
+function isEditableEventTarget(target) {
+    if (!target) return false;
+    const tag = String(target.tagName || '').toUpperCase();
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target.isContentEditable);
+}
+
+function initGameViewportFitAndFocusMode() {
+    if (!isTerminalGamePage()) return;
+
+    document.body.classList.add('terminal-game-page');
+
+    // 1. Inject shared viewport-fit & focus mode stylesheet
+    if (!document.getElementById('terminal-viewport-fit')) {
+        const styleEl = document.createElement('style');
+        styleEl.id = 'terminal-viewport-fit';
+        styleEl.textContent = `
+            /* Hide touch-only on-screen pads on desktop/laptop mouse+keyboard devices */
+            @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+                .touch-controls-only {
+                    display: none !important;
+                }
+            }
+
+            /* Universal Mobile-First Zero-Scroll Layout Pass (phones 375px-430px, strictly <= 767px) */
+            @media (max-width: 767px) {
+                :root {
+                    --tce-card-w: 54px;
+                    --tce-card-h: 76px;
+                    --tce-card-sm-w: 46px;
+                    --tce-card-sm-h: 64px;
+                    --tce-card-lg-w: 62px;
+                    --tce-card-lg-h: 88px;
+                }
+                body.terminal-game-page #global-nav > div {
+                    padding-left: 0.5rem !important;
+                    padding-right: 0.5rem !important;
+                }
+                body.terminal-game-page #global-nav > div > div.h-20 {
+                    height: 42px !important;
+                    min-height: 42px !important;
+                    padding-top: 0.2rem !important;
+                    padding-bottom: 0.2rem !important;
+                }
+                body.terminal-game-page #global-nav img {
+                    height: 1.55rem !important;
+                }
+                body.terminal-game-page #global-nav #mobile-menu-btn {
+                    padding: 0.25rem !important;
+                }
+                body.terminal-game-page #global-nav #mobile-menu-btn svg {
+                    width: 1.35rem !important;
+                    height: 1.35rem !important;
+                }
+                body.terminal-game-page #terminal-focus-toggle-mobile-btn {
+                    padding: 0.2rem 0.45rem !important;
+                    font-size: 9px !important;
+                }
+                body.terminal-game-page main {
+                    padding: 0.375rem 0.5rem !important;
+                    gap: 0.35rem !important;
+                    row-gap: 0.35rem !important;
+                }
+                body.terminal-game-page main > header {
+                    padding: 0.42rem 0.55rem !important;
+                    margin-bottom: 0.35rem !important;
+                    gap: 0.35rem !important;
+                    border-radius: 1rem !important;
+                }
+                body.terminal-game-page main > header > div:first-child {
+                    gap: 0.35rem !important;
+                }
+                body.terminal-game-page main > header p,
+                body.terminal-game-page .mobile-hide-sub,
+                body.terminal-game-page p.subtitle,
+                body.terminal-game-page [class*="-header-eyebrow"] {
+                    display: none !important;
+                }
+                body.terminal-game-page main > header h1 {
+                    font-size: 1rem !important;
+                    line-height: 1.08 !important;
+                }
+                body.terminal-game-page main > header a,
+                body.terminal-game-page main > header button {
+                    padding: 0.22rem 0.48rem !important;
+                    font-size: 9px !important;
+                    line-height: 1.15 !important;
+                    border-radius: 0.55rem !important;
+                    white-space: nowrap !important;
+                }
+                /* Single-Row Compact Horizontal Telemetry Strip (~32px tall) */
+                body.terminal-game-page [class*="kpi-strip"],
+                body.terminal-game-page [class*="telemetry-bar"] {
+                    display: flex !important;
+                    flex-wrap: nowrap !important;
+                    overflow-x: auto !important;
+                    -webkit-overflow-scrolling: touch;
+                    scrollbar-width: none;
+                    gap: 0.28rem !important;
+                    margin-top: 0.32rem !important;
+                    padding-top: 0.32rem !important;
+                    padding-bottom: 0.1rem !important;
+                }
+                body.terminal-game-page [class*="kpi-strip"]::-webkit-scrollbar,
+                body.terminal-game-page [class*="telemetry-bar"]::-webkit-scrollbar {
+                    display: none;
+                }
+                body.terminal-game-page [class*="kpi-strip"] > div,
+                body.terminal-game-page [class*="telemetry-bar"] > div {
+                    flex: 1 0 auto !important;
+                    min-width: max-content !important;
+                    padding: 0.18rem 0.48rem !important;
+                    border-radius: 0.55rem !important;
+                    gap: 0.3rem !important;
+                    white-space: nowrap !important;
+                }
+                body.terminal-game-page [class*="kpi-strip"] > div > span:first-child,
+                body.terminal-game-page [class*="telemetry-bar"] > div > span:first-child {
+                    font-size: 8px !important;
+                    letter-spacing: 0.04em !important;
+                }
+                body.terminal-game-page [class*="kpi-strip"] > div > span:last-child,
+                body.terminal-game-page [class*="telemetry-bar"] > div > span:last-child {
+                    font-size: 10.5px !important;
+                    line-height: 1.1 !important;
+                }
+
+                /* Mobile Playing Card Scaling via CSS Variables */
+                body.terminal-game-page .tce-card.tce-size-md {
+                    width: var(--tce-card-w, 54px) !important;
+                    height: var(--tce-card-h, 76px) !important;
+                    padding: 0.22rem !important;
+                    border-radius: 0.65rem !important;
+                    flex-shrink: 0 !important;
+                }
+                body.terminal-game-page .tce-card.tce-size-sm {
+                    width: var(--tce-card-sm-w, 46px) !important;
+                    height: var(--tce-card-sm-h, 64px) !important;
+                    padding: 0.18rem !important;
+                    border-radius: 0.55rem !important;
+                    flex-shrink: 0 !important;
+                }
+                body.terminal-game-page .tce-card.tce-size-lg {
+                    width: var(--tce-card-lg-w, 62px) !important;
+                    height: var(--tce-card-lg-h, 88px) !important;
+                    padding: 0.26rem !important;
+                    border-radius: 0.72rem !important;
+                    flex-shrink: 0 !important;
+                }
+                body.terminal-game-page .tce-card .tce-rank {
+                    font-size: 0.68rem !important;
+                    line-height: 1 !important;
+                }
+                body.terminal-game-page .tce-card .tce-rank-bottom {
+                    font-size: 0.58rem !important;
+                    line-height: 1 !important;
+                }
+                body.terminal-game-page .tce-card .tce-suit-code {
+                    display: none !important;
+                }
+                body.terminal-game-page .tce-card .tce-corner-suit svg {
+                    width: 0.56rem !important;
+                    height: 0.56rem !important;
+                }
+                body.terminal-game-page .tce-card .tce-center-emblem svg {
+                    width: 1.15rem !important;
+                    height: 1.15rem !important;
+                }
+                body.terminal-game-page .tce-color-card .tce-center-emblem {
+                    width: 1.65rem !important;
+                    height: 1.65rem !important;
+                    border-radius: 0.45rem !important;
+                }
+                body.terminal-game-page .tce-color-card .tce-center-emblem span {
+                    font-size: 0.92rem !important;
+                }
+                body.terminal-game-page .tce-color-card .tce-center-emblem svg {
+                    width: 1rem !important;
+                    height: 1rem !important;
+                }
+            }
+
+            /* Compact Laptop Mode (e.g. 1366x768, 1920x1080 @ 125-150% scaling) */
+            @media (max-height: 820px) and (min-width: 768px) {
+                body.terminal-game-page #global-nav > div > div.h-20 {
+                    height: 48px !important;
+                    min-height: 48px !important;
+                    padding-top: 0.375rem !important;
+                    padding-bottom: 0.375rem !important;
+                }
+                body.terminal-game-page #global-nav img {
+                    height: 1.85rem !important;
+                }
+                body.terminal-game-page #global-nav .font-heading {
+                    font-size: 1rem !important;
+                }
+                body.terminal-game-page #desktop-auth-container button {
+                    padding-top: 0.375rem !important;
+                    padding-bottom: 0.375rem !important;
+                    padding-left: 0.85rem !important;
+                    padding-right: 0.85rem !important;
+                }
+                body.terminal-game-page main {
+                    padding-top: 0.5rem !important;
+                    padding-bottom: 0.5rem !important;
+                    gap: 0.5rem !important;
+                    row-gap: 0.5rem !important;
+                }
+                body.terminal-game-page main > header {
+                    padding: 0.45rem 0.9rem !important;
+                    margin-bottom: 0.5rem !important;
+                }
+                body.terminal-game-page main > header p {
+                    display: none !important;
+                }
+                body.terminal-game-page main > header h1 {
+                    font-size: 1.25rem !important;
+                    line-height: 1.1 !important;
+                }
+            }
+
+            /* Ultra-Compact Short Laptop Mode (max-height: 780px, e.g. 1366x768 or 1080p @ 150% with browser chrome) */
+            @media (max-height: 780px) and (min-width: 768px) {
+                :root {
+                    --tce-card-w: 62px;
+                    --tce-card-h: 88px;
+                    --tce-card-sm-w: 52px;
+                    --tce-card-sm-h: 74px;
+                    --tce-card-lg-w: 72px;
+                    --tce-card-lg-h: 102px;
+                }
+                body.terminal-game-page #global-nav > div > div.h-20 {
+                    height: 42px !important;
+                    min-height: 42px !important;
+                    padding-top: 0.25rem !important;
+                    padding-bottom: 0.25rem !important;
+                }
+                body.terminal-game-page #global-nav img {
+                    height: 1.65rem !important;
+                }
+                body.terminal-game-page #global-nav .font-heading {
+                    font-size: 0.95rem !important;
+                }
+                body.terminal-game-page #desktop-auth-container button,
+                body.terminal-game-page #terminal-focus-toggle-btn {
+                    padding-top: 0.28rem !important;
+                    padding-bottom: 0.28rem !important;
+                }
+                body.terminal-game-page main {
+                    padding-top: 0.375rem !important;
+                    padding-bottom: 0.375rem !important;
+                    gap: 0.4rem !important;
+                    row-gap: 0.4rem !important;
+                }
+                body.terminal-game-page main > header {
+                    padding: 0.375rem 0.75rem !important;
+                    margin-bottom: 0.5rem !important;
+                    gap: 0.45rem !important;
+                }
+                body.terminal-game-page main > header h1 {
+                    font-size: 1.15rem !important;
+                    line-height: 1.08 !important;
+                }
+                body.terminal-game-page [class*="kpi-strip"],
+                body.terminal-game-page [class*="telemetry-bar"] {
+                    gap: 0.35rem !important;
+                }
+                body.terminal-game-page [class*="kpi-strip"] > div,
+                body.terminal-game-page [class*="telemetry-bar"] > div {
+                    padding: 0.2rem 0.6rem !important;
+                }
+
+                /* Responsive TerminalCardEngine card sizing via CSS variables */
+                body.terminal-game-page .tce-card.tce-size-md {
+                    width: var(--tce-card-w, 62px) !important;
+                    height: var(--tce-card-h, 88px) !important;
+                    padding: 0.28rem !important;
+                    border-radius: 0.75rem !important;
+                }
+                body.terminal-game-page .tce-card.tce-size-sm {
+                    width: var(--tce-card-sm-w, 52px) !important;
+                    height: var(--tce-card-sm-h, 74px) !important;
+                    padding: 0.22rem !important;
+                    border-radius: 0.65rem !important;
+                }
+                body.terminal-game-page .tce-card.tce-size-lg {
+                    width: var(--tce-card-lg-w, 72px) !important;
+                    height: var(--tce-card-lg-h, 102px) !important;
+                    padding: 0.32rem !important;
+                    border-radius: 0.85rem !important;
+                }
+                body.terminal-game-page .tce-card .tce-rank {
+                    font-size: 0.72rem !important;
+                    line-height: 1 !important;
+                }
+                body.terminal-game-page .tce-card .tce-rank-bottom {
+                    font-size: 0.62rem !important;
+                    line-height: 1 !important;
+                }
+                body.terminal-game-page .tce-card .tce-corner-suit svg {
+                    width: 0.62rem !important;
+                    height: 0.62rem !important;
+                }
+                body.terminal-game-page .tce-card .tce-center-emblem svg {
+                    width: 1.35rem !important;
+                    height: 1.35rem !important;
+                }
+                body.terminal-game-page .tce-color-card .tce-center-emblem {
+                    width: 1.95rem !important;
+                    height: 1.95rem !important;
+                    border-radius: 0.55rem !important;
+                }
+                body.terminal-game-page .tce-color-card .tce-center-emblem span {
+                    font-size: 1.05rem !important;
+                }
+                body.terminal-game-page .tce-color-card .tce-center-emblem svg {
+                    width: 1.15rem !important;
+                    height: 1.15rem !important;
+                }
+            }
+
+            /* Universal Focus Mode: full viewport gameplay */
+            body.terminal-focus-mode #global-nav,
+            body.terminal-focus-mode #global-footer {
+                display: none !important;
+            }
+            body.terminal-focus-mode main {
+                padding-top: 0.45rem !important;
+                padding-bottom: 0.45rem !important;
+                gap: 0.45rem !important;
+                row-gap: 0.45rem !important;
+                min-height: 100svh;
+            }
+            body.terminal-focus-mode main > header {
+                padding: 0.4rem 0.85rem !important;
+                margin-bottom: 0.4rem !important;
+            }
+            @media (min-width: 768px) {
+                body.terminal-focus-mode main > header {
+                    padding-right: 9.75rem !important;
+                }
+                body.terminal-focus-mode main > header button,
+                body.terminal-focus-mode main > header a {
+                    padding-top: 0.28rem !important;
+                    padding-bottom: 0.28rem !important;
+                    padding-left: 0.55rem !important;
+                    padding-right: 0.55rem !important;
+                    font-size: 10px !important;
+                    white-space: nowrap !important;
+                }
+            }
+            @media (min-width: 1024px) {
+                body.terminal-focus-mode main > header,
+                body.terminal-focus-mode main > header > div {
+                    flex-wrap: nowrap !important;
+                }
+            }
+            body.terminal-focus-mode main > header p {
+                display: none !important;
+            }
+            body.terminal-focus-mode main > header h1 {
+                font-size: 1.2rem !important;
+                line-height: 1.1 !important;
+            }
+
+            /* Floating top-right Exit Focus + Fullscreen pill */
+            #terminal-focus-pill {
+                display: none;
+                position: fixed;
+                top: 0.55rem;
+                right: 0.75rem;
+                z-index: 950;
+                align-items: center;
+                gap: 0.35rem;
+                padding: 0.22rem;
+                border-radius: 9999px;
+                background: rgba(2, 6, 23, 0.86);
+                backdrop-filter: blur(12px);
+                -webkit-backdrop-filter: blur(12px);
+                border: 1px solid rgba(6, 182, 212, 0.45);
+                box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 18px rgba(6, 182, 212, 0.2);
+            }
+            body.terminal-focus-mode #terminal-focus-pill {
+                display: inline-flex;
+            }
+            #terminal-focus-pill button {
+                font-family: "Space Mono", monospace;
+                font-size: 10px;
+                font-weight: 700;
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                border-radius: 9999px;
+                cursor: pointer;
+                transition: all 150ms ease;
+            }
+        `;
+        document.head.appendChild(styleEl);
+    }
+
+    // 2. Inject floating Exit Focus + Fullscreen pill
+    if (!document.getElementById('terminal-focus-pill')) {
+        const pill = document.createElement('div');
+        pill.id = 'terminal-focus-pill';
+        pill.setAttribute('role', 'region');
+        pill.setAttribute('aria-label', 'Focus Mode Controls');
+        pill.innerHTML = `
+            <button type="button" id="terminal-fullscreen-btn" onclick="toggleTerminalFullscreen()" aria-label="Toggle Fullscreen" title="Toggle Fullscreen" class="px-2 py-1 text-slate-300 hover:text-cyanAccent hover:bg-white/10 flex items-center justify-center">
+                <svg id="terminal-fs-icon-expand" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
+                </svg>
+                <svg id="terminal-fs-icon-compress" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/>
+                </svg>
+            </button>
+            <span class="w-px h-3.5 bg-white/15" aria-hidden="true"></span>
+            <button type="button" id="terminal-exit-focus-btn" onclick="toggleTerminalFocusMode(false)" aria-label="Exit Focus Mode" title="Exit Focus Mode (Esc / F)" class="px-2.5 py-1 bg-cyanAccent/15 hover:bg-rose-500/25 text-cyanAccent hover:text-rose-200 border border-cyanAccent/35 hover:border-rose-400/50 flex items-center gap-1 whitespace-nowrap">
+                <span aria-hidden="true">✕</span>
+                <span>EXIT FOCUS</span>
+            </button>
+        `;
+        document.body.appendChild(pill);
+    }
+
+    function syncFocusButtonState() {
+        const active = document.body.classList.contains('terminal-focus-mode');
+        const deskBtn = document.getElementById('terminal-focus-toggle-btn');
+        const mobBtn = document.getElementById('terminal-focus-toggle-mobile-btn');
+        if (deskBtn) deskBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        if (mobBtn) mobBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+
+    function syncFullscreenIcons() {
+        const isFs = Boolean(document.fullscreenElement);
+        const expandIcon = document.getElementById('terminal-fs-icon-expand');
+        const compressIcon = document.getElementById('terminal-fs-icon-compress');
+        const fsBtn = document.getElementById('terminal-fullscreen-btn');
+        if (expandIcon) expandIcon.classList.toggle('hidden', isFs);
+        if (compressIcon) compressIcon.classList.toggle('hidden', !isFs);
+        if (fsBtn) fsBtn.setAttribute('aria-pressed', isFs ? 'true' : 'false');
+    }
+
+    window.toggleTerminalFocusMode = function (forceState) {
+        const nextActive = typeof forceState === 'boolean'
+            ? forceState
+            : !document.body.classList.contains('terminal-focus-mode');
+        document.body.classList.toggle('terminal-focus-mode', nextActive);
+        syncFocusButtonState();
+
+        if (!nextActive && document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+            document.exitFullscreen().catch(() => {});
+        }
+        window.dispatchEvent(new Event('resize'));
+    };
+
+    window.toggleTerminalFullscreen = function () {
+        if (!document.fullscreenElement) {
+            if (document.documentElement && typeof document.documentElement.requestFullscreen === 'function') {
+                document.documentElement.requestFullscreen().catch(() => {});
+            }
+        } else if (typeof document.exitFullscreen === 'function') {
+            document.exitFullscreen().catch(() => {});
+        }
+    };
+
+    document.addEventListener('fullscreenchange', syncFullscreenIcons);
+
+    // 3. Keyboard shortcuts: F to toggle Focus Mode, Escape to exit Focus Mode
+    if (!window.__terminalFocusKeyBound) {
+        window.__terminalFocusKeyBound = true;
+        document.addEventListener('keydown', (e) => {
+            if (isEditableEventTarget(e.target)) return;
+
+            if (e.key === 'Escape') {
+                if (document.body.classList.contains('terminal-focus-mode') && !hasVisibleOverlayModal()) {
+                    e.preventDefault();
+                    window.toggleTerminalFocusMode(false);
+                }
+                return;
+            }
+
+            if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                if (hasVisibleOverlayModal()) return;
+                e.preventDefault();
+                window.toggleTerminalFocusMode();
+            }
+        });
+    }
+}
+
+window.TERMINAL_GAME_SUBDIRS = TERMINAL_GAME_SUBDIRS;
+window.isTerminalGamePage = isTerminalGamePage;
 window.updateAuthStatus = updateAuthStatus;
 
 // Ensure components populate right after load
@@ -1456,6 +1994,7 @@ function setupSmartNavbar() {
     injectAuthModal(); // Inject Global Glassmorphic Sign-In Modal
     updateAuthStatus();
     injectTerminalAICopilot(); // Inject AI Modal globally
+    initGameViewportFitAndFocusMode(); // Inject Viewport-Fit & Focus Mode on game pages
 }
 
 document.addEventListener('DOMContentLoaded', () => {

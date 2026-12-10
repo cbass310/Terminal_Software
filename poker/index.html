@@ -66,6 +66,222 @@
             border-right: 2px solid rgba(168, 85, 247, 0.9);
             border-bottom-right-radius: 6px;
         }
+
+        /* Compact Laptop & Focus Mode Fit for 4x4 Grid Poker */
+        @media (max-height: 820px) and (min-width: 768px) {
+            :root { --card-scale: 0.84; }
+            .poker-header-eyebrow { display: none !important; }
+            main > header > div:first-child { gap: 0.5rem !important; }
+            main > header a, main > header button {
+                padding: 0.3rem 0.55rem !important;
+                font-size: 10px !important;
+                white-space: nowrap !important;
+            }
+            main > header h1 { font-size: 1.2rem !important; white-space: nowrap !important; }
+            main > header > div:first-child > div:last-child { flex-wrap: nowrap !important; gap: 0.35rem !important; }
+            .poker-kpi-strip { margin-top: 0.35rem !important; padding-top: 0.35rem !important; gap: 0.35rem !important; }
+            .poker-kpi-strip > div { padding: 0.2rem 0.55rem !important; }
+            .poker-kpi-strip #hud-total-score { font-size: 0.95rem !important; }
+            #poker-game-view { gap: 0.75rem !important; }
+            .poker-matrix-panel { padding: 0.55rem 0.8rem !important; }
+            .poker-matrix-head { margin-bottom: 0.35rem !important; padding-bottom: 0.3rem !important; }
+            #grid-matrix-container { max-width: 560px; margin-inline: auto; }
+            #grid-matrix-container.space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.35rem !important; }
+            #grid-matrix-container > div { gap: 0.4rem !important; }
+            #grid-matrix-container > div > div { gap: 0.4rem !important; }
+            #grid-matrix-container .aspect-\[3\/4\] {
+                aspect-ratio: auto !important;
+                height: clamp(76px, calc((100svh - 335px) / 4), 104px) !important;
+            }
+            #grid-matrix-container .group\/card { min-height: 0 !important; height: 100% !important; padding: 0.22rem 0.28rem !important; }
+            #grid-matrix-container > div:last-child > div > div,
+            #grid-matrix-container > div:last-child > div:last-child {
+                padding-top: 0.28rem !important;
+                padding-bottom: 0.28rem !important;
+            }
+            #grid-matrix-container > div > div:last-child { padding: 0.25rem !important; }
+            .poker-sidebar { gap: 0.55rem !important; }
+            .poker-sidebar-card { padding: 0.55rem 0.75rem !important; }
+            #player-hand-tray { min-height: 82px !important; padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; gap: 0.35rem !important; }
+            #player-hand-tray .group\/card {
+                width: 100% !important;
+                max-width: 58px !important;
+                height: 78px !important;
+                min-height: 0 !important;
+                padding: 0.2rem 0.24rem !important;
+            }
+            #player-hand-tray .group\/card span { line-height: 1 !important; }
+            #player-hand-tray .group\/card .text-2xl,
+            #player-hand-tray .group\/card .text-xl { font-size: 1.15rem !important; }
+            .poker-corners-desc { display: none !important; }
+        }
+        @media (max-height: 780px) and (min-width: 768px) {
+            body.terminal-game-page main > header { padding: 0.32rem 0.75rem !important; margin-bottom: 0.45rem !important; }
+            .poker-kpi-strip { margin-top: 0.28rem !important; padding-top: 0.28rem !important; gap: 0.3rem !important; }
+            .poker-kpi-strip > div { padding: 0.16rem 0.5rem !important; }
+            #poker-game-view { gap: 0.65rem !important; }
+            .poker-matrix-panel {
+                padding: 0.45rem 0.75rem !important;
+                max-height: calc(100svh - 165px);
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+            }
+            .poker-matrix-head { margin-bottom: 0.28rem !important; padding-bottom: 0.25rem !important; }
+            #grid-matrix-container { max-width: 530px; max-height: calc(100svh - 175px); margin-inline: auto; width: 100%; }
+            #grid-matrix-container.space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.28rem !important; }
+            #grid-matrix-container > div { gap: 0.32rem !important; }
+            #grid-matrix-container > div > div { gap: 0.32rem !important; }
+            #grid-matrix-container .aspect-\[3\/4\] {
+                aspect-ratio: auto !important;
+                height: clamp(64px, calc((100svh - 285px) / 4), 94px) !important;
+            }
+            #grid-matrix-container > div:last-child { padding-top: 0.15rem !important; }
+            #grid-matrix-container > div:last-child > div > div,
+            #grid-matrix-container > div:last-child > div:last-child {
+                padding-top: 0.2rem !important;
+                padding-bottom: 0.2rem !important;
+            }
+            .poker-sidebar { gap: 0.45rem !important; }
+            .poker-sidebar-card { padding: 0.45rem 0.65rem !important; }
+            #player-hand-tray { min-height: 76px !important; padding-top: 0.2rem !important; padding-bottom: 0.2rem !important; gap: 0.3rem !important; }
+            #player-hand-tray .tce-card,
+            #player-hand-tray .group\/card {
+                width: 100% !important;
+                max-width: var(--tce-card-sm-w, 54px) !important;
+                height: var(--tce-card-sm-h, 74px) !important;
+                padding: 0.18rem 0.22rem !important;
+            }
+            .poker-sidebar-card > div.mt-3 { margin-top: 0.4rem !important; padding-top: 0.4rem !important; }
+        }
+        body.terminal-focus-mode .poker-header-eyebrow { display: none !important; }
+        body.terminal-focus-mode main > header a,
+        body.terminal-focus-mode main > header button {
+            padding: 0.28rem 0.5rem !important;
+            font-size: 10px !important;
+            white-space: nowrap !important;
+        }
+        body.terminal-focus-mode main > header h1 { font-size: 1.15rem !important; white-space: nowrap !important; }
+        body.terminal-focus-mode .poker-kpi-strip { margin-top: 0.3rem !important; padding-top: 0.3rem !important; gap: 0.35rem !important; }
+        body.terminal-focus-mode .poker-kpi-strip > div { padding: 0.2rem 0.55rem !important; }
+        body.terminal-focus-mode .poker-matrix-panel { padding: 0.55rem 0.8rem !important; }
+        body.terminal-focus-mode #grid-matrix-container { max-width: 580px; margin-inline: auto; }
+        body.terminal-focus-mode #grid-matrix-container .aspect-\[3\/4\] {
+            aspect-ratio: auto !important;
+            height: clamp(84px, calc((100svh - 265px) / 4), 118px) !important;
+        }
+        body.terminal-focus-mode #grid-matrix-container .group\/card { min-height: 0 !important; height: 100% !important; padding: 0.25rem 0.3rem !important; }
+        body.terminal-focus-mode .poker-sidebar { gap: 0.55rem !important; }
+        body.terminal-focus-mode .poker-sidebar-card { padding: 0.55rem 0.75rem !important; }
+        body.terminal-focus-mode #player-hand-tray .group\/card {
+            width: 100% !important;
+            max-width: 58px !important;
+            height: 78px !important;
+            min-height: 0 !important;
+            padding: 0.2rem 0.24rem !important;
+        }
+
+        /* Mobile-First Zero-Scroll Layout (phones 375px-430px, strictly <= 767px) */
+        @media (max-width: 767px) {
+            body.terminal-game-page main > header > div:first-child > div:first-child {
+                flex-direction: row !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                gap: 0.4rem !important;
+            }
+            #poker-game-view {
+                gap: 0.45rem !important;
+            }
+            .poker-matrix-panel {
+                padding: 0.45rem !important;
+                border-radius: 1rem !important;
+            }
+            .poker-matrix-head {
+                margin-bottom: 0.3rem !important;
+                padding-bottom: 0.25rem !important;
+                gap: 0.25rem !important;
+            }
+            .poker-matrix-head span {
+                font-size: 9px !important;
+            }
+            #matrix-instruction-banner {
+                display: none !important;
+            }
+            #grid-matrix-container.space-y-2 > :not([hidden]) ~ :not([hidden]) {
+                margin-top: 0.25rem !important;
+            }
+            #grid-matrix-container > div {
+                gap: 0.25rem !important;
+            }
+            #grid-matrix-container > div > div {
+                gap: 0.25rem !important;
+            }
+            #grid-matrix-container .aspect-\[3\/4\] {
+                aspect-ratio: auto !important;
+                height: 54px !important;
+                border-radius: 0.55rem !important;
+            }
+            #grid-matrix-container .tce-card,
+            #grid-matrix-container .group\/card {
+                min-height: 0 !important;
+                height: 100% !important;
+                padding: 0.14rem 0.18rem !important;
+                border-radius: 0.55rem !important;
+            }
+            #grid-matrix-container .tce-center-emblem svg {
+                width: 0.9rem !important;
+                height: 0.9rem !important;
+            }
+            #grid-matrix-container > div > div:last-child,
+            #grid-matrix-container > div:last-child > div > div,
+            #grid-matrix-container > div:last-child > div:last-child {
+                padding: 0.16rem 0.15rem !important;
+                border-radius: 0.5rem !important;
+                font-size: 9px !important;
+                line-height: 1.1 !important;
+            }
+            .poker-sidebar {
+                gap: 0.55rem !important;
+            }
+            .poker-sidebar-card {
+                padding: 0.48rem 0.55rem !important;
+                border-radius: 1rem !important;
+            }
+            .poker-sidebar-card > div:first-child {
+                margin-bottom: 0.25rem !important;
+            }
+            .poker-sidebar-card > div:first-child p {
+                display: none !important;
+            }
+            #player-hand-tray {
+                display: grid !important;
+                grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+                gap: 0.28rem !important;
+                min-height: 70px !important;
+                padding-top: 0.15rem !important;
+                padding-bottom: 0.15rem !important;
+            }
+            #player-hand-tray .tce-card,
+            #player-hand-tray .group\/card {
+                width: 100% !important;
+                max-width: 56px !important;
+                height: 70px !important;
+                min-height: 0 !important;
+                padding: 0.16rem 0.2rem !important;
+                border-radius: 0.55rem !important;
+            }
+            .poker-sidebar-card > div.mt-3 {
+                margin-top: 0.3rem !important;
+                padding-top: 0.3rem !important;
+            }
+            .poker-sidebar-card button {
+                padding: 0.25rem 0.5rem !important;
+                font-size: 9px !important;
+            }
+            .poker-corners-desc {
+                display: none !important;
+            }
+        }
     </style>
 </head>
 <body class="bg-background text-slate-300 font-sans antialiased min-h-screen flex flex-col selection:bg-purpleAccent selection:text-white relative overflow-x-hidden">
@@ -91,7 +307,7 @@
                         <span>Back to Arcade</span>
                     </a>
                     <div>
-                        <div class="flex items-center gap-2">
+                        <div class="poker-header-eyebrow flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full bg-purpleAccent animate-pulse"></span>
                             <span class="font-mono text-[10px] font-bold text-purpleAccent uppercase tracking-widest">TERMINAL CARD ENGINE // 4x4 MATRIX</span>
                         </div>
@@ -145,7 +361,7 @@
             </div>
 
             <!-- TELEMETRY KPI STRIP -->
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-4 pt-4 border-t border-white/10 font-mono">
+            <div class="poker-kpi-strip grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-4 pt-4 border-t border-white/10 font-mono">
                 <div class="bg-background/80 border border-purpleAccent/30 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
                     <span class="text-[10px] text-slate-400 uppercase tracking-wider">TOTAL SCORE</span>
                     <span id="hud-total-score" class="text-lg sm:text-xl font-black text-neon">0</span>
@@ -173,8 +389,8 @@
         <section id="poker-game-view" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
             <!-- LEFT / CENTER: 4x4 MATRIX + ROW/COL SCORING -->
-            <div class="lg:col-span-8 bg-studio/80 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-white/10">
+            <div class="poker-matrix-panel lg:col-span-8 bg-studio/80 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl">
+                <div class="poker-matrix-head flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-white/10">
                     <div class="flex items-center gap-2">
                         <span class="text-xs font-mono font-bold text-white uppercase tracking-widest">4x4 HAND MATRIX</span>
                         <span class="px-2 py-0.5 rounded bg-purpleAccent/15 border border-purpleAccent/40 font-mono text-[9px] text-purpleAccent font-bold uppercase">
@@ -187,19 +403,19 @@
                 </div>
 
                 <!-- 4x4 Grid + Right-Edge Row Badges + Bottom Column Badges -->
-                <div class="space-y-2.5">
+                <div class="space-y-2">
                     <!-- Rows 0..3 -->
-                    <div id="grid-matrix-container" class="space-y-2.5">
+                    <div id="grid-matrix-container" class="space-y-2">
                         <!-- Rendered dynamically by renderGridBoard() -->
                     </div>
                 </div>
             </div>
 
             <!-- RIGHT SIDEBAR: PLAYER TRAY (5 CARDS), ROUND CONTROLS & DISCARD PILE -->
-            <div class="lg:col-span-4 flex flex-col gap-5">
+            <div class="poker-sidebar lg:col-span-4 flex flex-col gap-5">
 
                 <!-- DEAL TRAY -->
-                <div class="bg-studio/90 backdrop-blur-xl border border-cyanAccent/30 rounded-3xl p-5 shadow-2xl">
+                <div class="poker-sidebar-card bg-studio/90 backdrop-blur-xl border border-cyanAccent/30 rounded-3xl p-5 shadow-2xl">
                     <div class="flex items-center justify-between mb-3">
                         <div>
                             <span class="block font-mono text-[10px] text-cyanAccent font-bold uppercase tracking-widest" id="tray-round-title">ROUND 1 DEAL // PLACE 4 CARDS</span>
@@ -236,7 +452,7 @@
                 </div>
 
                 <!-- 4 CORNERS BONUS TELEMETRY CARD -->
-                <div class="bg-studio/80 backdrop-blur-xl border border-purpleAccent/30 rounded-2xl p-4 shadow-xl">
+                <div class="poker-sidebar-card bg-studio/80 backdrop-blur-xl border border-purpleAccent/30 rounded-2xl p-4 shadow-xl">
                     <div class="flex items-center justify-between mb-2">
                         <div class="flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full bg-purpleAccent"></span>
@@ -244,7 +460,7 @@
                         </div>
                         <span id="corners-panel-pts" class="font-mono text-xs font-black text-neon">+0 PTS</span>
                     </div>
-                    <p class="font-mono text-[10px] text-slate-400 mb-3">
+                    <p class="poker-corners-desc font-mono text-[10px] text-slate-400 mb-3">
                         Top-Left, Top-Right, Bottom-Left &amp; Bottom-Right slots form a 9th bonus poker hand.
                     </p>
                     <div id="corners-mini-preview" class="grid grid-cols-4 gap-2">
@@ -253,7 +469,7 @@
                 </div>
 
                 <!-- DISCARD PILE (4 AUTO-DISCARDED CARDS) -->
-                <div class="bg-studio/80 backdrop-blur-xl border border-white/10 rounded-2xl p-4 shadow-xl">
+                <div class="poker-sidebar-card bg-studio/80 backdrop-blur-xl border border-white/10 rounded-2xl p-4 shadow-xl">
                     <div class="flex items-center justify-between mb-2.5">
                         <span class="font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest">AUTO-DISCARD PILE (1 PER ROUND)</span>
                         <span id="discard-count-label" class="font-mono text-[10px] text-rose-400 font-bold">0 / 4</span>

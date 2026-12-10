@@ -67,6 +67,181 @@
         .sudoku-cell.row-last {
             border-bottom: none;
         }
+
+        /* Viewport-clamped 9x9 square board */
+        .board-square-clamp {
+            width: min(92vw, calc(100svh - 210px));
+            max-width: min(100%, 560px);
+            aspect-ratio: 1 / 1;
+        }
+        .board-width-match {
+            width: min(92vw, calc(100svh - 210px));
+            max-width: min(100%, 560px);
+        }
+        body.terminal-focus-mode .board-square-clamp {
+            width: min(94vw, calc(100svh - 120px));
+            max-width: min(100%, 680px);
+        }
+        body.terminal-focus-mode .board-width-match {
+            width: min(94vw, calc(100svh - 120px));
+            max-width: min(100%, 680px);
+        }
+        @media (max-height: 820px) and (min-width: 768px) {
+            body.terminal-game-page .board-square-clamp,
+            body.terminal-game-page .board-width-match {
+                width: min(92vw, calc(100svh - 210px));
+            }
+            body.terminal-focus-mode .board-square-clamp,
+            body.terminal-focus-mode .board-width-match {
+                width: min(94vw, calc(100svh - 140px));
+            }
+            body.terminal-game-page main > header { margin-bottom: 0 !important; padding: 0.32rem 0.75rem !important; }
+            body.terminal-game-page main > header button,
+            body.terminal-game-page main > header a { padding-top: 0.28rem !important; padding-bottom: 0.28rem !important; }
+            .sudoku-telemetry-bar > div { padding: 0.2rem 0.6rem !important; }
+            .sudoku-board-card { padding: 0.4rem 0.65rem !important; }
+            .sudoku-seed-bar { margin-bottom: 0.2rem !important; font-size: 10px !important; }
+            #sudoku-status-line { margin-top: 0.3rem !important; padding: 0.25rem 0.6rem !important; font-size: 11px !important; }
+            .sudoku-console-panel { padding: 0.7rem !important; gap: 0.5rem !important; }
+            .sudoku-console-panel .sudoku-console-desc { display: none !important; }
+            .sudoku-util-row button { padding-top: 0.35rem !important; padding-bottom: 0.35rem !important; }
+            #sudoku-numpad { gap: 0.35rem !important; }
+            #sudoku-numpad button { padding-top: 0.4rem !important; padding-bottom: 0.4rem !important; }
+            .sudoku-scoring-box { padding: 0.45rem 0.6rem !important; font-size: 10px !important; }
+        }
+        @media (max-height: 780px) and (min-width: 768px) {
+            html body.terminal-game-page main {
+                padding-top: 0.25rem !important;
+                padding-bottom: 0.25rem !important;
+                gap: 0.28rem !important;
+                row-gap: 0.28rem !important;
+            }
+            html body.terminal-game-page main > header {
+                padding: 0.24rem 0.7rem !important;
+                margin-bottom: 0 !important;
+            }
+            html body.terminal-game-page main > section {
+                margin-bottom: 0 !important;
+            }
+            html body.terminal-game-page .board-square-clamp,
+            html body.terminal-game-page .board-width-match {
+                width: min(92vw, calc(100svh - 190px));
+                aspect-ratio: 1 / 1;
+            }
+            html body.terminal-game-page .board-width-match {
+                aspect-ratio: auto;
+            }
+            .sudoku-telemetry-bar { gap: 0.35rem !important; }
+            .sudoku-telemetry-bar > div { padding: 0.14rem 0.55rem !important; }
+            .sudoku-board-card { padding: 0.28rem 0.5rem !important; border-radius: 1.15rem !important; }
+            .sudoku-seed-bar { margin-bottom: 0.14rem !important; font-size: 10px !important; line-height: 1.15 !important; }
+            #sudoku-status-line { margin-top: 0.2rem !important; padding: 0.16rem 0.5rem !important; font-size: 10px !important; line-height: 1.2 !important; }
+            .sudoku-console-panel { padding: 0.58rem !important; gap: 0.4rem !important; }
+            .sudoku-util-row button { padding-top: 0.32rem !important; padding-bottom: 0.32rem !important; }
+            #sudoku-numpad button { padding-top: 0.32rem !important; padding-bottom: 0.32rem !important; }
+            .sudoku-scoring-box { padding: 0.35rem 0.55rem !important; }
+        }
+        body.terminal-focus-mode main > header { margin-bottom: 0 !important; padding: 0.32rem 10.75rem 0.32rem 0.75rem !important; }
+        body.terminal-focus-mode .sudoku-telemetry-bar > div { padding: 0.2rem 0.55rem !important; }
+        body.terminal-focus-mode .sudoku-board-card { padding: 0.35rem 0.6rem !important; }
+        body.terminal-focus-mode .sudoku-seed-bar { margin-bottom: 0.2rem !important; }
+        body.terminal-focus-mode #sudoku-status-line { margin-top: 0.22rem !important; padding: 0.22rem 0.55rem !important; }
+        body.terminal-focus-mode .sudoku-console-panel { padding: 0.7rem !important; gap: 0.5rem !important; }
+        body.terminal-focus-mode .sudoku-console-panel .sudoku-console-desc { display: none !important; }
+
+        /* Mobile-First Zero-Scroll Layout (phones 375px-430px, strictly <= 767px) */
+        @media (max-width: 767px) {
+            html body.terminal-game-page .board-square-clamp {
+                width: min(94vw, 340px) !important;
+                max-width: 340px !important;
+                aspect-ratio: 1 / 1 !important;
+            }
+            html body.terminal-game-page .board-width-match {
+                width: min(94vw, 340px) !important;
+                max-width: 340px !important;
+            }
+            .sudoku-telemetry-bar {
+                margin-top: 0 !important;
+                padding-top: 0 !important;
+            }
+            body.terminal-game-page main > section:last-of-type {
+                gap: 0.4rem !important;
+            }
+            .sudoku-board-card {
+                padding: 0.4rem !important;
+                border-radius: 1rem !important;
+            }
+            .sudoku-seed-bar {
+                margin-bottom: 0.2rem !important;
+                font-size: 9.5px !important;
+            }
+            .sudoku-cell {
+                font-size: 1rem !important;
+            }
+            #sudoku-status-line {
+                display: none !important;
+            }
+            .sudoku-console-panel {
+                padding: 0.48rem !important;
+                gap: 0.38rem !important;
+                border-radius: 1rem !important;
+            }
+            .sudoku-console-panel > div:first-child {
+                display: none !important;
+            }
+            /* Compact 4-column Utility Row directly below board */
+            .sudoku-util-row {
+                display: grid !important;
+                grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+                gap: 0.25rem !important;
+            }
+            .sudoku-util-row button {
+                padding: 0.32rem 0.2rem !important;
+                border-radius: 0.65rem !important;
+                gap: 0.1rem !important;
+            }
+            .sudoku-util-row button span:first-child {
+                font-size: 0.85rem !important;
+                line-height: 1 !important;
+            }
+            .sudoku-util-row button span:last-child {
+                font-size: 8px !important;
+                line-height: 1.05 !important;
+                white-space: nowrap !important;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                max-width: 100%;
+            }
+            /* Single horizontal 9-column Number Pad with remaining counts underneath */
+            #sudoku-numpad {
+                display: grid !important;
+                grid-template-columns: repeat(9, minmax(0, 1fr)) !important;
+                gap: 0.2rem !important;
+            }
+            #sudoku-numpad button {
+                padding: 0.34rem 0.08rem !important;
+                border-radius: 0.55rem !important;
+                gap: 0.05rem !important;
+            }
+            #sudoku-numpad button span:first-child {
+                font-size: 0.95rem !important;
+                line-height: 1.05 !important;
+            }
+            #sudoku-numpad button span:last-child {
+                font-size: 7px !important;
+                line-height: 1 !important;
+                letter-spacing: 0 !important;
+            }
+            /* Push Restart / New Seed & Scoring Matrix cleanly below the fold */
+            .sudoku-console-panel > div.pt-2 {
+                margin-top: 0.65rem !important;
+                padding-top: 0.55rem !important;
+            }
+            .sudoku-scoring-box {
+                margin-top: 0.2rem !important;
+                padding: 0.5rem !important;
+            }
+        }
     </style>
 </head>
 <body class="bg-background text-slate-200 font-sans min-h-screen flex flex-col selection:bg-neon selection:text-background">
@@ -165,7 +340,7 @@
         </header>
 
         <!-- TOP TELEMETRY BAR -->
-        <section class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <section class="sudoku-telemetry-bar grid grid-cols-2 sm:grid-cols-5 gap-2">
             <div class="bg-studio/85 border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
                 <span class="font-mono text-[10px] text-slate-400 uppercase tracking-widest">TIMER</span>
                 <span id="telemetry-timer" class="font-mono text-sm sm:text-base font-black text-white">00:00</span>
@@ -189,11 +364,11 @@
         </section>
 
         <!-- MAIN WORKSPACE: 9x9 MATRIX + CONTROLS SIDEBAR -->
-        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <section class="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-4 w-full">
 
             <!-- LEFT / CENTER: 9x9 SUDOKU BOARD -->
-            <div class="lg:col-span-7 bg-studio/90 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col items-center">
-                <div class="w-full max-w-[490px] flex items-center justify-between mb-3 font-mono text-[11px]">
+            <div class="sudoku-board-card w-full lg:w-auto bg-studio/90 backdrop-blur-xl border border-white/10 rounded-3xl p-3.5 sm:p-5 shadow-2xl flex flex-col items-center">
+                <div class="sudoku-seed-bar board-width-match flex items-center justify-between mb-2.5 font-mono text-[11px]">
                     <span id="board-seed-tag" class="text-cyanAccent font-bold uppercase tracking-wider">
                         SEED // DAILY-QUANT
                     </span>
@@ -203,22 +378,22 @@
                 </div>
 
                 <!-- 9x9 Grid Container -->
-                <div id="sudoku-board" class="sudoku-grid w-full max-w-[490px]">
+                <div id="sudoku-board" class="sudoku-grid board-square-clamp">
                     <!-- 81 cells rendered dynamically -->
                 </div>
 
                 <!-- Live Status Banner below Grid -->
-                <div id="sudoku-status-line" class="w-full max-w-[490px] mt-3.5 px-3.5 py-2 rounded-xl bg-background/80 border border-white/10 font-mono text-xs text-slate-300 flex items-center justify-between">
+                <div id="sudoku-status-line" class="board-width-match mt-3 px-3.5 py-2 rounded-xl bg-background/80 border border-white/10 font-mono text-xs text-slate-300 flex items-center justify-between">
                     <span id="sudoku-status-text">Select any cell or use Arrow Keys + 1–9 to input digits.</span>
                     <span class="text-[10px] text-slate-500 hidden sm:inline">[N] NOTES • [Z] UNDO</span>
                 </div>
             </div>
 
             <!-- RIGHT: 1-9 NUMBER PAD + UTILITY CONTROLS -->
-            <div class="lg:col-span-5 bg-studio/90 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col gap-4">
+            <div class="sudoku-console-panel w-full lg:w-[360px] xl:w-[390px] shrink-0 bg-studio/90 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col gap-3.5">
 
                 <div>
-                    <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center justify-between mb-1.5">
                         <h2 class="font-heading font-black text-xs sm:text-sm text-white uppercase tracking-wider">
                             QUANT INPUT CONSOLE
                         </h2>
@@ -226,13 +401,13 @@
                             PEN MODE: FINAL DIGIT
                         </span>
                     </div>
-                    <p class="font-mono text-[11px] text-slate-400">
+                    <p class="sudoku-console-desc font-mono text-[11px] text-slate-400">
                         Tap a digit below or press <code class="text-white">1–9</code> on your keyboard. Remaining counts are shown under each number.
                     </p>
                 </div>
 
                 <!-- Utility Buttons Row: NOTES / ERASE / UNDO / HINT -->
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div class="sudoku-util-row grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <button
                         type="button"
                         id="btn-notes-toggle"
@@ -297,7 +472,7 @@
                 </div>
 
                 <!-- Keyboard & Scoring Guide -->
-                <div class="bg-background/80 border border-white/10 rounded-2xl p-3.5 font-mono text-[11px] text-slate-400 space-y-1.5">
+                <div class="sudoku-scoring-box bg-background/80 border border-white/10 rounded-2xl p-3.5 font-mono text-[11px] text-slate-400 space-y-1">
                     <div class="text-white font-bold uppercase tracking-wider">SCORING MATRIX //</div>
                     <div>• Base Points: <span class="text-neon">EASY (1,000)</span> • <span class="text-cyanAccent">QUANT (1,800)</span> • <span class="text-brand">BRUTAL (2,800)</span></div>
                     <div>• Speed Bonus + <span class="text-emerald-400">+500 Flawless Zero-Mistake Bonus</span></div>

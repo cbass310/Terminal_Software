@@ -45,6 +45,136 @@
         .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); border-radius: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.2); }
+
+        /* Mobile-First Zero-Scroll Layout (phones 375px-430px, strictly <= 767px) */
+        @media (max-width: 767px) {
+            body.terminal-game-page main > header {
+                padding: 0.45rem 0.5rem !important;
+                margin-bottom: 0.45rem !important;
+            }
+            body.terminal-game-page main > header h1 {
+                font-size: 1.35rem !important;
+                margin-bottom: 0 !important;
+            }
+            #screen-lobby {
+                margin-top: 0.35rem !important;
+            }
+            #screen-lobby > div:first-child {
+                margin-bottom: 0.65rem !important;
+            }
+            #screen-lobby > div:first-child h2 {
+                font-size: 0.95rem !important;
+                margin-bottom: 0.15rem !important;
+            }
+            #screen-lobby > div.grid {
+                gap: 0.55rem !important;
+            }
+            #screen-lobby > div.grid > button {
+                min-height: 0 !important;
+                padding: 0.75rem !important;
+                border-radius: 1rem !important;
+            }
+            #screen-lobby > div.grid > button .mb-4 {
+                margin-bottom: 0.35rem !important;
+            }
+            #screen-lobby > div.grid > button h3 {
+                font-size: 0.95rem !important;
+            }
+            #screen-lobby > div.grid > button p {
+                font-size: 11px !important;
+                line-height: 1.35 !important;
+            }
+            #screen-lobby > div.grid > button .mt-6 {
+                margin-top: 0.45rem !important;
+                opacity: 1 !important;
+            }
+            /* Active Game: Slim Horizontal Status/Day/Action Bar */
+            #screen-game > div:first-child {
+                padding: 0.375rem 0.5rem !important;
+                margin-bottom: 0.45rem !important;
+                gap: 0.35rem !important;
+                font-size: 0.75rem !important;
+                background: rgba(15, 23, 42, 0.85);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                border-radius: 0.75rem;
+            }
+            #screen-game > div:first-child #connection-status,
+            #screen-game > div:first-child #ui-timer {
+                font-size: 10px !important;
+                padding: 0.15rem 0.4rem !important;
+            }
+            #screen-game > div:first-child button {
+                padding: 0.22rem 0.45rem !important;
+                font-size: 9.5px !important;
+            }
+            /* Compact Upgrades Bar */
+            #screen-game > div:nth-child(2) {
+                margin-bottom: 0.45rem !important;
+            }
+            #screen-game > div:nth-child(2) > button {
+                padding: 0.42rem 0.625rem !important;
+            }
+            #syndicate-upgrades-panel {
+                padding: 0.5rem !important;
+                gap: 0.45rem !important;
+            }
+            #syndicate-upgrades-panel > div {
+                padding: 0.5rem !important;
+                gap: 0.5rem !important;
+            }
+            #syndicate-upgrades-panel p {
+                display: none !important;
+            }
+            #syndicate-upgrades-panel button {
+                padding: 0.35rem 0.55rem !important;
+                font-size: 9.5px !important;
+            }
+            /* Compact Bankroll Ledger + Active Markets Console */
+            #screen-game > div.grid {
+                gap: 0.5rem !important;
+            }
+            #screen-game > div.grid > div {
+                padding: 0.625rem !important;
+                border-radius: 0.85rem !important;
+            }
+            #screen-game > div.grid > div h2 {
+                font-size: 10px !important;
+                margin-bottom: 0.35rem !important;
+            }
+            #ui-bankroll {
+                font-size: 1.45rem !important;
+                margin-bottom: 0.3rem !important;
+                line-height: 1.1 !important;
+            }
+            #screen-game > div.grid > div:first-child > div.space-y-2 {
+                display: grid !important;
+                grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+                gap: 0.3rem !important;
+                padding-bottom: 0.25rem !important;
+                margin-bottom: 0 !important;
+                border-bottom: none !important;
+            }
+            #screen-game > div.grid > div:first-child > div.space-y-2 > div {
+                margin-top: 0 !important;
+                flex-direction: column !important;
+                align-items: flex-start !important;
+                background: rgba(2, 6, 23, 0.7);
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 0.5rem;
+                padding: 0.25rem 0.38rem !important;
+                font-size: 9px !important;
+            }
+            #screen-game > div.grid > div:first-child > div.mt-auto {
+                display: none !important;
+            }
+            #market-board {
+                max-height: 44vh !important;
+                font-size: 11.5px !important;
+            }
+            #terminal-log {
+                max-height: 28vh !important;
+            }
+        }
     </style>
 
     <script>

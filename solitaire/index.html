@@ -45,6 +45,113 @@
         .solitaire-hint-pulse {
             animation: pulseHintCyan 1s ease-in-out infinite;
         }
+
+        /* Compact Laptop & Focus Mode Fit for Klondike Solitaire */
+        @media (max-height: 820px) and (min-width: 768px) {
+            :root { --card-scale: 0.82; }
+            .sol-header-eyebrow { display: none !important; }
+            .sol-kpi-strip { margin-top: 0.4rem !important; padding-top: 0.4rem !important; gap: 0.4rem !important; }
+            .sol-kpi-strip > div { padding: 0.25rem 0.65rem !important; }
+            .sol-kpi-strip #hud-score { font-size: 1rem !important; }
+            #solitaire-board-view { padding: 0.65rem 1rem !important; }
+            .sol-util-bar { padding-bottom: 0.45rem !important; margin-bottom: 0.5rem !important; }
+            .sol-util-bar button { padding-top: 0.35rem !important; padding-bottom: 0.35rem !important; font-size: 11px !important; }
+            .sol-top-row { margin-bottom: 0.55rem !important; }
+            #stock-pile-slot, #foundations-row > div > div, #foundations-row > div > button,
+            #waste-pile-slot > div, #tableau-columns-grid .max-w-\[92px\] { max-width: 72px !important; }
+            #waste-pile-slot { min-height: 96px !important; }
+            #solitaire-board-view .group\/card { min-height: 0 !important; padding: 0.32rem 0.36rem !important; }
+            #solitaire-board-view .group\/card span { line-height: 1 !important; }
+            #tableau-columns-grid { min-height: 310px !important; }
+        }
+        @media (max-height: 780px) and (min-width: 768px) {
+            body.terminal-game-page main > header { padding: 0.32rem 0.75rem !important; margin-bottom: 0.45rem !important; }
+            body.terminal-game-page main > header a,
+            body.terminal-game-page main > header button { padding: 0.28rem 0.55rem !important; font-size: 10px !important; white-space: nowrap !important; }
+            .sol-kpi-strip { margin-top: 0.28rem !important; padding-top: 0.28rem !important; gap: 0.3rem !important; }
+            .sol-kpi-strip > div { padding: 0.16rem 0.5rem !important; }
+            #solitaire-board-view { padding: 0.5rem 0.85rem !important; }
+            .sol-util-bar { padding-bottom: 0.35rem !important; margin-bottom: 0.38rem !important; }
+            .sol-top-row { margin-bottom: 0.45rem !important; }
+            #stock-pile-slot, #foundations-row > div > div, #foundations-row > div > button,
+            #waste-pile-slot > div, #tableau-columns-grid .max-w-\[92px\] {
+                max-width: var(--tce-card-w, 62px) !important;
+            }
+            #waste-pile-slot { min-height: var(--tce-card-h, 88px) !important; }
+            #solitaire-board-view .tce-card,
+            #solitaire-board-view .group\/card { min-height: 0 !important; padding: 0.24rem 0.28rem !important; border-radius: 0.7rem !important; }
+            #tableau-columns-grid { min-height: 280px !important; }
+        }
+        body.terminal-focus-mode .sol-header-eyebrow { display: none !important; }
+        body.terminal-focus-mode .sol-kpi-strip { margin-top: 0.35rem !important; padding-top: 0.35rem !important; gap: 0.4rem !important; }
+        body.terminal-focus-mode .sol-kpi-strip > div { padding: 0.22rem 0.6rem !important; }
+        body.terminal-focus-mode #solitaire-board-view { padding: 0.65rem 1rem !important; }
+        body.terminal-focus-mode .sol-util-bar { padding-bottom: 0.4rem !important; margin-bottom: 0.45rem !important; }
+        body.terminal-focus-mode .sol-top-row { margin-bottom: 0.55rem !important; }
+        body.terminal-focus-mode #solitaire-board-view .group\/card { min-height: 0 !important; padding: 0.32rem 0.36rem !important; }
+
+        /* Mobile-First Zero-Scroll Layout (phones 375px-430px, strictly <= 767px) */
+        @media (max-width: 767px) {
+            body.terminal-game-page main > header > div:first-child > div:first-child {
+                flex-direction: row !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                gap: 0.4rem !important;
+            }
+            #solitaire-board-view {
+                padding: 0.42rem 0.32rem !important;
+                border-radius: 1rem !important;
+            }
+            .sol-util-bar {
+                padding-bottom: 0.35rem !important;
+                margin-bottom: 0.35rem !important;
+                gap: 0.25rem !important;
+            }
+            .sol-util-bar button {
+                padding: 0.28rem 0.5rem !important;
+                font-size: 9.5px !important;
+                border-radius: 0.55rem !important;
+            }
+            .sol-top-row {
+                gap: 0.2rem !important;
+                margin-bottom: 0.38rem !important;
+            }
+            #foundations-row {
+                gap: 0.2rem !important;
+            }
+            .sol-top-row span.uppercase,
+            #tableau-columns-grid span.uppercase {
+                font-size: 7.5px !important;
+                margin-bottom: 0.12rem !important;
+            }
+            #waste-pile-slot {
+                min-height: 62px !important;
+            }
+            #tableau-columns-grid {
+                gap: 0.125rem !important;
+                min-height: 280px !important;
+            }
+            #solitaire-board-view .tce-card,
+            #solitaire-board-view .group\/card {
+                min-height: 0 !important;
+                padding: 0.14rem 0.16rem !important;
+                border-radius: 0.45rem !important;
+            }
+            #solitaire-board-view .tce-rank {
+                font-size: 0.62rem !important;
+            }
+            #solitaire-board-view .tce-rank-bottom {
+                font-size: 0.52rem !important;
+            }
+            #solitaire-board-view .tce-corner-suit svg {
+                width: 0.48rem !important;
+                height: 0.48rem !important;
+            }
+            #solitaire-board-view .tce-center-emblem svg {
+                width: 0.9rem !important;
+                height: 0.9rem !important;
+            }
+        }
     </style>
 </head>
 <body class="bg-background text-slate-300 font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-400 selection:text-background relative overflow-x-hidden">
@@ -70,7 +177,7 @@
                         <span>Back to Arcade</span>
                     </a>
                     <div>
-                        <div class="flex items-center gap-2">
+                        <div class="sol-header-eyebrow flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                             <span class="font-mono text-[10px] font-bold text-emerald-400 uppercase tracking-widest">TERMINAL CARD ENGINE // SEEDED KLONDIKE</span>
                         </div>
@@ -135,7 +242,7 @@
             </div>
 
             <!-- TOP TELEMETRY BAR -->
-            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-4 pt-4 border-t border-white/10 font-mono">
+            <div class="sol-kpi-strip grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-4 pt-4 border-t border-white/10 font-mono">
                 <div class="bg-background/80 border border-emerald-500/35 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
                     <span class="text-[10px] text-slate-400 uppercase tracking-wider">SCORE</span>
                     <span id="hud-score" class="text-base sm:text-xl font-black text-neon">0</span>
@@ -163,7 +270,7 @@
         <section id="solitaire-board-view" class="bg-studio/85 backdrop-blur-xl border border-white/10 rounded-3xl p-3 sm:p-6 shadow-2xl relative overflow-hidden">
 
             <!-- UTILITY ACTION BAR (UNDO, HINT, AUTO-SEND, AUTO-COMPLETE, NEW DEAL) -->
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-white/10">
+            <div class="sol-util-bar flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-white/10">
                 <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
                     <button
                         id="btn-undo"
@@ -214,7 +321,7 @@
             </div>
 
             <!-- TOP ROW: STOCK + WASTE (LEFT) & 4 SUIT FOUNDATIONS (RIGHT) -->
-            <div class="grid grid-cols-7 gap-1.5 sm:gap-3 mb-5 items-start">
+            <div class="sol-top-row grid grid-cols-7 gap-1.5 sm:gap-3 mb-5 items-start">
 
                 <!-- Col 1: Stock Pile -->
                 <div class="col-span-1 flex flex-col items-center">
@@ -1201,11 +1308,16 @@
                 }
 
                 // Render stacked cards using tight vertical offsets so all 7 columns fit cleanly on screen
+                const isMobilePhone = window.innerWidth <= 767;
+                const ultraShortLaptop = window.innerHeight <= 780 && window.innerWidth >= 768;
+                const compactLaptop = window.innerHeight <= 820 && window.innerWidth >= 768;
+                const faceUpStep = isMobilePhone ? 15 : (ultraShortLaptop ? 16 : (compactLaptop ? 20 : 26));
+                const faceDownStep = isMobilePhone ? 6 : (ultraShortLaptop ? 7 : (compactLaptop ? 9 : 12));
                 let cumulativeTop = 0;
                 const cardsHtml = col.map((entry, cardIdx) => {
                     const topPx = cumulativeTop;
                     const isBottomCard = (cardIdx === col.length - 1);
-                    cumulativeTop += entry.faceUp ? 26 : 12;
+                    cumulativeTop += entry.faceUp ? faceUpStep : faceDownStep;
 
                     const isSelected = solState.selected
                         && solState.selected.zone === 'tableau'
@@ -1249,7 +1361,7 @@
                     `;
                 }).join('');
 
-                const containerHeight = Math.max(125, cumulativeTop + 95);
+                const containerHeight = Math.max(compactLaptop ? 104 : 125, cumulativeTop + (compactLaptop ? 86 : 95));
 
                 return `
                     <div class="flex flex-col items-center">
@@ -1533,6 +1645,15 @@
             if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
             if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
             initSolitaireGame('daily', 1);
+
+            let lastCompactMode = window.innerHeight <= 820 && window.innerWidth >= 768;
+            window.addEventListener('resize', () => {
+                const nextCompact = window.innerHeight <= 820 && window.innerWidth >= 768;
+                if (nextCompact !== lastCompactMode) {
+                    lastCompactMode = nextCompact;
+                    if (typeof renderTableau === 'function') renderTableau();
+                }
+            });
         });
     </script>
 </body>
