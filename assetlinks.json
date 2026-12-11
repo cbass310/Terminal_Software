@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "online.terminalsoftware.greenbar",
+        "sha256_cert_fingerprints": ["17:79:BA:AA:0F:E5:04:B6:22:5F:AA:D8:C2:84:2C:5F:5F:89:AB:0F:BC:74:55:D6:E9:4E:EB:B4:9F:C7:24:51"]
+      }
+    }]
