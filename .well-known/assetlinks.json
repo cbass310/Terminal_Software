@@ -1,8 +1,15 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "online.terminalsoftware.greenbar",
-        "sha256_cert_fingerprints": ["17:79:BA:AA:0F:E5:04:B6:22:5F:AA:D8:C2:84:2C:5F:5F:89:AB:0F:BC:74:55:D6:E9:4E:EB:B4:9F:C7:24:51"]
-      }
-    }]
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "online.terminalsoftware.greenbar",
+      "sha256_cert_fingerprints": [
+        "C4:57:DA:52:6F:E0:DC:21:26:27:F9:B8:4D:75:91:23:F1:04:85:BA:9A:65:23:B4:B6:C4:AA:EC:93:3B:56:CB",
+        "71:C1:83:EC:24:BC:B2:A2:36:6F:4C:07:45:4E:BC:16:8D:6A:4E:F1:06:2C:54:3B:D3:FB:6F:E4:21:1C:2D:4D"
+      ]
+    }
+  }
+]
