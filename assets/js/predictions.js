@@ -764,16 +764,20 @@ function renderActiveFeed() {
                         <!-- Visual YES / NO Dual-Color Animated Probability Bar -->
                         <div class="bg-black/50 border border-white/10 rounded-xl p-3.5 mb-3.5">
                             ${leadingOutcomeBannerHtml}
-                            <div class="flex items-center justify-between gap-3 mb-2">
-                                <div class="flex items-baseline gap-1.5 min-w-0">
-                                    <span class="font-mono text-[10px] font-black text-emerald-400 uppercase tracking-wider shrink-0">${yesLabel}</span>
-                                    <span class="font-impact text-xl text-white tracking-wider shrink-0">${yesPct}%</span>
-                                    <span class="font-mono text-[10px] font-bold text-emerald-400/80 shrink-0">(${yesMult})</span>
+                            <div class="flex items-end justify-between gap-2 mb-1.5">
+                                <div class="flex flex-col items-start min-w-0">
+                                    <div class="flex items-baseline gap-1.5">
+                                        <span class="font-mono text-[10px] font-black text-emerald-400 uppercase tracking-wider shrink-0">${yesLabel}</span>
+                                        <span class="text-sm font-black text-white tabular-nums">${yesPct}%</span>
+                                    </div>
+                                    <span class="text-[10px] font-mono text-neon">${yesMult}</span>
                                 </div>
-                                <div class="flex items-baseline justify-end gap-1.5 min-w-0">
-                                    <span class="font-mono text-[10px] font-bold text-rose-400/80 shrink-0">(${noMult})</span>
-                                    <span class="font-impact text-xl text-slate-200 tracking-wider shrink-0">${noPct}%</span>
-                                    <span class="font-mono text-[10px] font-black text-rose-400 uppercase tracking-wider shrink-0">${noLabel}</span>
+                                <div class="flex flex-col items-end text-right min-w-0">
+                                    <div class="flex items-baseline justify-end gap-1.5">
+                                        <span class="text-sm font-black text-white tabular-nums">${noPct}%</span>
+                                        <span class="font-mono text-[10px] font-black text-rose-400 uppercase tracking-wider shrink-0">${noLabel}</span>
+                                    </div>
+                                    <span class="text-[10px] font-mono text-rose-400">${noMult}</span>
                                 </div>
                             </div>
 
@@ -801,14 +805,14 @@ function renderActiveFeed() {
                     </div>
 
                     <!-- Action Row: [ LOG EDGE ] | [ ASK AI ] | [ TRADE ↗ ] -->
-                    <div class="mt-auto pt-3 border-t border-white/5 relative z-10 grid grid-cols-3 gap-2">
-                        <button onclick="logPredictionEdge(this, '${safeString(ticker)}', '${safeString(title)}', '${safeString(sector)}', '${safeString(odds)}', '${safeString(endDate)}')" class="bg-[#a855f7]/10 hover:bg-[#a855f7] text-[#a855f7] hover:text-void border border-[#a855f7]/30 hover:border-transparent rounded-xl py-2 px-2 transition-all duration-300 text-[9px] sm:text-[10px] font-mono font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap">
+                    <div class="mt-auto pt-3 border-t border-white/5 relative z-10 grid grid-cols-3 gap-1.5">
+                        <button onclick="logPredictionEdge(this, '${safeString(ticker)}', '${safeString(title)}', '${safeString(sector)}', '${safeString(odds)}', '${safeString(endDate)}')" class="bg-[#a855f7]/10 hover:bg-[#a855f7] text-[#a855f7] hover:text-void border border-[#a855f7]/30 hover:border-transparent rounded-xl px-1.5 py-1.5 transition-all duration-300 text-[10px] font-mono font-bold uppercase tracking-tight cursor-pointer whitespace-nowrap flex items-center justify-center">
                             [ LOG EDGE ]
                         </button>
-                        <button onclick="if(window.openTerminalAIWithPrompt) window.openTerminalAIWithPrompt('${safeString(aiPrompt)}');" class="bg-cyanAccent/10 hover:bg-cyanAccent/25 text-cyanAccent border border-cyanAccent/30 hover:border-cyanAccent rounded-xl py-2 px-2 transition-all duration-300 text-[9px] sm:text-[10px] font-mono font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap shadow-[0_0_10px_rgba(6,182,212,0.1)]">
+                        <button onclick="if(window.openTerminalAIWithPrompt) window.openTerminalAIWithPrompt('${safeString(aiPrompt)}');" class="bg-cyanAccent/10 hover:bg-cyanAccent/25 text-cyanAccent border border-cyanAccent/30 hover:border-cyanAccent rounded-xl px-1.5 py-1.5 transition-all duration-300 text-[10px] font-mono font-bold uppercase tracking-tight cursor-pointer whitespace-nowrap flex items-center justify-center shadow-[0_0_10px_rgba(6,182,212,0.1)]">
                             [ ASK AI ]
                         </button>
-                        <a href="${KALSHI_AFFILIATE_URL}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white border border-white/10 hover:border-white/30 rounded-xl py-2 px-2 transition-all duration-300 text-[9px] sm:text-[10px] font-mono font-bold uppercase tracking-wider whitespace-nowrap no-underline">
+                        <a href="${KALSHI_AFFILIATE_URL}" target="_blank" rel="noopener noreferrer" class="bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white border border-white/10 hover:border-white/30 rounded-xl px-1.5 py-1.5 transition-all duration-300 text-[10px] font-mono font-bold uppercase tracking-tight whitespace-nowrap flex items-center justify-center no-underline">
                             TRADE ↗
                         </a>
                     </div>
