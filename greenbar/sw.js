@@ -1,5 +1,5 @@
 // Greenbar Financial Scoped Service Worker — Network-First Strategy (/greenbar/)
-const CACHE_NAME = 'greenbar-financial-v2026-04-pwa';
+const CACHE_NAME = 'greenbar-financial-v2026-05-pwa';
 
 const CORE_ASSETS = [
     '/greenbar/',
@@ -12,6 +12,8 @@ const CORE_ASSETS = [
     '/greenbar/icons/icon-192-maskable.png',
     '/greenbar/icons/icon-512-maskable.png'
 ];
+
+const SENSITIVE_QUERY_RE = /[?&](code|access_token|refresh_token|token_hash|type|session_id|checkout|payment_intent)=/i;
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
@@ -37,6 +39,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     const req = event.request;
+    // Never intercept non-GET requests (Supabase auth mutations, Stripe checkouts, API posts)
     if (req.method !== 'GET') return;
 
     let url;
@@ -46,25 +49,35 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Strictly stay inside same-origin /greenbar/ scope; never cache API requests
+    // Bypass all cross-origin requests (Supabase, Stripe, Cloud Run API, third-party auth)
     if (url.origin !== self.location.origin) return;
+    // Stay strictly scoped to /greenbar/ and never intercept API routes
     if (!url.pathname.startsWith('/greenbar/')) return;
-    if (url.pathname.startsWith('/api/')) return;
+    if (url.pathname.startsWith('/api/') || url.pathname.includes('/api/')) return;
 
-    // Network-First (with cache fallback) across Greenbar app shell & assets
+    const isNavigation = req.mode === 'navigate' || req.destination === 'document';
+    const hasSensitiveParams = SENSITIVE_QUERY_RE.test(url.search);
+
+    // Network-First for HTML navigations & all Greenbar assets so live updates,
+    // Supabase auth callbacks, and Stripe redirects never get stuck on stale cache.
     event.respondWith(
         fetch(req, { cache: 'no-cache' })
             .then((networkRes) => {
-                if (networkRes && networkRes.ok && networkRes.type === 'basic') {
+                if (
+                    networkRes &&
+                    networkRes.ok &&
+                    networkRes.type === 'basic' &&
+                    !hasSensitiveParams
+                ) {
                     const clone = networkRes.clone();
                     caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
                 }
                 return networkRes;
             })
             .catch(async () => {
-                const cached = await caches.match(req, { ignoreSearch: true });
+                const cached = await caches.match(req, { ignoreSearch: !hasSensitiveParams });
                 if (cached) return cached;
-                if (req.mode === 'navigate') {
+                if (isNavigation) {
                     const fallback = await caches.match('/greenbar/index.html');
                     if (fallback) return fallback;
                 }

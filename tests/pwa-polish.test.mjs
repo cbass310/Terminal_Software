@@ -192,12 +192,19 @@ test('PWA install banner pure helpers enforce 7-day dismissal TTL, standalone de
 
 test('Greenbar scoped manifest.json, opaque emerald shield PNG icons, sw.js, and index.html are properly configured', () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'greenbar/manifest.json'), 'utf8'));
+    const srcManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'greenbar-app-main/public/manifest.json'), 'utf8'));
+    assert.deepEqual(manifest, srcManifest, 'greenbar/manifest.json must match greenbar-app-main/public/manifest.json');
     assert.equal(manifest.id, '/greenbar/');
     assert.equal(manifest.name, 'Greenbar Financial');
     assert.equal(manifest.short_name, 'Greenbar');
     assert.equal(manifest.start_url, '/greenbar/');
     assert.equal(manifest.scope, '/greenbar/');
     assert.equal(manifest.display, 'standalone');
+    assert.equal(manifest.orientation, 'any');
+    assert.deepEqual(manifest.categories, ['finance', 'productivity']);
+    assert.equal(manifest.lang, 'en-US');
+    assert.equal(manifest.dir, 'ltr');
+    assert.equal(manifest.prefer_related_applications, false);
     assert.equal(manifest.background_color, '#f8fafc');
     assert.equal(manifest.theme_color, '#059669');
     assert.equal(manifest.icons.length, 4);
@@ -219,14 +226,24 @@ test('Greenbar scoped manifest.json, opaque emerald shield PNG icons, sw.js, and
     }
 
     const gbHtml = fs.readFileSync(path.join(ROOT, 'greenbar/index.html'), 'utf8');
-    assert.ok(gbHtml.includes('<link rel="manifest" href="./manifest.json" />'));
-    assert.ok(gbHtml.includes('<meta name="theme-color" content="#059669" />'));
-    assert.ok(gbHtml.includes('<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />'));
-    assert.ok(gbHtml.includes('<script src="./pwa-install.js"></script>'));
+    const gbSrcHtml = fs.readFileSync(path.join(ROOT, 'greenbar-app-main/index.html'), 'utf8');
+    const gb404Html = fs.readFileSync(path.join(ROOT, 'greenbar/404.html'), 'utf8');
+    assert.equal(gb404Html, gbHtml, 'greenbar/404.html must match rebuilt greenbar/index.html');
+    for (const html of [gbHtml, gbSrcHtml]) {
+        assert.ok(html.includes('<link rel="manifest" href="./manifest.json" />'));
+        assert.ok(html.includes('<meta name="theme-color" content="#059669" />'));
+        assert.ok(html.includes('<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />'));
+        assert.ok(html.includes('<script src="./pwa-install.js"></script>'));
+        assert.ok(html.includes("register('/greenbar/sw.js', { scope: '/greenbar/'"));
+    }
 
     const gbSw = fs.readFileSync(path.join(ROOT, 'greenbar/sw.js'), 'utf8');
+    const gbSrcSw = fs.readFileSync(path.join(ROOT, 'greenbar-app-main/public/sw.js'), 'utf8');
+    assert.equal(gbSw, gbSrcSw, 'greenbar/sw.js must match greenbar-app-main/public/sw.js');
     assert.ok(gbSw.includes("/greenbar/"));
     assert.ok(gbSw.includes("fetch(req, { cache: 'no-cache' })"));
+    assert.ok(gbSw.includes('url.origin !== self.location.origin'));
+    assert.ok(gbSw.includes('session_id'));
 });
 
 test('Greenbar pwa-install.js pure helpers enforce 7-day dismissal TTL, standalone mode, iOS Safari detection, and exact UI copy', async () => {

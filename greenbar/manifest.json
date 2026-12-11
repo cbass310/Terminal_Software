@@ -6,8 +6,16 @@
   "start_url": "/greenbar/",
   "scope": "/greenbar/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#f8fafc",
   "theme_color": "#059669",
+  "lang": "en-US",
+  "dir": "ltr",
+  "categories": [
+    "finance",
+    "productivity"
+  ],
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "/greenbar/icons/icon-192.png",
