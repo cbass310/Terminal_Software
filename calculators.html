@@ -125,12 +125,20 @@
         </div>
     </header>
 
-    <main class="flex-grow pb-24 relative z-10">
+    <main class="flex-grow pb-24 relative">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row gap-8 items-start">
 
+            <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm hidden pointer-events-none lg:hidden"></div>
+
             <!-- LEFT SIDEBAR -->
-            <aside class="w-full lg:w-72 shrink-0">
-                <div class="bg-studio/60 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-5 lg:sticky lg:top-24 shadow-2xl">
+            <aside id="mobile-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-[#070b14]/95 backdrop-blur-2xl border-r border-white/10 transform -translate-x-full transition-transform duration-300 ease-in-out overflow-y-auto p-4 pt-5 lg:static lg:translate-x-0 lg:z-auto lg:w-72 lg:shrink-0 lg:bg-transparent lg:backdrop-blur-none lg:border-0 lg:p-0 lg:overflow-visible">
+                <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10 lg:hidden">
+                    <span class="font-mono text-[10px] font-bold text-cyanAccent uppercase tracking-widest">Calculators</span>
+                    <button type="button" data-sidebar-close="true" onclick="toggleMobileSidebar(false)" aria-label="Close Sidebar Menu" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer">
+                        <span aria-hidden="true" class="text-sm leading-none">✕</span>
+                    </button>
+                </div>
+                <div class="lg:bg-studio/60 lg:backdrop-blur-xl lg:border lg:border-white/10 lg:rounded-3xl lg:p-5 lg:sticky lg:top-24 lg:shadow-2xl">
 
                     <!-- Synced Ask Terminal Anything Glowing Button -->
                     <a href="terminal-ai.html" class="group block w-full px-4 py-3 mb-5 rounded-2xl bg-gradient-to-r from-cyanAccent/15 via-studio/80 to-neon/10 border border-cyanAccent/40 hover:border-cyanAccent shadow-[0_0_22px_rgba(6,182,212,0.18)] hover:shadow-[0_0_28px_rgba(6,182,212,0.32)] transition-all duration-300">
@@ -192,7 +200,14 @@
             </aside>
 
             <!-- MAIN CALCULATOR WORKSPACE -->
-            <div class="flex-grow w-full min-w-0 space-y-8">
+            <div class="w-full flex-1 min-w-0 space-y-8">
+
+                <div class="lg:hidden -mb-3">
+                    <button type="button" data-sidebar-toggle="true" aria-controls="mobile-sidebar" aria-expanded="false" onclick="toggleMobileSidebar()" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-cyanAccent/40 hover:border-cyanAccent text-white font-mono text-[11px] font-bold uppercase tracking-widest shadow-[0_0_14px_rgba(6,182,212,0.18)] transition-all cursor-pointer whitespace-nowrap">
+                        <svg class="w-4 h-4 text-cyanAccent shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                        <span>MENU</span>
+                    </button>
+                </div>
 
                 <!-- LEGACY HIDDEN ARBITRAGE PANEL (NON-DESTRUCTIVE) -->
                 <div id="tool-arb" hidden class="hidden terminal-panel bg-studio/60 backdrop-blur-xl p-6 sm:p-10 rounded-3xl border border-white/10 shadow-2xl transition-opacity duration-300">

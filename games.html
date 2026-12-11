@@ -103,11 +103,20 @@
 
     <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
 
-    <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 relative z-10 flex flex-col lg:flex-row gap-8">
+    <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 relative flex flex-col lg:flex-row gap-8">
         
+        <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm hidden pointer-events-none lg:hidden"></div>
+
         <!-- LEFT SIDEBAR -->
-        <aside class="w-full lg:w-[250px] flex-shrink-0 flex flex-col gap-5 lg:sticky lg:top-[90px] lg:h-[calc(100vh-140px)] overflow-y-auto hide-scrollbar border-r border-white/5 pr-4 -mt-1">
+        <aside id="mobile-sidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-[#070b14]/95 backdrop-blur-2xl border-r border-white/10 transform -translate-x-full transition-transform duration-300 ease-in-out overflow-y-auto hide-scrollbar p-4 pt-5 flex flex-col gap-5 lg:static lg:translate-x-0 lg:z-auto lg:w-60 xl:w-64 lg:shrink-0 lg:bg-transparent lg:backdrop-blur-none lg:border-white/5 lg:p-0 lg:pr-4 lg:-mt-1">
             
+            <div class="flex items-center justify-between pb-3 border-b border-white/10 lg:hidden">
+                <span class="font-mono text-[10px] font-bold text-brand uppercase tracking-widest">Navigation</span>
+                <button type="button" data-sidebar-close="true" onclick="toggleMobileSidebar(false)" aria-label="Close Sidebar Menu" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer">
+                    <span aria-hidden="true" class="text-sm leading-none">✕</span>
+                </button>
+            </div>
+
             <a href="terminal-ai.html" class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/5 border border-cyanAccent/30 hover:border-cyanAccent shadow-[0_0_15px_rgba(6,182,212,0.12)] transition-all">
                 <div class="min-w-0 flex flex-col">
                     <span class="font-heading font-black text-[10px] xl:text-[11px] tracking-wider uppercase leading-tight whitespace-nowrap text-white">ASK TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">ANYTHING</span></span>
@@ -161,8 +170,15 @@
         </aside>
 
         <!-- MAIN ARCADE PORTAL CONTENT -->
-        <div class="flex-grow w-full min-h-[500px] min-w-0">
+        <div class="w-full flex-1 min-h-[500px] min-w-0">
             
+            <div class="lg:hidden mb-4">
+                <button type="button" data-sidebar-toggle="true" aria-controls="mobile-sidebar" aria-expanded="false" onclick="toggleMobileSidebar()" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white/5 hover:bg-brand/15 border border-brand/40 hover:border-brand text-white font-mono text-[11px] font-bold uppercase tracking-widest shadow-[0_0_14px_rgba(245,158,11,0.18)] transition-all cursor-pointer whitespace-nowrap">
+                    <svg class="w-4 h-4 text-brand shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                    <span>MENU</span>
+                </button>
+            </div>
+
             <!-- HEADER -->
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-6 gap-4 border-b border-white/10 pb-6">
                 <div>

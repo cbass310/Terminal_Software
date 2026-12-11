@@ -411,8 +411,8 @@ function updateAuthStatus() {
 
     // Dynamic Auth HTML (Wired to Glassmorphic Auth Modal)
     const desktopHtml = isLoggedIn 
-        ? `<button onclick="if(typeof handleSignOut === 'function') { handleSignOut(); } else { localStorage.clear(); window.location.href='${root}login.html'; }" class="text-[10px] font-bold text-slate-400 hover:text-red-400 uppercase tracking-widest transition-colors cursor-pointer">Sign Out</button>`
-        : `<button type="button" onclick="openAuthModal('signin')" class="text-[10px] font-bold text-white bg-white/10 hover:bg-white hover:text-background px-5 py-2.5 rounded-lg uppercase tracking-widest transition-all cursor-pointer">Sign In</button>`;
+        ? `<button onclick="if(typeof handleSignOut === 'function') { handleSignOut(); } else { localStorage.clear(); window.location.href='${root}login.html'; }" class="text-[10px] font-bold text-slate-400 hover:text-red-400 uppercase tracking-widest transition-colors cursor-pointer whitespace-nowrap shrink-0">Sign Out</button>`
+        : `<button type="button" onclick="openAuthModal('signin')" class="text-[10px] font-bold text-white bg-white/10 hover:bg-white hover:text-background px-3.5 lg:px-5 py-2 lg:py-2.5 rounded-lg uppercase tracking-widest transition-all cursor-pointer whitespace-nowrap shrink-0">Sign In</button>`;
 
     const mobileHtml = isLoggedIn
         ? `<button onclick="if(typeof handleSignOut === 'function') { handleSignOut(); } else { localStorage.clear(); window.location.href='${root}login.html'; }" class="block w-full text-left px-4 py-3 text-sm text-red-400 hover:text-red-300 font-bold uppercase tracking-widest border-t border-white/10 mt-2 cursor-pointer">Sign Out</button>`
@@ -449,19 +449,19 @@ function renderGlobalComponents() {
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-20 w-full">
                 
-                <a href="${root}index.html" class="flex items-center gap-3 group shrink-0 pr-4">
-                    <img src="${root}assets/images/teminal-logo.jpg" alt="Logo" class="h-10 w-auto rounded-md shadow-md transform group-hover:scale-105 transition-all duration-300">
-                    <span class="font-heading text-lg xl:text-xl font-black uppercase tracking-tighter text-white hidden sm:block drop-shadow-sm group-hover:opacity-90 transition-opacity duration-300">
+                <a href="${root}index.html" class="flex items-center gap-2.5 lg:gap-3 group shrink-0 pr-2 lg:pr-4">
+                    <img src="${root}assets/images/teminal-logo.jpg" alt="Logo" class="h-9 lg:h-10 w-auto rounded-md shadow-md transform group-hover:scale-105 transition-all duration-300">
+                    <span class="font-heading text-base lg:text-lg xl:text-xl font-black uppercase tracking-tighter text-white hidden sm:block drop-shadow-sm group-hover:opacity-90 transition-opacity duration-300 whitespace-nowrap">
                         Terminal<span class="text-brand">Software</span>
                     </span>
                 </a>
                 
-                <div class="hidden md:flex gap-4 lg:gap-6 items-center justify-end w-full ml-auto">
+                <div class="hidden md:flex gap-2.5 lg:gap-5 items-center justify-end w-full ml-auto">
                     
-                    <div class="relative group py-2">
-                        <button class="text-xs font-semibold text-white group-hover:text-cyanAccent transition tracking-wide uppercase flex items-center gap-1 focus:outline-none">
+                    <div class="relative group py-2 shrink-0">
+                        <button class="text-[11px] lg:text-xs font-semibold text-white group-hover:text-cyanAccent transition tracking-wide uppercase flex items-center gap-1 focus:outline-none whitespace-nowrap">
                             Resources
-                            <svg class="w-3 h-3 transition-transform group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            <svg class="w-3 h-3 transition-transform group-hover:rotate-180 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                         </button>
                         <div class="absolute left-0 mt-2 w-60 rounded-xl bg-studio/95 backdrop-blur-xl border border-white/10 shadow-2xl opacity-0 invisible pointer-events-none group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto transition-all duration-300 z-50 overflow-hidden">
                             <a href="${root}terminal-ai.html" class="px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between gap-2">
@@ -482,12 +482,12 @@ function renderGlobalComponents() {
                         </div>
                     </div>
 
-                    <a href="${root}greenbar.html" class="text-xs font-semibold text-[#00FF41] hover:text-white transition tracking-wide uppercase whitespace-nowrap">Utilities</a>
+                    <a href="${root}greenbar.html" class="text-[11px] lg:text-xs font-semibold text-[#00FF41] hover:text-white transition tracking-wide uppercase whitespace-nowrap shrink-0">Utilities</a>
 
-                    <div class="relative group py-2">
-                        <button class="text-xs font-semibold text-white group-hover:text-neon transition tracking-wide uppercase flex items-center gap-1 focus:outline-none">
+                    <div class="relative group py-2 shrink-0">
+                        <button class="text-[11px] lg:text-xs font-semibold text-white group-hover:text-neon transition tracking-wide uppercase flex items-center gap-1 focus:outline-none whitespace-nowrap">
                             Free Tools
-                            <svg class="w-3 h-3 transition-transform group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            <svg class="w-3 h-3 transition-transform group-hover:rotate-180 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                         </button>
                         <div class="absolute left-0 mt-2 w-52 rounded-xl bg-studio/95 backdrop-blur-xl border border-white/10 shadow-2xl opacity-0 invisible pointer-events-none group-hover:opacity-100 group-hover:visible group-hover:pointer-events-auto transition-all duration-300 z-50 overflow-hidden">
                             <a href="${root}calculators.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-neon uppercase tracking-widest border-b border-white/5">Calculators</a>
@@ -503,9 +503,9 @@ function renderGlobalComponents() {
                         </div>
                     </div>
 
-                    <a href="${root}store.html" class="text-xs font-semibold text-white hover:text-brand transition tracking-wide uppercase">Store</a>
+                    <a href="${root}store.html" class="text-[11px] lg:text-xs font-semibold text-white hover:text-brand transition tracking-wide uppercase whitespace-nowrap shrink-0">Store</a>
                     
-                    <a href="${root}account.html" class="text-xs font-semibold text-brand tracking-wide uppercase border-b-2 border-brand pb-1 ml-2">Account</a>
+                    <a href="${root}account.html" class="text-[11px] lg:text-xs font-semibold text-brand tracking-wide uppercase border-b-2 border-brand pb-1 ml-0 lg:ml-1 whitespace-nowrap shrink-0">Account</a>
                     
                     ${desktopFocusBtnHtml}
 
@@ -514,7 +514,7 @@ function renderGlobalComponents() {
                         <span>INSTALL APP</span>
                     </button>
 
-                    <div id="desktop-auth-container" class="flex items-center gap-4 ml-2 pl-4 border-l border-white/10">
+                    <div id="desktop-auth-container" class="flex items-center gap-2 lg:gap-4 ml-1 lg:ml-2 pl-2.5 lg:pl-4 border-l border-white/10 shrink-0 whitespace-nowrap">
                     </div>
                 </div>
                 
@@ -2627,6 +2627,73 @@ function initPWAInstallUI() {
     }
 }
 
+// Slide-out left sidebar drawer controller (< 1024px)
+function toggleMobileSidebar(forceOpen) {
+    const sidebar = document.getElementById('mobile-sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    if (!sidebar) return false;
+
+    const currentlyClosed = sidebar.classList.contains('-translate-x-full');
+    const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : currentlyClosed;
+
+    if (shouldOpen) {
+        sidebar.classList.remove('-translate-x-full');
+        if (backdrop) {
+            backdrop.classList.remove('hidden', 'pointer-events-none');
+        }
+    } else {
+        sidebar.classList.add('-translate-x-full');
+        if (backdrop) {
+            backdrop.classList.add('hidden', 'pointer-events-none');
+        }
+    }
+
+    document.querySelectorAll('[data-sidebar-toggle]').forEach((btn) => {
+        btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+    });
+
+    return shouldOpen;
+}
+
+function initMobileSidebarDrawer() {
+    const sidebar = document.getElementById('mobile-sidebar');
+    if (!sidebar || sidebar.dataset.drawerBound === 'true') return;
+    sidebar.dataset.drawerBound = 'true';
+
+    // Auto-close drawer whenever a user taps any nav link or tab button on < 1024px
+    sidebar.addEventListener('click', (event) => {
+        if (window.innerWidth >= 1024) return;
+        const interactive = event.target.closest('a, button');
+        if (!interactive) return;
+        if (interactive.hasAttribute('data-sidebar-close')) return;
+        toggleMobileSidebar(false);
+    });
+
+    if (!window.__terminalSidebarGlobalListenersBound) {
+        window.__terminalSidebarGlobalListenersBound = true;
+        window.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && window.innerWidth < 1024) {
+                toggleMobileSidebar(false);
+            }
+        });
+        window.addEventListener('resize', () => {
+            if (window.innerWidth >= 1024) {
+                const sb = document.getElementById('mobile-sidebar');
+                const bd = document.getElementById('sidebar-backdrop');
+                if (sb && !sb.classList.contains('-translate-x-full')) {
+                    sb.classList.add('-translate-x-full');
+                }
+                if (bd) {
+                    bd.classList.add('hidden', 'pointer-events-none');
+                }
+                document.querySelectorAll('[data-sidebar-toggle]').forEach((btn) => {
+                    btn.setAttribute('aria-expanded', 'false');
+                });
+            }
+        });
+    }
+}
+
 // Inject dark-mode PWA styles immediately to prevent white flash on launch
 injectMobilePWAPolish();
 
@@ -2638,6 +2705,8 @@ window.isTerminalStandaloneMode = isTerminalStandaloneMode;
 window.isTerminalIOSSafari = isTerminalIOSSafari;
 window.isPwaBannerDismissedRecently = isPwaBannerDismissedRecently;
 window.markPwaBannerDismissed = markPwaBannerDismissed;
+window.toggleMobileSidebar = toggleMobileSidebar;
+window.closeMobileSidebar = () => toggleMobileSidebar(false);
 
 // Ensure components populate right after load
 function setupSmartNavbar() {
@@ -2648,6 +2717,7 @@ function setupSmartNavbar() {
     injectTerminalAICopilot(); // Inject AI Modal globally
     syncStripeOperatorLinks(); // Hydrate Stripe checkout CTAs with signed-in user email
     initGameViewportFitAndFocusMode(); // Inject Viewport-Fit & Focus Mode on game pages
+    initMobileSidebarDrawer(); // Wire slide-out left drawer auto-close & Escape/resize guards
     initPWAInstallUI(); // Wire floating PWA Install banner, iOS fallback & navbar button
     registerTerminalServiceWorker(); // Ensure Network-First SW is registered site-wide
 }
