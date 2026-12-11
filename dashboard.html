@@ -76,6 +76,15 @@
         .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(6, 182, 212, 0.32); border-radius: 4px; }
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(6, 182, 212, 0.55); }
+        .gamecast-tab-btn {
+            transition: all 180ms ease;
+        }
+        .gamecast-tab-btn[aria-selected="true"] {
+            background: linear-gradient(90deg, rgba(6, 182, 212, 0.2), rgba(57, 255, 20, 0.14));
+            border-color: rgba(6, 182, 212, 0.55);
+            color: #ffffff;
+            box-shadow: 0 0 16px rgba(6, 182, 212, 0.18);
+        }
     </style>
 
     <script>
@@ -594,7 +603,7 @@
         <div id="arb-premium-content" class="w-full max-w-lg transform scale-95 transition-transform duration-300 relative"></div>
     </div>
 
-    <div id="espn-game-modal" onclick="if(event.target === this && typeof closeESPNGameModal === 'function') closeESPNGameModal()" class="fixed inset-0 z-[210] hidden items-center justify-center bg-black/85 backdrop-blur-xl opacity-0 transition-opacity duration-300 px-3 sm:px-6 py-6 overflow-y-auto">
+    <div id="espn-game-modal" role="dialog" aria-modal="true" aria-label="Game Intel and Live Gamecast" onclick="if(event.target === this && typeof closeESPNGameModal === 'function') closeESPNGameModal()" class="fixed inset-0 z-[210] hidden pointer-events-none items-center justify-center bg-black/85 backdrop-blur-xl opacity-0 transition-opacity duration-300 px-3 sm:px-6 py-6 overflow-y-auto">
         <div id="espn-game-content" class="w-full max-w-3xl transform scale-95 transition-transform duration-300 relative my-auto"></div>
     </div>
 
