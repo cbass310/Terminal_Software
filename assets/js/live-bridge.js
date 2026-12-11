@@ -683,12 +683,23 @@ const TEMP_BRIDGE_DEFAULT = true;
             : '';
 
         const mlHeaderLabel = state.oddsFormat === 'implied' ? 'IMP %' : 'ML';
+        const matchedAiPick = (typeof window.getTerminalAiPickBySourceId === 'function')
+            ? window.getTerminalAiPickBySourceId(game.id)
+            : null;
+        const aiPickBadgeHtml = matchedAiPick
+            ? (typeof window.renderScoreboardAiPickPillHtml === 'function'
+                ? window.renderScoreboardAiPickPillHtml(matchedAiPick)
+                : `<div data-ai-pick-badge="true" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyanAccent/15 border border-cyanAccent/50 text-cyanAccent font-mono text-[10px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(6,182,212,0.22)] truncate"><span>⚡ AI PICK: ${escapeBridgeHtml(matchedAiPick.pick_side)}${matchedAiPick.entry_odds ? ` (${escapeBridgeHtml(String(matchedAiPick.entry_odds))})` : ''}</span></div>`)
+            : '';
+        const cardBorderClasses = matchedAiPick
+            ? 'border-cyanAccent/55 hover:border-cyanAccent/90 shadow-[0_0_24px_rgba(6,182,212,0.14)]'
+            : (game.isLive ? 'border-redAccent/35 hover:border-redAccent/70' : 'border-white/10 hover:border-neon/50');
 
         return `
             <article
                 data-bridge-game-id="${safeId}"
                 onclick="openBridgeGameIntel('${safeId}')"
-                class="group bg-white/5 hover:bg-white/[0.08] backdrop-blur-md border ${game.isLive ? 'border-redAccent/35 hover:border-redAccent/70' : 'border-white/10 hover:border-neon/50'} rounded-2xl p-4 transition-all duration-200 shadow-xl hover:shadow-[0_0_25px_rgba(57,255,20,0.08)] cursor-pointer flex flex-col justify-between gap-3.5 relative overflow-hidden"
+                class="group bg-white/5 hover:bg-white/[0.08] backdrop-blur-md border ${cardBorderClasses} rounded-2xl p-4 transition-all duration-200 shadow-xl hover:shadow-[0_0_25px_rgba(57,255,20,0.08)] cursor-pointer flex flex-col justify-between gap-3.5 relative overflow-hidden"
             >
                 <!-- Header: League Badge + Status Badge -->
                 <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
@@ -697,6 +708,7 @@ const TEMP_BRIDGE_DEFAULT = true;
                     </div>
                     ${statusBadge}
                 </div>
+                ${aiPickBadgeHtml}
 
                 <!-- Column Micro-Header -->
                 <div class="flex items-center justify-between text-[8px] font-mono uppercase tracking-widest text-slate-500 -mb-2 px-0.5">
@@ -1470,6 +1482,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         }, POLL_INTERVAL_MS);
     }
 
+    window.renderBridgeBoard = renderBridgeBoard;
     window.refreshLiveBridge = () => fetchBridgeScoreboards(false);
     window.LiveBridgeEngine = bridgeExports;
 

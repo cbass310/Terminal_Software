@@ -907,3 +907,511 @@ function injectUIError(message) {
         container.classList.remove('hidden');
     }
 }
+
+// =========================================================================
+// TERMINAL AI // EVENT SIGNALS (verified_system_ledger + user_tracker_ledger)
+// =========================================================================
+window.predictionsAiSignalsList = [];
+const trackedPredictionSignalKeys = new Set();
+
+function getPredictionEngineBadgeMeta(engineMode) {
+    const mode = String(engineMode || '').trim().toUpperCase();
+    if (mode === 'MATH_FALLBACK') {
+        return {
+            label: 'MATH',
+            classes: 'bg-brand/15 border-brand/45 text-brand'
+        };
+    }
+    return {
+        label: 'AI',
+        classes: 'bg-cyanAccent/15 border-cyanAccent/45 text-cyanAccent'
+    };
+}
+
+function formatResolveDatePill(eventDateRaw) {
+    if (!eventDateRaw) return 'EST. RESOLVE: TBD';
+    const raw = String(eventDateRaw).trim();
+    if (!raw) return 'EST. RESOLVE: TBD';
+
+    const dateOnlyMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    let d;
+    if (dateOnlyMatch) {
+        d = new Date(Date.UTC(Number(dateOnlyMatch[1]), Number(dateOnlyMatch[2]) - 1, Number(dateOnlyMatch[3]), 12, 0, 0));
+    } else {
+        d = new Date(raw);
+    }
+
+    if (Number.isNaN(d.getTime())) return 'EST. RESOLVE: TBD';
+    const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const monthLabel = months[d.getUTCMonth()];
+    const dayNum = String(d.getUTCDate()).padStart(2, '0');
+    return `EST. RESOLVE: ${monthLabel} ${dayNum}`;
+}
+
+function formatPredictionOddsPill(entryOdds) {
+    if (entryOdds === null || entryOdds === undefined) return '';
+    const str = String(entryOdds).trim();
+    if (!str) return '';
+    if (/[¢%a-zA-Z()]/.test(str)) return str;
+    if (/^[+-]\d+/.test(str)) return str;
+    const num = Number(str);
+    if (Number.isFinite(num) && num !== 0) {
+        return num > 0 ? `+${Math.round(num)}` : `${Math.round(num)}`;
+    }
+    return str;
+}
+
+function getPredictionPickSideMeta(pickSide) {
+    const clean = String(pickSide || 'YES').trim();
+    const upper = clean.toUpperCase();
+    if (/^NO\b/.test(upper)) {
+        return {
+            label: clean,
+            textClass: 'text-rose-400'
+        };
+    }
+    if (/^YES\b/.test(upper)) {
+        return {
+            label: clean,
+            textClass: 'text-emerald-400'
+        };
+    }
+    return {
+        label: clean,
+        textClass: 'text-white'
+    };
+}
+
+function getPredictionSignalKey(signal) {
+    if (!signal) return '';
+    if (signal.id !== null && signal.id !== undefined && String(signal.id).trim()) {
+        return `id:${String(signal.id).trim()}`;
+    }
+    return `${String(signal.source_id || '').trim()}|${String(signal.pick_side || '').trim()}`;
+}
+
+function buildPredictionTrackerPayload(signal, resolvedEmail) {
+    const cleanEmail = String(resolvedEmail || '').trim();
+    if (!cleanEmail) throw new Error('User email is required to log a signal.');
+    if (!signal || !signal.pick_side) throw new Error('Invalid prediction signal.');
+
+    return {
+        user_email: cleanEmail,
+        vertical: 'predictions',
+        stake_amount: 100,
+        status: 'OPEN',
+        source_id: signal.source_id !== null && signal.source_id !== undefined ? String(signal.source_id) : null,
+        league_or_sector: signal.league_or_sector || null,
+        matchup_or_title: signal.matchup_or_title || null,
+        pick_type: signal.pick_type || 'EVENT_CONTRACT',
+        pick_side: signal.pick_side || null,
+        entry_line: signal.entry_line !== undefined ? signal.entry_line : null,
+        entry_odds: signal.entry_odds !== undefined ? signal.entry_odds : null,
+        event_date: signal.event_date || null
+    };
+}
+
+function buildPredictionAskAiPrompt(signal) {
+    const title = String(signal?.matchup_or_title || 'Event Contract').trim();
+    const sector = String(signal?.league_or_sector || 'Prediction Markets').trim();
+    const pickSide = String(signal?.pick_side || 'YES').trim();
+    const odds = formatPredictionOddsPill(signal?.entry_odds);
+    const resolveLabel = formatResolveDatePill(signal?.event_date);
+    const rationale = String(signal?.rationale || '').trim();
+
+    const parts = [
+        `Break down the Terminal AI ${sector} event contract signal on "${title}": ${pickSide}${odds ? ` at ${odds}` : ''} (${resolveLabel}).`
+    ];
+    if (rationale) {
+        parts.push(`Signal rationale: "${rationale}"`);
+    }
+    parts.push('Evaluate implied market probability vs fair value, resolution catalysts, tail risks, and position sizing.');
+    return parts.join(' ');
+}
+
+window.PredictionsAiSignalsHelpers = {
+    getPredictionEngineBadgeMeta,
+    formatResolveDatePill,
+    formatPredictionOddsPill,
+    getPredictionPickSideMeta,
+    buildPredictionTrackerPayload,
+    buildPredictionAskAiPrompt
+};
+
+function showPredictionsAiToast(message, isSuccess = true) {
+    const existing = document.getElementById('predictions-ai-toast');
+    if (existing) existing.remove();
+
+    const toast = document.createElement('div');
+    toast.id = 'predictions-ai-toast';
+    toast.setAttribute('role', 'status');
+    toast.className = `fixed bottom-14 right-5 z-[1150] px-4 py-2.5 rounded-xl font-mono text-[11px] font-bold uppercase tracking-wider shadow-2xl border backdrop-blur-xl transition-all duration-300 ${
+        isSuccess
+            ? 'bg-[#0b1120]/95 border-purpleAccent/60 text-purpleAccent shadow-[0_0_24px_rgba(168,85,247,0.22)]'
+            : 'bg-[#0b1120]/95 border-brand/50 text-brand shadow-[0_0_24px_rgba(245,158,11,0.2)]'
+    }`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+    }, 3200);
+}
+
+function renderPredictionAiSignalCardHtml(signal, idx) {
+    const sectorLabel = String(signal.league_or_sector || 'MACRO').trim().toUpperCase();
+    const resolveLabel = formatResolveDatePill(signal.event_date);
+    const engineMeta = getPredictionEngineBadgeMeta(signal.engine_mode);
+    const title = String(signal.matchup_or_title || 'Event Contract').trim();
+    const pickMeta = getPredictionPickSideMeta(signal.pick_side);
+    const oddsDisplay = formatPredictionOddsPill(signal.entry_odds);
+    const rationale = String(signal.rationale || 'Quantitative mispricing detected versus cross-exchange implied probability.').trim();
+    const signalKey = getPredictionSignalKey(signal);
+    const isTracked = trackedPredictionSignalKeys.has(signalKey) || (signal.source_id && trackedPredictionSignalKeys.has(`src:${String(signal.source_id).trim()}|${pickMeta.label}`));
+
+    const trackBtnClasses = isTracked
+        ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400 cursor-default'
+        : 'bg-purpleAccent/15 hover:bg-purpleAccent text-purpleAccent hover:text-void border-purpleAccent/45 cursor-pointer shadow-[0_0_12px_rgba(168,85,247,0.12)]';
+
+    return `
+        <article
+            data-predictions-ai-signal-idx="${idx}"
+            data-source-id="${escapeHtml(String(signal.source_id || ''))}"
+            class="min-w-0 bg-[#0b1120]/90 hover:bg-[#0f172a]/95 backdrop-blur-md border border-purpleAccent/30 hover:border-purpleAccent/65 rounded-2xl p-4 shadow-xl hover:shadow-[0_0_24px_rgba(168,85,247,0.18)] transition-all duration-200 flex flex-col justify-between gap-3 relative overflow-hidden"
+        >
+            <div class="pointer-events-none absolute -top-12 -right-12 w-28 h-28 rounded-full bg-purpleAccent/10 blur-2xl"></div>
+
+            <!-- 1. Top Bar: Sector + EST. RESOLVE + Engine Badge -->
+            <div class="relative z-10 flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-lg bg-purpleAccent/15 border border-purpleAccent/35 text-purpleAccent font-mono text-[9px] font-black uppercase tracking-widest whitespace-nowrap">
+                        ${escapeHtml(sectorLabel)}
+                    </span>
+                    <span data-resolve-date-pill="true" class="px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-slate-300 font-mono text-[9px] font-bold uppercase tracking-wider whitespace-nowrap">
+                        ${escapeHtml(resolveLabel)}
+                    </span>
+                </div>
+                <span class="shrink-0 px-2 py-0.5 rounded-full border font-mono text-[9px] font-black uppercase tracking-widest ${engineMeta.classes}">
+                    ${escapeHtml(engineMeta.label)}
+                </span>
+            </div>
+
+            <!-- 2. Contract Title & Non-Wrapping Pick Side + Entry Odds Row -->
+            <div class="relative z-10 space-y-2 min-w-0">
+                <h3 class="font-heading font-bold text-xs sm:text-sm text-white leading-snug line-clamp-2" title="${escapeHtml(title)}">
+                    ${escapeHtml(title)}
+                </h3>
+                <div data-prediction-pick-odds-row="true" class="flex items-center justify-between gap-2 min-w-0 bg-black/40 border border-white/10 rounded-xl px-3 py-2">
+                    <span class="text-sm sm:text-base font-black font-mono uppercase tracking-wider leading-tight min-w-0 break-words ${pickMeta.textClass}">
+                        ${escapeHtml(pickMeta.label)}
+                    </span>
+                    ${oddsDisplay ? `<span data-prediction-odds-pill="true" class="shrink-0 whitespace-nowrap px-2.5 py-0.5 rounded-md bg-cyanAccent/15 border border-cyanAccent/35 text-cyanAccent font-mono text-xs font-bold tabular-nums">${escapeHtml(oddsDisplay)}</span>` : ''}
+                </div>
+            </div>
+
+            <!-- 3. Rationale (2-line clamp + full hover tooltip) -->
+            <p
+                class="relative z-10 font-mono text-[11px] text-slate-300/90 leading-relaxed line-clamp-2 min-h-[2.2rem]"
+                title="${escapeHtml(rationale)}"
+            >
+                ${escapeHtml(rationale)}
+            </p>
+
+            <!-- 4. Action Footer -->
+            <div class="relative z-10 pt-2.5 border-t border-white/10 grid grid-cols-2 gap-2">
+                <button
+                    type="button"
+                    data-track-prediction-btn="${idx}"
+                    ${isTracked ? 'disabled' : ''}
+                    onclick="window.logPredictionAiSignalToTracker(${idx}, this)"
+                    class="py-2 px-2.5 rounded-xl border font-mono text-[10px] font-black uppercase tracking-wider transition-all text-center whitespace-nowrap ${trackBtnClasses}"
+                >
+                    ${isTracked ? '&#10003; TRACKED' : '+ LOG TO TRACKER'}
+                </button>
+                <button
+                    type="button"
+                    data-ask-ai-prediction-btn="${idx}"
+                    onclick="window.askAiAboutPredictionSignal(${idx})"
+                    class="py-2 px-2.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer text-center whitespace-nowrap shadow-[0_0_12px_rgba(6,182,212,0.1)]"
+                >
+                    ASK AI
+                </button>
+            </div>
+        </article>
+    `;
+}
+
+let predictionsAiModalCloseTimer = null;
+
+window.openPredictionsAiSlateModal = function() {
+    const modal = document.getElementById('predictions-ai-slate-modal');
+    const backdrop = document.getElementById('predictions-ai-slate-backdrop');
+    const panel = document.getElementById('predictions-ai-slate-panel');
+    if (!modal || !backdrop || !panel) return;
+
+    if (predictionsAiModalCloseTimer) {
+        clearTimeout(predictionsAiModalCloseTimer);
+        predictionsAiModalCloseTimer = null;
+    }
+
+    modal.classList.remove('hidden', 'pointer-events-none');
+    modal.classList.add('flex');
+
+    requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        backdrop.classList.add('opacity-100');
+        panel.classList.remove('opacity-0', 'scale-95', 'translate-y-4');
+        panel.classList.add('opacity-100', 'scale-100', 'translate-y-0');
+    });
+};
+
+window.closePredictionsAiSlateModal = function() {
+    const modal = document.getElementById('predictions-ai-slate-modal');
+    const backdrop = document.getElementById('predictions-ai-slate-backdrop');
+    const panel = document.getElementById('predictions-ai-slate-panel');
+    if (!modal || modal.classList.contains('hidden')) return;
+
+    if (backdrop) {
+        backdrop.classList.remove('opacity-100');
+        backdrop.classList.add('opacity-0');
+    }
+    if (panel) {
+        panel.classList.remove('opacity-100', 'scale-100', 'translate-y-0');
+        panel.classList.add('opacity-0', 'scale-95', 'translate-y-4');
+    }
+
+    if (predictionsAiModalCloseTimer) clearTimeout(predictionsAiModalCloseTimer);
+    predictionsAiModalCloseTimer = setTimeout(() => {
+        modal.classList.add('hidden', 'pointer-events-none');
+        modal.classList.remove('flex');
+        predictionsAiModalCloseTimer = null;
+    }, 300);
+};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        const modal = document.getElementById('predictions-ai-slate-modal');
+        if (modal && !modal.classList.contains('hidden')) {
+            window.closePredictionsAiSlateModal();
+        }
+    }
+});
+
+function renderPredictionsAiSignalsSection(signals) {
+    const section = document.getElementById('predictions-ai-signals-section');
+    const modalGrid = document.getElementById('predictions-ai-slate-grid');
+    const modalCount = document.getElementById('predictions-ai-modal-count');
+    if (!section) return;
+
+    const list = Array.isArray(signals) ? signals : [];
+
+    if (modalCount) {
+        modalCount.textContent = `${list.length} ACTIVE`;
+    }
+
+    if (list.length === 0) {
+        section.innerHTML = `
+            <div data-predictions-ai-empty="true" class="bg-[#0b1120]/85 backdrop-blur-md border border-white/10 rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-purpleAccent/80 animate-pulse shadow-[0_0_8px_rgba(168,85,247,0.85)] shrink-0"></span>
+                    <span class="font-mono text-[11px] font-bold text-slate-300 uppercase tracking-widest">
+                        NO OPEN TERMINAL AI EVENT SIGNALS RIGHT NOW &mdash; <span class="text-purpleAccent">NEXT SCAN PENDING</span>
+                    </span>
+                </div>
+                <a href="ledger.html" class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-purpleAccent/15 border border-white/15 hover:border-purpleAccent/50 text-slate-200 hover:text-purpleAccent font-mono text-[10px] font-black uppercase tracking-widest transition-all no-underline">
+                    <span>View Verified Record &rarr;</span>
+                </a>
+            </div>
+        `;
+        if (modalGrid) {
+            modalGrid.innerHTML = `
+                <div class="col-span-full py-12 text-center">
+                    <p class="font-mono text-xs text-slate-400 uppercase tracking-widest">No open Terminal AI event signals at this moment.</p>
+                </div>
+            `;
+        }
+        return;
+    }
+
+    const signalWord = list.length === 1 ? 'SIGNAL' : 'SIGNALS';
+
+    section.innerHTML = `
+        <div data-predictions-ai-banner="true" class="predictions-ai-banner-glow p-[1px] rounded-2xl w-full">
+            <div class="bg-[#070d1b]/95 backdrop-blur-xl rounded-[15px] px-4 py-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-purpleAccent animate-pulse shadow-[0_0_10px_rgba(168,85,247,0.95)] shrink-0"></span>
+                    <span class="font-heading text-[13px] sm:text-sm font-black uppercase tracking-wider sm:tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-purpleAccent via-white to-cyanAccent">
+                        TERMINAL AI // EVENT SIGNALS
+                    </span>
+                    <span data-predictions-ai-banner-count="true" class="shrink-0 px-2.5 py-0.5 rounded-full bg-purpleAccent/15 border border-purpleAccent/45 text-purpleAccent font-mono text-[10px] font-black uppercase tracking-widest tabular-nums">
+                        ${list.length} LIVE ${signalWord} READY
+                    </span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                        type="button"
+                        data-open-predictions-ai-slate="true"
+                        onclick="window.openPredictionsAiSlateModal()"
+                        class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-purpleAccent to-cyanAccent hover:from-white hover:to-cyanAccent text-background font-mono text-[11px] font-black uppercase tracking-widest shadow-[0_0_20px_rgba(168,85,247,0.35)] hover:shadow-[0_0_28px_rgba(6,182,212,0.5)] transition-all cursor-pointer whitespace-nowrap"
+                    >
+                        <span>&#9889; OPEN AI SIGNALS</span>
+                    </button>
+                    <a
+                        href="ledger.html"
+                        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-purpleAccent/15 border border-white/15 hover:border-purpleAccent/50 text-slate-200 hover:text-purpleAccent font-mono text-[10px] font-black uppercase tracking-widest transition-all no-underline whitespace-nowrap"
+                    >
+                        <span>View Verified Record &rarr;</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    `;
+
+    if (modalGrid) {
+        modalGrid.innerHTML = list.map((signal, idx) => renderPredictionAiSignalCardHtml(signal, idx)).join('');
+    }
+}
+
+window.askAiAboutPredictionSignal = function(signalIdx) {
+    const signal = window.predictionsAiSignalsList[signalIdx];
+    if (!signal) return;
+    const prompt = buildPredictionAskAiPrompt(signal);
+    if (typeof window.closePredictionsAiSlateModal === 'function') {
+        window.closePredictionsAiSlateModal();
+    }
+    if (typeof window.openTerminalAIWithPrompt === 'function') {
+        window.openTerminalAIWithPrompt(prompt);
+    } else {
+        window.location.href = `terminal-ai.html?q=${encodeURIComponent(prompt)}`;
+    }
+};
+
+window.logPredictionAiSignalToTracker = async function(signalIdx, btnEl) {
+    const signal = window.predictionsAiSignalsList[signalIdx];
+    if (!signal) return;
+
+    const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+    if (!activeDb || !activeDb.auth) {
+        showPredictionsAiToast('Database client unavailable — refresh and try again.', false);
+        return;
+    }
+
+    let resolvedEmail = (typeof userEmail === 'string' && userEmail) ? userEmail : '';
+    if (!resolvedEmail) {
+        try {
+            const { data: { session } } = await activeDb.auth.getSession();
+            resolvedEmail = session?.user?.email || '';
+            if (resolvedEmail) userEmail = resolvedEmail;
+        } catch (_e) {}
+    }
+
+    if (!resolvedEmail) {
+        showPredictionsAiToast('Sign in to save Event Signals to your Tracker.', false);
+        if (typeof window.openAuthModal === 'function') {
+            window.openAuthModal('signin');
+        } else {
+            window.location.href = 'login.html';
+        }
+        return;
+    }
+
+    const originalText = btnEl ? btnEl.innerHTML : '+ LOG TO TRACKER';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = 'SAVING...';
+    }
+
+    try {
+        const liveDb = window.db || activeDb;
+        const payload = buildPredictionTrackerPayload(signal, resolvedEmail);
+        const { error } = await liveDb.from('user_tracker_ledger').insert([payload]);
+        if (error) throw error;
+
+        trackedPredictionSignalKeys.add(getPredictionSignalKey(signal));
+        if (signal.source_id && signal.pick_side) {
+            trackedPredictionSignalKeys.add(`src:${String(signal.source_id).trim()}|${String(signal.pick_side).trim()}`);
+        }
+
+        if (btnEl) {
+            btnEl.innerHTML = '&#10003; TRACKED';
+            btnEl.disabled = true;
+            btnEl.className = 'py-2 px-2.5 rounded-xl border font-mono text-[10px] font-black uppercase tracking-wider transition-all text-center whitespace-nowrap bg-emerald-500/20 border-emerald-500/50 text-emerald-400 cursor-default';
+        }
+        showPredictionsAiToast(`✓ Tracked ${signal.pick_side} ($100) — Event Tracker synced`, true);
+    } catch (err) {
+        console.error('Prediction Tracker Insert Error:', err);
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = originalText;
+        }
+        showPredictionsAiToast(err.message || 'Unable to log signal to tracker.', false);
+    }
+};
+
+window.fetchPredictionsAiSignals = async function() {
+    const section = document.getElementById('predictions-ai-signals-section');
+    if (!section) return;
+
+    try {
+        const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+        if (!activeDb) {
+            renderPredictionsAiSignalsSection([]);
+            return;
+        }
+
+        let resolvedEmail = (typeof userEmail === 'string' && userEmail) ? userEmail : '';
+        if (activeDb.auth && typeof activeDb.auth.getSession === 'function') {
+            try {
+                const { data: { session } } = await activeDb.auth.getSession();
+                if (session?.user?.email) {
+                    resolvedEmail = session.user.email;
+                    userEmail = resolvedEmail;
+                }
+            } catch (_e) {}
+        }
+
+        const liveDb = window.db || activeDb;
+        const { data, error } = await liveDb
+            .from('verified_system_ledger')
+            .select('*')
+            .eq('vertical', 'predictions')
+            .eq('status', 'OPEN')
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        const signals = Array.isArray(data) ? data : [];
+
+        if (resolvedEmail && signals.length > 0) {
+            try {
+                const { data: trackedRows } = await liveDb
+                    .from('user_tracker_ledger')
+                    .select('source_id,pick_side')
+                    .eq('user_email', resolvedEmail)
+                    .eq('vertical', 'predictions')
+                    .eq('status', 'OPEN');
+                if (Array.isArray(trackedRows)) {
+                    trackedRows.forEach((tr) => {
+                        if (tr && tr.source_id && tr.pick_side) {
+                            trackedPredictionSignalKeys.add(`src:${String(tr.source_id).trim()}|${String(tr.pick_side).trim()}`);
+                        }
+                    });
+                }
+            } catch (_e) {}
+        }
+
+        window.predictionsAiSignalsList = signals;
+        renderPredictionsAiSignalsSection(signals);
+    } catch (err) {
+        console.error('Predictions AI Signals Fetch Error:', err);
+        window.predictionsAiSignalsList = [];
+        renderPredictionsAiSignalsSection([]);
+    }
+};
+
+window.addEventListener('DOMContentLoaded', () => {
+    window.fetchPredictionsAiSignals();
+    setInterval(window.fetchPredictionsAiSignals, 120000);
+});
+

@@ -9,6 +9,222 @@ const TERMINAL_GAME_SUBDIRS = [
     '/Terminal_Tetris/', '/chess/', '/checkers/'
 ];
 
+const STRIPE_OPERATOR_LINK = "https://buy.stripe.com/eVqbJ21EV5wj29qajg7kc02";
+const TERMINAL_AI_API_BASE = "https://api.terminalsoftware.online";
+const TERMINAL_GUEST_QUOTA_KEY = "terminal_guest_queries";
+const TERMINAL_FREE_QUERY_LIMIT = 3;
+const TERMINAL_OPERATOR_QUERY_LIMIT = 100;
+
+function buildStripeCheckoutUrl(email) {
+    const cleanEmail = typeof email === 'string' ? email.trim() : '';
+    return cleanEmail
+        ? `${STRIPE_OPERATOR_LINK}?prefilled_email=${encodeURIComponent(cleanEmail)}&client_reference_id=${encodeURIComponent(cleanEmail.toLowerCase())}`
+        : STRIPE_OPERATOR_LINK;
+}
+
+const TerminalAiBilling = {
+    STRIPE_OPERATOR_LINK,
+    API_BASE: TERMINAL_AI_API_BASE,
+    GUEST_STORAGE_KEY: TERMINAL_GUEST_QUOTA_KEY,
+    FREE_LIMIT: TERMINAL_FREE_QUERY_LIMIT,
+    OPERATOR_LIMIT: TERMINAL_OPERATOR_QUERY_LIMIT,
+    buildStripeCheckoutUrl,
+
+    getGuestQueriesUsed(storage) {
+        const store = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+        if (!store) return 0;
+        try {
+            const raw = store.getItem(TERMINAL_GUEST_QUOTA_KEY);
+            if (!raw) return 0;
+            const trimmed = String(raw).trim();
+            if (/^\d+$/.test(trimmed)) {
+                return Math.max(0, parseInt(trimmed, 10));
+            }
+            const parsed = JSON.parse(trimmed);
+            if (typeof parsed === 'number' && Number.isFinite(parsed)) {
+                return Math.max(0, Math.floor(parsed));
+            }
+            if (parsed && typeof parsed.count === 'number' && Number.isFinite(parsed.count)) {
+                return Math.max(0, Math.floor(parsed.count));
+            }
+        } catch (e) {}
+        return 0;
+    },
+
+    incrementGuestQueriesUsed(storage) {
+        const store = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+        const next = this.getGuestQueriesUsed(store) + 1;
+        if (store) {
+            try {
+                store.setItem(TERMINAL_GUEST_QUOTA_KEY, String(next));
+            } catch (e) {}
+        }
+        return next;
+    },
+
+    getGuestQuotaState(storage) {
+        const used = this.getGuestQueriesUsed(storage);
+        const remaining = Math.max(0, TERMINAL_FREE_QUERY_LIMIT - used);
+        return {
+            isOperator: false,
+            isSignedIn: false,
+            tier: 'free',
+            remaining,
+            limit: TERMINAL_FREE_QUERY_LIMIT,
+            used: Math.min(TERMINAL_FREE_QUERY_LIMIT, used),
+            email: null
+        };
+    },
+
+    parseQuotaSnapshot(payload, fallback) {
+        const base = fallback || {
+            isOperator: false,
+            isSignedIn: true,
+            tier: 'free',
+            remaining: TERMINAL_FREE_QUERY_LIMIT,
+            limit: TERMINAL_FREE_QUERY_LIMIT,
+            used: 0,
+            email: null
+        };
+        const q = (payload && typeof payload === 'object' && payload.quota && typeof payload.quota === 'object')
+            ? payload.quota
+            : (payload && typeof payload === 'object' ? payload : null);
+
+        if (!q) return { ...base };
+
+        const rawTier = String(
+            q.tier ?? q.plan ?? q.plan_tier ?? q.subscription_tier ?? q.status_tier ?? ''
+        ).toLowerCase();
+
+        const rawLimit = Number(
+            q.limit ?? q.monthly_limit ?? q.max_queries ?? q.quota_limit ?? q.total
+        );
+        const hasValidLimit = Number.isFinite(rawLimit) && rawLimit > 0;
+
+        const isOperator = Boolean(
+            q.is_operator === true ||
+            q.is_pro === true ||
+            q.is_paid === true ||
+            q.subscribed === true ||
+            q.active_subscription === true ||
+            rawTier.includes('operator') ||
+            rawTier.includes('pro') ||
+            rawTier.includes('paid') ||
+            rawTier.includes('architect') ||
+            (hasValidLimit && rawLimit >= TERMINAL_OPERATOR_QUERY_LIMIT)
+        );
+
+        const limit = hasValidLimit
+            ? Math.floor(rawLimit)
+            : (isOperator ? TERMINAL_OPERATOR_QUERY_LIMIT : TERMINAL_FREE_QUERY_LIMIT);
+
+        const rawRemaining = Number(
+            q.remaining ?? q.remaining_queries ?? q.queries_remaining ?? q.left
+        );
+        const rawUsed = Number(
+            q.used ?? q.queries_used ?? q.count
+        );
+
+        let remaining;
+        if (Number.isFinite(rawRemaining)) {
+            remaining = Math.max(0, Math.min(limit, Math.floor(rawRemaining)));
+        } else if (Number.isFinite(rawUsed)) {
+            remaining = Math.max(0, Math.min(limit, limit - Math.floor(rawUsed)));
+        } else {
+            remaining = Math.max(0, Math.min(limit, typeof base.remaining === 'number' ? base.remaining : limit));
+        }
+
+        const used = Math.max(0, limit - remaining);
+
+        return {
+            isOperator,
+            isSignedIn: base.isSignedIn !== false,
+            tier: isOperator ? 'operator' : 'free',
+            remaining,
+            limit,
+            used,
+            email: base.email || (typeof q.email === 'string' ? q.email : null)
+        };
+    },
+
+    formatQuotaPillState(state) {
+        const s = state || this.getGuestQuotaState();
+        const isOperator = Boolean(s.isOperator);
+        const limit = Number.isFinite(Number(s.limit)) && Number(s.limit) > 0
+            ? Math.floor(Number(s.limit))
+            : (isOperator ? TERMINAL_OPERATOR_QUERY_LIMIT : TERMINAL_FREE_QUERY_LIMIT);
+        const remaining = Number.isFinite(Number(s.remaining))
+            ? Math.max(0, Math.min(limit, Math.floor(Number(s.remaining))))
+            : 0;
+
+        if (isOperator) {
+            return {
+                text: `⚡ OPERATOR PRO • ${remaining} / ${limit} QUERIES LEFT`,
+                showUpgradeBtn: false,
+                variant: remaining === 0 ? 'exhausted' : 'operator',
+                checkoutUrl: buildStripeCheckoutUrl(s.email)
+            };
+        }
+        return {
+            text: `⚡ FREE TIER • ${remaining} / ${limit} QUERIES LEFT`,
+            showUpgradeBtn: true,
+            variant: remaining === 0 ? 'exhausted' : 'free',
+            checkoutUrl: buildStripeCheckoutUrl(s.email)
+        };
+    },
+
+    buildPaywallCardData(state) {
+        const s = state || this.getGuestQuotaState();
+        const isOperator = Boolean(s.isOperator);
+        const isSignedIn = Boolean(s.isSignedIn);
+        const limit = Number.isFinite(Number(s.limit)) && Number(s.limit) > 0
+            ? Math.floor(Number(s.limit))
+            : (isOperator ? TERMINAL_OPERATOR_QUERY_LIMIT : TERMINAL_FREE_QUERY_LIMIT);
+
+        return {
+            headline: isOperator ? 'MONTHLY QUOTA REACHED' : 'FREE TEASER QUERIES EXHAUSTED',
+            copy: 'Unlock 100 monthly Ask Terminal Anything queries across Live Sports, Prediction Markets, and Crypto Radar for $9.99/mo.',
+            ctaLabel: '⚡ UPGRADE TO OPERATOR ($9.99/MO)',
+            checkoutUrl: buildStripeCheckoutUrl(s.email),
+            showSignInBtn: !isSignedIn,
+            limitLabel: `0 / ${limit} QUERIES LEFT`
+        };
+    }
+};
+
+async function syncStripeOperatorLinks(explicitEmail) {
+    if (typeof document === 'undefined') return null;
+    let email = typeof explicitEmail === 'string' ? explicitEmail.trim() : '';
+    if (!email) {
+        try {
+            const activeDb = (typeof window !== 'undefined' && window.db) || (typeof db !== 'undefined' ? db : null);
+            if (activeDb && activeDb.auth && typeof activeDb.auth.getSession === 'function') {
+                const { data } = await activeDb.auth.getSession();
+                if (data && data.session && data.session.user && data.session.user.email) {
+                    email = String(data.session.user.email).trim();
+                }
+            }
+        } catch (e) {}
+    }
+
+    const checkoutUrl = buildStripeCheckoutUrl(email);
+    document.querySelectorAll('[data-stripe-operator-cta="true"]').forEach((el) => {
+        if (el.tagName === 'A') {
+            el.setAttribute('href', checkoutUrl);
+            el.setAttribute('target', '_blank');
+            el.setAttribute('rel', 'noopener noreferrer');
+        }
+    });
+    return { email: email || null, checkoutUrl };
+}
+
+if (typeof window !== 'undefined') {
+    window.STRIPE_OPERATOR_LINK = STRIPE_OPERATOR_LINK;
+    window.buildStripeCheckoutUrl = buildStripeCheckoutUrl;
+    window.TerminalAiBilling = TerminalAiBilling;
+    window.syncStripeOperatorLinks = syncStripeOperatorLinks;
+}
+
 function isTerminalGamePage(pathname) {
     const p = String(pathname !== undefined ? pathname : (typeof window !== 'undefined' ? window.location.pathname : ''));
     return TERMINAL_GAME_SUBDIRS.some(dir => p.includes(dir));
@@ -423,22 +639,10 @@ function injectTerminalAICopilot() {
     const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/tutorials/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
-    const FIREHOSE_ENDPOINT = 'https://api.terminalsoftware.online/query';
-    const SHARED_QUOTA_KEY = 'ts_ai_quota_usage';
-    const QUOTA_LIMITS = {
-        GUEST: 3,
-        OBSERVER: 5,
-        OPERATOR: 30
-    };
+    const FIREHOSE_ENDPOINT = `${TERMINAL_AI_API_BASE}/query`;
+    const QUOTA_ENDPOINT = `${TERMINAL_AI_API_BASE}/quota`;
 
-    let copilotUserTier = {
-        tierKey: 'GUEST',
-        tierLabel: 'GUEST',
-        limit: QUOTA_LIMITS.GUEST,
-        isSignedIn: false,
-        email: null
-    };
-
+    let copilotQuotaState = TerminalAiBilling.getGuestQuotaState();
     let copilotCooldownSec = 0;
     let copilotCooldownInterval = null;
 
@@ -446,7 +650,7 @@ function injectTerminalAICopilot() {
         <div class="text-slate-400 font-mono text-xs uppercase tracking-widest border-l-2 border-cyanAccent/60 pl-4 py-1 w-full bg-white/[0.02] rounded-r-xl">
             <span class="text-cyanAccent font-bold">&gt;</span> Initializing Master Terminal Node... <span class="text-neon">[OK]</span><br>
             <span class="text-cyanAccent font-bold">&gt;</span> Establishing Quantitative DaaS Uplink... <span class="text-neon">[OK]</span><br>
-            <span class="text-cyanAccent font-bold">&gt;</span> Ready for Sports +EV, Crypto ADX, or Kalshi Contract queries.
+            <span class="text-cyanAccent font-bold">&gt;</span> Ready for Sports +EV, Crypto ADX, or Prediction Market queries.
         </div>
     `;
 
@@ -476,11 +680,14 @@ function injectTerminalAICopilot() {
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-2 sm:gap-2.5 ml-auto">
-                        <!-- Live Quota Pill -->
-                        <span id="ai-modal-quota-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyanAccent/15 border border-cyanAccent/40 text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(6,182,212,0.2)] transition-all">
-                            ⚡ QUOTA: 3 / 3
+                    <div class="flex flex-wrap items-center gap-2 ml-auto">
+                        <!-- Live Quota Pill + Compact Upgrade CTA -->
+                        <span id="ai-modal-quota-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(245,158,11,0.18)] transition-all">
+                            ⚡ FREE TIER • 3 / 3 QUERIES LEFT
                         </span>
+                        <a id="ai-modal-upgrade-btn" href="${STRIPE_OPERATOR_LINK}" target="_blank" rel="noopener noreferrer" data-stripe-operator-cta="true" class="inline-flex items-center px-2.5 py-1 rounded-full bg-gradient-to-r from-brand to-amber-500 hover:from-amber-400 hover:to-brand text-background font-mono text-[10px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(245,158,11,0.35)] transition-all no-underline">
+                            UPGRADE $9.99
+                        </a>
 
                         <!-- Reset Chat Button -->
                         <button type="button" id="reset-ai-modal-chat" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-300 hover:text-white transition-all cursor-pointer" title="Reset Conversation">
@@ -524,7 +731,7 @@ function injectTerminalAICopilot() {
                             type="text"
                             id="ai-query-input"
                             class="w-full bg-transparent py-2.5 px-2 text-white focus:outline-none placeholder-slate-500 font-mono text-xs sm:text-sm disabled:opacity-50"
-                            placeholder="Query sports +EV edges, crypto ADX telemetry, or Kalshi contracts..."
+                            placeholder="Query sports +EV edges, crypto ADX telemetry, or prediction markets..."
                             autocomplete="off"
                             spellcheck="false"
                         >
@@ -557,121 +764,109 @@ function injectTerminalAICopilot() {
     const aiSubmitBtn = document.getElementById('ai-submit-btn');
     const aiSubmitBtnText = document.getElementById('ai-submit-btn-text');
     const aiQuotaPill = document.getElementById('ai-modal-quota-pill');
+    const aiUpgradeBtn = document.getElementById('ai-modal-upgrade-btn');
 
     // ------------------------------------------------------------------
-    // SHARED QUOTA & TIER ENGINE (localStorage: ts_ai_quota_usage)
+    // LIVE STRIPE & SERVER QUOTA ENGINE
     // ------------------------------------------------------------------
-    function getLocalTodayString() {
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        return `${yyyy}-${mm}-${dd}`;
-    }
-
-    function readSharedQuotaUsage() {
-        const today = getLocalTodayString();
-        try {
-            const raw = localStorage.getItem(SHARED_QUOTA_KEY);
-            if (raw) {
-                const parsed = JSON.parse(raw);
-                if (parsed && parsed.date === today && typeof parsed.count === 'number' && parsed.count >= 0) {
-                    return { date: today, count: parsed.count };
-                }
-            }
-        } catch (e) {}
-        const fresh = { date: today, count: 0 };
-        try {
-            localStorage.setItem(SHARED_QUOTA_KEY, JSON.stringify(fresh));
-        } catch (e) {}
-        return fresh;
-    }
-
-    function incrementSharedQuotaUsage() {
-        const usage = readSharedQuotaUsage();
-        usage.count += 1;
-        try {
-            localStorage.setItem(SHARED_QUOTA_KEY, JSON.stringify(usage));
-        } catch (e) {}
-        refreshModalQuotaPill();
-        return usage.count;
-    }
-
-    function getRemainingModalQuota() {
-        const usage = readSharedQuotaUsage();
-        return Math.max(0, copilotUserTier.limit - usage.count);
-    }
-
     function refreshModalQuotaPill() {
-        if (!aiQuotaPill) return;
-        const remaining = getRemainingModalQuota();
-        const total = copilotUserTier.limit;
-        aiQuotaPill.textContent = `⚡ QUOTA: ${remaining} / ${total}`;
-
-        if (remaining === 0) {
-            aiQuotaPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-500/20 border border-red-500/50 text-red-400 font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(239,68,68,0.28)] transition-all';
-        } else if (remaining <= 1) {
-            aiQuotaPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand/20 border border-brand/50 text-brand font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(245,158,11,0.25)] transition-all';
-        } else {
-            aiQuotaPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyanAccent/15 border border-cyanAccent/40 text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(6,182,212,0.2)] transition-all';
+        if (!copilotQuotaState.isSignedIn) {
+            copilotQuotaState = TerminalAiBilling.getGuestQuotaState();
         }
+        const pillState = TerminalAiBilling.formatQuotaPillState(copilotQuotaState);
+
+        if (aiQuotaPill) {
+            aiQuotaPill.textContent = pillState.text;
+            aiQuotaPill.setAttribute('data-quota-variant', pillState.variant);
+            if (pillState.variant === 'operator') {
+                aiQuotaPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider transition-all';
+                aiQuotaPill.style.background = 'linear-gradient(90deg, rgba(6,182,212,0.22), rgba(16,185,129,0.24))';
+                aiQuotaPill.style.border = '1px solid rgba(52,211,153,0.6)';
+                aiQuotaPill.style.color = '#6ee7b7';
+                aiQuotaPill.style.boxShadow = '0 0 16px rgba(16,185,129,0.32)';
+            } else if (pillState.variant === 'exhausted') {
+                aiQuotaPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider transition-all';
+                aiQuotaPill.style.background = 'rgba(239,68,68,0.18)';
+                aiQuotaPill.style.border = '1px solid rgba(239,68,68,0.55)';
+                aiQuotaPill.style.color = '#f87171';
+                aiQuotaPill.style.boxShadow = '0 0 12px rgba(239,68,68,0.28)';
+            } else {
+                aiQuotaPill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider transition-all';
+                aiQuotaPill.style.background = 'rgba(245,158,11,0.16)';
+                aiQuotaPill.style.border = '1px solid rgba(251,191,36,0.45)';
+                aiQuotaPill.style.color = '#fcd34d';
+                aiQuotaPill.style.boxShadow = '0 0 12px rgba(245,158,11,0.2)';
+            }
+        }
+
+        if (aiUpgradeBtn) {
+            aiUpgradeBtn.setAttribute('href', pillState.checkoutUrl);
+            if (pillState.showUpgradeBtn) {
+                aiUpgradeBtn.classList.remove('hidden');
+            } else {
+                aiUpgradeBtn.classList.add('hidden');
+            }
+        }
+    }
+
+    async function fetchModalLiveQuota(email) {
+        if (!email) {
+            copilotQuotaState = TerminalAiBilling.getGuestQuotaState();
+            refreshModalQuotaPill();
+            return copilotQuotaState;
+        }
+
+        try {
+            const resp = await fetch(`${QUOTA_ENDPOINT}?email=${encodeURIComponent(email)}`, {
+                method: 'GET',
+                headers: { 'Accept': 'application/json' }
+            });
+            if (resp.ok) {
+                const payload = await resp.json();
+                copilotQuotaState = TerminalAiBilling.parseQuotaSnapshot(payload, {
+                    ...copilotQuotaState,
+                    isSignedIn: true,
+                    email
+                });
+            }
+        } catch (e) {
+            // Keep existing detected state if quota endpoint is temporarily unreachable
+        }
+        refreshModalQuotaPill();
+        return copilotQuotaState;
     }
 
     async function detectCopilotUserTier() {
         try {
             const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
             if (!activeDb || !activeDb.auth) {
+                copilotQuotaState = TerminalAiBilling.getGuestQuotaState();
                 refreshModalQuotaPill();
                 return;
             }
             const { data: { session } } = await activeDb.auth.getSession();
             if (!session || !session.user || !session.user.email) {
-                copilotUserTier = {
-                    tierKey: 'GUEST',
-                    tierLabel: 'GUEST',
-                    limit: QUOTA_LIMITS.GUEST,
-                    isSignedIn: false,
-                    email: null
-                };
+                copilotQuotaState = TerminalAiBilling.getGuestQuotaState();
                 refreshModalQuotaPill();
+                syncStripeOperatorLinks('');
                 return;
             }
 
-            const email = session.user.email;
-            copilotUserTier = {
-                tierKey: 'OBSERVER',
-                tierLabel: 'OBSERVER',
-                limit: QUOTA_LIMITS.OBSERVER,
+            const email = String(session.user.email).trim();
+            copilotQuotaState = {
+                isOperator: false,
                 isSignedIn: true,
-                email: email
+                tier: 'free',
+                remaining: TERMINAL_FREE_QUERY_LIMIT,
+                limit: TERMINAL_FREE_QUERY_LIMIT,
+                used: 0,
+                email
             };
-
-            const { data: subData } = await activeDb
-                .from('client_keys')
-                .select('*')
-                .eq('email', email)
-                .single();
-
-            if (subData) {
-                const tierStr = String(subData.tier || '').toLowerCase();
-                const planStr = String(subData.plan_tier || subData.plan_level || subData.plan || '').toLowerCase();
-                const isPaidOperator =
-                    (tierStr && tierStr !== 'none' && tierStr !== 'free' && tierStr !== 'observer') ||
-                    planStr.includes('operator') ||
-                    planStr.includes('architect') ||
-                    planStr.includes('pro') ||
-                    subData.telegram_access === true;
-
-                if (isPaidOperator) {
-                    copilotUserTier.tierKey = 'OPERATOR';
-                    copilotUserTier.tierLabel = 'OPERATOR';
-                    copilotUserTier.limit = QUOTA_LIMITS.OPERATOR;
-                }
-            }
+            syncStripeOperatorLinks(email);
+            await fetchModalLiveQuota(email);
         } catch (e) {
-            // Gracefully default to Guest or Observer if Supabase table lookup fails
+            refreshModalQuotaPill();
         }
-        refreshModalQuotaPill();
     }
 
     function startModalCooldown(seconds = 10) {
@@ -735,7 +930,7 @@ function injectTerminalAICopilot() {
             primaryHex = '#a855f7';
             secondaryHex = '#c084fc';
             dotClass = 'bg-purpleAccent';
-            tagText = 'KALSHI EVENT CONTRACT NODE';
+            tagText = 'EVENT CONTRACT NODE';
             tagColor = 'text-purpleAccent';
             borderClass = 'border-purpleAccent/45';
         }
@@ -756,7 +951,7 @@ function injectTerminalAICopilot() {
 
     function detectModalPromptIntent(promptText) {
         const q = String(promptText || '').toLowerCase();
-        if (q.includes('kalshi') || q.includes('prediction') || q.includes('contract') || q.includes('probability')) return 'PREDICTIONS';
+        if (q.includes('kalshi') || q.includes('polymarket') || q.includes('prediction') || q.includes('contract') || q.includes('probability')) return 'PREDICTIONS';
         if (q.includes('crypto') || q.includes('btc') || q.includes('bitcoin') || q.includes('sol') || q.includes('eth') || q.includes('adx')) return 'CRYPTO';
         if (q.includes('+ev') || q.includes('sports') || q.includes('odds') || q.includes('line') || q.includes('pinnacle') || q.includes('prop')) return 'SPORTS';
         return 'GENERAL';
@@ -765,6 +960,7 @@ function injectTerminalAICopilot() {
     function openAIModal() {
         if (!aiModalWindow || !aiModalContent) return;
         refreshModalQuotaPill();
+        detectCopilotUserTier();
         aiModalWindow.classList.remove('hidden', 'pointer-events-none');
         setTimeout(() => {
             aiModalWindow.classList.remove('opacity-0');
@@ -824,33 +1020,33 @@ function injectTerminalAICopilot() {
     }
 
     function renderModalPaywallCard() {
-        const isGuest = !copilotUserTier.isSignedIn;
+        const paywall = TerminalAiBilling.buildPaywallCardData(copilotQuotaState);
         const card = document.createElement('div');
         card.className = 'w-full max-w-3xl self-start font-mono';
+        card.setAttribute('data-ai-paywall-card', 'true');
         card.innerHTML = `
-            <div class="bg-black/85 border-2 border-red-500/60 rounded-2xl p-5 sm:p-6 shadow-[0_0_30px_rgba(239,68,68,0.2)] relative overflow-hidden">
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10">
+            <div class="bg-slate-950/90 backdrop-blur-xl border border-amber-400/50 rounded-2xl p-5 sm:p-6 shadow-[0_0_35px_rgba(245,158,11,0.2)] relative overflow-hidden">
+                <div class="pointer-events-none absolute -top-12 -right-12 w-40 h-40 rounded-full bg-brand/15 blur-[60px]"></div>
+                <div class="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10">
                     <div class="flex items-center gap-2.5">
-                        <span class="w-7 h-7 rounded-lg bg-red-500/20 border border-red-500/40 flex items-center justify-center text-red-400 font-bold text-xs">🔒</span>
+                        <span class="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-300 font-bold text-sm">⚡</span>
                         <div>
-                            <div class="text-[9px] text-red-400 font-bold uppercase tracking-widest">ACCESS CONTROL // RATE LIMIT GATE</div>
-                            <h3 class="font-impact text-white uppercase tracking-wider text-lg leading-none">DAILY CO-PILOT QUOTA EXHAUSTED</h3>
+                            <div class="text-[9px] text-amber-300 font-bold uppercase tracking-widest">TERMINAL AI // QUOTA GATE</div>
+                            <h3 class="font-impact text-white uppercase tracking-wider text-lg leading-tight">${escapeAIHtml(paywall.headline)}</h3>
                         </div>
                     </div>
-                    <span class="px-2.5 py-1 rounded bg-red-500/20 border border-red-500/40 text-[10px] font-bold text-red-400 uppercase">0 / ${copilotUserTier.limit} REMAINING</span>
+                    <span class="px-2.5 py-1 rounded-full bg-red-500/20 border border-red-500/40 text-[10px] font-bold text-red-400 uppercase">${escapeAIHtml(paywall.limitLabel)}</span>
                 </div>
-                <p class="text-xs text-slate-300 leading-relaxed mb-4">
-                    You have reached your daily AI query allowance for the <strong class="text-white">${escapeAIHtml(copilotUserTier.tierLabel)}</strong> tier.
-                    Guests receive <strong class="text-cyanAccent">3 daily queries</strong>, Free Observers receive <strong class="text-cyanAccent">5 daily queries</strong>, and
-                    <strong class="text-neon">Operators unlock 30 daily AI queries</strong> + real-time VIP Telegram execution alerts for <strong class="text-brand">$9.99/mo</strong>.
+                <p class="relative z-10 text-xs sm:text-sm text-slate-300 leading-relaxed mb-4">
+                    ${escapeAIHtml(paywall.copy)}
                 </p>
-                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                    <a href="${root}dashboard-store.html" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-brand to-amber-500 hover:from-amber-400 hover:to-brand text-background font-heading font-black text-xs uppercase tracking-wider text-center shadow-[0_0_20px_rgba(245,158,11,0.35)] transition-all no-underline">
-                        [ UPGRADE TO OPERATOR — $9.99/MO ]
+                <div class="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <a href="${escapeAIHtml(paywall.checkoutUrl)}" target="_blank" rel="noopener noreferrer" data-stripe-operator-cta="true" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-cyanAccent via-emerald-400 to-neon hover:brightness-110 text-background font-heading font-black text-xs uppercase tracking-wider text-center shadow-[0_0_24px_rgba(6,182,212,0.38)] transition-all no-underline">
+                        ${escapeAIHtml(paywall.ctaLabel)}
                     </a>
-                    ${isGuest ? `
+                    ${paywall.showSignInBtn ? `
                     <button type="button" onclick="if(typeof window.openAuthModal === 'function'){ window.openAuthModal('signin'); } else { window.location.href='${root}login.html'; }" class="py-3 px-4 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono font-bold text-xs uppercase tracking-wider text-center transition-all cursor-pointer">
-                        [ SIGN IN FOR 5 FREE QUERIES ]
+                        SIGN IN
                     </button>` : ''}
                 </div>
             </div>
@@ -867,8 +1063,17 @@ function injectTerminalAICopilot() {
         // 1. Block if 10-second anti-spam cooldown is active
         if (copilotCooldownSec > 0) return;
 
-        // 2. Check remaining daily quota before calling API
-        if (getRemainingModalQuota() <= 0) {
+        // 2. Check guest local teaser limit before calling API
+        if (!copilotQuotaState.isSignedIn) {
+            copilotQuotaState = TerminalAiBilling.getGuestQuotaState();
+            refreshModalQuotaPill();
+            if (copilotQuotaState.remaining <= 0) {
+                renderAIUserMessage(text);
+                aiQueryInput.value = '';
+                renderModalPaywallCard();
+                return;
+            }
+        } else if (copilotQuotaState.remaining <= 0) {
             renderAIUserMessage(text);
             aiQueryInput.value = '';
             renderModalPaywallCard();
@@ -887,37 +1092,68 @@ function injectTerminalAICopilot() {
         const logId = `log-${Date.now()}`;
         renderAISystemLogs(logId);
 
+        const payloadBody = {
+            prompt: text,
+            user_email: copilotQuotaState.email || null
+        };
+
         try {
             const response = await fetch(FIREHOSE_ENDPOINT, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ prompt: text })
+                body: JSON.stringify(payloadBody)
             });
+
+            const data = await response.json().catch(() => null);
+
+            const logEl = document.getElementById(logId);
+            if (logEl) logEl.remove();
+
+            const isQuotaExceeded =
+                response.status === 402 ||
+                (data && (data.error === 'QUOTA_EXCEEDED' || data.code === 'QUOTA_EXCEEDED' || data.status === 'blocked'));
+
+            if (isQuotaExceeded) {
+                if (data && data.quota) {
+                    copilotQuotaState = TerminalAiBilling.parseQuotaSnapshot(data.quota, copilotQuotaState);
+                } else {
+                    copilotQuotaState = { ...copilotQuotaState, remaining: 0 };
+                }
+                refreshModalQuotaPill();
+                renderModalPaywallCard();
+                return;
+            }
 
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}`);
             }
 
-            const data = await response.json();
+            if (data && data.quota) {
+                copilotQuotaState = TerminalAiBilling.parseQuotaSnapshot(data.quota, copilotQuotaState);
+                refreshModalQuotaPill();
+            } else if (!copilotQuotaState.isSignedIn) {
+                TerminalAiBilling.incrementGuestQueriesUsed();
+                copilotQuotaState = TerminalAiBilling.getGuestQuotaState();
+                refreshModalQuotaPill();
+            } else {
+                copilotQuotaState = {
+                    ...copilotQuotaState,
+                    remaining: Math.max(0, copilotQuotaState.remaining - 1)
+                };
+                refreshModalQuotaPill();
+            }
 
-            const logEl = document.getElementById(logId);
-            if (logEl) logEl.remove();
-
-            if (data && data.status === 'blocked') {
-                renderModalPaywallCard();
-            } else if (data && data.status === 'success' && data.node_response) {
-                // Deduct 1 query only on valid backend response
-                incrementSharedQuotaUsage();
+            if (data && data.status === 'success' && data.node_response) {
                 const resolvedIntent = data.intent || prelimIntent;
                 setModalReactiveGlow(resolvedIntent);
                 routeAIResponse(resolvedIntent, data.node_response);
             } else {
-                renderAIError('Invalid payload received from Master Node. Query was not deducted from your daily quota.');
+                renderAIError('Invalid payload received from Master Node.');
             }
         } catch (error) {
             const logEl = document.getElementById(logId);
             if (logEl) logEl.remove();
-            renderAIError('CONNECTION SEVERED: Backend API unreachable. Query was not deducted from your daily quota.');
+            renderAIError('CONNECTION SEVERED: Backend API unreachable. Query was not deducted from your quota.');
         } finally {
             scrollAIToBottom();
         }
@@ -1312,6 +1548,7 @@ function injectAuthModal() {
 
     function refreshAllAuthUIAfterLogin() {
         updateAuthStatus();
+        syncStripeOperatorLinks();
         if (typeof window.refreshCopilotQuotaAuth === 'function') {
             window.refreshCopilotQuotaAuth();
         }
@@ -2409,6 +2646,7 @@ function setupSmartNavbar() {
     injectAuthModal(); // Inject Global Glassmorphic Sign-In Modal
     updateAuthStatus();
     injectTerminalAICopilot(); // Inject AI Modal globally
+    syncStripeOperatorLinks(); // Hydrate Stripe checkout CTAs with signed-in user email
     initGameViewportFitAndFocusMode(); // Inject Viewport-Fit & Focus Mode on game pages
     initPWAInstallUI(); // Wire floating PWA Install banner, iOS fallback & navbar button
     registerTerminalServiceWorker(); // Ensure Network-First SW is registered site-wide

@@ -250,25 +250,30 @@
                     </div>
                 </div>
 
-                <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 rounded-2xl p-6 shadow-xl overflow-hidden">
+                <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 shadow-xl overflow-hidden min-w-0">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
                         <div>
                             <h2 class="font-heading text-lg font-black uppercase tracking-widest text-white">Recent Execution Log</h2>
                             <p id="sandbox-helper-note" class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mt-1">Log positions directly from the Live Scoreboard or sign in to sync across devices.</p>
                         </div>
-                        <a href="dashboard.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 hover:border-neon/40 font-mono text-[10px] font-bold text-slate-200 hover:text-neon uppercase tracking-widest transition-all w-max">
-                            + Log From Scoreboard →
-                        </a>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <button type="button" id="open-manual-log-btn" data-open-manual-log="true" onclick="openManualLogModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-neon/20 to-cyanAccent/20 hover:from-neon hover:to-cyanAccent border border-neon/50 text-neon hover:text-background font-mono text-[10px] font-black uppercase tracking-widest shadow-[0_0_16px_rgba(57,255,20,0.16)] transition-all cursor-pointer whitespace-nowrap">
+                                + LOG PLAY
+                            </button>
+                            <a href="dashboard.html" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 hover:border-neon/40 font-mono text-[10px] font-bold text-slate-200 hover:text-neon uppercase tracking-widest transition-all whitespace-nowrap no-underline">
+                                + Log From Scoreboard &rarr;
+                            </a>
+                        </div>
                     </div>
                     <div class="w-full overflow-x-auto custom-scrollbar">
                         <table class="w-full text-left font-mono text-xs border-collapse">
                             <thead>
                                 <tr class="text-slate-400 uppercase tracking-widest border-b border-white/10 text-[9px]">
                                     <th class="px-3 py-3 whitespace-nowrap">Date</th>
-                                    <th class="px-3 py-3">Match / Target</th>
-                                    <th class="px-3 py-3 whitespace-nowrap">Market</th>
-                                    <th class="px-3 py-3 text-right whitespace-nowrap">Implied ROI %</th>
+                                    <th class="px-3 py-3">Matchup / Pick</th>
+                                    <th class="px-3 py-3 whitespace-nowrap">Market / Odds</th>
                                     <th class="px-3 py-3 text-right whitespace-nowrap">Stake</th>
+                                    <th class="px-3 py-3 text-center whitespace-nowrap">Status / Settle</th>
                                     <th class="px-3 py-3 text-right whitespace-nowrap">PnL</th>
                                     <th class="px-3 py-3 text-right whitespace-nowrap">Intel</th>
                                 </tr>
@@ -282,6 +287,93 @@
             </div>
         </div>
     </main>
+
+    <!-- ANIMATED MANUAL + LOG PLAY MODAL -->
+    <div id="manual-log-play-modal" role="dialog" aria-modal="true" aria-labelledby="manual-log-modal-title" class="fixed inset-0 z-[1050] hidden items-center justify-center p-3 sm:p-6 pointer-events-none">
+        <div id="manual-log-backdrop" onclick="closeManualLogModal()" class="fixed inset-0 bg-black/75 backdrop-blur-md opacity-0 transition-opacity duration-300"></div>
+
+        <div id="manual-log-panel" class="relative z-10 w-full max-w-xl bg-[#070d1b]/95 backdrop-blur-xl border border-neon/35 rounded-3xl shadow-[0_0_55px_rgba(57,255,20,0.16)] overflow-hidden transition-all duration-300 ease-out opacity-0 scale-95 translate-y-4 flex flex-col max-h-[90vh]">
+            <div class="p-4 sm:p-5 border-b border-white/10 bg-[#0b1120]/90 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-neon animate-pulse shadow-[0_0_10px_rgba(57,255,20,0.9)] shrink-0"></span>
+                    <h2 id="manual-log-modal-title" class="font-heading text-sm sm:text-base font-black uppercase tracking-widest text-white truncate">
+                        Log Manual Play
+                    </h2>
+                </div>
+                <button type="button" id="manual-log-close-btn" aria-label="Close Manual Log Modal" onclick="closeManualLogModal()" class="w-8 h-8 rounded-xl bg-white/5 hover:bg-redAccent/20 border border-white/15 hover:border-redAccent/50 text-slate-300 hover:text-white font-mono text-sm font-black flex items-center justify-center transition-all cursor-pointer">
+                    &#10005;
+                </button>
+            </div>
+
+            <form id="manual-log-play-form" onsubmit="submitManualTrackerPlay(event)" class="p-4 sm:p-6 space-y-4 overflow-y-auto custom-scrollbar">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label for="ml-vertical" class="block font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Vertical</label>
+                        <select id="ml-vertical" name="vertical" required class="w-full bg-black/70 border border-white/15 focus:border-neon rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none">
+                            <option value="sports">Sports</option>
+                            <option value="predictions">Predictions</option>
+                            <option value="crypto">Crypto</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ml-league" class="block font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">League / Sector</label>
+                        <input id="ml-league" name="league_or_sector" type="text" required placeholder="NBA, NFL, Polymarket, BTC..." class="w-full bg-black/70 border border-white/15 focus:border-neon rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder-slate-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="ml-matchup" class="block font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Matchup / Title</label>
+                    <input id="ml-matchup" name="matchup_or_title" type="text" required placeholder="e.g. Lakers vs Timberwolves" class="w-full bg-black/70 border border-white/15 focus:border-neon rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder-slate-500 focus:outline-none">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label for="ml-pick-type" class="block font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Pick Type</label>
+                        <select id="ml-pick-type" name="pick_type" required class="w-full bg-black/70 border border-white/15 focus:border-neon rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none">
+                            <option value="SPREAD">SPREAD</option>
+                            <option value="MONEYLINE">MONEYLINE</option>
+                            <option value="TOTAL">TOTAL</option>
+                            <option value="YES/NO">YES/NO</option>
+                            <option value="LONG/SHORT">LONG/SHORT</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="ml-pick-side" class="block font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Pick Side</label>
+                        <input id="ml-pick-side" name="pick_side" type="text" required placeholder="e.g. Timberwolves -6.5" class="w-full bg-black/70 border border-white/15 focus:border-neon rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder-slate-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                        <label for="ml-entry-line" class="block font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Entry Line (Opt)</label>
+                        <input id="ml-entry-line" name="entry_line" type="number" step="any" placeholder="-6.5" class="w-full bg-black/70 border border-white/15 focus:border-cyanAccent rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder-slate-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="ml-entry-odds" class="block font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">American Odds</label>
+                        <input id="ml-entry-odds" name="entry_odds" type="text" required value="-110" placeholder="-110 or +145" class="w-full bg-black/70 border border-white/15 focus:border-cyanAccent rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder-slate-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="ml-stake" class="block font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Stake ($)</label>
+                        <input id="ml-stake" name="stake_amount" type="number" step="any" min="0.01" required value="100" class="w-full bg-black/70 border border-white/15 focus:border-neon rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder-slate-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="ml-notes" class="block font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Notes (Optional)</label>
+                    <textarea id="ml-notes" name="notes" rows="2" placeholder="Model thesis, line movement, or sizing note..." class="w-full bg-black/70 border border-white/15 focus:border-cyanAccent rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder-slate-500 focus:outline-none resize-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2.5 border-t border-white/10">
+                    <button type="button" onclick="closeManualLogModal()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 font-mono text-[10px] font-bold uppercase tracking-widest transition-all cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" id="manual-log-submit-btn" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-neon to-cyanAccent hover:from-white hover:to-cyanAccent text-background font-mono text-[11px] font-black uppercase tracking-widest shadow-[0_0_20px_rgba(57,255,20,0.28)] transition-all cursor-pointer">
+                        Save Open Play
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <footer id="global-footer" class="bg-background py-12 border-t border-slate-800 mt-auto relative z-20"></footer>
 
@@ -342,7 +434,9 @@
         ];
 
         let userEmail = "";
+        let isSignedIn = false;
         let plChartInstance = null;
+        let syncedRowsCache = [];
         let currentPortfolioSummary = {
             mode: 'sandbox',
             totalPositions: 0,
@@ -351,6 +445,153 @@
             positions: []
         };
         let trackerPromptRegistry = [];
+        let manualModalCloseTimer = null;
+
+        // --- Pure Helpers (exported for unit testing) ---
+        function parseAmericanOddsNumber(entryOdds) {
+            if (entryOdds === null || entryOdds === undefined) return -110;
+            const cleaned = String(entryOdds).trim().replace(/^\+/, '');
+            const num = Number(cleaned);
+            if (!Number.isFinite(num) || num === 0) return -110;
+            return num;
+        }
+
+        function formatTrackerOdds(entryOdds) {
+            if (entryOdds === null || entryOdds === undefined) return '-110';
+            const str = String(entryOdds).trim();
+            if (!str) return '-110';
+            if (/^[+-]\d+/.test(str)) return str;
+            const num = Number(str);
+            if (Number.isFinite(num) && num !== 0) {
+                return num > 0 ? `+${Math.round(num)}` : `${Math.round(num)}`;
+            }
+            return str;
+        }
+
+        function calculateSettlementPnl(stakeAmount, entryOdds, outcome) {
+            const stake = Number(stakeAmount);
+            if (!Number.isFinite(stake) || stake <= 0) return 0;
+            const normalizedOutcome = String(outcome || '').trim().toUpperCase();
+            if (normalizedOutcome === 'PUSH' || normalizedOutcome === 'VOID') return 0;
+            if (normalizedOutcome === 'LOSS' || normalizedOutcome === 'LOST') {
+                return Number((-stake).toFixed(2));
+            }
+            if (normalizedOutcome === 'WIN' || normalizedOutcome === 'WON') {
+                const odds = parseAmericanOddsNumber(entryOdds);
+                const profit = odds < 0
+                    ? stake * (100 / Math.abs(odds))
+                    : stake * (odds / 100);
+                return Number(profit.toFixed(2));
+            }
+            return 0;
+        }
+
+        function buildManualTrackerPayload(formValues, email) {
+            const cleanEmail = String(email || '').trim();
+            if (!cleanEmail) throw new Error('Sign in required to log manual plays.');
+
+            const verticalRaw = String(formValues?.vertical || 'sports').trim().toLowerCase();
+            const vertical = ['sports', 'predictions', 'crypto'].includes(verticalRaw) ? verticalRaw : 'sports';
+            const league = String(formValues?.league_or_sector || '').trim();
+            const matchup = String(formValues?.matchup_or_title || '').trim();
+            const pickType = String(formValues?.pick_type || 'SPREAD').trim().toUpperCase();
+            const pickSide = String(formValues?.pick_side || '').trim();
+            const rawLine = formValues?.entry_line;
+            const parsedLine = (rawLine === null || rawLine === undefined || String(rawLine).trim() === '')
+                ? null
+                : Number(rawLine);
+            const oddsNum = parseAmericanOddsNumber(formValues?.entry_odds);
+            const stake = Number(formValues?.stake_amount);
+            const notes = String(formValues?.notes || '').trim();
+
+            if (!matchup) throw new Error('Matchup or title is required.');
+            if (!pickSide) throw new Error('Pick side is required.');
+            if (!Number.isFinite(stake) || stake <= 0) throw new Error('Stake must be greater than 0.');
+
+            return {
+                user_email: cleanEmail,
+                vertical,
+                league_or_sector: league || vertical.toUpperCase(),
+                matchup_or_title: matchup,
+                pick_type: pickType,
+                pick_side: pickSide,
+                entry_line: Number.isFinite(parsedLine) ? parsedLine : null,
+                entry_odds: oddsNum,
+                stake_amount: Number(stake.toFixed(2)),
+                status: 'OPEN',
+                notes: notes || null
+            };
+        }
+
+        function computeSyncedTrackerMetrics(rows) {
+            const list = Array.isArray(rows) ? rows : [];
+            const chronological = [...list].sort((a, b) => {
+                const ta = new Date(a?.settled_at || a?.created_at || 0).getTime();
+                const tb = new Date(b?.settled_at || b?.created_at || 0).getTime();
+                return ta - tb;
+            });
+
+            let cumulativePnl = 0;
+            let settledStake = 0;
+            let settledCount = 0;
+            let wonCount = 0;
+            let lostCount = 0;
+
+            const chartLabels = ['Start'];
+            const chartData = [0];
+            const chartMeta = [{ tradeNum: 0, matchName: 'Initial Baseline', cumulativePnl: 0, roiPct: 0 }];
+
+            chronological.forEach((row) => {
+                const st = String(row?.status || 'OPEN').trim().toUpperCase();
+                if (st === 'OPEN') return;
+
+                const stake = Number(row?.stake_amount) || 0;
+                const pnl = Number(row?.pnl_amount);
+                const resolvedPnl = Number.isFinite(pnl)
+                    ? pnl
+                    : calculateSettlementPnl(stake, row?.entry_odds, st);
+
+                settledCount++;
+                if (st === 'WON' || st === 'WIN') wonCount++;
+                else if (st === 'LOST' || st === 'LOSS') lostCount++;
+
+                cumulativePnl += resolvedPnl;
+                if (st !== 'PUSH' && st !== 'VOID') {
+                    settledStake += stake;
+                }
+
+                const runningRoi = settledStake > 0 ? (cumulativePnl / settledStake) * 100 : 0;
+                chartLabels.push(`#${settledCount}`);
+                chartData.push(Number(cumulativePnl.toFixed(2)));
+                chartMeta.push({
+                    tradeNum: settledCount,
+                    matchName: row?.matchup_or_title || row?.pick_side || `Play #${settledCount}`,
+                    cumulativePnl: Number(cumulativePnl.toFixed(2)),
+                    roiPct: Number(runningRoi.toFixed(2))
+                });
+            });
+
+            const avgRoi = settledStake > 0 ? (cumulativePnl / settledStake) * 100 : 0;
+            return {
+                totalPositions: list.length,
+                settledCount,
+                wonCount,
+                lostCount,
+                cumulativePnl: Number(cumulativePnl.toFixed(2)),
+                avgRoi: Number(avgRoi.toFixed(2)),
+                chartLabels,
+                chartData,
+                chartMeta
+            };
+        }
+
+        window.TrackerLedgerHelpers = {
+            parseAmericanOddsNumber,
+            formatTrackerOdds,
+            calculateSettlementPnl,
+            buildManualTrackerPayload,
+            computeSyncedTrackerMetrics
+        };
 
         function escapeHtml(unsafe) {
             if (unsafe === null || unsafe === undefined) return "";
@@ -362,12 +603,226 @@
                 .replace(/'/g, "&#039;");
         }
 
+        function formatSignedCurrency(amount) {
+            const num = Number(amount) || 0;
+            if (num === 0) return '$0.00';
+            return `${num > 0 ? '+' : '-'}$${Math.abs(num).toFixed(2)}`;
+        }
+
+        function showTrackerToast(message, isSuccess = true) {
+            const existing = document.getElementById('tracker-toast');
+            if (existing) existing.remove();
+            const toast = document.createElement('div');
+            toast.id = 'tracker-toast';
+            toast.setAttribute('role', 'status');
+            toast.className = `fixed bottom-8 right-5 z-[1150] px-4 py-2.5 rounded-xl font-mono text-[11px] font-bold uppercase tracking-wider shadow-2xl border backdrop-blur-xl transition-all duration-300 ${
+                isSuccess
+                    ? 'bg-[#0b1120]/95 border-neon/50 text-neon shadow-[0_0_24px_rgba(57,255,20,0.2)]'
+                    : 'bg-[#0b1120]/95 border-brand/50 text-brand shadow-[0_0_24px_rgba(245,158,11,0.2)]'
+            }`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function openManualLogModal() {
+            const modal = document.getElementById('manual-log-play-modal');
+            const backdrop = document.getElementById('manual-log-backdrop');
+            const panel = document.getElementById('manual-log-panel');
+            if (!modal || !backdrop || !panel) return;
+
+            if (manualModalCloseTimer) {
+                clearTimeout(manualModalCloseTimer);
+                manualModalCloseTimer = null;
+            }
+
+            modal.classList.remove('hidden', 'pointer-events-none');
+            modal.classList.add('flex');
+
+            requestAnimationFrame(() => {
+                backdrop.classList.remove('opacity-0');
+                backdrop.classList.add('opacity-100');
+                panel.classList.remove('opacity-0', 'scale-95', 'translate-y-4');
+                panel.classList.add('opacity-100', 'scale-100', 'translate-y-0');
+            });
+        }
+
+        function closeManualLogModal() {
+            const modal = document.getElementById('manual-log-play-modal');
+            const backdrop = document.getElementById('manual-log-backdrop');
+            const panel = document.getElementById('manual-log-panel');
+            if (!modal || modal.classList.contains('hidden')) return;
+
+            backdrop.classList.remove('opacity-100');
+            backdrop.classList.add('opacity-0');
+            panel.classList.remove('opacity-100', 'scale-100', 'translate-y-0');
+            panel.classList.add('opacity-0', 'scale-95', 'translate-y-4');
+
+            if (manualModalCloseTimer) clearTimeout(manualModalCloseTimer);
+            manualModalCloseTimer = setTimeout(() => {
+                modal.classList.add('hidden', 'pointer-events-none');
+                modal.classList.remove('flex');
+                manualModalCloseTimer = null;
+            }, 300);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const modal = document.getElementById('manual-log-play-modal');
+                if (modal && !modal.classList.contains('hidden')) {
+                    closeManualLogModal();
+                }
+            }
+        });
+
+        async function submitManualTrackerPlay(event) {
+            event.preventDefault();
+
+            const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+            let resolvedEmail = isSignedIn && userEmail ? userEmail : '';
+            if (!resolvedEmail && activeDb?.auth?.getSession) {
+                try {
+                    const { data: { session } } = await activeDb.auth.getSession();
+                    if (session?.user?.email) {
+                        resolvedEmail = session.user.email;
+                        userEmail = resolvedEmail;
+                        isSignedIn = true;
+                    }
+                } catch (_e) {}
+            }
+
+            if (!resolvedEmail) {
+                closeManualLogModal();
+                showTrackerToast('Sign in to save manual plays to your synced tracker.', false);
+                if (typeof openAuthModal === 'function') {
+                    openAuthModal('signin');
+                }
+                return;
+            }
+
+            const submitBtn = document.getElementById('manual-log-submit-btn');
+            const originalLabel = submitBtn ? submitBtn.textContent : 'Save Open Play';
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'SAVING...';
+            }
+
+            try {
+                const payload = buildManualTrackerPayload({
+                    vertical: document.getElementById('ml-vertical')?.value,
+                    league_or_sector: document.getElementById('ml-league')?.value,
+                    matchup_or_title: document.getElementById('ml-matchup')?.value,
+                    pick_type: document.getElementById('ml-pick-type')?.value,
+                    pick_side: document.getElementById('ml-pick-side')?.value,
+                    entry_line: document.getElementById('ml-entry-line')?.value,
+                    entry_odds: document.getElementById('ml-entry-odds')?.value,
+                    stake_amount: document.getElementById('ml-stake')?.value,
+                    notes: document.getElementById('ml-notes')?.value
+                }, resolvedEmail);
+
+                const liveDb = window.db || activeDb;
+                const { error } = await liveDb.from('user_tracker_ledger').insert([payload]);
+                if (error) throw error;
+
+                document.getElementById('manual-log-play-form')?.reset();
+                const oddsInput = document.getElementById('ml-entry-odds');
+                const stakeInput = document.getElementById('ml-stake');
+                if (oddsInput) oddsInput.value = '-110';
+                if (stakeInput) stakeInput.value = '100';
+
+                closeManualLogModal();
+                showTrackerToast(`Logged ${payload.pick_side} ($${payload.stake_amount.toFixed(0)}) as OPEN`, true);
+                await fetchSyncedTrackerLedger();
+            } catch (err) {
+                console.error('Manual Log Play Error:', err);
+                showTrackerToast(err.message || 'Could not log play.', false);
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = originalLabel;
+                }
+            }
+        }
+
+        async function settleTrackerRow(rowId, outcomeKey, btnEl) {
+            const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+            if (!activeDb || !isSignedIn || !userEmail) return;
+
+            const row = syncedRowsCache.find((r) => String(r.id) === String(rowId));
+            if (!row) return;
+
+            const mappedStatus = outcomeKey === 'WIN' ? 'WON' : outcomeKey === 'LOSS' ? 'LOST' : 'PUSH';
+            const pnlAmount = calculateSettlementPnl(row.stake_amount, row.entry_odds, mappedStatus);
+
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.textContent = '...';
+            }
+
+            try {
+                const { error } = await activeDb
+                    .from('user_tracker_ledger')
+                    .update({
+                        status: mappedStatus,
+                        pnl_amount: pnlAmount,
+                        settled_at: new Date().toISOString()
+                    })
+                    .eq('id', row.id)
+                    .eq('user_email', userEmail);
+
+                if (error) throw error;
+
+                showTrackerToast(`Settled ${row.pick_side || 'play'} as ${mappedStatus} (${formatSignedCurrency(pnlAmount)})`, mappedStatus !== 'LOST');
+                await fetchSyncedTrackerLedger();
+            } catch (err) {
+                console.error('Settlement Update Error:', err);
+                showTrackerToast(err.message || 'Unable to settle play.', false);
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.textContent = outcomeKey;
+                }
+            }
+        }
+
+        async function deleteTrackerRow(rowId, btnEl) {
+            const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+            if (!activeDb || !isSignedIn || !userEmail) return;
+
+            const row = syncedRowsCache.find((r) => String(r.id) === String(rowId));
+            if (!row) return;
+
+            if (btnEl) btnEl.disabled = true;
+
+            try {
+                const { error } = await activeDb
+                    .from('user_tracker_ledger')
+                    .delete()
+                    .eq('id', row.id)
+                    .eq('user_email', userEmail);
+
+                if (error) throw error;
+
+                showTrackerToast(`Removed ${row.pick_side || 'open play'} from tracker.`, true);
+                await fetchSyncedTrackerLedger();
+            } catch (err) {
+                console.error('Delete Tracker Row Error:', err);
+                showTrackerToast(err.message || 'Unable to remove play.', false);
+                if (btnEl) btnEl.disabled = false;
+            }
+        }
+
         function normalizeMarketLabel(rawType) {
             const upper = String(rawType || '').toUpperCase();
             if (upper.includes('EVENT') || upper.includes('PRED') || upper.includes('KALSHI') || upper.includes('POLY')) {
-                return 'EVENT CONTRACTS';
+                return 'PREDICTIONS';
             }
-            return 'MARKET ODDS';
+            if (upper.includes('CRYPTO') || upper.includes('BTC') || upper.includes('ETH')) {
+                return 'CRYPTO';
+            }
+            return 'SPORTS';
         }
 
         function launchTrackerRowAi(idx) {
@@ -382,8 +837,8 @@
 
         function auditPortfolioWithAI() {
             const s = currentPortfolioSummary;
-            const recentList = (s.positions || []).slice(-4).map(p => `${p.match_name} (${normalizeMarketLabel(p.edge_type)}, $${Number(p.stake || 0).toFixed(0)} stake)`).join('; ');
-            const prompt = `Audit my Terminal Software simulated portfolio (${s.mode === 'synced' ? 'Synced Account' : 'Guest Sandbox Preview'}): ${s.totalPositions} total positions logged, +$${Number(s.cumulativePnl || 0).toFixed(2)} cumulative simulated PnL, and +${Number(s.avgRoi || 0).toFixed(2)}% average implied ROI. Recent positions: ${recentList || 'None yet'}. Give me a disciplined risk-management critique, bankroll sizing check, and concentration review.`;
+            const recentList = (s.positions || []).slice(0, 5).map(p => `${p.matchup_or_title || p.match_name} (${p.pick_side || normalizeMarketLabel(p.edge_type)}, $${Number(p.stake_amount ?? p.stake ?? 0).toFixed(0)})`).join('; ');
+            const prompt = `Audit my Terminal Software portfolio (${s.mode === 'synced' ? 'Synced Account' : 'Guest Sandbox Preview'}): ${s.totalPositions} total positions logged, ${formatSignedCurrency(s.cumulativePnl)} cumulative PnL, and ${s.avgRoi >= 0 ? '+' : ''}${Number(s.avgRoi || 0).toFixed(2)}% realized ROI. Recent positions: ${recentList || 'None yet'}. Give me a disciplined risk-management critique, bankroll sizing check, and concentration review.`;
             if (typeof window.openTerminalAIWithPrompt === 'function') {
                 window.openTerminalAIWithPrompt(prompt);
             } else {
@@ -392,6 +847,10 @@
         }
 
         function loadGuestSandboxData() {
+            isSignedIn = false;
+            userEmail = "";
+            syncedRowsCache = [];
+
             let localPlays = [];
             try {
                 const raw = localStorage.getItem(GUEST_TRACKER_STORAGE_KEY);
@@ -413,6 +872,7 @@
 
             if (badgeEl) badgeEl.innerText = 'GUEST SANDBOX MODE — SIGN IN TO SYNC ACROSS DEVICES';
             if (pillBtn) {
+                pillBtn.onclick = () => { if (typeof openAuthModal === 'function') openAuthModal('signin'); };
                 pillBtn.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyanAccent/10 border border-cyanAccent/35 hover:border-cyanAccent text-cyanAccent font-mono font-bold text-[10px] uppercase tracking-widest transition-all cursor-pointer';
             }
             if (curveBadge) {
@@ -425,22 +885,24 @@
             }
 
             currentPortfolioSummary.mode = 'sandbox';
-            processDashboardData(dataset);
+            processSandboxDashboardData(dataset);
             document.getElementById('loading-state').classList.add('hidden');
             document.getElementById('dashboard-content').classList.remove('hidden');
         }
 
         async function checkAccess() {
             try {
-                if (typeof db === 'undefined') {
+                const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+                if (!activeDb || !activeDb.auth) {
                     loadGuestSandboxData();
                     return;
                 }
-                const { data: { session }, error } = await db.auth.getSession();
-                if (error || !session) {
+                const { data: { session }, error } = await activeDb.auth.getSession();
+                if (error || !session || !session.user?.email) {
                     loadGuestSandboxData();
                 } else {
-                    userEmail = session.user.email || 'OPERATOR';
+                    isSignedIn = true;
+                    userEmail = session.user.email;
                     const pillBtn = document.getElementById('guest-sandbox-pill');
                     const badgeEl = document.getElementById('user-email-display');
                     const curveBadge = document.getElementById('curve-source-badge');
@@ -451,10 +913,10 @@
                         pillBtn.onclick = null;
                         pillBtn.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-neon/10 border border-neon/35 text-neon font-mono font-bold text-[10px] uppercase tracking-widest';
                     }
-                    if (curveBadge) curveBadge.innerText = 'LIVE SYNCED CURVE';
-                    if (helperNote) helperNote.innerText = 'Cloud-synced execution history across Market Odds and Event Contracts.';
+                    if (curveBadge) curveBadge.innerText = 'LIVE SYNCED LEDGER';
+                    if (helperNote) helperNote.innerText = 'Cloud-synced execution ledger with 1-click manual settlement and automatic PnL updates.';
                     currentPortfolioSummary.mode = 'synced';
-                    fetchLedgerData();
+                    await fetchSyncedTrackerLedger();
                 }
             } catch (e) {
                 console.error(e);
@@ -462,26 +924,143 @@
             }
         }
 
-        async function fetchLedgerData() {
+        async function fetchSyncedTrackerLedger() {
             try {
-                const { data, error } = await db.from('user_bet_ledger')
+                const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+                const { data, error } = await activeDb
+                    .from('user_tracker_ledger')
                     .select('*')
-                    .order('created_at', { ascending: true });
+                    .eq('user_email', userEmail)
+                    .order('created_at', { ascending: false });
 
                 if (error) throw error;
 
-                processDashboardData(data || []);
+                syncedRowsCache = Array.isArray(data) ? data : [];
+                processSyncedDashboardData(syncedRowsCache);
 
                 document.getElementById('loading-state').classList.add('hidden');
                 document.getElementById('dashboard-content').classList.remove('hidden');
-
             } catch (err) {
-                console.error("Failed to load synced ledger, falling back to local sandbox:", err);
-                loadGuestSandboxData();
+                console.error('Failed to load user_tracker_ledger:', err);
+                showTrackerToast('Unable to sync ledger right now.', false);
+                document.getElementById('loading-state').classList.add('hidden');
+                document.getElementById('dashboard-content').classList.remove('hidden');
             }
         }
 
-        function processDashboardData(bets) {
+        function updateKpiDisplay(totalPositions, cumulativePnl, avgRoi) {
+            const totalEl = document.getElementById('stat-total-bets');
+            const pnlEl = document.getElementById('stat-total-ev');
+            const roiEl = document.getElementById('stat-avg-edge');
+
+            if (totalEl) totalEl.innerText = String(totalPositions);
+            if (pnlEl) {
+                pnlEl.innerText = formatSignedCurrency(cumulativePnl);
+                pnlEl.classList.remove('text-neon', 'text-redAccent', 'text-white');
+                if (cumulativePnl > 0) pnlEl.classList.add('text-neon');
+                else if (cumulativePnl < 0) pnlEl.classList.add('text-redAccent');
+                else pnlEl.classList.add('text-white');
+            }
+            if (roiEl) {
+                roiEl.innerText = `${avgRoi > 0 ? '+' : ''}${Number(avgRoi || 0).toFixed(2)}%`;
+                roiEl.classList.remove('text-white', 'text-neon', 'text-redAccent');
+                if (avgRoi > 0) roiEl.classList.add('text-neon');
+                else if (avgRoi < 0) roiEl.classList.add('text-redAccent');
+                else roiEl.classList.add('text-white');
+            }
+        }
+
+        function processSyncedDashboardData(rows) {
+            const metrics = computeSyncedTrackerMetrics(rows);
+            trackerPromptRegistry = [];
+
+            currentPortfolioSummary.totalPositions = metrics.totalPositions;
+            currentPortfolioSummary.cumulativePnl = metrics.cumulativePnl;
+            currentPortfolioSummary.avgRoi = metrics.avgRoi;
+            currentPortfolioSummary.positions = rows;
+
+            updateKpiDisplay(metrics.totalPositions, metrics.cumulativePnl, metrics.avgRoi);
+
+            let tableHtml = '';
+            if (rows.length === 0) {
+                tableHtml = `<tr><td colspan="7" class="text-center py-12 text-slate-400 font-mono uppercase tracking-widest text-[10px]">No synced plays logged yet. Click <span class="text-neon font-bold">+ LOG PLAY</span> or track picks from the Live Scoreboard.</td></tr>`;
+            } else {
+                tableHtml = rows.map((row) => {
+                    const status = String(row.status || 'OPEN').trim().toUpperCase();
+                    const dateObj = row.created_at ? new Date(row.created_at) : new Date();
+                    const dateStr = isNaN(dateObj.getTime())
+                        ? '—'
+                        : dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+                    const matchup = String(row.matchup_or_title || 'Manual Position').trim();
+                    const pickSide = String(row.pick_side || '').trim();
+                    const league = String(row.league_or_sector || row.vertical || 'SPORTS').trim().toUpperCase();
+                    const verticalLabel = normalizeMarketLabel(row.vertical);
+                    const oddsDisplay = formatTrackerOdds(row.entry_odds);
+                    const stake = Number(row.stake_amount) || 0;
+                    const notes = String(row.notes || '').trim();
+                    const rowIdSafe = escapeHtml(String(row.id ?? ''));
+
+                    let statusColHtml = '';
+                    let pnlColHtml = '<span class="text-slate-500">--</span>';
+
+                    if (status === 'OPEN') {
+                        statusColHtml = `
+                            <div class="inline-flex items-center gap-1" data-open-settle-controls="${rowIdSafe}">
+                                <button type="button" data-settle-id="${rowIdSafe}" data-settle-outcome="WIN" onclick="settleTrackerRow('${rowIdSafe}', 'WIN', this)" class="px-2 py-1 rounded-md bg-neon/15 hover:bg-neon text-neon hover:text-background border border-neon/45 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer">WIN</button>
+                                <button type="button" data-settle-id="${rowIdSafe}" data-settle-outcome="LOSS" onclick="settleTrackerRow('${rowIdSafe}', 'LOSS', this)" class="px-2 py-1 rounded-md bg-redAccent/15 hover:bg-redAccent text-redAccent hover:text-white border border-redAccent/45 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer">LOSS</button>
+                                <button type="button" data-settle-id="${rowIdSafe}" data-settle-outcome="PUSH" onclick="settleTrackerRow('${rowIdSafe}', 'PUSH', this)" class="px-2 py-1 rounded-md bg-slate-500/15 hover:bg-slate-400 text-slate-300 hover:text-background border border-slate-500/40 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer">PUSH</button>
+                                <button type="button" data-delete-id="${rowIdSafe}" onclick="deleteTrackerRow('${rowIdSafe}', this)" title="Delete Open Play" class="px-1.5 py-1 rounded-md bg-white/5 hover:bg-redAccent/25 text-slate-400 hover:text-redAccent border border-white/10 hover:border-redAccent/40 text-[9px] font-black transition-all cursor-pointer">&#10005;</button>
+                            </div>
+                        `;
+                    } else if (status === 'WON' || status === 'WIN') {
+                        const pnlVal = Number.isFinite(Number(row.pnl_amount)) ? Number(row.pnl_amount) : calculateSettlementPnl(stake, row.entry_odds, 'WON');
+                        statusColHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-neon/15 border border-neon/40 text-neon text-[9px] font-black uppercase tracking-widest">WON</span>`;
+                        pnlColHtml = `<span class="text-neon font-bold">${escapeHtml(formatSignedCurrency(pnlVal))}</span>`;
+                    } else if (status === 'LOST' || status === 'LOSS') {
+                        const pnlVal = Number.isFinite(Number(row.pnl_amount)) ? Number(row.pnl_amount) : -stake;
+                        statusColHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-redAccent/15 border border-redAccent/40 text-redAccent text-[9px] font-black uppercase tracking-widest">LOST</span>`;
+                        pnlColHtml = `<span class="text-redAccent font-bold">${escapeHtml(formatSignedCurrency(pnlVal))}</span>`;
+                    } else {
+                        statusColHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-slate-500/15 border border-slate-500/35 text-slate-300 text-[9px] font-black uppercase tracking-widest">${escapeHtml(status)}</span>`;
+                        pnlColHtml = `<span class="text-slate-400 font-bold">$0.00</span>`;
+                    }
+
+                    const marketColor = verticalLabel === 'PREDICTIONS' ? 'text-[#a855f7]' : verticalLabel === 'CRYPTO' ? 'text-brand' : 'text-cyanAccent';
+                    const promptIdx = trackerPromptRegistry.length;
+                    trackerPromptRegistry.push(
+                        `Review this position from my synced Performance Tracker: ${matchup} — ${pickSide} (${league}, Odds: ${oddsDisplay}, Stake: $${stake.toFixed(2)}, Status: ${status}).${notes ? ` Notes: "${notes}".` : ''} Evaluate the risk-reward profile and hedging options.`
+                    );
+
+                    return `
+                        <tr data-tracker-row-id="${rowIdSafe}" class="border-b border-white/5 hover:bg-white/5 transition-colors group text-xs">
+                            <td class="px-3 py-3 text-slate-400 whitespace-nowrap">${escapeHtml(dateStr)}</td>
+                            <td class="px-3 py-3 max-w-[260px]" title="${escapeHtml(notes || matchup)}">
+                                <span class="font-bold text-white block truncate">${escapeHtml(pickSide || matchup)}</span>
+                                <span class="text-[10px] text-slate-400 block truncate">${escapeHtml(matchup)}${notes ? ` &bull; ${escapeHtml(notes)}` : ''}</span>
+                            </td>
+                            <td class="px-3 py-3 whitespace-nowrap">
+                                <span class="font-black ${marketColor} tracking-widest text-[10px] block">${escapeHtml(league)}</span>
+                                <span class="text-slate-300 text-[11px] font-bold tabular-nums">${escapeHtml(oddsDisplay)}</span>
+                            </td>
+                            <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums text-white">$${stake.toFixed(2)}</td>
+                            <td class="px-3 py-3 text-center whitespace-nowrap">${statusColHtml}</td>
+                            <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">${pnlColHtml}</td>
+                            <td class="px-3 py-3 text-right whitespace-nowrap">
+                                <button type="button" onclick="launchTrackerRowAi(${promptIdx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyanAccent/10 border border-cyanAccent/30 hover:bg-cyanAccent hover:text-background text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                                    &#9889; Ask AI
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            document.getElementById('bet-table-body').innerHTML = tableHtml;
+            renderChart(metrics.chartLabels, metrics.chartData, metrics.chartMeta);
+        }
+
+        function processSandboxDashboardData(bets) {
             let totalBets = bets.length;
             let cumulativePnl = 0;
             let cumulativeStake = 0;
@@ -489,7 +1068,7 @@
 
             const chartLabels = ['Start'];
             const chartData = [0];
-            const chartMeta = [{ tradeNum: 0, matchName: 'Initial Baseline', cumulativePnl: 0, roiPct: 0, tradeRoiPct: 0 }];
+            const chartMeta = [{ tradeNum: 0, matchName: 'Initial Baseline', cumulativePnl: 0, roiPct: 0 }];
 
             trackerPromptRegistry = [];
             let tableHtml = '';
@@ -513,13 +1092,12 @@
                     tradeNum: index + 1,
                     matchName: matchLabel,
                     cumulativePnl: cumulativePnl,
-                    roiPct: cumulativeRoi,
-                    tradeRoiPct: roiPct
+                    roiPct: cumulativeRoi
                 });
 
                 const dateObj = bet.created_at ? new Date(bet.created_at) : new Date();
                 const date = dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-                const marketColor = marketLabel === 'EVENT CONTRACTS' ? 'text-[#a855f7]' : 'text-neon';
+                const marketColor = marketLabel === 'PREDICTIONS' ? 'text-[#a855f7]' : 'text-neon';
                 const safeMatch = escapeHtml(matchLabel);
 
                 const promptIdx = trackerPromptRegistry.length;
@@ -527,15 +1105,20 @@
 
                 tableHtml = `
                     <tr class="border-b border-white/5 hover:bg-white/5 transition-colors group text-xs">
-                        <td class="px-3 py-3 text-slate-400 whitespace-nowrap">${date}</td>
-                        <td class="px-3 py-3 font-bold text-white truncate max-w-[240px]" title="${safeMatch}">${safeMatch}</td>
-                        <td class="px-3 py-3 font-black ${marketColor} tracking-widest text-[10px] whitespace-nowrap">${marketLabel}</td>
-                        <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums text-cyanAccent">+${roiPct.toFixed(2)}%</td>
+                        <td class="px-3 py-3 text-slate-400 whitespace-nowrap">${escapeHtml(date)}</td>
+                        <td class="px-3 py-3 font-bold text-white truncate max-w-[260px]" title="${safeMatch}">${safeMatch}</td>
+                        <td class="px-3 py-3 whitespace-nowrap">
+                            <span class="font-black ${marketColor} tracking-widest text-[10px] block">${escapeHtml(marketLabel)}</span>
+                            <span class="text-cyanAccent text-[10px] tabular-nums">+${roiPct.toFixed(2)}% EV</span>
+                        </td>
                         <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">$${stake.toFixed(2)}</td>
+                        <td class="px-3 py-3 text-center whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-cyanAccent/10 border border-cyanAccent/30 text-cyanAccent text-[9px] font-black uppercase tracking-widest">SANDBOX</span>
+                        </td>
                         <td class="px-3 py-3 text-right text-neon font-bold whitespace-nowrap tabular-nums">+$${simulatedPnl.toFixed(2)}</td>
                         <td class="px-3 py-3 text-right whitespace-nowrap">
-                            <button type="button" onclick="launchTrackerRowAi(${promptIdx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyanAccent/10 border border-cyanAccent/30 hover:bg-cyanAccent hover:text-background text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer">
-                                ⚡ Ask AI
+                            <button type="button" onclick="launchTrackerRowAi(${promptIdx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyanAccent/10 border border-cyanAccent/30 hover:bg-cyanAccent hover:text-background text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                                &#9889; Ask AI
                             </button>
                         </td>
                     </tr>
@@ -549,9 +1132,7 @@
             currentPortfolioSummary.avgRoi = avgRoi;
             currentPortfolioSummary.positions = bets;
 
-            document.getElementById('stat-total-bets').innerText = totalBets;
-            document.getElementById('stat-total-ev').innerText = `${cumulativePnl >= 0 ? '+' : '-'}$${Math.abs(cumulativePnl).toFixed(2)}`;
-            document.getElementById('stat-avg-edge').innerText = `${avgRoi >= 0 ? '+' : ''}${avgRoi.toFixed(2)}%`;
+            updateKpiDisplay(totalBets, cumulativePnl, avgRoi);
 
             if (totalBets === 0) {
                 tableHtml = `<tr><td colspan="7" class="text-center py-10 text-slate-500 font-mono uppercase tracking-widest text-[10px]">No positions logged yet. Open Live Scoreboard to track your first market.</td></tr>`;
@@ -563,13 +1144,24 @@
 
         function renderChart(labels, data, meta) {
             const canvas = document.getElementById('plChart');
+            if (!canvas) return;
             const ctx = canvas.getContext('2d');
+
+            const lastVal = data.length > 0 ? data[data.length - 1] : 0;
+            const isNegative = lastVal < 0;
+            const strokeColor = isNegative ? '#ef4444' : '#39FF14';
 
             const chartHeight = canvas.parentElement?.clientHeight || 360;
             const gradient = ctx.createLinearGradient(0, 0, 0, chartHeight);
-            gradient.addColorStop(0, 'rgba(57, 255, 20, 0.32)');
-            gradient.addColorStop(0.65, 'rgba(6, 182, 212, 0.08)');
-            gradient.addColorStop(1, 'rgba(6, 182, 212, 0.0)');
+            if (isNegative) {
+                gradient.addColorStop(0, 'rgba(239, 68, 68, 0.28)');
+                gradient.addColorStop(0.65, 'rgba(239, 68, 68, 0.08)');
+                gradient.addColorStop(1, 'rgba(239, 68, 68, 0.0)');
+            } else {
+                gradient.addColorStop(0, 'rgba(57, 255, 20, 0.32)');
+                gradient.addColorStop(0.65, 'rgba(6, 182, 212, 0.08)');
+                gradient.addColorStop(1, 'rgba(6, 182, 212, 0.0)');
+            }
 
             if (plChartInstance) {
                 plChartInstance.destroy();
@@ -580,7 +1172,7 @@
                 beforeDatasetsDraw(chart) {
                     const c = chart.ctx;
                     c.save();
-                    c.shadowColor = 'rgba(57, 255, 20, 0.6)';
+                    c.shadowColor = isNegative ? 'rgba(239, 68, 68, 0.55)' : 'rgba(57, 255, 20, 0.6)';
                     c.shadowBlur = 14;
                     c.shadowOffsetX = 0;
                     c.shadowOffsetY = 0;
@@ -596,17 +1188,17 @@
                 data: {
                     labels: labels,
                     datasets: [{
-                        label: 'Cumulative Simulated PnL ($)',
+                        label: 'Cumulative PnL ($)',
                         data: data,
-                        borderColor: '#39FF14',
+                        borderColor: strokeColor,
                         backgroundColor: gradient,
                         borderWidth: 2.5,
                         pointBackgroundColor: '#020617',
-                        pointBorderColor: '#39FF14',
+                        pointBorderColor: strokeColor,
                         pointBorderWidth: 2,
                         pointRadius: 4,
                         pointHoverRadius: 7,
-                        pointHoverBackgroundColor: '#39FF14',
+                        pointHoverBackgroundColor: strokeColor,
                         pointHoverBorderColor: '#ffffff',
                         pointHoverBorderWidth: 2,
                         fill: true,
@@ -622,9 +1214,9 @@
                             backgroundColor: 'rgba(11, 17, 32, 0.96)',
                             titleColor: '#06b6d4',
                             titleFont: { family: 'Space Mono', weight: 'bold', size: 11 },
-                            bodyColor: '#39FF14',
+                            bodyColor: strokeColor,
                             bodyFont: { family: 'Space Mono', weight: 'bold', size: 12 },
-                            borderColor: 'rgba(57, 255, 20, 0.35)',
+                            borderColor: isNegative ? 'rgba(239, 68, 68, 0.35)' : 'rgba(57, 255, 20, 0.35)',
                             borderWidth: 1,
                             padding: 12,
                             displayColors: false,
@@ -633,16 +1225,17 @@
                                     const idx = items[0]?.dataIndex ?? 0;
                                     const info = meta && meta[idx] ? meta[idx] : null;
                                     if (!info || info.tradeNum === 0) return 'POSITION #0 // BASELINE';
-                                    return `POSITION #${info.tradeNum} // ${String(info.matchName).toUpperCase().slice(0, 30)}`;
+                                    return `SETTLED #${info.tradeNum} // ${String(info.matchName).toUpperCase().slice(0, 30)}`;
                                 },
                                 label: function(context) {
                                     const idx = context.dataIndex ?? 0;
                                     const info = meta && meta[idx] ? meta[idx] : null;
-                                    const pnlVal = Number(context.parsed.y || 0).toFixed(2);
-                                    const roiVal = info ? Number(info.roiPct || 0).toFixed(2) : '0.00';
+                                    const pnlVal = formatSignedCurrency(context.parsed.y || 0);
+                                    const roiNum = info ? Number(info.roiPct || 0) : 0;
+                                    const roiStr = `${roiNum > 0 ? '+' : ''}${roiNum.toFixed(2)}%`;
                                     return [
-                                        `CUMULATIVE PNL: +$${pnlVal}`,
-                                        `IMPLIED ROI:    +${roiVal}%`
+                                        `CUMULATIVE PNL: ${pnlVal}`,
+                                        `REALIZED ROI:   ${roiStr}`
                                     ];
                                 }
                             }
@@ -671,7 +1264,10 @@
                             ticks: {
                                 color: '#64748b',
                                 font: { family: 'Space Mono', size: 10 },
-                                callback: function(value) { return '$' + Number(value).toFixed(0); }
+                                callback: function(value) {
+                                    const n = Number(value);
+                                    return `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(0)}`;
+                                }
                             }
                         }
                     },
@@ -692,8 +1288,9 @@
             }
             checkAccess();
 
-            if (typeof db !== 'undefined' && db?.auth?.onAuthStateChange) {
-                db.auth.onAuthStateChange((event) => {
+            const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+            if (activeDb?.auth?.onAuthStateChange) {
+                activeDb.auth.onAuthStateChange((event) => {
                     if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') {
                         checkAccess();
                     }

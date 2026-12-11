@@ -1721,15 +1721,534 @@ window.openSignalModal = function(asset, pair, adx, exchange, pct24h = 0, vol24h
     modal.classList.add('flex');
 };
 
+// =========================================================================
+// TERMINAL AI // CRYPTO SETUPS (verified_system_ledger + user_tracker_ledger)
+// =========================================================================
+window.cryptoAiSetupsList = [];
+const trackedCryptoSetupKeys = new Set();
+
+function getCryptoEngineBadgeMeta(engineMode) {
+    const mode = String(engineMode || '').trim().toUpperCase();
+    if (mode === 'MATH_FALLBACK') {
+        return {
+            label: 'MATH',
+            classes: 'bg-brand/15 border-brand/45 text-brand'
+        };
+    }
+    return {
+        label: 'AI',
+        classes: 'bg-cyanAccent/15 border-cyanAccent/45 text-cyanAccent'
+    };
+}
+
+function formatCryptoPrice(val) {
+    if (val === null || val === undefined) return '—';
+    const cleaned = String(val).trim().replace(/[$,\s]/g, '');
+    if (!cleaned) return '—';
+    const num = Number(cleaned);
+    if (!Number.isFinite(num)) return String(val).trim();
+
+    const abs = Math.abs(num);
+    if (abs >= 1000) {
+        return `$${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+    if (abs >= 1) {
+        const decimals = Math.abs(num * 100 - Math.round(num * 100)) > 1e-6 ? 4 : 2;
+        return `$${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: decimals })}`;
+    }
+    if (abs >= 0.01) {
+        return `$${num.toFixed(4)}`;
+    }
+    if (abs > 0) {
+        return `$${num.toFixed(6)}`;
+    }
+    return '$0.00';
+}
+
+function getCryptoDirectionMeta(setup) {
+    const combined = `${String(setup?.pick_side || '')} ${String(setup?.pick_type || '')}`.toUpperCase();
+    if (/\b(SHORT|SELL|BEAR)\b/.test(combined)) {
+        return {
+            label: 'SHORT',
+            classes: 'bg-rose-500/15 border-rose-400/45 text-rose-300'
+        };
+    }
+    return {
+        label: 'LONG',
+        classes: 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300'
+    };
+}
+
+function formatCryptoOddsPill(entryOdds) {
+    if (entryOdds === null || entryOdds === undefined) return '';
+    const str = String(entryOdds).trim();
+    if (!str) return '';
+    if (/[a-zA-Z]/.test(str)) return str;
+    if (/^[+-]\d+/.test(str)) return str;
+    const num = Number(str);
+    if (Number.isFinite(num) && num > 0) {
+        return `ADX ${num.toFixed(1)}`;
+    }
+    return str;
+}
+
+function getCryptoSetupKey(setup) {
+    if (!setup) return '';
+    if (setup.id !== null && setup.id !== undefined && String(setup.id).trim()) {
+        return `id:${String(setup.id).trim()}`;
+    }
+    return `${String(setup.source_id || '').trim()}|${String(setup.pick_side || '').trim()}`;
+}
+
+function buildCryptoTrackerPayload(setup, resolvedEmail) {
+    const cleanEmail = String(resolvedEmail || '').trim();
+    if (!cleanEmail) throw new Error('User email is required to log a crypto setup.');
+    if (!setup || (!setup.pick_side && !setup.matchup_or_title)) throw new Error('Invalid crypto setup.');
+
+    return {
+        user_email: cleanEmail,
+        vertical: 'crypto',
+        stake_amount: 100,
+        status: 'OPEN',
+        source_id: setup.source_id !== null && setup.source_id !== undefined ? String(setup.source_id) : null,
+        league_or_sector: setup.league_or_sector || 'CRYPTO ADX',
+        matchup_or_title: setup.matchup_or_title || null,
+        pick_type: setup.pick_type || 'ADX_SETUP',
+        pick_side: setup.pick_side || getCryptoDirectionMeta(setup).label,
+        entry_line: setup.entry_line !== undefined ? setup.entry_line : null,
+        entry_odds: setup.entry_odds !== undefined ? setup.entry_odds : null,
+        event_date: setup.event_date || null
+    };
+}
+
+function buildCryptoAskAiPrompt(setup) {
+    const title = String(setup?.matchup_or_title || 'Crypto Asset').trim();
+    const dir = getCryptoDirectionMeta(setup).label;
+    const entryPrice = formatCryptoPrice(setup?.entry_line);
+    const tpPrice = formatCryptoPrice(setup?.target_price);
+    const slPrice = formatCryptoPrice(setup?.stop_price);
+    const adxPill = formatCryptoOddsPill(setup?.entry_odds);
+    const rationale = String(setup?.rationale || '').trim();
+
+    const parts = [
+        `Break down the Terminal AI Crypto ADX ${dir} setup on ${title}: Entry ${entryPrice}${adxPill ? ` (${adxPill})` : ''}, Target ${tpPrice}, Stop ${slPrice}.`
+    ];
+    if (rationale) {
+        parts.push(`Setup thesis: "${rationale}"`);
+    }
+    parts.push('Evaluate trend velocity, risk-to-reward ratio, key liquidation zones, and 24h momentum continuation.');
+    return parts.join(' ');
+}
+
+window.CryptoAiSetupsHelpers = {
+    getCryptoEngineBadgeMeta,
+    formatCryptoPrice,
+    getCryptoDirectionMeta,
+    formatCryptoOddsPill,
+    buildCryptoTrackerPayload,
+    buildCryptoAskAiPrompt
+};
+
+function showCryptoAiToast(message, isSuccess = true) {
+    const existing = document.getElementById('crypto-ai-toast');
+    if (existing) existing.remove();
+
+    const toast = document.createElement('div');
+    toast.id = 'crypto-ai-toast';
+    toast.setAttribute('role', 'status');
+    toast.className = `fixed bottom-14 right-5 z-[1150] px-4 py-2.5 rounded-xl font-mono text-[11px] font-bold uppercase tracking-wider shadow-2xl border backdrop-blur-xl transition-all duration-300 ${
+        isSuccess
+            ? 'bg-[#0b1120]/95 border-emerald-400/60 text-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.22)]'
+            : 'bg-[#0b1120]/95 border-brand/50 text-brand shadow-[0_0_24px_rgba(245,158,11,0.2)]'
+    }`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+    }, 3200);
+}
+
+function renderCryptoAiSetupCardHtml(setup, idx) {
+    const dirMeta = getCryptoDirectionMeta(setup);
+    const engineMeta = getCryptoEngineBadgeMeta(setup.engine_mode);
+    const title = String(setup.matchup_or_title || 'Crypto Setup').trim();
+    const entryPrice = formatCryptoPrice(setup.entry_line);
+    const adxPill = formatCryptoOddsPill(setup.entry_odds);
+    const tpPrice = formatCryptoPrice(setup.target_price);
+    const slPrice = formatCryptoPrice(setup.stop_price);
+    const rationale = String(setup.rationale || 'High-velocity ADX momentum breakout confirmed across Kraken orderflow.').trim();
+    const setupKey = getCryptoSetupKey(setup);
+    const pickSideKey = String(setup.pick_side || dirMeta.label).trim();
+    const isTracked = trackedCryptoSetupKeys.has(setupKey) || (setup.source_id && trackedCryptoSetupKeys.has(`src:${String(setup.source_id).trim()}|${pickSideKey}`));
+
+    const trackBtnClasses = isTracked
+        ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300 cursor-default'
+        : 'bg-emerald-500/10 hover:bg-emerald-400 text-emerald-300 hover:text-background border-emerald-400/45 cursor-pointer shadow-[0_0_12px_rgba(16,185,129,0.12)]';
+
+    return `
+        <article
+            data-crypto-ai-setup-idx="${idx}"
+            data-source-id="${escapeHtml(String(setup.source_id || ''))}"
+            class="min-w-0 bg-[#0b1120]/90 hover:bg-[#0f172a]/95 backdrop-blur-md border border-cyanAccent/30 hover:border-emerald-400/60 rounded-2xl p-4 shadow-xl hover:shadow-[0_0_24px_rgba(6,182,212,0.18)] transition-all duration-200 flex flex-col justify-between gap-3 relative overflow-hidden"
+        >
+            <div class="pointer-events-none absolute -top-12 -right-12 w-28 h-28 rounded-full bg-emerald-500/10 blur-2xl"></div>
+
+            <!-- 1. Top Bar: CRYPTO ADX + LONG/SHORT + Engine Badge -->
+            <div class="relative z-10 flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-lg bg-cyanAccent/15 border border-cyanAccent/35 text-cyanAccent font-mono text-[9px] font-black uppercase tracking-widest whitespace-nowrap">
+                        CRYPTO ADX
+                    </span>
+                    <span data-crypto-direction-pill="true" class="px-2 py-0.5 rounded-md border font-mono text-[9px] font-black uppercase tracking-widest whitespace-nowrap ${dirMeta.classes}">
+                        ${escapeHtml(dirMeta.label)}
+                    </span>
+                </div>
+                <span class="shrink-0 px-2 py-0.5 rounded-full border font-mono text-[9px] font-black uppercase tracking-widest ${engineMeta.classes}">
+                    ${escapeHtml(engineMeta.label)}
+                </span>
+            </div>
+
+            <!-- 2. Asset Title & Non-Wrapping Entry Price + ADX Pill Row -->
+            <div class="relative z-10 space-y-2 min-w-0">
+                <h3 class="font-heading font-black text-sm sm:text-base text-white tracking-wide leading-snug truncate" title="${escapeHtml(title)}">
+                    ${escapeHtml(title)}
+                </h3>
+                <div data-crypto-entry-odds-row="true" class="flex items-center justify-between gap-2 min-w-0 bg-black/40 border border-white/10 rounded-xl px-3 py-2">
+                    <div class="flex items-baseline gap-1.5 min-w-0">
+                        <span class="font-mono text-[9px] font-bold text-slate-400 uppercase tracking-widest shrink-0">ENTRY</span>
+                        <span class="font-mono text-sm sm:text-base font-black text-white tabular-nums truncate">
+                            ${escapeHtml(entryPrice)}
+                        </span>
+                    </div>
+                    ${adxPill ? `<span data-crypto-odds-pill="true" class="shrink-0 whitespace-nowrap px-2.5 py-0.5 rounded-md bg-cyanAccent/15 border border-cyanAccent/35 text-cyanAccent font-mono text-xs font-bold tabular-nums">${escapeHtml(adxPill)}</span>` : ''}
+                </div>
+                <!-- Compact Inline TP / SL Telemetry Strip -->
+                <div data-crypto-tp-sl-strip="true" class="grid grid-cols-2 gap-2 font-mono text-[11px] font-bold">
+                    <div class="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 min-w-0">
+                        <span class="text-[9px] text-emerald-400/80 uppercase tracking-wider shrink-0">TP:</span>
+                        <span class="tabular-nums truncate">${escapeHtml(tpPrice)}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/25 text-rose-300 min-w-0">
+                        <span class="text-[9px] text-rose-400/80 uppercase tracking-wider shrink-0">SL:</span>
+                        <span class="tabular-nums truncate">${escapeHtml(slPrice)}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Rationale (2-line clamp + full hover tooltip) -->
+            <p
+                class="relative z-10 font-mono text-[11px] text-slate-300/90 leading-relaxed line-clamp-2 min-h-[2.2rem]"
+                title="${escapeHtml(rationale)}"
+            >
+                ${escapeHtml(rationale)}
+            </p>
+
+            <!-- 4. Action Footer -->
+            <div class="relative z-10 pt-2.5 border-t border-white/10 grid grid-cols-2 gap-2">
+                <button
+                    type="button"
+                    data-track-crypto-btn="${idx}"
+                    ${isTracked ? 'disabled' : ''}
+                    onclick="window.logCryptoAiSetupToTracker(${idx}, this)"
+                    class="py-2 px-2.5 rounded-xl border font-mono text-[10px] font-black uppercase tracking-wider transition-all text-center whitespace-nowrap ${trackBtnClasses}"
+                >
+                    ${isTracked ? '&#10003; TRACKED' : '+ LOG TO TRACKER'}
+                </button>
+                <button
+                    type="button"
+                    data-ask-ai-crypto-btn="${idx}"
+                    onclick="window.askAiAboutCryptoSetup(${idx})"
+                    class="py-2 px-2.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer text-center whitespace-nowrap shadow-[0_0_12px_rgba(6,182,212,0.1)]"
+                >
+                    ASK AI
+                </button>
+            </div>
+        </article>
+    `;
+}
+
+let cryptoAiModalCloseTimer = null;
+
+window.openCryptoAiSlateModal = function() {
+    const modal = document.getElementById('crypto-ai-slate-modal');
+    const backdrop = document.getElementById('crypto-ai-slate-backdrop');
+    const panel = document.getElementById('crypto-ai-slate-panel');
+    if (!modal || !backdrop || !panel) return;
+
+    if (cryptoAiModalCloseTimer) {
+        clearTimeout(cryptoAiModalCloseTimer);
+        cryptoAiModalCloseTimer = null;
+    }
+
+    modal.classList.remove('hidden', 'pointer-events-none');
+    modal.classList.add('flex');
+
+    requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        backdrop.classList.add('opacity-100');
+        panel.classList.remove('opacity-0', 'scale-95', 'translate-y-4');
+        panel.classList.add('opacity-100', 'scale-100', 'translate-y-0');
+    });
+};
+
+window.closeCryptoAiSlateModal = function() {
+    const modal = document.getElementById('crypto-ai-slate-modal');
+    const backdrop = document.getElementById('crypto-ai-slate-backdrop');
+    const panel = document.getElementById('crypto-ai-slate-panel');
+    if (!modal || modal.classList.contains('hidden')) return;
+
+    if (backdrop) {
+        backdrop.classList.remove('opacity-100');
+        backdrop.classList.add('opacity-0');
+    }
+    if (panel) {
+        panel.classList.remove('opacity-100', 'scale-100', 'translate-y-0');
+        panel.classList.add('opacity-0', 'scale-95', 'translate-y-4');
+    }
+
+    if (cryptoAiModalCloseTimer) clearTimeout(cryptoAiModalCloseTimer);
+    cryptoAiModalCloseTimer = setTimeout(() => {
+        modal.classList.add('hidden', 'pointer-events-none');
+        modal.classList.remove('flex');
+        cryptoAiModalCloseTimer = null;
+    }, 300);
+};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        const modal = document.getElementById('crypto-ai-slate-modal');
+        if (modal && !modal.classList.contains('hidden')) {
+            window.closeCryptoAiSlateModal();
+        }
+    }
+});
+
+function renderCryptoAiSetupsSection(setups) {
+    const section = document.getElementById('crypto-ai-setups-section');
+    const modalGrid = document.getElementById('crypto-ai-slate-grid');
+    const modalCount = document.getElementById('crypto-ai-modal-count');
+    if (!section) return;
+
+    const list = Array.isArray(setups) ? setups : [];
+
+    if (modalCount) {
+        modalCount.textContent = `${list.length} ACTIVE`;
+    }
+
+    if (list.length === 0) {
+        section.innerHTML = `
+            <div data-crypto-ai-empty="true" class="bg-[#0b1120]/85 backdrop-blur-md border border-white/10 rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400/80 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.85)] shrink-0"></span>
+                    <span class="font-mono text-[11px] font-bold text-slate-300 uppercase tracking-widest">
+                        NO OPEN TERMINAL AI CRYPTO SETUPS RIGHT NOW &mdash; <span class="text-cyanAccent">NEXT ADX SCAN PENDING</span>
+                    </span>
+                </div>
+                <a href="ledger.html" class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-emerald-500/15 border border-white/15 hover:border-emerald-400/50 text-slate-200 hover:text-emerald-300 font-mono text-[10px] font-black uppercase tracking-widest transition-all no-underline">
+                    <span>View Verified Record &rarr;</span>
+                </a>
+            </div>
+        `;
+        if (modalGrid) {
+            modalGrid.innerHTML = `
+                <div class="col-span-full py-12 text-center">
+                    <p class="font-mono text-xs text-slate-400 uppercase tracking-widest">No open Terminal AI crypto setups at this moment.</p>
+                </div>
+            `;
+        }
+        return;
+    }
+
+    const setupWord = list.length === 1 ? 'SETUP' : 'SETUPS';
+
+    section.innerHTML = `
+        <div data-crypto-ai-banner="true" class="crypto-ai-banner-glow p-[1px] rounded-2xl w-full">
+            <div class="bg-[#070d1b]/95 backdrop-blur-xl rounded-[15px] px-4 py-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_10px_rgba(16,185,129,0.95)] shrink-0"></span>
+                    <span class="font-heading text-[13px] sm:text-sm font-black uppercase tracking-wider sm:tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent via-white to-emerald-400">
+                        TERMINAL AI // CRYPTO SETUPS
+                    </span>
+                    <span data-crypto-ai-banner-count="true" class="shrink-0 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 font-mono text-[10px] font-black uppercase tracking-widest tabular-nums">
+                        ${list.length} LIVE ${setupWord} READY
+                    </span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                        type="button"
+                        data-open-crypto-ai-slate="true"
+                        onclick="window.openCryptoAiSlateModal()"
+                        class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-cyanAccent to-emerald-400 hover:from-white hover:to-emerald-300 text-background font-mono text-[11px] font-black uppercase tracking-widest shadow-[0_0_20px_rgba(6,182,212,0.35)] hover:shadow-[0_0_28px_rgba(16,185,129,0.5)] transition-all cursor-pointer whitespace-nowrap"
+                    >
+                        <span>&#9889; OPEN AI SETUPS</span>
+                    </button>
+                    <a
+                        href="ledger.html"
+                        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-emerald-500/15 border border-white/15 hover:border-emerald-400/50 text-slate-200 hover:text-emerald-300 font-mono text-[10px] font-black uppercase tracking-widest transition-all no-underline whitespace-nowrap"
+                    >
+                        <span>View Verified Record &rarr;</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    `;
+
+    if (modalGrid) {
+        modalGrid.innerHTML = list.map((setup, idx) => renderCryptoAiSetupCardHtml(setup, idx)).join('');
+    }
+}
+
+window.askAiAboutCryptoSetup = function(setupIdx) {
+    const setup = window.cryptoAiSetupsList[setupIdx];
+    if (!setup) return;
+    const prompt = buildCryptoAskAiPrompt(setup);
+    if (typeof window.closeCryptoAiSlateModal === 'function') {
+        window.closeCryptoAiSlateModal();
+    }
+    if (typeof window.openTerminalAIWithPrompt === 'function') {
+        window.openTerminalAIWithPrompt(prompt);
+    } else {
+        window.location.href = `terminal-ai.html?q=${encodeURIComponent(prompt)}`;
+    }
+};
+
+window.logCryptoAiSetupToTracker = async function(setupIdx, btnEl) {
+    const setup = window.cryptoAiSetupsList[setupIdx];
+    if (!setup) return;
+
+    const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+    if (!activeDb || !activeDb.auth) {
+        showCryptoAiToast('Database client unavailable — refresh and try again.', false);
+        return;
+    }
+
+    let resolvedEmail = (typeof userEmail === 'string' && userEmail) ? userEmail : '';
+    if (!resolvedEmail) {
+        try {
+            const { data: { session } } = await activeDb.auth.getSession();
+            resolvedEmail = session?.user?.email || '';
+            if (resolvedEmail) userEmail = resolvedEmail;
+        } catch (_e) {}
+    }
+
+    if (!resolvedEmail) {
+        showCryptoAiToast('Sign in to save Crypto Setups to your Tracker.', false);
+        if (typeof window.openAuthModal === 'function') {
+            window.openAuthModal('signin');
+        } else {
+            window.location.href = 'login.html';
+        }
+        return;
+    }
+
+    const originalText = btnEl ? btnEl.innerHTML : '+ LOG TO TRACKER';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = 'SAVING...';
+    }
+
+    try {
+        const liveDb = window.db || activeDb;
+        const payload = buildCryptoTrackerPayload(setup, resolvedEmail);
+        const { error } = await liveDb.from('user_tracker_ledger').insert([payload]);
+        if (error) throw error;
+
+        trackedCryptoSetupKeys.add(getCryptoSetupKey(setup));
+        const pickSideKey = String(setup.pick_side || getCryptoDirectionMeta(setup).label).trim();
+        if (setup.source_id && pickSideKey) {
+            trackedCryptoSetupKeys.add(`src:${String(setup.source_id).trim()}|${pickSideKey}`);
+        }
+
+        if (btnEl) {
+            btnEl.innerHTML = '&#10003; TRACKED';
+            btnEl.disabled = true;
+            btnEl.className = 'py-2 px-2.5 rounded-xl border font-mono text-[10px] font-black uppercase tracking-wider transition-all text-center whitespace-nowrap bg-emerald-500/20 border-emerald-400/60 text-emerald-300 cursor-default';
+        }
+        showCryptoAiToast(`✓ Tracked ${setup.matchup_or_title || pickSideKey} ($100) — Crypto Tracker synced`, true);
+    } catch (err) {
+        console.error('Crypto Tracker Insert Error:', err);
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = originalText;
+        }
+        showCryptoAiToast(err.message || 'Unable to log setup to tracker.', false);
+    }
+};
+
+window.fetchCryptoAiSetups = async function() {
+    const section = document.getElementById('crypto-ai-setups-section');
+    if (!section) return;
+
+    try {
+        const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+        if (!activeDb) {
+            renderCryptoAiSetupsSection([]);
+            return;
+        }
+
+        let resolvedEmail = (typeof userEmail === 'string' && userEmail) ? userEmail : '';
+        if (activeDb.auth && typeof activeDb.auth.getSession === 'function') {
+            try {
+                const { data: { session } } = await activeDb.auth.getSession();
+                if (session?.user?.email) {
+                    resolvedEmail = session.user.email;
+                    userEmail = resolvedEmail;
+                }
+            } catch (_e) {}
+        }
+
+        const liveDb = window.db || activeDb;
+        const { data, error } = await liveDb
+            .from('verified_system_ledger')
+            .select('*')
+            .eq('vertical', 'crypto')
+            .eq('status', 'OPEN')
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        const setups = Array.isArray(data) ? data : [];
+
+        if (resolvedEmail && setups.length > 0) {
+            try {
+                const { data: trackedRows } = await liveDb
+                    .from('user_tracker_ledger')
+                    .select('source_id,pick_side')
+                    .eq('user_email', resolvedEmail)
+                    .eq('vertical', 'crypto')
+                    .eq('status', 'OPEN');
+                if (Array.isArray(trackedRows)) {
+                    trackedRows.forEach((tr) => {
+                        if (tr && tr.source_id && tr.pick_side) {
+                            trackedCryptoSetupKeys.add(`src:${String(tr.source_id).trim()}|${String(tr.pick_side).trim()}`);
+                        }
+                    });
+                }
+            } catch (_e) {}
+        }
+
+        window.cryptoAiSetupsList = setups;
+        renderCryptoAiSetupsSection(setups);
+    } catch (err) {
+        console.error('Crypto AI Setups Fetch Error:', err);
+        window.cryptoAiSetupsList = [];
+        renderCryptoAiSetupsSection([]);
+    }
+};
+
 window.addEventListener('DOMContentLoaded', () => {
     updateWatchlistCountBadge();
     initCryptoLogoCache();
     fetchGlobalCryptoKpiStrip();
+    window.fetchCryptoAiSetups();
     renderBtcSeasonalityHeatmap();
     fetchCryptoNews(); 
     setInterval(() => { if (currentActiveTab === 'crypto-mom') loadCryptoRadar(false); }, 300000); 
     setInterval(() => { if (currentActiveTab === 'crypto-analysis') loadCryptoAnalysis(false); }, 300000); 
     setInterval(() => { if (currentActiveTab === 'crypto-signals') loadCryptoSignalsFeed(false); }, 300000); 
     setInterval(fetchGlobalCryptoKpiStrip, 300000);
+    setInterval(window.fetchCryptoAiSetups, 120000);
     setInterval(fetchCryptoNews, 600000); 
 });

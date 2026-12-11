@@ -182,6 +182,19 @@
             <div id="hero-command-deck" class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-7 shadow-2xl transition-all duration-500">
 
                 <!-- Top Telemetry Status Bar -->
+                <!-- Post-Checkout Activation Confirmation Toast/Banner (?upgraded=true) -->
+                <div id="operator-upgraded-banner" class="hidden mb-4 rounded-2xl border border-emerald-400/60 bg-gradient-to-r from-emerald-950/90 via-slate-950/95 to-cyan-950/90 px-4 py-3 shadow-[0_0_28px_rgba(16,185,129,0.28)] flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)] shrink-0"></span>
+                        <span class="font-mono text-xs sm:text-sm font-bold text-emerald-300 tracking-wide">
+                            ✓ TERMINAL AI OPERATOR ACTIVATED — 100 MONTHLY QUERIES UNLOCKED
+                        </span>
+                    </div>
+                    <button type="button" onclick="document.getElementById('operator-upgraded-banner').classList.add('hidden')" class="text-slate-400 hover:text-white font-mono text-xs px-2 py-0.5 rounded-lg hover:bg-white/10 transition-colors cursor-pointer shrink-0" aria-label="Dismiss activation banner">
+                        ✕
+                    </button>
+                </div>
+
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-5 pb-3 border-b border-white/10">
                     <div class="flex items-center gap-2.5">
                         <span class="relative flex h-2 w-2">
@@ -190,8 +203,8 @@
                         </span>
                         <span class="font-mono text-[10px] uppercase tracking-widest text-slate-400">TERMINAL CO-PILOT // <span id="active-intent-badge" class="text-cyanAccent font-bold">OMNI-INDEX READY</span></span>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <span id="live-clock-readout" class="font-mono text-[10px] text-slate-500 tracking-wider uppercase">SYS_SYNC: LIVE</span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="live-clock-readout" class="font-mono text-[10px] text-slate-500 tracking-wider uppercase hidden sm:inline">SYS_SYNC: LIVE</span>
                         <button id="btn-reset-chat" type="button" onclick="resetTerminalConversation()" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-[10px] font-mono text-slate-300 hover:text-white transition-all cursor-pointer">
                             <svg class="w-3 h-3 text-brand" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                             NEW CHAT / RESET
@@ -218,16 +231,17 @@
 
                 <!-- Centered Glowing Prompt Bar -->
                 <div class="max-w-3xl mx-auto w-full">
-                    <!-- Live Quota Badge UI -->
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
-                        <div class="flex items-center gap-2">
-                            <span id="ai-tier-pill" class="px-2 py-0.5 rounded-md bg-white/5 border border-white/10 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">TIER: GUEST</span>
-                            <span id="ai-cooldown-status" class="hidden font-mono text-[10px] font-bold uppercase tracking-wider text-brand animate-pulse">COOLDOWN ACTIVE</span>
+                    <!-- Live Quota Pill & Upgrade CTA -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 px-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div id="ai-quota-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(245,158,11,0.18)] transition-all">
+                                <span id="ai-quota-text">⚡ FREE TIER • 3 / 3 QUERIES LEFT</span>
+                            </div>
+                            <a id="ai-upgrade-cta-btn" href="https://buy.stripe.com/eVqbJ21EV5wj29qajg7kc02" target="_blank" rel="noopener noreferrer" data-stripe-operator-cta="true" class="inline-flex items-center px-2.5 py-1 rounded-full bg-gradient-to-r from-brand to-amber-500 hover:from-amber-400 hover:to-brand text-background font-mono text-[10px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(245,158,11,0.35)] transition-all no-underline">
+                                UPGRADE $9.99
+                            </a>
                         </div>
-                        <div id="ai-quota-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyanAccent/10 border border-cyanAccent/40 text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(6,182,212,0.18)] transition-all">
-                            <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                            <span id="ai-quota-text">AI QUOTA: 3 / 3 REMAINING</span>
-                        </div>
+                        <span id="ai-cooldown-status" class="hidden font-mono text-[10px] font-bold uppercase tracking-wider text-brand animate-pulse">COOLDOWN ACTIVE</span>
                     </div>
 
                     <form id="terminal-prompt-form" onsubmit="event.preventDefault(); submitTerminalPrompt();" class="prompt-glow-shell rounded-2xl border border-white/15 p-1.5 sm:p-2 flex items-center gap-2">
@@ -960,60 +974,70 @@
         }
 
         // ============================================================
-        // AI QUERY QUOTA & 10-SECOND ANTI-SPAM PROTECTION
+        // STRIPE SUBSCRIPTION, LIVE /QUOTA SYNC & PAYWALL ENGINE
         // ============================================================
-        const AI_QUOTA_LIMITS = {
-            GUEST: 3,
-            OBSERVER: 5,
-            OPERATOR: 30
-        };
+        const QUOTA_API_ENDPOINT = 'https://api.terminalsoftware.online/quota';
 
-        let activeUserState = {
-            tierKey: 'GUEST',      // 'GUEST' | 'OBSERVER' | 'OPERATOR'
-            tierLabel: 'GUEST',
-            dailyLimit: AI_QUOTA_LIMITS.GUEST,
-            email: null,
-            isSignedIn: false
-        };
+        function getBillingEngine() {
+            if (window.TerminalAiBilling) return window.TerminalAiBilling;
+            const fallbackStripeLink = "https://buy.stripe.com/eVqbJ21EV5wj29qajg7kc02";
+            const fallbackCheckout = function (email) {
+                const clean = typeof email === 'string' ? email.trim() : '';
+                return clean
+                    ? `${fallbackStripeLink}?prefilled_email=${encodeURIComponent(clean)}&client_reference_id=${encodeURIComponent(clean.toLowerCase())}`
+                    : fallbackStripeLink;
+            };
+            return {
+                STRIPE_OPERATOR_LINK: fallbackStripeLink,
+                FREE_LIMIT: 3,
+                OPERATOR_LIMIT: 100,
+                buildStripeCheckoutUrl: fallbackCheckout,
+                getGuestQueriesUsed: function () {
+                    try {
+                        const raw = localStorage.getItem('terminal_guest_queries');
+                        return raw ? Math.max(0, parseInt(raw, 10) || 0) : 0;
+                    } catch (e) { return 0; }
+                },
+                incrementGuestQueriesUsed: function () {
+                    const next = this.getGuestQueriesUsed() + 1;
+                    try { localStorage.setItem('terminal_guest_queries', String(next)); } catch (e) {}
+                    return next;
+                },
+                getGuestQuotaState: function () {
+                    const used = this.getGuestQueriesUsed();
+                    return { isOperator: false, isSignedIn: false, tier: 'free', remaining: Math.max(0, 3 - used), limit: 3, used: Math.min(3, used), email: null };
+                },
+                parseQuotaSnapshot: function (payload, fallback) {
+                    const q = (payload && payload.quota) ? payload.quota : (payload || {});
+                    const tierStr = String(q.tier || q.plan || '').toLowerCase();
+                    const limit = Number(q.limit || q.monthly_limit || (tierStr.includes('operator') || tierStr.includes('pro') ? 100 : 3));
+                    const isOperator = Boolean(q.is_operator || q.is_pro || tierStr.includes('operator') || tierStr.includes('pro') || limit >= 100);
+                    const remaining = Number.isFinite(Number(q.remaining)) ? Math.max(0, Math.min(limit, Number(q.remaining))) : (fallback ? fallback.remaining : limit);
+                    return { isOperator, isSignedIn: true, tier: isOperator ? 'operator' : 'free', remaining, limit, used: Math.max(0, limit - remaining), email: fallback ? fallback.email : null };
+                },
+                formatQuotaPillState: function (state) {
+                    const s = state || this.getGuestQuotaState();
+                    return s.isOperator
+                        ? { text: `⚡ OPERATOR PRO • ${s.remaining} / ${s.limit} QUERIES LEFT`, showUpgradeBtn: false, variant: s.remaining === 0 ? 'exhausted' : 'operator', checkoutUrl: fallbackCheckout(s.email) }
+                        : { text: `⚡ FREE TIER • ${s.remaining} / ${s.limit} QUERIES LEFT`, showUpgradeBtn: true, variant: s.remaining === 0 ? 'exhausted' : 'free', checkoutUrl: fallbackCheckout(s.email) };
+                },
+                buildPaywallCardData: function (state) {
+                    const s = state || this.getGuestQuotaState();
+                    return {
+                        headline: s.isOperator ? 'MONTHLY QUOTA REACHED' : 'FREE TEASER QUERIES EXHAUSTED',
+                        copy: 'Unlock 100 monthly Ask Terminal Anything queries across Live Sports, Prediction Markets, and Crypto Radar for $9.99/mo.',
+                        ctaLabel: '⚡ UPGRADE TO OPERATOR ($9.99/MO)',
+                        checkoutUrl: fallbackCheckout(s.email),
+                        showSignInBtn: !s.isSignedIn,
+                        limitLabel: `0 / ${s.limit || 3} QUERIES LEFT`
+                    };
+                }
+            };
+        }
 
+        let activeQuotaState = getBillingEngine().getGuestQuotaState();
         let cooldownRemainingSec = 0;
         let cooldownTimerInterval = null;
-
-        function getLocalDayStamp() {
-            const now = new Date();
-            const yyyy = now.getFullYear();
-            const mm = String(now.getMonth() + 1).padStart(2, '0');
-            const dd = String(now.getDate()).padStart(2, '0');
-            return yyyy + '-' + mm + '-' + dd;
-        }
-
-        const SHARED_QUOTA_KEY = 'ts_ai_quota_usage';
-
-        function getUsedQueriesToday() {
-            const today = getLocalDayStamp();
-            try {
-                const raw = localStorage.getItem(SHARED_QUOTA_KEY);
-                if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (parsed && parsed.date === today && typeof parsed.count === 'number' && parsed.count >= 0) {
-                        return parsed.count;
-                    }
-                }
-            } catch (e) {}
-            return 0;
-        }
-
-        function incrementUsedQueriesToday() {
-            const today = getLocalDayStamp();
-            try {
-                const current = getUsedQueriesToday();
-                localStorage.setItem(SHARED_QUOTA_KEY, JSON.stringify({
-                    date: today,
-                    count: current + 1
-                }));
-            } catch (e) {}
-            updateQuotaBadgeUI();
-        }
 
         window.openTerminalAIWithPrompt = function (promptText) {
             if (promptText && String(promptText).trim()) {
@@ -1021,99 +1045,135 @@
             }
         };
 
-        function getRemainingQueriesToday() {
-            const used = getUsedQueriesToday();
-            return Math.max(0, activeUserState.dailyLimit - used);
-        }
-
         function updateQuotaBadgeUI() {
-            const remaining = getRemainingQueriesToday();
-            const limit = activeUserState.dailyLimit;
+            const billing = getBillingEngine();
+            if (!activeQuotaState.isSignedIn) {
+                activeQuotaState = billing.getGuestQuotaState();
+            }
+            const pillState = billing.formatQuotaPillState(activeQuotaState);
             const pillEl = document.getElementById('ai-quota-pill');
             const textEl = document.getElementById('ai-quota-text');
-            const tierEl = document.getElementById('ai-tier-pill');
-
-            if (tierEl) {
-                if (activeUserState.tierKey === 'OPERATOR') {
-                    tierEl.innerText = 'TIER: OPERATOR VIP';
-                    tierEl.className = 'px-2 py-0.5 rounded-md bg-neon/15 border border-neon/40 font-mono text-[10px] font-bold uppercase tracking-wider text-neon';
-                } else if (activeUserState.tierKey === 'OBSERVER') {
-                    tierEl.innerText = 'TIER: OBSERVER (FREE)';
-                    tierEl.className = 'px-2 py-0.5 rounded-md bg-cyanAccent/15 border border-cyanAccent/40 font-mono text-[10px] font-bold uppercase tracking-wider text-cyanAccent';
-                } else {
-                    tierEl.innerText = 'TIER: GUEST';
-                    tierEl.className = 'px-2 py-0.5 rounded-md bg-white/5 border border-white/10 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400';
-                }
-            }
+            const upgradeBtn = document.getElementById('ai-upgrade-cta-btn');
 
             if (textEl) {
-                textEl.innerText = 'AI QUOTA: ' + remaining + ' / ' + limit + ' REMAINING';
+                textEl.textContent = pillState.text;
             }
 
             if (pillEl) {
-                if (remaining === 0) {
-                    pillEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-redAccent/15 border border-redAccent/50 text-redAccent font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_14px_rgba(239,68,68,0.28)] transition-all';
-                } else if (remaining <= 1) {
-                    pillEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand/15 border border-brand/50 text-brand font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_14px_rgba(245,158,11,0.25)] transition-all';
+                pillEl.setAttribute('data-quota-variant', pillState.variant);
+                if (pillState.variant === 'operator') {
+                    pillEl.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all';
+                    pillEl.style.background = 'linear-gradient(90deg, rgba(6,182,212,0.22), rgba(16,185,129,0.24))';
+                    pillEl.style.border = '1px solid rgba(52,211,153,0.6)';
+                    pillEl.style.color = '#6ee7b7';
+                    pillEl.style.boxShadow = '0 0 16px rgba(16,185,129,0.32)';
+                } else if (pillState.variant === 'exhausted') {
+                    pillEl.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all';
+                    pillEl.style.background = 'rgba(239,68,68,0.18)';
+                    pillEl.style.border = '1px solid rgba(239,68,68,0.55)';
+                    pillEl.style.color = '#f87171';
+                    pillEl.style.boxShadow = '0 0 14px rgba(239,68,68,0.28)';
                 } else {
-                    pillEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyanAccent/10 border border-cyanAccent/40 text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(6,182,212,0.18)] transition-all';
+                    pillEl.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all';
+                    pillEl.style.background = 'rgba(245,158,11,0.16)';
+                    pillEl.style.border = '1px solid rgba(251,191,36,0.45)';
+                    pillEl.style.color = '#fcd34d';
+                    pillEl.style.boxShadow = '0 0 12px rgba(245,158,11,0.2)';
+                }
+            }
+
+            if (upgradeBtn) {
+                upgradeBtn.setAttribute('href', pillState.checkoutUrl);
+                if (pillState.showUpgradeBtn) {
+                    upgradeBtn.classList.remove('hidden');
+                } else {
+                    upgradeBtn.classList.add('hidden');
                 }
             }
         }
 
+        async function fetchLiveServerQuota(email) {
+            const billing = getBillingEngine();
+            if (!email) {
+                activeQuotaState = billing.getGuestQuotaState();
+                updateQuotaBadgeUI();
+                return activeQuotaState;
+            }
+
+            try {
+                const resp = await fetch(QUOTA_API_ENDPOINT + '?email=' + encodeURIComponent(email), {
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (resp.ok) {
+                    const data = await resp.json();
+                    activeQuotaState = billing.parseQuotaSnapshot(data, {
+                        ...activeQuotaState,
+                        isSignedIn: true,
+                        email: email
+                    });
+                }
+            } catch (e) {
+                // Keep existing state if quota endpoint is temporarily unreachable
+            }
+            updateQuotaBadgeUI();
+            return activeQuotaState;
+        }
+
         async function detectUserQuotaTier() {
+            const billing = getBillingEngine();
             try {
                 const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
                 if (!activeDb || !activeDb.auth) {
+                    activeQuotaState = billing.getGuestQuotaState();
                     updateQuotaBadgeUI();
                     return;
                 }
                 const { data: { session } } = await activeDb.auth.getSession();
                 if (!session || !session.user || !session.user.email) {
-                    activeUserState = {
-                        tierKey: 'GUEST',
-                        tierLabel: 'GUEST',
-                        dailyLimit: AI_QUOTA_LIMITS.GUEST,
-                        email: null,
-                        isSignedIn: false
-                    };
+                    activeQuotaState = billing.getGuestQuotaState();
                     updateQuotaBadgeUI();
+                    if (typeof window.syncStripeOperatorLinks === 'function') {
+                        window.syncStripeOperatorLinks('');
+                    }
                     return;
                 }
 
-                const userEmail = session.user.email;
-                activeUserState.email = userEmail;
-                activeUserState.isSignedIn = true;
-                activeUserState.tierKey = 'OBSERVER';
-                activeUserState.tierLabel = 'OBSERVER';
-                activeUserState.dailyLimit = AI_QUOTA_LIMITS.OBSERVER;
-
-                const { data: subData } = await activeDb
-                    .from('client_keys')
-                    .select('*')
-                    .eq('email', userEmail)
-                    .single();
-
-                if (subData) {
-                    const tierStr = String(subData.tier || '').toLowerCase();
-                    const planLevel = String(subData.plan_tier || subData.plan_level || subData.plan || '').toLowerCase();
-                    const hasPaidTier =
-                        (tierStr && tierStr !== 'none' && tierStr !== 'free' && tierStr !== 'observer') ||
-                        planLevel.includes('operator') ||
-                        planLevel.includes('architect') ||
-                        planLevel.includes('pro') ||
-                        subData.telegram_access === true;
-
-                    if (hasPaidTier) {
-                        activeUserState.tierKey = 'OPERATOR';
-                        activeUserState.tierLabel = 'OPERATOR';
-                        activeUserState.dailyLimit = AI_QUOTA_LIMITS.OPERATOR;
-                    }
+                const userEmail = String(session.user.email).trim();
+                activeQuotaState = {
+                    isOperator: false,
+                    isSignedIn: true,
+                    tier: 'free',
+                    remaining: billing.FREE_LIMIT,
+                    limit: billing.FREE_LIMIT,
+                    used: 0,
+                    email: userEmail
+                };
+                if (typeof window.syncStripeOperatorLinks === 'function') {
+                    window.syncStripeOperatorLinks(userEmail);
                 }
+                await fetchLiveServerQuota(userEmail);
             } catch (e) {
-                // Keep detected or fallback state
+                updateQuotaBadgeUI();
             }
-            updateQuotaBadgeUI();
+        }
+        window.detectUserQuotaTier = detectUserQuotaTier;
+
+        function handlePostCheckoutUpgradeBanner() {
+            try {
+                const params = new URLSearchParams(window.location.search);
+                if (params.get('upgraded') !== 'true') return;
+
+                const banner = document.getElementById('operator-upgraded-banner');
+                if (banner) {
+                    banner.classList.remove('hidden');
+                }
+
+                params.delete('upgraded');
+                const nextSearch = params.toString();
+                const cleanUrl = window.location.pathname + (nextSearch ? '?' + nextSearch : '') + (window.location.hash || '');
+                window.history.replaceState({}, document.title, cleanUrl);
+            } catch (e) {}
         }
 
         function startAntiSpamCooldown(seconds) {
@@ -1168,36 +1228,33 @@
             const list = document.getElementById('chat-messages-list');
             if (!list) return;
 
-            const isGuest = !activeUserState.isSignedIn;
+            const paywall = getBillingEngine().buildPaywallCardData(activeQuotaState);
             const div = document.createElement('div');
             div.className = 'self-start w-full max-w-3xl animate-fade-in';
+            div.setAttribute('data-ai-paywall-card', 'true');
             div.innerHTML =
-                '<div class="bg-black/80 border-2 border-redAccent/60 rounded-2xl p-6 shadow-[0_0_35px_rgba(239,68,68,0.18)] relative overflow-hidden">' +
-                    '<div class="absolute -top-12 -right-12 w-36 h-36 bg-redAccent/15 blur-[50px] rounded-full pointer-events-none"></div>' +
-                    '<div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-white/10">' +
+                '<div class="bg-slate-950/90 backdrop-blur-xl border border-amber-400/50 rounded-2xl p-6 shadow-[0_0_35px_rgba(245,158,11,0.2)] relative overflow-hidden">' +
+                    '<div class="absolute -top-12 -right-12 w-40 h-40 bg-brand/15 blur-[60px] rounded-full pointer-events-none"></div>' +
+                    '<div class="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-white/10">' +
                         '<div class="flex items-center gap-2.5">' +
-                            '<span class="w-8 h-8 rounded-xl bg-redAccent/15 border border-redAccent/40 flex items-center justify-center text-redAccent">' +
-                                '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>' +
-                            '</span>' +
+                            '<span class="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-300 font-bold text-sm">⚡</span>' +
                             '<div>' +
-                                '<div class="font-mono text-[10px] text-redAccent font-bold uppercase tracking-widest">ACCESS CONTROL // RATE LIMIT GATE</div>' +
-                                '<h3 class="font-heading font-black text-base sm:text-lg text-white uppercase tracking-wide">DAILY CO-PILOT QUOTA EXHAUSTED</h3>' +
+                                '<div class="font-mono text-[10px] text-amber-300 font-bold uppercase tracking-widest">TERMINAL AI // QUOTA GATE</div>' +
+                                '<h3 class="font-heading font-black text-base sm:text-lg text-white uppercase tracking-wide">' + escapeHtml(paywall.headline) + '</h3>' +
                             '</div>' +
                         '</div>' +
-                        '<span class="px-2.5 py-1 rounded-lg bg-redAccent/20 border border-redAccent/50 font-mono font-black text-xs text-redAccent uppercase">0 / ' + activeUserState.dailyLimit + ' REMAINING</span>' +
+                        '<span class="px-2.5 py-1 rounded-full bg-redAccent/20 border border-redAccent/50 font-mono font-black text-[10px] text-redAccent uppercase">' + escapeHtml(paywall.limitLabel) + '</span>' +
                     '</div>' +
-                    '<p class="font-mono text-xs sm:text-sm text-slate-300 leading-relaxed mb-5">' +
-                        'You have reached your daily AI query allowance for the <strong class="text-white">' + escapeHtml(activeUserState.tierLabel) + '</strong> tier. ' +
-                        'Guests receive <strong class="text-cyanAccent">3 daily AI queries</strong>, Free Observers receive <strong class="text-cyanAccent">5 daily AI queries</strong>, and ' +
-                        '<strong class="text-neon">Operators unlock 30 AI queries/day</strong> + real-time VIP Telegram execution alerts (+EV Sniper, Crypto ADX Recon Drone, and Kalshi Whale Sweeps) for <strong class="text-brand">$9.99/mo</strong>.' +
+                    '<p class="relative z-10 font-mono text-xs sm:text-sm text-slate-300 leading-relaxed mb-5">' +
+                        escapeHtml(paywall.copy) +
                     '</p>' +
-                    '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">' +
-                        '<a href="dashboard-store.html" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-brand to-amber-500 hover:from-amber-400 hover:to-brand text-background font-heading font-black text-xs uppercase tracking-wider text-center shadow-[0_0_20px_rgba(245,158,11,0.35)] transition-all no-underline">' +
-                            '[ UPGRADE TO OPERATOR — $9.99/MO ]' +
+                    '<div class="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">' +
+                        '<a href="' + escapeHtml(paywall.checkoutUrl) + '" target="_blank" rel="noopener noreferrer" data-stripe-operator-cta="true" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-cyanAccent via-emerald-400 to-neon hover:brightness-110 text-background font-heading font-black text-xs uppercase tracking-wider text-center shadow-[0_0_24px_rgba(6,182,212,0.38)] transition-all no-underline">' +
+                            escapeHtml(paywall.ctaLabel) +
                         '</a>' +
-                        (isGuest
+                        (paywall.showSignInBtn
                             ? '<button type="button" onclick="if(typeof window.openAuthModal === \'function\'){ window.openAuthModal(\'signin\'); } else { window.location.href=\'login.html\'; }" class="py-3 px-4 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono font-bold text-xs uppercase tracking-wider text-center transition-all cursor-pointer">' +
-                                '[ SIGN IN FOR 5 FREE QUERIES ]' +
+                                'SIGN IN' +
                               '</button>'
                             : '') +
                     '</div>' +
@@ -1225,15 +1282,24 @@
                 return;
             }
 
-            // 2. Enforce daily tier quota gate
-            if (getRemainingQueriesToday() <= 0) {
+            const billing = getBillingEngine();
+
+            // 2. Enforce guest local teaser quota (3 queries) or known exhausted server quota
+            if (!activeQuotaState.isSignedIn) {
+                activeQuotaState = billing.getGuestQuotaState();
+                updateQuotaBadgeUI();
+                if (activeQuotaState.remaining <= 0) {
+                    if (input) input.value = '';
+                    renderQuotaExhaustedPaywallCard(text);
+                    return;
+                }
+            } else if (activeQuotaState.remaining <= 0) {
                 if (input) input.value = '';
                 renderQuotaExhaustedPaywallCard(text);
                 return;
             }
 
-            // Consume 1 query from daily quota and engage 10s anti-spam cooldown
-            incrementUsedQueriesToday();
+            // Engage 10s anti-spam cooldown
             startAntiSpamCooldown(10);
 
             if (input) {
@@ -1255,25 +1321,59 @@
             const loadingId = 'loading-' + Date.now();
             renderLoadingBubble(loadingId, preliminaryIntent);
 
-            const userEmail = activeUserState.email || 'guest';
+            const payloadBody = {
+                prompt: text,
+                user_email: activeQuotaState.email || null
+            };
 
             try {
                 const response = await fetch(API_ENDPOINT, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ prompt: text, user_email: userEmail })
+                    body: JSON.stringify(payloadBody)
                 });
+
+                const data = await response.json().catch(function () { return null; });
+
+                const isQuotaExceeded =
+                    response.status === 402 ||
+                    (data && (data.error === 'QUOTA_EXCEEDED' || data.code === 'QUOTA_EXCEEDED' || data.status === 'blocked'));
+
+                if (isQuotaExceeded) {
+                    removeElementById(loadingId);
+                    if (data && data.quota) {
+                        activeQuotaState = billing.parseQuotaSnapshot(data.quota, activeQuotaState);
+                    } else {
+                        activeQuotaState = { ...activeQuotaState, remaining: 0 };
+                    }
+                    updateQuotaBadgeUI();
+                    renderQuotaExhaustedPaywallCard(null);
+                    return;
+                }
 
                 if (!response.ok) {
                     throw new Error('HTTP ' + response.status);
                 }
 
-                const data = await response.json();
                 removeElementById(loadingId);
 
-                if (data && data.status === 'blocked') {
-                    renderQuotaExhaustedPaywallCard(null);
-                } else if (data && data.status === 'success' && data.node_response) {
+                // Update live quota pill from server response or guest teaser counter
+                if (data && data.quota) {
+                    activeQuotaState = billing.parseQuotaSnapshot(data.quota, activeQuotaState);
+                    updateQuotaBadgeUI();
+                } else if (!activeQuotaState.isSignedIn) {
+                    billing.incrementGuestQueriesUsed();
+                    activeQuotaState = billing.getGuestQuotaState();
+                    updateQuotaBadgeUI();
+                } else {
+                    activeQuotaState = {
+                        ...activeQuotaState,
+                        remaining: Math.max(0, activeQuotaState.remaining - 1)
+                    };
+                    updateQuotaBadgeUI();
+                }
+
+                if (data && data.status === 'success' && data.node_response) {
                     const resolvedIntent = data.intent || preliminaryIntent;
                     setAmbientGlowIntent(resolvedIntent);
                     routeResponse(resolvedIntent, data.node_response, text);
@@ -2423,6 +2523,7 @@
             if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
             if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
 
+            handlePostCheckoutUpgradeBanner();
             updateQuotaBadgeUI();
             detectUserQuotaTier();
             hydrateMacroStocksFromCache();

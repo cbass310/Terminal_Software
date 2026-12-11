@@ -655,6 +655,18 @@ window.renderLiveTicker = function() {
         const safeEspnSport = escapeHtml(game.espnSport);
         const safeEspnLeague = escapeHtml(game.espnLeague);
         const safeSportLabel = escapeHtml(game.sportLabel);
+        const matchedTickerPick = (typeof window.getTerminalAiPickBySourceId === 'function')
+            ? window.getTerminalAiPickBySourceId(game.eventId)
+            : null;
+        const tickerPickTitle = matchedTickerPick
+            ? `⚡ AI PICK: ${matchedTickerPick.pick_side}${matchedTickerPick.entry_odds ? ` (${formatPickOddsDisplay(matchedTickerPick.entry_odds)})` : ''}`
+            : 'Click for Live Box Score, Team Stats & Highlights';
+        const tickerBorderCls = matchedTickerPick
+            ? 'border-cyanAccent/60 hover:border-cyanAccent shadow-[0_0_12px_rgba(6,182,212,0.18)]'
+            : 'border-white/10 hover:border-neon/40';
+        const tickerAiMiniTag = matchedTickerPick
+            ? `<span class="px-1 py-[1px] rounded bg-cyanAccent/20 border border-cyanAccent/50 text-cyanAccent font-black text-[7px] uppercase tracking-wider leading-tight">⚡ AI</span>`
+            : '';
 
         html += `
             <div
@@ -662,8 +674,8 @@ window.renderLiveTicker = function() {
                 data-sport="${safeEspnSport}"
                 data-league="${safeEspnLeague}"
                 onclick="openESPNGameModal('${safeEventId}', '${safeEspnSport}', '${safeEspnLeague}', '${safeSportLabel}')"
-                title="Click for Live Box Score, Team Stats & Highlights"
-                class="min-w-[165px] max-w-[185px] px-2.5 py-1.5 shrink-0 h-13 my-1 mx-1 rounded-xl bg-black/40 border border-white/10 hover:border-neon/40 hover:bg-white/10 inline-flex items-center justify-between gap-2 font-mono font-bold transition cursor-pointer group"
+                title="${escapeHtml(tickerPickTitle)}"
+                class="min-w-[165px] max-w-[195px] px-2.5 py-1.5 shrink-0 h-13 my-1 mx-1 rounded-xl bg-black/40 border ${tickerBorderCls} hover:bg-white/10 inline-flex items-center justify-between gap-2 font-mono font-bold transition cursor-pointer group"
             >
                 <div class="flex flex-col justify-center gap-1 flex-1 min-w-0">
                     <div class="flex justify-between items-center gap-1.5 w-full">
@@ -683,7 +695,10 @@ window.renderLiveTicker = function() {
                 </div>
 
                 <div class="flex flex-col items-end justify-between shrink-0 border-l border-white/10 pl-2 h-9">
-                    <span class="px-1.5 py-[1px] rounded bg-white/5 border border-white/10 group-hover:border-neon/50 text-neon font-black uppercase text-[7.5px] tracking-widest leading-tight transition-colors">${safeSportLabel}</span>
+                    <div class="flex items-center gap-1">
+                        ${tickerAiMiniTag}
+                        <span class="px-1.5 py-[1px] rounded bg-white/5 border border-white/10 group-hover:border-neon/50 text-neon font-black uppercase text-[7.5px] tracking-widest leading-tight transition-colors">${safeSportLabel}</span>
+                    </div>
                     ${statusStackHtml}
                 </div>
             </div>
@@ -2255,10 +2270,527 @@ async function loadDfsTelemetry(isInitialLoad = false) {
     }
 }
 
+// =========================================================================
+// TODAY'S TERMINAL AI PICKS (verified_system_ledger + user_tracker_ledger)
+// =========================================================================
+
+window.terminalAiPicksList = [];
+window.terminalAiPicksMap = new Map();
+const trackedTerminalAiPickKeys = new Set();
+
+function buildTerminalAiPicksMap(rows) {
+    const map = new Map();
+    if (!Array.isArray(rows)) return map;
+    for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        if (!row || row.source_id === null || row.source_id === undefined) continue;
+        const key = String(row.source_id).trim();
+        if (!key) continue;
+        if (!map.has(key)) {
+            map.set(key, row);
+        }
+    }
+    return map;
+}
+
+function getEngineBadgeMeta(engineMode) {
+    const mode = String(engineMode || '').trim().toUpperCase();
+    if (mode === 'MATH_FALLBACK') {
+        return {
+            label: 'MATH',
+            classes: 'bg-brand/15 border-brand/45 text-brand'
+        };
+    }
+    return {
+        label: 'AI',
+        classes: 'bg-cyanAccent/15 border-cyanAccent/45 text-cyanAccent'
+    };
+}
+
+function formatPickOddsDisplay(entryOdds) {
+    if (entryOdds === null || entryOdds === undefined) return '';
+    const str = String(entryOdds).trim();
+    if (!str) return '';
+    if (/^[+-]\d+/.test(str)) return str;
+    const num = Number(str);
+    if (Number.isFinite(num) && num !== 0) {
+        return num > 0 ? `+${Math.round(num)}` : `${Math.round(num)}`;
+    }
+    return str;
+}
+
+function getTerminalAiPickKey(pick) {
+    if (!pick) return '';
+    if (pick.id !== null && pick.id !== undefined && String(pick.id).trim()) {
+        return `id:${String(pick.id).trim()}`;
+    }
+    return `${String(pick.source_id || '').trim()}|${String(pick.pick_type || '').trim()}|${String(pick.pick_side || '').trim()}`;
+}
+
+function buildTrackerLedgerPayload(pick, resolvedEmail) {
+    const cleanEmail = String(resolvedEmail || '').trim();
+    if (!cleanEmail) throw new Error('User email is required to log a pick.');
+    if (!pick || !pick.pick_side) throw new Error('Invalid Terminal AI pick.');
+
+    return {
+        user_email: cleanEmail,
+        vertical: 'sports',
+        stake_amount: 100,
+        status: 'OPEN',
+        source_id: pick.source_id !== null && pick.source_id !== undefined ? String(pick.source_id) : null,
+        league_or_sector: pick.league_or_sector || null,
+        matchup_or_title: pick.matchup_or_title || null,
+        pick_type: pick.pick_type || null,
+        pick_side: pick.pick_side || null,
+        entry_line: pick.entry_line !== undefined ? pick.entry_line : null,
+        entry_odds: pick.entry_odds !== undefined ? pick.entry_odds : null,
+        event_date: pick.event_date || null
+    };
+}
+
+function buildAskAiPickPrompt(pick) {
+    const matchup = String(pick?.matchup_or_title || 'Matchup').trim();
+    const league = String(pick?.league_or_sector || 'Sports').trim();
+    const pickType = String(pick?.pick_type || 'Pick').trim();
+    const pickSide = String(pick?.pick_side || '').trim();
+    const odds = formatPickOddsDisplay(pick?.entry_odds);
+    const rationale = String(pick?.rationale || '').trim();
+
+    const parts = [
+        `Break down the Terminal AI ${league} ${pickType} pick on ${matchup}: ${pickSide}${odds ? ` (${odds})` : ''}.`
+    ];
+    if (rationale) {
+        parts.push(`Scouting summary: "${rationale}"`);
+    }
+    parts.push('Evaluate implied edge, key matchup factors, line movement risk, and optimal bankroll sizing.');
+    return parts.join(' ');
+}
+
+function renderScoreboardAiPickPillHtml(pick) {
+    if (!pick || !pick.pick_side) return '';
+    const odds = formatPickOddsDisplay(pick.entry_odds);
+    const labelText = `⚡ AI PICK: ${String(pick.pick_side).trim()}${odds ? ` (${odds})` : ''}`;
+    const safeLabel = escapeHtml(labelText);
+    const safeRationale = escapeHtml(String(pick.rationale || labelText));
+    return `
+        <div data-ai-pick-badge="true" title="${safeRationale}" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-cyanAccent/15 border border-cyanAccent/50 text-cyanAccent font-mono text-[10px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(6,182,212,0.22)] truncate">
+            <span class="truncate">${safeLabel}</span>
+        </div>
+    `;
+}
+
+window.getTerminalAiPickBySourceId = function(eventId) {
+    if (eventId === null || eventId === undefined) return null;
+    const key = String(eventId).trim();
+    if (!key) return null;
+    return window.terminalAiPicksMap.get(key) || null;
+};
+
+window.renderScoreboardAiPickPillHtml = renderScoreboardAiPickPillHtml;
+window.TerminalAiPicksHelpers = {
+    buildTerminalAiPicksMap,
+    getEngineBadgeMeta,
+    formatPickOddsDisplay,
+    buildTrackerLedgerPayload,
+    buildAskAiPickPrompt,
+    renderScoreboardAiPickPillHtml
+};
+
+function showTerminalAiPicksToast(message, isSuccess = true) {
+    const existing = document.getElementById('terminal-ai-picks-toast');
+    if (existing) existing.remove();
+
+    const toast = document.createElement('div');
+    toast.id = 'terminal-ai-picks-toast';
+    toast.setAttribute('role', 'status');
+    toast.className = `fixed bottom-14 right-5 z-[1150] px-4 py-2.5 rounded-xl font-mono text-[11px] font-bold uppercase tracking-wider shadow-2xl border backdrop-blur-xl transition-all duration-300 ${
+        isSuccess
+            ? 'bg-[#0b1120]/95 border-neon/50 text-neon shadow-[0_0_24px_rgba(57,255,20,0.2)]'
+            : 'bg-[#0b1120]/95 border-brand/50 text-brand shadow-[0_0_24px_rgba(245,158,11,0.2)]'
+    }`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+    }, 3200);
+}
+
+function renderTerminalAiPickCardHtml(pick, idx) {
+    const leagueLabel = String(pick.league_or_sector || 'SPORTS').trim().toUpperCase();
+    const pickTypeLabel = String(pick.pick_type || 'PICK').trim().toUpperCase();
+    const engineMeta = getEngineBadgeMeta(pick.engine_mode);
+    const matchup = String(pick.matchup_or_title || 'Featured Matchup').trim();
+    const pickSide = String(pick.pick_side || 'Selection').trim();
+    const oddsDisplay = formatPickOddsDisplay(pick.entry_odds);
+    const rationale = String(pick.rationale || 'Quantitative model edge verified against closing market consensus.').trim();
+    const pickKey = getTerminalAiPickKey(pick);
+    const isTracked = trackedTerminalAiPickKeys.has(pickKey) || (pick.source_id && trackedTerminalAiPickKeys.has(`src:${String(pick.source_id).trim()}|${pickSide}`));
+
+    const leagueBadgeHtml = (typeof window.getLeagueBadgeHtml === 'function')
+        ? window.getLeagueBadgeHtml(leagueLabel)
+        : `<span class="px-2 py-0.5 rounded-lg bg-white/10 border border-white/15 text-white font-mono text-[9px] font-black uppercase tracking-widest">${escapeHtml(leagueLabel)}</span>`;
+
+    const trackBtnClasses = isTracked
+        ? 'bg-neon/20 border-neon/60 text-neon cursor-default'
+        : 'bg-neon/10 hover:bg-neon text-neon hover:text-background border-neon/40 cursor-pointer shadow-[0_0_12px_rgba(57,255,20,0.08)]';
+
+    return `
+        <article
+            data-terminal-ai-pick-idx="${idx}"
+            data-source-id="${escapeHtml(String(pick.source_id || ''))}"
+            class="min-w-0 bg-[#0b1120]/90 hover:bg-[#0f172a]/95 backdrop-blur-md border border-cyanAccent/25 hover:border-cyanAccent/60 rounded-2xl p-4 shadow-xl hover:shadow-[0_0_24px_rgba(6,182,212,0.16)] transition-all duration-200 flex flex-col justify-between gap-3 relative overflow-hidden"
+        >
+            <div class="pointer-events-none absolute -top-12 -right-12 w-28 h-28 rounded-full bg-cyanAccent/10 blur-2xl"></div>
+
+            <!-- 1. Top Bar: League + Pick Type + Engine Pill -->
+            <div class="relative z-10 flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                    ${leagueBadgeHtml}
+                    <span class="px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-slate-300 font-mono text-[9px] font-bold uppercase tracking-widest whitespace-nowrap">
+                        ${escapeHtml(pickTypeLabel)}
+                    </span>
+                </div>
+                <span class="shrink-0 px-2 py-0.5 rounded-full border font-mono text-[9px] font-black uppercase tracking-widest ${engineMeta.classes}">
+                    ${escapeHtml(engineMeta.label)}
+                </span>
+            </div>
+
+            <!-- 2. Matchup & Non-Wrapping Pick Side + Entry Odds Row -->
+            <div class="relative z-10 space-y-1.5 min-w-0">
+                <div class="font-mono text-[11px] text-slate-400 truncate" title="${escapeHtml(matchup)}">
+                    ${escapeHtml(matchup)}
+                </div>
+                <div data-pick-odds-row="true" class="flex items-center justify-between gap-2 min-w-0">
+                    <span class="text-sm sm:text-base font-bold text-white leading-tight min-w-0 break-words">
+                        ${escapeHtml(pickSide)}
+                    </span>
+                    ${oddsDisplay ? `<span data-pick-odds-pill="true" class="shrink-0 whitespace-nowrap px-2.5 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 font-mono text-xs font-bold tabular-nums">${escapeHtml(oddsDisplay)}</span>` : ''}
+                </div>
+            </div>
+
+            <!-- 3. Scouting Rationale (2-line clamp + full hover tooltip) -->
+            <p
+                class="relative z-10 font-mono text-[11px] text-slate-300/90 leading-relaxed line-clamp-2 min-h-[2.2rem]"
+                title="${escapeHtml(rationale)}"
+            >
+                ${escapeHtml(rationale)}
+            </p>
+
+            <!-- 4. Action Footer -->
+            <div class="relative z-10 pt-2.5 border-t border-white/10 grid grid-cols-2 gap-2">
+                <button
+                    type="button"
+                    data-track-pick-btn="${idx}"
+                    ${isTracked ? 'disabled' : ''}
+                    onclick="window.logTerminalAiPickToTracker(${idx}, this)"
+                    class="py-2 px-2.5 rounded-xl border font-mono text-[10px] font-black uppercase tracking-wider transition-all text-center whitespace-nowrap ${trackBtnClasses}"
+                >
+                    ${isTracked ? '&#10003; TRACKED' : '+ LOG TO TRACKER'}
+                </button>
+                <button
+                    type="button"
+                    data-ask-ai-pick-btn="${idx}"
+                    onclick="window.askAiAboutTerminalPick(${idx})"
+                    class="py-2 px-2.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer text-center whitespace-nowrap shadow-[0_0_12px_rgba(6,182,212,0.1)]"
+                >
+                    ASK AI
+                </button>
+            </div>
+        </article>
+    `;
+}
+
+let terminalAiModalCloseTimer = null;
+
+window.openTerminalAiSlateModal = function() {
+    const modal = document.getElementById('terminal-ai-slate-modal');
+    const backdrop = document.getElementById('terminal-ai-slate-backdrop');
+    const panel = document.getElementById('terminal-ai-slate-panel');
+    if (!modal || !backdrop || !panel) return;
+
+    if (terminalAiModalCloseTimer) {
+        clearTimeout(terminalAiModalCloseTimer);
+        terminalAiModalCloseTimer = null;
+    }
+
+    modal.classList.remove('hidden', 'pointer-events-none');
+    modal.classList.add('flex');
+
+    requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        backdrop.classList.add('opacity-100');
+        panel.classList.remove('opacity-0', 'scale-95', 'translate-y-4');
+        panel.classList.add('opacity-100', 'scale-100', 'translate-y-0');
+    });
+};
+
+window.closeTerminalAiSlateModal = function() {
+    const modal = document.getElementById('terminal-ai-slate-modal');
+    const backdrop = document.getElementById('terminal-ai-slate-backdrop');
+    const panel = document.getElementById('terminal-ai-slate-panel');
+    if (!modal || modal.classList.contains('hidden')) return;
+
+    if (backdrop) {
+        backdrop.classList.remove('opacity-100');
+        backdrop.classList.add('opacity-0');
+    }
+    if (panel) {
+        panel.classList.remove('opacity-100', 'scale-100', 'translate-y-0');
+        panel.classList.add('opacity-0', 'scale-95', 'translate-y-4');
+    }
+
+    if (terminalAiModalCloseTimer) clearTimeout(terminalAiModalCloseTimer);
+    terminalAiModalCloseTimer = setTimeout(() => {
+        modal.classList.add('hidden', 'pointer-events-none');
+        modal.classList.remove('flex');
+        terminalAiModalCloseTimer = null;
+    }, 300);
+};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        const modal = document.getElementById('terminal-ai-slate-modal');
+        if (modal && !modal.classList.contains('hidden')) {
+            window.closeTerminalAiSlateModal();
+        }
+    }
+});
+
+function renderTerminalAiPicksSection(picks) {
+    const section = document.getElementById('terminal-ai-picks-section');
+    const modalGrid = document.getElementById('terminal-ai-slate-grid');
+    const modalCount = document.getElementById('terminal-ai-modal-count');
+    if (!section) return;
+
+    const list = Array.isArray(picks) ? picks : [];
+
+    if (modalCount) {
+        modalCount.textContent = `${list.length} ACTIVE`;
+    }
+
+    // Clean Empty State: compact status bar
+    if (list.length === 0) {
+        section.innerHTML = `
+            <div data-terminal-ai-empty="true" class="bg-[#0b1120]/85 backdrop-blur-md border border-white/10 rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-cyanAccent/80 animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.8)] shrink-0"></span>
+                    <span class="font-mono text-[11px] font-bold text-slate-300 uppercase tracking-widest">
+                        NEXT TERMINAL AI SLATE DROPS AT <span class="text-cyanAccent">9:00 AM EST</span>
+                    </span>
+                </div>
+                <a href="ledger.html" class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/50 text-slate-200 hover:text-cyanAccent font-mono text-[10px] font-black uppercase tracking-widest transition-all no-underline">
+                    <span>View Verified Record &rarr;</span>
+                </a>
+            </div>
+        `;
+        if (modalGrid) {
+            modalGrid.innerHTML = `
+                <div class="col-span-full py-12 text-center">
+                    <p class="font-mono text-xs text-slate-400 uppercase tracking-widest">NEXT TERMINAL AI SLATE DROPS AT <span class="text-cyanAccent font-bold">9:00 AM EST</span></p>
+                </div>
+            `;
+        }
+        return;
+    }
+
+    const playWord = list.length === 1 ? 'PLAY' : 'PLAYS';
+
+    // Compact Command Banner above the Live Scoreboard
+    section.innerHTML = `
+        <div data-terminal-ai-banner="true" class="terminal-ai-banner-glow p-[1px] rounded-2xl w-full">
+            <div class="bg-[#070d1b]/95 backdrop-blur-xl rounded-[15px] px-4 py-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-cyanAccent animate-pulse shadow-[0_0_10px_rgba(6,182,212,0.95)] shrink-0"></span>
+                    <span class="font-heading text-[13px] sm:text-sm font-black uppercase tracking-wider sm:tracking-widest text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent via-white to-emerald-400">
+                        TERMINAL AI PICKS // LIVE SLATE
+                    </span>
+                    <span data-ai-banner-count="true" class="shrink-0 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 font-mono text-[10px] font-black uppercase tracking-widest tabular-nums">
+                        ${list.length} LIVE ${playWord} READY
+                    </span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                        type="button"
+                        data-open-ai-slate="true"
+                        onclick="window.openTerminalAiSlateModal()"
+                        class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-cyanAccent to-emerald-400 hover:from-white hover:to-emerald-300 text-background font-mono text-[11px] font-black uppercase tracking-widest shadow-[0_0_20px_rgba(6,182,212,0.35)] hover:shadow-[0_0_28px_rgba(16,185,129,0.5)] transition-all cursor-pointer whitespace-nowrap"
+                    >
+                        <span>&#9889; OPEN AI SLATE</span>
+                    </button>
+                    <a
+                        href="ledger.html"
+                        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/50 text-slate-200 hover:text-cyanAccent font-mono text-[10px] font-black uppercase tracking-widest transition-all no-underline whitespace-nowrap"
+                    >
+                        <span>View Verified Record &rarr;</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+    `;
+
+    // Populate Modal Grid
+    if (modalGrid) {
+        modalGrid.innerHTML = list.map((pick, idx) => renderTerminalAiPickCardHtml(pick, idx)).join('');
+    }
+}
+
+window.askAiAboutTerminalPick = function(pickIdx) {
+    const pick = window.terminalAiPicksList[pickIdx];
+    if (!pick) return;
+    const prompt = buildAskAiPickPrompt(pick);
+    if (typeof window.closeTerminalAiSlateModal === 'function') {
+        window.closeTerminalAiSlateModal();
+    }
+    if (typeof window.openTerminalAIWithPrompt === 'function') {
+        window.openTerminalAIWithPrompt(prompt);
+    } else {
+        window.location.href = `terminal-ai.html?q=${encodeURIComponent(prompt)}`;
+    }
+};
+
+window.logTerminalAiPickToTracker = async function(pickIdx, btnEl) {
+    const pick = window.terminalAiPicksList[pickIdx];
+    if (!pick) return;
+
+    const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+    if (!activeDb || !activeDb.auth) {
+        showTerminalAiPicksToast('Database client unavailable — refresh and try again.', false);
+        return;
+    }
+
+    let resolvedEmail = (typeof userEmail === 'string' && userEmail) ? userEmail : '';
+    if (!resolvedEmail) {
+        try {
+            const { data: { session } } = await activeDb.auth.getSession();
+            resolvedEmail = session?.user?.email || '';
+            if (resolvedEmail) userEmail = resolvedEmail;
+        } catch (_e) {}
+    }
+
+    if (!resolvedEmail) {
+        showTerminalAiPicksToast('Sign in to save Terminal AI picks to your Tracker.', false);
+        if (typeof window.openAuthModal === 'function') {
+            window.openAuthModal('signin');
+        } else {
+            window.location.href = 'login.html';
+        }
+        return;
+    }
+
+    const originalText = btnEl ? btnEl.innerHTML : '+ Log to Tracker';
+    if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = 'SAVING...';
+    }
+
+    try {
+        const payload = buildTrackerLedgerPayload(pick, resolvedEmail);
+        const { error } = await activeDb.from('user_tracker_ledger').insert([payload]);
+        if (error) throw error;
+
+        trackedTerminalAiPickKeys.add(getTerminalAiPickKey(pick));
+        if (pick.source_id && pick.pick_side) {
+            trackedTerminalAiPickKeys.add(`src:${String(pick.source_id).trim()}|${String(pick.pick_side).trim()}`);
+        }
+
+        if (btnEl) {
+            btnEl.innerHTML = '&#10003; TRACKED';
+            btnEl.disabled = true;
+            btnEl.className = 'py-2 px-2.5 rounded-xl border font-mono text-[10px] font-black uppercase tracking-wider transition-all text-center whitespace-nowrap bg-neon/20 border-neon/60 text-neon cursor-default';
+        }
+        showTerminalAiPicksToast(`✓ Tracked ${pick.pick_side} ($100) — Auto-grading enabled`, true);
+    } catch (err) {
+        console.error('Tracker Ledger Insert Error:', err);
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = originalText;
+        }
+        showTerminalAiPicksToast(err.message || 'Unable to log pick to tracker.', false);
+    }
+};
+
+window.fetchTerminalAiPicks = async function() {
+    const section = document.getElementById('terminal-ai-picks-section');
+    if (!section) return;
+
+    try {
+        const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+        if (!activeDb) {
+            renderTerminalAiPicksSection([]);
+            return;
+        }
+
+        // Wait for auth.js async Supabase client readiness (getSession awaits supabaseReadyPromise)
+        let resolvedEmail = (typeof userEmail === 'string' && userEmail) ? userEmail : '';
+        if (activeDb.auth && typeof activeDb.auth.getSession === 'function') {
+            try {
+                const { data: { session } } = await activeDb.auth.getSession();
+                if (session?.user?.email) {
+                    resolvedEmail = session.user.email;
+                    userEmail = resolvedEmail;
+                }
+            } catch (_e) {}
+        }
+
+        const liveDb = window.db || activeDb;
+        const { data, error } = await liveDb
+            .from('verified_system_ledger')
+            .select('*')
+            .eq('vertical', 'terminal_ai')
+            .eq('status', 'OPEN')
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        const picks = Array.isArray(data) ? data : [];
+
+        // Pre-mark any picks the signed-in user already tracked in user_tracker_ledger
+        if (resolvedEmail && picks.length > 0) {
+            try {
+                const { data: trackedRows } = await liveDb
+                    .from('user_tracker_ledger')
+                    .select('source_id,pick_side')
+                    .eq('user_email', resolvedEmail)
+                    .eq('vertical', 'sports')
+                    .eq('status', 'OPEN');
+                if (Array.isArray(trackedRows)) {
+                    trackedRows.forEach((tr) => {
+                        if (tr && tr.source_id && tr.pick_side) {
+                            trackedTerminalAiPickKeys.add(`src:${String(tr.source_id).trim()}|${String(tr.pick_side).trim()}`);
+                        }
+                    });
+                }
+            } catch (_e) {}
+        }
+
+        window.terminalAiPicksList = picks;
+        window.terminalAiPicksMap = buildTerminalAiPicksMap(picks);
+
+        renderTerminalAiPicksSection(picks);
+
+        // Cross-badge Live Scoreboard cards & top ESPN ticker immediately
+        if (typeof window.renderBridgeBoard === 'function') {
+            window.renderBridgeBoard();
+        }
+        if (typeof window.renderLiveTicker === 'function') {
+            window.renderLiveTicker();
+        }
+    } catch (err) {
+        console.error('Terminal AI Picks Fetch Error:', err);
+        window.terminalAiPicksList = [];
+        window.terminalAiPicksMap = new Map();
+        renderTerminalAiPicksSection([]);
+    }
+};
+
 window.addEventListener('DOMContentLoaded', () => {
     window.fetchESPNLiveScores();
+    window.fetchTerminalAiPicks();
     initScoreboardAutoScroll();
     setInterval(window.fetchESPNLiveScores, 60000);
+    setInterval(window.fetchTerminalAiPicks, 120000);
 
     setInterval(() => { if (currentActiveTab === 'sports-ev') loadLiveTelemetry(false); }, 30000); 
     setInterval(() => { if (currentActiveTab === 'sports-arb') loadArbTelemetry(false); }, 30000); 
