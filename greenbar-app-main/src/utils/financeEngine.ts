@@ -17,6 +17,7 @@ import type {
   Transaction,
   UserEntitlement,
 } from '../types/finance.ts';
+import { isMobileStoreApp } from './platform';
 
 export const DEFAULT_CATEGORIES = [
   'Housing',
@@ -3945,7 +3946,7 @@ export function launchStripeCheckout(
   user?: StripeCheckoutUserInput | null
 ): string {
   const checkoutUrl = buildStripePaymentLinkUrl(plan, user);
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined' && !isMobileStoreApp()) {
     window.location.href = checkoutUrl;
   }
   return checkoutUrl;

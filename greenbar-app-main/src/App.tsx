@@ -60,6 +60,7 @@ import {
   launchStripeCheckout,
   resolveCategoryMetadata,
 } from './utils/financeEngine';
+import { initMobileStorePlatformDetection, isMobileStoreApp } from './utils/platform';
 import {
   DEFAULT_PARTNER_REFERRAL_OFFERS,
   normalizePartnerReferralOffers,
@@ -458,8 +459,12 @@ export default function App() {
     setAuditTriggerVersion((v) => v + 1);
   };
 
+  // Capture ?platform=android / ?platform=ios override into sessionStorage immediately on first load
+  const mobileStoreApp = initMobileStorePlatformDetection();
+
   // Handle ?plan=pdf_drops or ?plan=pro_annual query parameters & post-sign-in Stripe Checkout redirect
   useEffect(() => {
+    if (isMobileStoreApp()) return;
     try {
       const params = new URLSearchParams(window.location.search);
       const urlPlan = params.get('plan');
@@ -481,7 +486,7 @@ export default function App() {
   const activeUserFullName = cloudVault.user?.fullName || '';
 
   useEffect(() => {
-    if (!pendingCheckoutPlan) return;
+    if (!pendingCheckoutPlan || isMobileStoreApp()) return;
     if (activeUserId) {
       const planToLaunch = pendingCheckoutPlan;
       try {
@@ -1772,22 +1777,24 @@ export default function App() {
                         setIsCloudVaultModalOpen(true);
                       }}
                     />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsMobileSidebarOpen(false);
-                        setIsUpgradeModalOpen(true);
-                      }}
-                      className="w-full inline-flex items-center justify-between px-3 py-2 text-xs font-semibold rounded-md border border-[#E2E8F0] dark:border-[#1E293B] bg-slate-50 dark:bg-[#0B111E] text-slate-700 dark:text-slate-200 hover:border-[#00A86B] dark:hover:border-[#10B981] transition-colors cursor-pointer"
-                    >
-                      <span className="inline-flex items-center gap-1.5">
-                        <CreditCard className="w-3.5 h-3.5 text-[#F59E0B]" />
-                        <span>Billing &amp; Upgrade</span>
-                      </span>
-                      <span className="font-mono text-[11px] font-bold text-[#00A86B] dark:text-[#10B981]">
-                        {getPlanTierBadgeLabel(entitlement.planTier)}
-                      </span>
-                    </button>
+                    {!mobileStoreApp && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsMobileSidebarOpen(false);
+                          setIsUpgradeModalOpen(true);
+                        }}
+                        className="w-full inline-flex items-center justify-between px-3 py-2 text-xs font-semibold rounded-md border border-[#E2E8F0] dark:border-[#1E293B] bg-slate-50 dark:bg-[#0B111E] text-slate-700 dark:text-slate-200 hover:border-[#00A86B] dark:hover:border-[#10B981] transition-colors cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <CreditCard className="w-3.5 h-3.5 text-[#F59E0B]" />
+                          <span>Billing &amp; Upgrade</span>
+                        </span>
+                        <span className="font-mono text-[11px] font-bold text-[#00A86B] dark:text-[#10B981]">
+                          {getPlanTierBadgeLabel(entitlement.planTier)}
+                        </span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Navigation Tabs List */}
@@ -2108,6 +2115,11 @@ export default function App() {
         accounts={accounts}
         userEmail={cloudVault.user?.email}
         userId={cloudVault.user?.id}
+        onOpenAuthModal={() => {
+          setIsUpgradeModalOpen(false);
+          setAuthModalInitialTab('signin');
+          setIsCloudVaultModalOpen(true);
+        }}
         onApplyEntitlement={(nextEnt, toastMessage) => {
           setEntitlement(nextEnt);
           setAuditTriggerVersion((v) => v + 1);
@@ -2184,6 +2196,11 @@ export default function App() {
         onOpenUpgradeModal={() => {
           setIsSettingsModalOpen(false);
           setIsUpgradeModalOpen(true);
+        }}
+        onOpenAuthModal={() => {
+          setIsSettingsModalOpen(false);
+          setAuthModalInitialTab('signin');
+          setIsCloudVaultModalOpen(true);
         }}
         onOpenComplianceModal={() => setIsComplianceModalOpen(true)}
         onLockToWelcomeScreen={() => {

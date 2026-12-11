@@ -42,6 +42,7 @@ import {
   parseStatementTextDeterministically,
 } from '../utils/financeEngine';
 import { resolveApiUrl } from '../lib/supabase';
+import { isMobileStoreApp, MOBILE_STORE_SYNC_MESSAGE } from '../utils/platform';
 import { SAMPLE_BROKERAGE_CSV, SAMPLE_STATEMENT_CSV } from '../utils/demoData';
 import { formatCurrency } from './OverviewTab';
 
@@ -436,17 +437,19 @@ export const BankSyncModal: React.FC<BankSyncModalProps> = ({
               >
                 {planBadgeLabel}
               </span>
-              <button
-                type="button"
-                data-testid="bank-modal-upgrade-manage-btn"
-                onClick={() => {
-                  onClose();
-                  onOpenUpgradeModal();
-                }}
-                className="text-[11px] font-bold text-[#00A86B] dark:text-[#10B981] hover:underline cursor-pointer"
-              >
-                Upgrade / Manage Plan →
-              </button>
+              {!isMobileStoreApp() && (
+                <button
+                  type="button"
+                  data-testid="bank-modal-upgrade-manage-btn"
+                  onClick={() => {
+                    onClose();
+                    onOpenUpgradeModal();
+                  }}
+                  className="text-[11px] font-bold text-[#00A86B] dark:text-[#10B981] hover:underline cursor-pointer"
+                >
+                  Upgrade / Manage Plan →
+                </button>
+              )}
             </div>
             <h2
               id="bank-sync-modal-title"
@@ -503,6 +506,28 @@ export const BankSyncModal: React.FC<BankSyncModalProps> = ({
                   />
                 );
               })}
+            </div>
+          </div>
+        ) : isMobileStoreApp() ? (
+          <div
+            data-testid="bank-modal-mobile-store-notice"
+            className="p-3.5 rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] space-y-2.5"
+          >
+            <p className="text-xs font-medium text-slate-700 dark:text-slate-200">
+              {MOBILE_STORE_SYNC_MESSAGE}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="bank-modal-use-free-statement-drop-btn"
+                onClick={() => {
+                  onClose();
+                  onOpenStatementDropModal();
+                }}
+                className="px-3.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#00A86B] rounded-md transition-colors cursor-pointer"
+              >
+                Use Free PDF / CSV Statement Drop
+              </button>
             </div>
           </div>
         ) : (
@@ -2145,6 +2170,7 @@ interface UpgradeModalProps {
   accounts: Account[];
   userEmail?: string;
   userId?: string;
+  onOpenAuthModal?: () => void;
   onApplyEntitlement: (nextEntitlement: UserEntitlement, toastMessage?: string) => void;
   onDisconnectLiveBankFeedsOnCancel: () => void;
 }
@@ -2156,6 +2182,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
   accounts,
   userEmail,
   userId,
+  onOpenAuthModal,
   onApplyEntitlement,
   onDisconnectLiveBankFeedsOnCancel,
 }) => {
@@ -2166,6 +2193,77 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
 
   const planBadgeLabel = getPlanTierBadgeLabel(entitlement.planTier);
   const guardrail = evaluateLiveBankMarginGuardrail({ entitlement, accounts });
+
+  if (isMobileStoreApp()) {
+    return (
+      <div
+        className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="upgrade-greenbar-modal-title"
+      >
+        <div className="modal-scale-fade-enter bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-xl max-w-md w-full p-6 space-y-5 my-8">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <span
+                data-testid="upgrade-modal-current-plan-badge"
+                className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 text-[#00A86B] dark:text-[#10B981] border border-[#00A86B]/30 mb-1.5"
+              >
+                Current Plan: {planBadgeLabel}
+              </span>
+              <h2
+                id="upgrade-greenbar-modal-title"
+                className="text-lg font-bold text-[#0F172A] dark:text-slate-100"
+              >
+                GreenBar Account Sync
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close account sync modal"
+              className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div
+            data-testid="mobile-store-compliance-notice"
+            className="p-4 rounded-xl bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] space-y-3"
+          >
+            <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+              {MOBILE_STORE_SYNC_MESSAGE}
+            </p>
+            {userEmail ? (
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                Signed in as <span className="font-semibold text-[#0F172A] dark:text-slate-100">{userEmail}</span>
+              </div>
+            ) : onOpenAuthModal ? (
+              <button
+                type="button"
+                data-testid="mobile-store-signin-btn"
+                onClick={onOpenAuthModal}
+                className="w-full py-2.5 px-4 text-xs font-bold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-lg transition-colors cursor-pointer"
+              >
+                Sign In to Sync Account
+              </button>
+            ) : null}
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-[#0B111E] hover:bg-slate-200 dark:hover:bg-[#1E293B] rounded-lg transition-colors cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const handleCheckout = (tier: 'classic_pro' | 'live_sync_pass') => {
     setErrorMsg('');

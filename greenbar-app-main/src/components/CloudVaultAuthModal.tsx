@@ -24,6 +24,7 @@ import {
   PlanTier,
 } from '../types/finance';
 import { getPlanTierBadgeLabel } from '../utils/financeEngine';
+import { isMobileStoreApp } from '../utils/platform';
 
 interface MonarchAccountDropdownProps {
   user: CloudVaultUser | null;
@@ -241,25 +242,27 @@ export const MonarchAccountDropdown: React.FC<MonarchAccountDropdownProps> = ({
               <span>⚙️ Settings</span>
             </button>
 
-            {/* 3. 💳 Billing & Upgrade */}
-            <button
-              type="button"
-              role="menuitem"
-              data-testid="menu-item-upgrade-plan"
-              onClick={() => {
-                setIsOpen(false);
-                onOpenUpgradeModal();
-              }}
-              className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E293B] rounded-lg transition-colors cursor-pointer"
-            >
-              <span className="flex items-center gap-2.5">
-                <Sparkles className="w-4 h-4 text-[#00A86B] dark:text-[#10B981]" />
-                <span>💳 Billing &amp; Upgrade</span>
-              </span>
-              <span className="text-[11px] font-mono text-[#00A86B] dark:text-[#10B981]">
-                {planTier === 'free' ? '$4.99' : 'Manage →'}
-              </span>
-            </button>
+            {/* 3. 💳 Billing & Upgrade (Web & Desktop only — hidden in native mobile store apps) */}
+            {!isMobileStoreApp() && (
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="menu-item-upgrade-plan"
+                onClick={() => {
+                  setIsOpen(false);
+                  onOpenUpgradeModal();
+                }}
+                className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E293B] rounded-lg transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <Sparkles className="w-4 h-4 text-[#00A86B] dark:text-[#10B981]" />
+                  <span>💳 Billing &amp; Upgrade</span>
+                </span>
+                <span className="text-[11px] font-mono text-[#00A86B] dark:text-[#10B981]">
+                  {planTier === 'free' ? '$4.99' : 'Manage →'}
+                </span>
+              </button>
+            )}
           </div>
 
           {/* Bottom Divider Line + Crimson ↪ Sign out & Delete Account */}
@@ -573,7 +576,7 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
           </button>
         </div>
 
-        {!user && pendingCheckoutPlan && (
+        {!user && pendingCheckoutPlan && !isMobileStoreApp() && (
           <div
             data-testid="pending-checkout-plan-banner"
             className="p-3.5 rounded-lg bg-emerald-50/90 dark:bg-emerald-950/40 border border-[#00A86B]/40 flex items-start gap-2.5 text-xs"

@@ -50,6 +50,7 @@ import {
   launchStripeCheckout,
 } from '../utils/financeEngine';
 import { resolveApiUrl, submitBugReportToSupabase } from '../lib/supabase';
+import { isMobileStoreApp, MOBILE_STORE_SYNC_MESSAGE } from '../utils/platform';
 
 export type ConsumerSettingsSection =
   | 'profile'
@@ -289,6 +290,7 @@ interface ConsumerSettingsModalProps {
   onResetToDemo: () => void;
   onWipeAllData: () => void;
   onOpenUpgradeModal: () => void;
+  onOpenAuthModal?: () => void;
   onOpenComplianceModal: () => void;
   onLockToWelcomeScreen: () => void;
   referralOffers: PartnerReferralOffer[];
@@ -357,6 +359,7 @@ export const ConsumerSettingsModal: React.FC<ConsumerSettingsModalProps> = ({
   onResetToDemo,
   onWipeAllData,
   onOpenUpgradeModal,
+  onOpenAuthModal,
   onOpenComplianceModal,
   onLockToWelcomeScreen,
   referralOffers,
@@ -781,6 +784,8 @@ export const ConsumerSettingsModal: React.FC<ConsumerSettingsModalProps> = ({
     { id: 'security', label: 'Security', icon: <ShieldCheck className="w-4 h-4" /> },
   ];
 
+  const mobileStoreApp = isMobileStoreApp();
+
   const HOUSEHOLD_NAV: Array<{
     id: ConsumerSettingsSection;
     label: string;
@@ -791,8 +796,14 @@ export const ConsumerSettingsModal: React.FC<ConsumerSettingsModalProps> = ({
     { id: 'merchants', label: 'Merchants', icon: <Store className="w-4 h-4" /> },
     { id: 'rules', label: 'Rules', icon: <Wand2 className="w-4 h-4" /> },
     { id: 'data', label: 'Data', icon: <Database className="w-4 h-4" /> },
-    { id: 'billing', label: 'Billing', icon: <CreditCard className="w-4 h-4" /> },
-    { id: 'gift', label: 'Gift GreenBar', icon: <Gift className="w-4 h-4" /> },
+    {
+      id: 'billing',
+      label: mobileStoreApp ? 'Account Plan' : 'Billing',
+      icon: <CreditCard className="w-4 h-4" />,
+    },
+    ...(!mobileStoreApp
+      ? [{ id: 'gift' as ConsumerSettingsSection, label: 'Gift GreenBar', icon: <Gift className="w-4 h-4" /> }]
+      : []),
     ...(enableCustomerReferralsTab
       ? [{ id: 'referrals' as ConsumerSettingsSection, label: 'Referrals', icon: <Share2 className="w-4 h-4" /> }]
       : []),
@@ -822,7 +833,9 @@ export const ConsumerSettingsModal: React.FC<ConsumerSettingsModalProps> = ({
               Settings
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Manage your account profile, household institutions, categories, merchant rules, and billing
+              {mobileStoreApp
+                ? 'Manage your account profile, household institutions, categories, merchant rules, and account sync'
+                : 'Manage your account profile, household institutions, categories, merchant rules, and billing'}
             </p>
           </div>
           <button
@@ -2120,151 +2133,203 @@ export const ConsumerSettingsModal: React.FC<ConsumerSettingsModalProps> = ({
               <div className="max-w-2xl space-y-6" data-testid="settings-panel-billing">
                 <div>
                   <h3 className="text-lg font-bold text-[#0F172A] dark:text-slate-100">
-                    Billing
+                    {mobileStoreApp ? 'Account Plan & Sync' : 'Billing'}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Manage your GreenBar plan, payment method, and Stripe receipts
+                    {mobileStoreApp
+                      ? 'View your synced GreenBar account tier and unlocked features'
+                      : 'Manage your GreenBar plan, payment method, and Stripe receipts'}
                   </p>
                 </div>
 
-                {/* Plan Summary Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-slate-50 dark:bg-[#0B111E]">
-                    <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      Current Plan
-                    </div>
-                    <div className="mt-1 text-sm font-bold text-[#00A86B] dark:text-[#10B981]">
-                      {entitlement.planTier === 'live_sync_pass'
-                        ? 'Live Bank Sync Pass — Active'
-                        : entitlement.planTier === 'classic_pro'
-                        ? 'Classic Pro Lifetime — Active'
-                        : 'Free Tier'}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-slate-400">
-                      {entitlement.planTier === 'live_sync_pass'
-                        ? `${guardrail.usedInstitutionsCount} of 3 Live Banks Used`
-                        : 'Unlimited PDF/CSV drops'}
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-slate-50 dark:bg-[#0B111E]">
-                    <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      Payment Method
-                    </div>
-                    <div className="mt-1 text-sm font-bold text-[#0F172A] dark:text-slate-100">
-                      {entitlement.planTier === 'free'
-                        ? 'No card required'
-                        : 'Card ending in •••• 4242'}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-slate-400">
-                      Secured via Stripe Checkout &amp; Link
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-slate-50 dark:bg-[#0B111E]">
-                    <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      Next Payment
-                    </div>
-                    <div className="mt-1 text-sm font-bold text-[#0F172A] dark:text-slate-100">
-                      {entitlement.planTier === 'live_sync_pass'
-                        ? 'Dec 7, 2027 ($19.99)'
-                        : entitlement.planTier === 'classic_pro'
-                        ? 'None (Owned Forever)'
-                        : '$0.00'}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-slate-400">
-                      Zero bloated monthly fees
-                    </div>
-                  </div>
-                </div>
-
-                {/* Upgrade / Manage Subscription (Stripe Portal) Action */}
-                <div className="p-4 rounded-xl border border-[#00A86B]/30 bg-emerald-50/40 dark:bg-[#0B111E] space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <div className="text-sm font-bold text-[#0F172A] dark:text-slate-100">
-                        Upgrade or Manage Your GreenBar Plan
+                {mobileStoreApp ? (
+                  <div className="space-y-4">
+                    <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-slate-50 dark:bg-[#0B111E]">
+                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        Current Plan
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Unlock Classic Pro ($4.99 One-Time) or Live Bank Sync Pass ($19.99/Year — 80%
-                        cheaper than Monarch)
+                      <div className="mt-1 text-sm font-bold text-[#00A86B] dark:text-[#10B981]">
+                        {entitlement.planTier === 'live_sync_pass'
+                          ? 'Live Bank Sync Pass — Active'
+                          : entitlement.planTier === 'classic_pro'
+                          ? 'Classic Pro Lifetime — Active'
+                          : 'Free Tier'}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-slate-400">
+                        {entitlement.planTier === 'live_sync_pass'
+                          ? `${guardrail.usedInstitutionsCount} of 3 Live Banks Used`
+                          : 'Synced via your GreenBar Cloud Vault account'}
+                      </div>
+                    </div>
+
+                    <div
+                      data-testid="settings-mobile-store-compliance-notice"
+                      className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#0B111E] space-y-3"
+                    >
+                      <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                        {MOBILE_STORE_SYNC_MESSAGE}
                       </p>
+                      {user?.email ? (
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                          Signed in as{' '}
+                          <span className="font-semibold text-[#0F172A] dark:text-slate-100">
+                            {user.email}
+                          </span>
+                        </div>
+                      ) : onOpenAuthModal ? (
+                        <button
+                          type="button"
+                          data-testid="settings-mobile-store-signin-btn"
+                          onClick={onOpenAuthModal}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-lg transition-colors cursor-pointer"
+                        >
+                          Sign In to Sync Account
+                        </button>
+                      ) : null}
                     </div>
-                    <button
-                      type="button"
-                      data-testid="billing-open-upgrade-portal-btn"
-                      onClick={() => {
-                        onClose();
-                        onOpenUpgradeModal();
-                      }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-[#00A86B] hover:bg-[#008f5a] active:scale-[0.98] rounded-lg transition-all cursor-pointer"
-                    >
-                      <Sparkles className="w-4 h-4" />
-                      <span>Compare Plans &amp; Manage Subscription</span>
-                    </button>
                   </div>
-
-                  <div className="pt-2 border-t border-[#00A86B]/20 flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      data-testid="billing-checkout-classic-pro-btn"
-                      data-payment-link={buildStripePaymentLinkUrl('classic_pro', user)}
-                      onClick={() => launchStripeCheckout('classic_pro', user)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#0F172A] bg-[#F59E0B] hover:bg-[#d97706] active:scale-[0.98] rounded-lg transition-all cursor-pointer"
-                    >
-                      <span>Unlock $4.99 One-Time (Unlimited PDF Drops)</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      data-testid="billing-checkout-live-sync-pass-btn"
-                      data-payment-link={buildStripePaymentLinkUrl('live_sync_pass', user)}
-                      onClick={() => launchStripeCheckout('live_sync_pass', user)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-[#00A86B] hover:bg-[#008f5a] active:scale-[0.98] rounded-lg transition-all cursor-pointer"
-                    >
-                      <span>Unlock $19.99/yr (GreenBar Pro Annual)</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Receipts History Card */}
-                <div className="border border-[#E2E8F0] dark:border-[#1E293B] rounded-xl overflow-hidden">
-                  <div className="px-4 py-3 bg-slate-50 dark:bg-[#0B111E] border-b border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#0F172A] dark:text-slate-100">
-                      Receipts
-                    </span>
-                    <span className="text-[11px] text-slate-400">Stripe Verified Invoices</span>
-                  </div>
-                  <div className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
-                    <div className="px-4 py-3 flex items-center justify-between text-xs bg-white dark:bg-[#111A2E]">
-                      <div>
-                        <div className="font-bold text-[#0F172A] dark:text-slate-100">
+                ) : (
+                  <>
+                    {/* Plan Summary Grid */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                      <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-slate-50 dark:bg-[#0B111E]">
+                        <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          Current Plan
+                        </div>
+                        <div className="mt-1 text-sm font-bold text-[#00A86B] dark:text-[#10B981]">
                           {entitlement.planTier === 'live_sync_pass'
-                            ? 'GreenBar Live Bank Sync Pass (Annual)'
-                            : 'GreenBar Classic Pro — Lifetime Unlock'}
+                            ? 'Live Bank Sync Pass — Active'
+                            : entitlement.planTier === 'classic_pro'
+                            ? 'Classic Pro Lifetime — Active'
+                            : 'Free Tier'}
                         </div>
-                        <div className="text-[11px] text-slate-500">
-                          2026-12-07 · Invoice #GB-2026-8841
+                        <div className="mt-0.5 text-[11px] text-slate-400">
+                          {entitlement.planTier === 'live_sync_pass'
+                            ? `${guardrail.usedInstitutionsCount} of 3 Live Banks Used`
+                            : 'Unlimited PDF/CSV drops'}
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <span className="font-mono font-bold text-[#0F172A] dark:text-slate-100">
-                          {entitlement.planTier === 'live_sync_pass' ? '$19.99' : '$4.99'}
-                        </span>
-                        <span className="text-[11px] font-semibold text-[#00A86B] dark:text-[#10B981]">
-                          Paid
-                        </span>
+
+                      <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-slate-50 dark:bg-[#0B111E]">
+                        <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          Payment Method
+                        </div>
+                        <div className="mt-1 text-sm font-bold text-[#0F172A] dark:text-slate-100">
+                          {entitlement.planTier === 'free'
+                            ? 'No card required'
+                            : 'Card ending in •••• 4242'}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-slate-400">
+                          Secured via Stripe Checkout &amp; Link
+                        </div>
+                      </div>
+
+                      <div className="p-4 rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] bg-slate-50 dark:bg-[#0B111E]">
+                        <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          Next Payment
+                        </div>
+                        <div className="mt-1 text-sm font-bold text-[#0F172A] dark:text-slate-100">
+                          {entitlement.planTier === 'live_sync_pass'
+                            ? 'Dec 7, 2027 ($19.99)'
+                            : entitlement.planTier === 'classic_pro'
+                            ? 'None (Owned Forever)'
+                            : '$0.00'}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-slate-400">
+                          Zero bloated monthly fees
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
+
+                    {/* Upgrade / Manage Subscription (Stripe Portal) Action */}
+                    <div className="p-4 rounded-xl border border-[#00A86B]/30 bg-emerald-50/40 dark:bg-[#0B111E] space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <div className="text-sm font-bold text-[#0F172A] dark:text-slate-100">
+                            Upgrade or Manage Your GreenBar Plan
+                          </div>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            Unlock Classic Pro ($4.99 One-Time) or Live Bank Sync Pass ($19.99/Year — 80%
+                            cheaper than Monarch)
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid="billing-open-upgrade-portal-btn"
+                          onClick={() => {
+                            onClose();
+                            onOpenUpgradeModal();
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-bold text-white bg-[#00A86B] hover:bg-[#008f5a] active:scale-[0.98] rounded-lg transition-all cursor-pointer"
+                        >
+                          <Sparkles className="w-4 h-4" />
+                          <span>Compare Plans &amp; Manage Subscription</span>
+                        </button>
+                      </div>
+
+                      <div className="pt-2 border-t border-[#00A86B]/20 flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="button"
+                          data-testid="billing-checkout-classic-pro-btn"
+                          data-payment-link={buildStripePaymentLinkUrl('classic_pro', user)}
+                          onClick={() => launchStripeCheckout('classic_pro', user)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#0F172A] bg-[#F59E0B] hover:bg-[#d97706] active:scale-[0.98] rounded-lg transition-all cursor-pointer"
+                        >
+                          <span>Unlock $4.99 One-Time (Unlimited PDF Drops)</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          type="button"
+                          data-testid="billing-checkout-live-sync-pass-btn"
+                          data-payment-link={buildStripePaymentLinkUrl('live_sync_pass', user)}
+                          onClick={() => launchStripeCheckout('live_sync_pass', user)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-[#00A86B] hover:bg-[#008f5a] active:scale-[0.98] rounded-lg transition-all cursor-pointer"
+                        >
+                          <span>Unlock $19.99/yr (GreenBar Pro Annual)</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Receipts History Card */}
+                    <div className="border border-[#E2E8F0] dark:border-[#1E293B] rounded-xl overflow-hidden">
+                      <div className="px-4 py-3 bg-slate-50 dark:bg-[#0B111E] border-b border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-between">
+                        <span className="text-xs font-bold text-[#0F172A] dark:text-slate-100">
+                          Receipts
+                        </span>
+                        <span className="text-[11px] text-slate-400">Stripe Verified Invoices</span>
+                      </div>
+                      <div className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
+                        <div className="px-4 py-3 flex items-center justify-between text-xs bg-white dark:bg-[#111A2E]">
+                          <div>
+                            <div className="font-bold text-[#0F172A] dark:text-slate-100">
+                              {entitlement.planTier === 'live_sync_pass'
+                                ? 'GreenBar Live Bank Sync Pass (Annual)'
+                                : 'GreenBar Classic Pro — Lifetime Unlock'}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              2026-12-07 · Invoice #GB-2026-8841
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <span className="font-mono font-bold text-[#0F172A] dark:text-slate-100">
+                              {entitlement.planTier === 'live_sync_pass' ? '$19.99' : '$4.99'}
+                            </span>
+                            <span className="text-[11px] font-semibold text-[#00A86B] dark:text-[#10B981]">
+                              Paid
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
-            {/* 11. GIFT GREENBAR SECTION */}
-            {activeSection === 'gift' && (
+            {/* 11. GIFT GREENBAR SECTION (Hidden in native mobile store apps) */}
+            {activeSection === 'gift' && !mobileStoreApp && (
               <div className="max-w-xl space-y-6" data-testid="settings-panel-gift">
                 <div className="p-6 rounded-2xl border border-[#E2E8F0] dark:border-[#1E293B] bg-slate-50/60 dark:bg-[#0B111E] space-y-5">
                   <div className="flex items-start gap-4">
