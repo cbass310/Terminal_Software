@@ -52,6 +52,14 @@ test('pickem.html includes Terminal Software branding, Ask Terminal Anything but
     assert.match(html, /\.dot-red/);
     assert.match(html, /\.dot-gold/);
     assert.match(html, /\.dot-silver/);
+    assert.match(html, /href="squared-circle-tycoon\.html"[^>]*>Game Info</);
+    assert.match(html, /href="mods\.html"[^>]*>Mods</);
+    assert.match(html, /href="leaderboard\.html"[^>]*>Hall of Fame</);
+    assert.match(html, /href="pickem\.html"[^>]*aria-current="page"[^>]*>Pick 'Em</);
+    assert.match(html, /href="squared-circle-tycoon\.html"[^>]*class="get-game-btn"[^>]*>Get Game</);
+
+    const sctHtml = fs.readFileSync(path.join(ROOT, 'squared-circle-tycoon.html'), 'utf8');
+    assert.match(sctHtml, /href="leaderboard\.html"[\s\S]*href="pickem\.html"[^>]*>Pick 'Em</);
 });
 
 test('sanitizePromotionText strips WWE, AEW, and TNA acronyms cleanly without leaving orphan delimiters', () => {
