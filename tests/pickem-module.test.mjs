@@ -33,10 +33,16 @@ function loadPickemHelpers() {
     return sandbox.window.TerminalPickem;
 }
 
-test('pickem.html loads Supabase v2 via jsDelivr CDN and includes required CTA, store links, and disclaimer', () => {
+test('pickem.html includes Terminal Software branding, Ask Terminal Anything button, Supabase CDN, CTA, and footer', () => {
     assert.match(html, /https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2/);
     assert.match(html, /\.from\(['"]pickem_events['"]\)/);
     assert.match(html, /\.from\(['"]pickem_matches['"]\)/);
+    assert.match(html, /assets\/images\/teminal-logo\.jpg/);
+    assert.match(html, /Terminal<span>Software<\/span>/);
+    assert.match(html, /href="terminal-ai\.html"[^>]*>\[\s*ASK TERMINAL ANYTHING\s*\]/);
+    assert.match(html, /C\.Bass Enterprises LLC \/ Terminal Software/);
+    assert.match(html, /href="privacy\.html"/);
+    assert.match(html, /href="about\.html"[^>]*>Support</);
     assert.match(html, /THINK YOU CAN BEAT TERMINAL AI\?/);
     assert.match(html, /Lock in your picks inside[\s\S]*Squared Circle Tycoon/);
     assert.match(html, /App Store/);
@@ -46,6 +52,19 @@ test('pickem.html loads Supabase v2 via jsDelivr CDN and includes required CTA, 
     assert.match(html, /\.dot-red/);
     assert.match(html, /\.dot-gold/);
     assert.match(html, /\.dot-silver/);
+});
+
+test('sanitizePromotionText strips WWE, AEW, and TNA acronyms cleanly without leaving orphan delimiters', () => {
+    const api = loadPickemHelpers();
+
+    assert.equal(api.sanitizePromotionText('WWE: CLASH IN ITALY'), 'CLASH IN ITALY');
+    assert.equal(api.sanitizePromotionText('WWE: BACKLASH 2026'), 'BACKLASH 2026');
+    assert.equal(api.sanitizePromotionText('AEW Worlds End'), 'Worlds End');
+    assert.equal(api.sanitizePromotionText('TNA - Bound For Glory'), 'Bound For Glory');
+    assert.equal(api.sanitizePromotionText('World Championship (AEW)'), 'World Championship');
+    assert.equal(api.sanitizePromotionText('WWE / TNA Crossover Event'), 'Crossover Event');
+    assert.equal(api.sanitizePromotionText('WRESTLEMANIA 42: LAS VEGAS'), 'WRESTLEMANIA 42: LAS VEGAS');
+    assert.equal(api.sanitizePromotionText('aew: dynamite special'), 'dynamite special');
 });
 
 test('TerminalPickem pure helpers resolve statuses, colors, sorting, and competitor matching accurately', () => {
@@ -90,13 +109,13 @@ test('TerminalPickem pure helpers resolve statuses, colors, sorting, and competi
     assert.equal(api.resolveCompetitorSide(null, 'Alpha', 'Beta'), null);
 });
 
-test('renderMatchCardHtml highlights [TERMINAL AI PICK], final winners, AI hits/misses, and escapes XSS', () => {
+test('renderMatchCardHtml highlights [ TERMINAL AI PICK ], green/red grading, strips acronyms, and escapes XSS', () => {
     const api = loadPickemHelpers();
 
     const openHtml = api.renderMatchCardHtml(
         {
             id: 2,
-            match_title: 'World Title <script>alert(1)</script>',
+            match_title: 'AEW World Title <script>alert(1)</script>',
             wrestler_a: 'Kyle Fletcher',
             wrestler_b: 'MJF',
             points: 150,
@@ -107,14 +126,15 @@ test('renderMatchCardHtml highlights [TERMINAL AI PICK], final winners, AI hits/
         false
     );
     assert.ok(!openHtml.includes('<script>alert(1)</script>'), 'raw script tag must be escaped');
+    assert.ok(!/\bAEW\b/i.test(openHtml), 'AEW acronym must be sanitized from match title');
     assert.match(openHtml, /150 PTS/);
     assert.match(openHtml, /data-side="b" data-ai-pick="true" data-winner="false"/);
-    assert.match(openHtml, /\[TERMINAL AI PICK\]/);
+    assert.match(openHtml, /\[\s*TERMINAL AI PICK\s*\]/);
 
     const finalHitHtml = api.renderMatchCardHtml(
         {
             id: 9,
-            match_title: 'Main Event',
+            match_title: 'WWE Main Event',
             wrestler_a: 'Cody Rhodes',
             wrestler_b: 'Roman Reigns',
             points: 200,
@@ -124,15 +144,17 @@ test('renderMatchCardHtml highlights [TERMINAL AI PICK], final winners, AI hits/
         1,
         true
     );
+    assert.ok(!/\bWWE\b/i.test(finalHitHtml), 'WWE acronym must be sanitized from match title');
+    assert.match(finalHitHtml, /is-graded-hit/);
     assert.match(finalHitHtml, /is-winner/);
     assert.match(finalHitHtml, /is-loser/);
     assert.match(finalHitHtml, /WINNER/);
-    assert.match(finalHitHtml, /TERMINAL AI: HIT/);
+    assert.match(finalHitHtml, /TERMINAL AI: HIT \(\+200 PTS\)/);
 
     const finalMissHtml = api.renderMatchCardHtml(
         {
             id: 10,
-            match_title: 'Co-Main Event',
+            match_title: 'TNA Co-Main Event',
             wrestler_a: 'CM Punk',
             wrestler_b: 'Seth Rollins',
             points: 100,
@@ -142,7 +164,11 @@ test('renderMatchCardHtml highlights [TERMINAL AI PICK], final winners, AI hits/
         2,
         true
     );
-    assert.match(finalMissHtml, /TERMINAL AI: MISS/);
+    assert.ok(!/\bTNA\b/i.test(finalMissHtml), 'TNA acronym must be sanitized from match title');
+    assert.match(finalMissHtml, /is-graded-miss/);
+    assert.match(finalMissHtml, /is-ai-miss/);
+    assert.match(finalMissHtml, /AI MISS/);
+    assert.match(finalMissHtml, /TERMINAL AI: MISS \(0 PTS\)/);
 
     const summary = api.summarizeEventMatches(
         [
