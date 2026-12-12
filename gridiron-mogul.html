@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#020617">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Terminal">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="description" content="Gridiron Mogul — Pro Football Owner RPG &amp; Front-Office Simulator powered by the Terminal Mogul Engine. Manage a 6-Book Master Ledger, navigate boardroom politics, build a stadium empire, and chase the Lombardi.">
+    <meta property="og:title" content="Gridiron Mogul | Pro Football Owner RPG &amp; Front-Office Simulator">
+    <meta property="og:description" content="Own the Franchise. Rule the League. Coming soon to Web/PWA, iOS, and Android from Terminal Software.">
+    <meta property="og:image" content="https://terminalsoftware.online/assets/gridiron-mogul/capsule-main.webp">
+    <title>Gridiron Mogul | Coming Soon — Terminal Software</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Montserrat:ital,wght@0,800;0,900;1,900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        obsidian: '#05080A',
+                        obsidianCard: '#070B0E',
+                        background: '#05080A',
+                        studio: '#070B0E',
+                        emeraldMogul: '#10B981',
+                        goldMogul: '#F59E0B',
+                        brand: { DEFAULT: '#F59E0B', hover: '#D97706' },
+                        cyanAccent: '#06b6d4',
+                        neon: '#39FF14'
+                    },
+                    fontFamily: {
+                        impact: ['Oswald', 'sans-serif'],
+                        heading: ['Montserrat', 'sans-serif'],
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+                        mono: ['"Space Mono"', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #05080A;
+        }
+        .mogul-headline {
+            text-wrap: balance;
+        }
+        .mogul-grid-bg {
+            background-image:
+                linear-gradient(to right, rgba(16, 185, 129, 0.04) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(16, 185, 129, 0.04) 1px, transparent 1px);
+            background-size: 48px 48px;
+        }
+        .mogul-panel {
+            background: linear-gradient(165deg, rgba(12, 18, 22, 0.94) 0%, rgba(7, 11, 14, 0.98) 100%);
+        }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "VideoGame",
+      "name": "Gridiron Mogul",
+      "description": "Pro Football Owner RPG & Front-Office Simulator powered by the Terminal Mogul Engine. Manage a 6-Book Master Ledger, navigate locker room politics, build a stadium empire, and chase the Lombardi.",
+      "applicationCategory": "Game",
+      "operatingSystem": "Web, iOS, Android",
+      "gamePlatform": ["Web / PWA", "iOS", "Android"],
+      "genre": ["Simulation", "Sports", "RPG", "Strategy"],
+      "publisher": {
+        "@type": "Organization",
+        "name": "Terminal Software",
+        "url": "https://terminalsoftware.online"
+      }
+    }
+    </script>
+</head>
+<body class="bg-obsidian text-slate-200 font-sans antialiased selection:bg-emeraldMogul selection:text-obsidian flex flex-col min-h-screen relative overflow-x-clip">
+
+    <!-- GLOBAL NAVIGATION -->
+    <nav id="global-nav" class="bg-obsidian/85 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
+
+    <!-- ===================================================================== -->
+    <!-- 1. HERO SECTION — OWNER'S SKYBOX FULL-BLEED BACKDROP                  -->
+    <!-- ===================================================================== -->
+    <header class="relative overflow-hidden border-b border-white/10">
+        <!-- Full-bleed Skybox Background Image -->
+        <div class="absolute inset-0 z-0 bg-[#05080A]">
+            <img
+                src="assets/gridiron-mogul/hero-skybox.webp"
+                alt="Gridiron Mogul Executive Owner's Skybox overlooking a floodlit pro football stadium"
+                referrerpolicy="no-referrer"
+                class="w-full h-full object-cover object-[72%_center] sm:object-right scale-[1.01]"
+            >
+            <!-- High-contrast Obsidian left-to-right & bottom scrim for 100% text legibility -->
+            <div class="absolute inset-0 bg-gradient-to-r from-[#05080A] via-[#05080A]/90 lg:via-[#05080A]/82 to-[#05080A]/35 lg:to-[#05080A]/20"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-[#05080A] via-transparent to-[#05080A]/65"></div>
+            <div class="absolute inset-0 bg-[radial-gradient(circle_at_18%_28%,rgba(16,185,129,0.12)_0%,transparent_52%)] pointer-events-none"></div>
+        </div>
+
+        <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-14 sm:pt-14 sm:pb-20 lg:pt-16 lg:pb-24">
+            <!-- Quiet Breadcrumb Navigation -->
+            <div class="flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-400 mb-8">
+                <a href="index.html" class="hover:text-emerald-400 transition-colors">Home</a>
+                <span aria-hidden="true" class="text-slate-600">/</span>
+                <a href="store.html" class="hover:text-emerald-400 transition-colors">Official Store</a>
+                <span aria-hidden="true" class="text-slate-600">/</span>
+                <a href="games.html" class="hover:text-emerald-400 transition-colors">Terminal Arcade</a>
+                <span aria-hidden="true" class="text-slate-600">/</span>
+                <span class="text-goldMogul font-bold">Gridiron Mogul</span>
+            </div>
+
+            <div class="max-w-2xl">
+                <!-- Crest Logo + Engine Lockup -->
+                <div class="flex flex-wrap items-center gap-4 mb-6">
+                    <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-[#070B0E] border border-goldMogul/40 shadow-[0_0_32px_rgba(245,158,11,0.22)] shrink-0">
+                        <img
+                            src="assets/gridiron-mogul/logo.png"
+                            alt="Gridiron Mogul Crowned Shield Crest Logo"
+                            referrerpolicy="no-referrer"
+                            class="w-full h-full object-cover"
+                        >
+                    </div>
+                    <div class="min-w-0">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emeraldMogul/15 border border-emeraldMogul/45 text-emerald-300 font-mono text-[10px] font-bold uppercase tracking-widest mb-2 shadow-[0_0_20px_rgba(16,185,129,0.2)]">
+                            <span class="w-2 h-2 rounded-full bg-goldMogul animate-pulse shadow-[0_0_8px_rgba(245,158,11,0.9)]"></span>
+                            <span>IN FINAL POLISH • COMING SOON</span>
+                        </div>
+                        <p class="font-mono text-[11px] text-slate-300 uppercase tracking-[0.16em]">
+                            Gridiron Mogul <span class="text-slate-500">·</span> <span class="text-goldMogul">Terminal Mogul Engine</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Main Headline -->
+                <h1 class="mogul-headline font-impact font-bold uppercase text-white tracking-wide leading-[1.02] text-4xl sm:text-5xl lg:text-6xl mb-5 drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]">
+                    OWN THE FRANCHISE.
+                    <span class="block text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-emerald-300 to-goldMogul">
+                        RULE THE LEAGUE.
+                    </span>
+                </h1>
+
+                <!-- Subheadline -->
+                <p class="text-base sm:text-lg text-slate-200 leading-relaxed max-w-xl mb-8">
+                    Step into the owner's box in a deep 32-team pro football business and front-office RPG. Manage a 6-Book Master Ledger, navigate locker room politics, build a stadium empire, and chase the Lombardi.
+                </p>
+
+                <!-- Primary + Secondary CTAs -->
+                <div class="flex flex-wrap items-center gap-3.5 mb-8">
+                    <a
+                        href="#waitlist"
+                        class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-emeraldMogul hover:bg-emerald-400 text-[#05080A] font-heading font-black text-xs sm:text-sm uppercase tracking-wider transition-all duration-200 shadow-[0_0_28px_rgba(16,185,129,0.35)] whitespace-nowrap"
+                    >
+                        <span>Join the Launch Waitlist</span>
+                        <span aria-hidden="true">→</span>
+                    </a>
+                    <a
+                        href="#features"
+                        class="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-[#070B0E]/85 hover:bg-white/10 text-white border border-goldMogul/45 hover:border-goldMogul font-heading font-bold text-xs sm:text-sm uppercase tracking-wider transition-all duration-200 backdrop-blur-md whitespace-nowrap"
+                    >
+                        <span>Explore Features</span>
+                    </a>
+                </div>
+
+                <!-- Platform Badges Row -->
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-2 pt-5 border-t border-white/15 font-mono text-xs text-slate-300">
+                    <span class="inline-flex items-center gap-2 text-emerald-300 font-bold">
+                        <svg class="w-4 h-4 text-emeraldMogul shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14.5 14.5 0 000 18M12 3a14.5 14.5 0 010 18"/></svg>
+                        <span>Web / PWA</span>
+                    </span>
+                    <span aria-hidden="true" class="text-slate-600">•</span>
+                    <span class="inline-flex items-center gap-1.5 text-slate-300">
+                        <span>iOS <span class="text-goldMogul">(Coming Soon)</span></span>
+                    </span>
+                    <span aria-hidden="true" class="text-slate-600">•</span>
+                    <span class="inline-flex items-center gap-1.5 text-slate-300">
+                        <span>Android <span class="text-goldMogul">(Coming Soon)</span></span>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- 2. TELEMETRY STATS STRIP (4-COLUMN BAR)                               -->
+    <!-- ===================================================================== -->
+    <section aria-label="Franchise Simulation Scale" class="bg-[#070B0E] border-b border-white/10 relative z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-white/10">
+                <div class="py-6 sm:py-7 pr-4 lg:px-6 lg:first:pl-0">
+                    <div class="font-mono font-bold text-3xl sm:text-4xl text-emerald-400 tabular-nums tracking-tight">32</div>
+                    <div class="font-mono text-[11px] text-slate-300 uppercase tracking-wider mt-1">Living Franchises</div>
+                </div>
+                <div class="py-6 sm:py-7 pl-4 lg:px-6">
+                    <div class="font-mono font-bold text-3xl sm:text-4xl text-goldMogul tabular-nums tracking-tight">6-Book</div>
+                    <div class="font-mono text-[11px] text-slate-300 uppercase tracking-wider mt-1">Master Ledger Economy</div>
+                </div>
+                <div class="py-6 sm:py-7 pr-4 lg:px-6">
+                    <div class="font-mono font-bold text-3xl sm:text-4xl text-white tabular-nums tracking-tight">14-Team</div>
+                    <div class="font-mono text-[11px] text-slate-300 uppercase tracking-wider mt-1">Playoff &amp; Super Bowl Host Bidding</div>
+                </div>
+                <div class="py-6 sm:py-7 pl-4 lg:px-6 lg:last:pr-0">
+                    <div class="font-mono font-bold text-3xl sm:text-4xl text-emerald-400 tabular-nums tracking-tight">100%</div>
+                    <div class="font-mono text-[11px] text-slate-300 uppercase tracking-wider mt-1">Owner &amp; Front-Office Control</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <main class="flex-grow relative z-10 mogul-grid-bg">
+
+        <!-- ================================================================= -->
+        <!-- 3. INTERACTIVE VISUAL SHOWCASE & COMIC-NOIR SPOTLIGHT             -->
+        <!-- ================================================================= -->
+        <section id="showcase" class="py-16 sm:py-20 lg:py-24 border-b border-white/10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+                    <div>
+                        <p class="font-mono text-xs font-bold uppercase tracking-[0.2em] text-emerald-400 mb-2">Inside the Executive Box</p>
+                        <h2 class="mogul-headline font-impact text-3xl sm:text-4xl lg:text-5xl font-bold text-white uppercase tracking-wide">
+                            The War Room <span class="text-goldMogul">&amp; The Boardroom</span>
+                        </h2>
+                    </div>
+                    <p class="font-mono text-xs text-slate-400 max-w-md">
+                        Comic-noir front-office storytelling meets institutional football accounting. Preview every executive suite below.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch">
+                    <!-- Left Column: Draft War Room Spotlight -->
+                    <article class="lg:col-span-5 mogul-panel rounded-2xl border border-white/10 overflow-hidden flex flex-col justify-between">
+                        <div class="relative aspect-[16/10] w-full overflow-hidden bg-[#05080A] border-b border-white/10">
+                            <img
+                                src="assets/gridiron-mogul/war-room.webp"
+                                alt="Gridiron Mogul Draft War Room with emerald telemetry boards and trophy case overlooking stadium"
+                                referrerpolicy="no-referrer"
+                                class="w-full h-full object-cover object-center"
+                            >
+                            <div class="absolute inset-0 bg-gradient-to-t from-[#070B0E] via-transparent to-transparent"></div>
+                            <div class="absolute bottom-3 left-4 right-4 flex items-center justify-between font-mono text-[10px] uppercase tracking-widest">
+                                <span class="text-emerald-300 font-bold">DRAFT WAR ROOM</span>
+                                <span class="text-goldMogul">TERMINAL MOGUL ENGINE</span>
+                            </div>
+                        </div>
+
+                        <div class="p-6 sm:p-7 flex-1 flex flex-col justify-between gap-6">
+                            <div>
+                                <h3 class="font-heading text-xl font-black text-white uppercase tracking-tight mb-3">
+                                    Every Pick, Every Dollar, Every Headline
+                                </h3>
+                                <p class="text-sm text-slate-300 leading-relaxed mb-5">
+                                    Draft boards glow under stadium floodlights while ownership debt, media scrutiny, and veteran contract demands collide. Every decision ripples through your cap table and locker room.
+                                </p>
+                                <ul class="space-y-2.5 font-mono text-xs text-slate-300">
+                                    <li class="flex items-start gap-2.5">
+                                        <span class="text-emeraldMogul font-bold shrink-0">01.</span>
+                                        <span>Real cap dead-money math, restructures &amp; incentive escalators</span>
+                                    </li>
+                                    <li class="flex items-start gap-2.5">
+                                        <span class="text-goldMogul font-bold shrink-0">02.</span>
+                                        <span>Live press corps narratives reacting to wins, trades &amp; ticket hikes</span>
+                                    </li>
+                                    <li class="flex items-start gap-2.5">
+                                        <span class="text-emeraldMogul font-bold shrink-0">03.</span>
+                                        <span>Full league expansion, relocation &amp; Super Bowl hosting bids</span>
+                                    </li>
+                                </ul>
+                            </div>
+
+                            <div class="pt-4 border-t border-white/10 flex items-center justify-between gap-3">
+                                <span class="font-mono text-[11px] text-slate-400">Build: <strong class="text-white">v7.0.9 Showcase Ready</strong></span>
+                                <a href="#waitlist" class="font-mono text-xs font-bold text-goldMogul hover:text-amber-300 uppercase tracking-wider whitespace-nowrap transition-colors">
+                                    Reserve Day-1 Seat →
+                                </a>
+                            </div>
+                        </div>
+                    </article>
+
+                    <!-- Right Column: Interactive Tabbed Capture Gallery -->
+                    <div class="lg:col-span-7 mogul-panel rounded-2xl border border-white/10 p-5 sm:p-6 flex flex-col gap-4">
+                        <!-- Full-Width Tab Bar -->
+                        <div role="tablist" aria-label="Gridiron Mogul Visual Showcase Tabs" class="flex items-center gap-2 overflow-x-auto hide-scrollbar">
+                            <button type="button" role="tab" aria-selected="true" data-gm-slide-tab="0" class="px-3 py-1.5 rounded-lg text-[11px] font-mono font-bold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer bg-emerald-500/20 text-emerald-300 border border-emerald-500/50">
+                                Dashboard
+                            </button>
+                            <button type="button" role="tab" aria-selected="false" data-gm-slide-tab="1" class="px-3 py-1.5 rounded-lg text-[11px] font-mono font-bold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer bg-[#070B0E] text-slate-400 hover:text-white border border-white/10">
+                                Owner's Suite
+                            </button>
+                            <button type="button" role="tab" aria-selected="false" data-gm-slide-tab="2" class="px-3 py-1.5 rounded-lg text-[11px] font-mono font-bold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer bg-[#070B0E] text-slate-400 hover:text-white border border-white/10">
+                                Stadium &amp; Practice HQ
+                            </button>
+                            <button type="button" role="tab" aria-selected="false" data-gm-slide-tab="3" class="px-3 py-1.5 rounded-lg text-[11px] font-mono font-bold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer bg-[#070B0E] text-slate-400 hover:text-white border border-white/10">
+                                Draft &amp; Free Agency
+                            </button>
+                        </div>
+
+                        <!-- Responsive Media Stage (16:9 on mobile, fills card height cleanly on desktop) -->
+                        <div class="relative aspect-[16/9] lg:aspect-auto lg:flex-1 lg:min-h-[340px] w-full rounded-xl overflow-hidden bg-[#05080A] border border-white/10">
+                            <img
+                                id="gm-gallery-image"
+                                src="assets/gridiron-mogul/capsule-main.webp"
+                                alt="Gridiron Mogul Executive Franchise Dashboard Preview"
+                                referrerpolicy="no-referrer"
+                                class="w-full h-full object-cover object-center transition-opacity duration-200"
+                            >
+                            <div class="absolute inset-0 bg-gradient-to-t from-[#05080A]/85 via-transparent to-transparent pointer-events-none"></div>
+                            <div class="absolute bottom-3 left-4 right-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                                <span id="gm-gallery-eyebrow" class="font-mono text-[10px] font-bold uppercase tracking-widest text-goldMogul">
+                                    FRONT-OFFICE COMMAND // v7.0.9 CAPTURE SLOT
+                                </span>
+                                <div id="gm-gallery-metrics" class="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-emerald-300">
+                                    <span>32 Teams Live</span>
+                                    <span class="text-slate-600" aria-hidden="true">·</span>
+                                    <span>Real-Time Cap Sheet</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Caption Footer + Prev/Next Controls -->
+                        <div class="pt-4 border-t border-white/10">
+                            <div class="flex flex-wrap items-center justify-between gap-3 mb-1.5">
+                                <h3 id="gm-gallery-title" class="font-heading text-lg sm:text-xl font-black text-white uppercase tracking-tight">
+                                    Executive Franchise Dashboard
+                                </h3>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    <span id="gm-gallery-counter" class="font-mono text-[11px] text-slate-400 tabular-nums mr-1">01 / 04</span>
+                                    <button id="gm-gallery-prev" type="button" aria-label="Previous preview slide" class="w-8 h-8 rounded-lg bg-[#05080A] hover:bg-white/10 border border-white/15 text-slate-200 flex items-center justify-center transition-colors cursor-pointer text-xs">
+                                        ←
+                                    </button>
+                                    <button id="gm-gallery-next" type="button" aria-label="Next preview slide" class="w-8 h-8 rounded-lg bg-[#05080A] hover:bg-white/10 border border-white/15 text-slate-200 flex items-center justify-center transition-colors cursor-pointer text-xs">
+                                        →
+                                    </button>
+                                </div>
+                            </div>
+                            <p id="gm-gallery-desc" class="text-sm text-slate-300 leading-relaxed">
+                                Monitor weekly win probability, 6-Book Master Ledger cash flow, salary cap headroom, and playoff seed projections from a single real-time command desk.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- 4. 6 CORE FEATURE CARDS (3x2 GRID)                                -->
+        <!-- ================================================================= -->
+        <section id="features" class="py-16 sm:py-20 lg:py-24 border-b border-white/10 bg-[#05080A]/90">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="max-w-2xl mb-12">
+                    <p class="font-mono text-xs font-bold uppercase tracking-[0.2em] text-goldMogul mb-2">Front-Office Architecture</p>
+                    <h2 class="mogul-headline font-impact text-3xl sm:text-4xl lg:text-5xl font-bold text-white uppercase tracking-wide mb-3">
+                        Built for Owners Who Read the Ledger
+                    </h2>
+                    <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
+                        Six deeply interlocking franchise systems designed from the ground up by Terminal Software for zero-compromise strategic depth.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Feature 1 -->
+                    <article class="mogul-panel rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-emeraldMogul/45 transition-colors duration-200 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-3 mb-5">
+                                <div class="w-11 h-11 rounded-xl bg-emeraldMogul/10 border border-emeraldMogul/30 text-emerald-400 flex items-center justify-center">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>
+                                </div>
+                                <span class="font-mono text-xs font-bold text-slate-500">01</span>
+                            </div>
+                            <h3 class="font-heading text-lg font-black text-white tracking-tight mb-2.5">
+                                Owner's Suite &amp; Boardroom Politics
+                            </h3>
+                            <p class="text-sm text-slate-300 leading-relaxed">
+                                Balance Fan Pulse, Media Heat, Owner Approval, and Locker Room Chemistry across a dynamic press corps.
+                            </p>
+                        </div>
+                    </article>
+
+                    <!-- Feature 2 -->
+                    <article class="mogul-panel rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-goldMogul/45 transition-colors duration-200 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-3 mb-5">
+                                <div class="w-11 h-11 rounded-xl bg-goldMogul/10 border border-goldMogul/30 text-goldMogul flex items-center justify-center">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10M16 15l2 2 4-4"/></svg>
+                                </div>
+                                <span class="font-mono text-xs font-bold text-slate-500">02</span>
+                            </div>
+                            <h3 class="font-heading text-lg font-black text-white tracking-tight mb-2.5">
+                                6-Book Master Ledger
+                            </h3>
+                            <p class="text-sm text-slate-300 leading-relaxed">
+                                Track real-time ticket gates, luxury suites, merchandise, TV deals, cap dead money, and stadium debt.
+                            </p>
+                        </div>
+                    </article>
+
+                    <!-- Feature 3 -->
+                    <article class="mogul-panel rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-emeraldMogul/45 transition-colors duration-200 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-3 mb-5">
+                                <div class="w-11 h-11 rounded-xl bg-emeraldMogul/10 border border-emeraldMogul/30 text-emerald-400 flex items-center justify-center">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12c0-4 4.5-7 10-7s10 3 10 7-4.5 7-10 7-10-3-10-7zm5 0h10M12 5v14"/></svg>
+                                </div>
+                                <span class="font-mono text-xs font-bold text-slate-500">03</span>
+                            </div>
+                            <h3 class="font-heading text-lg font-black text-white tracking-tight mb-2.5">
+                                Isometric Stadium &amp; Practice HQ
+                            </h3>
+                            <p class="text-sm text-slate-300 leading-relaxed">
+                                Upgrade a 4-tier practice facility ladder, customize venue revenue generators, and bid to host the Super Bowl.
+                            </p>
+                        </div>
+                    </article>
+
+                    <!-- Feature 4 -->
+                    <article class="mogul-panel rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-goldMogul/45 transition-colors duration-200 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-3 mb-5">
+                                <div class="w-11 h-11 rounded-xl bg-goldMogul/10 border border-goldMogul/30 text-goldMogul flex items-center justify-center">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11c1.66 0 3-1.34 3-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+                                </div>
+                                <span class="font-mono text-xs font-bold text-slate-500">04</span>
+                            </div>
+                            <h3 class="font-heading text-lg font-black text-white tracking-tight mb-2.5">
+                                Deep Roster &amp; Draft War Room
+                            </h3>
+                            <p class="text-sm text-slate-300 leading-relaxed">
+                                Scout position-locked archetypes across all 11 position groups, negotiate contract incentives, and execute blockbuster trades.
+                            </p>
+                        </div>
+                    </article>
+
+                    <!-- Feature 5 -->
+                    <article class="mogul-panel rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-emeraldMogul/45 transition-colors duration-200 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-3 mb-5">
+                                <div class="w-11 h-11 rounded-xl bg-emeraldMogul/10 border border-emeraldMogul/30 text-emerald-400 flex items-center justify-center">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 0c2.5 2.7 4 6.2 4 10s-1.5 7.3-4 10c-2.5-2.7-4-6.2-4-10s1.5-7.3 4-10zM2 12h20"/></svg>
+                                </div>
+                                <span class="font-mono text-xs font-bold text-slate-500">05</span>
+                            </div>
+                            <h3 class="font-heading text-lg font-black text-white tracking-tight mb-2.5">
+                                Living League &amp; Expansion
+                            </h3>
+                            <p class="text-sm text-slate-300 leading-relaxed">
+                                Dynamic weekly news, broadcast booths, historical records, and full league expansion control.
+                            </p>
+                        </div>
+                    </article>
+
+                    <!-- Feature 6 -->
+                    <article class="mogul-panel rounded-2xl p-6 sm:p-7 border border-white/10 hover:border-goldMogul/45 transition-colors duration-200 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-3 mb-5">
+                                <div class="w-11 h-11 rounded-xl bg-goldMogul/10 border border-goldMogul/30 text-goldMogul flex items-center justify-center">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 18a4.5 4.5 0 01-.88-8.91A6 6 0 0117.75 7.5a4 4 0 01.75 7.93H7z"/></svg>
+                                </div>
+                                <span class="font-mono text-xs font-bold text-slate-500">06</span>
+                            </div>
+                            <h3 class="font-heading text-lg font-black text-white tracking-tight mb-2.5">
+                                Cloud Dynasty Saves
+                            </h3>
+                            <p class="text-sm text-slate-300 leading-relaxed">
+                                Seamless multi-slot dynasty persistence across desktop, tablet, and mobile.
+                            </p>
+                        </div>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- 5. LAUNCH WAITLIST SECTION                                        -->
+        <!-- ================================================================= -->
+        <section id="waitlist" class="py-16 sm:py-20 lg:py-24">
+            <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="mogul-panel rounded-3xl border border-emeraldMogul/35 p-7 sm:p-10 lg:p-12 shadow-[0_24px_80px_rgba(0,0,0,0.65),0_0_50px_rgba(16,185,129,0.1)] relative overflow-hidden">
+                    <div class="absolute -top-24 -right-24 w-64 h-64 bg-goldMogul/10 blur-3xl rounded-full pointer-events-none"></div>
+                    <div class="absolute -bottom-24 -left-24 w-64 h-64 bg-emeraldMogul/10 blur-3xl rounded-full pointer-events-none"></div>
+
+                    <div class="relative z-10">
+                        <div class="flex items-center gap-4 mb-5">
+                            <img
+                                src="assets/gridiron-mogul/logo.png"
+                                alt="Gridiron Mogul Crest"
+                                referrerpolicy="no-referrer"
+                                class="w-12 h-12 rounded-xl border border-goldMogul/40 object-cover shrink-0"
+                            >
+                            <div>
+                                <p class="font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-400">Day-1 Founding Owners</p>
+                                <h2 class="font-impact text-2xl sm:text-3xl lg:text-4xl font-bold text-white uppercase tracking-wide">
+                                    Get Day-1 Early Access &amp; Launch Alert
+                                </h2>
+                            </div>
+                        </div>
+
+                        <p class="text-sm sm:text-base text-slate-300 leading-relaxed max-w-2xl mb-7">
+                            Drop your email to receive a single launch-day dispatch when Gridiron Mogul opens on Web / PWA, iOS, and Android. Zero spam, no recurring newsletter noise.
+                        </p>
+
+                        <!-- Waitlist Form -->
+                        <form id="gm-waitlist-form" novalidate class="space-y-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                                <div class="sm:col-span-6">
+                                    <label for="gm-waitlist-email" class="block font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5">
+                                        Owner Email Address
+                                    </label>
+                                    <input
+                                        id="gm-waitlist-email"
+                                        name="email"
+                                        type="email"
+                                        required
+                                        autocomplete="email"
+                                        placeholder="owner@franchise.com"
+                                        class="w-full h-12 px-4 rounded-xl bg-[#05080A] border border-white/15 focus:border-emeraldMogul focus:outline-none text-base sm:text-sm text-white placeholder-slate-500 transition-colors"
+                                    >
+                                </div>
+
+                                <div class="sm:col-span-3">
+                                    <label for="gm-waitlist-platform" class="block font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5">
+                                        Preferred Platform
+                                    </label>
+                                    <select
+                                        id="gm-waitlist-platform"
+                                        name="platform"
+                                        class="w-full h-12 px-3.5 rounded-xl bg-[#05080A] border border-white/15 focus:border-emeraldMogul focus:outline-none text-sm font-mono text-white cursor-pointer transition-colors"
+                                    >
+                                        <option value="Web / PWA">Web / PWA</option>
+                                        <option value="iOS">iOS</option>
+                                        <option value="Android">Android</option>
+                                        <option value="All Platforms">All Platforms</option>
+                                    </select>
+                                </div>
+
+                                <div class="sm:col-span-3 flex items-end">
+                                    <button
+                                        id="gm-waitlist-submit"
+                                        type="submit"
+                                        class="w-full h-12 px-5 rounded-xl bg-emeraldMogul hover:bg-emerald-400 text-[#05080A] font-heading font-black text-xs uppercase tracking-wider transition-all duration-200 shadow-[0_0_24px_rgba(16,185,129,0.3)] cursor-pointer whitespace-nowrap"
+                                    >
+                                        Notify Me →
+                                    </button>
+                                </div>
+                            </div>
+
+                            <p id="gm-waitlist-error" role="alert" class="hidden font-mono text-xs text-amber-400"></p>
+                        </form>
+
+                        <!-- Instant Confirmation State -->
+                        <div id="gm-waitlist-success" role="status" aria-live="polite" class="hidden rounded-2xl bg-emeraldMogul/10 border border-emeraldMogul/40 p-5 sm:p-6">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div>
+                                    <p class="font-mono text-xs font-bold uppercase tracking-widest text-emerald-300 mb-1">
+                                        CONFIRMED • YOU ARE ON THE LAUNCH WAITLIST
+                                    </p>
+                                    <p class="text-sm text-slate-200">
+                                        We locked in <strong id="gm-waitlist-confirmed-email" class="text-white font-mono"></strong> for <strong id="gm-waitlist-confirmed-platform" class="text-goldMogul font-mono"></strong> launch alerts.
+                                    </p>
+                                </div>
+                                <button
+                                    id="gm-waitlist-reset"
+                                    type="button"
+                                    class="px-4 py-2 rounded-lg bg-[#05080A] hover:bg-white/10 border border-white/15 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap self-start sm:self-center"
+                                >
+                                    Use Another Email
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Bottom Quick Links -->
+                        <div class="mt-7 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 font-mono text-xs text-slate-400">
+                            <span>Want to draft right now while Gridiron Mogul finishes polish?</span>
+                            <div class="flex flex-wrap items-center gap-4">
+                                <a href="games.html" class="text-emerald-400 hover:text-emerald-300 font-bold uppercase tracking-wider whitespace-nowrap transition-colors">
+                                    Play Terminal Arcade →
+                                </a>
+                                <a href="store.html" class="text-goldMogul hover:text-amber-300 font-bold uppercase tracking-wider whitespace-nowrap transition-colors">
+                                    Browse Storefront →
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- GLOBAL FOOTER -->
+    <footer id="global-footer" class="bg-obsidian py-12 border-t border-white/10 mt-auto relative z-20"></footer>
+
+    <script src="assets/js/auth.js"></script>
+    <script src="assets/js/components.js"></script>
+    <script src="assets/js/gridiron-mogul.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
+            if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+            if (window.GridironMogulPage && typeof window.GridironMogulPage.initGridironMogulPage === 'function') {
+                window.GridironMogulPage.initGridironMogulPage();
+            }
+        });
+    </script>
+</body>
+</html>

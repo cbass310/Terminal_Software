@@ -212,16 +212,21 @@
 
             <!-- DAILY SPOTLIGHT HERO STRIP -->
             <section class="mb-7">
-                <div class="flex items-center justify-between mb-3">
+                <div class="flex flex-wrap items-center justify-between gap-2.5 mb-3">
                     <div class="flex items-center gap-2.5">
                         <span class="w-2 h-2 rounded-full bg-brand animate-ping"></span>
                         <h2 class="font-heading font-black text-xs sm:text-sm text-white uppercase tracking-widest">
                             Today's Featured Slates
                         </h2>
                     </div>
-                    <span id="daily-slate-date" class="font-mono text-[10px] font-bold text-cyanAccent bg-cyanAccent/10 border border-cyanAccent/30 px-2.5 py-1 rounded-lg uppercase tracking-widest">
-                        DAILY SLATE // LIVE
-                    </span>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <a id="btn-arcade-gridiron-mogul" href="gridiron-mogul.html" class="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 hover:text-white border border-emerald-400/40 hover:border-brand transition-all whitespace-nowrap no-underline shadow-[0_0_12px_rgba(16,185,129,0.14)]">
+                            <span>🏈 Gridiron Mogul • <span class="text-brand">Coming Soon</span> ↗</span>
+                        </a>
+                        <span id="daily-slate-date" class="font-mono text-[10px] font-bold text-cyanAccent bg-cyanAccent/10 border border-cyanAccent/30 px-2.5 py-1 rounded-lg uppercase tracking-widest whitespace-nowrap">
+                            DAILY SLATE // LIVE
+                        </span>
+                    </div>
                 </div>
                 <div id="arcade-spotlight-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <!-- Populated dynamically from ARCADE_CATALOG -->
