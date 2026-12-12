@@ -659,12 +659,16 @@
     <!-- 2. REQUIRED SCRIPTS -->
     <script src="assets/js/auth.js"></script>
     <script src="assets/js/components.js"></script>
+    <script src="assets/js/ask-terminal-client.js"></script>
 
     <!-- ======================================================== -->
     <!-- COMMAND CENTER APPLICATION ENGINE                        -->
     <!-- ======================================================== -->
     <script>
-        const API_ENDPOINT = 'https://api.terminalsoftware.online/query';
+        const API_ENDPOINT = (window.AskTerminalClient && window.AskTerminalClient.ASK_TERMINAL_ENDPOINT)
+            || 'https://mjyjreyewicvzqwwzsns.supabase.co/functions/v1/ask-terminal';
+        const TERMINAL_GAMES_ANON_KEY = (window.AskTerminalClient && window.AskTerminalClient.TERMINAL_GAMES_ANON_KEY)
+            || 'sb_publishable_wW0KHu1DT6GYtMipDnM1Fg_WZagRYfj';
 
         // Cached live telemetry from Supabase / APIs for instant Generative UI cards & Studio Pulse ticker
         let liveSportsEdges = [];
@@ -1036,8 +1040,43 @@
         }
 
         let activeQuotaState = getBillingEngine().getGuestQuotaState();
+        let isRequestInFlight = false;
         let cooldownRemainingSec = 0;
         let cooldownTimerInterval = null;
+
+        function setSubmitButtonInFlight(inFlight) {
+            isRequestInFlight = Boolean(inFlight);
+            const submitBtn = document.getElementById('submit-btn');
+            const submitLabel = document.getElementById('submit-btn-label');
+            const submitIcon = document.getElementById('submit-btn-icon');
+            const input = document.getElementById('query-input');
+
+            if (submitBtn) {
+                submitBtn.disabled = isRequestInFlight;
+                submitBtn.setAttribute('aria-busy', isRequestInFlight ? 'true' : 'false');
+            }
+            if (input) {
+                input.disabled = isRequestInFlight;
+            }
+            if (submitLabel) {
+                if (isRequestInFlight) {
+                    submitLabel.className = 'inline';
+                    submitLabel.textContent = 'THINKING...';
+                } else {
+                    submitLabel.className = 'hidden sm:inline';
+                    submitLabel.textContent = 'EXECUTE';
+                }
+            }
+            if (submitIcon) {
+                if (isRequestInFlight) {
+                    submitIcon.classList.add('animate-spin');
+                    submitIcon.innerHTML = '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" stroke-opacity="0.25"></circle><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>';
+                } else {
+                    submitIcon.classList.remove('animate-spin');
+                    submitIcon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"/>';
+                }
+            }
+        }
 
         window.openTerminalAIWithPrompt = function (promptText) {
             if (promptText && String(promptText).trim()) {
@@ -1265,6 +1304,7 @@
         }
 
         function triggerQuickPrompt(promptText, suggestedIntent) {
+            if (isRequestInFlight) return;
             const input = document.getElementById('query-input');
             if (input) {
                 input.value = promptText;
@@ -1272,19 +1312,93 @@
             submitTerminalPrompt(promptText, suggestedIntent);
         }
 
+        function renderTerminalReplyCard(replyText, intent, rawPrompt) {
+            const list = document.getElementById('chat-messages-list');
+            if (!list) return;
+
+            const normIntent = String(intent || 'GENERAL').toUpperCase();
+            const includeHedgeCalc = isHedgeOrCalculatorQuery(rawPrompt || replyText);
+            const calcId = 'hedge-calc-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+
+            let borderCls = 'border-cyanAccent/40';
+            let dotCls = 'bg-cyanAccent';
+            let labelCls = 'text-cyanAccent';
+            let tagText = 'TERMINAL AI // LIVE RESPONSE';
+
+            if (normIntent === 'SPORTS') {
+                borderCls = 'border-neon/40';
+                dotCls = 'bg-neon';
+                labelCls = 'text-neon';
+                tagText = 'TERMINAL AI // SPORTS INTEL';
+            } else if (normIntent === 'PREDICTIONS') {
+                borderCls = 'border-purpleAccent/40';
+                dotCls = 'bg-purpleAccent';
+                labelCls = 'text-purpleAccent';
+                tagText = 'TERMINAL AI // EVENT MARKETS';
+            } else if (normIntent === 'CRYPTO') {
+                borderCls = 'border-cyanAccent/40';
+                dotCls = 'bg-cyanAccent';
+                labelCls = 'text-cyanAccent';
+                tagText = 'TERMINAL AI // CRYPTO RADAR';
+            }
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'self-start w-full max-w-3xl animate-fade-in';
+            wrapper.setAttribute('data-terminal-ai-reply', 'true');
+            wrapper.innerHTML =
+                '<div class="bg-black/75 ' + borderCls + ' border rounded-2xl p-5 shadow-lg">' +
+                    '<div class="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-white/10">' +
+                        '<div class="flex items-center gap-2">' +
+                            '<span class="w-2 h-2 rounded-full ' + dotCls + '"></span>' +
+                            '<span class="font-mono text-[10px] font-bold ' + labelCls + ' uppercase tracking-widest">' + escapeHtml(tagText) + '</span>' +
+                        '</div>' +
+                        '<span class="font-mono text-[10px] text-slate-500 uppercase">ASK-TERMINAL</span>' +
+                    '</div>' +
+                    '<div class="terminal-ai-reply-body font-mono text-xs sm:text-sm text-slate-200 leading-relaxed space-y-2">' +
+                        formatTerminalText(replyText) +
+                    '</div>' +
+                    (includeHedgeCalc ? buildMiniHedgeCalculatorHtml(calcId) : '') +
+                '</div>';
+
+            list.appendChild(wrapper);
+            if (includeHedgeCalc) {
+                window.recalcInlineHedge(calcId);
+            }
+            scrollToChatBottom();
+        }
+
+        function renderTerminalErrorCard(message) {
+            const list = document.getElementById('chat-messages-list');
+            if (!list) return;
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'self-start w-full max-w-3xl animate-fade-in';
+            wrapper.setAttribute('data-terminal-ai-error', 'true');
+            wrapper.innerHTML =
+                '<div class="bg-black/75 border border-redAccent/45 rounded-2xl p-5 shadow-lg">' +
+                    '<div class="flex items-center gap-2 pb-2.5 mb-3 border-b border-white/10">' +
+                        '<span class="w-2 h-2 rounded-full bg-redAccent"></span>' +
+                        '<span class="font-mono text-[10px] font-bold text-redAccent uppercase tracking-widest">TERMINAL AI // CONNECTION INTERRUPTED</span>' +
+                    '</div>' +
+                    '<p class="font-mono text-xs sm:text-sm text-slate-300 leading-relaxed">' +
+                        escapeHtml(message || 'Terminal AI is temporarily unavailable. Please try again in a moment.') +
+                    '</p>' +
+                '</div>';
+
+            list.appendChild(wrapper);
+            scrollToChatBottom();
+        }
+
         async function submitTerminalPrompt(explicitText, hintIntent) {
+            if (isRequestInFlight) return;
+
             const input = document.getElementById('query-input');
             const text = String(explicitText !== undefined ? explicitText : (input ? input.value : '')).trim();
             if (!text) return;
 
-            // 1. Enforce 10-second anti-spam cooldown
-            if (cooldownRemainingSec > 0) {
-                return;
-            }
-
             const billing = getBillingEngine();
 
-            // 2. Enforce guest local teaser quota (3 queries) or known exhausted server quota
+            // 1. Enforce guest local teaser quota (3 queries) or known exhausted server quota
             if (!activeQuotaState.isSignedIn) {
                 activeQuotaState = billing.getGuestQuotaState();
                 updateQuotaBadgeUI();
@@ -1299,13 +1413,12 @@
                 return;
             }
 
-            // Engage 10s anti-spam cooldown
-            startAntiSpamCooldown(10);
-
             if (input) {
                 input.value = '';
-                input.disabled = true;
             }
+
+            // Disable send button & input while request is in-flight
+            setSubmitButtonInFlight(true);
 
             activateConversationLayout();
             queryCount++;
@@ -1321,19 +1434,34 @@
             const loadingId = 'loading-' + Date.now();
             renderLoadingBubble(loadingId, preliminaryIntent);
 
-            const payloadBody = {
-                prompt: text,
+            // Quota context (Edge Function receives clean { prompt: userInput } body)
+            const quotaContext = {
                 user_email: activeQuotaState.email || null
             };
+            void quotaContext;
 
             try {
-                const response = await fetch(API_ENDPOINT, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payloadBody)
-                });
+                let response = null;
+                let data = null;
 
-                const data = await response.json().catch(function () { return null; });
+                if (window.AskTerminalClient && typeof window.AskTerminalClient.buildAskTerminalRequest === 'function') {
+                    const req = window.AskTerminalClient.buildAskTerminalRequest(text, {
+                        endpoint: API_ENDPOINT,
+                        apiKey: TERMINAL_GAMES_ANON_KEY
+                    });
+                    response = await fetch(req.url, req.init);
+                } else {
+                    response = await fetch(API_ENDPOINT, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'apikey': TERMINAL_GAMES_ANON_KEY
+                        },
+                        body: JSON.stringify({ prompt: text })
+                    });
+                }
+
+                data = await response.json().catch(function () { return null; });
 
                 const isQuotaExceeded =
                     response.status === 402 ||
@@ -1352,7 +1480,7 @@
                 }
 
                 if (!response.ok) {
-                    throw new Error('HTTP ' + response.status);
+                    throw new Error((data && (data.error || data.message)) || ('HTTP ' + response.status));
                 }
 
                 removeElementById(loadingId);
@@ -1373,21 +1501,27 @@
                     updateQuotaBadgeUI();
                 }
 
-                if (data && data.status === 'success' && data.node_response) {
+                const extractedReply = (window.AskTerminalClient && typeof window.AskTerminalClient.extractAskTerminalReply === 'function')
+                    ? window.AskTerminalClient.extractAskTerminalReply(data)
+                    : (data && typeof data.reply === 'string' && data.reply.trim() ? data.reply.trim() : null);
+
+                if (extractedReply) {
+                    const resolvedIntent = (data && data.intent) || preliminaryIntent;
+                    setAmbientGlowIntent(resolvedIntent);
+                    renderTerminalReplyCard(extractedReply, resolvedIntent, text);
+                } else if (data && data.status === 'success' && data.node_response) {
                     const resolvedIntent = data.intent || preliminaryIntent;
                     setAmbientGlowIntent(resolvedIntent);
                     routeResponse(resolvedIntent, data.node_response, text);
                 } else {
-                    const fallbackPayload = buildSynthesizedPayload(preliminaryIntent, text, data);
-                    routeResponse(preliminaryIntent, fallbackPayload, text);
+                    renderTerminalErrorCard('Terminal AI returned an empty response. Please try your question again.');
                 }
             } catch (err) {
                 removeElementById(loadingId);
-                const fallbackPayload = buildSynthesizedPayload(preliminaryIntent, text);
-                routeResponse(preliminaryIntent, fallbackPayload, text);
+                renderTerminalErrorCard('Unable to reach Terminal AI right now. Please try again in a moment.');
             } finally {
+                setSubmitButtonInFlight(false);
                 if (input) {
-                    input.disabled = false;
                     input.focus();
                 }
                 scrollToChatBottom();
