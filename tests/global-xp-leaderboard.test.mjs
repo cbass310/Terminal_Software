@@ -97,6 +97,10 @@ test('games.html keeps top hero clean, places both triggers in Hall of Fame bar,
     assert.ok(html.includes('id="btn-hof-operator-legacy"'));
     assert.ok(html.includes('⚡ VIEW MY OPERATOR LEGACY'));
     assert.ok(html.includes("openOperatorLegacy('all')"));
+    assert.ok(html.includes('flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full'));
+    assert.ok(!/Blackjack \+EV Blitz/i.test(html), 'Stray Blackjack +EV Blitz label should be renamed to Blackjack Blitz');
+    assert.ok(html.includes("title: 'Blackjack Blitz'"));
+    assert.ok(html.includes("gameTitle: 'Blackjack Blitz'"));
 
     // No inline #global-xp-leaderboard section between Hall of Fame and catalog search
     assert.ok(!html.includes('id="global-xp-leaderboard"'), 'Inline #global-xp-leaderboard section should be removed');
