@@ -55,6 +55,10 @@
     <style>
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .custom-scrollbar::-webkit-scrollbar { width: 7px; height: 7px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
         
         /* Ad Container Glitch/Border Effects */
         .ad-terminal-bracket {
@@ -193,7 +197,7 @@
                         Deep strategy. Institutional simulation. Play the math.
                     </p>
                 </div>
-                <div class="flex items-center gap-3 font-mono text-[10px]">
+                <div class="flex flex-wrap items-center gap-3 font-mono text-[10px]">
                     <div class="px-3 py-2 rounded-xl bg-studio/80 border border-neon/30 flex items-center gap-2 shadow-[0_0_15px_rgba(57,255,20,0.12)]">
                         <span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>
                         <span class="text-slate-400 uppercase">LIVE ENGINES:</span>
@@ -226,17 +230,20 @@
 
             <!-- GLOBAL HALL OF FAME // LIVE #1 OPERATORS STRIP -->
             <section class="mb-7 bg-studio/75 backdrop-blur-xl border border-white/10 rounded-2xl p-4 shadow-2xl">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5 pb-2.5 border-b border-white/10">
-                    <div class="flex items-center gap-2">
-                        <span class="text-sm">🏆</span>
-                        <h2 class="font-heading font-black text-xs sm:text-sm text-white uppercase tracking-widest">
+                <div class="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 mb-3.5 pb-3 border-b border-white/10">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-sm shrink-0">🏆</span>
+                        <h2 class="font-heading font-black text-xs text-white uppercase tracking-wider whitespace-nowrap">
                             GLOBAL HALL OF FAME <span class="text-brand">// LIVE #1 OPERATORS</span>
                         </h2>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <span id="hof-sync-badge" class="font-mono text-[9px] font-bold text-neon bg-neon/10 border border-neon/30 px-2 py-0.5 rounded uppercase tracking-widest">
-                            SYNCING SUPABASE LEDGERS...
-                        </span>
+                    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                        <button id="btn-hof-xp-rankings" type="button" onclick="if(typeof window.openGlobalXpLeaderboard==='function') window.openGlobalXpLeaderboard()" class="inline-flex items-center gap-1.5 font-sans text-[11px] font-black uppercase tracking-wider px-4 py-2 rounded-full whitespace-nowrap bg-gradient-to-r from-cyanAccent/15 via-brand/15 to-amberAccent/20 hover:from-cyanAccent hover:to-amberAccent text-amberAccent hover:text-background border border-cyanAccent/45 hover:border-amberAccent shadow-[0_0_18px_rgba(6,182,212,0.22)] transition-all cursor-pointer">
+                            <span>🏆 TOP OPERATORS // CROSS-SPORT XP</span>
+                        </button>
+                        <button id="btn-hof-operator-legacy" type="button" onclick="if(typeof window.openOperatorLegacy==='function') window.openOperatorLegacy('all')" class="inline-flex items-center gap-1.5 font-sans text-[11px] font-black uppercase tracking-wider px-4 py-2 rounded-full whitespace-nowrap bg-gradient-to-r from-neon/15 to-emerald-400/20 hover:from-neon hover:to-emerald-400 text-neon hover:text-background border border-neon/50 hover:border-neon shadow-[0_0_18px_rgba(57,255,20,0.22)] transition-all cursor-pointer">
+                            <span>⚡ VIEW MY OPERATOR LEGACY</span>
+                        </button>
                     </div>
                 </div>
                 <div id="arcade-hof-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -303,11 +310,56 @@
         </div>
     </main>
 
+    <!-- TOP OPERATORS // GLOBAL CROSS-SPORT XP MODAL -->
+    <div id="global-xp-leaderboard-modal" role="dialog" aria-modal="true" aria-labelledby="global-xp-modal-title" aria-hidden="true" class="hidden fixed inset-0 z-[110] items-center justify-center p-3 sm:p-5 bg-background/85 backdrop-blur-xl opacity-0 pointer-events-none transition-opacity duration-200 ease-out">
+        <div id="global-xp-leaderboard-panel" class="w-full max-w-5xl max-h-[calc(100vh-28px)] flex flex-col overflow-hidden rounded-3xl bg-gradient-to-br from-studio/95 via-background/95 to-background/98 border border-white/15 shadow-[0_30px_90px_rgba(0,0,0,0.82),0_0_45px_rgba(6,182,212,0.16)] opacity-0 translate-y-4 scale-[0.97] transition-all duration-200 ease-out">
+            <!-- Modal Header -->
+            <div class="px-4 sm:px-6 py-4 border-b border-white/10 bg-background/70 shrink-0">
+                <div class="flex items-start sm:items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amberAccent shadow-[0_0_12px_rgba(245,158,11,0.9)] animate-pulse shrink-0"></span>
+                            <h2 id="global-xp-modal-title" class="font-heading font-black text-xs sm:text-sm md:text-base text-white uppercase tracking-wider sm:tracking-widest leading-snug">
+                                GLOBAL TOP OPERATORS <span class="text-brand">// CROSS-SPORT XP</span>
+                            </h2>
+                        </div>
+                        <p class="font-mono text-[10px] sm:text-[11px] text-slate-400 mt-1 pl-5">
+                            Unified ranking across Gridiron, Hardwood, Diamond, Rink &amp; Apex
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2.5 shrink-0">
+                        <button id="btn-xp-modal-legacy" type="button" onclick="if(typeof window.switchXpModalToLegacy==='function') window.switchXpModalToLegacy('all')" class="hidden sm:inline-flex items-center gap-1.5 font-heading text-[11px] font-black uppercase tracking-wider px-3.5 py-2 rounded-full whitespace-nowrap bg-neon/10 hover:bg-neon text-neon hover:text-background border border-neon/45 hover:border-neon shadow-[0_0_16px_rgba(57,255,20,0.2)] transition-all cursor-pointer">
+                            <span>⚡ MY LEGACY</span>
+                        </button>
+                        <button id="btn-xp-modal-close" type="button" onclick="if(typeof window.closeGlobalXpLeaderboard==='function') window.closeGlobalXpLeaderboard()" aria-label="Close Global XP Rankings" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-slate-300 hover:text-white flex items-center justify-center text-sm font-bold transition-colors cursor-pointer shrink-0">
+                            ✕
+                        </button>
+                    </div>
+                </div>
+                <div class="sm:hidden mt-3 pl-5">
+                    <button type="button" onclick="if(typeof window.switchXpModalToLegacy==='function') window.switchXpModalToLegacy('all')" class="inline-flex items-center gap-1.5 font-heading text-[11px] font-black uppercase tracking-wider px-3.5 py-1.5 rounded-full whitespace-nowrap bg-neon/10 hover:bg-neon text-neon hover:text-background border border-neon/45 hover:border-neon shadow-[0_0_16px_rgba(57,255,20,0.2)] transition-all cursor-pointer">
+                        <span>⚡ MY LEGACY</span>
+                    </button>
+                </div>
+            </div>
+            <!-- Modal Body -->
+            <div id="global-xp-leaderboard-body" class="overflow-y-auto custom-scrollbar flex-1 p-4 sm:p-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 animate-pulse">
+                    <div class="h-44 rounded-2xl bg-background/70 border border-white/10"></div>
+                    <div class="h-44 rounded-2xl bg-background/70 border border-white/10"></div>
+                    <div class="h-44 rounded-2xl bg-background/70 border border-white/10"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <footer id="global-footer" class="bg-background py-12 border-t border-white/10 mt-auto relative z-20"></footer>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="assets/js/auth.js"></script>
     <script src="assets/js/components.js"></script>
+    <script src="assets/js/legacy-profile.js"></script>
+    <script src="assets/js/global-xp-leaderboard.js"></script>
     <script>
         // ============================================================================
         // 1. DATA-DRIVEN GAME CATALOG (ARCADE_CATALOG)
@@ -1289,6 +1341,7 @@
             renderCategoryDropdown();
             renderArcadeCatalog();
             fetchGlobalHallOfFameLeaders();
+            if (typeof fetchGlobalXpLeaderboard === 'function') fetchGlobalXpLeaderboard();
 
             const searchInput = document.getElementById('arcade-search-input');
             const clearBtn = document.getElementById('arcade-search-clear');

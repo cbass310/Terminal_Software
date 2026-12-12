@@ -687,7 +687,58 @@
         return current;
     }
 
-    function buildLeaderboardPayload(sessionUser, activeMode, wins, losses, totalScore, config) {
+    function buildRosterSnapshot(roster, config) {
+        if (!roster || typeof roster !== 'object') return [];
+        const slots = (config && Array.isArray(config.slots) && config.slots.length > 0)
+            ? config.slots
+            : Object.keys(roster);
+        const statKey = (config && config.statKey) || 'av_score';
+        const precision = (config && typeof config.statPrecision === 'number') ? config.statPrecision : 1;
+        const factor = Math.pow(10, precision);
+
+        const snapshot = [];
+        for (let i = 0; i < slots.length; i++) {
+            const slot = slots[i];
+            const p = roster[slot];
+            if (!p) continue;
+
+            const origin = extractPlayerOrigin(p);
+            let era = '';
+            if (p.teamKey) {
+                era = stripMascot(p.teamKey);
+            } else if (origin.year && origin.city) {
+                era = origin.year + ' ' + origin.city;
+            } else {
+                era = origin.year || origin.city || origin.decadeLabel || '';
+            }
+
+            const rawVal = Number(p[statKey] || 0);
+            const cleanScore = Number.isFinite(rawVal) ? Math.round(rawVal * factor) / factor : 0;
+
+            snapshot.push({
+                pos: String(slot),
+                name: String(p.name || 'UNKNOWN'),
+                era: String(era),
+                score: cleanScore
+            });
+        }
+        return snapshot;
+    }
+
+    function computeRunXpEstimate(wins, losses, mode) {
+        if (global.OperatorLegacy && typeof global.OperatorLegacy.computeRunXP === 'function') {
+            return global.OperatorLegacy.computeRunXP({ wins: wins, losses: losses, mode: mode });
+        }
+        const w = Math.max(0, Number(wins) || 0);
+        const l = Math.max(0, Number(losses) || 0);
+        const winPct = w / Math.max(1, w + l);
+        const modeStr = String(mode || '').toLowerCase();
+        const modeMult = modeStr.includes('iq') ? 1.25 : ((modeStr.includes('1v1') || modeStr.includes('duel')) ? 1.15 : 1.0);
+        const perfectBonus = (l === 0 && w > 0) ? 500 : 0;
+        return Math.round((150 + winPct * 350) * modeMult) + perfectBonus;
+    }
+
+    function buildLeaderboardPayload(sessionUser, activeMode, wins, losses, totalScore, config, roster) {
         const opHandle = (sessionUser && sessionUser.user_metadata && sessionUser.user_metadata.operator_handle)
             ? sessionUser.user_metadata.operator_handle
             : null;
@@ -705,6 +756,9 @@
             losses: losses
         };
         payload[dbStatColumn] = safeStat;
+        if (roster && typeof roster === 'object') {
+            payload.roster_json = buildRosterSnapshot(roster, config);
+        }
         return payload;
     }
 
@@ -1908,6 +1962,7 @@
         let seasonSimMode = 'match'; // 'match' | 'instant'
         let seasonRevealedCount = 0;
         let lastLeaderboardSyncStatus = false;
+        let lastEarnedXP = 0;
 
         let currentLbMode = 'classic';
         let currentLbTime = 'all_time';
@@ -2586,6 +2641,13 @@
                     '</div>';
             }
 
+            if (lastEarnedXP > 0) {
+                messageHtml +=
+                    '<div id="result-xp-earned-badge" class="mt-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-1 rounded-full bg-neon/15 border border-neon/50 text-neon font-mono text-xs font-black tracking-widest uppercase shadow-[0_0_16px_rgba(57,255,20,0.25)] whitespace-nowrap">' +
+                        '⚡ +' + lastEarnedXP + ' XP EARNED' +
+                    '</div>';
+            }
+
             if (lastLeaderboardSyncStatus) {
                 messageHtml +=
                     '<div class="mt-1 text-neon text-[10px] sm:text-xs font-mono tracking-widest uppercase flex justify-center items-center gap-2">' +
@@ -3105,6 +3167,7 @@
                 seasonRevealedCount = 0;
 
                 // Push regular season record to Supabase immediately so leaderboard scores are never lost
+                lastEarnedXP = computeRunXpEstimate(finalWins, finalLosses, activeMode);
                 lastLeaderboardSyncStatus = await pushToLeaderboard(finalWins, finalLosses, playerTotalScore);
                 // Also pre-populate #screen-results DOM so it is always ready
                 populateResultsScreenDOM(false);
@@ -3314,8 +3377,17 @@
                     return false;
                 }
 
-                const payload = buildLeaderboardPayload(session.user, activeMode, wins, losses, totalScore, config);
-                const insertResp = await global.db.from(config.leaderboardTable).insert([payload]);
+                const payload = buildLeaderboardPayload(session.user, activeMode, wins, losses, totalScore, config, roster);
+                let insertResp = await global.db.from(config.leaderboardTable).insert([payload]);
+
+                if (insertResp && insertResp.error) {
+                    const errMsg = String(insertResp.error.message || insertResp.error.details || '');
+                    if (errMsg.toLowerCase().includes('roster_json')) {
+                        const fallbackPayload = Object.assign({}, payload);
+                        delete fallbackPayload.roster_json;
+                        insertResp = await global.db.from(config.leaderboardTable).insert([fallbackPayload]);
+                    }
+                }
 
                 if (insertResp && insertResp.error) {
                     console.error('🚨 Leaderboard Database Push Failed:', insertResp.error);
@@ -4085,6 +4157,8 @@
             getPersonalBestKey: getPersonalBestKey,
             readPersonalBest: readPersonalBest,
             savePersonalBestIfHigher: savePersonalBestIfHigher,
+            buildRosterSnapshot: buildRosterSnapshot,
+            computeRunXpEstimate: computeRunXpEstimate,
             buildLeaderboardPayload: buildLeaderboardPayload
         };
     }

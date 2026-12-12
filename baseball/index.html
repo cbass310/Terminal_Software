@@ -62,7 +62,10 @@
                 <h1 class="text-3xl md:text-4xl lg:text-5xl font-black text-white tracking-tight uppercase font-heading">Diamond <span class="text-amberAccent">162-0</span> Simulator ⚾</h1>
                 <p class="text-slate-400 font-mono text-xs md:text-sm mt-1.5">Draft an untouchable baseball dynasty. Survive the 162-game WAR math.</p>
             </div>
-            <div class="flex justify-center md:justify-end">
+            <div class="flex flex-wrap items-center justify-center md:justify-end gap-2.5">
+                <button id="btn-lobby-legacy" type="button" onclick="if(typeof window.openOperatorLegacy==='function') window.openOperatorLegacy('baseball')" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/45 hover:border-cyanAccent font-mono text-xs font-black uppercase tracking-widest transition-all whitespace-nowrap shadow-[0_0_18px_rgba(6,182,212,0.2)] cursor-pointer">
+                    <span>⚡ MY LEGACY</span>
+                </button>
                 <a id="btn-back-to-games" href="../games.html" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-studio/80 border border-white/15 hover:border-amberAccent/60 text-slate-300 hover:text-white font-mono text-xs font-bold uppercase tracking-widest transition-all whitespace-nowrap shadow-lg">
                     <span>← Back to Games</span>
                 </a>
@@ -332,6 +335,9 @@
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                         Save Image
                     </button>
+                    <button id="btn-results-legacy" type="button" onclick="if(typeof window.openOperatorLegacy==='function') window.openOperatorLegacy('baseball')" class="bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/45 font-mono font-black px-5 py-3 rounded-full uppercase text-xs tracking-widest transition-all flex items-center justify-center gap-2 shadow-[0_0_18px_rgba(6,182,212,0.2)] cursor-pointer">
+                        <span>⚡ MY LEGACY</span>
+                    </button>
                     <button onclick="resetGame()" class="border border-slate-600 text-white font-bold px-5 py-3 rounded-xl uppercase text-xs tracking-widest hover:bg-white/5 transition-colors">
                         Build Another Dynasty
                     </button>
@@ -436,6 +442,7 @@
         });
     </script>
     
+    <script src="../assets/js/legacy-profile.js"></script>
     <script src="../assets/js/dynasty-engine.js"></script>
     <script>
         window.initDynastyEngine({

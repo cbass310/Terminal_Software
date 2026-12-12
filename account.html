@@ -137,6 +137,9 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-3 shrink-0">
+                <button type="button" id="account-operator-legacy-btn" onclick="if(typeof window.openOperatorLegacy==='function') window.openOperatorLegacy('all')" class="inline-flex items-center justify-center gap-2 bg-gradient-to-r from-brand/20 via-neon/15 to-cyanAccent/20 hover:from-brand hover:to-neon text-white hover:text-background font-mono font-black py-3 px-5 rounded-xl border border-neon/45 hover:border-neon transition-all uppercase tracking-widest text-xs shadow-[0_0_22px_rgba(57,255,20,0.22)] cursor-pointer whitespace-nowrap">
+                    🏆 VIEW MY OPERATOR LEGACY
+                </button>
                 <button type="button" id="account-signin-cta" onclick="if(typeof openAuthModal === 'function') openAuthModal('signin')" class="hidden inline-flex items-center justify-center gap-2 bg-gradient-to-r from-cyanAccent to-neon text-background font-mono font-black py-3 px-6 rounded-xl hover:brightness-110 transition-all uppercase tracking-widest text-xs shadow-[0_0_20px_rgba(6,182,212,0.3)] cursor-pointer">
                     Sign In to Sync Account
                 </button>
@@ -306,6 +309,16 @@
 
     <script src="assets/js/auth.js"></script>
     <script src="assets/js/components.js"></script>
+    <script src="assets/js/legacy-profile.js"></script>
+    <script>
+        window.addEventListener('operator-handle-updated', (e) => {
+            const nextHandle = e && e.detail && e.detail.handle;
+            const arcadeHandleEl = document.getElementById('arcade-operator-handle');
+            if (nextHandle && arcadeHandleEl) {
+                arcadeHandleEl.innerText = String(nextHandle).toUpperCase();
+            }
+        });
+    </script>
     <script>
         const SHARED_QUOTA_KEY = 'ts_ai_quota_usage';
 
