@@ -1,8 +1,8 @@
 {
   "id": "/greenbar/",
-  "name": "Greenbar Financial",
-  "short_name": "Greenbar",
-  "description": "Track your net worth, rollover budgets, and cashflow in one tap.",
+  "name": "GreenBar: Personal Finance",
+  "short_name": "GreenBar",
+  "description": "Personal finance, rollover budgets, and net worth tracking with CSV/PDF imports or optional bank sync.",
   "start_url": "/greenbar/",
   "scope": "/greenbar/",
   "display": "standalone",

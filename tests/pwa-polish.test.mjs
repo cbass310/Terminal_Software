@@ -212,11 +212,19 @@ test('PWA install banner pure helpers enforce 7-day dismissal TTL, standalone de
 
 test('Greenbar scoped manifest.json, opaque emerald shield PNG icons, sw.js, and index.html are properly configured', () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'greenbar/manifest.json'), 'utf8'));
+    const webmanifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'greenbar/manifest.webmanifest'), 'utf8'));
     const srcManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'greenbar-app-main/public/manifest.json'), 'utf8'));
+    const srcWebmanifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'greenbar-app-main/public/manifest.webmanifest'), 'utf8'));
     assert.deepEqual(manifest, srcManifest, 'greenbar/manifest.json must match greenbar-app-main/public/manifest.json');
+    assert.deepEqual(manifest, webmanifest, 'greenbar/manifest.webmanifest must match greenbar/manifest.json');
+    assert.deepEqual(manifest, srcWebmanifest, 'greenbar-app-main/public/manifest.webmanifest must match manifest.json');
     assert.equal(manifest.id, '/greenbar/');
-    assert.equal(manifest.name, 'Greenbar Financial');
-    assert.equal(manifest.short_name, 'Greenbar');
+    assert.equal(manifest.name, 'GreenBar: Personal Finance');
+    assert.equal(manifest.short_name, 'GreenBar');
+    assert.equal(
+        manifest.description,
+        'Personal finance, rollover budgets, and net worth tracking with CSV/PDF imports or optional bank sync.'
+    );
     assert.equal(manifest.start_url, '/greenbar/');
     assert.equal(manifest.scope, '/greenbar/');
     assert.equal(manifest.display, 'standalone');
@@ -228,6 +236,14 @@ test('Greenbar scoped manifest.json, opaque emerald shield PNG icons, sw.js, and
     assert.equal(manifest.background_color, '#f8fafc');
     assert.equal(manifest.theme_color, '#059669');
     assert.equal(manifest.icons.length, 4);
+
+    for (const icon of manifest.icons) {
+        assert.ok(icon.src.startsWith('/greenbar/'), `Icon src must be scoped under /greenbar/: ${icon.src}`);
+        const outPath = path.join(ROOT, icon.src.replace(/^\//, ''));
+        const pubPath = path.join(ROOT, 'greenbar-app-main/public', icon.src.replace(/^\/greenbar\//, ''));
+        assert.ok(fs.existsSync(outPath), `Build output icon missing: ${outPath}`);
+        assert.ok(fs.existsSync(pubPath), `Public source icon missing: ${pubPath}`);
+    }
 
     const iconSpecs = [
         { rel: 'greenbar/icons/apple-touch-icon.png', w: 180, h: 180 },
@@ -248,12 +264,14 @@ test('Greenbar scoped manifest.json, opaque emerald shield PNG icons, sw.js, and
     const gbHtml = fs.readFileSync(path.join(ROOT, 'greenbar/index.html'), 'utf8');
     const gbSrcHtml = fs.readFileSync(path.join(ROOT, 'greenbar-app-main/index.html'), 'utf8');
     const gb404Html = fs.readFileSync(path.join(ROOT, 'greenbar/404.html'), 'utf8');
-    assert.equal(gb404Html, gbHtml, 'greenbar/404.html must match rebuilt greenbar/index.html');
+    assert.equal(gb404Html, gbHtml, 'greenbar/404.html must match greenbar/index.html');
     for (const html of [gbHtml, gbSrcHtml]) {
-        assert.ok(html.includes('<link rel="manifest" href="./manifest.json" />'));
+        assert.ok(html.includes('<link rel="manifest" href="/greenbar/manifest.json" />'));
+        assert.ok(html.includes('<link rel="canonical" href="https://terminalsoftware.online/greenbar/" />'));
         assert.ok(html.includes('<meta name="theme-color" content="#059669" />'));
-        assert.ok(html.includes('<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />'));
-        assert.ok(html.includes('<script src="./pwa-install.js"></script>'));
+        assert.ok(html.includes('<meta name="apple-mobile-web-app-title" content="GreenBar" />'));
+        assert.ok(html.includes('<link rel="apple-touch-icon" sizes="180x180" href="/greenbar/icons/apple-touch-icon.png" />'));
+        assert.ok(html.includes('<script src="/greenbar/pwa-install.js"></script>'));
         assert.ok(html.includes("register('/greenbar/sw.js', { scope: '/greenbar/'"));
     }
 
