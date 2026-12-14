@@ -133,10 +133,10 @@
           },
           {
             "@type": "Offer",
-            "name": "Squared Circle Tycoon",
+            "name": "Squared Circle Tycoon v1.1.0",
             "price": "4.99",
             "priceCurrency": "USD",
-            "description": "Independent pro wrestling promoter strategy simulation available on PC (Steam), Android, and iOS.",
+            "description": "Independent pro wrestling promoter strategy simulation featuring the v1.1.0 update with zero pay-to-win microtransactions (Pay Once, Play Forever). 10% OFF Winter Sale through January 7th on PC (Steam & itch.io), Android (Direct APK via itch.io), and Apple App Store (iOS).",
             "category": "Video Game"
           },
           {
@@ -196,6 +196,19 @@
     <!-- Ambient Cyberpunk Glows -->
     <div class="fixed top-0 left-1/2 -translate-x-1/2 w-[900px] h-[450px] bg-[radial-gradient(circle_at_center,rgba(245,158,11,0.08)_0%,rgba(57,255,20,0.04)_45%,transparent_72%)] rounded-full pointer-events-none -z-10"></div>
     <div class="fixed bottom-0 right-0 w-[650px] h-[500px] bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.06)_0%,transparent_68%)] rounded-full pointer-events-none -z-10"></div>
+
+    <!-- GLOBAL WINTER SALE ANNOUNCEMENT BANNER -->
+    <div id="winter-sale-banner" role="region" aria-label="Winter Sale Announcement" class="relative z-[60] bg-gradient-to-r from-[#171005] via-[#090d16] to-[#06140c] border-b border-brand/45">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3.5 text-center">
+            <p class="font-mono text-[11px] sm:text-xs font-bold tracking-wider text-slate-100 leading-snug m-0">
+                <span class="inline-block w-1.5 h-1.5 rounded-full bg-neon animate-pulse mr-1.5 align-middle shadow-[0_0_8px_#39FF14]"></span><span class="text-brand font-black">WINTER SALE:</span> SQUARED CIRCLE TYCOON <span class="text-neon font-black">v1.1.0</span> IS <span class="text-brand font-black">10% OFF</span> ACROSS ALL STORES THROUGH JANUARY 7TH!
+            </p>
+            <a href="store.html#squared-circle-tycoon-section" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-1 rounded-md bg-brand hover:bg-amber-400 text-background font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-widest transition-colors whitespace-nowrap shrink-0 shadow-[0_0_14px_rgba(245,158,11,0.35)]">
+                <span>GET IT NOW</span>
+                <span aria-hidden="true">→</span>
+            </a>
+        </div>
+    </div>
 
     <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
 
@@ -394,18 +407,32 @@
             </section>
 
             <!-- PRODUCT 3: SQUARED CIRCLE TYCOON (TERMINAL ARCADE FLAGSHIP) -->
-            <section id="squared-circle-tycoon-section">
+            <section id="squared-circle-tycoon-section" class="scroll-mt-24">
                 <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
                     <div>
                         <p class="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-brand mb-2">03 // Terminal Arcade Flagship</p>
-                        <h2 class="font-heading text-3xl sm:text-4xl font-black text-white uppercase tracking-tight m-0">
-                            SQUARED CIRCLE <span class="text-brand">TYCOON</span>
-                        </h2>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <h2 class="font-heading text-3xl sm:text-4xl font-black text-white uppercase tracking-tight m-0">
+                                SQUARED CIRCLE <span class="text-brand">TYCOON</span>
+                            </h2>
+                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand/15 border border-brand/55 text-brand font-mono text-[10px] font-black uppercase tracking-widest shadow-[0_0_16px_rgba(245,158,11,0.25)]">
+                                <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>
+                                v1.1.0 LIVE
+                            </span>
+                            <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-neon/15 border border-neon/50 text-neon font-mono text-[10px] font-black uppercase tracking-widest shadow-[0_0_16px_rgba(57,255,20,0.2)]">
+                                10% OFF UNTIL JAN 7
+                            </span>
+                        </div>
                         <p class="text-slate-400 font-mono text-xs uppercase tracking-widest mt-1.5">Independent Pro Wrestling Promoter Strategy Simulation</p>
                     </div>
-                    <a href="games.html" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand/10 border border-brand/35 hover:border-brand text-brand font-mono text-[10px] font-bold uppercase tracking-widest transition-all w-max">
-                        Explore Terminal Arcade →
-                    </a>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <a href="squared-circle-tycoon.html#whats-new-v11" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 hover:border-brand/50 text-slate-200 hover:text-white font-mono text-[10px] font-bold uppercase tracking-widest transition-all w-max">
+                            What's New in v1.1.0 →
+                        </a>
+                        <a href="games.html" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand/10 border border-brand/35 hover:border-brand text-brand font-mono text-[10px] font-bold uppercase tracking-widest transition-all w-max">
+                            Explore Terminal Arcade →
+                        </a>
+                    </div>
                 </div>
 
                 <!-- Unified Glassmorphic Showcase -->
@@ -415,25 +442,47 @@
                         <div class="lg:col-span-7 relative min-h-[260px] sm:min-h-[340px] overflow-hidden group">
                             <img src="assets/images/hero_background.jpg" alt="Squared Circle Tycoon Artwork" class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-700 filter saturate-125">
                             <div class="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-background/90 via-background/35 to-transparent"></div>
+                            <div class="absolute top-5 left-5 flex flex-wrap items-center gap-2">
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand text-background font-mono text-[10px] font-black uppercase tracking-widest shadow-[0_0_18px_rgba(245,158,11,0.45)]">
+                                    v1.1.0 UPDATE OUT NOW
+                                </span>
+                                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-background/90 backdrop-blur-md border border-neon/65 text-neon font-mono text-[10px] font-black uppercase tracking-widest shadow-[0_0_16px_rgba(57,255,20,0.3)]">
+                                    10% OFF UNTIL JAN 7
+                                </span>
+                            </div>
                             <div class="absolute bottom-5 left-5 right-5 flex flex-wrap items-center gap-2">
                                 <span class="px-3 py-1 rounded-full bg-background/85 backdrop-blur-md border border-brand/40 text-brand font-mono text-[10px] font-bold uppercase tracking-widest">PC • ANDROID • IOS</span>
-                                <span class="px-3 py-1 rounded-full bg-background/85 backdrop-blur-md border border-white/15 text-slate-200 font-mono text-[10px] font-bold uppercase tracking-widest">NO MICROTRANSACTIONS</span>
+                                <span class="px-3 py-1 rounded-full bg-background/85 backdrop-blur-md border border-neon/40 text-neon font-mono text-[10px] font-bold uppercase tracking-widest">PAY ONCE, PLAY FOREVER</span>
                             </div>
                         </div>
 
-                        <div class="lg:col-span-5 p-8 sm:p-10 flex flex-col justify-center bg-background/40">
-                            <p class="font-mono text-[10px] font-bold uppercase tracking-widest text-brand mb-2">Desktop Release</p>
-                            <div class="flex items-baseline justify-between gap-4 mb-3">
-                                <h3 class="font-heading text-2xl sm:text-3xl font-black text-white uppercase tracking-tight">PC Edition</h3>
-                                <span class="font-mono text-2xl font-black text-brand tabular-nums">$4.99</span>
+                        <div class="lg:col-span-5 p-7 sm:p-10 flex flex-col justify-between bg-background/40">
+                            <div>
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                                    <p class="font-mono text-[10px] font-bold uppercase tracking-widest text-brand">PC (Windows) • Steam &amp; itch.io</p>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="px-2 py-0.5 rounded bg-brand/15 border border-brand/50 text-brand font-mono text-[10px] font-black uppercase tracking-wider">v1.1.0</span>
+                                        <span class="px-2 py-0.5 rounded bg-neon/15 border border-neon/50 text-neon font-mono text-[10px] font-black uppercase tracking-wider">10% OFF UNTIL JAN 7</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-baseline justify-between gap-4 mb-3">
+                                    <h3 class="font-heading text-2xl sm:text-3xl font-black text-white uppercase tracking-tight">PC Edition</h3>
+                                    <span class="font-mono text-2xl font-black text-brand tabular-nums">$4.99</span>
+                                </div>
+                                <p class="text-slate-300 text-sm leading-relaxed mb-4">
+                                    Book rivalries, manage arena budgets, negotiate talent contracts, and build a wrestling empire from local gyms to global stadium pay-per-views.
+                                </p>
+                                <p class="font-mono text-[11px] text-slate-300 leading-relaxed bg-white/[0.04] border border-brand/25 rounded-xl px-3.5 py-2.5 mb-6">
+                                    <strong class="text-neon">Pay Once, Play Forever:</strong> All purchases include the latest <strong class="text-brand">v1.1.0</strong> update with zero pay-to-win microtransactions.
+                                </p>
                             </div>
-                            <p class="text-slate-300 text-sm leading-relaxed mb-7">
-                                Book rivalries, manage arena budgets, negotiate talent contracts, and build a wrestling empire from local gyms to global stadium pay-per-views.
-                            </p>
 
-                            <div class="space-y-3">
-                                <a href="https://store.steampowered.com/app/4517250/Squared_Circle_Tycoon/" onclick="gtag('event', 'purchase_click', {'event_category': 'game', 'event_label': 'sct_steam'});" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center w-full bg-brand text-background font-black font-mono py-4 rounded-xl hover:bg-yellow-400 hover:shadow-[0_0_24px_rgba(245,158,11,0.4)] transition-all duration-300 uppercase tracking-widest text-xs">
-                                    BUY ON STEAM
+                            <div class="space-y-2.5 pt-2">
+                                <a href="https://store.steampowered.com/app/4517250/Squared_Circle_Tycoon/" onclick="gtag('event', 'purchase_click', {'event_category': 'game', 'event_label': 'sct_steam'});" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center w-full bg-brand text-background font-black font-mono py-3.5 px-4 rounded-xl hover:bg-yellow-400 hover:shadow-[0_0_24px_rgba(245,158,11,0.4)] transition-all duration-300 uppercase tracking-widest text-xs text-center">
+                                    BUY v1.1.0 ON STEAM (10% OFF)
+                                </a>
+                                <a href="https://terminal-software.itch.io/squared-circle-tycoon" onclick="gtag('event', 'purchase_click', {'event_category': 'game', 'event_label': 'sct_pc_itch'});" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center w-full bg-white/5 hover:bg-white/15 text-slate-100 hover:text-white font-bold font-mono py-3 px-4 rounded-xl border border-white/20 hover:border-brand/55 transition-all text-xs uppercase tracking-wider text-center">
+                                    BUY v1.1.0 ON ITCH.IO (WINDOWS)
                                 </a>
                             </div>
                         </div>
@@ -441,50 +490,76 @@
 
                     <!-- Bottom Row: Side-by-Side Mobile Editions -->
                     <div class="p-6 sm:p-8 bg-background/30">
-                        <div class="flex items-center gap-3 mb-6">
-                            <span class="w-6 h-0.5 bg-brand rounded-full"></span>
-                            <h3 class="font-mono text-xs font-bold text-slate-300 uppercase tracking-widest">Mobile Editions</h3>
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+                            <div class="flex items-center gap-3">
+                                <span class="w-6 h-0.5 bg-brand rounded-full"></span>
+                                <h3 class="font-mono text-xs font-bold text-slate-300 uppercase tracking-widest">Mobile Editions</h3>
+                            </div>
+                            <span class="font-mono text-[10px] text-slate-400 uppercase tracking-wider">
+                                Includes <strong class="text-brand">v1.1.0</strong> • <strong class="text-neon">10% OFF UNTIL JAN 7</strong> • Zero Pay-to-Win Microtransactions
+                            </span>
                         </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
                             <!-- Android Card -->
-                            <div class="bg-white/5 backdrop-blur-md p-6 sm:p-7 rounded-2xl border border-white/10 hover:border-brand/40 transition-all duration-300 flex flex-col justify-between">
+                            <div class="bg-white/5 backdrop-blur-md p-6 sm:p-7 rounded-2xl border border-white/10 hover:border-brand/40 transition-all duration-300 flex flex-col justify-between gap-6">
                                 <div>
-                                    <div class="flex items-center justify-between gap-3 mb-3">
-                                        <div class="flex items-center gap-3">
+                                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                                        <div class="flex items-center gap-2.5">
                                             <svg class="w-7 h-7 text-emerald-400 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M17.523 15.341c-.055-.477.307-.887.777-.887.412 0 .749.336.786.748l.006.139c0 .485-.398.878-.883.878h-.006c-.461 0-.84-.36-.88-.813l-.006-.065zm-11.046 0c-.055-.477.307-.887.777-.887.412 0 .749.336.786.748l.006.139c0 .485-.398.878-.883.878h-.006c-.461 0-.84-.36-.88-.813l-.006-.065zm5.523-10.02c.465 0 .843.376.843.84v3.13h-1.686v-3.13c0-.464.378-.84.843-.84zm8.388 4.41l1.79-3.098c.15-.262.062-.596-.197-.745-.26-.148-.593-.056-.743.205l-1.83 3.167c-1.833-1.04-3.958-1.63-6.22-1.63s-4.388.59-6.22 1.63L5.13 5.922c-.15-.26-.484-.352-.743-.204-.26.15-.347.483-.197.745l1.79 3.098c-3.5 1.93-5.895 5.568-5.976 9.613h24c-.08-4.045-2.476-7.683-5.976-9.613z"/></svg>
-                                            <h4 class="font-heading text-xl font-black text-white uppercase tracking-wide">Android</h4>
+                                            <h4 class="font-heading text-xl font-black text-white uppercase tracking-wide">Android (Direct APK)</h4>
                                         </div>
                                         <span class="font-mono text-lg font-black text-brand tabular-nums">$4.99</span>
                                     </div>
-                                    <p class="text-slate-400 text-sm mb-6 leading-relaxed">Buy the direct APK to support the studio directly or install via Google Play.</p>
+                                    <div class="flex flex-wrap items-center gap-1.5 mb-3">
+                                        <span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/50 text-emerald-300 font-mono text-[10px] font-black uppercase tracking-wider">v1.1.0</span>
+                                        <span class="px-2 py-0.5 rounded bg-neon/15 border border-neon/50 text-neon font-mono text-[10px] font-black uppercase tracking-wider">10% OFF UNTIL JAN 7</span>
+                                    </div>
+                                    <p class="text-slate-300 text-sm leading-relaxed mb-3">
+                                        Download the official Direct APK on itch.io to play immediately on Android devices and support the studio directly.
+                                    </p>
+                                    <p class="font-mono text-[11px] text-slate-400 leading-relaxed">
+                                        Includes the latest <strong class="text-white">v1.1.0</strong> update with zero pay-to-win microtransactions — <strong class="text-neon">Pay Once, Play Forever</strong>.
+                                    </p>
                                 </div>
-                                <div class="space-y-2.5">
-                                    <a href="https://terminal-software.lemonsqueezy.com/checkout/buy/97371e59-ed1c-407e-888b-270360d94369" onclick="gtag('event', 'purchase_click', {'event_category': 'game', 'event_label': 'sct_android_fiat'});" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center w-full bg-white/10 hover:bg-white/20 text-white font-bold font-mono py-3 px-4 rounded-xl border border-white/20 transition-all text-xs uppercase tracking-wider text-center">
-                                        BUY DIRECT APK (CARD / APPLE PAY)
+                                <div class="space-y-2.5 pt-3 border-t border-white/10">
+                                    <a href="https://terminal-software.itch.io/squared-circle-tycoon" onclick="gtag('event', 'purchase_click', {'event_category': 'game', 'event_label': 'sct_android_itch'});" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center w-full bg-emerald-500 hover:bg-emerald-400 text-background font-black font-mono py-3.5 px-4 rounded-xl transition-all text-xs uppercase tracking-wider shadow-[0_0_20px_rgba(16,185,129,0.28)] text-center">
+                                        BUY v1.1.0 DIRECT APK ON ITCH.IO
                                     </a>
-                                    <a href="#GOOGLE_PLAY_LINK" onclick="gtag('event', 'purchase_click', {'event_category': 'game', 'event_label': 'sct_android_play'});" class="flex items-center justify-center w-full bg-transparent hover:bg-white/5 text-slate-300 font-bold font-mono py-3 px-4 rounded-xl border border-white/10 transition-all text-xs uppercase tracking-wider">
-                                        GET IT ON GOOGLE PLAY
-                                    </a>
+                                    <div class="flex items-center justify-center w-full py-3 px-4 rounded-xl border border-white/10 bg-white/[0.02] font-mono text-[11px] text-slate-400 uppercase tracking-wider text-center">
+                                        Direct Android APK • DRM-Free via itch.io
+                                    </div>
                                 </div>
                             </div>
 
                             <!-- iOS Card -->
-                            <div class="bg-white/5 backdrop-blur-md p-6 sm:p-7 rounded-2xl border border-white/10 hover:border-brand/40 transition-all duration-300 flex flex-col justify-between">
+                            <div class="bg-white/5 backdrop-blur-md p-6 sm:p-7 rounded-2xl border border-white/10 hover:border-brand/40 transition-all duration-300 flex flex-col justify-between gap-6">
                                 <div>
-                                    <div class="flex items-center justify-between gap-3 mb-3">
-                                        <div class="flex items-center gap-3">
+                                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                                        <div class="flex items-center gap-2.5">
                                             <svg class="w-7 h-7 text-white shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.62 1.63-1.61 3.24-2.53 4.08zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
-                                            <h4 class="font-heading text-xl font-black text-white uppercase tracking-wide">iOS</h4>
+                                            <h4 class="font-heading text-xl font-black text-white uppercase tracking-wide">iOS (App Store)</h4>
                                         </div>
-                                        <span class="font-mono text-xs font-bold text-slate-400 uppercase tracking-widest">iPhone &amp; iPad</span>
+                                        <span class="font-mono text-lg font-black text-brand tabular-nums">$4.99</span>
                                     </div>
-                                    <p class="text-slate-400 text-sm mb-6 leading-relaxed">Download seamlessly to your iPhone or iPad directly through the official Apple App Store.</p>
+                                    <div class="flex flex-wrap items-center gap-1.5 mb-3">
+                                        <span class="px-2 py-0.5 rounded bg-cyanAccent/15 border border-cyanAccent/50 text-cyanAccent font-mono text-[10px] font-black uppercase tracking-wider">v1.1.0</span>
+                                        <span class="px-2 py-0.5 rounded bg-neon/15 border border-neon/50 text-neon font-mono text-[10px] font-black uppercase tracking-wider">10% OFF UNTIL JAN 7</span>
+                                    </div>
+                                    <p class="text-slate-300 text-sm leading-relaxed mb-3">
+                                        Download seamlessly to your iPhone or iPad directly through the official Apple App Store (v1.1.0 rolling out now).
+                                    </p>
+                                    <p class="font-mono text-[11px] text-slate-400 leading-relaxed">
+                                        Includes the latest <strong class="text-white">v1.1.0</strong> update with zero pay-to-win microtransactions — <strong class="text-neon">Pay Once, Play Forever</strong>.
+                                    </p>
                                 </div>
-                                <div class="pt-4">
-                                    <a href="https://apps.apple.com/us/app/squared-circle-tycoon-gm/id6761127127" onclick="gtag('event', 'purchase_click', {'event_category': 'game', 'event_label': 'sct_ios'});" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center w-full bg-white text-background font-black font-mono py-3.5 px-4 rounded-xl hover:bg-slate-200 transition-all text-xs uppercase tracking-wider shadow-lg">
-                                        DOWNLOAD ON THE APP STORE
+                                <div class="space-y-2.5 pt-3 border-t border-white/10">
+                                    <a href="https://apps.apple.com/us/app/squared-circle-tycoon-gm/id6761127127" onclick="gtag('event', 'purchase_click', {'event_category': 'game', 'event_label': 'sct_ios'});" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center w-full bg-white text-background font-black font-mono py-3.5 px-4 rounded-xl hover:bg-slate-200 transition-all text-xs uppercase tracking-wider shadow-lg text-center">
+                                        DOWNLOAD ON APPLE APP STORE
                                     </a>
+                                    <div class="flex items-center justify-center w-full py-3 px-4 rounded-xl border border-white/10 bg-white/[0.02] font-mono text-[11px] text-slate-400 uppercase tracking-wider text-center">
+                                        iPhone &amp; iPad • Universal Build
+                                    </div>
                                 </div>
                             </div>
                         </div>

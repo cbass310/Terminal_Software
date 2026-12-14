@@ -189,6 +189,12 @@ test('All four target surfaces contain required Stripe wiring, quota endpoints, 
         assert.ok(html.includes('Instant Activation via Stripe'), `${name} highlight 4`);
         assert.ok(html.includes('Activate Operator ($9.99/mo)'), `${name} CTA label`);
         assert.ok(html.includes('data-stripe-operator-cta="true"'), `${name} dynamic Stripe CTA hook`);
-        assert.ok(!/\bV\d+\.\d+\b/i.test(html), `${name} must not contain version numbers`);
+        if (name === 'store.html') {
+            const match = html.match(/<section id="ask-terminal-anything-section">[\s\S]*?<\/section>/);
+            assert.ok(match, 'store.html must contain #ask-terminal-anything-section');
+            assert.ok(!/\bV\d+\.\d+\b/i.test(match[0]), 'store.html AI Operator section must not contain version numbers');
+        } else {
+            assert.ok(!/\bV\d+\.\d+\b/i.test(html), `${name} must not contain version numbers`);
+        }
     }
 });
