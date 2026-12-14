@@ -109,10 +109,15 @@ test('All root, game, and tutorial HTML pages include raw PWA head meta and icon
         assert.ok(head.includes('<meta name="theme-color" content="#020617">'), `${rel} missing theme-color`);
         assert.ok(head.includes('<meta name="apple-mobile-web-app-capable" content="yes">'), `${rel} missing apple-mobile-web-app-capable`);
         assert.ok(head.includes('<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'), `${rel} missing black-translucent status bar`);
-        assert.ok(head.includes('<meta name="apple-mobile-web-app-title" content="Terminal">'), `${rel} missing apple-mobile-web-app-title`);
+        if (rel === 'games.html') {
+            assert.ok(head.includes('<meta name="apple-mobile-web-app-title" content="Terminal Arcade">'), `${rel} missing Terminal Arcade apple-mobile-web-app-title`);
+            assert.ok(head.includes('<link rel="manifest" href="/arcade-manifest.json">'), `${rel} missing /arcade-manifest.json link`);
+        } else {
+            assert.ok(head.includes('<meta name="apple-mobile-web-app-title" content="Terminal">'), `${rel} missing apple-mobile-web-app-title`);
+            assert.ok(head.includes(`<link rel="manifest" href="${prefix}manifest.json">`), `${rel} missing manifest link`);
+        }
         assert.ok(head.includes(`<link rel="icon" type="image/svg+xml" href="${prefix}favicon.svg">`), `${rel} missing SVG favicon`);
         assert.ok(head.includes(`<link rel="apple-touch-icon" sizes="180x180" href="${prefix}assets/icons/apple-touch-icon.png">`), `${rel} missing 180x180 apple-touch-icon`);
-        assert.ok(head.includes(`<link rel="manifest" href="${prefix}manifest.json">`), `${rel} missing manifest link`);
         assert.ok(!/msapplication-/i.test(head), `${rel} should not contain outdated msapplication tags`);
         assert.ok(!/assets\/images\/favicon\.png/i.test(head), `${rel} should not reference legacy favicon.png in head`);
     }
@@ -121,7 +126,7 @@ test('All root, game, and tutorial HTML pages include raw PWA head meta and icon
 test('Service worker bumps cache version and enforces Network-First for HTML, JS, and CSS', () => {
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
     assert.ok(!sw.includes("'terminal-cache-v1'"), 'sw.js cache version must be bumped from v1');
-    assert.match(sw, /const\s+CACHE_NAME\s*=\s*['"]terminal-software-v[^'"]+['"]/);
+    assert.match(sw, /const\s+CACHE_NAME\s*=\s*['"]terminal-arcade-cache-v1['"]/);
     assert.match(sw, /caches\.keys\(\)/);
     assert.match(sw, /caches\.delete/);
     assert.match(sw, /\.endsWith\(['"]\.html['"]\)/);

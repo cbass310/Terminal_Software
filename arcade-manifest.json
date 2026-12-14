@@ -1,0 +1,92 @@
+{
+  "id": "/games.html",
+  "name": "Terminal Arcade",
+  "short_name": "Terminal Arcade",
+  "description": "Play Gridiron 17-0, Hardwood 82-0, Diamond 162-0, Rink 82-0, Apex 36-0, Offshore Tycoon, and track your unified Operator Legacy XP.",
+  "start_url": "/games.html?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Gridiron 17-0",
+      "short_name": "Gridiron",
+      "description": "Launch Gridiron 17-0 Football Dynasty Simulator",
+      "url": "/gridiron/index.html",
+      "icons": [
+        {
+          "src": "/assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Hardwood 82-0",
+      "short_name": "Hardwood",
+      "description": "Launch Hardwood 82-0 Basketball Dynasty Simulator",
+      "url": "/hardwood/index.html",
+      "icons": [
+        {
+          "src": "/assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Diamond 162-0",
+      "short_name": "Diamond",
+      "description": "Launch Diamond 162-0 Baseball Dynasty Simulator",
+      "url": "/baseball/index.html",
+      "icons": [
+        {
+          "src": "/assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Offshore Tycoon",
+      "short_name": "Offshore",
+      "description": "Launch Offshore Tycoon Sportsbook Simulator",
+      "url": "/sportsbook/index.html",
+      "icons": [
+        {
+          "src": "/assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
