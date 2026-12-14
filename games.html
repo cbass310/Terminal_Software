@@ -8,8 +8,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Terminal Arcade">
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0%25' stop-color='%2306b6d4'/%3E%3Cstop offset='55%25' stop-color='%2339FF14'/%3E%3Cstop offset='100%25' stop-color='%23f59e0b'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f59e0b'/%3E%3Cstop offset='100%25' stop-color='%2339FF14'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%23020617'/%3E%3Cpath d='M14 40 L21 34 H43 L50 40 L54 50 Q55 54 50 54 H14 Q9 54 10 50 Z' fill='%230f172a' stroke='url(%23g)' stroke-width='3.5' stroke-linejoin='round'/%3E%3Ccircle cx='20' cy='46' r='2.6' fill='%2306b6d4'/%3E%3Ccircle cx='44' cy='46' r='2.6' fill='%2339FF14'/%3E%3Cellipse cx='32' cy='41' rx='9' ry='3.5' fill='%23020617' stroke='url(%23g)' stroke-width='2.5'/%3E%3Crect x='28.5' y='21' width='7' height='20' rx='3' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='16' r='10' fill='url(%23b)'/%3E%3Ccircle cx='28.5' cy='12.5' r='2.5' fill='%23ffffff' opacity='0.8'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/png" href="/assets/icons/arcade-icon.png">
+    <link rel="apple-touch-icon" href="/assets/icons/arcade-icon.png">
     <link rel="manifest" href="/arcade-manifest.json">
     <title>Terminal Arcade | Strategy &amp; Simulation</title>
     
@@ -1187,12 +1188,108 @@
         }
 
         // ============================================================================
-        // 3. DAILY SPOTLIGHT HERO STRIP
+        // 3. DAILY SPOTLIGHT HERO STRIP (DYNAMIC DAILY SLATE ROTATION)
         // ============================================================================
-        function renderDailySpotlight() {
+        function resolveDateObj(dateObj) {
+            return (dateObj && typeof dateObj.getFullYear === 'function' && typeof dateObj.getTime === 'function' && !Number.isNaN(dateObj.getTime()))
+                ? dateObj
+                : new Date();
+        }
+
+        function getLocalDateSeed(dateObj) {
+            const d = resolveDateObj(dateObj);
+            return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+        }
+
+        function mulberry32(seed) {
+            let a = seed >>> 0;
+            return function () {
+                a |= 0;
+                a = (a + 0x6D2B79F5) | 0;
+                let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        function shuffleWithSeed(items, seed) {
+            const arr = items.slice();
+            const rand = mulberry32(seed);
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(rand() * (i + 1));
+                const tmp = arr[i];
+                arr[i] = arr[j];
+                arr[j] = tmp;
+            }
+            return arr;
+        }
+
+        function getLivePlayableCatalog(catalog) {
+            return (Array.isArray(catalog) ? catalog : []).filter(game => {
+                if (!game || game.locked || game.disabled) return false;
+                const status = String(game.status || '').trim().toLowerCase();
+                if (status !== 'live') return false;
+                const href = String(game.href || '').trim();
+                return href.length > 0 && href !== '#';
+            });
+        }
+
+        function getDailyFeaturedSlates(catalog, dateObj, count = 3) {
+            const liveGames = getLivePlayableCatalog(catalog);
+            if (liveGames.length <= count) return liveGames.slice();
+
+            const today = resolveDateObj(dateObj);
+            const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+
+            const todaySeed = getLocalDateSeed(today);
+            const yesterdaySeed = getLocalDateSeed(yesterday);
+
+            const yesterdayShuffled = shuffleWithSeed(liveGames, yesterdaySeed);
+            const yesterdayFirstId = yesterdayShuffled[0] ? yesterdayShuffled[0].id : null;
+
+            const todayShuffled = shuffleWithSeed(liveGames, todaySeed);
+            let startIndex = 0;
+            if (yesterdayFirstId) {
+                const repeatIdx = todayShuffled.slice(0, count).findIndex(g => g.id === yesterdayFirstId);
+                if (repeatIdx !== -1) {
+                    startIndex = repeatIdx + 1;
+                }
+            }
+
+            const selected = [];
+            for (let i = 0; i < count; i++) {
+                selected.push(todayShuffled[(startIndex + i) % todayShuffled.length]);
+            }
+            return selected;
+        }
+
+        window.ArcadeDailySlate = {
+            getLocalDateSeed,
+            mulberry32,
+            shuffleWithSeed,
+            getLivePlayableCatalog,
+            getDailyFeaturedSlates
+        };
+
+        let dailySlateMidnightTimer = null;
+        function scheduleDailySlateMidnightRefresh() {
+            if (dailySlateMidnightTimer) {
+                clearTimeout(dailySlateMidnightTimer);
+                dailySlateMidnightTimer = null;
+            }
+            const now = new Date();
+            const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 2);
+            const delayMs = Math.max(1000, nextMidnight.getTime() - now.getTime());
+            dailySlateMidnightTimer = setTimeout(() => {
+                renderDailySpotlight();
+                scheduleDailySlateMidnightRefresh();
+            }, delayMs);
+        }
+
+        function renderDailySpotlight(referenceDate) {
+            const now = resolveDateObj(referenceDate);
             const dateBadge = document.getElementById('daily-slate-date');
             if (dateBadge) {
-                const now = new Date();
                 const monthStr = now.toLocaleString('en-US', { month: 'short' }).toUpperCase();
                 const dayNum = now.getDate();
                 dateBadge.textContent = `DAILY SLATE // ${monthStr} ${dayNum}`;
@@ -1201,7 +1298,7 @@
             const spotlightContainer = document.getElementById('arcade-spotlight-grid');
             if (!spotlightContainer) return;
 
-            const featuredGames = ARCADE_CATALOG.filter(g => g.featured && g.status === 'live').slice(0, 3);
+            const featuredGames = getDailyFeaturedSlates(ARCADE_CATALOG, now, 3);
             spotlightContainer.innerHTML = featuredGames.map(game => {
                 const theme = ACCENT_THEMES[game.accent] || ACCENT_THEMES.brand;
                 const bestStr = getGamePersonalBest(game);
@@ -1210,7 +1307,7 @@
                     : `<span class="font-mono text-[9px] font-bold px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-slate-300 uppercase tracking-wider">FEATURED</span>`;
 
                 return `
-                    <a href="${game.href}" class="group relative bg-studio/90 backdrop-blur-xl rounded-2xl p-5 border-2 ${theme.spotlightBorder} transition-all duration-300 flex flex-col justify-between overflow-hidden no-underline">
+                    <a href="${game.href}" data-slate-game-id="${game.id}" class="group relative bg-studio/90 backdrop-blur-xl rounded-2xl p-5 border-2 ${theme.spotlightBorder} transition-all duration-300 flex flex-col justify-between overflow-hidden no-underline">
                         <div class="absolute -top-16 -right-16 w-36 h-36 ${theme.glowOrb} blur-2xl rounded-full pointer-events-none transition-all duration-500"></div>
                         <div>
                             <div class="flex items-center justify-between gap-2 mb-3 relative z-10">
@@ -1500,6 +1597,7 @@
             });
 
             renderDailySpotlight();
+            scheduleDailySlateMidnightRefresh();
             renderCategoryDropdown();
             renderArcadeCatalog();
             fetchGlobalHallOfFameLeaders();

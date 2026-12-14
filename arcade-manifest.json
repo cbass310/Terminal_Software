@@ -11,28 +11,16 @@
   "theme_color": "#020617",
   "icons": [
     {
-      "src": "/assets/icons/icon-192.png",
+      "src": "/assets/icons/arcade-icon.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
-      "src": "/assets/icons/icon-512.png",
+      "src": "/assets/icons/arcade-icon.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/assets/icons/icon-192-maskable.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "/assets/icons/icon-512-maskable.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
+      "purpose": "any maskable"
     }
   ],
   "shortcuts": [
@@ -43,7 +31,7 @@
       "url": "/gridiron/index.html",
       "icons": [
         {
-          "src": "/assets/icons/icon-192.png",
+          "src": "/assets/icons/arcade-icon.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -56,7 +44,7 @@
       "url": "/hardwood/index.html",
       "icons": [
         {
-          "src": "/assets/icons/icon-192.png",
+          "src": "/assets/icons/arcade-icon.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -69,7 +57,7 @@
       "url": "/baseball/index.html",
       "icons": [
         {
-          "src": "/assets/icons/icon-192.png",
+          "src": "/assets/icons/arcade-icon.png",
           "sizes": "192x192",
           "type": "image/png"
         }
@@ -82,7 +70,7 @@
       "url": "/sportsbook/index.html",
       "icons": [
         {
-          "src": "/assets/icons/icon-192.png",
+          "src": "/assets/icons/arcade-icon.png",
           "sizes": "192x192",
           "type": "image/png"
         }

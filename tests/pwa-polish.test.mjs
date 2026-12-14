@@ -116,8 +116,23 @@ test('All root, game, and tutorial HTML pages include raw PWA head meta and icon
             assert.ok(head.includes('<meta name="apple-mobile-web-app-title" content="Terminal">'), `${rel} missing apple-mobile-web-app-title`);
             assert.ok(head.includes(`<link rel="manifest" href="${prefix}manifest.json">`), `${rel} missing manifest link`);
         }
-        assert.ok(head.includes(`<link rel="icon" type="image/svg+xml" href="${prefix}favicon.svg">`), `${rel} missing SVG favicon`);
-        assert.ok(head.includes(`<link rel="apple-touch-icon" sizes="180x180" href="${prefix}assets/icons/apple-touch-icon.png">`), `${rel} missing 180x180 apple-touch-icon`);
+        const arcadeIconPages = new Set([
+            'games.html',
+            'gridiron/index.html',
+            'hardwood/index.html',
+            'baseball/index.html',
+            'hockey/index.html',
+            'nascar/index.html',
+            'sportsbook/index.html'
+        ]);
+        if (arcadeIconPages.has(rel)) {
+            assert.ok(head.includes('<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,'), `${rel} missing inline arcade SVG favicon`);
+            assert.ok(head.includes('<link rel="icon" type="image/png" href="/assets/icons/arcade-icon.png">'), `${rel} missing arcade PNG icon`);
+            assert.ok(head.includes('<link rel="apple-touch-icon" href="/assets/icons/arcade-icon.png">'), `${rel} missing arcade apple-touch-icon`);
+        } else {
+            assert.ok(head.includes(`<link rel="icon" type="image/svg+xml" href="${prefix}favicon.svg">`), `${rel} missing SVG favicon`);
+            assert.ok(head.includes(`<link rel="apple-touch-icon" sizes="180x180" href="${prefix}assets/icons/apple-touch-icon.png">`), `${rel} missing 180x180 apple-touch-icon`);
+        }
         assert.ok(!/msapplication-/i.test(head), `${rel} should not contain outdated msapplication tags`);
         assert.ok(!/assets\/images\/favicon\.png/i.test(head), `${rel} should not reference legacy favicon.png in head`);
     }

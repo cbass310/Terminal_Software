@@ -474,7 +474,10 @@ function renderGlobalComponents() {
                             <a href="${root}greenbar.html" class="block px-5 py-3 text-[10px] font-bold text-[#00FF41] hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between">
                                 GreenBar Personal Finance
                             </a>
-                            <a href="${root}games.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-b border-white/5">Terminal Arcade</a>
+                            <a href="${root}games.html" class="px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between gap-2">
+                                <span><span class="text-white font-bold">TERMINAL</span> <span class="bg-gradient-to-r from-cyan-400 via-[#39FF14] to-amber-400 bg-clip-text text-transparent font-black">ARCADE</span></span>
+                                <span class="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b] shrink-0"></span>
+                            </a>
                             <a href="${root}b2b.html" class="block px-5 py-3 text-[10px] font-bold text-brand hover:bg-white/10 uppercase tracking-widest flex items-center justify-between">
                                 B2B Consultations
                             </a>
@@ -542,7 +545,10 @@ function renderGlobalComponents() {
                     <a href="${root}crypto-dashboard.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Crypto Radar</a>
                     <a href="${root}predictions-dashboard.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-[#a855f7] transition">- Prediction Markets</a>
                     <a href="${root}greenbar.html" class="block px-6 py-2 text-sm text-[#00FF41] hover:text-white transition">- GreenBar Personal Finance</a>
-                    <a href="${root}games.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Terminal Arcade</a>
+                    <a href="${root}games.html" class="px-6 py-2 text-sm text-white hover:bg-white/5 flex items-center justify-between gap-2 transition">
+                        <span><span class="text-white font-bold">TERMINAL</span> <span class="bg-gradient-to-r from-cyan-400 via-[#39FF14] to-amber-400 bg-clip-text text-transparent font-black">ARCADE</span></span>
+                        <span class="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b] shrink-0"></span>
+                    </a>
                     <a href="${root}b2b.html" class="block px-6 py-2 text-sm text-brand hover:text-white transition">- B2B Consultations</a>
                     <a href="${root}api.html" class="hidden px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Developer API</a>
                 </div>
