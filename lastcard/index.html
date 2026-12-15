@@ -354,6 +354,18 @@
                     <span>🏆</span>
                     <span>LEADERBOARD</span>
                 </button>
+
+                <!-- Compact Theme Picker Trigger -->
+                <button
+                    id="btn-lc-theme-header"
+                    type="button"
+                    onclick="TerminalCardEngine.openThemeModal()"
+                    aria-label="Open Table &amp; Card Themes"
+                    title="Table &amp; Card Themes"
+                    class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/40 text-base transition-all cursor-pointer"
+                >
+                    🎨
+                </button>
             </div>
         </header>
 
@@ -382,7 +394,7 @@
         </section>
 
         <!-- MAIN 4-PLAYER ARENA TABLE -->
-        <section class="lc-arena-section bg-studio/90 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col justify-between gap-4 relative overflow-hidden">
+        <section data-tce-table-surface class="lc-arena-section bg-studio/90 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl flex flex-col justify-between gap-4 relative overflow-hidden">
 
             <!-- Subtle Table Grid Aura -->
             <div id="arena-ambient-aura" class="pointer-events-none absolute inset-0 opacity-20 transition-all duration-500" style="background: radial-gradient(circle at 50% 48%, rgba(6, 182, 212, 0.35), transparent 68%);"></div>
@@ -393,7 +405,7 @@
             </div>
 
             <!-- CENTER TABLE: DRAW PILE + ACTIVE COLOR & DIRECTION + DISCARD PILE -->
-            <div class="lc-center-table relative z-10 my-1 py-4 px-3 sm:px-6 rounded-2xl bg-background/85 border border-white/10 flex flex-col items-center justify-center gap-3.5 shadow-inner">
+            <div class="lc-center-table relative z-10 my-1 py-4 px-3 sm:px-6 rounded-2xl bg-background/55 border border-white/10 flex flex-col items-center justify-center gap-3.5 shadow-inner">
 
                 <!-- Live Action Ticker Bar -->
                 <div class="lc-ticker-bar w-full max-w-2xl flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-studio/95 border border-white/10">
@@ -484,6 +496,16 @@
                     </div>
 
                     <div class="flex items-center gap-2">
+                        <!-- Theme Picker Button -->
+                        <button
+                            id="btn-lc-theme-dock"
+                            type="button"
+                            onclick="TerminalCardEngine.openThemeModal()"
+                            class="px-2.5 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/40 font-mono text-[10px] font-bold text-purple-300 hover:text-white uppercase tracking-wider transition-all cursor-pointer"
+                        >
+                            🎨 THEME
+                        </button>
+
                         <!-- Sort Hand Button -->
                         <button
                             type="button"
@@ -1511,7 +1533,8 @@
             if (discardSlot && top) {
                 discardSlot.innerHTML = TerminalCardEngine.renderColorCardHtml(top, {
                     size: 'md',
-                    disabled: true,
+                    disabled: false,
+                    extraClasses: 'pointer-events-none cursor-default',
                     activeWildColor: activeColor
                 });
                 if (discardCap) {
@@ -1623,7 +1646,15 @@
             renderPlayerHand();
         }
 
-        document.addEventListener('DOMContentLoaded', initLastCardArena);
+        window.addEventListener('terminal-card-theme-change', () => {
+            if (typeof TerminalCardEngine !== 'undefined') TerminalCardEngine.applyThemesToDOM();
+            if (typeof renderAll === 'function') renderAll();
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof TerminalCardEngine !== 'undefined') TerminalCardEngine.applyThemesToDOM();
+            initLastCardArena();
+        });
     </script>
 </body>
 </html>

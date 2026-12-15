@@ -364,6 +364,18 @@
                     >
                         🏆 Leaderboard
                     </button>
+
+                    <!-- Compact Theme Picker Trigger -->
+                    <button
+                        id="btn-poker-theme-header"
+                        type="button"
+                        onclick="TerminalCardEngine.openThemeModal()"
+                        aria-label="Open Table &amp; Card Themes"
+                        title="Table &amp; Card Themes"
+                        class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-purpleAccent/15 hover:bg-purpleAccent/25 border border-purpleAccent/40 text-base transition-all cursor-pointer"
+                    >
+                        🎨
+                    </button>
                 </div>
             </div>
 
@@ -396,7 +408,7 @@
         <section id="poker-game-view" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
             <!-- LEFT / CENTER: 4x4 MATRIX + ROW/COL SCORING -->
-            <div class="poker-matrix-panel lg:col-span-8 bg-studio/80 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl">
+            <div data-tce-table-surface class="poker-matrix-panel lg:col-span-8 bg-studio/80 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl">
                 <div class="poker-matrix-head flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-white/10">
                     <div class="flex items-center gap-2">
                         <span class="text-xs font-mono font-bold text-white uppercase tracking-widest">4x4 HAND MATRIX</span>
@@ -446,15 +458,25 @@
 
                     <!-- Action Row -->
                     <div class="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-white/10 font-mono text-[10px]">
-                        <span id="tray-placed-status" class="text-slate-400">Placed this round: <strong class="text-white">0 / 4</strong></span>
-                        <button
-                            id="btn-new-practice"
-                            type="button"
-                            onclick="startNewDeal()"
-                            class="px-3 py-1.5 rounded-lg bg-purpleAccent/15 hover:bg-purpleAccent text-purpleAccent hover:text-white border border-purpleAccent/40 font-bold uppercase tracking-wider transition-all"
-                        >
-                            ↻ Reset / New Deal
-                        </button>
+                        <span id="tray-placed-status" class="text-slate-400 whitespace-nowrap">Placed<span class="hidden sm:inline"> this round</span>: <strong class="text-white">0 / 4</strong></span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button
+                                id="btn-poker-theme-tray"
+                                type="button"
+                                onclick="TerminalCardEngine.openThemeModal()"
+                                class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-purpleAccent/15 hover:bg-purpleAccent/30 text-purple-300 hover:text-white border border-purpleAccent/40 font-bold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer"
+                            >
+                                🎨 Theme
+                            </button>
+                            <button
+                                id="btn-new-practice"
+                                type="button"
+                                onclick="startNewDeal()"
+                                class="px-2 sm:px-3 py-1.5 rounded-lg bg-purpleAccent/15 hover:bg-purpleAccent text-purpleAccent hover:text-white border border-purpleAccent/40 font-bold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer"
+                            >
+                                ↻ <span class="hidden sm:inline">Reset / </span>New Deal
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -1113,7 +1135,7 @@
                     : `ROUND ${gameState.round} OF 4 // PLACE 4 CARDS`;
             }
             if (placedStatusEl) {
-                placedStatusEl.innerHTML = `Placed this round: <strong class="text-white">${gameState.placedThisRound.length} / 4</strong>`;
+                placedStatusEl.innerHTML = `Placed<span class="hidden sm:inline"> this round</span>: <strong class="text-white">${gameState.placedThisRound.length} / 4</strong>`;
             }
             if (undoBtn) {
                 undoBtn.disabled = gameState.completed || gameState.placedThisRound.length === 0;
@@ -1162,8 +1184,9 @@
                         `;
                     }
                     const palette = TerminalCardEngine.getSuitVisualPalette(card.suit);
+                    const miniBg = palette.isClassic ? 'bg-white shadow-sm' : 'bg-background/90';
                     return `
-                        <div class="h-14 rounded-xl border ${palette.border} bg-background/90 flex flex-col items-center justify-center font-mono ${palette.text}">
+                        <div class="h-14 rounded-xl border ${palette.border} ${miniBg} flex flex-col items-center justify-center font-mono ${palette.text}">
                             <span class="text-xs font-black leading-none">${card.rank}</span>
                             <span class="mt-1">${TerminalCardEngine.getSuitSvg(card.suit, 'w-3.5 h-3.5')}</span>
                         </div>
@@ -1189,8 +1212,9 @@
                         `;
                     }
                     const palette = TerminalCardEngine.getSuitVisualPalette(card.suit);
+                    const miniBg = palette.isClassic ? 'bg-white/95 shadow-sm' : 'bg-background/80 opacity-75';
                     return `
-                        <div class="h-16 rounded-xl border ${palette.border} bg-background/80 opacity-75 flex flex-col items-center justify-center font-mono ${palette.text}" title="Discarded after Round ${i + 1}">
+                        <div class="h-16 rounded-xl border ${palette.border} ${miniBg} flex flex-col items-center justify-center font-mono ${palette.text}" title="Discarded after Round ${i + 1}">
                             <span class="text-xs font-black leading-none">${card.rank}</span>
                             <span class="mt-1">${TerminalCardEngine.getSuitSvg(card.suit, 'w-4 h-4')}</span>
                         </div>
@@ -1513,9 +1537,15 @@
             }
         }
 
+        window.addEventListener('terminal-card-theme-change', () => {
+            if (typeof TerminalCardEngine !== 'undefined') TerminalCardEngine.applyThemesToDOM();
+            if (typeof renderAll === 'function') renderAll();
+        });
+
         document.addEventListener('DOMContentLoaded', () => {
             if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
             if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+            if (typeof TerminalCardEngine !== 'undefined') TerminalCardEngine.applyThemesToDOM();
             populatePaytableModal();
             initPokerGame('daily', false);
         });

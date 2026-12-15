@@ -209,6 +209,33 @@ test('PWA install banner pure helpers enforce 7-day dismissal TTL, standalone de
     assert.equal(isTerminalIOSSafari({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', standalone: false }), true);
     assert.equal(isTerminalIOSSafari({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', standalone: true }), false);
     assert.equal(isTerminalIOSSafari({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8)', standalone: false }), false);
+
+    // Third-party browser extension error guard (e.g., MetaMask inpage.js)
+    const { isThirdPartyExtensionError } = sandbox.window;
+    assert.equal(typeof isThirdPartyExtensionError, 'function');
+    assert.equal(
+        isThirdPartyExtensionError({
+            reason: {
+                message: 'i: Failed to connect to MetaMask',
+                stack: 'Error: Failed to connect to MetaMask\n    at Object.connect (chrome-extension://nkbihfbeogaeaoehlefnkodbefgpgknn/scripts/inpage.js:9:5362)'
+            }
+        }),
+        true
+    );
+    assert.equal(
+        isThirdPartyExtensionError({
+            filename: 'chrome-extension://nkbihfbeogaeaoehlefnkodbefgpgknn/scripts/inpage.js',
+            message: 'Script error.'
+        }),
+        true
+    );
+    assert.equal(
+        isThirdPartyExtensionError({
+            reason: new TypeError('Cannot read properties of undefined'),
+            filename: 'http://localhost:3000/freecell/freecell-engine.js'
+        }),
+        false
+    );
 });
 
 test('Greenbar scoped manifest.json, opaque emerald shield PNG icons, sw.js, and index.html are properly configured', () => {

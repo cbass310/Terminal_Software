@@ -9,6 +9,44 @@ const TERMINAL_GAME_SUBDIRS = [
     '/Terminal_Tetris/', '/chess/', '/checkers/'
 ];
 
+// Guard against noisy third-party browser extension errors (e.g., MetaMask inpage.js
+// failing to connect inside embedded previews) without hiding genuine app errors.
+function isThirdPartyExtensionError(errOrEvent) {
+    if (!errOrEvent) return false;
+    const reason = errOrEvent.reason || errOrEvent.error || errOrEvent;
+    const filename = String(errOrEvent.filename || '');
+    const message = String(
+        (reason && typeof reason === 'object' ? reason.message : reason) ||
+        errOrEvent.message ||
+        ''
+    );
+    const stack = String((reason && typeof reason === 'object' ? reason.stack : '') || '');
+    const combined = `${filename}\n${message}\n${stack}`;
+    if (/(?:chrome-extension|moz-extension|safari-extension|safari-web-extension):\/\//i.test(combined)) {
+        return true;
+    }
+    if (/failed to connect to metamask/i.test(combined)) {
+        return true;
+    }
+    return false;
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !window.__terminalExtErrorGuardAttached) {
+    window.__terminalExtErrorGuardAttached = true;
+    window.addEventListener('unhandledrejection', (event) => {
+        if (isThirdPartyExtensionError(event)) {
+            if (typeof event.preventDefault === 'function') event.preventDefault();
+            if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+        }
+    }, true);
+    window.addEventListener('error', (event) => {
+        if (isThirdPartyExtensionError(event)) {
+            if (typeof event.preventDefault === 'function') event.preventDefault();
+            if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation();
+        }
+    }, true);
+}
+
 const STRIPE_OPERATOR_LINK = "https://buy.stripe.com/eVqbJ21EV5wj29qajg7kc02";
 const TERMINAL_AI_API_BASE = "https://api.terminalsoftware.online";
 const TERMINAL_GUEST_QUOTA_KEY = "terminal_guest_queries";
@@ -2704,6 +2742,7 @@ function initMobileSidebarDrawer() {
 injectMobilePWAPolish();
 
 window.TERMINAL_GAME_SUBDIRS = TERMINAL_GAME_SUBDIRS;
+window.isThirdPartyExtensionError = isThirdPartyExtensionError;
 window.isTerminalGamePage = isTerminalGamePage;
 window.updateAuthStatus = updateAuthStatus;
 window.injectMobilePWAPolish = injectMobilePWAPolish;

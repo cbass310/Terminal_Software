@@ -282,6 +282,18 @@
                     >
                         🏆 Leaderboard
                     </button>
+
+                    <!-- Compact Theme Picker Trigger -->
+                    <button
+                        id="btn-bj-theme-header"
+                        type="button"
+                        onclick="TerminalCardEngine.openThemeModal()"
+                        aria-label="Open Table &amp; Card Themes"
+                        title="Table &amp; Card Themes"
+                        class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-purpleAccent/15 hover:bg-purpleAccent/25 border border-purpleAccent/40 text-base transition-all cursor-pointer"
+                    >
+                        🎨
+                    </button>
                 </div>
             </div>
 
@@ -311,7 +323,7 @@
         </header>
 
         <!-- VIEW 1: BLACKJACK TABLE -->
-        <section id="bj-table-view" class="bg-studio/85 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl relative overflow-hidden">
+        <section id="bj-table-view" data-tce-table-surface class="bg-studio/85 backdrop-blur-xl border border-white/10 rounded-3xl p-4 sm:p-6 shadow-2xl relative overflow-hidden">
             <!-- Subtle Table Felt Grid Background -->
             <div class="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_at_center,rgba(6,182,212,0.08)_0%,transparent_75%)]"></div>
 
@@ -392,6 +404,15 @@
                             class="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-neon hover:bg-white text-black font-heading font-black text-xs sm:text-sm uppercase tracking-widest transition-all shadow-[0_0_25px_rgba(57,255,20,0.35)] cursor-pointer"
                         >
                             ⚡ DEAL HAND
+                        </button>
+                        <button
+                            id="btn-bj-theme-dock"
+                            type="button"
+                            onclick="TerminalCardEngine.openThemeModal()"
+                            class="px-3 py-3.5 rounded-xl bg-purpleAccent/15 hover:bg-purpleAccent/25 border border-purpleAccent/40 text-purple-300 font-mono text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap cursor-pointer"
+                            title="Table &amp; Card Themes"
+                        >
+                            🎨 Theme
                         </button>
                         <button
                             type="button"
@@ -1688,9 +1709,15 @@
             }
         }
 
+        window.addEventListener('terminal-card-theme-change', () => {
+            if (typeof TerminalCardEngine !== 'undefined') TerminalCardEngine.applyThemesToDOM();
+            if (typeof renderTable === 'function') renderTable();
+        });
+
         document.addEventListener('DOMContentLoaded', () => {
             if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
             if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+            if (typeof TerminalCardEngine !== 'undefined') TerminalCardEngine.applyThemesToDOM();
             initBlackjackGame('daily');
         });
     </script>

@@ -245,6 +245,18 @@
                     >
                         🏆 Leaderboard
                     </button>
+
+                    <!-- Compact Theme Picker Trigger -->
+                    <button
+                        id="btn-sol-theme-header"
+                        type="button"
+                        onclick="TerminalCardEngine.openThemeModal()"
+                        aria-label="Open Table &amp; Card Themes"
+                        title="Table &amp; Card Themes"
+                        class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-purpleAccent/15 hover:bg-purpleAccent/25 border border-purpleAccent/40 text-base transition-all cursor-pointer"
+                    >
+                        🎨
+                    </button>
                 </div>
             </div>
 
@@ -274,7 +286,7 @@
         </header>
 
         <!-- VIEW 1: KLONDIKE SOLITAIRE BOARD -->
-        <section id="solitaire-board-view" class="bg-studio/85 backdrop-blur-xl border border-white/10 rounded-3xl p-3 sm:p-6 shadow-2xl relative overflow-hidden">
+        <section id="solitaire-board-view" data-tce-table-surface class="bg-studio/85 backdrop-blur-xl border border-white/10 rounded-3xl p-3 sm:p-6 shadow-2xl relative overflow-hidden">
 
             <!-- UTILITY ACTION BAR (UNDO, HINT, AUTO-SEND, AUTO-COMPLETE, NEW DEAL) -->
             <div class="sol-util-bar flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-white/10">
@@ -317,6 +329,14 @@
                     <span id="solitaire-status-msg" class="font-mono text-[11px] text-slate-400 hidden md:inline">
                         Tap a card to select, tap a destination to place, or double-tap to auto-send
                     </span>
+                    <button
+                        id="btn-sol-theme-util"
+                        type="button"
+                        onclick="TerminalCardEngine.openThemeModal()"
+                        class="px-3 py-2 rounded-xl bg-purpleAccent/15 hover:bg-purpleAccent/25 text-purple-300 hover:text-white border border-purpleAccent/40 font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer"
+                    >
+                        🎨 Theme
+                    </button>
                     <button
                         type="button"
                         onclick="startNewSolitaireDeal()"
@@ -1178,7 +1198,22 @@
 
             if (stockEl) {
                 if (solState.stock.length > 0) {
-                    stockEl.innerHTML = `
+                    const isClassicFace = TerminalCardEngine.getThemes().face === 'classic';
+                    stockEl.innerHTML = isClassicFace
+                        ? `
+                        <button
+                            type="button"
+                            onclick="handleStockClick()"
+                            class="w-full aspect-[3/4] rounded-xl sm:rounded-2xl bg-white border-2 border-slate-200 hover:border-sky-400 shadow-[0_3px_12px_rgba(2,6,23,0.45)] transition-all flex flex-col items-center justify-center relative overflow-hidden group cursor-pointer"
+                            title="Click to draw (${solState.stock.length} remaining)"
+                        >
+                            <div class="absolute inset-1 rounded-lg tce-classic-back-pattern border border-sky-300/50 flex flex-col items-center justify-center">
+                                <span class="font-mono text-xs sm:text-sm font-black text-sky-200 group-hover:scale-110 transition-transform bg-[#0c1a3a]/85 px-1.5 py-0.5 rounded">&gt;_</span>
+                                <span class="font-mono text-[9px] sm:text-[10px] font-bold text-white mt-1 bg-[#0c1a3a]/80 px-1.5 rounded">${solState.stock.length}</span>
+                            </div>
+                        </button>
+                        `
+                        : `
                         <button
                             type="button"
                             onclick="handleStockClick()"
@@ -1190,7 +1225,7 @@
                                 <span class="font-mono text-[9px] sm:text-[10px] font-bold text-slate-300 mt-1">${solState.stock.length}</span>
                             </div>
                         </button>
-                    `;
+                        `;
                 } else {
                     stockEl.innerHTML = `
                         <button
@@ -1648,9 +1683,15 @@
             }
         }
 
+        window.addEventListener('terminal-card-theme-change', () => {
+            if (typeof TerminalCardEngine !== 'undefined') TerminalCardEngine.applyThemesToDOM();
+            if (typeof renderAll === 'function') renderAll();
+        });
+
         document.addEventListener('DOMContentLoaded', () => {
             if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
             if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+            if (typeof TerminalCardEngine !== 'undefined') TerminalCardEngine.applyThemesToDOM();
             initSolitaireGame('daily', 1);
 
             let lastCompactMode = window.innerHeight <= 820 && window.innerWidth >= 768;

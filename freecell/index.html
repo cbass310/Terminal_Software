@@ -243,7 +243,7 @@
         </header>
 
         <!-- MAIN FREECELL BOARD -->
-        <section id="fc-board-shell" class="fc-table-obsidian border rounded-2xl p-2 sm:p-4 shadow-2xl relative flex-grow flex flex-col transition-all duration-300">
+        <section id="fc-board-shell" data-tce-table-surface class="fc-table-obsidian border rounded-2xl p-2 sm:p-4 shadow-2xl relative flex-grow flex flex-col transition-all duration-300">
 
             <!-- Subtle Status Toast / Hint Callout -->
             <div id="fc-toast-bar" class="hidden mb-2 px-3 py-1.5 rounded-lg bg-cyanAccent/15 border border-cyanAccent/40 text-cyan-200 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider flex items-center justify-between gap-2">
@@ -501,18 +501,32 @@
         function loadPrefs() {
             try {
                 const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+                let legacy = null;
                 if (raw) {
-                    const parsed = JSON.parse(raw);
-                    if (parsed.cardFace === 'neon' || parsed.cardFace === 'classic') fcPrefs.cardFace = parsed.cardFace;
-                    if (['obsidian', 'emerald', 'winter'].includes(parsed.tableTheme)) fcPrefs.tableTheme = parsed.tableTheme;
-                    if (typeof parsed.smartTap === 'boolean') fcPrefs.smartTap = parsed.smartTap;
+                    legacy = JSON.parse(raw);
+                    if (typeof legacy.smartTap === 'boolean') fcPrefs.smartTap = legacy.smartTap;
                 }
+                const hasSharedFace = localStorage.getItem(CE.FACE_THEME_KEY);
+                const hasSharedTable = localStorage.getItem(CE.TABLE_THEME_KEY);
+                if (!hasSharedFace && legacy && (legacy.cardFace === 'neon' || legacy.cardFace === 'classic')) {
+                    CE.setThemes({ face: legacy.cardFace });
+                }
+                if (!hasSharedTable && legacy && ['obsidian', 'emerald', 'winter'].includes(legacy.tableTheme)) {
+                    CE.setThemes({ table: legacy.tableTheme });
+                }
+                const shared = CE.getThemes();
+                fcPrefs.cardFace = shared.face;
+                fcPrefs.tableTheme = shared.table;
             } catch (_e) {}
         }
 
         function savePrefs() {
             try {
-                localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(fcPrefs));
+                localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({
+                    smartTap: fcPrefs.smartTap,
+                    cardFace: fcPrefs.cardFace,
+                    tableTheme: fcPrefs.tableTheme
+                }));
             } catch (_e) {}
         }
 
@@ -591,8 +605,10 @@
         }
 
         function setCardFaceTheme(face) {
-            fcPrefs.cardFace = face === 'classic' ? 'classic' : 'neon';
+            const nextFace = face === 'classic' ? 'classic' : 'neon';
+            fcPrefs.cardFace = nextFace;
             savePrefs();
+            CE.setThemes({ face: nextFace });
             applyTableAndPrefStyles();
             renderAll();
         }
@@ -601,6 +617,7 @@
             if (!['obsidian', 'emerald', 'winter'].includes(theme)) return;
             fcPrefs.tableTheme = theme;
             savePrefs();
+            CE.setThemes({ table: theme });
             applyTableAndPrefStyles();
         }
 
@@ -1535,11 +1552,20 @@
         // Expose state getter for automated verification
         window.getFreeCellState = () => fcState;
 
+        window.addEventListener('terminal-card-theme-change', (e) => {
+            const detail = (e && e.detail) || CE.getThemes();
+            fcPrefs.cardFace = detail.face;
+            fcPrefs.tableTheme = detail.table;
+            applyTableAndPrefStyles();
+            if (fcState) renderAll();
+        });
+
         document.addEventListener('DOMContentLoaded', () => {
             if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
             if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
 
             loadPrefs();
+            CE.applyThemesToDOM();
             applyTableAndPrefStyles();
             initFreeCellGame('daily');
         });
