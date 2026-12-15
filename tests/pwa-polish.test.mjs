@@ -387,5 +387,27 @@ test('Site-wide html/body rules use overflow-x: clip (never overflow-x: hidden) 
     }
 });
 
+test('server.js injects early head third-party extension guard idempotently and skips /greenbar/', async () => {
+    const { createRequire } = await import('node:module');
+    const req = createRequire(import.meta.url);
+    const { injectEarlyExtensionGuard, resolveServedHtmlFile } = req(path.join(ROOT, 'server.js'));
+
+    const sample = '<!DOCTYPE html><html><head>\n<meta charset="UTF-8"></head><body></body></html>';
+    const injected = injectEarlyExtensionGuard(sample);
+    assert.ok(injected.includes('data-terminal-ext-guard="1"'));
+    assert.ok(injected.indexOf('data-terminal-ext-guard="1"') < injected.indexOf('<meta charset="UTF-8">'));
+
+    // Idempotent — must not inject twice
+    const injectedTwice = injectEarlyExtensionGuard(injected);
+    assert.equal(injectedTwice, injected);
+
+    // Resolves site HTML pages while skipping /greenbar/
+    assert.ok(resolveServedHtmlFile('/index.html')?.endsWith('index.html'));
+    assert.ok(resolveServedHtmlFile('/solitaire/')?.endsWith(path.join('solitaire', 'index.html')));
+    assert.equal(resolveServedHtmlFile('/greenbar/'), null);
+    assert.equal(resolveServedHtmlFile('/greenbar/index.html'), null);
+});
+
+
 
 

@@ -9,6 +9,48 @@ const NOT_FOUND_PAGE = path.join(ROOT_DIR, '404.html');
 
 const BLOCKED_PATHS = /^\/(server\.js|package(-lock)?\.json|node_modules(\/|$)|\.)/i;
 
+const EARLY_EXT_GUARD_SCRIPT =
+  '<script data-terminal-ext-guard="1">(function(){if(window.__terminalExtErrorGuardAttached)return;window.__terminalExtErrorGuardAttached=true;function isExt(e){if(!e)return false;var r=e.reason||e.error||e;var m=String((r&&typeof r===\'object\'?r.message:r)||e.message||\'\');var s=String((r&&typeof r===\'object\'?r.stack:\'\')||\'\');var f=String(e.filename||\'\');var c=f+\'\\n\'+m+\'\\n\'+s;return /(?:chrome-extension|moz-extension|safari-extension|safari-web-extension):\\/\\//i.test(c)||/failed to connect to metamask/i.test(c);}function guard(e){if(isExt(e)){if(e.preventDefault)e.preventDefault();if(e.stopImmediatePropagation)e.stopImmediatePropagation();}}window.addEventListener(\'unhandledrejection\',guard,true);window.addEventListener(\'error\',guard,true);})();</script>';
+
+function injectEarlyExtensionGuard(html) {
+  if (typeof html !== 'string' || html.includes('data-terminal-ext-guard="1"')) {
+    return html;
+  }
+  return html.replace(/<head(\s[^>]*)?>/i, (match) => `${match}\n    ${EARLY_EXT_GUARD_SCRIPT}`);
+}
+
+function resolveServedHtmlFile(reqPath) {
+  if (!reqPath || /^\/greenbar(\/|$)/i.test(reqPath)) return null;
+  let cleanPath;
+  try {
+    cleanPath = decodeURIComponent(reqPath);
+  } catch (_e) {
+    return null;
+  }
+  if (cleanPath.includes('\0')) return null;
+
+  const candidates = [];
+  if (cleanPath === '/' || cleanPath.endsWith('/')) {
+    candidates.push(path.join(ROOT_DIR, cleanPath, 'index.html'));
+  } else if (/\.html$/i.test(cleanPath)) {
+    candidates.push(path.join(ROOT_DIR, cleanPath));
+  } else if (!path.extname(cleanPath)) {
+    candidates.push(path.join(ROOT_DIR, `${cleanPath}.html`));
+    candidates.push(path.join(ROOT_DIR, cleanPath, 'index.html'));
+  }
+
+  for (const candidate of candidates) {
+    const resolved = path.resolve(candidate);
+    if (!resolved.startsWith(ROOT_DIR + path.sep)) continue;
+    try {
+      if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+        return resolved;
+      }
+    } catch (_e) {}
+  }
+  return null;
+}
+
 function createApp() {
   const app = express();
 
@@ -47,7 +89,22 @@ function createApp() {
 
   // Route alias so /calculators resolves cleanly to Quantitative Tools
   app.get(['/calculators', '/calculators.html'], (_req, res) => {
-    res.sendFile(path.join(ROOT_DIR, 'calculators.html'));
+    const html = fs.readFileSync(path.join(ROOT_DIR, 'calculators.html'), 'utf8');
+    res.type('html').send(injectEarlyExtensionGuard(html));
+  });
+
+  // Inject early <head> guard on served HTML pages so third-party browser extension
+  // errors (e.g., MetaMask inpage.js) are suppressed before external scripts load
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const htmlFile = resolveServedHtmlFile(req.path);
+    if (!htmlFile) return next();
+    try {
+      const html = fs.readFileSync(htmlFile, 'utf8');
+      res.type('html').send(injectEarlyExtensionGuard(html));
+    } catch (_err) {
+      next();
+    }
   });
 
   app.use(
@@ -79,4 +136,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createApp };
+module.exports = { createApp, injectEarlyExtensionGuard, resolveServedHtmlFile };
