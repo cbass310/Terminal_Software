@@ -202,7 +202,7 @@
                     <div class="px-2.5 py-2 rounded-xl bg-studio/80 border border-neon/30 flex items-center gap-1.5 shadow-[0_0_15px_rgba(57,255,20,0.12)] whitespace-nowrap">
                         <span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>
                         <span class="text-slate-400 uppercase">LIVE ENGINES:</span>
-                        <span class="text-white font-bold">15 ONLINE</span>
+                        <span id="arcade-live-engines-count" class="text-white font-bold">16 ONLINE</span>
                     </div>
                     <div class="px-2.5 py-2 rounded-xl bg-studio/80 border border-white/10 hidden xl:flex items-center gap-1.5 whitespace-nowrap">
                         <span class="text-slate-400 uppercase">CATALOG:</span>
@@ -624,6 +624,27 @@
                 </svg>`
             },
             {
+                id: 'terminal-freecell',
+                title: 'Terminal FreeCell',
+                subtitle: 'All-52 Open Strategy & Supermoves',
+                category: 'cards',
+                categoryLabel: 'CARD & STRATEGY',
+                sportId: null,
+                bestStorageKey: 'terminal_best_freecell',
+                href: 'freecell/index.html',
+                status: 'live',
+                featured: false,
+                ctaLabel: 'Deal FreeCell',
+                accent: 'sky',
+                tags: ['freecell', 'solitaire', 'cards', 'strategy', 'daily', 'supermove', 'seeded'],
+                description: 'All 52 cards face-up. Pure strategy, smart supermoves, daily deals, and zero ads.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-sky-400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="7" height="9" rx="1.5"/>
+                    <rect x="14" y="4" width="7" height="9" rx="1.5"/>
+                    <path d="M5 17h14M7 20h10"/>
+                </svg>`
+            },
+            {
                 id: 'last-card-color-clash',
                 title: 'Last Card (Color Clash)',
                 subtitle: '4-Player AI Shedding Arena',
@@ -1011,6 +1032,15 @@
                 type: 'points',
                 accentText: 'text-emerald-400',
                 borderHover: 'hover:border-emerald-400/50'
+            },
+            {
+                gameTitle: 'Terminal FreeCell',
+                href: 'freecell/index.html',
+                table: 'freecell_leaderboard',
+                orderCol: 'score',
+                type: 'points',
+                accentText: 'text-sky-400',
+                borderHover: 'hover:border-sky-400/50'
             },
             {
                 gameTitle: 'Quant Sudoku',
@@ -1595,6 +1625,11 @@
                     closeArcadeInstallModal();
                 }
             });
+
+            const liveEnginesEl = document.getElementById('arcade-live-engines-count');
+            if (liveEnginesEl) {
+                liveEnginesEl.textContent = `${getLivePlayableCatalog(ARCADE_CATALOG).length} ONLINE`;
+            }
 
             renderDailySpotlight();
             scheduleDailySlateMidnightRefresh();

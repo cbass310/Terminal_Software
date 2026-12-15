@@ -78,7 +78,7 @@ test('manifest.json defines complete Android/Chrome standalone PWA config with s
 test('All root, game, and tutorial HTML pages include raw PWA head meta and icon tags with zero legacy tags', () => {
     const subdirs = [
         'gridiron', 'hardwood', 'baseball', 'hockey', 'nascar', 'sportsbook',
-        'poker', 'blackjack', 'solitaire', 'lastcard', 'sudoku',
+        'poker', 'blackjack', 'solitaire', 'freecell', 'lastcard', 'sudoku',
         'Terminal_Tetris', 'chess', 'checkers', 'tutorials'
     ];
     const skip = new Set(['google92fb6e053c3e37e0.html']);
@@ -109,7 +109,7 @@ test('All root, game, and tutorial HTML pages include raw PWA head meta and icon
         assert.ok(head.includes('<meta name="theme-color" content="#020617">'), `${rel} missing theme-color`);
         assert.ok(head.includes('<meta name="apple-mobile-web-app-capable" content="yes">'), `${rel} missing apple-mobile-web-app-capable`);
         assert.ok(head.includes('<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'), `${rel} missing black-translucent status bar`);
-        if (rel === 'games.html') {
+        if (rel === 'games.html' || rel === 'freecell/index.html') {
             assert.ok(head.includes('<meta name="apple-mobile-web-app-title" content="Terminal Arcade">'), `${rel} missing Terminal Arcade apple-mobile-web-app-title`);
             assert.ok(head.includes('<link rel="manifest" href="/arcade-manifest.json">'), `${rel} missing /arcade-manifest.json link`);
         } else {
@@ -118,6 +118,7 @@ test('All root, game, and tutorial HTML pages include raw PWA head meta and icon
         }
         const arcadeIconPages = new Set([
             'games.html',
+            'freecell/index.html',
             'gridiron/index.html',
             'hardwood/index.html',
             'baseball/index.html',
@@ -343,7 +344,7 @@ test('Site-wide html/body rules use overflow-x: clip (never overflow-x: hidden) 
 
     const dirs = [
         '.', 'gridiron', 'hardwood', 'baseball', 'hockey', 'nascar', 'sportsbook',
-        'poker', 'blackjack', 'solitaire', 'lastcard', 'sudoku',
+        'poker', 'blackjack', 'solitaire', 'freecell', 'lastcard', 'sudoku',
         'Terminal_Tetris', 'chess', 'checkers', 'tutorials'
     ];
     for (const d of dirs) {

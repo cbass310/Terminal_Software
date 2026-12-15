@@ -24,11 +24,11 @@ function loadComponentsHelpers() {
     };
 }
 
-test('isTerminalGamePage detects all 14 Terminal Arcade game subdirectories and ignores non-game pages', () => {
+test('isTerminalGamePage detects all 15 Terminal Arcade game subdirectories and ignores non-game pages', () => {
     const { TERMINAL_GAME_SUBDIRS, isTerminalGamePage } = loadComponentsHelpers();
     const expected = [
         '/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/',
-        '/poker/', '/blackjack/', '/solitaire/', '/lastcard/', '/sudoku/',
+        '/poker/', '/blackjack/', '/solitaire/', '/freecell/', '/lastcard/', '/sudoku/',
         '/Terminal_Tetris/', '/chess/', '/checkers/'
     ];
     assert.deepEqual(Array.from(TERMINAL_GAME_SUBDIRS), expected);
@@ -117,6 +117,7 @@ test('all 15 arcade games and shared engines include strictly scoped @media (max
         '../poker/index.html',
         '../blackjack/index.html',
         '../solitaire/index.html',
+        '../freecell/index.html',
         '../lastcard/index.html',
         '../sudoku/index.html',
         '../Terminal_Tetris/index.html',

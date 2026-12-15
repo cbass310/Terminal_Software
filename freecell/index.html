@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#020617">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Terminal Arcade">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0%25' stop-color='%2306b6d4'/%3E%3Cstop offset='55%25' stop-color='%2339FF14'/%3E%3Cstop offset='100%25' stop-color='%23f59e0b'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f59e0b'/%3E%3Cstop offset='100%25' stop-color='%2339FF14'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%23020617'/%3E%3Cpath d='M14 40 L21 34 H43 L50 40 L54 50 Q55 54 50 54 H14 Q9 54 10 50 Z' fill='%230f172a' stroke='url(%23g)' stroke-width='3.5' stroke-linejoin='round'/%3E%3Ccircle cx='20' cy='46' r='2.6' fill='%2306b6d4'/%3E%3Ccircle cx='44' cy='46' r='2.6' fill='%2339FF14'/%3E%3Cellipse cx='32' cy='41' rx='9' ry='3.5' fill='%23020617' stroke='url(%23g)' stroke-width='2.5'/%3E%3Crect x='28.5' y='21' width='7' height='20' rx='3' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='16' r='10' fill='url(%23b)'/%3E%3Ccircle cx='28.5' cy='12.5' r='2.5' fill='%23ffffff' opacity='0.8'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/png" href="/assets/icons/arcade-icon.png">
+    <link rel="apple-touch-icon" href="/assets/icons/arcade-icon.png">
+    <link rel="manifest" href="/arcade-manifest.json">
+    <title>Terminal FreeCell // Strategy Card Engine | Terminal Arcade</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Oswald:wght@700;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        background: '#020617',
+                        studio: '#0f172a',
+                        terminal: '#0f172a',
+                        neon: '#39ff14',
+                        cyanAccent: '#06b6d4',
+                        purpleAccent: '#a855f7',
+                        amberAccent: '#f59e0b',
+                        redAccent: '#ef4444',
+                        brand: { DEFAULT: '#f59e0b', hover: '#d97706' }
+                    },
+                    fontFamily: {
+                        heading: ['Montserrat', 'sans-serif'],
+                        mono: ['"Space Mono"', 'monospace'],
+                        sans: ['"Inter"', 'sans-serif'],
+                        impact: ['Oswald', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Table Backdrop Themes */
+        .fc-table-obsidian {
+            background: radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.12) 0%, rgba(15, 23, 42, 0.94) 55%, rgba(2, 6, 23, 0.98) 100%);
+            border-color: rgba(56, 189, 248, 0.22);
+        }
+        .fc-table-emerald {
+            background: radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.24) 0%, rgba(6, 78, 59, 0.92) 48%, rgba(2, 44, 34, 0.98) 100%);
+            border-color: rgba(52, 211, 153, 0.34);
+        }
+        .fc-table-winter {
+            background: radial-gradient(circle at 50% 0%, rgba(125, 211, 252, 0.18) 0%, rgba(12, 42, 52, 0.94) 50%, rgba(5, 19, 28, 0.98) 100%);
+            border-color: rgba(125, 211, 252, 0.32);
+        }
+
+        /* Card Aspect & Sharp Large-Index Sizing */
+        .fc-slot {
+            aspect-ratio: 5 / 7;
+        }
+        .fc-card {
+            aspect-ratio: 5 / 7;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        @keyframes pulseHintFc {
+            0%, 100% {
+                box-shadow: 0 0 0 2px #06b6d4, 0 0 22px rgba(6, 182, 212, 0.85);
+                border-color: #22d3ee !important;
+            }
+            50% {
+                box-shadow: 0 0 0 3px #f59e0b, 0 0 28px rgba(245, 158, 11, 0.9);
+                border-color: #fbbf24 !important;
+            }
+        }
+        .fc-hint-pulse {
+            animation: pulseHintFc 0.95s ease-in-out infinite;
+            z-index: 45 !important;
+        }
+
+        .fc-selected-card {
+            box-shadow: 0 0 0 2px #38bdf8, 0 0 20px rgba(56, 189, 248, 0.72) !important;
+            border-color: #38bdf8 !important;
+            transform: translateY(-4px);
+        }
+
+        /* Compact Laptop & Focus Mode Fit */
+        @media (max-height: 840px) and (min-width: 768px) {
+            #fc-main { padding-top: 0.55rem !important; padding-bottom: 0.55rem !important; }
+            #fc-header { padding: 0.55rem 0.9rem !important; margin-bottom: 0.5rem !important; }
+            #fc-board-shell { padding: 0.65rem 0.9rem !important; }
+            #fc-top-slots { margin-bottom: 0.6rem !important; }
+            #fc-tableau-grid { min-height: 360px !important; }
+        }
+        body.terminal-focus-mode #fc-header { padding: 0.45rem 0.85rem !important; margin-bottom: 0.4rem !important; }
+        body.terminal-focus-mode #fc-board-shell { padding: 0.55rem 0.85rem !important; }
+
+        /* Mobile-First Zero-Scroll Layout (phones 375px-430px, strictly <= 767px) */
+        @media (max-width: 767px) {
+            #fc-main {
+                padding: 0.35rem 0.28rem calc(0.45rem + env(safe-area-inset-bottom, 0px)) !important;
+            }
+            #fc-header {
+                padding: 0.45rem 0.5rem !important;
+                margin-bottom: 0.35rem !important;
+                border-radius: 0.95rem !important;
+            }
+            #fc-board-shell {
+                padding: 0.4rem 0.25rem 0.45rem !important;
+                border-radius: 0.95rem !important;
+            }
+            #fc-top-slots {
+                gap: 0.18rem !important;
+                margin-bottom: 0.42rem !important;
+            }
+            #fc-tableau-grid {
+                gap: 0.18rem !important;
+                min-height: 325px !important;
+            }
+            .fc-card {
+                border-radius: 0.42rem !important;
+                aspect-ratio: 5 / 7.2;
+            }
+            .fc-slot {
+                border-radius: 0.42rem !important;
+                aspect-ratio: 5 / 7.2;
+            }
+            .fc-card-top-bar {
+                padding: 0.12rem 0.14rem 0.05rem !important;
+            }
+            .fc-rank-label {
+                font-size: 0.72rem !important;
+                line-height: 1 !important;
+                letter-spacing: -0.05em !important;
+            }
+            .fc-suit-mini {
+                width: 0.62rem !important;
+                height: 0.62rem !important;
+            }
+            .fc-center-suit {
+                width: 1.05rem !important;
+                height: 1.05rem !important;
+            }
+            #fc-bottom-dock {
+                margin-top: 0.38rem !important;
+                padding: 0.35rem !important;
+                border-radius: 0.9rem !important;
+            }
+            #fc-bottom-dock button {
+                padding-top: 0.48rem !important;
+                padding-bottom: 0.48rem !important;
+                padding-left: 0.25rem !important;
+                padding-right: 0.25rem !important;
+                font-size: 9.5px !important;
+                letter-spacing: 0.02em !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-background text-slate-300 font-sans antialiased min-h-screen flex flex-col selection:bg-cyanAccent selection:text-background relative overflow-x-clip">
+
+    <!-- Ambient Cyber Glows -->
+    <div class="fixed top-0 left-1/2 -translate-x-1/2 w-[720px] h-[360px] bg-sky-500/10 blur-[150px] rounded-full pointer-events-none -z-10"></div>
+    <div class="fixed bottom-0 right-0 w-[560px] h-[420px] bg-cyanAccent/10 blur-[150px] rounded-full pointer-events-none -z-10"></div>
+
+    <!-- GLOBAL NAVBAR -->
+    <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
+
+    <!-- MAIN CONTENT -->
+    <main id="fc-main" class="flex-grow max-w-5xl mx-auto w-full px-2 sm:px-5 lg:px-6 py-3 sm:py-4 relative z-10 flex flex-col">
+
+        <!-- TOP COMPACT HEADER & TELEMETRY BAR -->
+        <header id="fc-header" class="bg-studio/90 backdrop-blur-xl border border-white/10 rounded-2xl px-3 py-2.5 sm:px-5 sm:py-3.5 mb-3 shadow-2xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+                <!-- Title + Back to Arcade -->
+                <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <a href="../games.html" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white font-mono text-[10px] font-bold uppercase tracking-wider transition-all no-underline shrink-0">
+                        <span>←</span>
+                        <span class="hidden sm:inline">BACK TO ARCADE</span>
+                        <span class="sm:hidden">ARCADE</span>
+                    </a>
+                    <div class="min-w-0">
+                        <h1 class="font-impact text-lg sm:text-2xl font-black text-white uppercase tracking-widest leading-none truncate">
+                            TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-300 via-cyanAccent to-neon">FREECELL</span>
+                        </h1>
+                    </div>
+                </div>
+
+                <!-- Right Controls: Mode Switcher + Leaderboard + Theme Picker -->
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <div class="inline-flex items-center p-0.5 rounded-lg bg-background/90 border border-white/10 font-mono text-[9px] sm:text-[10px] font-bold">
+                        <button id="btn-mode-daily" type="button" onclick="switchFreeCellMode('daily')" class="px-2 sm:px-2.5 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                            DAILY <span id="mode-daily-date" class="hidden md:inline"></span>
+                        </button>
+                        <button id="btn-mode-random" type="button" onclick="switchFreeCellMode('random')" class="px-2 sm:px-2.5 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                            RANDOM
+                        </button>
+                    </div>
+
+                    <button id="btn-smart-tap" type="button" onclick="toggleSmartTapMode()" title="Toggle Smart Single-Tap Auto-Move" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent/25 border border-cyanAccent/40 text-cyan-300 font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                        <span>⚡</span>
+                        <span id="smart-tap-label">1-TAP: ON</span>
+                    </button>
+
+                    <button id="btn-open-leaderboard" type="button" onclick="openLeaderboardModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amberAccent/15 hover:bg-amberAccent/25 border border-amberAccent/40 text-amberAccent font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                        <span>🏆</span>
+                        <span class="hidden sm:inline">LEADERBOARD</span>
+                    </button>
+
+                    <button id="btn-open-theme-header" type="button" onclick="openThemeModal()" aria-label="Open Table & Card Themes" title="Card & Table Themes" class="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-white/5 hover:bg-white/15 border border-white/15 text-sm transition-all cursor-pointer">
+                        🎨
+                    </button>
+                </div>
+            </div>
+
+            <!-- Live HUD Strip: SCORE | TIME | MOVES | BEST -->
+            <div class="grid grid-cols-4 gap-1.5 sm:gap-2.5 mt-2.5 pt-2.5 border-t border-white/10 font-mono">
+                <div class="bg-background/80 border border-white/10 rounded-xl px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between">
+                    <span class="text-[8px] sm:text-[9px] text-slate-400 uppercase tracking-widest">SCORE</span>
+                    <span id="hud-score" class="text-xs sm:text-base font-black text-neon leading-tight">0</span>
+                </div>
+                <div class="bg-background/80 border border-white/10 rounded-xl px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between">
+                    <span class="text-[8px] sm:text-[9px] text-slate-400 uppercase tracking-widest">TIME</span>
+                    <span id="hud-time" class="text-xs sm:text-base font-black text-sky-300 leading-tight">00:00</span>
+                </div>
+                <div class="bg-background/80 border border-white/10 rounded-xl px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between">
+                    <span class="text-[8px] sm:text-[9px] text-slate-400 uppercase tracking-widest">MOVES</span>
+                    <span id="hud-moves" class="text-xs sm:text-base font-black text-white leading-tight">0</span>
+                </div>
+                <div class="bg-background/80 border border-white/10 rounded-xl px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between">
+                    <span class="text-[8px] sm:text-[9px] text-slate-400 uppercase tracking-widest">BEST</span>
+                    <span id="hud-best" class="text-xs sm:text-base font-black text-amberAccent leading-tight truncate">--</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN FREECELL BOARD -->
+        <section id="fc-board-shell" class="fc-table-obsidian border rounded-2xl p-2 sm:p-4 shadow-2xl relative flex-grow flex flex-col transition-all duration-300">
+
+            <!-- Subtle Status Toast / Hint Callout -->
+            <div id="fc-toast-bar" class="hidden mb-2 px-3 py-1.5 rounded-lg bg-cyanAccent/15 border border-cyanAccent/40 text-cyan-200 font-mono text-[10px] sm:text-xs font-bold uppercase tracking-wider flex items-center justify-between gap-2">
+                <span id="fc-toast-text">Ready</span>
+                <button type="button" onclick="clearToastBar()" class="text-cyan-300 hover:text-white cursor-pointer">✕</button>
+            </div>
+
+            <!-- Glowing Auto-Complete Banner -->
+            <button id="btn-auto-complete" type="button" onclick="triggerAutoComplete()" class="hidden mb-2.5 w-full py-2 px-4 rounded-xl bg-gradient-to-r from-cyanAccent via-emerald-400 to-neon text-background font-mono text-xs sm:text-sm font-black uppercase tracking-widest shadow-[0_0_25px_rgba(57,255,20,0.45)] hover:brightness-110 transition-all cursor-pointer animate-pulse">
+                ⚡ AUTO-COMPLETE — CASCADE ALL CARDS HOME
+            </button>
+
+            <!-- TOP ROW: 8 EQUAL SLOTS (LEFT 4 FOUNDATIONS | RIGHT 4 FREE CELLS) -->
+            <div class="flex items-center justify-between px-0.5 mb-1 font-mono text-[8px] sm:text-[9px] font-bold uppercase tracking-widest text-slate-400/90">
+                <span class="text-emerald-300/90">FOUNDATIONS (A → K)</span>
+                <span id="fc-supermove-cap" class="text-sky-300/80 hidden sm:inline">MAX STACK: 5</span>
+                <span class="text-cyan-300/90">FREE CELLS (4)</span>
+            </div>
+            <div id="fc-top-slots" class="grid grid-cols-8 gap-1 sm:gap-2 mb-3">
+                <!-- Populated dynamically: 4 Foundations (0-3) + 4 Free Cells (4-7) -->
+            </div>
+
+            <!-- MAIN TABLEAU: 8 COLUMNS DIRECTLY BELOW -->
+            <div id="fc-tableau-grid" class="grid grid-cols-8 gap-1 sm:gap-2 relative flex-grow min-h-[340px] sm:min-h-[420px]">
+                <!-- Populated dynamically: 8 Tableau Columns -->
+            </div>
+        </section>
+
+        <!-- BOTTOM THUMB-FRIENDLY ACTION DOCK -->
+        <div id="fc-bottom-dock" class="mt-2.5 sm:mt-3 bg-studio/95 backdrop-blur-xl border border-white/10 rounded-2xl p-1.5 sm:p-2 shadow-xl relative">
+            <!-- Popover Menu for NEW DEAL / REPLAY DEAL -->
+            <div id="fc-deal-menu" class="hidden pointer-events-none absolute bottom-full left-1.5 mb-2 w-56 rounded-xl bg-studio/98 backdrop-blur-xl border border-cyanAccent/40 shadow-2xl p-2 z-40">
+                <div class="font-mono text-[9px] text-slate-400 uppercase tracking-widest px-2 pb-1.5 mb-1 border-b border-white/10">DEAL OPTIONS</div>
+                <button type="button" onclick="replayCurrentDeal()" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-white/10 font-mono text-[11px] font-bold text-amberAccent uppercase tracking-wider flex items-center justify-between cursor-pointer">
+                    <span>↺ REPLAY DEAL</span>
+                    <span class="text-[9px] text-slate-400">SAME 52</span>
+                </button>
+                <button type="button" onclick="startFreshDeal('daily')" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-white/10 font-mono text-[11px] font-bold text-cyan-300 uppercase tracking-wider flex items-center justify-between cursor-pointer">
+                    <span>📅 DAILY DEAL</span>
+                    <span class="text-[9px] text-slate-400">SEEDED</span>
+                </button>
+                <button type="button" onclick="startFreshDeal('random')" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-white/10 font-mono text-[11px] font-bold text-neon uppercase tracking-wider flex items-center justify-between cursor-pointer">
+                    <span>🎲 RANDOM DEAL</span>
+                    <span class="text-[9px] text-slate-400">SHUFFLE</span>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-4 gap-1.5 sm:gap-2 font-mono">
+                <button id="btn-dock-new" type="button" onclick="toggleDealMenu()" class="flex items-center justify-center gap-1 sm:gap-1.5 py-2.5 px-2 rounded-xl bg-white/5 hover:bg-white/12 border border-white/10 hover:border-cyanAccent/40 text-white text-[10px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer">
+                    <span>🃏</span>
+                    <span>NEW DEAL</span>
+                </button>
+                <button id="btn-dock-hint" type="button" onclick="triggerHint()" class="flex items-center justify-center gap-1 sm:gap-1.5 py-2.5 px-2 rounded-xl bg-cyanAccent/12 hover:bg-cyanAccent/25 border border-cyanAccent/35 text-cyan-300 text-[10px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer">
+                    <span>💡</span>
+                    <span>HINT</span>
+                </button>
+                <button id="btn-dock-undo" type="button" onclick="handleUndo()" class="flex items-center justify-center gap-1 sm:gap-1.5 py-2.5 px-2 rounded-xl bg-amberAccent/12 hover:bg-amberAccent/25 border border-amberAccent/35 text-amberAccent disabled:opacity-35 disabled:cursor-not-allowed text-[10px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer">
+                    <span>↩</span>
+                    <span>UNDO</span>
+                </button>
+                <button id="btn-dock-theme" type="button" onclick="openThemeModal()" class="flex items-center justify-center gap-1 sm:gap-1.5 py-2.5 px-2 rounded-xl bg-purpleAccent/15 hover:bg-purpleAccent/25 border border-purpleAccent/40 text-purple-300 text-[10px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer">
+                    <span>🎨</span>
+                    <span>THEME</span>
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- THEME PICKER MODAL -->
+    <div id="fc-theme-modal" class="hidden pointer-events-none fixed inset-0 z-[70] bg-black/75 backdrop-blur-md items-center justify-center p-4">
+        <div class="w-full max-w-md bg-studio border border-cyanAccent/35 rounded-2xl p-5 shadow-2xl">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
+                <div>
+                    <h2 class="font-impact text-xl text-white uppercase tracking-widest">Table &amp; Card Studio</h2>
+                    <p class="font-mono text-[10px] text-slate-400 uppercase tracking-wider">Saved automatically to your device</p>
+                </div>
+                <button type="button" onclick="closeThemeModal()" aria-label="Close Theme Picker" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+
+            <!-- Card Face Toggle -->
+            <div class="mb-4">
+                <div class="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">CARD FACE STYLE</div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="btn-card-theme-neon" type="button" onclick="setCardFaceTheme('neon')" class="p-3 rounded-xl border text-left transition-all cursor-pointer">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-mono text-xs font-black text-cyan-300">TERMINAL NEON</span>
+                            <span class="font-mono text-xs font-bold text-rose-400">A♥</span>
+                        </div>
+                        <p class="font-mono text-[9px] text-slate-400">Dark slate faces with glowing cyber suits</p>
+                    </button>
+                    <button id="btn-card-theme-classic" type="button" onclick="setCardFaceTheme('classic')" class="p-3 rounded-xl border text-left transition-all cursor-pointer">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-mono text-xs font-black text-white">CLASSIC CRISP</span>
+                            <span class="px-1.5 py-0.5 rounded bg-white text-red-600 font-mono text-[10px] font-black">A♥</span>
+                        </div>
+                        <p class="font-mono text-[9px] text-slate-400">Bright white cards &amp; bold red/black suits</p>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Table Backdrop Toggle -->
+            <div class="mb-4">
+                <div class="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">TABLE BACKDROP</div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="btn-table-theme-obsidian" type="button" onclick="setTableBackdrop('obsidian')" class="p-2.5 rounded-xl border text-center transition-all cursor-pointer">
+                        <div class="w-full h-6 rounded-lg mb-1.5 bg-[#020617] border border-cyan-500/40"></div>
+                        <span class="font-mono text-[10px] font-bold text-white uppercase">OBSIDIAN</span>
+                    </button>
+                    <button id="btn-table-theme-emerald" type="button" onclick="setTableBackdrop('emerald')" class="p-2.5 rounded-xl border text-center transition-all cursor-pointer">
+                        <div class="w-full h-6 rounded-lg mb-1.5 bg-gradient-to-br from-emerald-700 to-emerald-950 border border-emerald-400/40"></div>
+                        <span class="font-mono text-[10px] font-bold text-emerald-300 uppercase">EMERALD FELT</span>
+                    </button>
+                    <button id="btn-table-theme-winter" type="button" onclick="setTableBackdrop('winter')" class="p-2.5 rounded-xl border text-center transition-all cursor-pointer">
+                        <div class="w-full h-6 rounded-lg mb-1.5 bg-gradient-to-br from-cyan-900 to-slate-950 border border-sky-300/40"></div>
+                        <span class="font-mono text-[10px] font-bold text-sky-200 uppercase">WINTER PINE</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Smart Tap Toggle -->
+            <div class="p-3 rounded-xl bg-background/80 border border-white/10 flex items-center justify-between gap-3 mb-4">
+                <div>
+                    <div class="font-mono text-xs font-bold text-white uppercase">SMART SINGLE-TAP AUTO-MOVE</div>
+                    <div class="font-mono text-[9px] text-slate-400">Tap any card or stack to send to smartest legal slot</div>
+                </div>
+                <button id="btn-modal-smart-tap" type="button" onclick="toggleSmartTapMode()" class="px-3 py-1.5 rounded-lg font-mono text-[10px] font-black uppercase tracking-wider cursor-pointer transition-all">
+                    ON
+                </button>
+            </div>
+
+            <button type="button" onclick="closeThemeModal()" class="w-full py-2.5 rounded-xl bg-cyanAccent hover:bg-sky-400 text-background font-mono text-xs font-black uppercase tracking-widest cursor-pointer transition-all">
+                DONE
+            </button>
+        </div>
+    </div>
+
+    <!-- LEADERBOARD MODAL -->
+    <div id="freecell-leaderboard-modal" class="hidden pointer-events-none fixed inset-0 z-[70] bg-black/80 backdrop-blur-md items-center justify-center p-3 sm:p-4">
+        <div class="w-full max-w-2xl bg-studio border border-amberAccent/35 rounded-2xl p-4 sm:p-6 shadow-2xl max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
+                <div>
+                    <h2 class="font-impact text-xl sm:text-2xl text-white uppercase tracking-widest">
+                        🏆 FREECELL <span class="text-amberAccent">LEADERBOARD</span>
+                    </h2>
+                    <p class="font-mono text-[10px] text-slate-400 uppercase tracking-wider">Top Operators Ranked by Score &amp; Clear Time</p>
+                </div>
+                <button type="button" onclick="closeLeaderboardModal()" aria-label="Close Leaderboard" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+            <div class="overflow-y-auto flex-grow">
+                <table class="w-full text-left font-mono text-xs">
+                    <thead>
+                        <tr class="text-[10px] text-slate-400 uppercase tracking-widest border-b border-white/10">
+                            <th class="py-2 px-2">#</th>
+                            <th class="py-2 px-2">OPERATOR</th>
+                            <th class="py-2 px-2">MODE</th>
+                            <th class="py-2 px-2 text-right">SCORE</th>
+                            <th class="py-2 px-2 text-right">TIME</th>
+                            <th class="py-2 px-2 text-right hidden sm:table-cell">MOVES</th>
+                        </tr>
+                    </thead>
+                    <tbody id="freecell-leaderboard-tbody" class="divide-y divide-white/5">
+                        <tr><td colspan="6" class="py-8 text-center text-slate-500">Loading leaderboard...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- VICTORY CELEBRATION OVERLAY -->
+    <div id="fc-victory-modal" class="hidden pointer-events-none fixed inset-0 z-[80] bg-black/85 backdrop-blur-md items-center justify-center p-4">
+        <div class="w-full max-w-md bg-studio border-2 border-neon/60 rounded-2xl p-5 sm:p-6 shadow-[0_0_50px_rgba(57,255,20,0.28)] text-center relative overflow-hidden">
+            <div class="absolute -top-20 left-1/2 -translate-x-1/2 w-64 h-64 bg-neon/15 blur-3xl rounded-full pointer-events-none"></div>
+
+            <div class="relative z-10">
+                <div id="victory-mode-tag" class="inline-block font-mono text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-neon/15 border border-neon/40 text-neon mb-3">
+                    DAILY FREECELL SOLVED
+                </div>
+                <h2 class="font-impact text-3xl sm:text-4xl text-white uppercase tracking-widest leading-none">
+                    52 / 52 <span class="text-neon">LOCKED</span>
+                </h2>
+                <span id="victory-rank-tier" class="block font-mono text-base sm:text-lg font-black text-neon mt-2">[S] GRANDMASTER</span>
+
+                <div class="grid grid-cols-3 gap-2 my-4 font-mono">
+                    <div class="bg-background/85 border border-white/10 rounded-xl p-2.5">
+                        <div class="text-[9px] text-slate-400 uppercase">FINAL SCORE</div>
+                        <div id="victory-score" class="text-lg sm:text-xl font-black text-neon mt-0.5">0</div>
+                    </div>
+                    <div class="bg-background/85 border border-white/10 rounded-xl p-2.5">
+                        <div class="text-[9px] text-slate-400 uppercase">TIME</div>
+                        <div id="victory-time" class="text-lg sm:text-xl font-black text-sky-300 mt-0.5">00:00</div>
+                    </div>
+                    <div class="bg-background/85 border border-white/10 rounded-xl p-2.5">
+                        <div class="text-[9px] text-slate-400 uppercase">MOVES</div>
+                        <div id="victory-moves" class="text-lg sm:text-xl font-black text-white mt-0.5">0</div>
+                    </div>
+                </div>
+
+                <div id="victory-bonus-line" class="font-mono text-[10px] text-cyan-300 uppercase tracking-wider mb-3">
+                    SPEED BONUS: +0 PTS
+                </div>
+
+                <pre id="victory-share-text" class="text-left font-mono text-[10px] text-slate-300 bg-background/90 border border-white/10 rounded-xl p-3 mb-3 whitespace-pre-wrap select-all"></pre>
+
+                <div id="victory-sync-status" class="font-mono text-[10px] text-emerald-400 uppercase tracking-wider mb-4">
+                    Syncing record...
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 font-mono">
+                    <button id="btn-copy-victory" type="button" onclick="copyVictorySummary()" class="py-2.5 px-3 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyan-300 hover:text-background border border-cyanAccent/45 text-xs font-black uppercase tracking-wider transition-all cursor-pointer">
+                        📋 COPY SHARE
+                    </button>
+                    <button type="button" onclick="playAgainFromVictory()" class="py-2.5 px-3 rounded-xl bg-neon hover:bg-emerald-400 text-background text-xs font-black uppercase tracking-wider transition-all cursor-pointer">
+                        ▶ PLAY AGAIN
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- GLOBAL FOOTER -->
+    <footer id="global-footer" class="bg-background border-t border-white/10 mt-auto"></footer>
+
+    <!-- SCRIPTS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script src="../assets/js/components.js"></script>
+    <script src="../assets/js/card-engine.js"></script>
+    <script src="./freecell-engine.js"></script>
+
+    <script>
+        const BEST_STORAGE_KEY = 'terminal_best_freecell';
+        const PREFS_STORAGE_KEY = 'terminal_freecell_prefs';
+
+        const FC = window.FreeCellEngine;
+        const CE = window.TerminalCardEngine;
+
+        let fcState = null;
+        let fcSelected = null; // { zone: 'tableau'|'freecell', col?, cardIndex?, index? }
+        let fcHint = null;     // { source, dest, label }
+        let fcTimerInterval = null;
+        let fcAutoCascadeTimer = null;
+        let fcAutoCompleting = false;
+        let fcHasStartedMoving = false;
+
+        let fcPrefs = {
+            cardFace: 'neon',       // 'neon' | 'classic'
+            tableTheme: 'obsidian', // 'obsidian' | 'emerald' | 'winter'
+            smartTap: true
+        };
+
+        // ============================================================================
+        // 1. PREFERENCES & PERSONAL BEST STORAGE
+        // ============================================================================
+        function loadPrefs() {
+            try {
+                const raw = localStorage.getItem(PREFS_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed.cardFace === 'neon' || parsed.cardFace === 'classic') fcPrefs.cardFace = parsed.cardFace;
+                    if (['obsidian', 'emerald', 'winter'].includes(parsed.tableTheme)) fcPrefs.tableTheme = parsed.tableTheme;
+                    if (typeof parsed.smartTap === 'boolean') fcPrefs.smartTap = parsed.smartTap;
+                }
+            } catch (_e) {}
+        }
+
+        function savePrefs() {
+            try {
+                localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(fcPrefs));
+            } catch (_e) {}
+        }
+
+        function getSavedPersonalBest() {
+            try {
+                const raw = localStorage.getItem(BEST_STORAGE_KEY);
+                if (!raw) return 0;
+                if (raw.trim().startsWith('{')) {
+                    const parsed = JSON.parse(raw);
+                    return Number(parsed.score) || 0;
+                }
+                return Number(raw) || 0;
+            } catch (_e) {
+                return 0;
+            }
+        }
+
+        function savePersonalBest(score, timeSeconds, moves) {
+            const prev = getSavedPersonalBest();
+            if (score > prev) {
+                try {
+                    localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify({
+                        score,
+                        timeSeconds,
+                        moves,
+                        updatedAt: Date.now()
+                    }));
+                } catch (_e) {}
+            }
+        }
+
+        // ============================================================================
+        // 2. THEME & SMART-TAP CONTROLS
+        // ============================================================================
+        function applyTableAndPrefStyles() {
+            const board = document.getElementById('fc-board-shell');
+            if (board) {
+                board.classList.remove('fc-table-obsidian', 'fc-table-emerald', 'fc-table-winter');
+                board.classList.add(`fc-table-${fcPrefs.tableTheme}`);
+            }
+
+            // Update theme picker button highlights
+            const neonBtn = document.getElementById('btn-card-theme-neon');
+            const classicBtn = document.getElementById('btn-card-theme-classic');
+            if (neonBtn && classicBtn) {
+                neonBtn.className = `p-3 rounded-xl border text-left transition-all cursor-pointer ${fcPrefs.cardFace === 'neon' ? 'bg-cyanAccent/15 border-cyanAccent ring-1 ring-cyanAccent' : 'bg-background/70 border-white/10 hover:border-white/25'}`;
+                classicBtn.className = `p-3 rounded-xl border text-left transition-all cursor-pointer ${fcPrefs.cardFace === 'classic' ? 'bg-cyanAccent/15 border-cyanAccent ring-1 ring-cyanAccent' : 'bg-background/70 border-white/10 hover:border-white/25'}`;
+            }
+
+            ['obsidian', 'emerald', 'winter'].forEach(key => {
+                const btn = document.getElementById(`btn-table-theme-${key}`);
+                if (!btn) return;
+                btn.className = `p-2.5 rounded-xl border text-center transition-all cursor-pointer ${fcPrefs.tableTheme === key ? 'bg-cyanAccent/15 border-cyanAccent ring-1 ring-cyanAccent' : 'bg-background/70 border-white/10 hover:border-white/25'}`;
+            });
+
+            // Smart tap indicators
+            const tapLabel = document.getElementById('smart-tap-label');
+            const tapBtn = document.getElementById('btn-smart-tap');
+            const modalTapBtn = document.getElementById('btn-modal-smart-tap');
+            if (tapLabel) tapLabel.textContent = fcPrefs.smartTap ? '1-TAP: ON' : '1-TAP: OFF';
+            if (tapBtn) {
+                tapBtn.className = `inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                    fcPrefs.smartTap
+                        ? 'bg-cyanAccent/15 hover:bg-cyanAccent/25 border-cyanAccent/45 text-cyan-300'
+                        : 'bg-white/5 hover:bg-white/10 border-white/15 text-slate-400'
+                }`;
+            }
+            if (modalTapBtn) {
+                modalTapBtn.textContent = fcPrefs.smartTap ? 'ON' : 'OFF';
+                modalTapBtn.className = `px-3 py-1.5 rounded-lg font-mono text-[10px] font-black uppercase tracking-wider cursor-pointer transition-all ${
+                    fcPrefs.smartTap
+                        ? 'bg-neon text-background'
+                        : 'bg-white/10 text-slate-300'
+                }`;
+            }
+        }
+
+        function setCardFaceTheme(face) {
+            fcPrefs.cardFace = face === 'classic' ? 'classic' : 'neon';
+            savePrefs();
+            applyTableAndPrefStyles();
+            renderAll();
+        }
+
+        function setTableBackdrop(theme) {
+            if (!['obsidian', 'emerald', 'winter'].includes(theme)) return;
+            fcPrefs.tableTheme = theme;
+            savePrefs();
+            applyTableAndPrefStyles();
+        }
+
+        function toggleSmartTapMode() {
+            fcPrefs.smartTap = !fcPrefs.smartTap;
+            fcSelected = null;
+            savePrefs();
+            applyTableAndPrefStyles();
+            renderAll();
+            showToastBar(fcPrefs.smartTap ? 'Smart 1-Tap Auto-Move Enabled' : 'Manual Tap-to-Select Mode Enabled');
+        }
+
+        function openThemeModal() {
+            closeDealMenu();
+            applyTableAndPrefStyles();
+            const m = document.getElementById('fc-theme-modal');
+            if (!m) return;
+            m.classList.remove('hidden', 'pointer-events-none');
+            m.classList.add('flex');
+        }
+
+        function closeThemeModal() {
+            const m = document.getElementById('fc-theme-modal');
+            if (!m) return;
+            m.classList.add('hidden', 'pointer-events-none');
+            m.classList.remove('flex');
+        }
+
+        // ============================================================================
+        // 3. DEAL INITIALIZATION, REPLAY & TIMER
+        // ============================================================================
+        function stopTimers() {
+            if (fcTimerInterval) {
+                clearInterval(fcTimerInterval);
+                fcTimerInterval = null;
+            }
+            if (fcAutoCascadeTimer) {
+                clearTimeout(fcAutoCascadeTimer);
+                fcAutoCascadeTimer = null;
+            }
+            fcAutoCompleting = false;
+        }
+
+        function startTimerIfNeeded() {
+            if (fcHasStartedMoving || !fcState || fcState.completed) return;
+            fcHasStartedMoving = true;
+            if (fcTimerInterval) clearInterval(fcTimerInterval);
+            fcTimerInterval = setInterval(() => {
+                if (!fcState || fcState.completed) return;
+                fcState.elapsedSeconds += 1;
+                const timeEl = document.getElementById('hud-time');
+                if (timeEl) timeEl.textContent = FC.formatTimeMMSS(fcState.elapsedSeconds);
+            }, 1000);
+        }
+
+        function initFreeCellGame(mode = 'daily', customDeck = null) {
+            stopTimers();
+            closeDealMenu();
+            closeVictoryModal();
+
+            const dateStr = CE.getTodayDateStr();
+            const dailyDateSpan = document.getElementById('mode-daily-date');
+            if (dailyDateSpan) dailyDateSpan.textContent = `[${dateStr}]`;
+
+            let deck;
+            let seed = 0;
+            if (Array.isArray(customDeck) && customDeck.length === 52) {
+                deck = customDeck;
+            } else {
+                const baseDeck = CE.createDeck('standard52');
+                if (mode === 'daily') {
+                    seed = CE.getDailySeed(`FREECELL_${dateStr}`);
+                    deck = CE.shuffleDeck(baseDeck, seed);
+                } else {
+                    seed = (Date.now() ^ Math.floor(Math.random() * 0xFFFFFF)) >>> 0;
+                    deck = CE.shuffleDeck(baseDeck, seed);
+                }
+            }
+
+            fcState = FC.createGameStateFromDeck(deck, { mode, dateStr, seed });
+            fcSelected = null;
+            fcHint = null;
+            fcHasStartedMoving = false;
+
+            clearToastBar();
+            updateModeButtons();
+            renderAll();
+        }
+
+        function switchFreeCellMode(mode) {
+            initFreeCellGame(mode);
+        }
+
+        function startFreshDeal(mode) {
+            initFreeCellGame(mode);
+        }
+
+        function replayCurrentDeal() {
+            if (!fcState || !fcState.initialDeck) {
+                initFreeCellGame('daily');
+                return;
+            }
+            initFreeCellGame(fcState.mode, fcState.initialDeck);
+            showToastBar('Replaying current 52-card deal');
+        }
+
+        function updateModeButtons() {
+            const dailyBtn = document.getElementById('btn-mode-daily');
+            const randomBtn = document.getElementById('btn-mode-random');
+            if (!dailyBtn || !randomBtn || !fcState) return;
+            const isDaily = fcState.mode === 'daily';
+            dailyBtn.className = `px-2 sm:px-2.5 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                isDaily ? 'bg-cyanAccent text-background font-black' : 'text-slate-400 hover:text-white'
+            }`;
+            randomBtn.className = `px-2 sm:px-2.5 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                !isDaily ? 'bg-neon text-background font-black' : 'text-slate-400 hover:text-white'
+            }`;
+        }
+
+        // ============================================================================
+        // 4. INTERACTION: SMART 1-TAP, TAP-TO-SELECT, SUPERMOVES, AUTO-FOUNDATION
+        // ============================================================================
+        function isSameSource(a, b) {
+            if (!a || !b || a.zone !== b.zone) return false;
+            if (a.zone === 'tableau') return a.col === b.col && a.cardIndex === b.cardIndex;
+            return a.index === b.index;
+        }
+
+        function isCardHighlightedSelected(zone, colOrIdx, cardIndex) {
+            if (!fcSelected || fcSelected.zone !== zone) return false;
+            if (zone === 'freecell') return fcSelected.index === colOrIdx;
+            if (zone === 'tableau') return fcSelected.col === colOrIdx && cardIndex >= fcSelected.cardIndex;
+            return false;
+        }
+
+        function isHintMatch(role, zone, colOrIdx, cardIndex) {
+            if (!fcHint) return false;
+            const target = role === 'source' ? fcHint.source : fcHint.dest;
+            if (!target || target.zone !== zone) return false;
+            if (zone === 'tableau') {
+                if (role === 'source') return target.col === colOrIdx && cardIndex >= target.cardIndex;
+                return target.col === colOrIdx;
+            }
+            return target.index === colOrIdx;
+        }
+
+        function performMoveAndContinue(source, dest) {
+            if (!fcState || fcState.completed || fcAutoCompleting) return false;
+            startTimerIfNeeded();
+            const res = FC.applyMove(fcState, source, dest, { recordUndo: true, countAsMove: true });
+            if (!res.ok) return false;
+
+            fcSelected = null;
+            fcHint = null;
+            renderAll();
+
+            if (res.isWin) {
+                handleVictory();
+                return true;
+            }
+
+            scheduleSafeAutoFoundationStep();
+            return true;
+        }
+
+        function scheduleSafeAutoFoundationStep() {
+            if (!fcState || fcState.completed || fcAutoCompleting) return;
+            const safeMove = FC.findNextSafeFoundationMove(fcState);
+            if (!safeMove) return;
+
+            if (fcAutoCascadeTimer) clearTimeout(fcAutoCascadeTimer);
+            fcAutoCascadeTimer = setTimeout(() => {
+                if (!fcState || fcState.completed || fcAutoCompleting) return;
+                const nextSafe = FC.findNextSafeFoundationMove(fcState);
+                if (!nextSafe) return;
+
+                // Safe auto-foundation flies automatically without costing an extra manual move
+                const res = FC.applyMove(fcState, nextSafe.source, nextSafe.dest, {
+                    recordUndo: false,
+                    countAsMove: false
+                });
+                if (res.ok) {
+                    renderAll();
+                    if (res.isWin) {
+                        handleVictory();
+                        return;
+                    }
+                    scheduleSafeAutoFoundationStep();
+                }
+            }, 95);
+        }
+
+        function triggerAutoComplete() {
+            if (!fcState || fcState.completed || fcAutoCompleting) return;
+            if (!FC.canAutoComplete(fcState)) return;
+            startTimerIfNeeded();
+            fcAutoCompleting = true;
+            fcSelected = null;
+            fcHint = null;
+            showToastBar('⚡ Auto-Completing deck to Foundations...');
+
+            function step() {
+                if (!fcState || fcState.completed) {
+                    fcAutoCompleting = false;
+                    return;
+                }
+                const move = FC.findAnyFoundationMove(fcState);
+                if (!move) {
+                    fcAutoCompleting = false;
+                    renderAll();
+                    return;
+                }
+                const res = FC.applyMove(fcState, move.source, move.dest, {
+                    recordUndo: false,
+                    countAsMove: true
+                });
+                renderAll();
+                if (res.isWin) {
+                    fcAutoCompleting = false;
+                    handleVictory();
+                    return;
+                }
+                fcAutoCascadeTimer = setTimeout(step, 55);
+            }
+            step();
+        }
+
+        function handleFoundationClick(fIdx) {
+            if (!fcState || fcState.completed || fcAutoCompleting) return;
+            closeDealMenu();
+            if (fcSelected) {
+                if (performMoveAndContinue(fcSelected, { zone: 'foundation', index: fIdx })) {
+                    return;
+                }
+                fcSelected = null;
+                renderAll();
+            }
+        }
+
+        function handleFreeCellClick(fcIdx) {
+            if (!fcState || fcState.completed || fcAutoCompleting) return;
+            closeDealMenu();
+            const card = fcState.freeCells[fcIdx];
+
+            // If a card is selected and user taps an empty Free Cell -> place it
+            if (fcSelected) {
+                if (isSameSource(fcSelected, { zone: 'freecell', index: fcIdx })) {
+                    fcSelected = null;
+                    renderAll();
+                    return;
+                }
+                if (!card && performMoveAndContinue(fcSelected, { zone: 'freecell', index: fcIdx })) {
+                    return;
+                }
+            }
+
+            if (!card) {
+                fcSelected = null;
+                renderAll();
+                return;
+            }
+
+            const src = { zone: 'freecell', index: fcIdx };
+            if (fcPrefs.smartTap && !fcSelected) {
+                const smartDest = FC.findSmartDestination(fcState, src);
+                if (smartDest && performMoveAndContinue(src, smartDest)) {
+                    return;
+                }
+            }
+
+            fcSelected = src;
+            fcHint = null;
+            renderAll();
+        }
+
+        function handleTableauEmptyClick(colIdx) {
+            if (!fcState || fcState.completed || fcAutoCompleting) return;
+            closeDealMenu();
+            if (fcSelected) {
+                if (performMoveAndContinue(fcSelected, { zone: 'tableau', col: colIdx })) {
+                    return;
+                }
+                fcSelected = null;
+                renderAll();
+            }
+        }
+
+        function handleTableauCardClick(colIdx, cardIndex, evt) {
+            if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
+            if (!fcState || fcState.completed || fcAutoCompleting) return;
+            closeDealMenu();
+
+            const src = { zone: 'tableau', col: colIdx, cardIndex };
+
+            // 1. If a selection is active, attempt placing selected card(s) onto this column
+            if (fcSelected) {
+                if (isSameSource(fcSelected, src)) {
+                    // Clicking the already-selected card tries smart move or deselects
+                    const smartDest = FC.findSmartDestination(fcState, src);
+                    if (smartDest && performMoveAndContinue(src, smartDest)) {
+                        return;
+                    }
+                    fcSelected = null;
+                    renderAll();
+                    return;
+                }
+                if (performMoveAndContinue(fcSelected, { zone: 'tableau', col: colIdx })) {
+                    return;
+                }
+            }
+
+            // 2. Check if tapped card/sub-stack is legally movable
+            if (!FC.isMovableSource(fcState, src)) {
+                fcSelected = null;
+                renderAll();
+                showToastBar('Stack exceeds FreeCell supermove capacity or color order');
+                return;
+            }
+
+            // 3. Smart Single-Tap Auto-Move (Default ON)
+            if (fcPrefs.smartTap) {
+                const smartDest = FC.findSmartDestination(fcState, src);
+                if (smartDest && performMoveAndContinue(src, smartDest)) {
+                    return;
+                }
+            }
+
+            // 4. Fall back to Tap-to-Select so user can pick destination manually
+            fcSelected = src;
+            fcHint = null;
+            renderAll();
+        }
+
+        function handleUndo() {
+            if (!fcState || fcState.completed || fcAutoCompleting) return;
+            closeDealMenu();
+            if (FC.undoMove(fcState)) {
+                fcSelected = null;
+                fcHint = null;
+                renderAll();
+            }
+        }
+
+        function triggerHint() {
+            if (!fcState || fcState.completed || fcAutoCompleting) return;
+            closeDealMenu();
+            fcSelected = null;
+            const hint = FC.findBestHint(fcState);
+            if (!hint) {
+                fcHint = null;
+                showToastBar('No legal moves left — try Undo or Replay Deal');
+                renderAll();
+                return;
+            }
+            fcHint = hint;
+            showToastBar(`💡 HINT: ${hint.label}`);
+            renderAll();
+        }
+
+        function showToastBar(msg) {
+            const bar = document.getElementById('fc-toast-bar');
+            const text = document.getElementById('fc-toast-text');
+            if (!bar || !text) return;
+            text.textContent = msg;
+            bar.classList.remove('hidden');
+        }
+
+        function clearToastBar() {
+            const bar = document.getElementById('fc-toast-bar');
+            if (bar) bar.classList.add('hidden');
+        }
+
+        function toggleDealMenu() {
+            const menu = document.getElementById('fc-deal-menu');
+            if (!menu) return;
+            const isHidden = menu.classList.contains('hidden');
+            if (isHidden) {
+                menu.classList.remove('hidden', 'pointer-events-none');
+            } else {
+                closeDealMenu();
+            }
+        }
+
+        function closeDealMenu() {
+            const menu = document.getElementById('fc-deal-menu');
+            if (!menu) return;
+            menu.classList.add('hidden', 'pointer-events-none');
+        }
+
+        // ============================================================================
+        // 5. HIGH-LEGIBILITY LARGE-INDEX CARD RENDERER (NEON & CLASSIC CRISP)
+        // ============================================================================
+        function getFreeCellCardPalette(suit) {
+            if (fcPrefs.cardFace === 'classic') {
+                const isRed = suit === 'H' || suit === 'D';
+                return {
+                    bg: 'bg-white',
+                    border: 'border-slate-300 hover:border-sky-500',
+                    text: isRed ? 'text-red-600' : 'text-slate-900',
+                    shadow: 'shadow-[0_2px_6px_rgba(2,6,23,0.45)]'
+                };
+            }
+            // TERMINAL NEON face
+            switch (suit) {
+                case 'S':
+                    return {
+                        bg: 'bg-gradient-to-b from-[#0e2236] via-[#0f172a] to-[#020617]',
+                        border: 'border-cyan-400/55 hover:border-cyan-300',
+                        text: 'text-cyan-300',
+                        shadow: 'shadow-[0_2px_8px_rgba(2,6,23,0.7)]'
+                    };
+                case 'H':
+                    return {
+                        bg: 'bg-gradient-to-b from-[#2b1020] via-[#0f172a] to-[#020617]',
+                        border: 'border-rose-500/60 hover:border-rose-400',
+                        text: 'text-rose-400',
+                        shadow: 'shadow-[0_2px_8px_rgba(2,6,23,0.7)]'
+                    };
+                case 'D':
+                    return {
+                        bg: 'bg-gradient-to-b from-[#2a1d0b] via-[#0f172a] to-[#020617]',
+                        border: 'border-amber-400/60 hover:border-amber-300',
+                        text: 'text-amber-400',
+                        shadow: 'shadow-[0_2px_8px_rgba(2,6,23,0.7)]'
+                    };
+                case 'C':
+                default:
+                    return {
+                        bg: 'bg-gradient-to-b from-[#1e293b] via-[#0f172a] to-[#020617]',
+                        border: 'border-slate-300/50 hover:border-white',
+                        text: 'text-slate-100',
+                        shadow: 'shadow-[0_2px_8px_rgba(2,6,23,0.7)]'
+                    };
+            }
+        }
+
+        function renderLargeIndexCard(card, opts = {}) {
+            const {
+                selected = false,
+                hinted = false,
+                movable = true,
+                showCenterSuit = true,
+                styleAttr = '',
+                onClick = '',
+                dataAttrs = ''
+            } = opts;
+
+            const pal = getFreeCellCardPalette(card.suit);
+            const stateCls = [
+                selected ? 'fc-selected-card' : '',
+                hinted ? 'fc-hint-pulse' : '',
+                movable ? 'cursor-pointer' : 'cursor-default opacity-95'
+            ].filter(Boolean).join(' ');
+
+            return `
+                <div
+                    ${onClick ? `onclick="${onClick}"` : ''}
+                    ${dataAttrs}
+                    ${styleAttr ? `style="${styleAttr}"` : ''}
+                    role="button"
+                    tabindex="0"
+                    aria-label="${card.rank} of ${card.suitName || card.suit}"
+                    class="fc-card w-full rounded-lg sm:rounded-xl border ${pal.bg} ${pal.border} ${pal.shadow} ${stateCls} flex flex-col justify-between overflow-hidden transition-transform duration-150"
+                >
+                    <!-- Oversized Top Index Strip (Always Legible Even Stacked on Mobile) -->
+                    <div class="fc-card-top-bar flex items-center justify-between px-1 sm:px-2 pt-0.5 sm:pt-1 leading-none ${pal.text}">
+                        <span class="fc-rank-label font-mono font-black text-xs sm:text-base md:text-lg tracking-tighter leading-none">${card.rank}</span>
+                        <span class="fc-suit-mini inline-flex items-center justify-center w-3 h-3 sm:w-4 sm:h-4 shrink-0">${CE.getSuitSvg(card.suit, 'w-full h-full')}</span>
+                    </div>
+
+                    ${showCenterSuit ? `
+                    <!-- Crisp Center Suit Emblem -->
+                    <div class="flex-grow flex items-center justify-center pointer-events-none pb-1 sm:pb-2 ${pal.text}">
+                        <span class="fc-center-suit inline-flex items-center justify-center w-5 h-5 sm:w-8 sm:h-8 md:w-9 md:h-9 ${fcPrefs.cardFace === 'neon' ? 'drop-shadow-[0_0_8px_currentColor]' : ''}">
+                            ${CE.getSuitSvg(card.suit, 'w-full h-full')}
+                        </span>
+                    </div>
+                    ` : '<div class="flex-grow"></div>'}
+                </div>
+            `;
+        }
+
+        function renderTopSlots() {
+            const container = document.getElementById('fc-top-slots');
+            if (!container || !fcState) return;
+
+            const parts = [];
+
+            // 4 Foundations (Left 4 slots)
+            for (let i = 0; i < 4; i++) {
+                const pile = fcState.foundations[i];
+                const topCard = pile.length > 0 ? pile[pile.length - 1] : null;
+                const isHintDest = isHintMatch('dest', 'foundation', i);
+                const canAcceptSelected = fcSelected && FC.canExecuteMove(fcState, fcSelected, { zone: 'foundation', index: i });
+
+                if (topCard) {
+                    parts.push(`
+                        <div class="relative ${i === 3 ? 'pr-0.5 sm:pr-1.5 border-r border-white/15' : ''}">
+                            ${renderLargeIndexCard(topCard, {
+                                hinted: isHintDest,
+                                movable: false,
+                                showCenterSuit: true,
+                                onClick: `handleFoundationClick(${i})`,
+                                dataAttrs: `data-fc-zone="foundation" data-fc-index="${i}"`
+                            })}
+                        </div>
+                    `);
+                } else {
+                    parts.push(`
+                        <div class="relative ${i === 3 ? 'pr-0.5 sm:pr-1.5 border-r border-white/15' : ''}">
+                            <button
+                                type="button"
+                                onclick="handleFoundationClick(${i})"
+                                data-fc-zone="foundation"
+                                data-fc-index="${i}"
+                                aria-label="Foundation slot ${i + 1}"
+                                class="fc-slot w-full rounded-lg sm:rounded-xl bg-background/55 border-2 border-dashed ${
+                                    isHintDest
+                                        ? 'fc-hint-pulse border-cyanAccent'
+                                        : canAcceptSelected
+                                            ? 'border-neon bg-neon/10 shadow-[0_0_16px_rgba(57,255,20,0.3)]'
+                                            : 'border-emerald-400/30 hover:border-emerald-400/55'
+                                } flex flex-col items-center justify-center transition-all cursor-pointer"
+                            >
+                                <span class="font-impact text-sm sm:text-xl font-black text-emerald-400/45 leading-none">A</span>
+                                <span class="font-mono text-[7px] sm:text-[9px] text-emerald-400/35 uppercase hidden sm:inline mt-0.5">SUIT</span>
+                            </button>
+                        </div>
+                    `);
+                }
+            }
+
+            // 4 Free Cells (Right 4 slots)
+            for (let i = 0; i < 4; i++) {
+                const card = fcState.freeCells[i];
+                const isHintSrc = isHintMatch('source', 'freecell', i);
+                const isHintDest = isHintMatch('dest', 'freecell', i);
+                const isSel = isCardHighlightedSelected('freecell', i);
+                const canAcceptSelected = !card && fcSelected && FC.canExecuteMove(fcState, fcSelected, { zone: 'freecell', index: i });
+
+                if (card) {
+                    parts.push(`
+                        <div class="relative ${i === 0 ? 'pl-0.5 sm:pl-1.5' : ''}">
+                            ${renderLargeIndexCard(card, {
+                                selected: isSel,
+                                hinted: isHintSrc,
+                                movable: true,
+                                showCenterSuit: true,
+                                onClick: `handleFreeCellClick(${i})`,
+                                dataAttrs: `data-fc-zone="freecell" data-fc-index="${i}"`
+                            })}
+                        </div>
+                    `);
+                } else {
+                    parts.push(`
+                        <div class="relative ${i === 0 ? 'pl-0.5 sm:pl-1.5' : ''}">
+                            <button
+                                type="button"
+                                onclick="handleFreeCellClick(${i})"
+                                data-fc-zone="freecell"
+                                data-fc-index="${i}"
+                                aria-label="Free cell ${i + 1}"
+                                class="fc-slot w-full rounded-lg sm:rounded-xl bg-background/45 border ${
+                                    isHintDest
+                                        ? 'fc-hint-pulse border-amberAccent'
+                                        : canAcceptSelected
+                                            ? 'border-cyanAccent bg-cyanAccent/15 shadow-[0_0_16px_rgba(6,182,212,0.35)]'
+                                            : 'border-cyanAccent/35 shadow-[inset_0_0_14px_rgba(6,182,212,0.12)] hover:border-cyanAccent/65'
+                                } flex items-center justify-center transition-all cursor-pointer"
+                            >
+                                <span class="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 rounded-full border border-cyanAccent/35"></span>
+                            </button>
+                        </div>
+                    `);
+                }
+            }
+
+            container.innerHTML = parts.join('');
+        }
+
+        function getColumnStackStepPx(colLen) {
+            const isMobile = window.innerWidth < 768;
+            if (isMobile) {
+                if (colLen >= 13) return 17;
+                if (colLen >= 10) return 20;
+                return 23;
+            }
+            if (colLen >= 13) return 24;
+            if (colLen >= 10) return 28;
+            return 33;
+        }
+
+        function renderTableau() {
+            const grid = document.getElementById('fc-tableau-grid');
+            if (!grid || !fcState) return;
+
+            const isMobile = window.innerWidth < 768;
+            const approxCardH = isMobile ? 64 : 118;
+            let maxColHeight = isMobile ? 310 : 380;
+
+            const colsHtml = fcState.tableau.map((col, colIdx) => {
+                const isHintDest = isHintMatch('dest', 'tableau', colIdx);
+                const canAcceptSelected = fcSelected && FC.canExecuteMove(fcState, fcSelected, { zone: 'tableau', col: colIdx });
+
+                if (col.length === 0) {
+                    return `
+                        <div class="relative min-w-0">
+                            <button
+                                type="button"
+                                onclick="handleTableauEmptyClick(${colIdx})"
+                                data-fc-zone="tableau-empty"
+                                data-fc-col="${colIdx}"
+                                aria-label="Empty tableau column ${colIdx + 1}"
+                                class="fc-slot w-full rounded-lg sm:rounded-xl bg-background/30 border border-dashed ${
+                                    isHintDest
+                                        ? 'fc-hint-pulse border-amberAccent'
+                                        : canAcceptSelected
+                                            ? 'border-neon bg-neon/10 shadow-[0_0_16px_rgba(57,255,20,0.3)]'
+                                            : 'border-white/15 hover:border-white/30'
+                                } flex items-center justify-center transition-all cursor-pointer"
+                            >
+                                <span class="font-mono text-[8px] sm:text-[10px] text-white/25 uppercase">OPEN</span>
+                            </button>
+                        </div>
+                    `;
+                }
+
+                const stepPx = getColumnStackStepPx(col.length);
+                const neededHeight = (col.length - 1) * stepPx + approxCardH + 8;
+                if (neededHeight > maxColHeight) maxColHeight = neededHeight;
+
+                const cardsHtml = col.map((card, cardIndex) => {
+                    const isBottomCard = cardIndex === col.length - 1;
+                    const movable = FC.isMovableSource(fcState, { zone: 'tableau', col: colIdx, cardIndex });
+                    const selected = isCardHighlightedSelected('tableau', colIdx, cardIndex);
+                    const hintSrc = isHintMatch('source', 'tableau', colIdx, cardIndex);
+                    const hintDestOnTop = isBottomCard && isHintDest;
+                    const topPx = cardIndex * stepPx;
+
+                    return renderLargeIndexCard(card, {
+                        selected,
+                        hinted: hintSrc || hintDestOnTop,
+                        movable,
+                        showCenterSuit: isBottomCard,
+                        styleAttr: `position:absolute; left:0; right:0; top:${topPx}px; z-index:${cardIndex + 1};`,
+                        onClick: `handleTableauCardClick(${colIdx}, ${cardIndex}, event)`,
+                        dataAttrs: `data-fc-zone="tableau" data-fc-col="${colIdx}" data-fc-card-idx="${cardIndex}" data-card-id="${card.id}"`
+                    });
+                }).join('');
+
+                return `
+                    <div class="relative min-w-0" style="min-height:${neededHeight}px;" data-fc-col-wrap="${colIdx}">
+                        ${cardsHtml}
+                    </div>
+                `;
+            }).join('');
+
+            grid.style.minHeight = `${maxColHeight}px`;
+            grid.innerHTML = colsHtml;
+        }
+
+        function updateHud() {
+            if (!fcState) return;
+            const scoreEl = document.getElementById('hud-score');
+            const timeEl = document.getElementById('hud-time');
+            const movesEl = document.getElementById('hud-moves');
+            const bestEl = document.getElementById('hud-best');
+            const undoBtn = document.getElementById('btn-dock-undo');
+            const autoBtn = document.getElementById('btn-auto-complete');
+            const capEl = document.getElementById('fc-supermove-cap');
+
+            if (scoreEl) scoreEl.textContent = fcState.score.toLocaleString();
+            if (timeEl) timeEl.textContent = FC.formatTimeMMSS(fcState.elapsedSeconds);
+            if (movesEl) movesEl.textContent = fcState.moves.toLocaleString();
+            if (bestEl) {
+                const best = getSavedPersonalBest();
+                bestEl.textContent = best > 0 ? best.toLocaleString() : '--';
+            }
+            if (undoBtn) {
+                undoBtn.disabled = fcState.completed || fcAutoCompleting || fcState.undoStack.length === 0;
+            }
+            if (autoBtn) {
+                const showAuto = !fcAutoCompleting && FC.canAutoComplete(fcState);
+                autoBtn.classList.toggle('hidden', !showAuto);
+            }
+            if (capEl) {
+                capEl.textContent = `MAX STACK: ${FC.getMaxSupermoveSize(fcState, false)}`;
+            }
+        }
+
+        function renderAll() {
+            renderTopSlots();
+            renderTableau();
+            updateHud();
+        }
+
+        // ============================================================================
+        // 6. VICTORY OVERLAY, SHARE SUMMARY & SUPABASE LEADERBOARD SYNC
+        // ============================================================================
+        function handleVictory() {
+            if (!fcState || fcState.completed) return;
+            fcState.completed = true;
+            stopTimers();
+
+            const speedBonus = FC.calculateSpeedBonus(fcState.elapsedSeconds);
+            fcState.score += speedBonus;
+            savePersonalBest(fcState.score, fcState.elapsedSeconds, fcState.moves);
+            updateHud();
+
+            const tier = FC.getFreeCellRankTier(fcState.score);
+            const timeStr = FC.formatTimeMMSS(fcState.elapsedSeconds);
+
+            const modeTag = document.getElementById('victory-mode-tag');
+            const rankEl = document.getElementById('victory-rank-tier');
+            const scoreEl = document.getElementById('victory-score');
+            const timeEl = document.getElementById('victory-time');
+            const movesEl = document.getElementById('victory-moves');
+            const bonusEl = document.getElementById('victory-bonus-line');
+            const shareEl = document.getElementById('victory-share-text');
+
+            if (modeTag) {
+                modeTag.textContent = fcState.mode === 'daily'
+                    ? `DAILY FREECELL SOLVED // ${fcState.dateStr}`
+                    : 'RANDOM FREECELL SOLVED';
+            }
+            if (rankEl) {
+                rankEl.textContent = tier.label;
+                rankEl.className = `block font-mono text-base sm:text-lg font-black mt-2 ${tier.color}`;
+            }
+            if (scoreEl) scoreEl.textContent = fcState.score.toLocaleString();
+            if (timeEl) timeEl.textContent = timeStr;
+            if (movesEl) movesEl.textContent = fcState.moves.toLocaleString();
+            if (bonusEl) bonusEl.textContent = `SPEED BONUS APPLIED: +${speedBonus.toLocaleString()} PTS`;
+
+            if (shareEl) {
+                shareEl.textContent = [
+                    `TERMINAL FREECELL // ${fcState.mode === 'daily' ? fcState.dateStr : 'RANDOM DEAL'}`,
+                    `SCORE: ${fcState.score.toLocaleString()} PTS • ${tier.label}`,
+                    `TIME: ${timeStr} | MOVES: ${fcState.moves}`,
+                    `♠️♥️♦️♣️ 52/52 FOUNDATIONS LOCKED`,
+                    `terminalsoftware.online/freecell`
+                ].join('\n');
+            }
+
+            const modal = document.getElementById('fc-victory-modal');
+            if (modal) {
+                modal.classList.remove('hidden', 'pointer-events-none');
+                modal.classList.add('flex');
+            }
+
+            syncFreeCellToSupabase(tier, timeStr);
+        }
+
+        function closeVictoryModal() {
+            const modal = document.getElementById('fc-victory-modal');
+            if (!modal) return;
+            modal.classList.add('hidden', 'pointer-events-none');
+            modal.classList.remove('flex');
+        }
+
+        function copyVictorySummary() {
+            const shareEl = document.getElementById('victory-share-text');
+            const btn = document.getElementById('btn-copy-victory');
+            if (!shareEl || !navigator.clipboard) return;
+            navigator.clipboard.writeText(shareEl.textContent).then(() => {
+                if (btn) {
+                    const prev = btn.textContent;
+                    btn.textContent = '✓ COPIED!';
+                    setTimeout(() => { btn.textContent = prev; }, 1800);
+                }
+            }).catch(() => {});
+        }
+
+        function playAgainFromVictory() {
+            closeVictoryModal();
+            initFreeCellGame(fcState ? fcState.mode : 'random');
+        }
+
+        function getSupabaseClient() {
+            if (typeof window.db !== 'undefined' && window.db) return window.db;
+            if (typeof window.supabase !== 'undefined') {
+                window.db = window.supabase.createClient(
+                    'https://pkyvpckvpnfksykhuqew.supabase.co',
+                    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBreXZwY2t2cG5ma3N5a2h1cWV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NzY2MzUsImV4cCI6MjA5MjE1MjYzNX0.k1dOad6WRSmTnuc1__cWDEtZCHN89vDQvOyyH5OWUHo'
+                );
+                return window.db;
+            }
+            return null;
+        }
+
+        async function syncFreeCellToSupabase(tier, timeStr) {
+            const statusEl = document.getElementById('victory-sync-status');
+            if (statusEl) statusEl.textContent = 'Syncing to freecell_leaderboard...';
+
+            try {
+                const db = getSupabaseClient();
+                if (!db) throw new Error('Supabase client unavailable');
+
+                let userEmail = null;
+                let operatorHandle = 'ANON_OPERATOR';
+                if (db.auth) {
+                    const { data: { session } } = await db.auth.getSession();
+                    if (session && session.user) {
+                        userEmail = session.user.email || null;
+                        operatorHandle = (session.user.user_metadata && session.user.user_metadata.operator_handle)
+                            || (userEmail ? userEmail.split('@')[0].toUpperCase() : 'OPERATOR');
+                    }
+                }
+
+                const payload = {
+                    operator_handle: operatorHandle,
+                    user_email: userEmail,
+                    mode: fcState.mode,
+                    slate_date: fcState.dateStr,
+                    score: fcState.score,
+                    moves: fcState.moves,
+                    time_seconds: fcState.elapsedSeconds,
+                    clear_time: timeStr,
+                    rank_tier: tier.label
+                };
+
+                const { error } = await db.from('freecell_leaderboard').insert([payload]);
+                if (error) throw error;
+                if (statusEl) statusEl.textContent = '✓ Verified on Global Ledger';
+            } catch (_err) {
+                if (statusEl) statusEl.textContent = 'Local Personal Best Saved';
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function openLeaderboardModal() {
+            closeDealMenu();
+            const m = document.getElementById('freecell-leaderboard-modal');
+            if (!m) return;
+            m.classList.remove('hidden', 'pointer-events-none');
+            m.classList.add('flex');
+            fetchFreeCellLeaderboard();
+        }
+
+        function closeLeaderboardModal() {
+            const m = document.getElementById('freecell-leaderboard-modal');
+            if (!m) return;
+            m.classList.add('hidden', 'pointer-events-none');
+            m.classList.remove('flex');
+        }
+
+        async function fetchFreeCellLeaderboard() {
+            const tbody = document.getElementById('freecell-leaderboard-tbody');
+            if (!tbody) return;
+            tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Querying freecell_leaderboard...</td></tr>`;
+
+            try {
+                const db = getSupabaseClient();
+                if (!db) throw new Error('No DB');
+
+                const { data, error } = await db
+                    .from('freecell_leaderboard')
+                    .select('*')
+                    .order('score', { ascending: false })
+                    .order('time_seconds', { ascending: true })
+                    .limit(25);
+
+                if (error) throw error;
+                if (!data || data.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No verified runs yet — claim #1 on the Global Ledger!</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = data.map((row, idx) => {
+                    const rankBadge = idx === 0 ? '👑 #1' : `#${idx + 1}`;
+                    const rankClass = idx === 0 ? 'text-amberAccent font-black' : idx < 3 ? 'text-cyan-300 font-bold' : 'text-slate-400';
+                    const timeStr = row.clear_time || FC.formatTimeMMSS(row.time_seconds || 0);
+                    return `
+                        <tr class="hover:bg-white/[0.04]">
+                            <td class="py-2.5 px-2 ${rankClass}">${rankBadge}</td>
+                            <td class="py-2.5 px-2 text-white font-bold truncate max-w-[140px]">${escapeHtml(row.operator_handle || 'OPERATOR')}</td>
+                            <td class="py-2.5 px-2 text-[10px] uppercase text-slate-400">${escapeHtml(row.mode || 'daily')}</td>
+                            <td class="py-2.5 px-2 text-right text-neon font-black">${Number(row.score || 0).toLocaleString()}</td>
+                            <td class="py-2.5 px-2 text-right text-sky-300">${escapeHtml(timeStr)}</td>
+                            <td class="py-2.5 px-2 text-right text-slate-300 hidden sm:table-cell">${Number(row.moves || 0)}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (_err) {
+                const localBest = getSavedPersonalBest();
+                tbody.innerHTML = localBest > 0
+                    ? `<tr><td class="py-4 px-2 text-amberAccent font-black">#1</td><td class="py-4 px-2 text-white font-bold">LOCAL OPERATOR</td><td class="py-4 px-2 text-slate-400 uppercase">LOCAL</td><td class="py-4 px-2 text-right text-neon font-black">${localBest.toLocaleString()}</td><td class="py-4 px-2 text-right text-slate-400">--:--</td><td class="py-4 px-2 text-right text-slate-400 hidden sm:table-cell">--</td></tr>`
+                    : `<tr><td colspan="6" class="py-8 text-center text-slate-400">No verified runs yet — finish a deal to post the first score!</td></tr>`;
+            }
+        }
+
+        // ============================================================================
+        // 7. BOOTSTRAP & RESPONSIVE RESIZE SYNC
+        // ============================================================================
+        let resizeRaf = null;
+        window.addEventListener('resize', () => {
+            if (resizeRaf) cancelAnimationFrame(resizeRaf);
+            resizeRaf = requestAnimationFrame(() => {
+                if (fcState) renderTableau();
+            });
+        });
+
+        document.addEventListener('click', (e) => {
+            const dealMenu = document.getElementById('fc-deal-menu');
+            const newBtn = document.getElementById('btn-dock-new');
+            if (dealMenu && !dealMenu.classList.contains('hidden')) {
+                if (!dealMenu.contains(e.target) && (!newBtn || !newBtn.contains(e.target))) {
+                    closeDealMenu();
+                }
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeDealMenu();
+                closeThemeModal();
+                closeLeaderboardModal();
+            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                handleUndo();
+            }
+        });
+
+        // Expose state getter for automated verification
+        window.getFreeCellState = () => fcState;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
+            if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+
+            loadPrefs();
+            applyTableAndPrefStyles();
+            initFreeCellGame('daily');
+        });
+    </script>
+</body>
+</html>
