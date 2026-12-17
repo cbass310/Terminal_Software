@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#020617">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Terminal Arcade">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0%25' stop-color='%2306b6d4'/%3E%3Cstop offset='55%25' stop-color='%2339FF14'/%3E%3Cstop offset='100%25' stop-color='%23f59e0b'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23f59e0b'/%3E%3Cstop offset='100%25' stop-color='%2339FF14'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%23020617'/%3E%3Crect x='12' y='12' width='40' height='40' rx='9' fill='%230f172a' stroke='url(%23g)' stroke-width='3.5'/%3E%3Ccircle cx='23' cy='23' r='3.5' fill='%2306b6d4'/%3E%3Ccircle cx='41' cy='23' r='3.5' fill='%2306b6d4'/%3E%3Ccircle cx='32' cy='32' r='4' fill='url(%23b)'/%3E%3Ccircle cx='23' cy='41' r='3.5' fill='%2339FF14'/%3E%3Ccircle cx='41' cy='41' r='3.5' fill='%2339FF14'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/png" href="/assets/icons/arcade-icon.png">
+    <link rel="apple-touch-icon" href="/assets/icons/arcade-icon.png">
+    <link rel="manifest" href="/arcade-manifest.json">
+    <title>Terminal Yatzy // 5-Dice Strategy | Terminal Arcade</title>
+    <meta name="description" content="Terminal Yatzy: 5-dice probability and scorecard strategy with Daily Seeded Slates, Solo Classic, VS. Quant Bot, and Global Hall of Fame.">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Oswald:wght@700;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        background: '#020617',
+                        studio: '#0f172a',
+                        terminal: '#0f172a',
+                        neon: '#39ff14',
+                        cyanAccent: '#06b6d4',
+                        purpleAccent: '#a855f7',
+                        amberAccent: '#f59e0b',
+                        redAccent: '#ef4444',
+                        brand: { DEFAULT: '#f59e0b', hover: '#d97706' }
+                    },
+                    fontFamily: {
+                        heading: ['Montserrat', 'sans-serif'],
+                        mono: ['"Space Mono"', 'monospace'],
+                        sans: ['"Inter"', 'sans-serif'],
+                        impact: ['Oswald', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+
+        /* Crisp 350ms 3D Tumble Roll Animation (compositor-only transform + opacity) */
+        @keyframes yatzyRollTumble {
+            0%   { transform: perspective(420px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1); }
+            25%  { transform: perspective(420px) rotateX(115deg) rotateY(-55deg) rotateZ(12deg) translateY(-9px) scale(0.92); }
+            55%  { transform: perspective(420px) rotateX(245deg) rotateY(65deg) rotateZ(-10deg) translateY(-5px) scale(1.06); }
+            82%  { transform: perspective(420px) rotateX(348deg) rotateY(-12deg) rotateZ(3deg) translateY(1px) scale(0.98); }
+            100% { transform: perspective(420px) rotateX(360deg) rotateY(0deg) rotateZ(0deg) scale(1); }
+        }
+        .die-rolling {
+            animation: yatzyRollTumble 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            will-change: transform;
+        }
+
+        /* Die Face Surface Styles: TERMINAL NEON vs CLASSIC CRISP */
+        .yatzy-die-neon {
+            background: linear-gradient(145deg, #16233d 0%, #0f172a 55%, #060d1f 100%);
+            border: 2px solid rgba(56, 189, 248, 0.38);
+            box-shadow:
+                inset 0 2px 3px rgba(255, 255, 255, 0.1),
+                inset 0 -4px 8px rgba(0, 0, 0, 0.65),
+                0 8px 20px rgba(2, 6, 23, 0.65),
+                0 0 18px rgba(6, 182, 212, 0.14);
+        }
+        .yatzy-die-neon:hover:not(:disabled) {
+            border-color: rgba(34, 211, 238, 0.85);
+            box-shadow:
+                inset 0 2px 3px rgba(255, 255, 255, 0.14),
+                inset 0 -4px 8px rgba(0, 0, 0, 0.65),
+                0 10px 24px rgba(6, 182, 212, 0.25);
+        }
+        .yatzy-die-neon.yatzy-die-held {
+            border-color: #34d399;
+            box-shadow:
+                0 0 0 2px rgba(6, 182, 212, 0.7),
+                0 0 22px rgba(16, 185, 129, 0.45),
+                inset 0 0 16px rgba(16, 185, 129, 0.16);
+            transform: translateY(-4px);
+        }
+
+        .yatzy-die-classic {
+            background: linear-gradient(145deg, #ffffff 0%, #f8fafc 60%, #e7e5d8 100%);
+            border: 2px solid #cbd5e1;
+            box-shadow:
+                inset 0 2px 3px rgba(255, 255, 255, 0.95),
+                inset 0 -4px 7px rgba(15, 23, 42, 0.14),
+                0 8px 18px rgba(2, 6, 23, 0.52);
+        }
+        .yatzy-die-classic:hover:not(:disabled) {
+            border-color: #38bdf8;
+        }
+        .yatzy-die-classic.yatzy-die-held {
+            border-color: #10b981;
+            box-shadow:
+                0 0 0 2px #06b6d4,
+                0 0 22px rgba(16, 185, 129, 0.55),
+                0 8px 18px rgba(2, 6, 23, 0.55);
+            transform: translateY(-4px);
+        }
+
+        .yatzy-pip-neon {
+            fill: #e0f2fe;
+            filter: drop-shadow(0 0 4px rgba(34, 211, 238, 0.95));
+        }
+        .yatzy-pip-neon-ace {
+            fill: #39ff14;
+            filter: drop-shadow(0 0 6px rgba(57, 255, 20, 0.9));
+        }
+        .yatzy-pip-classic {
+            fill: #0f172a;
+        }
+        .yatzy-pip-classic-ace {
+            fill: #dc2626;
+        }
+
+        /* Scorecard row transitions & ghost preview states */
+        .score-row-btn {
+            transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+        }
+        .score-row-btn:active:not(:disabled) {
+            transform: scale(0.99);
+        }
+
+        /* Compact Desktop & Focus Mode Single-Viewport Fit */
+        @media (max-height: 860px) and (min-width: 1024px) {
+            #yatzy-main { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; gap: 0.5rem !important; }
+            #yatzy-header { padding: 0.55rem 0.9rem !important; margin-bottom: 0 !important; }
+            #yatzy-hud-strip { margin-top: 0.4rem !important; padding-top: 0.4rem !important; }
+            #yatzy-hud-strip > div { padding: 0.25rem 0.65rem !important; }
+            #yatzy-arena-card { padding: 0.9rem 1rem !important; }
+            #yatzy-scorecard-panel { padding: 0.75rem 0.85rem !important; }
+            .yatzy-score-row { padding-top: 0.34rem !important; padding-bottom: 0.34rem !important; }
+        }
+        body.terminal-focus-mode #yatzy-header { padding: 0.45rem 0.85rem !important; }
+        body.terminal-focus-mode #yatzy-arena-card { padding: 0.85rem 1rem !important; }
+
+        /* Mobile-First Zero-Scroll Layout (phones 375px-430px, strictly <= 767px) */
+        @media (max-width: 767px) {
+            #yatzy-main {
+                padding: 0.32rem 0.35rem calc(0.45rem + env(safe-area-inset-bottom, 0px)) !important;
+                gap: 0.38rem !important;
+            }
+            #yatzy-header {
+                padding: 0.42rem 0.5rem !important;
+                border-radius: 0.95rem !important;
+            }
+            #yatzy-hud-strip {
+                margin-top: 0.35rem !important;
+                padding-top: 0.35rem !important;
+                gap: 0.22rem !important;
+            }
+            #yatzy-hud-strip > div {
+                padding: 0.2rem 0.28rem !important;
+                border-radius: 0.55rem !important;
+            }
+            #yatzy-hud-strip span.text-\[8px\] {
+                font-size: 7px !important;
+                letter-spacing: 0.02em !important;
+            }
+            #yatzy-arena-card {
+                padding: 0.55rem 0.48rem !important;
+                border-radius: 0.95rem !important;
+            }
+            #yatzy-dice-row {
+                gap: 0.32rem !important;
+            }
+            .yatzy-die-btn {
+                border-radius: 0.7rem !important;
+            }
+            .yatzy-held-badge {
+                font-size: 8px !important;
+                padding: 0.05rem 0.3rem !important;
+            }
+            #btn-roll-dice {
+                padding-top: 0.62rem !important;
+                padding-bottom: 0.62rem !important;
+                font-size: 0.78rem !important;
+                border-radius: 0.75rem !important;
+            }
+            #yatzy-scorecard-panel {
+                padding: 0.48rem 0.42rem !important;
+                border-radius: 0.95rem !important;
+            }
+            #yatzy-scorecard-columns {
+                gap: 0.35rem !important;
+            }
+            .yatzy-score-row {
+                padding: 0.28rem 0.36rem !important;
+                border-radius: 0.5rem !important;
+            }
+            .yatzy-cat-label {
+                font-size: 10px !important;
+            }
+            .yatzy-cat-hint {
+                display: none !important;
+            }
+            .yatzy-score-val {
+                font-size: 11px !important;
+            }
+        }
+    </style>
+</head>
+<body data-state="playing" class="bg-background text-slate-300 font-sans antialiased min-h-screen flex flex-col selection:bg-cyanAccent selection:text-background relative overflow-x-clip">
+
+    <!-- Ambient Cyber Glows -->
+    <div class="fixed top-0 left-1/2 -translate-x-1/2 w-[720px] h-[360px] bg-amberAccent/10 blur-[150px] rounded-full pointer-events-none -z-10"></div>
+    <div class="fixed bottom-0 right-0 w-[560px] h-[420px] bg-cyanAccent/10 blur-[150px] rounded-full pointer-events-none -z-10"></div>
+
+    <!-- GLOBAL NAVBAR -->
+    <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
+
+    <!-- MAIN CONTENT -->
+    <main id="yatzy-main" class="flex-grow max-w-6xl mx-auto w-full px-2 sm:px-5 lg:px-6 py-3 sm:py-3.5 relative z-10 flex flex-col gap-3">
+
+        <!-- TOP COMPACT HEADER & TELEMETRY BAR -->
+        <header id="yatzy-header" class="bg-studio/90 backdrop-blur-xl border border-white/10 rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3 shadow-2xl">
+            <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+                <!-- Left: Back to Arcade + Title -->
+                <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <a href="../games.html" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-amberAccent/50 text-slate-300 hover:text-white font-mono text-[10px] font-bold uppercase tracking-wider transition-all no-underline shrink-0 whitespace-nowrap">
+                        <span aria-hidden="true">←</span>
+                        <span class="hidden sm:inline">BACK TO ARCADE</span>
+                        <span class="sm:hidden">ARCADE</span>
+                    </a>
+                    <div class="min-w-0">
+                        <h1 class="font-impact text-lg sm:text-2xl font-black text-white uppercase tracking-widest leading-none truncate">
+                            TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-amberAccent via-cyanAccent to-neon">YATZY</span>
+                        </h1>
+                    </div>
+                </div>
+
+                <!-- Right: Mode Switcher + SFX + Leaderboard + Theme -->
+                <div class="flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-end gap-1 sm:gap-2 w-full sm:w-auto">
+                    <div class="inline-flex items-center p-0.5 rounded-lg bg-background/90 border border-white/10 font-mono text-[9px] sm:text-[10px] font-bold" role="group" aria-label="Game Mode">
+                        <button id="btn-mode-daily" type="button" onclick="switchYatzyMode('daily')" class="px-1.5 sm:px-2.5 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                            <span class="sm:hidden">DAILY</span><span class="hidden sm:inline">DAILY SLATE</span> <span id="mode-daily-date" class="hidden md:inline"></span>
+                        </button>
+                        <button id="btn-mode-classic" type="button" onclick="switchYatzyMode('classic')" class="px-1.5 sm:px-2.5 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                            <span class="sm:hidden">SOLO</span><span class="hidden sm:inline">SOLO CLASSIC</span>
+                        </button>
+                        <button id="btn-mode-bot" type="button" onclick="switchYatzyMode('bot')" class="px-1.5 sm:px-2.5 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                            <span class="sm:hidden">VS BOT</span><span class="hidden sm:inline">VS. QUANT BOT</span>
+                        </button>
+                    </div>
+
+                    <div class="inline-flex items-center gap-1 sm:gap-1.5 shrink-0">
+                        <button id="btn-toggle-sfx" type="button" onclick="toggleSoundFx()" aria-label="Toggle Sound FX" aria-pressed="true" title="Sound FX" class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent/25 border border-cyanAccent/40 text-cyan-300 font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                            <span id="sfx-icon" aria-hidden="true">🔊</span>
+                            <span id="sfx-label" class="hidden sm:inline">SFX: ON</span>
+                        </button>
+
+                        <button id="btn-open-leaderboard" type="button" onclick="openLeaderboardModal()" aria-label="Leaderboard" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg bg-amberAccent/15 hover:bg-amberAccent/25 border border-amberAccent/40 text-amberAccent font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                            <span aria-hidden="true">🏆</span>
+                            <span class="hidden sm:inline">LEADERBOARD</span>
+                        </button>
+
+                        <button id="btn-open-theme-header" type="button" onclick="openStudioThemeModal()" aria-label="Open Table & Card Studio Themes" title="Table & Card Studio" class="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-white/5 hover:bg-white/15 border border-white/15 text-sm transition-all cursor-pointer">
+                            🎨
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live 5-Metric Telemetry Strip -->
+            <div id="yatzy-hud-strip" class="grid grid-cols-5 gap-1.5 sm:gap-2 mt-2.5 pt-2.5 border-t border-white/10 font-mono tabular-nums">
+                <div class="bg-background/80 border border-white/10 rounded-xl px-2 py-1.5 sm:px-3 sm:py-1.5 flex flex-col sm:flex-row sm:items-center sm:justify-between">
+                    <span class="text-[8px] sm:text-[9px] text-slate-400 uppercase tracking-widest">SCORE</span>
+                    <span id="hud-score" class="text-xs sm:text-base font-black text-neon leading-tight">0</span>
+                </div>
+                <div class="bg-background/80 border border-white/10 rounded-xl px-2 py-1.5 sm:px-3 sm:py-1.5 flex flex-col sm:flex-row sm:items-center sm:justify-between">
+                    <span class="text-[8px] sm:text-[9px] text-slate-400 uppercase tracking-widest">ROUND</span>
+                    <span id="hud-round" class="text-xs sm:text-base font-black text-white leading-tight">1/13</span>
+                </div>
+                <div class="bg-background/80 border border-white/10 rounded-xl px-2 py-1.5 sm:px-3 sm:py-1.5 flex flex-col sm:flex-row sm:items-center sm:justify-between">
+                    <span class="text-[8px] sm:text-[9px] text-slate-400 uppercase tracking-widest">ROLLS</span>
+                    <span id="hud-rolls" class="text-xs sm:text-base font-black text-cyanAccent leading-tight">3/3</span>
+                </div>
+                <div class="bg-background/80 border border-white/10 rounded-xl px-2 py-1.5 sm:px-3 sm:py-1.5 flex flex-col sm:flex-row sm:items-center sm:justify-between">
+                    <span class="text-[8px] sm:text-[9px] text-slate-400 uppercase tracking-widest truncate">BONUS</span>
+                    <span id="hud-upper-bonus" class="text-xs sm:text-base font-black text-amberAccent leading-tight">0/63</span>
+                </div>
+                <div class="bg-background/80 border border-white/10 rounded-xl px-2 py-1.5 sm:px-3 sm:py-1.5 flex flex-col sm:flex-row sm:items-center sm:justify-between">
+                    <span class="text-[8px] sm:text-[9px] text-slate-400 uppercase tracking-widest">BEST</span>
+                    <span id="hud-best" class="text-xs sm:text-base font-black text-amberAccent leading-tight truncate">--</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN ZERO-SCROLL 2-COLUMN WORKSPACE (DESKTOP) / TIGHT VERTICAL STACK (MOBILE) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch flex-grow">
+
+            <!-- LEFT COLUMN: 5-DICE ARENA & CONTROLS -->
+            <div id="yatzy-arena-card" data-tce-table-surface class="lg:col-span-5 tce-table-surface tce-table-obsidian border rounded-2xl p-3.5 sm:p-5 shadow-2xl flex flex-col justify-between gap-3 relative overflow-hidden">
+
+                <!-- Top Bar inside Dice Arena: VS Bot Matchup Banner OR Turn Status -->
+                <div class="flex flex-col gap-2 relative z-10">
+                    <!-- VS. QUANT BOT Score Readout (shown only in bot mode) -->
+                    <div id="bot-scoreboard-bar" class="hidden grid-cols-2 gap-2 font-mono">
+                        <div id="bot-card-you" class="rounded-xl bg-background/80 border border-cyanAccent/45 px-3 py-1.5 flex items-center justify-between">
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-cyanAccent">YOU</span>
+                            <span id="bot-hud-you" class="text-base sm:text-lg font-black text-white tabular-nums">0</span>
+                        </div>
+                        <div id="bot-card-cpu" class="rounded-xl bg-background/80 border border-white/15 px-3 py-1.5 flex items-center justify-between">
+                            <span class="text-[10px] font-bold uppercase tracking-widest text-amberAccent">BOT_QUANT</span>
+                            <span id="bot-hud-cpu" class="text-base sm:text-lg font-black text-amberAccent tabular-nums">0</span>
+                        </div>
+                    </div>
+
+                    <!-- Concise 1-Line Action Ticker + Roll Counter Pips -->
+                    <div class="flex items-center justify-between gap-2 bg-background/65 border border-white/10 rounded-xl px-3 py-2">
+                        <div id="yatzy-action-ticker" class="font-mono text-[10px] sm:text-xs font-bold text-slate-200 truncate">
+                            Roll the dice to begin Round 1.
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0" aria-label="Rolls remaining indicators">
+                            <span id="roll-pip-1" class="w-2 h-2 rounded-full bg-cyanAccent shadow-[0_0_8px_rgba(6,182,212,0.8)]"></span>
+                            <span id="roll-pip-2" class="w-2 h-2 rounded-full bg-cyanAccent shadow-[0_0_8px_rgba(6,182,212,0.8)]"></span>
+                            <span id="roll-pip-3" class="w-2 h-2 rounded-full bg-cyanAccent shadow-[0_0_8px_rgba(6,182,212,0.8)]"></span>
+                        </div>
+                    </div>
+
+                    <!-- Extra Yatzy / Joker Banner (hidden unless triggered) -->
+                    <div id="yatzy-joker-banner" class="hidden px-3 py-1.5 rounded-xl bg-neon/15 border border-neon/50 text-neon font-mono text-[10px] sm:text-xs font-black uppercase tracking-wider text-center">
+                        ⚡ EXTRA YATZY +100 BONUS ACTIVE — SELECT JOKER BOX
+                    </div>
+                </div>
+
+                <!-- SINGLE ROW OF 5 INTERACTIVE DICE -->
+                <div class="my-auto py-1 sm:py-3 relative z-10">
+                    <div class="hidden sm:flex items-center justify-between mb-2 px-1 font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400">
+                        <span id="dice-tray-label">5-DICE MATRIX</span>
+                        <span id="dice-tray-hint">TAP DIE OR KEYS 1–5 TO HOLD</span>
+                    </div>
+                    <div id="yatzy-dice-row" class="grid grid-cols-5 gap-2 sm:gap-2.5" data-testid="dice-row">
+                        <!-- Rendered dynamically by renderDiceRow() -->
+                    </div>
+                </div>
+
+                <!-- PRIMARY ROLL BUTTON + SECONDARY ACTION ROW -->
+                <div class="flex flex-col gap-2 relative z-10">
+                    <button
+                        id="btn-roll-dice"
+                        type="button"
+                        onclick="handleRollClick()"
+                        class="w-full py-3 sm:py-3.5 px-4 rounded-xl bg-gradient-to-r from-neon via-emerald-400 to-cyanAccent hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-background font-heading text-sm sm:text-base font-black uppercase tracking-widest shadow-[0_0_24px_rgba(57,255,20,0.32)] transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+                    >
+                        <span id="btn-roll-label">ROLL DICE</span>
+                        <span id="btn-roll-sub" class="font-mono text-[10px] sm:text-xs font-black bg-background/20 px-2 py-0.5 rounded-md">(3 LEFT)</span>
+                    </button>
+
+                    <div class="grid grid-cols-2 gap-2 font-mono">
+                        <button
+                            id="btn-new-game"
+                            type="button"
+                            onclick="handleNewGameClick()"
+                            class="py-2 px-3 rounded-xl bg-white/5 hover:bg-white/12 border border-white/12 hover:border-cyanAccent/45 text-white text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                        >
+                            <span aria-hidden="true">↺</span>
+                            <span>NEW GAME</span>
+                        </button>
+                        <button
+                            id="btn-dock-theme"
+                            type="button"
+                            onclick="openStudioThemeModal()"
+                            class="py-2 px-3 rounded-xl bg-purpleAccent/15 hover:bg-purpleAccent/25 border border-purpleAccent/40 text-purple-200 text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                        >
+                            <span aria-hidden="true">🎨</span>
+                            <span>THEME</span>
+                        </button>
+                    </div>
+
+                    <p class="hidden lg:block text-center font-mono text-[9px] text-slate-400/90 uppercase tracking-widest pt-0.5">
+                        SPACE: ROLL · 1–5: HOLD · CLICK CATEGORY TO SCORE
+                    </p>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: 13-CATEGORY SCORECARD (2 SIDE-BY-SIDE COMPACT COLUMNS) -->
+            <div id="yatzy-scorecard-panel" class="lg:col-span-7 bg-studio/90 backdrop-blur-xl border border-white/10 rounded-2xl p-3 sm:p-4 shadow-2xl flex flex-col justify-between gap-2.5">
+
+                <div id="yatzy-scorecard-columns" class="grid grid-cols-2 gap-2.5 sm:gap-3.5 flex-grow">
+                    <!-- LEFT SUB-COLUMN: UPPER SECTION (6) -->
+                    <div class="flex flex-col justify-between bg-background/60 border border-white/10 rounded-xl p-2 sm:p-2.5">
+                        <div>
+                            <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-white/10 px-1">
+                                <h2 class="font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-amberAccent">UPPER SECTION</h2>
+                                <span id="upper-col-header-right" class="font-mono text-[9px] text-slate-400 uppercase">PTS</span>
+                            </div>
+                            <div id="upper-category-list" class="flex flex-col gap-1">
+                                <!-- Rendered dynamically -->
+                            </div>
+                        </div>
+
+                        <!-- Live Upper Bonus Progress Bar (toward 63+ for +35 BONUS) -->
+                        <div class="mt-2 pt-2 border-t border-white/10 px-1 font-mono">
+                            <div class="flex items-center justify-between text-[9px] sm:text-[10px] font-bold mb-1">
+                                <span class="text-slate-300 uppercase">UPPER BONUS</span>
+                                <span id="upper-bonus-badge" class="text-amberAccent tabular-nums">0/63 (+35)</span>
+                            </div>
+                            <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mb-1.5">
+                                <div id="upper-bonus-bar" class="h-full rounded-full bg-gradient-to-r from-amberAccent to-neon transition-all duration-300" style="width: 0%;"></div>
+                            </div>
+                            <div class="flex items-center justify-between text-[10px] sm:text-xs font-black">
+                                <span class="text-slate-400 uppercase">UPPER TOTAL</span>
+                                <span id="upper-total-val" class="text-white tabular-nums">0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT SUB-COLUMN: LOWER SECTION (7) -->
+                    <div class="flex flex-col justify-between bg-background/60 border border-white/10 rounded-xl p-2 sm:p-2.5">
+                        <div>
+                            <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-white/10 px-1">
+                                <h2 class="font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-cyanAccent">LOWER SECTION</h2>
+                                <span id="lower-col-header-right" class="font-mono text-[9px] text-slate-400 uppercase">PTS</span>
+                            </div>
+                            <div id="lower-category-list" class="flex flex-col gap-1">
+                                <!-- Rendered dynamically -->
+                            </div>
+                        </div>
+
+                        <!-- Extra Yatzy Bonus + Grand Total Footer -->
+                        <div class="mt-2 pt-2 border-t border-white/10 px-1 font-mono">
+                            <div class="flex items-center justify-between text-[9px] sm:text-[10px] font-bold mb-1">
+                                <span class="text-slate-400 uppercase">YATZY BONUS</span>
+                                <span id="extra-yatzy-bonus-val" class="text-neon tabular-nums">+0</span>
+                            </div>
+                            <div class="flex items-center justify-between text-xs sm:text-sm font-black pt-0.5">
+                                <span class="text-slate-200 uppercase">GRAND TOTAL</span>
+                                <span id="grand-total-val" class="text-neon tabular-nums">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- LEADERBOARD MODAL -->
+    <div id="yatzy-leaderboard-modal" role="dialog" aria-modal="true" aria-labelledby="yatzy-lb-title" class="hidden pointer-events-none fixed inset-0 z-[75] bg-black/80 backdrop-blur-md items-center justify-center p-3 sm:p-4">
+        <div class="w-full max-w-2xl bg-studio border border-amberAccent/35 rounded-2xl p-4 sm:p-6 shadow-2xl max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
+                <div>
+                    <h2 id="yatzy-lb-title" class="font-impact text-xl sm:text-2xl text-white uppercase tracking-widest">
+                        🏆 YATZY <span class="text-amberAccent">LEADERBOARD</span>
+                    </h2>
+                    <p class="font-mono text-[10px] text-slate-400 uppercase tracking-wider">Top Operators Ranked by Final Score</p>
+                </div>
+                <button type="button" onclick="closeLeaderboardModal()" aria-label="Close Leaderboard" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 text-slate-300 hover:text-white flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+            <div class="overflow-y-auto flex-grow">
+                <table class="w-full text-left font-mono text-xs tabular-nums">
+                    <thead>
+                        <tr class="text-[10px] text-slate-400 uppercase tracking-widest border-b border-white/10">
+                            <th class="py-2 px-2">#</th>
+                            <th class="py-2 px-2">OPERATOR</th>
+                            <th class="py-2 px-2">MODE</th>
+                            <th class="py-2 px-2 text-right">SCORE</th>
+                            <th class="py-2 px-2 text-right hidden sm:table-cell">BONUS</th>
+                            <th class="py-2 px-2 text-right hidden sm:table-cell">YATZYS</th>
+                        </tr>
+                    </thead>
+                    <tbody id="yatzy-leaderboard-tbody" class="divide-y divide-white/5">
+                        <tr><td colspan="6" class="py-8 text-center text-slate-500">Loading leaderboard...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- POST-GAME RESULTS OVERLAY -->
+    <div id="yatzy-results-modal" role="dialog" aria-modal="true" aria-labelledby="results-heading" class="hidden pointer-events-none fixed inset-0 z-[85] bg-black/85 backdrop-blur-md items-center justify-center p-4">
+        <div class="w-full max-w-md bg-studio border-2 border-neon/55 rounded-2xl p-5 sm:p-6 shadow-[0_0_50px_rgba(57,255,20,0.24)] text-center relative overflow-hidden">
+            <div class="absolute -top-20 left-1/2 -translate-x-1/2 w-64 h-64 bg-amberAccent/15 blur-3xl rounded-full pointer-events-none"></div>
+
+            <div class="relative z-10">
+                <div id="results-mode-tag" class="inline-block font-mono text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-cyanAccent/15 border border-cyanAccent/40 text-cyanAccent mb-2.5">
+                    DAILY SLATE COMPLETE
+                </div>
+                <h2 id="results-heading" class="font-impact text-3xl sm:text-4xl text-white uppercase tracking-widest leading-none">
+                    13 / 13 <span class="text-neon">LOCKED</span>
+                </h2>
+                <span id="results-rank-tier" class="block font-mono text-base sm:text-lg font-black text-neon mt-2">[S] GRANDMASTER</span>
+
+                <!-- VS Bot Verdict Banner (only shown in bot mode) -->
+                <div id="results-bot-verdict" class="hidden mt-3 px-3 py-2 rounded-xl bg-background/85 border border-white/10 font-mono text-xs font-black uppercase tracking-wider"></div>
+
+                <div class="grid grid-cols-3 gap-2 my-4 font-mono tabular-nums">
+                    <div class="bg-background/85 border border-white/10 rounded-xl p-2.5">
+                        <div class="text-[9px] text-slate-400 uppercase">FINAL SCORE</div>
+                        <div id="results-score" class="text-lg sm:text-xl font-black text-neon mt-0.5">0</div>
+                    </div>
+                    <div class="bg-background/85 border border-white/10 rounded-xl p-2.5">
+                        <div class="text-[9px] text-slate-400 uppercase">UPPER BONUS</div>
+                        <div id="results-bonus" class="text-sm sm:text-base font-black text-amberAccent mt-1">0/63</div>
+                    </div>
+                    <div class="bg-background/85 border border-white/10 rounded-xl p-2.5">
+                        <div class="text-[9px] text-slate-400 uppercase">YATZYS</div>
+                        <div id="results-yatzys" class="text-lg sm:text-xl font-black text-cyanAccent mt-0.5">0</div>
+                    </div>
+                </div>
+
+                <pre id="results-share-text" class="text-left font-mono text-[10px] text-slate-300 bg-background/90 border border-white/10 rounded-xl p-3 mb-3 whitespace-pre-wrap select-all"></pre>
+
+                <div id="results-sync-status" class="font-mono text-[10px] text-emerald-400 uppercase tracking-wider mb-4">
+                    Syncing record...
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 font-mono">
+                    <button id="btn-copy-results" type="button" onclick="copyResultsSummary()" class="py-2.5 px-3 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyan-300 hover:text-background border border-cyanAccent/45 text-xs font-black uppercase tracking-wider transition-all cursor-pointer">
+                        📋 COPY SHARE
+                    </button>
+                    <button id="btn-play-again" type="button" onclick="playAgainFromResults()" class="py-2.5 px-3 rounded-xl bg-neon hover:bg-emerald-400 text-background text-xs font-black uppercase tracking-wider transition-all cursor-pointer">
+                        ▶ PLAY AGAIN
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- GLOBAL FOOTER -->
+    <footer id="global-footer" class="bg-background border-t border-white/10 mt-auto"></footer>
+
+    <!-- SCRIPTS -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script src="../assets/js/components.js"></script>
+    <script src="../assets/js/card-engine.js"></script>
+    <script src="./yatzy-engine.js"></script>
+
+    <script>
+        const BEST_STORAGE_KEY = 'terminal_best_yatzy';
+        const SFX_STORAGE_KEY = 'terminal_yatzy_sfx';
+
+        const YE = window.YatzyEngine;
+        const CE = window.TerminalCardEngine;
+
+        let yatzyState = null;
+        let isRolling = false;
+        let rollingDiceSet = new Set();
+        let rollAnimTimer = null;
+        let botTurnTimers = [];
+        let sfxEnabled = true;
+        let audioCtx = null;
+
+        // ============================================================================
+        // 1. WEB AUDIO SYNTHESIZED SOUND FX (CRISP DICE CLACK + SCORE CHIME)
+        // ============================================================================
+        function getAudioContext() {
+            if (!sfxEnabled) return null;
+            if (!audioCtx && typeof window !== 'undefined') {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (Ctx) {
+                    try { audioCtx = new Ctx(); } catch (_e) {}
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        }
+
+        function playDiceClackSfx(count) {
+            const ctx = getAudioContext();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const hits = Math.min(5, Math.max(2, count || 4));
+            for (let i = 0; i < hits; i++) {
+                const start = now + i * 0.045 + Math.random() * 0.015;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                const baseFreq = 260 + Math.random() * 240;
+                osc.frequency.setValueAtTime(baseFreq, start);
+                osc.frequency.exponentialRampToValueAtTime(90, start + 0.045);
+
+                gain.gain.setValueAtTime(0.001, start);
+                gain.gain.linearRampToValueAtTime(0.09, start + 0.006);
+                gain.gain.exponentialRampToValueAtTime(0.001, start + 0.05);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(start);
+                osc.stop(start + 0.055);
+            }
+        }
+
+        function playHoldToggleSfx(isNowHeld) {
+            const ctx = getAudioContext();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(isNowHeld ? 660 : 420, now);
+            osc.frequency.exponentialRampToValueAtTime(isNowHeld ? 880 : 310, now + 0.06);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.065, now + 0.008);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.07);
+        }
+
+        function playScoreChimeSfx(points, isYatzyMoment) {
+            const ctx = getAudioContext();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const notes = isYatzyMoment
+                ? [523.25, 659.25, 783.99, 1046.5]
+                : points > 0
+                    ? [523.25, 659.25]
+                    : [240, 196];
+
+            notes.forEach((freq, idx) => {
+                const t = now + idx * 0.075;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = isYatzyMoment ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(freq, t);
+
+                gain.gain.setValueAtTime(0.001, t);
+                gain.gain.linearRampToValueAtTime(isYatzyMoment ? 0.1 : 0.07, t + 0.012);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + (isYatzyMoment ? 0.24 : 0.14));
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.26);
+            });
+        }
+
+        function loadSfxPref() {
+            try {
+                const raw = localStorage.getItem(SFX_STORAGE_KEY);
+                if (raw === '0' || raw === 'false') sfxEnabled = false;
+                else sfxEnabled = true;
+            } catch (_e) {
+                sfxEnabled = true;
+            }
+            updateSfxButton();
+        }
+
+        function toggleSoundFx() {
+            sfxEnabled = !sfxEnabled;
+            try { localStorage.setItem(SFX_STORAGE_KEY, sfxEnabled ? '1' : '0'); } catch (_e) {}
+            updateSfxButton();
+            if (sfxEnabled) playHoldToggleSfx(true);
+        }
+
+        function updateSfxButton() {
+            const btn = document.getElementById('btn-toggle-sfx');
+            const icon = document.getElementById('sfx-icon');
+            const label = document.getElementById('sfx-label');
+            if (!btn) return;
+            btn.setAttribute('aria-pressed', sfxEnabled ? 'true' : 'false');
+            if (icon) icon.textContent = sfxEnabled ? '🔊' : '🔇';
+            if (label) label.textContent = sfxEnabled ? 'SFX: ON' : 'SFX: OFF';
+            btn.className = `inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                sfxEnabled
+                    ? 'bg-cyanAccent/15 hover:bg-cyanAccent/25 border-cyanAccent/40 text-cyan-300'
+                    : 'bg-white/5 hover:bg-white/10 border-white/15 text-slate-400'
+            }`;
+        }
+
+        // ============================================================================
+        // 2. PERSONAL BEST STORAGE & SHARED THEME SYNC
+        // ============================================================================
+        function getSavedPersonalBest() {
+            try {
+                const raw = localStorage.getItem(BEST_STORAGE_KEY);
+                if (!raw) return 0;
+                if (raw.trim().startsWith('{')) {
+                    const parsed = JSON.parse(raw);
+                    return Number(parsed.score) || 0;
+                }
+                return Number(raw) || 0;
+            } catch (_e) {
+                return 0;
+            }
+        }
+
+        function savePersonalBest(score, mode) {
+            const prev = getSavedPersonalBest();
+            if (score > prev) {
+                try {
+                    localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify({
+                        score,
+                        mode,
+                        updatedAt: Date.now()
+                    }));
+                } catch (_e) {}
+            }
+        }
+
+        function openStudioThemeModal() {
+            if (CE && typeof CE.openThemeModal === 'function') {
+                CE.openThemeModal(() => {
+                    renderDiceRow();
+                });
+            }
+        }
+
+        function getCurrentFaceTheme() {
+            return (CE && typeof CE.getThemes === 'function') ? CE.getThemes().face : 'neon';
+        }
+
+        // ============================================================================
+        // 3. CRISP VECTOR DIE SVG RENDERER (TERMINAL NEON & CLASSIC CRISP)
+        // ============================================================================
+        const PIP_COORDS = {
+            1: [[50, 50]],
+            2: [[28, 28], [72, 72]],
+            3: [[28, 28], [50, 50], [72, 72]],
+            4: [[28, 28], [72, 28], [28, 72], [72, 72]],
+            5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]],
+            6: [[28, 25], [72, 25], [28, 50], [72, 50], [28, 75], [72, 75]]
+        };
+
+        function renderDieFaceSvg(faceValue, faceTheme) {
+            const val = Math.min(6, Math.max(1, Number(faceValue) || 1));
+            const coords = PIP_COORDS[val] || PIP_COORDS[1];
+            const isClassic = faceTheme === 'classic';
+            const radius = val === 1 ? 11.5 : 8.8;
+            const pipClass = val === 1
+                ? (isClassic ? 'yatzy-pip-classic-ace' : 'yatzy-pip-neon-ace')
+                : (isClassic ? 'yatzy-pip-classic' : 'yatzy-pip-neon');
+
+            const circles = coords.map(([cx, cy]) =>
+                `<circle cx="${cx}" cy="${cy}" r="${radius}" class="${pipClass}" />`
+            ).join('');
+
+            return `
+                <svg viewBox="0 0 100 100" class="w-full h-full block" aria-hidden="true">
+                    ${circles}
+                </svg>
+            `;
+        }
+
+        // ============================================================================
+        // 4. GAME LIFECYCLE, TIMERS & MODE SWITCHING
+        // ============================================================================
+        function clearPendingTimers() {
+            if (rollAnimTimer) {
+                clearTimeout(rollAnimTimer);
+                rollAnimTimer = null;
+            }
+            for (let i = 0; i < botTurnTimers.length; i++) {
+                clearTimeout(botTurnTimers[i]);
+            }
+            botTurnTimers = [];
+            isRolling = false;
+            rollingDiceSet.clear();
+        }
+
+        function initYatzyGame(mode) {
+            clearPendingTimers();
+            closeResultsModal();
+
+            const activeMode = mode || (yatzyState ? yatzyState.mode : 'daily');
+            const dateStr = CE ? CE.getTodayDateStr() : new Date().toISOString().slice(0, 10);
+            const dateSpan = document.getElementById('mode-daily-date');
+            if (dateSpan) dateSpan.textContent = `[${dateStr}]`;
+
+            let seed;
+            if (activeMode === 'daily' && CE && typeof CE.getDailySeed === 'function') {
+                seed = CE.getDailySeed(`YATZY_${dateStr}`);
+            } else {
+                seed = (Date.now() ^ Math.floor(Math.random() * 0xFFFFFFFF)) >>> 0;
+            }
+
+            yatzyState = YE.createGameState({
+                mode: activeMode,
+                dateStr,
+                seed
+            });
+
+            document.body.dataset.state = 'playing';
+            updateModeButtons();
+            renderAll();
+        }
+
+        function switchYatzyMode(mode) {
+            initYatzyGame(mode);
+        }
+
+        function handleNewGameClick() {
+            initYatzyGame(yatzyState ? yatzyState.mode : 'daily');
+        }
+
+        function updateModeButtons() {
+            if (!yatzyState) return;
+            const modes = [
+                { id: 'btn-mode-daily', key: 'daily', activeCls: 'bg-cyanAccent text-background font-black' },
+                { id: 'btn-mode-classic', key: 'classic', activeCls: 'bg-neon text-background font-black' },
+                { id: 'btn-mode-bot', key: 'bot', activeCls: 'bg-amberAccent text-background font-black' }
+            ];
+            modes.forEach(m => {
+                const btn = document.getElementById(m.id);
+                if (!btn) return;
+                const isActive = yatzyState.mode === m.key;
+                btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+                btn.className = `px-1.5 sm:px-2.5 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                    isActive ? m.activeCls : 'text-slate-400 hover:text-white'
+                }`;
+            });
+        }
+
+        // ============================================================================
+        // 5. PLAYER INTERACTIONS (ROLL, HOLD, SCORE)
+        // ============================================================================
+        function handleRollClick() {
+            if (!yatzyState || yatzyState.completed || isRolling) return;
+            if (yatzyState.turnOwner !== 'player') return;
+            if (yatzyState.rollsLeft <= 0) return;
+
+            const result = YE.rollDiceForState(yatzyState, 'player');
+            if (!result.ok) {
+                yatzyState.lastActionText = result.reason === 'All 5 dice are held'
+                    ? 'Release at least one die to roll, or pick a category.'
+                    : result.reason;
+                renderHudAndTicker();
+                return;
+            }
+
+            isRolling = true;
+            rollingDiceSet = new Set(result.rolledIndices);
+            playDiceClackSfx(result.rolledIndices.length);
+
+            const rollNum = YE.MAX_ROLLS_PER_TURN - result.rollsLeft;
+            yatzyState.lastActionText = result.rollsLeft > 0
+                ? `Roll ${rollNum}/3 — tap dice to hold or pick a score.`
+                : 'Final roll — select an open category to score.';
+
+            renderAll();
+
+            rollAnimTimer = setTimeout(() => {
+                isRolling = false;
+                rollingDiceSet.clear();
+                rollAnimTimer = null;
+                renderDiceRow();
+                renderRollControls();
+                renderScorecard();
+            }, 350);
+        }
+
+        function handleDieClick(index) {
+            if (!yatzyState || yatzyState.completed || isRolling) return;
+            if (yatzyState.turnOwner !== 'player') return;
+            if (!yatzyState.hasRolledThisTurn || yatzyState.rollsLeft <= 0) return;
+
+            if (YE.toggleHoldDie(yatzyState, index)) {
+                playHoldToggleSfx(yatzyState.held[index]);
+                renderDiceRow();
+                renderRollControls();
+            }
+        }
+
+        function handleScoreCategoryClick(categoryId) {
+            if (!yatzyState || yatzyState.completed || isRolling) return;
+            if (yatzyState.turnOwner !== 'player') return;
+            if (!yatzyState.hasRolledThisTurn) return;
+
+            const res = YE.applyCategoryScore(yatzyState, categoryId, 'player');
+            if (!res.ok) return;
+
+            const isYatzyHit = (categoryId === 'yatzy' && res.points === 50) || res.extraYatzyAwarded;
+            playScoreChimeSfx(res.points, isYatzyHit);
+
+            const catLabel = YE.getCategoryLabel(categoryId);
+            if (res.extraYatzyAwarded) {
+                yatzyState.lastActionText = `⚡ EXTRA YATZY +100! Locked ${catLabel} (+${res.points}).`;
+            } else {
+                yatzyState.lastActionText = `Locked ${catLabel} for ${res.points} PTS.`;
+            }
+
+            renderAll();
+
+            if (res.completed) {
+                handleGameCompleted();
+                return;
+            }
+
+            if (yatzyState.mode === 'bot' && yatzyState.turnOwner === 'bot') {
+                runQuantBotTurn();
+            }
+        }
+
+        // ============================================================================
+        // 6. VS. QUANT BOT TURN CONTROLLER (~900ms FAST TURN)
+        // ============================================================================
+        function scheduleBotStep(delayMs, fn) {
+            const id = setTimeout(() => {
+                botTurnTimers = botTurnTimers.filter(t => t !== id);
+                fn();
+            }, delayMs);
+            botTurnTimers.push(id);
+        }
+
+        function runQuantBotTurn() {
+            if (!yatzyState || yatzyState.completed || yatzyState.turnOwner !== 'bot') return;
+
+            yatzyState.lastActionText = 'BOT_QUANT rolling...';
+            renderHudAndTicker();
+            renderRollControls();
+
+            // Roll 1 immediately after a 180ms beat
+            scheduleBotStep(180, () => {
+                if (!yatzyState || yatzyState.completed || yatzyState.turnOwner !== 'bot') return;
+                const r1 = YE.rollDiceForState(yatzyState, 'bot');
+                if (!r1.ok) return;
+
+                isRolling = true;
+                rollingDiceSet = new Set(r1.rolledIndices);
+                playDiceClackSfx(3);
+                const holds1 = YE.chooseBotHolds(yatzyState.dice, yatzyState.bot.scores, yatzyState.rollsLeft);
+                yatzyState.held = holds1;
+                const keptCount1 = holds1.filter(Boolean).length;
+                yatzyState.lastActionText = keptCount1 === 5
+                    ? `BOT_QUANT locks [${yatzyState.dice.join('-')}]!`
+                    : `BOT_QUANT rolled [${yatzyState.dice.join('-')}], holding ${keptCount1}...`;
+                renderAll();
+
+                // Roll 2 (if not holding all 5)
+                scheduleBotStep(320, () => {
+                    isRolling = false;
+                    rollingDiceSet.clear();
+                    if (!yatzyState || yatzyState.completed || yatzyState.turnOwner !== 'bot') return;
+
+                    if (yatzyState.held.every(Boolean)) {
+                        finishQuantBotScore();
+                        return;
+                    }
+
+                    const r2 = YE.rollDiceForState(yatzyState, 'bot');
+                    if (r2.ok) {
+                        isRolling = true;
+                        rollingDiceSet = new Set(r2.rolledIndices);
+                        const holds2 = YE.chooseBotHolds(yatzyState.dice, yatzyState.bot.scores, yatzyState.rollsLeft);
+                        yatzyState.held = holds2;
+                        yatzyState.lastActionText = `BOT_QUANT rerolls → [${yatzyState.dice.join('-')}]`;
+                        renderAll();
+                    }
+
+                    // Roll 3 (if still not holding all 5) + Score
+                    scheduleBotStep(320, () => {
+                        isRolling = false;
+                        rollingDiceSet.clear();
+                        if (!yatzyState || yatzyState.completed || yatzyState.turnOwner !== 'bot') return;
+
+                        if (!yatzyState.held.every(Boolean) && yatzyState.rollsLeft > 0) {
+                            const r3 = YE.rollDiceForState(yatzyState, 'bot');
+                            if (r3.ok) {
+                                yatzyState.lastActionText = `BOT_QUANT final roll [${yatzyState.dice.join('-')}]`;
+                                renderAll();
+                            }
+                        }
+
+                        scheduleBotStep(160, finishQuantBotScore);
+                    });
+                });
+            });
+        }
+
+        function finishQuantBotScore() {
+            if (!yatzyState || yatzyState.completed || yatzyState.turnOwner !== 'bot') return;
+            const chosenId = YE.chooseBotCategory(
+                yatzyState.dice,
+                yatzyState.bot.scores,
+                yatzyState.bot.extraYatzyCount
+            );
+            if (!chosenId) return;
+
+            const res = YE.applyCategoryScore(yatzyState, chosenId, 'bot');
+            if (!res.ok) return;
+
+            const catLabel = YE.getCategoryLabel(chosenId);
+            const bonusNote = res.extraYatzyAwarded ? ' (+100!)' : '';
+            yatzyState.lastActionText = `BOT_QUANT: ${res.points} in ${catLabel}${bonusNote} · Your turn!`;
+            renderAll();
+
+            if (res.completed) {
+                handleGameCompleted();
+            }
+        }
+
+        // ============================================================================
+        // 7. DOM RENDERING (DICE ROW, SCORECARD WITH GHOST PREVIEWS, HUD)
+        // ============================================================================
+        function renderDiceRow() {
+            const container = document.getElementById('yatzy-dice-row');
+            if (!container || !yatzyState) return;
+
+            const faceTheme = getCurrentFaceTheme();
+            const isClassic = faceTheme === 'classic';
+            const canToggleHold = yatzyState.turnOwner === 'player'
+                && yatzyState.hasRolledThisTurn
+                && yatzyState.rollsLeft > 0
+                && !yatzyState.completed
+                && !isRolling;
+
+            container.innerHTML = yatzyState.dice.map((val, idx) => {
+                const isHeld = yatzyState.hasRolledThisTurn && Boolean(yatzyState.held[idx]);
+                const isAnim = rollingDiceSet.has(idx);
+                const dieThemeCls = isClassic ? 'yatzy-die-classic' : 'yatzy-die-neon';
+                const heldCls = isHeld ? 'yatzy-die-held' : '';
+                const animCls = isAnim ? 'die-rolling' : '';
+                const dimIdle = !yatzyState.hasRolledThisTurn ? 'opacity-65' : 'opacity-100';
+
+                return `
+                    <div class="flex flex-col items-center gap-1.5">
+                        <button
+                            type="button"
+                            onclick="handleDieClick(${idx})"
+                            ${!canToggleHold ? 'disabled' : ''}
+                            data-die-index="${idx}"
+                            data-die-value="${val}"
+                            data-die-held="${isHeld ? 'true' : 'false'}"
+                            aria-label="Die ${idx + 1}, value ${val}${isHeld ? ', held' : ''}"
+                            aria-pressed="${isHeld ? 'true' : 'false'}"
+                            class="yatzy-die-btn relative w-full aspect-square max-w-[82px] rounded-xl sm:rounded-2xl p-1 sm:p-1.5 ${dieThemeCls} ${heldCls} ${animCls} ${dimIdle} transition-all duration-150 ${canToggleHold ? 'cursor-pointer' : 'cursor-default'} focus:outline-none focus-visible:ring-2 focus-visible:ring-cyanAccent"
+                        >
+                            ${renderDieFaceSvg(val, faceTheme)}
+                            <span class="hidden sm:block absolute top-1 left-1.5 font-mono text-[8px] font-bold ${isClassic ? 'text-slate-400' : 'text-slate-500'} pointer-events-none">${idx + 1}</span>
+                        </button>
+                        <div class="h-4 flex items-center justify-center">
+                            ${isHeld
+                                ? `<span class="yatzy-held-badge font-mono text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/60 text-emerald-300 leading-none">HELD</span>`
+                                : `<span class="font-mono text-[8px] uppercase tracking-widest text-slate-500/70 leading-none">${canToggleHold ? 'HOLD' : '&nbsp;'}</span>`
+                            }
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderScorecardSection(listElId, categories, previewInfo) {
+            const listEl = document.getElementById(listElId);
+            if (!listEl || !yatzyState) return;
+
+            const isBotMode = yatzyState.mode === 'bot';
+            const canScore = yatzyState.turnOwner === 'player'
+                && yatzyState.hasRolledThisTurn
+                && !yatzyState.completed
+                && !isRolling;
+
+            listEl.innerHTML = categories.map(cat => {
+                const playerVal = yatzyState.player.scores[cat.id];
+                const botVal = yatzyState.bot.scores[cat.id];
+                const isFilled = playerVal !== null && playerVal !== undefined;
+                const ghostPts = (!isFilled && canScore) ? previewInfo.previews[cat.id] : null;
+                const isBestGhost = !isFilled && canScore && previewInfo.bestId === cat.id && ghostPts > 0;
+                const isZeroGhost = !isFilled && canScore && ghostPts === 0;
+                const isJokerTarget = !isFilled && canScore && previewInfo.joker.jokerActive && (
+                    (previewInfo.joker.matchingUpperOpen && cat.id === previewInfo.joker.matchingUpperId) ||
+                    (previewInfo.joker.jokerLowerUnlocked && ['full_house', 'small_straight', 'large_straight'].includes(cat.id))
+                );
+
+                let rowClasses;
+                if (isFilled) {
+                    rowClasses = 'bg-white/[0.03] border-white/8 text-slate-300 cursor-default';
+                } else if (isJokerTarget) {
+                    rowClasses = 'bg-neon/12 hover:bg-neon/20 border-neon/60 text-white cursor-pointer shadow-[0_0_14px_rgba(57,255,20,0.16)]';
+                } else if (isBestGhost) {
+                    rowClasses = 'bg-cyanAccent/12 hover:bg-cyanAccent/22 border-cyanAccent/55 text-white cursor-pointer shadow-[0_0_12px_rgba(6,182,212,0.16)]';
+                } else if (isZeroGhost) {
+                    rowClasses = 'bg-rose-500/[0.05] hover:bg-rose-500/15 border-rose-500/25 hover:border-rose-400/55 text-slate-300 cursor-pointer';
+                } else if (canScore) {
+                    rowClasses = 'bg-white/[0.04] hover:bg-cyanAccent/15 border-white/12 hover:border-cyanAccent/50 text-slate-200 cursor-pointer';
+                } else {
+                    rowClasses = 'bg-white/[0.02] border-white/8 text-slate-400 cursor-default';
+                }
+
+                let scoreReadoutHtml;
+                if (isFilled) {
+                    scoreReadoutHtml = `<span class="yatzy-score-val font-mono text-xs sm:text-sm font-black ${playerVal > 0 ? 'text-white' : 'text-slate-500'} tabular-nums">${playerVal}</span>`;
+                } else if (canScore && ghostPts !== null) {
+                    if (ghostPts === 0) {
+                        scoreReadoutHtml = `<span class="yatzy-score-val font-mono text-[10px] sm:text-xs font-bold text-rose-400/90 tabular-nums" title="Clicking scratches this box for 0 points">0</span>`;
+                    } else if (isBestGhost || isJokerTarget) {
+                        scoreReadoutHtml = `<span class="yatzy-score-val font-mono text-xs sm:text-sm font-black ${isJokerTarget ? 'text-neon' : 'text-cyan-300'} tabular-nums">+${ghostPts}</span>`;
+                    } else {
+                        scoreReadoutHtml = `<span class="yatzy-score-val font-mono text-xs sm:text-sm font-bold text-cyan-300/65 tabular-nums">+${ghostPts}</span>`;
+                    }
+                } else {
+                    scoreReadoutHtml = `<span class="yatzy-score-val font-mono text-xs text-slate-600 tabular-nums">--</span>`;
+                }
+
+                const botColHtml = isBotMode
+                    ? `<span class="font-mono text-[10px] sm:text-xs font-bold tabular-nums min-w-[24px] text-right pl-1.5 border-l border-white/10 ${botVal !== null ? 'text-amberAccent' : 'text-slate-600'}">${botVal !== null ? botVal : '--'}</span>`
+                    : '';
+
+                const ariaValueText = isFilled
+                    ? `scored ${playerVal}`
+                    : (canScore && ghostPts !== null ? `preview ${ghostPts} points` : 'open');
+
+                return `
+                    <button
+                        type="button"
+                        onclick="handleScoreCategoryClick('${cat.id}')"
+                        ${(isFilled || !canScore) ? 'disabled' : ''}
+                        data-category="${cat.id}"
+                        data-filled="${isFilled ? 'true' : 'false'}"
+                        aria-label="${cat.label}, ${ariaValueText}"
+                        class="score-row-btn yatzy-score-row w-full px-2 sm:px-2.5 py-1.5 sm:py-2 rounded-lg border ${rowClasses} flex items-center justify-between gap-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-cyanAccent"
+                    >
+                        <div class="min-w-0 flex items-center gap-1.5">
+                            <span class="yatzy-cat-label font-sans text-[11px] sm:text-xs font-bold truncate ${isFilled ? 'text-slate-400' : 'text-white'}">${cat.label}</span>
+                            ${isJokerTarget
+                                ? `<span class="font-mono text-[8px] font-black uppercase px-1 py-0.5 rounded bg-neon/20 text-neon shrink-0">JOKER</span>`
+                                : `<span class="yatzy-cat-hint hidden xl:inline font-mono text-[9px] text-slate-500 truncate">${cat.hint}</span>`
+                            }
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            ${scoreReadoutHtml}
+                            ${botColHtml}
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderScorecard() {
+            if (!yatzyState) return;
+            const previewInfo = YE.getOpenCategoryPreviews(yatzyState.dice, yatzyState.player.scores);
+            const pSum = YE.computeScoreSummary(yatzyState.player.scores, yatzyState.player.extraYatzyCount);
+
+            const isBot = yatzyState.mode === 'bot';
+            const upperHdr = document.getElementById('upper-col-header-right');
+            const lowerHdr = document.getElementById('lower-col-header-right');
+            if (upperHdr) upperHdr.textContent = isBot ? 'YOU | BOT' : 'PTS';
+            if (lowerHdr) lowerHdr.textContent = isBot ? 'YOU | BOT' : 'PTS';
+
+            renderScorecardSection('upper-category-list', YE.UPPER_CATEGORIES, previewInfo);
+            renderScorecardSection('lower-category-list', YE.LOWER_CATEGORIES, previewInfo);
+
+            // Upper Bonus progress bar & totals
+            const bonusPct = Math.min(100, Math.round((pSum.upperSum / YE.UPPER_BONUS_THRESHOLD) * 100));
+            const bonusBar = document.getElementById('upper-bonus-bar');
+            const bonusBadge = document.getElementById('upper-bonus-badge');
+            const upperTotalEl = document.getElementById('upper-total-val');
+            const extraYatzyEl = document.getElementById('extra-yatzy-bonus-val');
+            const grandTotalEl = document.getElementById('grand-total-val');
+
+            if (bonusBar) bonusBar.style.width = `${bonusPct}%`;
+            if (bonusBadge) {
+                bonusBadge.textContent = pSum.upperBonus > 0
+                    ? '+35 LOCKED'
+                    : `${pSum.upperSum}/63 (+35)`;
+                bonusBadge.className = pSum.upperBonus > 0
+                    ? 'text-neon font-black tabular-nums'
+                    : 'text-amberAccent tabular-nums';
+            }
+            if (upperTotalEl) upperTotalEl.textContent = String(pSum.upperTotal);
+            if (extraYatzyEl) {
+                extraYatzyEl.textContent = `+${pSum.extraYatzyBonus}`;
+                extraYatzyEl.className = pSum.extraYatzyBonus > 0
+                    ? 'text-neon font-black tabular-nums'
+                    : 'text-slate-500 tabular-nums';
+            }
+            if (grandTotalEl) grandTotalEl.textContent = String(pSum.grandTotal);
+
+            // Joker banner visibility
+            const jokerBanner = document.getElementById('yatzy-joker-banner');
+            if (jokerBanner) {
+                const showJoker = yatzyState.turnOwner === 'player'
+                    && yatzyState.hasRolledThisTurn
+                    && !yatzyState.completed
+                    && previewInfo.joker.earnsExtraYatzyBonus;
+                jokerBanner.classList.toggle('hidden', !showJoker);
+                if (showJoker) {
+                    jokerBanner.textContent = previewInfo.joker.matchingUpperOpen
+                        ? `⚡ EXTRA YATZY +100! Score ${YE.getCategoryLabel(previewInfo.joker.matchingUpperId)} first.`
+                        : '⚡ EXTRA YATZY +100! Joker unlocked (FH 25 · SmStr 30 · LgStr 40).';
+                }
+            }
+        }
+
+        function renderRollControls() {
+            const rollBtn = document.getElementById('btn-roll-dice');
+            const rollLabel = document.getElementById('btn-roll-label');
+            const rollSub = document.getElementById('btn-roll-sub');
+            if (!rollBtn || !yatzyState) return;
+
+            const allHeld = yatzyState.hasRolledThisTurn && yatzyState.held.every(Boolean);
+            const isBotTurn = yatzyState.turnOwner === 'bot';
+            const disabled = yatzyState.completed || isRolling || isBotTurn || yatzyState.rollsLeft <= 0 || allHeld;
+            rollBtn.disabled = disabled;
+
+            if (yatzyState.completed) {
+                if (rollLabel) rollLabel.textContent = 'GAME COMPLETE';
+                if (rollSub) rollSub.textContent = '13/13';
+            } else if (isBotTurn) {
+                if (rollLabel) rollLabel.textContent = 'BOT_QUANT TURN...';
+                if (rollSub) rollSub.textContent = 'WAIT';
+            } else if (yatzyState.rollsLeft <= 0) {
+                if (rollLabel) rollLabel.textContent = 'PICK A CATEGORY';
+                if (rollSub) rollSub.textContent = '0 LEFT';
+            } else if (allHeld) {
+                if (rollLabel) rollLabel.textContent = 'ALL DICE HELD';
+                if (rollSub) rollSub.textContent = 'SCORE NOW';
+            } else {
+                if (rollLabel) rollLabel.textContent = yatzyState.hasRolledThisTurn ? 'ROLL UNHELD' : 'ROLL DICE';
+                if (rollSub) rollSub.textContent = `(${yatzyState.rollsLeft} LEFT)`;
+            }
+
+            // Roll pip indicators
+            for (let i = 1; i <= 3; i++) {
+                const pip = document.getElementById(`roll-pip-${i}`);
+                if (!pip) continue;
+                const active = i <= yatzyState.rollsLeft && !yatzyState.completed;
+                pip.className = active
+                    ? 'w-2 h-2 rounded-full bg-cyanAccent shadow-[0_0_8px_rgba(6,182,212,0.85)] transition-all'
+                    : 'w-2 h-2 rounded-full bg-white/15 transition-all';
+            }
+        }
+
+        function renderHudAndTicker() {
+            if (!yatzyState) return;
+            const pSum = YE.computeScoreSummary(yatzyState.player.scores, yatzyState.player.extraYatzyCount);
+            const bSum = YE.computeScoreSummary(yatzyState.bot.scores, yatzyState.bot.extraYatzyCount);
+
+            const scoreEl = document.getElementById('hud-score');
+            const roundEl = document.getElementById('hud-round');
+            const rollsEl = document.getElementById('hud-rolls');
+            const bonusEl = document.getElementById('hud-upper-bonus');
+            const bestEl = document.getElementById('hud-best');
+            const tickerEl = document.getElementById('yatzy-action-ticker');
+
+            if (scoreEl) scoreEl.textContent = pSum.grandTotal.toLocaleString();
+            if (roundEl) roundEl.textContent = `${Math.min(YE.TOTAL_ROUNDS, yatzyState.round)}/${YE.TOTAL_ROUNDS}`;
+            if (rollsEl) rollsEl.textContent = `${yatzyState.rollsLeft}/${YE.MAX_ROLLS_PER_TURN}`;
+            if (bonusEl) {
+                bonusEl.textContent = pSum.upperBonus > 0 ? '+35 ✓' : `${pSum.upperSum}/63`;
+                bonusEl.className = pSum.upperBonus > 0
+                    ? 'text-xs sm:text-base font-black text-neon leading-tight'
+                    : 'text-xs sm:text-base font-black text-amberAccent leading-tight';
+            }
+            if (bestEl) {
+                const best = getSavedPersonalBest();
+                bestEl.textContent = best > 0 ? best.toLocaleString() : '--';
+            }
+            if (tickerEl) tickerEl.textContent = yatzyState.lastActionText;
+
+            // VS Bot scoreboard bar
+            const botBar = document.getElementById('bot-scoreboard-bar');
+            if (botBar) {
+                const isBot = yatzyState.mode === 'bot';
+                botBar.classList.toggle('hidden', !isBot);
+                botBar.classList.toggle('grid', isBot);
+                if (isBot) {
+                    const youEl = document.getElementById('bot-hud-you');
+                    const cpuEl = document.getElementById('bot-hud-cpu');
+                    const youCard = document.getElementById('bot-card-you');
+                    const cpuCard = document.getElementById('bot-card-cpu');
+                    if (youEl) youEl.textContent = String(pSum.grandTotal);
+                    if (cpuEl) cpuEl.textContent = String(bSum.grandTotal);
+                    if (youCard) {
+                        youCard.className = `rounded-xl bg-background/80 border px-3 py-1.5 flex items-center justify-between transition-all ${
+                            yatzyState.turnOwner === 'player' ? 'border-cyanAccent shadow-[0_0_12px_rgba(6,182,212,0.22)]' : 'border-white/10 opacity-75'
+                        }`;
+                    }
+                    if (cpuCard) {
+                        cpuCard.className = `rounded-xl bg-background/80 border px-3 py-1.5 flex items-center justify-between transition-all ${
+                            yatzyState.turnOwner === 'bot' ? 'border-amberAccent shadow-[0_0_12px_rgba(245,158,11,0.25)]' : 'border-white/10 opacity-75'
+                        }`;
+                    }
+                }
+            }
+        }
+
+        function renderAll() {
+            renderHudAndTicker();
+            renderDiceRow();
+            renderRollControls();
+            renderScorecard();
+        }
+
+        // ============================================================================
+        // 8. POST-GAME RESULTS OVERLAY, SHARE SUMMARY & SUPABASE LEADERBOARD SYNC
+        // ============================================================================
+        function handleGameCompleted() {
+            if (!yatzyState) return;
+            document.body.dataset.state = 'gameover';
+
+            const pSum = YE.computeScoreSummary(yatzyState.player.scores, yatzyState.player.extraYatzyCount);
+            const tier = YE.getYatzyRankTier(pSum.grandTotal);
+
+            savePersonalBest(pSum.grandTotal, yatzyState.mode);
+            renderHudAndTicker();
+
+            const modeTag = document.getElementById('results-mode-tag');
+            const rankEl = document.getElementById('results-rank-tier');
+            const scoreEl = document.getElementById('results-score');
+            const bonusEl = document.getElementById('results-bonus');
+            const yatzysEl = document.getElementById('results-yatzys');
+            const verdictEl = document.getElementById('results-bot-verdict');
+            const shareEl = document.getElementById('results-share-text');
+
+            if (modeTag) {
+                modeTag.textContent = yatzyState.mode === 'daily'
+                    ? `DAILY SLATE COMPLETE // ${yatzyState.dateStr}`
+                    : yatzyState.mode === 'bot'
+                        ? 'VS. QUANT BOT COMPLETE'
+                        : 'SOLO CLASSIC COMPLETE';
+            }
+            if (rankEl) {
+                rankEl.textContent = tier.label;
+                rankEl.className = `block font-mono text-base sm:text-lg font-black mt-2 ${tier.color}`;
+            }
+            if (scoreEl) scoreEl.textContent = pSum.grandTotal.toLocaleString();
+            if (bonusEl) {
+                bonusEl.textContent = pSum.upperBonus > 0 ? '+35 LOCKED' : `${pSum.upperSum}/63`;
+                bonusEl.className = `text-sm sm:text-base font-black mt-1 ${pSum.upperBonus > 0 ? 'text-neon' : 'text-amberAccent'}`;
+            }
+            if (yatzysEl) yatzysEl.textContent = String(pSum.totalYatzys);
+
+            if (verdictEl) {
+                if (yatzyState.mode === 'bot') {
+                    const bSum = YE.computeScoreSummary(yatzyState.bot.scores, yatzyState.bot.extraYatzyCount);
+                    const win = pSum.grandTotal > bSum.grandTotal;
+                    const tie = pSum.grandTotal === bSum.grandTotal;
+                    verdictEl.classList.remove('hidden');
+                    verdictEl.textContent = win
+                        ? `VICTORY — YOU ${pSum.grandTotal} vs ${bSum.grandTotal} BOT_QUANT`
+                        : tie
+                            ? `DRAW — YOU ${pSum.grandTotal} vs ${bSum.grandTotal} BOT_QUANT`
+                            : `DEFEAT — YOU ${pSum.grandTotal} vs ${bSum.grandTotal} BOT_QUANT`;
+                    verdictEl.className = `mt-3 px-3 py-2 rounded-xl border font-mono text-xs font-black uppercase tracking-wider ${
+                        win
+                            ? 'bg-neon/15 border-neon/45 text-neon'
+                            : tie
+                                ? 'bg-cyanAccent/15 border-cyanAccent/45 text-cyanAccent'
+                                : 'bg-rose-500/15 border-rose-500/45 text-rose-300'
+                    }`;
+                } else {
+                    verdictEl.classList.add('hidden');
+                }
+            }
+
+            if (shareEl) {
+                shareEl.textContent = YE.buildShareSummary(yatzyState);
+            }
+
+            const modal = document.getElementById('yatzy-results-modal');
+            if (modal) {
+                modal.classList.remove('hidden', 'pointer-events-none');
+                modal.classList.add('flex');
+            }
+
+            syncYatzyToSupabase(pSum, tier);
+        }
+
+        function closeResultsModal() {
+            const modal = document.getElementById('yatzy-results-modal');
+            if (!modal) return;
+            modal.classList.add('hidden', 'pointer-events-none');
+            modal.classList.remove('flex');
+        }
+
+        function copyResultsSummary() {
+            const shareEl = document.getElementById('results-share-text');
+            const btn = document.getElementById('btn-copy-results');
+            if (!shareEl || !navigator.clipboard) return;
+            navigator.clipboard.writeText(shareEl.textContent).then(() => {
+                if (btn) {
+                    const prev = btn.textContent;
+                    btn.textContent = '✓ COPIED!';
+                    setTimeout(() => { btn.textContent = prev; }, 1800);
+                }
+            }).catch(() => {});
+        }
+
+        function playAgainFromResults() {
+            closeResultsModal();
+            initYatzyGame(yatzyState ? yatzyState.mode : 'daily');
+        }
+
+        function getSupabaseClient() {
+            if (typeof window.db !== 'undefined' && window.db) return window.db;
+            if (typeof window.supabase !== 'undefined') {
+                window.db = window.supabase.createClient(
+                    'https://pkyvpckvpnfksykhuqew.supabase.co',
+                    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBreXZwY2t2cG5ma3N5a2h1cWV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NzY2MzUsImV4cCI6MjA5MjE1MjYzNX0.k1dOad6WRSmTnuc1__cWDEtZCHN89vDQvOyyH5OWUHo'
+                );
+                return window.db;
+            }
+            return null;
+        }
+
+        async function syncYatzyToSupabase(summary, tier) {
+            const statusEl = document.getElementById('results-sync-status');
+            if (statusEl) statusEl.textContent = 'Syncing to yatzy_leaderboard...';
+
+            try {
+                const db = getSupabaseClient();
+                if (!db) throw new Error('Supabase client unavailable');
+
+                let userEmail = null;
+                let operatorHandle = 'ANON_OPERATOR';
+                if (db.auth) {
+                    const { data: { session } } = await db.auth.getSession();
+                    if (session && session.user) {
+                        userEmail = session.user.email || null;
+                        operatorHandle = (session.user.user_metadata && session.user.user_metadata.operator_handle)
+                            || (userEmail ? userEmail.split('@')[0].toUpperCase() : 'OPERATOR');
+                    }
+                }
+
+                const payload = {
+                    operator_handle: operatorHandle,
+                    user_email: userEmail,
+                    mode: yatzyState.mode,
+                    slate_date: yatzyState.dateStr,
+                    score: summary.grandTotal,
+                    upper_sum: summary.upperSum,
+                    upper_bonus: summary.upperBonus > 0,
+                    yatzys_rolled: summary.totalYatzys,
+                    rank_tier: tier.label
+                };
+
+                const { error } = await db.from('yatzy_leaderboard').insert([payload]);
+                if (error) throw error;
+                if (statusEl) statusEl.textContent = '✓ Verified on Global Ledger';
+            } catch (_err) {
+                if (statusEl) statusEl.textContent = 'Local Personal Best Saved';
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function openLeaderboardModal() {
+            const modal = document.getElementById('yatzy-leaderboard-modal');
+            if (!modal) return;
+            modal.classList.remove('hidden', 'pointer-events-none');
+            modal.classList.add('flex');
+            fetchYatzyLeaderboard();
+        }
+
+        function closeLeaderboardModal() {
+            const modal = document.getElementById('yatzy-leaderboard-modal');
+            if (!modal) return;
+            modal.classList.add('hidden', 'pointer-events-none');
+            modal.classList.remove('flex');
+        }
+
+        async function fetchYatzyLeaderboard() {
+            const tbody = document.getElementById('yatzy-leaderboard-tbody');
+            if (!tbody) return;
+            tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Querying yatzy_leaderboard...</td></tr>`;
+
+            try {
+                const db = getSupabaseClient();
+                if (!db) throw new Error('No DB');
+
+                const { data, error } = await db
+                    .from('yatzy_leaderboard')
+                    .select('*')
+                    .order('score', { ascending: false })
+                    .limit(25);
+
+                if (error) throw error;
+                if (!data || data.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No verified runs yet — claim #1 on the Global Ledger!</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = data.map((row, idx) => {
+                    const rankBadge = idx === 0 ? '👑 #1' : `#${idx + 1}`;
+                    const rankClass = idx === 0 ? 'text-amberAccent font-black' : idx < 3 ? 'text-cyan-300 font-bold' : 'text-slate-400';
+                    const bonusTxt = row.upper_bonus ? '+35' : '--';
+                    const yatzysTxt = Number(row.yatzys_rolled || 0);
+                    return `
+                        <tr class="hover:bg-white/[0.04]">
+                            <td class="py-2.5 px-2 ${rankClass}">${rankBadge}</td>
+                            <td class="py-2.5 px-2 text-white font-bold truncate max-w-[140px]">${escapeHtml(row.operator_handle || 'OPERATOR')}</td>
+                            <td class="py-2.5 px-2 text-[10px] uppercase text-slate-400">${escapeHtml(row.mode || 'daily')}</td>
+                            <td class="py-2.5 px-2 text-right text-neon font-black">${Number(row.score || 0).toLocaleString()}</td>
+                            <td class="py-2.5 px-2 text-right ${row.upper_bonus ? 'text-amberAccent font-bold' : 'text-slate-500'} hidden sm:table-cell">${bonusTxt}</td>
+                            <td class="py-2.5 px-2 text-right text-cyan-300 hidden sm:table-cell">${yatzysTxt}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (_err) {
+                const localBest = getSavedPersonalBest();
+                tbody.innerHTML = localBest > 0
+                    ? `<tr><td class="py-4 px-2 text-amberAccent font-black">#1</td><td class="py-4 px-2 text-white font-bold">LOCAL OPERATOR</td><td class="py-4 px-2 text-slate-400 uppercase">LOCAL</td><td class="py-4 px-2 text-right text-neon font-black">${localBest.toLocaleString()}</td><td class="py-4 px-2 text-right text-slate-400 hidden sm:table-cell">--</td><td class="py-4 px-2 text-right text-slate-400 hidden sm:table-cell">--</td></tr>`
+                    : `<tr><td colspan="6" class="py-8 text-center text-slate-400">No verified runs yet — finish a 13-round game to post the first score!</td></tr>`;
+            }
+        }
+
+        // ============================================================================
+        // 9. KEYBOARD CONTROLS, THEME SYNC LISTENER & BOOTSTRAP
+        // ============================================================================
+        document.addEventListener('keydown', (e) => {
+            const activeTag = document.activeElement ? document.activeElement.tagName : '';
+            if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+
+            if (e.key === 'Escape') {
+                closeLeaderboardModal();
+                return;
+            }
+
+            // Ignore gameplay shortcuts when any modal is open
+            const lbOpen = !document.getElementById('yatzy-leaderboard-modal')?.classList.contains('hidden');
+            const resOpen = !document.getElementById('yatzy-results-modal')?.classList.contains('hidden');
+            const themeOpen = !document.getElementById('tce-theme-modal')?.classList.contains('hidden');
+            if (lbOpen || resOpen || themeOpen) return;
+
+            if (e.code === 'Space' || e.key === ' ') {
+                e.preventDefault();
+                handleRollClick();
+            } else if (e.key >= '1' && e.key <= '5') {
+                e.preventDefault();
+                handleDieClick(Number(e.key) - 1);
+            }
+        });
+
+        window.addEventListener('terminal-card-theme-change', () => {
+            if (CE && typeof CE.applyThemesToDOM === 'function') {
+                CE.applyThemesToDOM();
+            }
+            renderDiceRow();
+        });
+
+        // Close leaderboard modal on backdrop click
+        document.addEventListener('click', (e) => {
+            const lbModal = document.getElementById('yatzy-leaderboard-modal');
+            if (lbModal && e.target === lbModal) {
+                closeLeaderboardModal();
+            }
+        });
+
+        // Expose state getter for automated verification
+        window.getYatzyState = () => yatzyState;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
+            if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+
+            loadSfxPref();
+            if (CE && typeof CE.applyThemesToDOM === 'function') {
+                CE.applyThemesToDOM();
+            }
+            initYatzyGame('daily');
+        });
+    </script>
+</body>
+</html>

@@ -203,7 +203,7 @@
                     <div class="px-2.5 py-2 rounded-xl bg-studio/80 border border-neon/30 flex items-center gap-1.5 shadow-[0_0_15px_rgba(57,255,20,0.12)] whitespace-nowrap">
                         <span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>
                         <span class="text-slate-400 uppercase">LIVE ENGINES:</span>
-                        <span id="arcade-live-engines-count" class="text-white font-bold">16 ONLINE</span>
+                        <span id="arcade-live-engines-count" class="text-white font-bold">17 ONLINE</span>
                     </div>
                     <div class="px-2.5 py-2 rounded-xl bg-studio/80 border border-white/10 hidden xl:flex items-center gap-1.5 whitespace-nowrap">
                         <span class="text-slate-400 uppercase">CATALOG:</span>
@@ -751,6 +751,30 @@
                     <circle cx="12" cy="12" r="4"/>
                     <path d="M9.5 12.5l1-2 1.5 1.5 1.5-1.5 1 2h-5z"/>
                 </svg>`
+            },
+            {
+                id: 'terminal-yatzy',
+                title: 'Terminal Yatzy',
+                subtitle: '5-Dice Strategy // Daily & Quant Bot',
+                category: 'puzzles',
+                categoryLabel: 'DAILY PUZZLES',
+                sportId: null,
+                bestStorageKey: 'terminal_best_yatzy',
+                href: 'yatzy/index.html',
+                status: 'live',
+                featured: false,
+                ctaLabel: 'Roll 5-Dice Slate',
+                accent: 'brand',
+                tags: ['yatzy', 'dice', '5-dice', 'puzzle', 'daily', 'strategy', 'bot', 'probability'],
+                description: '5-dice probability & scorecard strategy. Daily seeded rolls, VS Quant Bot, and zero-lag controls.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-amberAccent" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="4"/>
+                    <circle cx="8" cy="8" r="1.4" fill="#06b6d4" stroke="none"/>
+                    <circle cx="16" cy="8" r="1.4" fill="#06b6d4" stroke="none"/>
+                    <circle cx="12" cy="12" r="1.4" fill="#f59e0b" stroke="none"/>
+                    <circle cx="8" cy="16" r="1.4" fill="#06b6d4" stroke="none"/>
+                    <circle cx="16" cy="16" r="1.4" fill="#06b6d4" stroke="none"/>
+                </svg>`
             }
         ];
 
@@ -1078,6 +1102,15 @@
                 type: 'points',
                 accentText: 'text-rose-400',
                 borderHover: 'hover:border-rose-400/50'
+            },
+            {
+                gameTitle: 'Terminal Yatzy',
+                href: 'yatzy/index.html',
+                table: 'yatzy_leaderboard',
+                orderCol: 'score',
+                type: 'points',
+                accentText: 'text-amberAccent',
+                borderHover: 'hover:border-amberAccent/50'
             }
         ];
 
