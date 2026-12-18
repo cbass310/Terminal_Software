@@ -91,6 +91,33 @@
             -webkit-box-orient: vertical;
             overflow: hidden;
         }
+
+        /* Seamless PWA Embedded Fullscreen Arcade Player Overlay */
+        #arcade-embed-overlay {
+            height: 100vh;
+            height: 100dvh;
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+            padding-left: env(safe-area-inset-left, 0px);
+            padding-right: env(safe-area-inset-right, 0px);
+            background-color: #0A0A0A;
+        }
+        #arcade-embed-bar {
+            height: 40px;
+            min-height: 40px;
+        }
+        #arcade-embed-stage {
+            height: calc(100vh - 40px);
+            height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+            background-color: #0A0A0A;
+        }
+        #arcade-embed-iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+            background-color: #0A0A0A;
+        }
     </style>
 </head>
 <body class="bg-background text-slate-300 font-sans antialiased min-h-screen flex flex-col selection:bg-brand selection:text-black relative overflow-x-clip pb-12">
@@ -203,7 +230,7 @@
                     <div class="px-2.5 py-2 rounded-xl bg-studio/80 border border-neon/30 flex items-center gap-1.5 shadow-[0_0_15px_rgba(57,255,20,0.12)] whitespace-nowrap">
                         <span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>
                         <span class="text-slate-400 uppercase">LIVE ENGINES:</span>
-                        <span id="arcade-live-engines-count" class="text-white font-bold">17 ONLINE</span>
+                        <span id="arcade-live-engines-count" class="text-white font-bold">18 ONLINE</span>
                     </div>
                     <div class="px-2.5 py-2 rounded-xl bg-studio/80 border border-white/10 hidden xl:flex items-center gap-1.5 whitespace-nowrap">
                         <span class="text-slate-400 uppercase">CATALOG:</span>
@@ -406,6 +433,50 @@
         </div>
     </div>
 
+    <!-- SEAMLESS PWA EMBEDDED FULLSCREEN ARCADE PLAYER OVERLAY -->
+    <div id="arcade-embed-overlay" role="dialog" aria-modal="true" aria-labelledby="arcade-embed-title" aria-hidden="true" class="hidden fixed inset-0 z-[200] w-full flex-col bg-[#0A0A0A] overflow-hidden">
+        <!-- Slim 40px Top Arcade Bar -->
+        <div id="arcade-embed-bar" class="w-full shrink-0 px-2 sm:px-4 bg-[#070B08] border-b border-[#33FF66]/30 flex items-center justify-between gap-2 select-none">
+            <button id="btn-embed-back" type="button" onclick="closeArcadeEmbedPlayer()" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded bg-[#33FF66]/10 hover:bg-[#33FF66] text-[#33FF66] hover:text-[#050A06] border border-[#33FF66]/40 font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0">
+                <span class="hidden sm:inline">[ ← BACK TO ARCADE ]</span>
+                <span class="sm:hidden">[ ← BACK ]</span>
+            </button>
+
+            <div class="min-w-0 flex-1 text-center px-1">
+                <span id="arcade-embed-title" class="font-mono text-[10px] sm:text-xs font-bold uppercase tracking-widest text-[#33FF66] truncate block">
+                    EVA TERMINAL RTS <span class="hidden md:inline text-[#FFB000]">// LIVE UPLINK</span>
+                </span>
+            </div>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btn-embed-fullscreen" type="button" onclick="toggleArcadeEmbedFullscreen()" aria-label="Toggle Fullscreen" class="inline-flex items-center px-2 sm:px-2.5 py-1 rounded bg-[#FFB000]/10 hover:bg-[#FFB000] text-[#FFB000] hover:text-[#0A0A0A] border border-[#FFB000]/40 font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                    <span id="embed-fs-label-desktop" class="hidden sm:inline">[ FULLSCREEN ]</span>
+                    <span id="embed-fs-label-mobile" class="sm:hidden">[ FULL ]</span>
+                </button>
+                <a id="btn-embed-external" href="https://cbass310.github.io/eva-terminal-rts/" target="_blank" rel="noopener noreferrer" data-external-link="true" title="Open in New Tab" aria-label="Open EVA Terminal RTS in New Tab" class="inline-flex items-center justify-center w-7 h-7 rounded bg-white/5 hover:bg-[#33FF66]/20 border border-white/15 hover:border-[#33FF66]/50 text-slate-300 hover:text-[#33FF66] transition-all shrink-0">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/>
+                    </svg>
+                </a>
+            </div>
+        </div>
+
+        <!-- Full-Height Game Iframe Stage -->
+        <div id="arcade-embed-stage" class="relative w-full flex-1 bg-[#0A0A0A] overflow-hidden">
+            <div id="arcade-embed-loader" class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-[#0A0A0A] pointer-events-none transition-opacity duration-300">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#33FF66] shadow-[0_0_14px_rgba(51,255,102,0.9)] animate-pulse"></span>
+                <p class="font-mono text-xs font-bold uppercase tracking-widest text-[#33FF66]">ESTABLISHING LIVE UPLINK...</p>
+                <p id="arcade-embed-loader-sub" class="font-mono text-[10px] uppercase tracking-widest text-[#FFB000]/80">EVA TERMINAL RTS</p>
+            </div>
+            <iframe
+                id="arcade-embed-iframe"
+                title="EVA Terminal RTS"
+                src="about:blank"
+                allow="fullscreen; autoplay"
+            ></iframe>
+        </div>
+    </div>
+
     <footer id="global-footer" class="bg-background py-12 border-t border-white/10 mt-auto relative z-20"></footer>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -418,6 +489,36 @@
         // 1. DATA-DRIVEN GAME CATALOG (ARCADE_CATALOG)
         // ============================================================================
         const ARCADE_CATALOG = [
+            {
+                id: 'eva-terminal-rts',
+                title: 'EVA TERMINAL RTS',
+                subtitle: 'Real-Time-With-Pause // Tactical Bunker Sim',
+                category: 'tycoon',
+                categoryLabel: 'STRATEGY / RTS',
+                sportId: null,
+                href: 'https://cbass310.github.io/eva-terminal-rts/',
+                embedUrl: 'https://cbass310.github.io/eva-terminal-rts/',
+                embedTitle: 'EVA TERMINAL RTS // LIVE UPLINK',
+                status: 'live',
+                featured: true,
+                ctaLabel: '[ PLAY NOW ]',
+                secondaryLabel: '[ OPEN IN NEW TAB ]',
+                accent: 'evaPhosphor',
+                badges: [
+                    { label: 'NEW', tone: 'phosphor' },
+                    { label: 'STRATEGY / RTS', tone: 'amber' },
+                    { label: 'MOBILE READY', tone: 'subtle' }
+                ],
+                featureTags: ['3-Mission Campaign', 'Quick Skirmish', 'Global Leaderboard', 'Zero Microtransactions'],
+                tags: ['eva', 'rts', 'strategy', 'bunker', 'sim', 'war room', 'tactical', 'campaign', 'skirmish', 'laser obelisk', 'orbital ion cannon', 'mobile', 'roguelike'],
+                description: 'Command a 5-to-9 sector war room in this real-time-with-pause tactical bunker sim. Manage power grids, build Laser Obelisks, call Orbital Ion Cannons, and conquer a 3-mission roguelike theater campaign.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-[#33FF66]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9" stroke="#33FF66"/>
+                    <circle cx="12" cy="12" r="4.5" stroke="#FFB000" stroke-dasharray="3 2"/>
+                    <path d="M12 2v4M12 18v4M2 12h4M18 12h4" stroke="#33FF66"/>
+                    <circle cx="12" cy="12" r="1.5" fill="#FFB000" stroke="none"/>
+                </svg>`
+            },
             {
                 id: 'gridiron-17-0',
                 title: 'Gridiron 17-0 Simulator',
@@ -878,6 +979,15 @@
                 pill: 'bg-rose-500/10 border-rose-500/30 text-rose-400',
                 titleHover: 'group-hover:text-rose-400',
                 ctaBtn: 'bg-rose-500/15 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/40'
+            },
+            evaPhosphor: {
+                cardBorderHover: 'hover:border-[#33FF66]/70 hover:shadow-[0_0_28px_rgba(51,255,102,0.18)]',
+                spotlightBorder: 'border-[#33FF66]/45 hover:border-[#33FF66] shadow-[0_0_26px_rgba(51,255,102,0.16)]',
+                glowOrb: 'bg-gradient-to-br from-[#33FF66]/14 to-[#FFB000]/12 group-hover:from-[#33FF66]/24 group-hover:to-[#FFB000]/20',
+                iconBox: 'border-[#33FF66]/45 shadow-[0_0_18px_rgba(51,255,102,0.24)]',
+                pill: 'bg-[#FFB000]/12 border-[#FFB000]/40 text-[#FFB000]',
+                titleHover: 'group-hover:text-[#33FF66]',
+                ctaBtn: 'bg-[#33FF66]/15 hover:bg-[#33FF66] text-[#33FF66] hover:text-[#050A06] border border-[#33FF66]/50'
             }
         };
 
@@ -1370,8 +1480,12 @@
                     ? `<span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded-md bg-neon/15 border border-neon/40 text-neon tracking-wider">BEST: ${bestStr}</span>`
                     : `<span class="font-mono text-[9px] font-bold px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-slate-300 uppercase tracking-wider">FEATURED</span>`;
 
+                const embedClickAttr = game.embedUrl
+                    ? `onclick="event.preventDefault(); openArcadeEmbedPlayer('${game.id}');"`
+                    : '';
+
                 return `
-                    <a href="${game.href}" data-slate-game-id="${game.id}" class="group relative bg-studio/90 backdrop-blur-xl rounded-2xl p-5 border-2 ${theme.spotlightBorder} transition-all duration-300 flex flex-col justify-between overflow-hidden no-underline">
+                    <a href="${game.href}" ${embedClickAttr} data-slate-game-id="${game.id}" class="group relative bg-studio/90 backdrop-blur-xl rounded-2xl p-5 border-2 ${theme.spotlightBorder} transition-all duration-300 flex flex-col justify-between overflow-hidden no-underline">
                         <div class="absolute -top-16 -right-16 w-36 h-36 ${theme.glowOrb} blur-2xl rounded-full pointer-events-none transition-all duration-500"></div>
                         <div>
                             <div class="flex items-center justify-between gap-2 mb-3 relative z-10">
@@ -1478,6 +1592,7 @@
                 const isLive = game.status === 'live';
                 const bestStr = getGamePersonalBest(game);
 
+                const isEmbedded = Boolean(game.embedUrl);
                 const personalBestBadge = bestStr
                     ? `<span class="font-mono text-[10px] font-bold px-2.5 py-1 rounded-lg bg-neon/15 border border-neon/40 text-neon tracking-wider shadow-[0_0_10px_rgba(57,255,20,0.15)]">BEST: ${bestStr}</span>`
                     : '';
@@ -1486,37 +1601,75 @@
                     ? (personalBestBadge || `<span class="inline-flex items-center gap-1.5 font-mono text-[9px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-slate-300"><span class="w-1.5 h-1.5 rounded-full bg-neon"></span>ONLINE</span>`)
                     : `<span class="inline-flex items-center gap-1.5 font-mono text-[9px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400">IN LAB</span>`;
 
-                const cardWrapperTagOpen = isLive
-                    ? `<a href="${game.href}" class="group relative bg-studio/85 backdrop-blur-xl p-6 rounded-3xl border border-white/10 ${theme.cardBorderHover} transition-all duration-300 overflow-hidden shadow-2xl flex flex-col justify-between text-left h-full no-underline">`
-                    : `<div class="group relative bg-studio/50 backdrop-blur-xl p-6 rounded-3xl border border-white/10 ${theme.cardBorderHover} transition-all duration-300 overflow-hidden shadow-xl flex flex-col justify-between text-left h-full opacity-90">`;
-
-                const cardWrapperTagClose = isLive ? `</a>` : `</div>`;
-
-                const footerCtaHtml = isLive
-                    ? `<div class="w-full py-2.5 px-4 rounded-xl font-mono text-[11px] font-bold uppercase tracking-widest flex items-center justify-between transition-all ${theme.ctaBtn}">
-                        <span>${game.ctaLabel}</span>
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5 transform group-hover:translate-x-1.5 transition-transform"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
+                const customBadgesHtml = Array.isArray(game.badges) && game.badges.length > 0
+                    ? `<div class="flex flex-wrap justify-end gap-1.5">
+                        ${game.badges.map(b => {
+                            const cls = b.tone === 'phosphor'
+                                ? 'bg-[#33FF66]/15 border-[#33FF66]/55 text-[#33FF66] shadow-[0_0_12px_rgba(51,255,102,0.18)]'
+                                : b.tone === 'amber'
+                                    ? 'bg-[#FFB000]/15 border-[#FFB000]/45 text-[#FFB000]'
+                                    : 'bg-white/5 border-white/15 text-slate-200';
+                            return `<span class="font-mono text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-md border ${cls} whitespace-nowrap">${b.label}</span>`;
+                        }).join('')}
                     </div>`
-                    : `<button type="button" disabled class="w-full py-2.5 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-slate-500 font-mono text-[10px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 cursor-not-allowed">
-                        <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                        <span>LOCKED // COMING SOON</span>
-                    </button>`;
+                    : `<div class="flex flex-col items-end gap-1.5">
+                        <span class="font-mono text-[9px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-lg border ${theme.pill}">
+                            ${game.categoryLabel}
+                        </span>
+                        ${statusOrBestHtml}
+                    </div>`;
+
+                const featureTagsHtml = Array.isArray(game.featureTags) && game.featureTags.length > 0
+                    ? `<div class="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] text-[#FFB000]/90 mb-5 relative z-10">
+                        ${game.featureTags.map((tag, i) => `
+                            <span class="whitespace-nowrap">${tag}</span>
+                            ${i < game.featureTags.length - 1 ? '<span class="text-[#33FF66]/50" aria-hidden="true">•</span>' : ''}
+                        `).join('')}
+                    </div>`
+                    : '';
+
+                const cardWrapperTagOpen = (isLive && !isEmbedded)
+                    ? `<a href="${game.href}" data-arcade-card="${game.id}" class="group relative bg-studio/85 backdrop-blur-xl p-6 rounded-3xl border border-white/10 ${theme.cardBorderHover} transition-all duration-300 overflow-hidden shadow-2xl flex flex-col justify-between text-left h-full no-underline">`
+                    : isEmbedded
+                        ? `<div data-arcade-card="${game.id}" class="group relative bg-studio/90 backdrop-blur-xl p-6 rounded-3xl border border-[#33FF66]/30 ${theme.cardBorderHover} transition-all duration-300 overflow-hidden shadow-2xl flex flex-col justify-between text-left h-full">`
+                        : `<div data-arcade-card="${game.id}" class="group relative bg-studio/50 backdrop-blur-xl p-6 rounded-3xl border border-white/10 ${theme.cardBorderHover} transition-all duration-300 overflow-hidden shadow-xl flex flex-col justify-between text-left h-full opacity-90">`;
+
+                const cardWrapperTagClose = (isLive && !isEmbedded) ? `</a>` : `</div>`;
+
+                const footerCtaHtml = isEmbedded
+                    ? `<div class="flex flex-col gap-2">
+                        <button type="button" id="btn-play-${game.id}" onclick="openArcadeEmbedPlayer('${game.id}')" class="w-full py-2.5 px-4 rounded-xl font-mono text-[11px] font-black uppercase tracking-widest flex items-center justify-between transition-all cursor-pointer ${theme.ctaBtn}">
+                            <span>${game.ctaLabel}</span>
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5 transform group-hover:translate-x-1.5 transition-transform"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
+                        </button>
+                        <a href="${game.embedUrl}" target="_blank" rel="noopener noreferrer" data-external-link="true" class="w-full py-1 text-center font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-[#FFB000] transition-colors no-underline">
+                            ${game.secondaryLabel || '[ OPEN IN NEW TAB ]'}
+                        </a>
+                    </div>`
+                    : isLive
+                        ? `<div class="w-full py-2.5 px-4 rounded-xl font-mono text-[11px] font-bold uppercase tracking-widest flex items-center justify-between transition-all ${theme.ctaBtn}">
+                            <span>${game.ctaLabel}</span>
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5 transform group-hover:translate-x-1.5 transition-transform"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" /></svg>
+                        </div>`
+                        : `<button type="button" disabled class="w-full py-2.5 px-4 rounded-xl bg-white/[0.04] border border-white/10 text-slate-500 font-mono text-[10px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 cursor-not-allowed">
+                            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                            <span>LOCKED // COMING SOON</span>
+                        </button>`;
+
+                const descriptionClass = isEmbedded
+                    ? 'text-slate-300 text-xs sm:text-sm font-medium leading-relaxed mb-3.5 relative z-10'
+                    : 'text-slate-300 text-xs sm:text-sm font-medium leading-relaxed mb-6 line-clamp-2 relative z-10';
 
                 return `
                     ${cardWrapperTagOpen}
                         <div class="absolute -top-24 -right-24 w-48 h-48 ${theme.glowOrb} blur-[60px] rounded-full pointer-events-none transition duration-700"></div>
                         <div>
-                            <!-- Icon Header + Category & Personal Best Pills -->
+                            <!-- Icon Header + Category & Status Badges -->
                             <div class="flex items-start justify-between gap-3 mb-5 relative z-10">
                                 <div class="w-14 h-14 bg-background border ${theme.iconBox} rounded-2xl flex items-center justify-center transform group-hover:-translate-y-1 transition duration-300 shrink-0">
                                     ${game.svgIcon}
                                 </div>
-                                <div class="flex flex-col items-end gap-1.5">
-                                    <span class="font-mono text-[9px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-lg border ${theme.pill}">
-                                        ${game.categoryLabel}
-                                    </span>
-                                    ${statusOrBestHtml}
-                                </div>
+                                ${customBadgesHtml}
                             </div>
 
                             <!-- Title & Subtitle -->
@@ -1527,10 +1680,12 @@
                                 ${game.subtitle}
                             </p>
 
-                            <!-- Concise 2-Line Description -->
-                            <p class="text-slate-300 text-xs sm:text-sm font-medium leading-relaxed mb-6 line-clamp-2 relative z-10">
+                            <!-- Description -->
+                            <p class="${descriptionClass}">
                                 ${game.description}
                             </p>
+
+                            ${featureTagsHtml}
                         </div>
 
                         <!-- Action Footer -->
@@ -1541,6 +1696,149 @@
                 `;
             }).join('');
         }
+
+        // ============================================================================
+        // 5B. SEAMLESS PWA EMBEDDED FULLSCREEN ARCADE PLAYER CONTROLLER
+        // ============================================================================
+        let savedBodyOverflow = '';
+        let savedHtmlOverflow = '';
+        let embedLoaderTimer = null;
+
+        function syncEmbedFullscreenButtonLabel() {
+            const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+            const desk = document.getElementById('embed-fs-label-desktop');
+            const mob = document.getElementById('embed-fs-label-mobile');
+            if (desk) desk.textContent = isFs ? '[ EXIT FULLSCREEN ]' : '[ FULLSCREEN ]';
+            if (mob) mob.textContent = isFs ? '[ EXIT ]' : '[ FULL ]';
+        }
+
+        function openArcadeEmbedPlayer(gameId) {
+            const game = ARCADE_CATALOG.find(g => g.id === gameId && g.embedUrl);
+            const overlay = document.getElementById('arcade-embed-overlay');
+            const iframe = document.getElementById('arcade-embed-iframe');
+            const titleEl = document.getElementById('arcade-embed-title');
+            const loader = document.getElementById('arcade-embed-loader');
+            const loaderSub = document.getElementById('arcade-embed-loader-sub');
+            const extLink = document.getElementById('btn-embed-external');
+            const fsBtn = document.getElementById('btn-embed-fullscreen');
+
+            if (!game || !overlay || !iframe) return;
+
+            if (titleEl) {
+                titleEl.innerHTML = `${escapeHofHtml(game.title)} <span class="hidden md:inline text-[#FFB000]">// LIVE UPLINK</span>`;
+            }
+            if (loaderSub) {
+                loaderSub.textContent = game.title;
+            }
+            if (extLink) {
+                extLink.href = game.embedUrl;
+                extLink.setAttribute('aria-label', `Open ${game.title} in New Tab`);
+            }
+            if (fsBtn) {
+                const fsSupported = Boolean(
+                    overlay.requestFullscreen ||
+                    overlay.webkitRequestFullscreen ||
+                    document.documentElement.requestFullscreen
+                );
+                fsBtn.classList.toggle('hidden', !fsSupported);
+            }
+
+            // Lock background scrolling cleanly
+            savedHtmlOverflow = document.documentElement.style.overflow;
+            savedBodyOverflow = document.body.style.overflow;
+            document.documentElement.style.overflow = 'hidden';
+            document.body.style.overflow = 'hidden';
+
+            // Show loader until iframe completes initial load
+            if (embedLoaderTimer) {
+                clearTimeout(embedLoaderTimer);
+                embedLoaderTimer = null;
+            }
+            if (loader) {
+                loader.classList.remove('opacity-0', 'hidden');
+            }
+
+            iframe.onload = () => {
+                if (loader) {
+                    loader.classList.add('opacity-0');
+                    setTimeout(() => loader.classList.add('hidden'), 300);
+                }
+            };
+            // Fallback fade in case cross-origin load event is delayed
+            embedLoaderTimer = setTimeout(() => {
+                if (loader) {
+                    loader.classList.add('opacity-0');
+                    setTimeout(() => loader.classList.add('hidden'), 300);
+                }
+            }, 3500);
+
+            iframe.title = game.title;
+            iframe.src = game.embedUrl;
+
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            overlay.setAttribute('aria-hidden', 'false');
+            syncEmbedFullscreenButtonLabel();
+        }
+
+        function closeArcadeEmbedPlayer() {
+            const overlay = document.getElementById('arcade-embed-overlay');
+            const iframe = document.getElementById('arcade-embed-iframe');
+            const loader = document.getElementById('arcade-embed-loader');
+            if (!overlay) return;
+
+            if (embedLoaderTimer) {
+                clearTimeout(embedLoaderTimer);
+                embedLoaderTimer = null;
+            }
+
+            const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+            if (fsEl) {
+                try {
+                    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+                    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                } catch (_e) {}
+            }
+
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+            overlay.setAttribute('aria-hidden', 'true');
+
+            if (iframe) {
+                iframe.onload = null;
+                iframe.src = 'about:blank';
+            }
+            if (loader) {
+                loader.classList.remove('opacity-0', 'hidden');
+            }
+
+            // Restore background scrolling
+            document.documentElement.style.overflow = savedHtmlOverflow;
+            document.body.style.overflow = savedBodyOverflow;
+            syncEmbedFullscreenButtonLabel();
+        }
+
+        function toggleArcadeEmbedFullscreen() {
+            const overlay = document.getElementById('arcade-embed-overlay');
+            if (!overlay) return;
+            const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+            try {
+                if (!fsEl) {
+                    if (overlay.requestFullscreen) overlay.requestFullscreen().catch(() => {});
+                    else if (overlay.webkitRequestFullscreen) overlay.webkitRequestFullscreen();
+                } else {
+                    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+                    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+                }
+            } catch (_e) {}
+        }
+
+        document.addEventListener('fullscreenchange', syncEmbedFullscreenButtonLabel);
+        document.addEventListener('webkitfullscreenchange', syncEmbedFullscreenButtonLabel);
+
+        window.openArcadeEmbedPlayer = openArcadeEmbedPlayer;
+        window.closeArcadeEmbedPlayer = closeArcadeEmbedPlayer;
+        window.toggleArcadeEmbedFullscreen = toggleArcadeEmbedFullscreen;
 
         // ============================================================================
         // 6. TERMINAL ARCADE PWA INSTALL BUTTON & SERVICE WORKER CONTROLLER
@@ -1655,8 +1953,15 @@
                 });
             }
             document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && iosModal && !iosModal.classList.contains('hidden')) {
-                    closeArcadeInstallModal();
+                if (e.key === 'Escape') {
+                    const embedOverlay = document.getElementById('arcade-embed-overlay');
+                    if (embedOverlay && !embedOverlay.classList.contains('hidden')) {
+                        closeArcadeEmbedPlayer();
+                        return;
+                    }
+                    if (iosModal && !iosModal.classList.contains('hidden')) {
+                        closeArcadeInstallModal();
+                    }
                 }
             });
 

@@ -92,9 +92,12 @@ test('games.html links arcade-manifest.json, mounts Install App button + iOS min
         .replace(/<[^>]+>/g, ' ');
     assert.ok(!/\bv\d+\.\d+/i.test(visibleText), 'games.html UI must not display version numbers');
 
-    // Ensure zero target="_blank" inside catalog/spotlight/HOF rendering scripts
+    // Ensure primary game launch links never use target="_blank" inside standalone PWA (only explicit secondary data-external-link anchors may)
     const scriptBlock = html.slice(html.indexOf('const ARCADE_CATALOG ='));
-    assert.ok(!scriptBlock.includes('target="_blank"'), 'Arcade game links must open in the same window inside standalone PWA');
+    const blankMatches = scriptBlock.match(/<a\b[^>]*target="_blank"[^>]*>/g) || [];
+    for (const tag of blankMatches) {
+        assert.ok(tag.includes('data-external-link="true"'), `Primary arcade game links must stay in-window inside PWA, found: ${tag}`);
+    }
 });
 
 test('Arcade hub and 6 simulator pages wire arcade-icon.png + inline neon joystick SVG favicon, and components.js upgrades Terminal Arcade nav links', () => {
