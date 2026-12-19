@@ -230,4 +230,135 @@ test('renderOddsProviderLogoPill renders SVG logo pill for DraftKings/FanDuel/Be
     assert.match(consensusHtml, /CONSENSUS/);
 });
 
+test('Football Gamecast Visualizer: conditional visibility strictly enforces live NFL/NCAAF with drives.current', () => {
+    const ncaafGame = {
+        id: '401677100',
+        leagueId: 'ncaaf',
+        leagueLabel: 'NCAAF',
+        sportSlug: 'football',
+        leagueSlug: 'college-football',
+        away: { abbr: 'BOIS', logo: 'https://example.com/bois.png' },
+        home: { abbr: 'TEX', logo: 'https://example.com/tex.png' }
+    };
+    const nbaGame = {
+        id: '401705001',
+        leagueId: 'nba',
+        leagueLabel: 'NBA',
+        sportSlug: 'basketball',
+        leagueSlug: 'nba',
+        away: { abbr: 'BOS' },
+        home: { abbr: 'LAL' }
+    };
+    const liveSummary = {
+        drives: {
+            current: {
+                team: { abbreviation: 'BOIS', color: '0033a0' },
+                description: '5 plays, 17 yards, 1:47',
+                plays: [{ start: { yardLine: 33, possessionText: 'BOIS 33' }, end: { yardLine: 50, possessionText: '50', downDistanceText: '4th & 7', distance: 7 } }]
+            }
+        }
+    };
+
+    assert.equal(bridge.renderFootballGamecastVisualizer(liveSummary, ncaafGame, 'pre'), '');
+    assert.equal(bridge.renderFootballGamecastVisualizer(liveSummary, ncaafGame, 'post'), '');
+    assert.equal(bridge.renderFootballGamecastVisualizer({}, ncaafGame, 'in'), '');
+    assert.equal(bridge.renderFootballGamecastVisualizer(liveSummary, nbaGame, 'in'), '');
+
+    const html = bridge.renderFootballGamecastVisualizer(liveSummary, ncaafGame, 'in');
+    assert.ok(html.length > 0, 'Should render for live NCAAF with drives.current');
+});
+
+test('Football Gamecast Visualizer: yard-line normalization, attack direction, first-down line, and SVG rendering', () => {
+    // parsePossessionYardLine maps Away -> 0..50 and Home -> 50..100
+    assert.equal(bridge.parsePossessionYardLine('BOIS 26', 'BOIS', 'TEX'), 26);
+    assert.equal(bridge.parsePossessionYardLine('50', 'BOIS', 'TEX'), 50);
+    assert.equal(bridge.parsePossessionYardLine('TEX 35', 'BOIS', 'TEX'), 65);
+
+    const ncaafGame = {
+        id: '401677100',
+        leagueId: 'ncaaf',
+        sportSlug: 'football',
+        away: { abbr: 'BOIS', logo: 'https://example.com/bois.png' },
+        home: { abbr: 'TEX', logo: 'https://example.com/tex.png' }
+    };
+    const awayDrivingSummary = {
+        header: {
+            competitions: [{
+                competitors: [
+                    { homeAway: 'away', team: { id: '68', abbreviation: 'BOIS', color: '0033a0' } },
+                    { homeAway: 'home', team: { id: '251', abbreviation: 'TEX', color: 'bf5700' } }
+                ]
+            }]
+        },
+        drives: {
+            current: {
+                team: { id: '68', abbreviation: 'BOIS', logo: 'https://example.com/bois.png', color: '0033a0' },
+                description: '5 plays, 17 yards, 1:47',
+                plays: [
+                    {
+                        start: { yardLine: 38, possessionText: 'BOIS 38', downDistanceText: '3rd & 12', distance: 12 },
+                        end: { yardLine: 50, possessionText: '50', downDistanceText: '4th & 7', distance: 7 }
+                    }
+                ]
+            }
+        }
+    };
+
+    const telemetry = bridge.extractFootballDriveTelemetry(awayDrivingSummary, ncaafGame, 'in');
+    assert.equal(telemetry.possessionSide, 'away');
+    assert.equal(telemetry.attackDir, 1);
+    assert.equal(telemetry.startYardLine, 38);
+    assert.equal(telemetry.endYardLine, 50);
+    assert.equal(telemetry.firstDownYardLine, 57);
+    assert.equal(telemetry.downDistanceText, '4TH & 7');
+    assert.equal(telemetry.ballOnText, '50');
+    assert.equal(telemetry.awayColor, '#0033a0');
+    assert.equal(telemetry.homeColor, '#bf5700');
+
+    // Home team driving right-to-left (attackDir = -1) from TEX 35 (65) -> BOIS 45 (45), 1st & 10 -> 1st down at 35
+    const homeDrivingSummary = {
+        header: awayDrivingSummary.header,
+        drives: {
+            current: {
+                team: { id: '251', abbreviation: 'TEX', color: 'bf5700' },
+                description: '3 plays, 20 yards, 1:05',
+                plays: [
+                    {
+                        start: { yardLine: 35, possessionText: 'TEX 35', downDistanceText: '2nd & 8', distance: 8 },
+                        end: { yardLine: 55, possessionText: 'BOIS 45', downDistanceText: '1st & 10', distance: 10 }
+                    }
+                ]
+            }
+        }
+    };
+    const homeTelemetry = bridge.extractFootballDriveTelemetry(homeDrivingSummary, ncaafGame, 'in');
+    assert.equal(homeTelemetry.possessionSide, 'home');
+    assert.equal(homeTelemetry.attackDir, -1);
+    assert.equal(homeTelemetry.startYardLine, 65);
+    assert.equal(homeTelemetry.endYardLine, 45);
+    assert.equal(homeTelemetry.firstDownYardLine, 35);
+
+    // SVG markup & white-label guardrails
+    const html = bridge.renderFootballGamecastVisualizer(awayDrivingSummary, ncaafGame, 'in');
+    assert.match(html, /p-3 mb-3 rounded-xl bg-black\/50 border border-white\/10/);
+    assert.match(html, /viewBox="0 0 1000 170"/);
+    assert.match(html, /CURRENT DRIVE/);
+    assert.match(html, /5 plays, 17 yards, 1:47/);
+    assert.match(html, /4TH &amp; 7/);
+    assert.match(html, /#06b6d4/); // Cyan Line of Scrimmage
+    assert.match(html, /#eab308/); // Yellow/amber First Down line
+    assert.match(html, /stroke-dasharray=/); // Dashed last play vector
+    assert.match(html, />BOIS</);
+    assert.match(html, />TEX</);
+    assert.doesNotMatch(html, /espn/i);
+
+    // Play-by-Play feed height compaction (300px -> 220px only when Gamecast is present)
+    const mockFeed = '<div id="gamecast-pbp-scroll" class="max-h-[300px] overflow-y-auto"></div>';
+    const combined = bridge.combinePlayByPlayWithGamecast(html, mockFeed);
+    assert.match(combined, /max-h-\[220px\]/);
+    assert.doesNotMatch(combined, /max-h-\[300px\]/);
+    assert.equal(bridge.combinePlayByPlayWithGamecast('', mockFeed), mockFeed);
+});
+
+
 

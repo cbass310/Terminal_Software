@@ -429,6 +429,389 @@ const TEMP_BRIDGE_DEFAULT = true;
         return `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400 shrink-0${clsSuffix}" title="Market Line Source: ${safeName}">${safeUpper}</span>`;
     }
 
+    // =========================================================================
+    // 1B. COMPACT FOOTBALL GAMECAST // LIVE DRIVE & FIELD VISUALIZER HELPERS
+    // =========================================================================
+
+    function isFootballGame(game) {
+        if (!game) return false;
+        const leagueId = String(game.leagueId || '').toLowerCase();
+        const sportSlug = String(game.sportSlug || '').toLowerCase();
+        const leagueSlug = String(game.leagueSlug || '').toLowerCase();
+        return leagueId === 'nfl' || leagueId === 'ncaaf' || sportSlug === 'football' || leagueSlug === 'nfl' || leagueSlug === 'college-football';
+    }
+
+    function normalizeTeamHexColor(rawColor, fallback = '#1e293b') {
+        const cleaned = String(rawColor || '').trim().replace(/^#/, '');
+        if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
+            return `#${cleaned.toLowerCase()}`;
+        }
+        return fallback;
+    }
+
+    function clampYardLine(val) {
+        const num = Number(val);
+        if (!Number.isFinite(num)) return 50;
+        return Math.max(0, Math.min(100, num));
+    }
+
+    /**
+     * Parse a possession text token like "BOIS 26", "TEX 35", or "50" onto a
+     * 0 (Away Endzone) -> 100 (Home Endzone) field coordinate scale.
+     */
+    function parsePossessionYardLine(possessionText, awayAbbr, homeAbbr) {
+        const raw = String(possessionText || '').trim().toUpperCase();
+        if (!raw) return null;
+        if (raw === '50' || raw === 'MID' || raw === 'MIDFIELD') return 50;
+
+        const m = raw.match(/^([A-Z0-9.&]+)\s+(\d{1,2})$/);
+        if (!m) {
+            const plainNum = Number(raw);
+            return Number.isFinite(plainNum) && plainNum >= 0 && plainNum <= 100 ? plainNum : null;
+        }
+        const teamToken = m[1];
+        const yd = parseInt(m[2], 10);
+        if (isNaN(yd) || yd < 0 || yd > 50) return null;
+
+        const awayUpper = String(awayAbbr || '').trim().toUpperCase();
+        const homeUpper = String(homeAbbr || '').trim().toUpperCase();
+        if (awayUpper && teamToken === awayUpper) return yd;
+        if (homeUpper && teamToken === homeUpper) return 100 - yd;
+        return null;
+    }
+
+    /**
+     * Extract live football drive & field coordinates from summary?event={id}.
+     * Returns null unless game is NFL/NCAAF, state === 'in', and drives.current exists.
+     */
+    function extractFootballDriveTelemetry(summaryData, game, statusState) {
+        if (!isFootballGame(game) || statusState !== 'in') return null;
+        const currentDrive = summaryData?.drives?.current;
+        if (!currentDrive || typeof currentDrive !== 'object') return null;
+
+        const headerComp = summaryData?.header?.competitions?.[0];
+        const competitors = Array.isArray(headerComp?.competitors) ? headerComp.competitors : [];
+        const awayComp = competitors.find(c => c.homeAway === 'away') || {};
+        const homeComp = competitors.find(c => c.homeAway === 'home') || {};
+
+        const awayAbbr = String(awayComp.team?.abbreviation || game.away?.abbr || 'AWY').toUpperCase();
+        const homeAbbr = String(homeComp.team?.abbreviation || game.home?.abbr || 'HME').toUpperCase();
+        const awayId = String(awayComp.team?.id || awayComp.id || '');
+        const homeId = String(homeComp.team?.id || homeComp.id || '');
+
+        const awayColor = normalizeTeamHexColor(awayComp.team?.color, '#0e3a52');
+        const homeColor = normalizeTeamHexColor(homeComp.team?.color, '#1e293b');
+
+        const driveTeam = currentDrive.team || {};
+        const driveTeamAbbr = String(driveTeam.abbreviation || awayAbbr).toUpperCase();
+        const driveTeamId = String(driveTeam.id || '');
+        const driveTeamLogo = driveTeam.logo
+            || (Array.isArray(driveTeam.logos) && driveTeam.logos[0]?.href)
+            || (driveTeamAbbr === homeAbbr ? (game.home?.logo || '') : (game.away?.logo || ''));
+        const driveTeamColor = normalizeTeamHexColor(
+            driveTeam.color,
+            driveTeamAbbr === homeAbbr ? homeColor : awayColor
+        );
+
+        let possessionSide = 'away';
+        if ((homeId && driveTeamId && driveTeamId === homeId) || driveTeamAbbr === homeAbbr) {
+            possessionSide = 'home';
+        } else if ((awayId && driveTeamId && driveTeamId === awayId) || driveTeamAbbr === awayAbbr) {
+            possessionSide = 'away';
+        }
+        // Away attacks left -> right (+1 toward 100); Home attacks right -> left (-1 toward 0)
+        const attackDir = possessionSide === 'away' ? 1 : -1;
+
+        const plays = Array.isArray(currentDrive.plays) ? currentDrive.plays : [];
+        const lastPlay = plays.length > 0 ? plays[plays.length - 1] : null;
+
+        // White-label drive description
+        let driveDescription = String(currentDrive.description || '').replace(/espn/gi, '').trim();
+        if (!driveDescription) {
+            const pCount = Number.isFinite(Number(currentDrive.offensivePlays))
+                ? Number(currentDrive.offensivePlays)
+                : plays.length;
+            const yds = Number.isFinite(Number(currentDrive.yards)) ? Number(currentDrive.yards) : null;
+            const elapsed = currentDrive.timeElapsed?.displayValue || '';
+            const parts = [];
+            if (pCount > 0) parts.push(`${pCount} ${pCount === 1 ? 'play' : 'plays'}`);
+            if (yds !== null) parts.push(`${yds} yds`);
+            if (elapsed) parts.push(elapsed);
+            driveDescription = parts.join(', ') || 'LIVE DRIVE';
+        }
+
+        const rawDownDist = String(
+            lastPlay?.end?.downDistanceText
+            || lastPlay?.start?.downDistanceText
+            || lastPlay?.end?.shortDownDistanceText
+            || lastPlay?.start?.shortDownDistanceText
+            || ''
+        ).replace(/espn/gi, '').trim();
+
+        const rawEndPossText = String(lastPlay?.end?.possessionText || '').trim();
+        const rawStartPossText = String(lastPlay?.start?.possessionText || '').trim();
+        const ballOnText = (rawEndPossText || rawStartPossText || '').toUpperCase();
+
+        const endPosCoord = parsePossessionYardLine(rawEndPossText, awayAbbr, homeAbbr);
+        const startPosCoord = parsePossessionYardLine(rawStartPossText, awayAbbr, homeAbbr);
+
+        const rawEndNum = lastPlay?.end?.yardLine !== undefined && lastPlay?.end?.yardLine !== null && lastPlay?.end?.yardLine !== ''
+            ? Number(lastPlay.end.yardLine)
+            : NaN;
+        const rawStartNum = lastPlay?.start?.yardLine !== undefined && lastPlay?.start?.yardLine !== null && lastPlay?.start?.yardLine !== ''
+            ? Number(lastPlay.start.yardLine)
+            : NaN;
+
+        // Detect whether raw yardLine is 0(Away)->100(Home) or inverted 0(Home)->100(Away)
+        let invertRawYardLine = false;
+        if (endPosCoord !== null && Number.isFinite(rawEndNum)) {
+            if (Math.abs(rawEndNum - endPosCoord) > 1 && Math.abs((100 - rawEndNum) - endPosCoord) <= 1) {
+                invertRawYardLine = true;
+            }
+        } else if (startPosCoord !== null && Number.isFinite(rawStartNum)) {
+            if (Math.abs(rawStartNum - startPosCoord) > 1 && Math.abs((100 - rawStartNum) - startPosCoord) <= 1) {
+                invertRawYardLine = true;
+            }
+        }
+
+        const normalizeRawYard = (rawVal) => {
+            if (!Number.isFinite(rawVal)) return null;
+            const adjusted = invertRawYardLine ? (100 - rawVal) : rawVal;
+            return clampYardLine(adjusted);
+        };
+
+        const endYardLine = endPosCoord !== null
+            ? clampYardLine(endPosCoord)
+            : (normalizeRawYard(rawEndNum) ?? (startPosCoord !== null ? clampYardLine(startPosCoord) : (normalizeRawYard(rawStartNum) ?? 50)));
+
+        const startYardLine = startPosCoord !== null
+            ? clampYardLine(startPosCoord)
+            : normalizeRawYard(rawStartNum);
+
+        // Extract yards to go (distance) for First Down line
+        const isGoalToGo = /\bgoal\b/i.test(rawDownDist);
+        let distance = null;
+        const rawEndDist = Number(lastPlay?.end?.distance);
+        const rawStartDist = Number(lastPlay?.start?.distance);
+        if (Number.isFinite(rawEndDist) && rawEndDist > 0 && rawEndDist <= 99) {
+            distance = rawEndDist;
+        } else {
+            const distMatch = rawDownDist.match(/&\s*(\d{1,2})\b/);
+            if (distMatch) {
+                distance = parseInt(distMatch[1], 10);
+            } else if (Number.isFinite(rawStartDist) && rawStartDist > 0 && rawStartDist <= 99) {
+                distance = rawStartDist;
+            }
+        }
+
+        let firstDownYardLine = null;
+        if (isGoalToGo) {
+            firstDownYardLine = attackDir > 0 ? 100 : 0;
+        } else if (distance !== null && distance > 0) {
+            firstDownYardLine = clampYardLine(endYardLine + attackDir * distance);
+        }
+
+        // Format compact down & distance pill (e.g. "4TH & 7")
+        let downDistancePill = rawDownDist.toUpperCase();
+        if (downDistancePill.includes(' AT ')) {
+            downDistancePill = downDistancePill.split(' AT ')[0].trim();
+        }
+        const finalBallOn = ballOnText || (endYardLine === 50 ? '50' : (endYardLine < 50 ? `${awayAbbr} ${Math.round(endYardLine)}` : `${homeAbbr} ${Math.round(100 - endYardLine)}`));
+
+        return {
+            awayAbbr,
+            homeAbbr,
+            awayColor,
+            homeColor,
+            possessionAbbr: driveTeamAbbr,
+            possessionLogo: driveTeamLogo,
+            possessionColor: driveTeamColor,
+            possessionSide,
+            attackDir,
+            driveDescription,
+            downDistanceText: downDistancePill,
+            ballOnText: finalBallOn,
+            startYardLine,
+            endYardLine,
+            firstDownYardLine,
+            distance,
+            isGoalToGo
+        };
+    }
+
+    /**
+     * Render compact dark-cyberpunk Inline SVG Football Field & Drive Visualizer
+     * directly inside the PLAY-BY-PLAY tab. Returns '' when hidden.
+     */
+    function renderFootballGamecastVisualizer(summaryData, game, statusState) {
+        const drive = extractFootballDriveTelemetry(summaryData, game, statusState);
+        if (!drive) return '';
+
+        const yardToX = (y) => Math.round((100 + clampYardLine(y) * 8) * 10) / 10;
+        const losX = yardToX(drive.endYardLine);
+        const startX = drive.startYardLine !== null ? yardToX(drive.startYardLine) : null;
+        const firstDownX = drive.firstDownYardLine !== null ? yardToX(drive.firstDownYardLine) : null;
+
+        // Alternating 10-yard bands across the 800-unit playing field (x = 100..900)
+        let turfBandsSvg = '';
+        let yardLinesSvg = '';
+        for (let i = 0; i < 10; i++) {
+            const bx = 100 + i * 80;
+            if (i % 2 === 1) {
+                turfBandsSvg += `<rect x="${bx}" y="0" width="80" height="170" fill="#111b26" fill-opacity="0.72" />`;
+            }
+            if (i > 0) {
+                const isMidfield = i === 5;
+                yardLinesSvg += `<line x1="${bx}" y1="0" x2="${bx}" y2="170" stroke="#ffffff" stroke-opacity="${isMidfield ? '0.24' : '0.11'}" stroke-width="${isMidfield ? '2' : '1.25'}" />`;
+            }
+            // Subtle 5-yard hash ticks along top and bottom rails
+            const midTickX = bx + 40;
+            yardLinesSvg += `<line x1="${midTickX}" y1="0" x2="${midTickX}" y2="8" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1" />`;
+            yardLinesSvg += `<line x1="${midTickX}" y1="162" x2="${midTickX}" y2="170" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1" />`;
+            // Inner hash marks
+            yardLinesSvg += `<line x1="${midTickX}" y1="58" x2="${midTickX}" y2="63" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1" />`;
+            yardLinesSvg += `<line x1="${midTickX}" y1="107" x2="${midTickX}" y2="112" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1" />`;
+        }
+
+        // First Down Line (amber #eab308) — render if distinct from LOS
+        let firstDownSvg = '';
+        if (firstDownX !== null && Math.abs(firstDownX - losX) >= 3) {
+            const labelX = Math.max(122, Math.min(878, firstDownX));
+            firstDownSvg = `
+                <line x1="${firstDownX}" y1="0" x2="${firstDownX}" y2="170" stroke="#eab308" stroke-width="6" stroke-opacity="0.22" />
+                <line x1="${firstDownX}" y1="0" x2="${firstDownX}" y2="170" stroke="#eab308" stroke-width="2.8" />
+                <rect x="${labelX - 18}" y="4" width="36" height="15" rx="4" fill="#090e15" fill-opacity="0.88" stroke="#eab308" stroke-opacity="0.7" stroke-width="1" />
+                <text x="${labelX}" y="14.5" text-anchor="middle" fill="#facc15" font-family="Space Mono, monospace" font-size="9" font-weight="700">${drive.isGoalToGo ? 'GOAL' : '1ST'}</text>
+            `;
+        }
+
+        // Last Play Vector (startYardLine -> endYardLine dashed neon/white trajectory)
+        let playVectorSvg = '';
+        if (startX !== null && Math.abs(losX - startX) >= 4) {
+            const midX = Math.round(((startX + losX) / 2) * 10) / 10;
+            const span = Math.abs(losX - startX);
+            const arcLift = Math.min(34, Math.max(14, span * 0.22));
+            const ctrlY = Math.round((84 - arcLift) * 10) / 10;
+            const isGain = (losX - startX) * drive.attackDir > 0;
+            const strokeColor = isGain ? '#39ff14' : '#f8fafc';
+            playVectorSvg = `
+                <path d="M ${startX} 84 Q ${midX} ${ctrlY} ${losX} 84" fill="none" stroke="${strokeColor}" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round" stroke-opacity="0.88" />
+                <circle cx="${startX}" cy="84" r="4.5" fill="#0c1219" stroke="${strokeColor}" stroke-width="2" />
+            `;
+        } else {
+            // Subtle directional drive chevron when play had 0 net yards or no start coordinate
+            const dirTipX = Math.max(112, Math.min(888, losX + drive.attackDir * 22));
+            playVectorSvg = `
+                <line x1="${losX}" y1="84" x2="${dirTipX}" y2="84" stroke="#39ff14" stroke-width="2" stroke-dasharray="4 3" stroke-opacity="0.65" />
+            `;
+        }
+
+        // Line of Scrimmage (cyan #06b6d4) + Glowing Ball Marker Pin
+        const losAndBallSvg = `
+            <line x1="${losX}" y1="0" x2="${losX}" y2="170" stroke="#06b6d4" stroke-width="8" stroke-opacity="0.22" />
+            <line x1="${losX}" y1="0" x2="${losX}" y2="170" stroke="#06b6d4" stroke-width="3" />
+            <circle cx="${losX}" cy="84" r="14" fill="#06b6d4" fill-opacity="0.24" />
+            <circle cx="${losX}" cy="84" r="8" fill="#06b6d4" stroke="#e0f2fe" stroke-width="2" />
+            <ellipse cx="${losX}" cy="84" rx="4.2" ry="2.6" fill="#020617" />
+            <line x1="${losX - 1.8}" y1="84" x2="${losX + 1.8}" y2="84" stroke="#ffffff" stroke-width="1" stroke-linecap="round" />
+        `;
+
+        const safeAwayAbbr = escapeBridgeHtml(drive.awayAbbr.substring(0, 5));
+        const safeHomeAbbr = escapeBridgeHtml(drive.homeAbbr.substring(0, 5));
+        const safePossAbbr = escapeBridgeHtml(drive.possessionAbbr.substring(0, 5));
+        const safeDriveDesc = escapeBridgeHtml(drive.driveDescription);
+        const safeDownDist = escapeBridgeHtml(drive.downDistanceText || 'LIVE SNAP');
+        const safeBallOn = escapeBridgeHtml(drive.ballOnText);
+
+        const possLogoHtml = drive.possessionLogo
+            ? `<img src="${escapeBridgeHtml(drive.possessionLogo)}" alt="${safePossAbbr}" class="w-5 h-5 object-contain shrink-0 rounded-sm" onerror="this.style.display='none'">`
+            : `<span class="w-5 h-5 rounded-md bg-white/10 border border-white/15 inline-flex items-center justify-center font-mono text-[8px] font-black text-cyanAccent shrink-0">${safePossAbbr.substring(0, 3)}</span>`;
+
+        const dirLabel = drive.attackDir > 0
+            ? `${safePossAbbr} DRIVING →`
+            : `← ${safePossAbbr} DRIVING`;
+
+        return `
+            <div id="live-gamecast-field-card" data-gamecast-visualizer="football" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
+                <!-- Top Strip (2 compact rows) -->
+                <div class="flex flex-col gap-1.5 mb-2.5">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex items-center gap-2 min-w-0">
+                            ${possLogoHtml}
+                            <span class="font-mono text-[10px] font-black text-white uppercase tracking-widest whitespace-nowrap">CURRENT DRIVE</span>
+                            <span class="px-1.5 py-0.5 rounded bg-white/10 border border-white/10 font-mono text-[9px] font-bold text-slate-300 uppercase tracking-wider whitespace-nowrap">${safePossAbbr}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span id="gamecast-down-distance-pill" class="px-2 py-0.5 rounded-md bg-cyanAccent/15 border border-cyanAccent/45 font-mono text-[10px] font-black text-cyanAccent uppercase tracking-wider whitespace-nowrap">${safeDownDist}</span>
+                            <span id="gamecast-ball-on-pill" class="px-2 py-0.5 rounded-md bg-neon/10 border border-neon/40 font-mono text-[10px] font-black text-neon uppercase tracking-wider whitespace-nowrap">${safeBallOn}</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
+                        <span id="gamecast-drive-summary" class="text-slate-400 truncate">${safeDriveDesc}</span>
+                        <span class="text-[9px] text-slate-500 uppercase tracking-widest whitespace-nowrap shrink-0">${dirLabel}</span>
+                    </div>
+                </div>
+
+                <!-- Compact Responsive Inline SVG Field (0-100 Yard Scale) -->
+                <svg id="gamecast-field-svg" viewBox="0 0 1000 170" role="img" aria-label="Live football field showing ${safePossAbbr} at ${safeBallOn}, ${safeDownDist}" class="w-full h-auto rounded-lg overflow-hidden border border-white/10 block bg-[#0c1219]">
+                    <!-- Dark Slate Turf Base -->
+                    <rect x="0" y="0" width="1000" height="170" fill="#0c1219" />
+                    ${turfBandsSvg}
+
+                    <!-- Left Endzone (Away: 0-100) -->
+                    <rect x="0" y="0" width="100" height="170" fill="#090e15" />
+                    <rect x="0" y="0" width="100" height="170" fill="${drive.awayColor}" fill-opacity="0.38" />
+                    <text x="50" y="85" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 50 85)" fill="#ffffff" fill-opacity="0.88" font-family="Oswald, Montserrat, sans-serif" font-size="26" font-weight="900" letter-spacing="4">${safeAwayAbbr}</text>
+
+                    <!-- Right Endzone (Home: 900-1000) -->
+                    <rect x="900" y="0" width="100" height="170" fill="#090e15" />
+                    <rect x="900" y="0" width="100" height="170" fill="${drive.homeColor}" fill-opacity="0.38" />
+                    <text x="950" y="85" text-anchor="middle" dominant-baseline="central" transform="rotate(90 950 85)" fill="#ffffff" fill-opacity="0.88" font-family="Oswald, Montserrat, sans-serif" font-size="26" font-weight="900" letter-spacing="4">${safeHomeAbbr}</text>
+
+                    <!-- Yard Lines & Goal Lines -->
+                    ${yardLinesSvg}
+                    <line x1="100" y1="0" x2="100" y2="170" stroke="#ffffff" stroke-opacity="0.32" stroke-width="2.5" />
+                    <line x1="900" y1="0" x2="900" y2="170" stroke="#ffffff" stroke-opacity="0.32" stroke-width="2.5" />
+
+                    <!-- Yard Numbers Along Bottom -->
+                    <g font-family="Space Mono, monospace" font-weight="700" text-anchor="middle">
+                        <text x="180" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">10</text>
+                        <text x="260" y="156" fill="#cbd5e1" fill-opacity="0.78" font-size="13">20</text>
+                        <text x="340" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">30</text>
+                        <text x="420" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">40</text>
+                        <text x="500" y="156" fill="#e2e8f0" fill-opacity="0.88" font-size="14">50</text>
+                        <text x="580" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">40</text>
+                        <text x="660" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">30</text>
+                        <text x="740" y="156" fill="#cbd5e1" fill-opacity="0.78" font-size="13">20</text>
+                        <text x="820" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">10</text>
+                    </g>
+
+                    <!-- First Down Line (Amber) -->
+                    ${firstDownSvg}
+
+                    <!-- Last Play Trajectory Vector -->
+                    ${playVectorSvg}
+
+                    <!-- Line of Scrimmage (Cyan) & Ball Marker -->
+                    ${losAndBallSvg}
+                </svg>
+            </div>
+        `;
+    }
+
+    /**
+     * Combine optional live football Gamecast visualizer above Play-by-Play feed,
+     * keeping the Play-by-Play feed compact (max-h-[220px]) when Gamecast is visible.
+     */
+    function combinePlayByPlayWithGamecast(gamecastHtml, playByPlayHtml) {
+        if (!gamecastHtml) return playByPlayHtml || '';
+        const compactFeedHtml = String(playByPlayHtml || '').replace(
+            /\bmax-h-\[\d+px\]/g,
+            'max-h-[220px]'
+        );
+        return `${gamecastHtml}${compactFeedHtml}`;
+    }
+
     // Export pure helpers for Node unit testing
     const bridgeExports = {
         TEMP_BRIDGE_DEFAULT,
@@ -444,7 +827,13 @@ const TEMP_BRIDGE_DEFAULT = true;
         buildBetSidesForGame,
         hasBridgeOddsData,
         computeTelemetryBadgeState,
-        renderOddsProviderLogoPill
+        renderOddsProviderLogoPill,
+        isFootballGame,
+        normalizeTeamHexColor,
+        parsePossessionYardLine,
+        extractFootballDriveTelemetry,
+        renderFootballGamecastVisualizer,
+        combinePlayByPlayWithGamecast
     };
 
     if (typeof module === 'object' && module.exports) {
@@ -1076,9 +1465,11 @@ const TEMP_BRIDGE_DEFAULT = true;
                 ? `${linescoreHtml}${statsAndLeadersGrid}`
                 : `<div class="bg-black/50 border border-white/10 rounded-2xl p-5 text-center font-mono text-xs text-slate-400 mb-5">Team telemetry and top performers will populate automatically once game data is active.</div>`;
 
-            const playByPlayHtml = helpers
+            const rawPlayByPlayHtml = helpers
                 ? helpers.renderPlayByPlaySection(summaryData, game.sportSlug, statusState, escapeBridgeHtml)
                 : '';
+            const footballGamecastHtml = renderFootballGamecastVisualizer(summaryData, game, statusState);
+            const playByPlayHtml = combinePlayByPlayWithGamecast(footballGamecastHtml, rawPlayByPlayHtml);
 
             const winProbAndInjuriesHtml = helpers
                 ? helpers.renderWinProbAndInjuriesSection(summaryData, game.away.abbr, game.home.abbr, game.away.displayName, game.home.displayName, escapeBridgeHtml)
