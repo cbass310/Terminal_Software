@@ -230,7 +230,7 @@
                     <div class="px-2.5 py-2 rounded-xl bg-studio/80 border border-neon/30 flex items-center gap-1.5 shadow-[0_0_15px_rgba(57,255,20,0.12)] whitespace-nowrap">
                         <span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>
                         <span class="text-slate-400 uppercase">LIVE ENGINES:</span>
-                        <span id="arcade-live-engines-count" class="text-white font-bold">18 ONLINE</span>
+                        <span id="arcade-live-engines-count" class="text-white font-bold">19 ONLINE</span>
                     </div>
                     <div class="px-2.5 py-2 rounded-xl bg-studio/80 border border-white/10 hidden xl:flex items-center gap-1.5 whitespace-nowrap">
                         <span class="text-slate-400 uppercase">CATALOG:</span>
@@ -876,6 +876,31 @@
                     <circle cx="8" cy="16" r="1.4" fill="#06b6d4" stroke="none"/>
                     <circle cx="16" cy="16" r="1.4" fill="#06b6d4" stroke="none"/>
                 </svg>`
+            },
+            {
+                id: 'terminal-shut-the-box',
+                title: 'Terminal Shut the Box',
+                subtitle: '9-Tile Dice Probability // 512-State EV',
+                category: 'puzzles',
+                categoryLabel: 'DAILY PUZZLES',
+                sportId: null,
+                bestStorageKey: 'terminal_best_shut_the_box',
+                bestFormat: 'lowScore',
+                href: 'shut-the-box/index.html',
+                status: 'live',
+                featured: false,
+                ctaLabel: 'Shut The Box',
+                accent: 'emeraldAmber',
+                tags: ['shut the box', 'shut-the-box', '9-tile', 'dice', 'probability', 'combinatorics', 'ev', 'daily', 'puzzle', 'bot'],
+                description: 'Classic 9-tile dice probability & combinatorics. Exact 512-state EV grader, Daily Slate, and VS Quant Bot.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-emerald-400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2.5" y="4" width="19" height="16" rx="3"/>
+                    <rect x="5" y="6.5" width="3.5" height="6" rx="0.8" fill="#10b981" stroke="none"/>
+                    <rect x="10.25" y="6.5" width="3.5" height="6" rx="0.8" fill="#06b6d4" stroke="none"/>
+                    <rect x="15.5" y="6.5" width="3.5" height="6" rx="0.8" fill="#f59e0b" stroke="none"/>
+                    <circle cx="9" cy="16.5" r="1.3" fill="#f59e0b" stroke="none"/>
+                    <circle cx="15" cy="16.5" r="1.3" fill="#39ff14" stroke="none"/>
+                </svg>`
             }
         ];
 
@@ -988,6 +1013,15 @@
                 pill: 'bg-[#FFB000]/12 border-[#FFB000]/40 text-[#FFB000]',
                 titleHover: 'group-hover:text-[#33FF66]',
                 ctaBtn: 'bg-[#33FF66]/15 hover:bg-[#33FF66] text-[#33FF66] hover:text-[#050A06] border border-[#33FF66]/50'
+            },
+            emeraldAmber: {
+                cardBorderHover: 'hover:border-emerald-400/65 hover:shadow-[0_0_26px_rgba(16,185,129,0.18)]',
+                spotlightBorder: 'border-emerald-400/45 hover:border-amber-400 shadow-[0_0_25px_rgba(16,185,129,0.14)]',
+                glowOrb: 'bg-gradient-to-br from-emerald-500/14 to-amber-500/14 group-hover:from-emerald-500/24 group-hover:to-amber-500/22',
+                iconBox: 'border-emerald-400/40 shadow-[0_0_18px_rgba(16,185,129,0.24)]',
+                pill: 'bg-emerald-500/10 border-amber-400/35 text-emerald-300',
+                titleHover: 'group-hover:text-emerald-400',
+                ctaBtn: 'bg-emerald-500/15 hover:bg-emerald-400 text-emerald-300 hover:text-background border border-emerald-400/45'
             }
         };
 
@@ -1004,7 +1038,17 @@
             if (game.bestStorageKey) {
                 try {
                     const raw = localStorage.getItem(game.bestStorageKey);
-                    if (!raw) return null;
+                    if (raw === null || raw.trim() === '') return null;
+                    if (game.bestFormat === 'lowScore') {
+                        const trimmed = raw.trim();
+                        const num = trimmed.startsWith('{')
+                            ? Number(JSON.parse(trimmed).score)
+                            : Number(trimmed);
+                        if (Number.isFinite(num) && num >= 0) {
+                            return num === 0 ? '0 (SHUT!)' : `${num.toLocaleString()} PTS`;
+                        }
+                        return null;
+                    }
                     let val = 0;
                     if (raw.trim().startsWith('{')) {
                         const parsed = JSON.parse(raw);
@@ -1221,6 +1265,17 @@
                 type: 'points',
                 accentText: 'text-amberAccent',
                 borderHover: 'hover:border-amberAccent/50'
+            },
+            {
+                gameTitle: 'Shut the Box',
+                href: 'shut-the-box/index.html',
+                table: 'shut_the_box_leaderboard',
+                orderCol: 'score',
+                orderAsc: true,
+                secondaryOrderCol: 'ev_accuracy',
+                type: 'lowScore',
+                accentText: 'text-emerald-400',
+                borderHover: 'hover:border-emerald-400/50'
             }
         ];
 
@@ -1285,6 +1340,11 @@
                 const pts = Number(row.score ?? 0);
                 return `${(Number.isFinite(pts) ? pts : 0).toLocaleString()} PTS`;
             }
+            if (cfg.type === 'lowScore') {
+                const pts = Number(row.score ?? 45);
+                if (!Number.isFinite(pts)) return 'ACTIVE';
+                return pts === 0 ? '0 (SHUT)' : `${pts.toLocaleString()} PTS`;
+            }
             return 'ACTIVE';
         }
 
@@ -1315,7 +1375,7 @@
                 let q = dbClient
                     .from(cfg.table)
                     .select('*')
-                    .order(cfg.orderCol, { ascending: false });
+                    .order(cfg.orderCol, { ascending: Boolean(cfg.orderAsc) });
                 if (cfg.secondaryOrderCol) {
                     q = q.order(cfg.secondaryOrderCol, { ascending: false });
                 }

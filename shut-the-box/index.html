@@ -1,0 +1,1774 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#020617">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Terminal Arcade">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0%25' stop-color='%2310b981'/%3E%3Cstop offset='55%25' stop-color='%2306b6d4'/%3E%3Cstop offset='100%25' stop-color='%23f59e0b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%23020617'/%3E%3Crect x='9' y='11' width='46' height='42' rx='8' fill='%230f172a' stroke='url(%23g)' stroke-width='3'/%3E%3Crect x='14' y='16' width='10' height='16' rx='2.5' fill='%2310b981'/%3E%3Crect x='27' y='16' width='10' height='16' rx='2.5' fill='%2306b6d4'/%3E%3Crect x='40' y='16' width='10' height='16' rx='2.5' fill='%23f59e0b'/%3E%3Ccircle cx='24' cy='43' r='3.5' fill='%23e0f2fe'/%3E%3Ccircle cx='40' cy='43' r='3.5' fill='%2339ff14'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/png" href="/assets/icons/arcade-icon.png">
+    <link rel="apple-touch-icon" href="/assets/icons/arcade-icon.png">
+    <link rel="manifest" href="/arcade-manifest.json">
+    <title>Terminal Shut the Box // 9-Tile Dice Probability | Terminal Arcade</title>
+    <meta name="description" content="Terminal Shut the Box: classic 9-tile dice probability and combinatorics with an exact 512-state EV grader, Daily Seeded Slate, Solo Classic, and VS. Quant Bot.">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Oswald:wght@700;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        background: '#020617',
+                        studio: '#0f172a',
+                        terminal: '#0f172a',
+                        neon: '#39ff14',
+                        cyanAccent: '#06b6d4',
+                        purpleAccent: '#a855f7',
+                        amberAccent: '#f59e0b',
+                        redAccent: '#ef4444',
+                        brand: { DEFAULT: '#f59e0b', hover: '#d97706' }
+                    },
+                    fontFamily: {
+                        heading: ['Montserrat', 'sans-serif'],
+                        mono: ['"Space Mono"', 'monospace'],
+                        sans: ['"Inter"', 'sans-serif'],
+                        impact: ['Oswald', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+
+        /* Crisp 300ms 3D Dice Tumble Animation */
+        @keyframes stbDiceTumble {
+            0%   { transform: perspective(420px) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(1); }
+            28%  { transform: perspective(420px) rotateX(125deg) rotateY(-60deg) rotateZ(14deg) translateY(-8px) scale(0.92); }
+            58%  { transform: perspective(420px) rotateX(255deg) rotateY(65deg) rotateZ(-11deg) translateY(-4px) scale(1.06); }
+            84%  { transform: perspective(420px) rotateX(348deg) rotateY(-10deg) rotateZ(3deg) translateY(1px) scale(0.98); }
+            100% { transform: perspective(420px) rotateX(360deg) rotateY(0deg) rotateZ(0deg) scale(1); }
+        }
+        .stb-die-rolling {
+            animation: stbDiceTumble 290ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            will-change: transform;
+        }
+
+        /* 9 Hinged 3D Flip Tiles */
+        .stb-tile-slot {
+            perspective: 720px;
+            position: relative;
+        }
+        .stb-tile-btn {
+            transform-origin: top center;
+            transform-style: preserve-3d;
+            transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, border-color 180ms ease, background 180ms ease, opacity 180ms ease;
+            will-change: transform;
+        }
+
+        /* TERMINAL NEON Theme — Tiles */
+        .stb-tile-neon {
+            background: linear-gradient(180deg, #172542 0%, #0f172a 55%, #070d1d 100%);
+            border: 2px solid rgba(56, 189, 248, 0.36);
+            color: #e0f2fe;
+            box-shadow:
+                inset 0 2px 3px rgba(255, 255, 255, 0.1),
+                inset 0 -5px 10px rgba(0, 0, 0, 0.65),
+                0 8px 16px rgba(2, 6, 23, 0.72),
+                0 0 12px rgba(6, 182, 212, 0.12);
+        }
+        .stb-tile-neon .stb-tile-num {
+            text-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+        }
+        .stb-tile-neon:hover:not(:disabled):not(.stb-tile-shut) {
+            border-color: rgba(34, 211, 238, 0.9);
+            transform: translateY(-3px);
+            box-shadow:
+                inset 0 2px 3px rgba(255, 255, 255, 0.16),
+                0 10px 20px rgba(6, 182, 212, 0.28);
+        }
+        .stb-tile-neon.stb-tile-selected {
+            background: linear-gradient(180deg, #0c3347 0%, #0a2538 60%, #051827 100%);
+            border-color: #22d3ee;
+            color: #ffffff;
+            transform: translateY(-7px) scale(1.03);
+            box-shadow:
+                0 0 0 2px rgba(245, 158, 11, 0.72),
+                0 12px 24px rgba(6, 182, 212, 0.42),
+                inset 0 0 18px rgba(34, 211, 238, 0.25);
+        }
+        .stb-tile-neon.stb-tile-hint:not(.stb-tile-selected) {
+            border-color: rgba(57, 255, 20, 0.78);
+            box-shadow:
+                0 0 0 1px rgba(57, 255, 20, 0.45),
+                0 0 16px rgba(57, 255, 20, 0.28),
+                inset 0 0 12px rgba(57, 255, 20, 0.12);
+        }
+        .stb-tile-neon.stb-tile-shut {
+            background: linear-gradient(180deg, #060b16 0%, #091224 100%);
+            border-color: rgba(16, 185, 129, 0.28);
+            color: rgba(16, 185, 129, 0.36);
+            transform: rotateX(-68deg) translateY(-2px);
+            box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.85);
+            opacity: 0.75;
+        }
+        .stb-tile-neon.stb-tile-shut .stb-tile-num {
+            text-shadow: none;
+        }
+
+        /* CLASSIC CRISP Theme — Warm Vintage Ivory / English Pub Wood Tiles */
+        .stb-tile-classic {
+            background: linear-gradient(180deg, #fdfaf0 0%, #f5ecd6 55%, #e5d5b3 100%);
+            border: 2px solid #9a6b39;
+            color: #1f160c;
+            box-shadow:
+                inset 0 2px 3px rgba(255, 255, 255, 0.92),
+                inset 0 -5px 8px rgba(120, 74, 28, 0.22),
+                0 8px 16px rgba(2, 6, 23, 0.56);
+        }
+        .stb-tile-classic .stb-tile-num {
+            text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+        }
+        .stb-tile-classic:hover:not(:disabled):not(.stb-tile-shut) {
+            border-color: #d97706;
+            transform: translateY(-3px);
+            box-shadow:
+                inset 0 2px 4px rgba(255, 255, 255, 0.95),
+                0 10px 20px rgba(245, 158, 11, 0.32);
+        }
+        .stb-tile-classic.stb-tile-selected {
+            background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 65%, #fde68a 100%);
+            border-color: #f59e0b;
+            color: #78350f;
+            transform: translateY(-7px) scale(1.03);
+            box-shadow:
+                0 0 0 2px #06b6d4,
+                0 12px 24px rgba(245, 158, 11, 0.45);
+        }
+        .stb-tile-classic.stb-tile-hint:not(.stb-tile-selected) {
+            border-color: #10b981;
+            box-shadow:
+                0 0 0 2px rgba(16, 185, 129, 0.7),
+                0 0 18px rgba(16, 185, 129, 0.35);
+        }
+        .stb-tile-classic.stb-tile-shut {
+            background: linear-gradient(180deg, #523217 0%, #3a210d 100%);
+            border-color: #78491f;
+            color: rgba(245, 222, 179, 0.35);
+            transform: rotateX(-68deg) translateY(-2px);
+            box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.65);
+            opacity: 0.82;
+        }
+        .stb-tile-classic.stb-tile-shut .stb-tile-num {
+            text-shadow: none;
+        }
+
+        /* Hinge Rail Style */
+        .stb-hinge-rail-neon {
+            background: linear-gradient(90deg, #0f172a, #1e293b 50%, #0f172a);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+        }
+        .stb-hinge-rail-classic {
+            background: linear-gradient(90deg, #4b2d14, #7c4a1f 50%, #4b2d14);
+            border: 1px solid rgba(217, 155, 82, 0.45);
+        }
+
+        /* Die Face Surface Styles: TERMINAL NEON vs CLASSIC CRISP */
+        .stb-die-neon {
+            background: linear-gradient(145deg, #16233d 0%, #0f172a 55%, #060d1f 100%);
+            border: 2px solid rgba(56, 189, 248, 0.42);
+            box-shadow:
+                inset 0 2px 3px rgba(255, 255, 255, 0.1),
+                inset 0 -4px 8px rgba(0, 0, 0, 0.65),
+                0 10px 22px rgba(2, 6, 23, 0.72),
+                0 0 18px rgba(6, 182, 212, 0.16);
+        }
+        .stb-die-classic {
+            background: linear-gradient(145deg, #ffffff 0%, #faf6eb 60%, #e7dec8 100%);
+            border: 2px solid #cbd5e1;
+            box-shadow:
+                inset 0 2px 3px rgba(255, 255, 255, 0.96),
+                inset 0 -4px 7px rgba(15, 23, 42, 0.16),
+                0 10px 20px rgba(2, 6, 23, 0.56);
+        }
+        .stb-pip-neon {
+            fill: #e0f2fe;
+            filter: drop-shadow(0 0 4px rgba(34, 211, 238, 0.95));
+        }
+        .stb-pip-neon-ace {
+            fill: #39ff14;
+            filter: drop-shadow(0 0 6px rgba(57, 255, 20, 0.9));
+        }
+        .stb-pip-classic {
+            fill: #1c1917;
+        }
+        .stb-pip-classic-ace {
+            fill: #dc2626;
+        }
+
+        /* Compact Desktop Single-Viewport Fit */
+        @media (max-height: 920px) and (min-width: 1024px) {
+            #stb-main { padding-top: 0.45rem !important; padding-bottom: 0.45rem !important; gap: 0.5rem !important; }
+            #stb-header { padding: 0.55rem 0.9rem !important; }
+            #stb-hud-strip { margin-top: 0.4rem !important; padding-top: 0.4rem !important; }
+            #stb-hud-strip > div { padding: 0.28rem 0.6rem !important; }
+            #stb-felt-box { padding: 0.85rem 1.05rem !important; gap: 0.75rem !important; }
+            .stb-tile-btn { height: 6.4rem !important; }
+            .stb-die-box { width: 4.5rem !important; height: 4.5rem !important; }
+        }
+        @media (max-height: 760px) and (min-width: 1024px) {
+            .stb-tile-btn { height: 5.4rem !important; }
+            .stb-die-box { width: 4rem !important; height: 4rem !important; }
+        }
+
+        /* Mobile-First Zero-Scroll Fit (375px - 430px) */
+        @media (max-width: 767px) {
+            #stb-main {
+                padding: 0.35rem 0.35rem calc(0.45rem + env(safe-area-inset-bottom, 0px)) !important;
+                gap: 0.4rem !important;
+            }
+            #stb-header {
+                padding: 0.45rem 0.5rem !important;
+                border-radius: 0.95rem !important;
+            }
+            #stb-hud-strip {
+                margin-top: 0.35rem !important;
+                padding-top: 0.35rem !important;
+                gap: 0.22rem !important;
+            }
+            #stb-hud-strip > div {
+                padding: 0.22rem 0.2rem !important;
+                border-radius: 0.55rem !important;
+            }
+            #stb-felt-box {
+                padding: 0.6rem 0.42rem !important;
+                border-radius: 1rem !important;
+                gap: 0.55rem !important;
+            }
+            #stb-tiles-grid {
+                gap: 0.2rem !important;
+            }
+            .stb-tile-btn {
+                height: 4.35rem !important;
+                border-radius: 0.5rem !important;
+                border-width: 1.5px !important;
+            }
+            .stb-tile-neon.stb-tile-selected,
+            .stb-tile-classic.stb-tile-selected {
+                transform: translateY(-4px) scale(1.02) !important;
+            }
+            .stb-tile-num {
+                font-size: 1.25rem !important;
+            }
+            .stb-die-box {
+                width: 3.75rem !important;
+                height: 3.75rem !important;
+                border-radius: 0.8rem !important;
+            }
+        }
+    </style>
+</head>
+<body data-state="playing" class="bg-background text-slate-300 font-sans antialiased min-h-screen flex flex-col selection:bg-cyanAccent selection:text-background relative overflow-x-clip">
+
+    <!-- Ambient Cyber Glows -->
+    <div class="fixed top-0 left-1/2 -translate-x-1/2 w-[720px] h-[340px] bg-emerald-500/10 blur-[150px] rounded-full pointer-events-none -z-10"></div>
+    <div class="fixed bottom-0 right-0 w-[560px] h-[420px] bg-amberAccent/10 blur-[150px] rounded-full pointer-events-none -z-10"></div>
+
+    <!-- GLOBAL NAVBAR -->
+    <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
+
+    <!-- MAIN CONTENT -->
+    <main id="stb-main" class="flex-grow max-w-6xl mx-auto w-full px-2 sm:px-5 lg:px-6 py-3 sm:py-3.5 relative z-10 flex flex-col gap-3">
+
+        <!-- TOP COMPACT HEADER & TELEMETRY BAR -->
+        <header id="stb-header" class="bg-studio/90 backdrop-blur-xl border border-white/10 rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3 shadow-2xl">
+            <div class="flex flex-col gap-2">
+                <!-- Row 1: Back + Title + Desktop Utility Cluster -->
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <a href="../games.html" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 hover:border-emerald-400/50 text-slate-300 hover:text-white font-mono text-[10px] font-bold uppercase tracking-wider transition-all no-underline shrink-0 whitespace-nowrap">
+                            <span aria-hidden="true">←</span>
+                            <span class="hidden sm:inline">BACK TO ARCADE</span>
+                            <span class="sm:hidden">ARCADE</span>
+                        </a>
+                        <div class="min-w-0">
+                            <h1 class="font-impact text-base sm:text-2xl font-black text-white uppercase tracking-widest leading-none truncate">
+                                TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-cyanAccent to-amberAccent">SHUT THE BOX</span>
+                            </h1>
+                        </div>
+                    </div>
+
+                    <!-- Desktop Utility Cluster (moves inline with modes on small mobile) -->
+                    <div class="hidden sm:flex items-center gap-1.5 shrink-0">
+                        <button id="btn-toggle-sfx" type="button" onclick="toggleSoundFx()" aria-label="Toggle Sound FX" aria-pressed="true" title="Sound FX" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent/25 border border-cyanAccent/40 text-cyan-300 font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                            <span id="sfx-icon" aria-hidden="true">🔊</span>
+                            <span id="sfx-label" class="hidden md:inline">SFX: ON</span>
+                        </button>
+
+                        <button id="btn-open-leaderboard" type="button" onclick="openLeaderboardModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amberAccent/15 hover:bg-amberAccent text-amberAccent hover:text-background border border-amberAccent/40 font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                            <span aria-hidden="true">🏆</span>
+                            <span>LEADERBOARD</span>
+                        </button>
+
+                        <button id="btn-open-theme" type="button" onclick="openThemeStudio()" title="Table &amp; Card Studio Themes" aria-label="Open Table &amp; Card Studio Themes" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 border border-white/15 hover:border-cyanAccent/60 text-sm transition-all cursor-pointer shrink-0">
+                            🎨
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Row 2: Mode Switcher (+ Mobile Utility Icons) + Scoring Toggle + Quant Hint -->
+                <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+                    <div class="flex items-center justify-between sm:justify-start gap-1.5 w-full sm:w-auto">
+                        <!-- Mode Switcher -->
+                        <div class="inline-flex items-center p-0.5 rounded-lg bg-background/90 border border-white/10 font-mono text-[9px] sm:text-[10px] font-bold" role="group" aria-label="Game Mode">
+                            <button id="btn-mode-daily" type="button" onclick="switchMode('daily')" class="px-2 sm:px-2.5 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                                <span class="sm:hidden">DAILY</span><span class="hidden sm:inline">DAILY SLATE</span> <span id="mode-daily-date" class="hidden md:inline"></span>
+                            </button>
+                            <button id="btn-mode-classic" type="button" onclick="switchMode('classic')" class="px-2 sm:px-2.5 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                                <span class="sm:hidden">SOLO</span><span class="hidden sm:inline">SOLO CLASSIC</span>
+                            </button>
+                            <button id="btn-mode-bot" type="button" onclick="switchMode('bot')" class="px-2 sm:px-2.5 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                                <span class="sm:hidden">VS BOT</span><span class="hidden sm:inline">VS. QUANT BOT</span>
+                            </button>
+                        </div>
+
+                        <!-- Mobile Compact Utility Icons -->
+                        <div class="flex sm:hidden items-center gap-1 shrink-0">
+                            <button type="button" onclick="toggleSoundFx()" aria-label="Toggle Sound FX" class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-cyanAccent/15 border border-cyanAccent/40 text-cyan-300 text-xs cursor-pointer">
+                                <span id="sfx-icon-mobile" aria-hidden="true">🔊</span>
+                            </button>
+                            <button type="button" onclick="openLeaderboardModal()" aria-label="Open Leaderboard" class="inline-flex items-center justify-center px-1.5 h-7 rounded-lg bg-amberAccent/15 border border-amberAccent/40 text-amberAccent font-mono text-[9px] font-black cursor-pointer">
+                                🏆
+                            </button>
+                            <button type="button" onclick="openThemeStudio()" aria-label="Open Themes" class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-white/5 border border-white/15 text-xs cursor-pointer">
+                                🎨
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Scoring Toggle + Quant Hint -->
+                    <div class="flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto">
+                        <div class="inline-flex items-center p-0.5 rounded-lg bg-background/90 border border-white/10 font-mono text-[9px] sm:text-[10px] font-bold" role="group" aria-label="Scoring Rules">
+                            <button id="btn-score-sum" type="button" onclick="switchScoringMode('sum')" class="px-2 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                                SUM SCORE
+                            </button>
+                            <button id="btn-score-classic" type="button" onclick="switchScoringMode('classic')" class="px-2 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                                CLASSIC DIGITS
+                            </button>
+                        </div>
+
+                        <button id="btn-quant-hint" type="button" onclick="toggleQuantHint()" title="Quant EV Hint (Solo Classic only)" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all whitespace-nowrap">
+                            <span id="hint-icon" aria-hidden="true">🔒</span>
+                            <span id="hint-label">QUANT HINT</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live 5-Metric Telemetry Strip -->
+            <div id="stb-hud-strip" class="mt-2.5 pt-2.5 border-t border-white/10 grid grid-cols-5 gap-1.5 sm:gap-2.5 font-mono">
+                <div class="rounded-xl bg-background/75 border border-white/10 px-2 sm:px-3 py-1.5 flex flex-col justify-center">
+                    <span class="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-wider truncate">REMAINING</span>
+                    <span id="hud-remaining" class="text-xs sm:text-base font-black text-white tabular-nums leading-tight truncate">45</span>
+                </div>
+                <div class="rounded-xl bg-background/75 border border-white/10 px-2 sm:px-3 py-1.5 flex flex-col justify-center">
+                    <span class="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-wider truncate">TILES SHUT</span>
+                    <span id="hud-tiles-shut" class="text-xs sm:text-base font-black text-emerald-400 tabular-nums leading-tight">0/9</span>
+                </div>
+                <div class="rounded-xl bg-background/75 border border-white/10 px-2 sm:px-3 py-1.5 flex flex-col justify-center">
+                    <span class="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-wider truncate">ROLL TARGET</span>
+                    <span id="hud-roll-target" class="text-xs sm:text-base font-black text-cyanAccent tabular-nums leading-tight">--</span>
+                </div>
+                <div class="rounded-xl bg-background/75 border border-white/10 px-2 sm:px-3 py-1.5 flex flex-col justify-center">
+                    <span class="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-wider truncate">EV ACCURACY</span>
+                    <span id="hud-ev-accuracy" class="text-xs sm:text-base font-black text-amberAccent tabular-nums leading-tight">--</span>
+                </div>
+                <div class="rounded-xl bg-background/75 border border-white/10 px-2 sm:px-3 py-1.5 flex flex-col justify-center">
+                    <span class="text-[8px] sm:text-[9px] font-bold text-slate-400 uppercase tracking-wider truncate">BEST</span>
+                    <span id="hud-best" class="text-xs sm:text-base font-black text-neon tabular-nums leading-tight truncate">--</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- ZERO-SCROLL FELT BOX ARENA (SYNCED WITH TABLE & CARD STUDIO) -->
+        <section id="stb-felt-box" data-tce-table-surface class="flex-1 rounded-2xl border border-white/15 bg-studio/90 shadow-2xl p-3 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 relative overflow-hidden">
+
+            <!-- TOP ROW: 9 HINGED FLIP TILES (1 through 9) -->
+            <div class="w-full">
+                <!-- Hinge Rail -->
+                <div id="stb-hinge-rail" class="stb-hinge-rail-neon h-2.5 sm:h-3 rounded-full mb-1.5 sm:mb-2 flex items-center justify-around px-3 shadow-inner" aria-hidden="true">
+                    <span class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-white/30"></span>
+                </div>
+
+                <!-- 9 Single-Row Responsive Tiles -->
+                <div id="stb-tiles-grid" class="grid grid-cols-9 gap-1 sm:gap-2.5 w-full" role="group" aria-label="Shut the Box Tiles 1 to 9">
+                    <!-- Populated dynamically by renderTiles() -->
+                </div>
+            </div>
+
+            <!-- MIDDLE LIVE SELECTION + EV FEEDBACK + VS BOT STRIP -->
+            <div class="flex flex-col gap-2">
+                <div class="rounded-xl bg-background/70 backdrop-blur-md border border-white/10 px-2.5 sm:px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 font-mono">
+                    <!-- Left: Selection Progress + 1-Tap Commit Toggle -->
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span id="stb-selection-pill" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[10px] sm:text-xs font-black tracking-wider text-slate-200 tabular-nums">
+                            SELECTED: <strong id="sel-sum-val" class="text-white">0</strong> / TARGET: <strong id="sel-target-val" class="text-cyanAccent">--</strong>
+                        </span>
+
+                        <button id="btn-one-tap" type="button" onclick="toggleOneTapCommit()" aria-pressed="false" title="Automatically shut tiles as soon as your selection matches the roll sum" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                            <span aria-hidden="true">⚡</span>
+                            <span id="one-tap-label">1-TAP: OFF</span>
+                        </button>
+                    </div>
+
+                    <!-- Right: Exact 512-State DP EV Feedback Readout -->
+                    <div id="stb-ev-feedback" class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-cyan-300 truncate max-w-full">
+                        ROLL DICE TO BEGIN — KEYS 1-9 SELECT, SPACE ROLLS
+                    </div>
+                </div>
+
+                <!-- VS. QUANT BOT Head-to-Head Bar (Visible only in VS. QUANT BOT mode) -->
+                <div id="bot-scoreboard-bar" class="hidden grid-cols-2 gap-2 font-mono">
+                    <div id="bot-card-you" class="rounded-xl bg-background/80 border border-cyanAccent px-3 py-1.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2 h-2 rounded-full bg-cyanAccent shrink-0"></span>
+                            <span class="text-[10px] sm:text-xs font-black text-white uppercase tracking-wider truncate">YOU</span>
+                        </div>
+                        <span id="bot-hud-you" class="text-xs sm:text-sm font-black text-cyanAccent tabular-nums">45 (0/9)</span>
+                    </div>
+                    <div id="bot-card-cpu" class="rounded-xl bg-background/80 border border-white/10 px-3 py-1.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2 h-2 rounded-full bg-amberAccent shrink-0"></span>
+                            <span class="text-[10px] sm:text-xs font-black text-amberAccent uppercase tracking-wider truncate">BOT_QUANT</span>
+                        </div>
+                        <span id="bot-hud-cpu" class="text-xs sm:text-sm font-black text-slate-300 tabular-nums">WAITING</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BOTTOM TRAY: SNAPPY DICE ARENA & ACTION DOCK -->
+            <div class="rounded-2xl bg-background/45 backdrop-blur-sm border border-white/10 px-3 py-3 sm:px-5 sm:py-4 flex flex-col md:flex-row items-center justify-between gap-3 sm:gap-4">
+
+                <!-- Left/Center: Dice Tray + 1-Die Endgame Indicator -->
+                <div class="flex flex-col items-center justify-center gap-2 w-full md:w-auto md:min-w-[230px]">
+                    <div class="flex items-center gap-2 h-5">
+                        <span id="stb-endgame-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amberAccent/20 border border-amberAccent/60 text-amberAccent font-mono text-[9px] sm:text-[10px] font-black uppercase tracking-widest shadow-[0_0_12px_rgba(245,158,11,0.3)]">
+                            ⚡ 1-DIE ENDGAME (SUM ≤ 6)
+                        </span>
+                        <span id="stb-dice-meta" class="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                            2 DICE ACTIVE
+                        </span>
+                    </div>
+
+                    <div id="stb-dice-tray" class="flex items-center justify-center gap-3 sm:gap-4 min-h-[4.25rem] sm:min-h-[5rem]">
+                        <!-- Populated dynamically by renderDiceTray() -->
+                    </div>
+                </div>
+
+                <!-- Right: Primary Action Dock -->
+                <div class="flex flex-col gap-2 w-full md:flex-1 md:max-w-lg">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-roll-dice" type="button" onclick="handleRollClick()" class="w-full py-3 sm:py-3.5 px-3 rounded-xl bg-gradient-to-r from-emerald-400 via-cyanAccent to-neon text-background font-heading font-black text-xs sm:text-sm uppercase tracking-widest shadow-[0_0_24px_rgba(16,185,129,0.35)] hover:brightness-110 active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none transition-all cursor-pointer flex items-center justify-center gap-1.5">
+                            <span id="btn-roll-label">ROLL DICE</span>
+                            <span class="hidden sm:inline font-mono text-[10px] opacity-80">[SPACE]</span>
+                        </button>
+
+                        <button id="btn-shut-selected" type="button" onclick="handleCommitClick()" disabled class="w-full py-3 sm:py-3.5 px-3 rounded-xl bg-amberAccent/20 border border-amberAccent/40 text-amberAccent font-heading font-black text-xs sm:text-sm uppercase tracking-widest hover:brightness-110 active:scale-[0.98] disabled:opacity-35 disabled:cursor-not-allowed transition-all cursor-pointer flex items-center justify-center gap-1.5">
+                            <span id="btn-shut-label">SHUT SELECTED</span>
+                            <span class="hidden sm:inline font-mono text-[10px] opacity-80">[ENTER]</span>
+                        </button>
+                    </div>
+
+                    <!-- Utility Dock Row: Clear Selection, New Round, Theme -->
+                    <div class="grid grid-cols-3 gap-2 font-mono text-[10px] sm:text-[11px] font-bold">
+                        <button id="btn-clear-sel" type="button" onclick="clearSelection()" disabled class="py-2 px-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed uppercase tracking-wider transition-all cursor-pointer">
+                            CLEAR
+                        </button>
+                        <button id="btn-new-round" type="button" onclick="handleNewRound()" class="py-2 px-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-emerald-400/50 text-slate-200 hover:text-white uppercase tracking-wider transition-all cursor-pointer">
+                            NEW ROUND
+                        </button>
+                        <button id="btn-dock-theme" type="button" onclick="openThemeStudio()" class="py-2 px-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-cyanAccent/50 text-cyan-300 hover:text-white uppercase tracking-wider transition-all cursor-pointer">
+                            🎨 THEME
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- POST-GAME RESULTS MODAL -->
+    <div id="stb-results-modal" role="dialog" aria-modal="true" aria-labelledby="results-modal-title" class="hidden pointer-events-none fixed inset-0 z-[110] items-center justify-center p-3 sm:p-5 bg-background/85 backdrop-blur-xl">
+        <div class="w-full max-w-md rounded-3xl bg-gradient-to-br from-studio via-background to-background border border-emerald-400/40 shadow-[0_30px_90px_rgba(0,0,0,0.85),0_0_45px_rgba(16,185,129,0.2)] p-5 sm:p-6">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <p id="results-mode-tag" class="font-mono text-[10px] font-bold uppercase tracking-widest text-cyanAccent">DAILY SLATE COMPLETE</p>
+                    <h2 id="results-modal-title" class="font-impact text-2xl sm:text-3xl font-black text-white uppercase tracking-wider mt-0.5">ROUND COMPLETE</h2>
+                </div>
+                <button type="button" onclick="closeResultsModal()" aria-label="Close Results" class="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-slate-300 hover:text-white flex items-center justify-center text-xs font-bold cursor-pointer">
+                    ✕
+                </button>
+            </div>
+
+            <!-- BOX SHUT Badge / Rank Tier -->
+            <div id="results-shut-banner" class="hidden mt-3 px-3.5 py-2 rounded-xl bg-neon/15 border border-neon/50 text-neon font-mono text-xs sm:text-sm font-black uppercase tracking-widest text-center shadow-[0_0_24px_rgba(57,255,20,0.22)]">
+                🏆 BOX SHUT // 0 PTS — PERFECT CLEAR!
+            </div>
+
+            <span id="results-rank-tier" class="block font-mono text-sm sm:text-base font-black mt-2 text-emerald-400">QUANT ELITE</span>
+
+            <!-- Dual Score + Tiles + EV Accuracy Grid -->
+            <div class="grid grid-cols-2 gap-2.5 mt-3 font-mono">
+                <div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">
+                    <span class="block text-[9px] text-slate-400 uppercase tracking-wider">SUM SCORE</span>
+                    <span id="results-sum-score" class="block text-xl sm:text-2xl font-black text-white tabular-nums mt-0.5">0</span>
+                </div>
+                <div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">
+                    <span class="block text-[9px] text-slate-400 uppercase tracking-wider">CLASSIC DIGITS</span>
+                    <span id="results-classic-score" class="block text-xl sm:text-2xl font-black text-amberAccent tabular-nums mt-0.5">0</span>
+                </div>
+                <div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">
+                    <span class="block text-[9px] text-slate-400 uppercase tracking-wider">TILES CLEARED</span>
+                    <span id="results-tiles-cleared" class="block text-lg font-black text-emerald-400 tabular-nums mt-0.5">9/9</span>
+                </div>
+                <div class="rounded-xl bg-white/[0.04] border border-white/10 p-3">
+                    <span class="block text-[9px] text-slate-400 uppercase tracking-wider">EV ACCURACY</span>
+                    <span id="results-ev-accuracy" class="block text-lg font-black text-cyanAccent tabular-nums mt-0.5">100%</span>
+                </div>
+            </div>
+
+            <!-- VS. QUANT BOT Verdict (hidden in solo/daily) -->
+            <div id="results-bot-verdict" class="hidden mt-3 px-3 py-2.5 rounded-xl border font-mono text-xs font-black uppercase tracking-wider text-center"></div>
+
+            <!-- Shareable Summary Box -->
+            <pre id="results-share-text" class="mt-3 p-3 rounded-xl bg-background/80 border border-white/10 font-mono text-[10px] sm:text-[11px] text-slate-300 whitespace-pre-wrap leading-relaxed select-all"></pre>
+
+            <p id="results-sync-status" class="mt-2 font-mono text-[10px] text-slate-400 text-center">Syncing to shut_the_box_leaderboard...</p>
+
+            <div class="grid grid-cols-2 gap-2.5 mt-4">
+                <button id="btn-copy-results" type="button" onclick="copyResultsSummary()" class="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
+                    📋 COPY SUMMARY
+                </button>
+                <button id="btn-play-again" type="button" onclick="playAgainFromResults()" class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-400 to-cyanAccent text-background font-mono text-xs font-black uppercase tracking-wider hover:brightness-110 transition-all cursor-pointer">
+                    PLAY AGAIN
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GLOBAL LEADERBOARD MODAL -->
+    <div id="stb-leaderboard-modal" role="dialog" aria-modal="true" aria-labelledby="lb-modal-title" class="hidden pointer-events-none fixed inset-0 z-[110] items-center justify-center p-3 sm:p-5 bg-background/85 backdrop-blur-xl">
+        <div class="w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden rounded-3xl bg-gradient-to-br from-studio via-background to-background border border-amberAccent/40 shadow-[0_30px_90px_rgba(0,0,0,0.85)]">
+            <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+                <div>
+                    <p class="font-mono text-[10px] font-bold text-amberAccent uppercase tracking-widest">LOWEST SCORE WINS // 0 = BOX SHUT</p>
+                    <h2 id="lb-modal-title" class="font-heading text-base sm:text-lg font-black text-white uppercase tracking-wider">SHUT THE BOX HALL OF FAME</h2>
+                </div>
+                <button type="button" onclick="closeLeaderboardModal()" aria-label="Close Leaderboard" class="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-slate-300 hover:text-white flex items-center justify-center text-xs font-bold cursor-pointer">
+                    ✕
+                </button>
+            </div>
+            <div class="overflow-y-auto flex-1 p-4">
+                <table class="w-full font-mono text-xs">
+                    <thead>
+                        <tr class="text-slate-400 border-b border-white/10 text-[10px] uppercase tracking-wider">
+                            <th class="py-2 px-2 text-left">RANK</th>
+                            <th class="py-2 px-2 text-left">OPERATOR</th>
+                            <th class="py-2 px-2 text-left">MODE</th>
+                            <th class="py-2 px-2 text-right">SCORE</th>
+                            <th class="py-2 px-2 text-right hidden sm:table-cell">TILES</th>
+                            <th class="py-2 px-2 text-right">EV ACC</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stb-leaderboard-tbody" class="divide-y divide-white/5">
+                        <tr><td colspan="6" class="py-8 text-center text-slate-400">Loading leaderboard...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <footer id="global-footer" class="bg-background py-12 border-t border-white/10 mt-auto relative z-20"></footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script src="../assets/js/components.js"></script>
+    <script src="../assets/js/card-engine.js"></script>
+    <script src="shut-the-box-engine.js"></script>
+    <script>
+        'use strict';
+
+        const SBE = window.ShutTheBoxEngine;
+        const CE = window.TerminalCardEngine || null;
+
+        const BEST_STORAGE_KEY = 'terminal_best_shut_the_box';
+        const SFX_PREF_KEY = 'terminal_shut_the_box_sfx';
+        const ONETAP_PREF_KEY = 'terminal_shut_the_box_onetap';
+
+        let gameState = null;
+        let activeMode = 'daily';
+        let activeScoringMode = 'sum';
+        let quantHintEnabled = false;
+        let oneTapCommitEnabled = false;
+        let soundFxEnabled = true;
+        let isRolling = false;
+        let rollTimeoutId = null;
+        let botIntervalId = null;
+        let audioCtx = null;
+
+        // ============================================================================
+        // 1. WEB AUDIO SYNTH SFX (Crisp Dice Clack, Wooden/Synth Tile Latch, Chimes)
+        // ============================================================================
+        function getAudioCtx() {
+            if (!soundFxEnabled) return null;
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            if (!audioCtx) {
+                try { audioCtx = new Ctx(); } catch (_e) { return null; }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+            return audioCtx;
+        }
+
+        function playDiceRollSfx() {
+            const ctx = getAudioCtx();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const clacks = [0, 0.055, 0.12, 0.195];
+            clacks.forEach((offset, idx) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                const freq = 340 + idx * 75 + Math.random() * 55;
+                osc.frequency.setValueAtTime(freq, now + offset);
+                osc.frequency.exponentialRampToValueAtTime(110, now + offset + 0.045);
+                gain.gain.setValueAtTime(0.001, now + offset);
+                gain.gain.linearRampToValueAtTime(0.11, now + offset + 0.006);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.05);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now + offset);
+                osc.stop(now + offset + 0.055);
+            });
+        }
+
+        function playTileTapSfx(selected) {
+            const ctx = getAudioCtx();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(selected ? 620 : 410, now);
+            osc.frequency.exponentialRampToValueAtTime(selected ? 880 : 280, now + 0.055);
+            gain.gain.setValueAtTime(0.075, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.065);
+        }
+
+        function playTileLatchSfx(count) {
+            const ctx = getAudioCtx();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            const taps = Math.max(1, Math.min(4, count || 1));
+            for (let i = 0; i < taps; i++) {
+                const t = now + i * 0.045;
+                // Wooden thock + crisp synth latch
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(240 + i * 45, t);
+                osc.frequency.exponentialRampToValueAtTime(88, t + 0.075);
+                gain.gain.setValueAtTime(0.14, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.085);
+            }
+        }
+
+        function playBoxShutVictorySfx() {
+            const ctx = getAudioCtx();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+                const t = now + i * 0.08;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, t);
+                gain.gain.setValueAtTime(0.11, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.3);
+            });
+        }
+
+        function playNoMovesSfx() {
+            const ctx = getAudioCtx();
+            if (!ctx) return;
+            const now = ctx.currentTime;
+            [260, 195].forEach((freq, i) => {
+                const t = now + i * 0.11;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(freq, t);
+                gain.gain.setValueAtTime(0.065, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.18);
+            });
+        }
+
+        // ============================================================================
+        // 2. PREFERENCES, PERSONAL BEST (LOWEST SCORE WINS, 0 = SHUT!) & THEMES
+        // ============================================================================
+        function getSavedBestScore() {
+            try {
+                const raw = localStorage.getItem(BEST_STORAGE_KEY);
+                if (raw === null || raw === '') return null;
+                const n = Number(raw);
+                return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+            } catch (_e) {
+                return null;
+            }
+        }
+
+        function savePersonalBestIfImproved(sumScore) {
+            const val = Number(sumScore);
+            if (!Number.isFinite(val) || val < 0) return false;
+            const prev = getSavedBestScore();
+            if (prev === null || val < prev) {
+                try {
+                    localStorage.setItem(BEST_STORAGE_KEY, String(Math.floor(val)));
+                } catch (_e) {}
+                return true;
+            }
+            return false;
+        }
+
+        function getActiveFaceTheme() {
+            if (CE && typeof CE.getThemes === 'function') {
+                return CE.getThemes().face === 'classic' ? 'classic' : 'neon';
+            }
+            try {
+                return localStorage.getItem('terminal_card_face_theme') === 'classic' ? 'classic' : 'neon';
+            } catch (_e) {
+                return 'neon';
+            }
+        }
+
+        function openThemeStudio() {
+            if (CE && typeof CE.openThemeModal === 'function') {
+                CE.openThemeModal(() => {
+                    applyThemeVisuals();
+                });
+            }
+        }
+
+        function applyThemeVisuals() {
+            if (CE && typeof CE.applyThemesToDOM === 'function') {
+                CE.applyThemesToDOM();
+            }
+            const face = getActiveFaceTheme();
+            const rail = document.getElementById('stb-hinge-rail');
+            if (rail) {
+                rail.className = `${face === 'classic' ? 'stb-hinge-rail-classic' : 'stb-hinge-rail-neon'} h-2.5 sm:h-3 rounded-full mb-1.5 sm:mb-2 flex items-center justify-around px-3 shadow-inner`;
+            }
+            renderTiles();
+            renderDiceTray();
+        }
+
+        function loadPrefs() {
+            try {
+                const sfx = localStorage.getItem(SFX_PREF_KEY);
+                soundFxEnabled = sfx === null ? true : sfx !== 'off';
+                const oneTap = localStorage.getItem(ONETAP_PREF_KEY);
+                oneTapCommitEnabled = oneTap === 'on';
+            } catch (_e) {
+                soundFxEnabled = true;
+                oneTapCommitEnabled = false;
+            }
+            renderSfxToggle();
+            renderOneTapToggle();
+        }
+
+        function toggleSoundFx() {
+            soundFxEnabled = !soundFxEnabled;
+            try { localStorage.setItem(SFX_PREF_KEY, soundFxEnabled ? 'on' : 'off'); } catch (_e) {}
+            renderSfxToggle();
+            if (soundFxEnabled) playTileTapSfx(true);
+        }
+
+        function renderSfxToggle() {
+            const btn = document.getElementById('btn-toggle-sfx');
+            const icon = document.getElementById('sfx-icon');
+            const iconMob = document.getElementById('sfx-icon-mobile');
+            const label = document.getElementById('sfx-label');
+            if (iconMob) iconMob.textContent = soundFxEnabled ? '🔊' : '🔇';
+            if (!btn) return;
+            btn.setAttribute('aria-pressed', String(soundFxEnabled));
+            if (icon) icon.textContent = soundFxEnabled ? '🔊' : '🔇';
+            if (label) label.textContent = soundFxEnabled ? 'SFX: ON' : 'SFX: OFF';
+            btn.className = soundFxEnabled
+                ? 'inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent/25 border border-cyanAccent/40 text-cyan-300 font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap'
+                : 'inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-slate-400 font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap';
+        }
+
+        function toggleOneTapCommit() {
+            oneTapCommitEnabled = !oneTapCommitEnabled;
+            try { localStorage.setItem(ONETAP_PREF_KEY, oneTapCommitEnabled ? 'on' : 'off'); } catch (_e) {}
+            renderOneTapToggle();
+            playTileTapSfx(oneTapCommitEnabled);
+        }
+
+        function renderOneTapToggle() {
+            const btn = document.getElementById('btn-one-tap');
+            const lbl = document.getElementById('one-tap-label');
+            if (!btn) return;
+            btn.setAttribute('aria-pressed', String(oneTapCommitEnabled));
+            if (lbl) lbl.textContent = oneTapCommitEnabled ? '1-TAP: ON' : '1-TAP: OFF';
+            btn.className = oneTapCommitEnabled
+                ? 'inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/60 text-emerald-300 font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap'
+                : 'inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-400 hover:text-slate-200 font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap';
+        }
+
+        // ============================================================================
+        // 3. GAME LIFECYCLE, MODES, SCORING TOGGLE & QUANT HINT
+        // ============================================================================
+        function getTodayDateString() {
+            if (CE && typeof CE.getTodayDateStr === 'function') {
+                return CE.getTodayDateStr();
+            }
+            const d = new Date();
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function getDailySeedValue(dateStr) {
+            const key = `shut-the-box-${dateStr}`;
+            if (CE && typeof CE.getDailySeed === 'function') {
+                return CE.getDailySeed(key);
+            }
+            let h = 2166136261;
+            for (let i = 0; i < key.length; i++) {
+                h ^= key.charCodeAt(i);
+                h = Math.imul(h, 16777619);
+            }
+            return h >>> 0;
+        }
+
+        function clearTimers() {
+            if (rollTimeoutId) {
+                clearTimeout(rollTimeoutId);
+                rollTimeoutId = null;
+            }
+            if (botIntervalId) {
+                clearInterval(botIntervalId);
+                botIntervalId = null;
+            }
+            isRolling = false;
+        }
+
+        function initGame(mode) {
+            clearTimers();
+            closeResultsModal();
+
+            activeMode = mode === 'daily' || mode === 'bot' ? mode : 'classic';
+            if (activeMode !== 'classic') {
+                quantHintEnabled = false;
+            }
+
+            const dateStr = getTodayDateString();
+            const dateBadge = document.getElementById('mode-daily-date');
+            if (dateBadge) dateBadge.textContent = `[${dateStr}]`;
+
+            const seed = activeMode === 'daily'
+                ? getDailySeedValue(dateStr)
+                : ((Date.now() ^ Math.floor(Math.random() * 0x7fffffff)) >>> 0);
+
+            gameState = SBE.createGameState({
+                mode: activeMode,
+                scoringMode: activeScoringMode,
+                seed,
+                dateStr
+            });
+
+            document.body.dataset.state = 'playing';
+            renderModeButtons();
+            renderScoringButtons();
+            renderHintButton();
+            renderAll();
+        }
+
+        function switchMode(mode) {
+            initGame(mode);
+        }
+
+        function switchScoringMode(scoringMode) {
+            activeScoringMode = scoringMode === 'classic' ? 'classic' : 'sum';
+            if (gameState) {
+                SBE.setScoringMode(gameState, activeScoringMode);
+            }
+            renderScoringButtons();
+            renderAll();
+        }
+
+        function toggleQuantHint() {
+            if (activeMode !== 'classic') return; // Locked OFF in Daily & VS Bot modes
+            quantHintEnabled = !quantHintEnabled;
+            playTileTapSfx(quantHintEnabled);
+            renderHintButton();
+            renderTiles();
+        }
+
+        function handleNewRound() {
+            initGame(activeMode);
+        }
+
+        function renderModeButtons() {
+            const modes = ['daily', 'classic', 'bot'];
+            modes.forEach((m) => {
+                const btn = document.getElementById(`btn-mode-${m}`);
+                if (!btn) return;
+                const active = activeMode === m;
+                btn.className = active
+                    ? 'px-2 sm:px-2.5 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap bg-emerald-500/25 text-emerald-300 border border-emerald-400/50 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
+                    : 'px-2 sm:px-2.5 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap text-slate-400 hover:text-white border border-transparent';
+            });
+        }
+
+        function renderScoringButtons() {
+            const sumBtn = document.getElementById('btn-score-sum');
+            const clsBtn = document.getElementById('btn-score-classic');
+            if (sumBtn) {
+                sumBtn.className = activeScoringMode === 'sum'
+                    ? 'px-2 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap bg-cyanAccent/20 text-cyan-300 border border-cyanAccent/45'
+                    : 'px-2 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap text-slate-400 hover:text-white border border-transparent';
+            }
+            if (clsBtn) {
+                clsBtn.className = activeScoringMode === 'classic'
+                    ? 'px-2 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap bg-amberAccent/20 text-amberAccent border border-amberAccent/45'
+                    : 'px-2 py-1 rounded-md uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap text-slate-400 hover:text-white border border-transparent';
+            }
+        }
+
+        function renderHintButton() {
+            const btn = document.getElementById('btn-quant-hint');
+            const icon = document.getElementById('hint-icon');
+            const lbl = document.getElementById('hint-label');
+            if (!btn) return;
+            const locked = activeMode !== 'classic';
+            btn.disabled = locked;
+            btn.setAttribute('aria-pressed', String(!locked && quantHintEnabled));
+
+            if (locked) {
+                if (icon) icon.textContent = '🔒';
+                if (lbl) lbl.textContent = activeMode === 'daily' ? 'HINT LOCKED' : 'HINT OFF';
+                btn.title = activeMode === 'daily' ? 'Quant Hint is locked in Daily Slate mode' : 'Quant Hint is available in Solo Classic mode';
+                btn.className = 'inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-500 font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wider cursor-not-allowed whitespace-nowrap opacity-70';
+            } else if (quantHintEnabled) {
+                if (icon) icon.textContent = '⚡';
+                if (lbl) lbl.textContent = 'HINT: ON';
+                btn.title = 'Highlighting highest-EV move (Solo Classic)';
+                btn.className = 'inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-neon/15 border border-neon/50 text-neon font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap shadow-[0_0_12px_rgba(57,255,20,0.2)]';
+            } else {
+                if (icon) icon.textContent = '💡';
+                if (lbl) lbl.textContent = 'QUANT HINT';
+                btn.title = 'Toggle exact 512-state EV hint (Solo Classic)';
+                btn.className = 'inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-slate-300 hover:text-white font-mono text-[9px] sm:text-[10px] font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap';
+            }
+        }
+
+        // ============================================================================
+        // 4. INTERACTION HANDLERS (ROLL, TILE SELECT, COMMIT, BOT PLAYBACK)
+        // ============================================================================
+        function handleRollClick() {
+            if (!gameState || isRolling || gameState.phase !== 'ready') return;
+
+            isRolling = true;
+            playDiceRollSfx();
+
+            const result = SBE.rollDiceForState(gameState);
+            if (!result.ok) {
+                isRolling = false;
+                return;
+            }
+
+            // Render immediately with tumble animation active on dice
+            renderDiceTray(true);
+            renderActionButtons();
+
+            rollTimeoutId = setTimeout(() => {
+                rollTimeoutId = null;
+                isRolling = false;
+                // CRITICAL: Always re-render full board & controls after animation settles
+                renderAll();
+
+                if (result.noValidMoves) {
+                    playNoMovesSfx();
+                    handlePlayerRoundEnd();
+                }
+            }, 300);
+        }
+
+        function handleTileClick(tileNum) {
+            if (!gameState || isRolling || gameState.phase !== 'selecting') return;
+
+            const res = SBE.toggleSelectTile(gameState, tileNum);
+            if (!res.ok) return;
+
+            const isNowSelected = res.selectedTiles.includes(tileNum);
+            playTileTapSfx(isNowSelected);
+
+            if (oneTapCommitEnabled && res.isExactMatch) {
+                handleCommitClick();
+                return;
+            }
+
+            renderTiles();
+            renderSelectionAndFeedback();
+            renderActionButtons();
+        }
+
+        function clearSelection() {
+            if (!gameState || gameState.phase !== 'selecting' || gameState.selectedTiles.length === 0) return;
+            gameState.selectedTiles = [];
+            playTileTapSfx(false);
+            renderTiles();
+            renderSelectionAndFeedback();
+            renderActionButtons();
+        }
+
+        function handleCommitClick() {
+            if (!gameState || isRolling || gameState.phase !== 'selecting') return;
+            const tileCount = gameState.selectedTiles.length;
+            const res = SBE.commitSelectedTiles(gameState);
+            if (!res.ok) return;
+
+            playTileLatchSfx(tileCount);
+            renderAll();
+
+            if (res.boxShut) {
+                playBoxShutVictorySfx();
+                handlePlayerRoundEnd();
+            } else if (gameState.phase === 'finished' || gameState.phase === 'bot_turn') {
+                handlePlayerRoundEnd();
+            }
+        }
+
+        function handlePlayerRoundEnd() {
+            if (!gameState) return;
+            if (gameState.mode === 'bot' && gameState.phase === 'bot_turn') {
+                startAnimatedBotTurn();
+            } else if (gameState.phase === 'finished') {
+                setTimeout(() => {
+                    if (gameState && gameState.phase === 'finished') {
+                        handleGameFinished();
+                    }
+                }, 420);
+            }
+        }
+
+        function startAnimatedBotTurn() {
+            if (botIntervalId) {
+                clearInterval(botIntervalId);
+                botIntervalId = null;
+            }
+            renderAll();
+
+            botIntervalId = setInterval(() => {
+                if (!gameState || gameState.phase !== 'bot_turn') {
+                    clearInterval(botIntervalId);
+                    botIntervalId = null;
+                    return;
+                }
+                const step = SBE.stepBotTurn(gameState);
+                if (!step.ok) {
+                    clearInterval(botIntervalId);
+                    botIntervalId = null;
+                    return;
+                }
+                if (step.chosen && step.chosen.length > 0) {
+                    playTileLatchSfx(step.chosen.length);
+                } else if (step.noValidMoves) {
+                    playNoMovesSfx();
+                }
+                renderAll();
+
+                if (step.finished) {
+                    clearInterval(botIntervalId);
+                    botIntervalId = null;
+                    setTimeout(() => {
+                        if (gameState && gameState.phase === 'finished') {
+                            handleGameFinished();
+                        }
+                    }, 480);
+                }
+            }, 340);
+        }
+
+        // ============================================================================
+        // 5. VECTOR SVG DICE & BOARD RENDERING
+        // ============================================================================
+        const PIP_COORDS = {
+            1: [[50, 50]],
+            2: [[28, 28], [72, 72]],
+            3: [[28, 28], [50, 50], [72, 72]],
+            4: [[28, 28], [72, 28], [28, 72], [72, 72]],
+            5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]],
+            6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]]
+        };
+
+        function buildDieSvg(value, faceTheme) {
+            const v = Math.max(1, Math.min(6, Number(value) || 1));
+            const coords = PIP_COORDS[v] || PIP_COORDS[1];
+            const isClassic = faceTheme === 'classic';
+            const pips = coords.map(([cx, cy]) => {
+                const isAce = v === 1;
+                const r = isAce ? 11.5 : 8.8;
+                const cls = isClassic
+                    ? (isAce ? 'stb-pip-classic-ace' : 'stb-pip-classic')
+                    : (isAce ? 'stb-pip-neon-ace' : 'stb-pip-neon');
+                return `<circle cx="${cx}" cy="${cy}" r="${r}" class="${cls}" />`;
+            }).join('');
+            return `<svg viewBox="0 0 100 100" class="w-full h-full" aria-hidden="true">${pips}</svg>`;
+        }
+
+        function getHintTileSet() {
+            if (!gameState || !quantHintEnabled || activeMode !== 'classic' || gameState.phase !== 'selecting' || !gameState.rollTarget) {
+                return null;
+            }
+            const opt = SBE.getOptimalMove(gameState.openMask, gameState.rollTarget, gameState.scoringMode);
+            if (!opt || !opt.bestTiles) return null;
+            return new Set(opt.bestTiles);
+        }
+
+        function renderTiles() {
+            const grid = document.getElementById('stb-tiles-grid');
+            if (!grid || !gameState) return;
+
+            const face = getActiveFaceTheme();
+            const isClassic = face === 'classic';
+            const hintSet = getHintTileSet();
+            const isBotDisplay = gameState.phase === 'bot_turn' && gameState.botState;
+            const displayMask = isBotDisplay ? gameState.botState.openMask : gameState.openMask;
+            const botLastChoice = isBotDisplay ? new Set(gameState.botState.lastChoice || []) : null;
+            const canSelect = !isRolling && gameState.phase === 'selecting';
+
+            let html = '';
+            for (let t = 1; t <= SBE.TILE_COUNT; t++) {
+                const isOpen = (displayMask & (1 << (t - 1))) !== 0;
+                const isSelected = !isBotDisplay && gameState.selectedTiles.includes(t);
+                const isHinted = !isBotDisplay && isOpen && hintSet && hintSet.has(t);
+                const justBotShut = Boolean(botLastChoice && botLastChoice.has(t));
+
+                const themeClass = isClassic ? 'stb-tile-classic' : 'stb-tile-neon';
+                const stateClass = !isOpen
+                    ? 'stb-tile-shut'
+                    : isSelected
+                        ? 'stb-tile-selected'
+                        : isHinted
+                            ? 'stb-tile-hint'
+                            : '';
+
+                const disabledAttr = (!isOpen || !canSelect) ? 'disabled' : '';
+                const ariaLabel = isOpen
+                    ? `Tile ${t}${isSelected ? ', selected' : ''}${isHinted ? ', optimal EV hint' : ''}`
+                    : `Tile ${t}, shut`;
+
+                const statusDot = !isOpen
+                    ? `<span class="text-[7px] sm:text-[8px] font-mono font-bold uppercase tracking-widest ${justBotShut ? 'text-amberAccent' : isClassic ? 'text-amber-200/50' : 'text-emerald-400/50'}">SHUT</span>`
+                    : isSelected
+                        ? `<span class="w-2 h-2 rounded-full bg-amberAccent shadow-[0_0_8px_rgba(245,158,11,0.9)]"></span>`
+                        : isHinted
+                            ? `<span class="text-[7px] sm:text-[8px] font-mono font-black uppercase tracking-wider ${isClassic ? 'text-emerald-700' : 'text-neon'}">EV</span>`
+                            : `<span class="w-1.5 h-1.5 rounded-full ${isClassic ? 'bg-amber-900/20' : 'bg-cyanAccent/25'}"></span>`;
+
+                html += `
+                    <div class="stb-tile-slot">
+                        <button
+                            type="button"
+                            data-tile="${t}"
+                            data-open="${isOpen ? '1' : '0'}"
+                            data-selected="${isSelected ? '1' : '0'}"
+                            onclick="handleTileClick(${t})"
+                            aria-label="${ariaLabel}"
+                            aria-pressed="${isSelected ? 'true' : 'false'}"
+                            ${disabledAttr}
+                            class="stb-tile-btn ${themeClass} ${stateClass} w-full h-24 sm:h-28 md:h-32 rounded-xl flex flex-col items-center justify-between py-2 sm:py-2.5 px-1 select-none ${canSelect && isOpen ? 'cursor-pointer' : 'cursor-default'}"
+                        >
+                            <span class="w-3/5 h-1 rounded-full ${isClassic ? 'bg-amber-900/25' : 'bg-white/15'}" aria-hidden="true"></span>
+                            <span class="stb-tile-num font-impact text-2xl sm:text-4xl font-black leading-none tabular-nums">${t}</span>
+                            <span class="h-3 flex items-center justify-center">${statusDot}</span>
+                        </button>
+                    </div>
+                `;
+            }
+            grid.innerHTML = html;
+        }
+
+        function renderDiceTray(animate) {
+            const tray = document.getElementById('stb-dice-tray');
+            const endgameBadge = document.getElementById('stb-endgame-badge');
+            const diceMeta = document.getElementById('stb-dice-meta');
+            if (!tray || !gameState) return;
+
+            const isBotDisplay = gameState.phase === 'bot_turn' && gameState.botState;
+            const activeMask = isBotDisplay ? gameState.botState.openMask : gameState.openMask;
+            const diceValues = isBotDisplay
+                ? (gameState.botState.dice.length > 0 ? gameState.botState.dice : [1, 6])
+                : (gameState.dice.length > 0 ? gameState.dice : (SBE.getDiceCountForMask(activeMask) === 1 ? [3] : [3, 4]));
+
+            const expectedDiceCount = SBE.getDiceCountForMask(activeMask);
+            const isOneDie = isBotDisplay
+                ? (gameState.botState.dice.length === 1 || expectedDiceCount === 1)
+                : (gameState.phase === 'selecting' ? gameState.dice.length === 1 : expectedDiceCount === 1);
+
+            if (endgameBadge) {
+                endgameBadge.classList.toggle('hidden', !isOneDie);
+                endgameBadge.classList.toggle('inline-flex', isOneDie);
+            }
+            if (diceMeta) {
+                if (isBotDisplay) {
+                    diceMeta.textContent = 'BOT_QUANT ROLLING...';
+                    diceMeta.classList.remove('hidden');
+                } else if (isOneDie) {
+                    diceMeta.classList.add('hidden');
+                } else {
+                    diceMeta.classList.remove('hidden');
+                    diceMeta.textContent = gameState.dice.length > 0 && gameState.phase === 'selecting'
+                        ? `ROLLED ${gameState.dice.join(' + ')} = ${gameState.rollTarget}`
+                        : '2 DICE ACTIVE';
+                }
+            }
+
+            const face = getActiveFaceTheme();
+            const dieSurfaceClass = face === 'classic' ? 'stb-die-classic' : 'stb-die-neon';
+            const rawValues = gameState.dice.length > 0 || isBotDisplay
+                ? diceValues
+                : (expectedDiceCount === 1 ? [4] : [3, 5]);
+            const showValues = (!isBotDisplay && gameState.phase === 'ready' && expectedDiceCount === 1)
+                ? [rawValues[0] || 4]
+                : rawValues;
+            const isPlaceholder = !isBotDisplay && (gameState.dice.length === 0 || (gameState.phase === 'ready' && expectedDiceCount === 1 && gameState.dice.length !== 1));
+
+            tray.innerHTML = showValues.map((val, idx) => `
+                <div class="stb-die-box w-16 h-16 sm:w-20 sm:h-20 rounded-2xl p-1.5 sm:p-2 flex items-center justify-center ${dieSurfaceClass} ${animate ? 'stb-die-rolling' : ''} ${isPlaceholder ? 'opacity-65' : ''}" data-die-idx="${idx}" data-die-val="${val}">
+                    ${buildDieSvg(val, face)}
+                </div>
+            `).join('');
+        }
+
+        function renderSelectionAndFeedback() {
+            if (!gameState) return;
+            const sumEl = document.getElementById('sel-sum-val');
+            const targetEl = document.getElementById('sel-target-val');
+            const pillEl = document.getElementById('stb-selection-pill');
+            const feedbackEl = document.getElementById('stb-ev-feedback');
+
+            const selSum = gameState.selectedTiles.reduce((a, b) => a + b, 0);
+            const hasTarget = gameState.phase === 'selecting' && gameState.rollTarget !== null;
+
+            if (sumEl) sumEl.textContent = String(selSum);
+            if (targetEl) targetEl.textContent = hasTarget ? String(gameState.rollTarget) : '--';
+
+            if (pillEl) {
+                if (hasTarget && selSum === gameState.rollTarget) {
+                    pillEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neon/15 border border-neon/60 text-[10px] sm:text-xs font-black tracking-wider text-neon tabular-nums shadow-[0_0_14px_rgba(57,255,20,0.2)]';
+                } else if (hasTarget && selSum > gameState.rollTarget) {
+                    pillEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/50 text-[10px] sm:text-xs font-black tracking-wider text-rose-300 tabular-nums';
+                } else {
+                    pillEl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[10px] sm:text-xs font-black tracking-wider text-slate-200 tabular-nums';
+                }
+            }
+
+            if (feedbackEl) {
+                if (gameState.phase === 'bot_turn' && gameState.botState) {
+                    const b = gameState.botState;
+                    feedbackEl.className = 'text-[10px] sm:text-xs font-bold uppercase tracking-wider text-amberAccent truncate max-w-full';
+                    feedbackEl.textContent = b.lastChoice && b.lastChoice.length > 0
+                        ? `BOT_QUANT ROLLED ${b.lastRoll} → SHUT [${b.lastChoice.join('+')}]`
+                        : 'BOT_QUANT EXECUTING OPTIMAL 512-STATE DP TURN...';
+                } else if (gameState.boxShut) {
+                    feedbackEl.className = 'text-[10px] sm:text-xs font-black uppercase tracking-wider text-neon truncate max-w-full';
+                    feedbackEl.textContent = '🏆 BOX SHUT // 0 PTS — PERFECT CLEAR!';
+                } else if (gameState.noValidMoves) {
+                    feedbackEl.className = 'text-[10px] sm:text-xs font-black uppercase tracking-wider text-rose-400 truncate max-w-full';
+                    feedbackEl.textContent = `NO VALID MOVES FOR ROLL ${gameState.rollTarget} — ROUND ENDED`;
+                } else if (gameState.lastMoveEval) {
+                    const ev = gameState.lastMoveEval;
+                    feedbackEl.className = ev.isOptimal
+                        ? 'text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-400 truncate max-w-full'
+                        : 'text-[10px] sm:text-xs font-bold uppercase tracking-wider text-amberAccent truncate max-w-full';
+                    feedbackEl.textContent = ev.feedback;
+                } else if (gameState.phase === 'selecting') {
+                    feedbackEl.className = 'text-[10px] sm:text-xs font-bold uppercase tracking-wider text-cyan-300 truncate max-w-full';
+                    feedbackEl.textContent = `PICK TILES SUMMING TO ${gameState.rollTarget} (${gameState.validCombos.length} VALID LINE${gameState.validCombos.length === 1 ? '' : 'S'})`;
+                } else {
+                    feedbackEl.className = 'text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-300 truncate max-w-full';
+                    feedbackEl.textContent = 'PRESS ROLL DICE OR SPACE TO BEGIN';
+                }
+            }
+        }
+
+        function renderActionButtons() {
+            if (!gameState) return;
+            const rollBtn = document.getElementById('btn-roll-dice');
+            const rollLabel = document.getElementById('btn-roll-label');
+            const shutBtn = document.getElementById('btn-shut-selected');
+            const shutLabel = document.getElementById('btn-shut-label');
+            const clearBtn = document.getElementById('btn-clear-sel');
+
+            const selSum = gameState.selectedTiles.reduce((a, b) => a + b, 0);
+            const canRoll = !isRolling && gameState.phase === 'ready';
+            const canShut = !isRolling && gameState.phase === 'selecting' && selSum === gameState.rollTarget && gameState.selectedTiles.length > 0;
+            const canClear = !isRolling && gameState.phase === 'selecting' && gameState.selectedTiles.length > 0;
+
+            if (rollBtn) rollBtn.disabled = !canRoll;
+            if (rollLabel) {
+                if (gameState.phase === 'bot_turn') {
+                    rollLabel.textContent = 'BOT TURN...';
+                } else if (gameState.phase === 'finished') {
+                    rollLabel.textContent = gameState.boxShut ? 'BOX SHUT!' : 'ROUND OVER';
+                } else if (gameState.phase === 'selecting') {
+                    rollLabel.textContent = `TARGET: ${gameState.rollTarget}`;
+                } else {
+                    rollLabel.textContent = SBE.getDiceCountForMask(gameState.openMask) === 1 ? 'ROLL 1 DIE' : 'ROLL DICE';
+                }
+            }
+
+            if (shutBtn) {
+                shutBtn.disabled = !canShut;
+                shutBtn.className = canShut
+                    ? 'w-full py-3 sm:py-3.5 px-3 rounded-xl bg-gradient-to-r from-amberAccent to-neon text-background font-heading font-black text-xs sm:text-sm uppercase tracking-widest shadow-[0_0_24px_rgba(245,158,11,0.4)] hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-1.5'
+                    : 'w-full py-3 sm:py-3.5 px-3 rounded-xl bg-amberAccent/15 border border-amberAccent/35 text-amberAccent font-heading font-black text-xs sm:text-sm uppercase tracking-widest disabled:opacity-35 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-1.5';
+            }
+            if (shutLabel) {
+                shutLabel.textContent = canShut ? `SHUT [${gameState.selectedTiles.join('+')}]` : 'SHUT SELECTED';
+            }
+            if (clearBtn) clearBtn.disabled = !canClear;
+        }
+
+        function renderHudAndBotBar() {
+            if (!gameState) return;
+            const remEl = document.getElementById('hud-remaining');
+            const shutEl = document.getElementById('hud-tiles-shut');
+            const targetEl = document.getElementById('hud-roll-target');
+            const accEl = document.getElementById('hud-ev-accuracy');
+            const bestEl = document.getElementById('hud-best');
+
+            const remainingScore = SBE.getScoreForMask(gameState.openMask, gameState.scoringMode);
+            const shutCount = SBE.countShutTiles(gameState.openMask);
+
+            if (remEl) {
+                remEl.textContent = gameState.scoringMode === 'classic'
+                    ? SBE.formatClassicScore(remainingScore)
+                    : String(remainingScore);
+                remEl.className = remainingScore === 0
+                    ? 'text-xs sm:text-base font-black text-neon tabular-nums leading-tight truncate'
+                    : 'text-xs sm:text-base font-black text-white tabular-nums leading-tight truncate';
+            }
+            if (shutEl) {
+                shutEl.textContent = `${shutCount}/9`;
+            }
+            if (targetEl) {
+                targetEl.textContent = gameState.rollTarget !== null ? String(gameState.rollTarget) : '--';
+            }
+            if (accEl) {
+                if (gameState.evAccuracy === null) {
+                    accEl.textContent = '--';
+                    accEl.className = 'text-xs sm:text-base font-black text-slate-400 tabular-nums leading-tight';
+                } else {
+                    accEl.textContent = `${gameState.evAccuracy}%`;
+                    accEl.className = gameState.evAccuracy >= 90
+                        ? 'text-xs sm:text-base font-black text-neon tabular-nums leading-tight'
+                        : gameState.evAccuracy >= 70
+                            ? 'text-xs sm:text-base font-black text-cyanAccent tabular-nums leading-tight'
+                            : 'text-xs sm:text-base font-black text-amberAccent tabular-nums leading-tight';
+                }
+            }
+            if (bestEl) {
+                const best = getSavedBestScore();
+                bestEl.textContent = best === null ? '--' : (best === 0 ? '0 (SHUT!)' : `${best} PTS`);
+            }
+
+            // VS. QUANT BOT Scoreboard Strip
+            const botBar = document.getElementById('bot-scoreboard-bar');
+            if (botBar) {
+                const isBot = gameState.mode === 'bot';
+                botBar.classList.toggle('hidden', !isBot);
+                botBar.classList.toggle('grid', isBot);
+                if (isBot) {
+                    const youCard = document.getElementById('bot-card-you');
+                    const cpuCard = document.getElementById('bot-card-cpu');
+                    const youVal = document.getElementById('bot-hud-you');
+                    const cpuVal = document.getElementById('bot-hud-cpu');
+
+                    const youTxt = gameState.scoringMode === 'classic'
+                        ? SBE.formatClassicScore(remainingScore)
+                        : `${remainingScore} PTS`;
+                    if (youVal) youVal.textContent = `${youTxt} (${shutCount}/9)`;
+
+                    if (gameState.botState) {
+                        const b = gameState.botState;
+                        const bShut = SBE.countShutTiles(b.openMask);
+                        const bScore = SBE.getScoreForMask(b.openMask, gameState.scoringMode);
+                        const bTxt = gameState.scoringMode === 'classic'
+                            ? SBE.formatClassicScore(bScore)
+                            : `${bScore} PTS`;
+                        if (cpuVal) {
+                            cpuVal.textContent = b.turnCount === 0 && gameState.phase !== 'bot_turn'
+                                ? 'WAITING'
+                                : `${bTxt} (${bShut}/9)`;
+                        }
+                    }
+
+                    const playerActive = gameState.phase === 'ready' || gameState.phase === 'selecting';
+                    const botActive = gameState.phase === 'bot_turn';
+                    if (youCard) {
+                        youCard.className = `rounded-xl bg-background/80 border px-3 py-1.5 flex items-center justify-between transition-all ${
+                            playerActive ? 'border-cyanAccent shadow-[0_0_12px_rgba(6,182,212,0.22)]' : 'border-white/10 opacity-80'
+                        }`;
+                    }
+                    if (cpuCard) {
+                        cpuCard.className = `rounded-xl bg-background/80 border px-3 py-1.5 flex items-center justify-between transition-all ${
+                            botActive ? 'border-amberAccent shadow-[0_0_14px_rgba(245,158,11,0.3)]' : 'border-white/10 opacity-80'
+                        }`;
+                    }
+                }
+            }
+        }
+
+        function renderAll() {
+            renderHudAndBotBar();
+            renderTiles();
+            renderDiceTray(false);
+            renderSelectionAndFeedback();
+            renderActionButtons();
+        }
+
+        // ============================================================================
+        // 6. POST-GAME RESULTS, SHARE SUMMARY & SUPABASE LEADERBOARD SYNC
+        // ============================================================================
+        function handleGameFinished() {
+            if (!gameState) return;
+            document.body.dataset.state = 'gameover';
+
+            const sumScore = gameState.finalSumScore !== null ? gameState.finalSumScore : SBE.sumMask(gameState.openMask);
+            const classicScore = gameState.finalClassicScore !== null ? gameState.finalClassicScore : SBE.classicDigitsMask(gameState.openMask);
+            const shutCount = SBE.countShutTiles(gameState.openMask);
+            const evAcc = gameState.evAccuracy !== null ? gameState.evAccuracy : 100;
+            const tier = SBE.getRankTier(sumScore, evAcc);
+
+            savePersonalBestIfImproved(sumScore);
+            renderHudAndBotBar();
+
+            const modeTag = document.getElementById('results-mode-tag');
+            const shutBanner = document.getElementById('results-shut-banner');
+            const rankEl = document.getElementById('results-rank-tier');
+            const sumEl = document.getElementById('results-sum-score');
+            const clsEl = document.getElementById('results-classic-score');
+            const tilesEl = document.getElementById('results-tiles-cleared');
+            const evEl = document.getElementById('results-ev-accuracy');
+            const verdictEl = document.getElementById('results-bot-verdict');
+            const shareEl = document.getElementById('results-share-text');
+
+            if (modeTag) {
+                modeTag.textContent = gameState.mode === 'daily'
+                    ? `DAILY SLATE COMPLETE // ${gameState.dateStr}`
+                    : gameState.mode === 'bot'
+                        ? 'VS. QUANT BOT COMPLETE'
+                        : 'SOLO CLASSIC COMPLETE';
+            }
+            if (shutBanner) {
+                shutBanner.classList.toggle('hidden', sumScore !== 0);
+            }
+            if (rankEl) {
+                rankEl.textContent = `${tier.tier} — ${tier.badge}`;
+                rankEl.className = `block font-mono text-sm sm:text-base font-black mt-2 ${tier.color}`;
+            }
+            if (sumEl) sumEl.textContent = sumScore === 0 ? '0 (SHUT!)' : `${sumScore} PTS`;
+            if (clsEl) clsEl.textContent = SBE.formatClassicScore(classicScore);
+            if (tilesEl) tilesEl.textContent = `${shutCount}/9`;
+            if (evEl) evEl.textContent = `${evAcc}%`;
+
+            if (verdictEl) {
+                if (gameState.mode === 'bot' && gameState.botState && gameState.botState.finished) {
+                    const pVal = gameState.scoringMode === 'classic'
+                        ? SBE.formatClassicScore(classicScore)
+                        : `${sumScore} PTS`;
+                    const bVal = gameState.scoringMode === 'classic'
+                        ? SBE.formatClassicScore(gameState.botState.finalClassicScore)
+                        : `${gameState.botState.finalSumScore} PTS`;
+                    const outcome = gameState.matchOutcome;
+                    verdictEl.classList.remove('hidden');
+                    if (outcome === 'player') {
+                        verdictEl.textContent = `VICTORY — YOU ${pVal} vs ${bVal} BOT_QUANT`;
+                        verdictEl.className = 'mt-3 px-3 py-2.5 rounded-xl border bg-neon/15 border-neon/45 text-neon font-mono text-xs font-black uppercase tracking-wider text-center';
+                    } else if (outcome === 'tie') {
+                        verdictEl.textContent = `DEADLOCK (${pVal}) — PLAY AGAIN FOR SUDDEN-DEATH REMATCH`;
+                        verdictEl.className = 'mt-3 px-3 py-2.5 rounded-xl border bg-cyanAccent/15 border-cyanAccent/45 text-cyanAccent font-mono text-xs font-black uppercase tracking-wider text-center';
+                    } else {
+                        verdictEl.textContent = `DEFEAT — YOU ${pVal} vs ${bVal} BOT_QUANT`;
+                        verdictEl.className = 'mt-3 px-3 py-2.5 rounded-xl border bg-rose-500/15 border-rose-500/45 text-rose-300 font-mono text-xs font-black uppercase tracking-wider text-center';
+                    }
+                } else {
+                    verdictEl.classList.add('hidden');
+                }
+            }
+
+            if (shareEl) {
+                shareEl.textContent = SBE.buildShareSummary(gameState);
+            }
+
+            const modal = document.getElementById('stb-results-modal');
+            if (modal) {
+                modal.classList.remove('hidden', 'pointer-events-none');
+                modal.classList.add('flex');
+            }
+
+            syncScoreToSupabase(sumScore, classicScore, shutCount, evAcc, tier);
+        }
+
+        function closeResultsModal() {
+            const modal = document.getElementById('stb-results-modal');
+            if (!modal) return;
+            modal.classList.add('hidden', 'pointer-events-none');
+            modal.classList.remove('flex');
+        }
+
+        function copyResultsSummary() {
+            const shareEl = document.getElementById('results-share-text');
+            const btn = document.getElementById('btn-copy-results');
+            if (!shareEl || !navigator.clipboard) return;
+            navigator.clipboard.writeText(shareEl.textContent).then(() => {
+                if (btn) {
+                    const prev = btn.textContent;
+                    btn.textContent = '✓ COPIED!';
+                    setTimeout(() => { btn.textContent = prev; }, 1800);
+                }
+            }).catch(() => {});
+        }
+
+        function playAgainFromResults() {
+            closeResultsModal();
+            initGame(activeMode);
+        }
+
+        function getSupabaseClient() {
+            if (typeof window.db !== 'undefined' && window.db) return window.db;
+            if (typeof window.supabase !== 'undefined') {
+                window.db = window.supabase.createClient(
+                    'https://pkyvpckvpnfksykhuqew.supabase.co',
+                    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBreXZwY2t2cG5ma3N5a2h1cWV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NzY2MzUsImV4cCI6MjA5MjE1MjYzNX0.k1dOad6WRSmTnuc1__cWDEtZCHN89vDQvOyyH5OWUHo'
+                );
+                return window.db;
+            }
+            return null;
+        }
+
+        async function syncScoreToSupabase(sumScore, classicScore, shutCount, evAcc, tier) {
+            const statusEl = document.getElementById('results-sync-status');
+            if (statusEl) statusEl.textContent = 'Syncing to shut_the_box_leaderboard...';
+
+            try {
+                const db = getSupabaseClient();
+                if (!db) throw new Error('Supabase client unavailable');
+
+                let userEmail = null;
+                let operatorHandle = 'ANON_OPERATOR';
+                if (db.auth) {
+                    const { data: { session } } = await db.auth.getSession();
+                    if (session && session.user) {
+                        userEmail = session.user.email || null;
+                        operatorHandle = (session.user.user_metadata && session.user.user_metadata.operator_handle)
+                            || (userEmail ? userEmail.split('@')[0].toUpperCase() : 'OPERATOR');
+                    }
+                }
+
+                const payload = {
+                    operator_handle: operatorHandle,
+                    user_email: userEmail,
+                    mode: gameState.mode,
+                    scoring_mode: gameState.scoringMode,
+                    slate_date: gameState.dateStr,
+                    score: sumScore,
+                    classic_score: classicScore,
+                    tiles_shut: shutCount,
+                    box_shut: sumScore === 0,
+                    ev_accuracy: evAcc,
+                    rank_tier: tier.tier
+                };
+
+                const { error } = await db.from('shut_the_box_leaderboard').insert([payload]);
+                if (error) throw error;
+                if (statusEl) statusEl.textContent = '✓ Verified on Global Ledger';
+            } catch (_err) {
+                if (statusEl) statusEl.textContent = 'Local Personal Best Saved';
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function openLeaderboardModal() {
+            const modal = document.getElementById('stb-leaderboard-modal');
+            if (!modal) return;
+            modal.classList.remove('hidden', 'pointer-events-none');
+            modal.classList.add('flex');
+            fetchLeaderboard();
+        }
+
+        function closeLeaderboardModal() {
+            const modal = document.getElementById('stb-leaderboard-modal');
+            if (!modal) return;
+            modal.classList.add('hidden', 'pointer-events-none');
+            modal.classList.remove('flex');
+        }
+
+        async function fetchLeaderboard() {
+            const tbody = document.getElementById('stb-leaderboard-tbody');
+            if (!tbody) return;
+            tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">Querying shut_the_box_leaderboard...</td></tr>`;
+
+            try {
+                const db = getSupabaseClient();
+                if (!db) throw new Error('No DB');
+
+                const { data, error } = await db
+                    .from('shut_the_box_leaderboard')
+                    .select('*')
+                    .order('score', { ascending: true })
+                    .order('ev_accuracy', { ascending: false })
+                    .limit(25);
+
+                if (error) throw error;
+                if (!data || data.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No verified runs yet — shut the box to claim #1!</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = data.map((row, idx) => {
+                    const rankBadge = idx === 0 ? '👑 #1' : `#${idx + 1}`;
+                    const rankClass = idx === 0 ? 'text-amberAccent font-black' : idx < 3 ? 'text-cyan-300 font-bold' : 'text-slate-400';
+                    const scoreNum = Number(row.score ?? 45);
+                    const scoreTxt = scoreNum === 0 ? '0 (SHUT)' : `${scoreNum} PTS`;
+                    const scoreClass = scoreNum === 0 ? 'text-neon font-black' : 'text-emerald-300 font-bold';
+                    const tilesTxt = row.tiles_shut != null ? `${row.tiles_shut}/9` : '--';
+                    const accTxt = row.ev_accuracy != null ? `${Math.round(Number(row.ev_accuracy))}%` : '--';
+                    return `
+                        <tr class="hover:bg-white/[0.04]">
+                            <td class="py-2.5 px-2 ${rankClass}">${rankBadge}</td>
+                            <td class="py-2.5 px-2 text-white font-bold truncate max-w-[140px]">${escapeHtml(row.operator_handle || 'OPERATOR')}</td>
+                            <td class="py-2.5 px-2 text-[10px] uppercase text-slate-400">${escapeHtml(row.mode || 'daily')}</td>
+                            <td class="py-2.5 px-2 text-right ${scoreClass}">${scoreTxt}</td>
+                            <td class="py-2.5 px-2 text-right text-slate-300 hidden sm:table-cell">${tilesTxt}</td>
+                            <td class="py-2.5 px-2 text-right text-cyan-300">${accTxt}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch (_err) {
+                const localBest = getSavedBestScore();
+                tbody.innerHTML = localBest !== null
+                    ? `<tr><td class="py-4 px-2 text-amberAccent font-black">#1</td><td class="py-4 px-2 text-white font-bold">LOCAL OPERATOR</td><td class="py-4 px-2 text-slate-400 uppercase">LOCAL</td><td class="py-4 px-2 text-right text-neon font-black">${localBest === 0 ? '0 (SHUT)' : `${localBest} PTS`}</td><td class="py-4 px-2 text-right text-slate-400 hidden sm:table-cell">--</td><td class="py-4 px-2 text-right text-slate-400">--</td></tr>`
+                    : `<tr><td colspan="6" class="py-8 text-center text-slate-400">No verified runs yet — finish a round to post the first score!</td></tr>`;
+            }
+        }
+
+        // ============================================================================
+        // 7. KEYBOARD SHORTCUTS, THEME SYNC & BOOTSTRAP
+        // ============================================================================
+        document.addEventListener('keydown', (e) => {
+            const activeTag = document.activeElement ? document.activeElement.tagName : '';
+            if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+
+            if (e.key === 'Escape') {
+                const lbOpen = !document.getElementById('stb-leaderboard-modal')?.classList.contains('hidden');
+                const resOpen = !document.getElementById('stb-results-modal')?.classList.contains('hidden');
+                if (lbOpen) { closeLeaderboardModal(); return; }
+                if (resOpen) { closeResultsModal(); return; }
+                clearSelection();
+                return;
+            }
+
+            const lbOpen = !document.getElementById('stb-leaderboard-modal')?.classList.contains('hidden');
+            const resOpen = !document.getElementById('stb-results-modal')?.classList.contains('hidden');
+            const themeOpen = !document.getElementById('tce-theme-modal')?.classList.contains('hidden');
+            if (lbOpen || resOpen || themeOpen) return;
+
+            if (e.code === 'Space' || e.key === ' ') {
+                e.preventDefault();
+                handleRollClick();
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                handleCommitClick();
+            } else if (e.key >= '1' && e.key <= '9') {
+                e.preventDefault();
+                handleTileClick(Number(e.key));
+            }
+        });
+
+        window.addEventListener('terminal-card-theme-change', () => {
+            applyThemeVisuals();
+        });
+
+        document.addEventListener('click', (e) => {
+            const lbModal = document.getElementById('stb-leaderboard-modal');
+            if (lbModal && e.target === lbModal) closeLeaderboardModal();
+        });
+
+        // Expose state getter for automated verification
+        window.getShutTheBoxState = () => gameState;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
+            if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+
+            // Precompute exact 512-state DP tables on load (<2ms)
+            if (SBE && typeof SBE.solveExactEV === 'function') {
+                SBE.solveExactEV('sum');
+                SBE.solveExactEV('classic');
+            }
+
+            loadPrefs();
+            initGame('daily');
+            applyThemeVisuals();
+        });
+    </script>
+</body>
+</html>

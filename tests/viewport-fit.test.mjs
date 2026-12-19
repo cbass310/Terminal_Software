@@ -24,12 +24,12 @@ function loadComponentsHelpers() {
     };
 }
 
-test('isTerminalGamePage detects all 16 Terminal Arcade game subdirectories and ignores non-game pages', () => {
+test('isTerminalGamePage detects all 17 Terminal Arcade game subdirectories and ignores non-game pages', () => {
     const { TERMINAL_GAME_SUBDIRS, isTerminalGamePage } = loadComponentsHelpers();
     const expected = [
         '/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/',
         '/poker/', '/blackjack/', '/solitaire/', '/freecell/', '/lastcard/', '/sudoku/',
-        '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/'
+        '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/', '/shut-the-box/'
     ];
     assert.deepEqual(Array.from(TERMINAL_GAME_SUBDIRS), expected);
 

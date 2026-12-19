@@ -269,7 +269,7 @@ test('Ecosystem wiring, shared themes, zero version strings, and trademark compl
     assert.ok(gamesHtml.includes("href: 'yatzy/index.html'"));
     assert.ok(gamesHtml.includes("bestStorageKey: 'terminal_best_yatzy'"));
     assert.ok(gamesHtml.includes("table: 'yatzy_leaderboard'"));
-    assert.ok(gamesHtml.includes('18 ONLINE'));
+    assert.ok(gamesHtml.includes('19 ONLINE'));
 
     // components.js must register '/yatzy/' in all 5 subdir arrays
     const yatzySubdirMatches = componentsJs.match(/['"]\/yatzy\/['"]/g) || [];
