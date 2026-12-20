@@ -109,7 +109,32 @@
             trajectory: 'RISING',
             baseline_summary: 'Oklahoma City pairs the league\'s #1 half-court defense with elite rim pressure and turnover creation. Their five-out spacing forces opponents into unsustainable midrange diets.',
             future_outlook: 'Model projects a 64-win pace with minimal regression risk because OKC dominates both turnover differential (+5.1/g) and opponent eFG%. Front office retains massive draft capital to add another secondary playmaker or stretch-four insurance before the deadline without touching core rotation equity, making futures prices still slightly undervalued against West rivals.',
-            key_metrics: ['DEF RTG #1', 'TOV DIFF +5.1', 'OPP EFG 49.4%', 'NET +14.2'],
+            key_metrics: {
+                leaders: {
+                    pts: { name: 'S. Gilgeous-Alexander', value: '30.6 PPG' },
+                    reb: { name: 'I. Hartenstein', value: '12.2 RPG' },
+                    ast: { name: 'S. Gilgeous-Alexander', value: '6.1 APG' }
+                },
+                splits: {
+                    off_rtg: 118.4,
+                    def_rtg: 104.2,
+                    net_rtg: 14.2,
+                    pace: 100.4,
+                    ppg: 117.8,
+                    opp_ppg: 103.5,
+                    home_record: '13-2',
+                    away_record: '11-2'
+                },
+                injuries: [
+                    { player: 'C. Holmgren', status: 'OUT', detail: 'Right iliac wing fracture — mid-season return target' },
+                    { player: 'A. Caruso', status: 'DTD', detail: 'Hip soreness — monitored on back-to-backs' }
+                ],
+                storylines: [
+                    'Generating +5.1 turnover differential per game while holding opponents to a league-best 49.4% eFG.',
+                    'Isaiah Hartenstein’s offensive rebounding and short-roll passing stabilized frontcourt minutes without Chet Holmgren.',
+                    'Deepest perimeter stopper rotation in the West keeps defensive intensity intact across all 48 minutes.'
+                ]
+            },
             updated_at: new Date().toISOString()
         },
         {
@@ -129,7 +154,31 @@
             trajectory: 'STEADY',
             baseline_summary: 'Boston leads the NBA in three-point volume while maintaining top-six defensive versatility across switchable wings. Lineup continuity keeps late-game execution near the top of the conference.',
             future_outlook: 'High three-point variance creates occasional single-game upsets, yet Boston\'s shot quality differential (+4.8% expected eFG) confirms structural dominance over a seven-game series. Expect measured veteran minute management through winter with market-implied title odds remaining fairly priced near consensus.',
-            key_metrics: ['3PA RATE #1', 'OFF RTG 120.1', 'AST/TO 2.18', 'HALF-COURT +9.4'],
+            key_metrics: {
+                leaders: {
+                    pts: { name: 'J. Tatum', value: '28.4 PPG' },
+                    reb: { name: 'J. Tatum', value: '8.7 RPG' },
+                    ast: { name: 'J. Tatum', value: '5.8 APG' }
+                },
+                splits: {
+                    off_rtg: 120.1,
+                    def_rtg: 108.9,
+                    net_rtg: 11.2,
+                    pace: 97.6,
+                    ppg: 119.4,
+                    opp_ppg: 108.1,
+                    home_record: '12-3',
+                    away_record: '10-3'
+                },
+                injuries: [
+                    { player: 'K. Porzingis', status: 'QUESTIONABLE', detail: 'Left ankle management — minute cap in effect' }
+                ],
+                storylines: [
+                    'Leading the league in 3PA rate (51.2% of FGA) while posting an elite 2.18 assist-to-turnover ratio.',
+                    'Championship core continuity yields a +9.4 half-court net rating even when resting veteran starters.',
+                    'Front office remains focused on health preservation and luxury-tax apron flexibility rather than roster churn.'
+                ]
+            },
             updated_at: new Date().toISOString()
         },
         {
@@ -149,7 +198,29 @@
             trajectory: 'RISING',
             baseline_summary: 'Cleveland\'s pace-and-space system unlocks career-high efficiency from both backcourt creators and twin-big rim finishers. Bench net rating has jumped +6.4 points compared to last season.',
             future_outlook: 'Quant models flag Cleveland as an East futures Value Buy: their rim-protection metrics hold up even in staggered single-big lineups, and transition frequency masks half-court wing size concerns. Watch for a subtle consolidation move targeting a 3-and-D wing to solidify playoff matchup floors.',
-            key_metrics: ['TS% 60.4%', 'BENCH NET +4.8', 'PAINT PTS 53.2', 'CLUTCH 11-3'],
+            key_metrics: {
+                leaders: {
+                    pts: { name: 'D. Mitchell', value: '24.6 PPG' },
+                    reb: { name: 'J. Allen', value: '10.4 RPG' },
+                    ast: { name: 'D. Garland', value: '6.8 APG' }
+                },
+                splits: {
+                    off_rtg: 119.3,
+                    def_rtg: 110.1,
+                    net_rtg: 9.2,
+                    pace: 100.8,
+                    ppg: 121.2,
+                    opp_ppg: 111.4,
+                    home_record: '13-1',
+                    away_record: '8-6'
+                },
+                injuries: [],
+                storylines: [
+                    'Top-three true shooting efficiency (60.4% TS) fueled by Kenny Atkinson’s faster ball-movement offense.',
+                    'Staggering Darius Garland and Donovan Mitchell with Evan Mobley keeps bench net rating at +4.8.',
+                    '11-3 clutch record backed by top-five paint scoring (53.2 PPG) and elite locker-room cohesion.'
+                ]
+            },
             updated_at: new Date().toISOString()
         },
         {
@@ -169,7 +240,31 @@
             trajectory: 'STEADY',
             baseline_summary: 'Denver\'s starting five still posts an elite +11.6 net rating, though non-starter minutes continue to bleed efficiency. Half-court offensive creation remains matchup-proof in clutch possessions.',
             future_outlook: 'Market pricing discounts Denver for early bench volatility despite top-tier starter synergy. If the front office converts a protected future pick into a reliable backup ball-handler, projected playoff win probability climbs sharply by April, creating asymmetric buy-low timing on West series prices.',
-            key_metrics: ['STARTER NET +11.6', 'BENCH NET -7.2', 'AST% 68.4%', 'CLUTCH OFF 124.0'],
+            key_metrics: {
+                leaders: {
+                    pts: { name: 'N. Jokic', value: '31.0 PPG' },
+                    reb: { name: 'N. Jokic', value: '12.9 RPG' },
+                    ast: { name: 'N. Jokic', value: '9.6 APG' }
+                },
+                splits: {
+                    off_rtg: 116.8,
+                    def_rtg: 113.1,
+                    net_rtg: 3.7,
+                    pace: 99.6,
+                    ppg: 117.1,
+                    opp_ppg: 113.4,
+                    home_record: '10-4',
+                    away_record: '7-7'
+                },
+                injuries: [
+                    { player: 'A. Gordon', status: 'QUESTIONABLE', detail: 'Right calf strain — ramping up conditioning' }
+                ],
+                storylines: [
+                    'Starters post an elite +11.6 net rating, masking a -7.2 differential during non-Jokic bench stints.',
+                    'Highest assisted basket rate in the West (68.4% AST%) keeps clutch offense humming at 124.0 ORTG.',
+                    'Front office actively exploring secondary shot-creation upgrades without sacrificing core playoff spacing.'
+                ]
+            },
             updated_at: new Date().toISOString()
         },
         {
@@ -189,7 +284,31 @@
             trajectory: 'RISING',
             baseline_summary: 'New York generates top-five offensive efficiency through five-out spacing and relentless offensive rebounding. Rim-defense consistency remains the primary swing factor against elite East drives.',
             future_outlook: 'Starter workload minutes rank near the top of the league, raising subtle fatigue flags in back-to-backs. However, offensive floor spacing has permanently elevated New York\'s ceiling against drop coverages, and second-unit defensive health will determine whether they close the gap on Boston and Cleveland.',
-            key_metrics: ['OREB% 29.8%', 'OFF RTG 118.2', 'STARTER MPG 36.4', 'NET +5.6'],
+            key_metrics: {
+                leaders: {
+                    pts: { name: 'J. Brunson', value: '25.8 PPG' },
+                    reb: { name: 'K. Towns', value: '13.5 RPG' },
+                    ast: { name: 'J. Brunson', value: '7.6 APG' }
+                },
+                splits: {
+                    off_rtg: 118.2,
+                    def_rtg: 112.6,
+                    net_rtg: 5.6,
+                    pace: 96.4,
+                    ppg: 116.5,
+                    opp_ppg: 110.8,
+                    home_record: '10-4',
+                    away_record: '8-6'
+                },
+                injuries: [
+                    { player: 'M. Robinson', status: 'OUT', detail: 'Left ankle surgery recovery — targeting Q1 return' }
+                ],
+                storylines: [
+                    'Five-out spacing with Karl-Anthony Towns lifted offensive efficiency into the NBA’s top five.',
+                    'Starter workload remains heavy (36.4 MPG across top four), putting a premium on bench health.',
+                    '29.8% offensive rebound rate gives New York a reliable second-chance floor on cold shooting nights.'
+                ]
+            },
             updated_at: new Date().toISOString()
         },
         {
@@ -209,7 +328,32 @@
             trajectory: 'SLIDING',
             baseline_summary: 'Los Angeles owns a winning record on clutch variance, but a -2.4 net rating signals underlying point-differential fragility. Perimeter containment issues consistently force late defensive rotations.',
             future_outlook: 'Pythagorean expectation puts LA roughly three wins ahead of their true scoring margin—classic Fraud Watch regression territory against top-ten West opponents. Unless the front office swings a two-way point-of-attack defender before the deadline, fading overinflated prime-time spreads offers clear edge.',
-            key_metrics: ['PYTH WIN% .435', 'OPP 3P% 38.1%', 'CLUTCH 9-3', 'NET -2.4'],
+            key_metrics: {
+                leaders: {
+                    pts: { name: 'A. Davis', value: '27.4 PPG' },
+                    reb: { name: 'A. Davis', value: '11.8 RPG' },
+                    ast: { name: 'L. James', value: '8.9 APG' }
+                },
+                splits: {
+                    off_rtg: 113.2,
+                    def_rtg: 115.6,
+                    net_rtg: -2.4,
+                    pace: 99.1,
+                    ppg: 112.4,
+                    opp_ppg: 114.9,
+                    home_record: '10-5',
+                    away_record: '5-8'
+                },
+                injuries: [
+                    { player: 'J. Vanderbilt', status: 'OUT', detail: 'Right foot recovery — no firm return timeline' },
+                    { player: 'A. Davis', status: 'DTD', detail: 'Left plantar fasciitis — active maintenance' }
+                ],
+                storylines: [
+                    'Pythagorean win% (.435) trails actual record by 3+ games due to unsustainable 9-3 clutch variance.',
+                    'Allowing 38.1% opponent 3PT shooting as perimeter point-of-attack containment continues to leak.',
+                    'Trade-deadline pressure mounting on front office to convert future picks into two-way wing depth.'
+                ]
+            },
             updated_at: new Date().toISOString()
         }
     ];
@@ -460,30 +604,185 @@
         return '<span class="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">● STEADY</span>';
     }
 
-    function formatKeyMetricsPills(keyMetrics) {
-        if (!keyMetrics) return '';
-        let items = [];
-        let parsed = keyMetrics;
-        if (typeof parsed === 'string') {
-            try { parsed = JSON.parse(parsed); } catch (e) { parsed = [parsed]; }
+    function formatLeaderStatValue(rawVal, unitSuffix) {
+        if (rawVal === null || rawVal === undefined || rawVal === '') return '—';
+        const str = String(rawVal).trim();
+        if (!str) return '—';
+        if (/[a-z]/i.test(str)) return str;
+        return `${str} ${unitSuffix}`;
+    }
+
+    function parseKeyMetricsData(team) {
+        const rawKm = team && team.key_metrics;
+        let km = rawKm;
+        if (typeof km === 'string') {
+            try { km = JSON.parse(km); } catch (e) { km = [km]; }
         }
-        if (Array.isArray(parsed)) {
-            items = parsed.map(function (entry) {
+
+        const isObj = Boolean(km && typeof km === 'object' && !Array.isArray(km));
+        const rawLeaders = isObj && km.leaders && typeof km.leaders === 'object' ? km.leaders : {};
+        const rawSplits = isObj && km.splits && typeof km.splits === 'object' ? km.splits : {};
+        const rawInjuries = isObj && Array.isArray(km.injuries) ? km.injuries : [];
+        let rawStorylines = isObj && Array.isArray(km.storylines) ? km.storylines : [];
+
+        if (!rawStorylines.length && Array.isArray(km)) {
+            rawStorylines = km.map(function (entry) {
                 if (entry && typeof entry === 'object') {
                     const label = entry.label || entry.name || entry.metric || Object.keys(entry)[0] || '';
                     const val = entry.value !== undefined ? entry.value : (label ? entry[label] : '');
                     return label && val !== undefined ? `${label}: ${val}` : String(label || val);
                 }
                 return String(entry);
-            });
-        } else if (typeof parsed === 'object') {
-            items = Object.keys(parsed).map(function (k) {
-                return `${k.replace(/_/g, ' ').toUpperCase()}: ${parsed[k]}`;
-            });
+            }).filter(Boolean);
         }
 
-        return items.filter(Boolean).map(function (label) {
-            return '<span class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-[10px] font-bold uppercase tracking-wider text-cyanAccent">' + escapeHtml(label) + '</span>';
+        const leaders = {
+            pts: {
+                name: rawLeaders.pts && rawLeaders.pts.name ? String(rawLeaders.pts.name) : '—',
+                value: rawLeaders.pts ? formatLeaderStatValue(rawLeaders.pts.value, 'PPG') : 'Awaiting Sync'
+            },
+            reb: {
+                name: rawLeaders.reb && rawLeaders.reb.name ? String(rawLeaders.reb.name) : '—',
+                value: rawLeaders.reb ? formatLeaderStatValue(rawLeaders.reb.value, 'RPG') : 'Awaiting Sync'
+            },
+            ast: {
+                name: rawLeaders.ast && rawLeaders.ast.name ? String(rawLeaders.ast.name) : '—',
+                value: rawLeaders.ast ? formatLeaderStatValue(rawLeaders.ast.value, 'APG') : 'Awaiting Sync'
+            }
+        };
+
+        const offNum = Number(rawSplits.off_rtg ?? (team && team.off_rating));
+        const defNum = Number(rawSplits.def_rtg ?? (team && team.def_rating));
+        const netNum = Number(rawSplits.net_rtg ?? (team && team.net_rating));
+        const paceNum = Number(rawSplits.pace);
+        const ppgNum = Number(rawSplits.ppg);
+        const oppPpgNum = Number(rawSplits.opp_ppg);
+
+        const splits = {
+            off_rtg: Number.isFinite(offNum) ? offNum.toFixed(1) : '—',
+            def_rtg: Number.isFinite(defNum) ? defNum.toFixed(1) : '—',
+            net_rtg_num: Number.isFinite(netNum) ? netNum : null,
+            net_rtg: Number.isFinite(netNum) ? ((netNum >= 0 ? '+' : '') + netNum.toFixed(1)) : '—',
+            pace: Number.isFinite(paceNum) && paceNum > 0 ? paceNum.toFixed(1) : '—',
+            ppg: Number.isFinite(ppgNum) && ppgNum > 0 ? ppgNum.toFixed(1) : '—',
+            opp_ppg: Number.isFinite(oppPpgNum) && oppPpgNum > 0 ? oppPpgNum.toFixed(1) : '—',
+            home_record: rawSplits.home_record ? String(rawSplits.home_record) : '—',
+            away_record: rawSplits.away_record ? String(rawSplits.away_record) : '—'
+        };
+
+        const injuries = rawInjuries
+            .filter(function (item) { return item && (item.player || item.name); })
+            .map(function (item) {
+                return {
+                    player: String(item.player || item.name),
+                    status: String(item.status || 'DTD').trim().toUpperCase(),
+                    detail: String(item.detail || item.note || 'Rotation status monitored')
+                };
+            });
+
+        const storylines = rawStorylines
+            .map(function (s) { return String(s || '').trim(); })
+            .filter(Boolean);
+
+        return { leaders, splits, injuries, storylines };
+    }
+
+    function renderDossierLeaders(leaders) {
+        const container = document.getElementById('dossier-leaders-grid');
+        if (!container) return;
+
+        const cards = [
+            { label: 'SCORING', accent: 'text-neon', data: leaders.pts },
+            { label: 'REBOUNDS', accent: 'text-cyanAccent', data: leaders.reb },
+            { label: 'ASSISTS', accent: 'text-brand', data: leaders.ast }
+        ];
+
+        container.innerHTML = cards.map(function (card) {
+            return (
+                '<div class="bg-black/50 border border-white/10 rounded-xl p-3 min-w-0">' +
+                    '<div class="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400">' + card.label + '</div>' +
+                    '<div class="font-heading font-bold text-xs sm:text-sm text-white truncate mt-1">' + escapeHtml(card.data.name) + '</div>' +
+                    '<div class="font-mono font-black text-xs tabular-nums mt-0.5 ' + card.accent + '">' + escapeHtml(card.data.value) + '</div>' +
+                '</div>'
+            );
+        }).join('');
+    }
+
+    function renderDossierSplits(splits) {
+        const container = document.getElementById('dossier-splits-grid');
+        if (!container) return;
+
+        const netColor = splits.net_rtg_num === null
+            ? 'text-slate-300'
+            : (splits.net_rtg_num >= 4 ? 'text-neon' : (splits.net_rtg_num >= 0 ? 'text-emerald-300' : 'text-rose-400'));
+
+        const cells = [
+            { label: 'OFF RTG', val: splits.off_rtg, cls: 'text-cyanAccent' },
+            { label: 'DEF RTG', val: splits.def_rtg, cls: 'text-slate-200' },
+            { label: 'NET RTG', val: splits.net_rtg, cls: netColor },
+            { label: 'PACE', val: splits.pace, cls: 'text-slate-200' },
+            { label: 'PPG', val: splits.ppg, cls: 'text-white' },
+            { label: 'OPP PPG', val: splits.opp_ppg, cls: 'text-slate-300' },
+            { label: 'HOME', val: splits.home_record, cls: 'text-emerald-300' },
+            { label: 'AWAY', val: splits.away_record, cls: 'text-amber-300' }
+        ];
+
+        container.innerHTML = cells.map(function (cell) {
+            return (
+                '<div class="bg-black/50 border border-white/10 rounded-xl px-2.5 py-2 text-center">' +
+                    '<div class="font-mono text-[9px] uppercase tracking-wider text-slate-400">' + cell.label + '</div>' +
+                    '<div class="font-mono font-bold text-xs sm:text-sm tabular-nums mt-0.5 ' + cell.cls + '">' + escapeHtml(cell.val) + '</div>' +
+                '</div>'
+            );
+        }).join('');
+    }
+
+    function renderDossierInjuries(injuries) {
+        const container = document.getElementById('dossier-injuries-list');
+        if (!container) return;
+
+        if (!injuries || injuries.length === 0) {
+            container.innerHTML =
+                '<div class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 font-mono text-[11px] font-bold uppercase tracking-wider">' +
+                    '✓ NO MAJOR ROTATION INJURIES REPORTED' +
+                '</div>';
+            return;
+        }
+
+        container.innerHTML = injuries.map(function (inj) {
+            const isSevere = inj.status === 'OUT' || inj.status === 'DOUBTFUL';
+            const pillCls = isSevere
+                ? 'bg-rose-500/15 border-rose-400/45 text-rose-300'
+                : 'bg-amber-500/15 border-amber-400/45 text-amber-300';
+            const rowBorder = isSevere ? 'border-rose-500/25' : 'border-amber-500/25';
+
+            return (
+                '<div class="bg-black/50 border ' + rowBorder + ' rounded-xl px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
+                    '<div class="flex items-center gap-2.5 min-w-0">' +
+                        '<span class="px-2 py-0.5 rounded-md border font-mono text-[9px] font-black uppercase tracking-wider shrink-0 ' + pillCls + '">' + escapeHtml(inj.status) + '</span>' +
+                        '<span class="font-heading font-bold text-xs sm:text-sm text-white truncate">' + escapeHtml(inj.player) + '</span>' +
+                    '</div>' +
+                    '<span class="font-mono text-[11px] text-slate-400 leading-snug">' + escapeHtml(inj.detail) + '</span>' +
+                '</div>'
+            );
+        }).join('');
+    }
+
+    function renderDossierStorylines(storylines) {
+        const container = document.getElementById('dossier-storylines-list');
+        if (!container) return;
+
+        const items = storylines && storylines.length
+            ? storylines
+            : ['Efficiency and schedule-adjusted rating model active for this matchup window.'];
+
+        container.innerHTML = items.map(function (note) {
+            return (
+                '<li class="flex items-start gap-2.5 text-xs sm:text-sm text-slate-200 leading-relaxed">' +
+                    '<span class="text-cyanAccent font-mono font-bold select-none shrink-0 mt-0.5">&#9656;</span>' +
+                    '<span>' + escapeHtml(note) + '</span>' +
+                '</li>'
+            );
         }).join('');
     }
 
@@ -923,11 +1222,15 @@
         }
 
         const baseEl = document.getElementById('dossier-baseline-summary');
-        const metricsEl = document.getElementById('dossier-key-metrics');
         const teamLabelEl = document.getElementById('dossier-ai-team-label');
         if (baseEl) baseEl.textContent = team.baseline_summary;
-        if (metricsEl) metricsEl.innerHTML = formatKeyMetricsPills(team.key_metrics);
         if (teamLabelEl) teamLabelEl.textContent = `${team.team_name} (${team.team_abbr})`;
+
+        const parsedKm = parseKeyMetricsData(team);
+        renderDossierLeaders(parsedKm.leaders);
+        renderDossierSplits(parsedKm.splits);
+        renderDossierInjuries(parsedKm.injuries);
+        renderDossierStorylines(parsedKm.storylines);
 
         const stream = document.getElementById('dossier-ai-stream');
         if (stream) {
@@ -938,6 +1241,7 @@
         const aiInput = document.getElementById('dossier-ai-input');
         if (aiInput) aiInput.value = '';
 
+        const scrollBody = document.getElementById('dossier-scroll-body');
         renderDossierOutlookSection(team);
         updateQuotaUI();
 
@@ -945,6 +1249,7 @@
             document.body.style.overflow = 'hidden';
             modal.classList.remove('hidden');
             requestAnimationFrame(function () {
+                if (scrollBody) scrollBody.scrollTop = 0;
                 modal.classList.remove('opacity-0');
                 panel.classList.remove('translate-x-full');
             });
@@ -967,7 +1272,22 @@
     // CONTEXT-LOADED ASK TERMINAL AI CO-PILOT
     // ============================================================
     function buildTeamContextPrompt(team, userQuestion) {
-        const metricsStr = team.key_metrics ? JSON.stringify(team.key_metrics) : 'N/A';
+        const parsedKm = parseKeyMetricsData(team);
+        const leadersLine =
+            `Scoring: ${parsedKm.leaders.pts.name} (${parsedKm.leaders.pts.value}) | ` +
+            `Rebounds: ${parsedKm.leaders.reb.name} (${parsedKm.leaders.reb.value}) | ` +
+            `Assists: ${parsedKm.leaders.ast.name} (${parsedKm.leaders.ast.value})`;
+        const splitsLine =
+            `OFF ${parsedKm.splits.off_rtg} | DEF ${parsedKm.splits.def_rtg} | NET ${parsedKm.splits.net_rtg} | ` +
+            `PACE ${parsedKm.splits.pace} | PPG ${parsedKm.splits.ppg} | OPP PPG ${parsedKm.splits.opp_ppg} | ` +
+            `HOME ${parsedKm.splits.home_record} | AWAY ${parsedKm.splits.away_record}`;
+        const injuriesLine = parsedKm.injuries.length
+            ? parsedKm.injuries.map(function (i) { return `${i.player} [${i.status}] - ${i.detail}`; }).join('; ')
+            : 'No major rotation injuries reported';
+        const storylinesLine = parsedKm.storylines.length
+            ? parsedKm.storylines.map(function (s) { return `- ${s}`; }).join('\n')
+            : '- Quantitative efficiency model active';
+
         return (
             `[NBA QUANT FRONT OFFICE CONTEXT]\n` +
             `Team: ${team.team_name} (${team.team_abbr})\n` +
@@ -975,7 +1295,10 @@
             `Efficiency: OFF ${team.off_rating.toFixed(1)} / DEF ${team.def_rating.toFixed(1)} / NET ${(team.net_rating >= 0 ? '+' : '') + team.net_rating.toFixed(1)}\n` +
             `Model Verdict: ${team.verdict_tag} (${team.trajectory})\n` +
             `Baseline Summary: ${team.baseline_summary}\n` +
-            `Key Metrics: ${metricsStr}\n\n` +
+            `Team Leaders: ${leadersLine}\n` +
+            `Advanced Splits: ${splitsLine}\n` +
+            `Active Injury Watch: ${injuriesLine}\n` +
+            `Morale, Chemistry & Storylines:\n${storylinesLine}\n\n` +
             `User Question: ${userQuestion}`
         );
     }
@@ -1310,6 +1633,11 @@
     window.initNbaFrontOffice = initNbaFrontOffice;
     window.openNbaTeamDossier = openTeamDossier;
     window.closeNbaTeamDossier = closeTeamDossier;
+    window.NbaFrontOfficeHelpers = {
+        parseKeyMetricsData: parseKeyMetricsData,
+        buildTeamContextPrompt: buildTeamContextPrompt,
+        SAMPLE_FALLBACK_TEAMS: SAMPLE_FALLBACK_TEAMS
+    };
 
     if (typeof document !== 'undefined') {
         document.addEventListener('DOMContentLoaded', function () {
