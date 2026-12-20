@@ -1223,7 +1223,7 @@ function injectTerminalAICopilot() {
                         <h3 class="font-impact text-white uppercase tracking-widest text-base sm:text-lg leading-none">${safeModule}</h3>
                         <span class="ml-auto text-[9px] bg-neon/15 text-neon font-bold px-2.5 py-0.5 rounded border border-neon/40 uppercase tracking-widest">${safeStatus}</span>
                     </div>
-                    <div class="text-xs sm:text-sm text-slate-200 ai-typewriter-target leading-relaxed"></div>
+                    <div class="text-xs sm:text-sm text-slate-200 ai-typewriter-target leading-relaxed whitespace-pre-line break-words"></div>
                 </div>`;
         } else if (normIntent === 'CRYPTO') {
             contentHtml = `
@@ -1233,7 +1233,7 @@ function injectTerminalAICopilot() {
                         <h3 class="font-impact text-white uppercase tracking-widest text-base sm:text-lg leading-none">${safeModule}</h3>
                         <span class="ml-auto text-[9px] bg-cyanAccent/15 text-cyanAccent font-bold px-2.5 py-0.5 rounded border border-cyanAccent/40 uppercase tracking-widest">${safeStatus}</span>
                     </div>
-                    <div class="text-xs sm:text-sm text-slate-200 ai-typewriter-target leading-relaxed"></div>
+                    <div class="text-xs sm:text-sm text-slate-200 ai-typewriter-target leading-relaxed whitespace-pre-line break-words"></div>
                 </div>`;
         } else if (normIntent === 'PREDICTIONS') {
             contentHtml = `
@@ -1243,7 +1243,7 @@ function injectTerminalAICopilot() {
                         <h3 class="font-impact text-white uppercase tracking-widest text-base sm:text-lg leading-none">${safeModule}</h3>
                         <span class="ml-auto text-[9px] bg-purpleAccent/15 text-purpleAccent font-bold px-2.5 py-0.5 rounded border border-purpleAccent/40 uppercase tracking-widest">${safeStatus}</span>
                     </div>
-                    <div class="text-xs sm:text-sm text-slate-200 ai-typewriter-target leading-relaxed"></div>
+                    <div class="text-xs sm:text-sm text-slate-200 ai-typewriter-target leading-relaxed whitespace-pre-line break-words"></div>
                 </div>`;
         } else {
             contentHtml = `
@@ -1255,7 +1255,7 @@ function injectTerminalAICopilot() {
                         </span>
                         <span class="text-slate-500">${safeStatus}</span>
                     </div>
-                    <div class="text-xs sm:text-sm text-slate-200 ai-typewriter-target leading-relaxed"></div>
+                    <div class="text-xs sm:text-sm text-slate-200 ai-typewriter-target leading-relaxed whitespace-pre-line break-words"></div>
                 </div>`;
         }
 
@@ -1311,19 +1311,34 @@ function injectTerminalAICopilot() {
         scrollAIToBottom();
     }
 
-    function typeAIWriterEffect(element, text, speed = 12) {
-        element.textContent = '';
+    function formatAIResponseHtml(rawText) {
+        const escaped = escapeAIHtml(rawText).replace(/\r\n?/g, '\n');
+        // 1. Convert markdown bullet lines (* Item) to clean bullet characters
+        let formatted = escaped.replace(/(^|\n)([ \t]*)\*[ \t]+/g, '$1$2• ');
+        // 2. Convert **bold** into styled <strong>
+        formatted = formatted.replace(/\*\*([^*\n]+?)\*\*/g, '<strong class="text-white font-bold">$1</strong>');
+        // 3. Convert single *bold* into styled <strong>
+        formatted = formatted.replace(/(^|[^*])\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?!\*)/g, '$1<strong class="text-white font-bold">$2</strong>');
+        return formatted;
+    }
+
+    window.formatTerminalAIResponseHtml = formatAIResponseHtml;
+
+    function typeAIWriterEffect(element, text, speed = 10) {
+        const normalized = String(text || '');
+        element.innerHTML = '';
         let i = 0;
 
         function type() {
-            if (i < text.length) {
-                const nextStep = Math.min(text.length, i + 2);
-                element.textContent = text.slice(0, nextStep) + '_';
+            if (i < normalized.length) {
+                const nextStep = Math.min(normalized.length, i + 4);
+                const partial = normalized.slice(0, nextStep);
+                element.innerHTML = `${formatAIResponseHtml(partial)}<span class="text-cyanAccent">_</span>`;
                 i = nextStep;
                 scrollAIToBottom();
                 setTimeout(type, speed);
             } else {
-                element.textContent = text;
+                element.innerHTML = formatAIResponseHtml(normalized);
                 scrollAIToBottom();
             }
         }
