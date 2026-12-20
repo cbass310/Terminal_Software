@@ -147,6 +147,53 @@
         WSH: { primary: '#5A1414', secondary: '#FFB612' }
     };
 
+    const NHL_TEAM_ABBR_ALIASES = {
+        LA: 'LAK',
+        NJ: 'NJD',
+        SJ: 'SJS',
+        TB: 'TBL',
+        MON: 'MTL',
+        WAS: 'WSH',
+        CLB: 'CBJ',
+        ARI: 'UTA',
+        UTAH: 'UTA'
+    };
+
+    const NHL_TEAM_COLORS = {
+        ANA: { primary: '#F47A38', secondary: '#B9975B' },
+        BOS: { primary: '#FFB81C', secondary: '#FFFFFF' },
+        BUF: { primary: '#003087', secondary: '#FFB81C' },
+        CAR: { primary: '#CC0000', secondary: '#A2AAAD' },
+        CBJ: { primary: '#002654', secondary: '#CE1126' },
+        CGY: { primary: '#D2001C', secondary: '#F1BE48' },
+        CHI: { primary: '#CF0A2C', secondary: '#FF671B' },
+        COL: { primary: '#6F263D', secondary: '#236192' },
+        DAL: { primary: '#006847', secondary: '#8F8F8C' },
+        DET: { primary: '#CE1126', secondary: '#FFFFFF' },
+        EDM: { primary: '#FF4C00', secondary: '#041E42' },
+        FLA: { primary: '#C8102E', secondary: '#B9975B' },
+        LAK: { primary: '#A2AAAD', secondary: '#FFFFFF' },
+        MIN: { primary: '#154734', secondary: '#A6192E' },
+        MTL: { primary: '#AF1E2D', secondary: '#192168' },
+        NJD: { primary: '#CE1126', secondary: '#FFFFFF' },
+        NSH: { primary: '#FFB81C', secondary: '#041E42' },
+        NYI: { primary: '#00539B', secondary: '#F47D30' },
+        NYR: { primary: '#0038A8', secondary: '#CE1126' },
+        OTT: { primary: '#DA1A32', secondary: '#B79257' },
+        PHI: { primary: '#F74902', secondary: '#FFFFFF' },
+        PIT: { primary: '#FCB514', secondary: '#CFC493' },
+        SEA: { primary: '#99D9D9', secondary: '#001628' },
+        SJS: { primary: '#006D75', secondary: '#EA7200' },
+        STL: { primary: '#002F87', secondary: '#FCB514' },
+        TBL: { primary: '#002868', secondary: '#FFFFFF' },
+        TOR: { primary: '#00205B', secondary: '#FFFFFF' },
+        UTA: { primary: '#69B3E7', secondary: '#FFFFFF' },
+        VAN: { primary: '#00205B', secondary: '#00843D' },
+        VGK: { primary: '#B4975A', secondary: '#333F42' },
+        WPG: { primary: '#041E42', secondary: '#004C97' },
+        WSH: { primary: '#C8102E', secondary: '#041E42' }
+    };
+
     const LEAGUE_CONFIG = {
         nba: {
             table: 'nba_team_outlooks',
@@ -154,8 +201,11 @@
             titleHtml: 'NBA QUANT <span class="bg-gradient-to-r from-cyanAccent via-brand to-neon bg-clip-text text-transparent">FRONT OFFICE</span>',
             subtitle: 'Daily AI-Synthesized Team Outlooks, Net Ratings & Market Verdicts',
             confs: ['EAST', 'WEST'],
-            metricSortValue: 'net_rating',
-            metricSortLabel: 'Net Rating (High → Low)',
+            sortOptions: [
+                { value: 'seed', label: 'Seed' },
+                { value: 'net_rating', label: 'Net Rating (High → Low)' },
+                { value: 'win_pct', label: 'Win %' }
+            ],
             paywallCopy: 'Unlock full 30-team future outlooks, trade/market angles, and 100 monthly Terminal AI queries.',
             aiMetricsLabel: 'live efficiency ratings, verdict & key metrics.',
             leadersSubtitle: 'PER GAME',
@@ -171,8 +221,11 @@
             titleHtml: 'NFL QUANT <span class="bg-gradient-to-r from-cyanAccent via-brand to-neon bg-clip-text text-transparent">FRONT OFFICE</span>',
             subtitle: 'Daily AI-Synthesized Team Outlooks, Point Differentials & Market Verdicts',
             confs: ['AFC', 'NFC'],
-            metricSortValue: 'point_diff',
-            metricSortLabel: 'Point Diff (High → Low)',
+            sortOptions: [
+                { value: 'seed', label: 'Seed' },
+                { value: 'point_diff', label: 'Point Diff (High → Low)' },
+                { value: 'win_pct', label: 'Win %' }
+            ],
             paywallCopy: 'Unlock full 32-team future outlooks, playoff/futures angles, and 100 monthly Terminal AI queries.',
             aiMetricsLabel: 'live scoring differentials, verdict & key metrics.',
             leadersSubtitle: 'SEASON LEADERS',
@@ -180,6 +233,27 @@
                 'Biggest roster vulnerability?',
                 'Buy or fade their playoff odds?',
                 'Key matchup weakness?'
+            ]
+        },
+        nhl: {
+            table: 'nhl_team_outlooks',
+            label: 'NHL',
+            titleHtml: 'NHL QUANT <span class="bg-gradient-to-r from-cyanAccent via-brand to-neon bg-clip-text text-transparent">FRONT OFFICE</span>',
+            subtitle: 'Daily AI-Synthesized Team Outlooks, Goal Differentials & Market Verdicts',
+            confs: ['EASTERN', 'WESTERN'],
+            sortOptions: [
+                { value: 'seed', label: 'Seed' },
+                { value: 'points', label: 'Points (High → Low)' },
+                { value: 'goal_diff', label: 'Goal Diff (High → Low)' },
+                { value: 'point_pct', label: 'Point %' }
+            ],
+            paywallCopy: 'Unlock full 32-team future outlooks, Cup/playoff & trade angles, and 100 monthly Terminal AI queries.',
+            aiMetricsLabel: 'live goal differentials, verdict & key metrics.',
+            leadersSubtitle: 'SEASON LEADERS',
+            starters: [
+                'Is their goaltending sustainable?',
+                'Buy or fade their Cup odds?',
+                'Biggest trade deadline need?'
             ]
         }
     };
@@ -544,9 +618,60 @@
         }
     ];
 
+    const SAMPLE_NHL_FALLBACK_TEAMS = [
+        {
+            team_abbr: 'CAR',
+            team_name: 'Carolina Hurricanes',
+            conference: 'Eastern',
+            division: 'Metropolitan',
+            seed: 1,
+            games_played: 35,
+            wins: 27,
+            losses: 5,
+            ot_losses: 3,
+            points: 57,
+            point_pct: 0.814,
+            last_10: '8-2-0',
+            streak: 'W1',
+            goals_for: 142,
+            goals_against: 73,
+            goal_diff: 69,
+            gf_per_game: 4.06,
+            ga_per_game: 2.09,
+            team_logo: 'https://assets.nhle.com/logos/nhl/svg/CAR_dark.svg',
+            verdict_tag: 'CONTENDER',
+            trajectory: 'RISING',
+            baseline_summary: 'Carolina leads the Eastern Conference with a dominant 27-5-3 mark and a +69 goal differential. Their stifling five-on-five shot suppression pairs with a 4.06 GF/G attack.',
+            future_outlook: 'Underlying expected-goal share confirms Carolina as a top Stanley Cup contender with minimal PDO inflation. Trade deadline depth at center could lock down the Eastern bracket.',
+            key_metrics: {
+                leaders: {
+                    pts: { name: 'Sebastian Aho', value: '47 PTS (19G, 28A)' },
+                    goals: { name: 'Sebastian Aho', value: '19 G (35 GP)' },
+                    goalie: { name: 'Pyotr Kochetkov', value: '.913 SV% • 1.81 GAA' }
+                },
+                splits: {
+                    gf_per_game: 4.06,
+                    ga_per_game: 2.09,
+                    goal_diff: 69,
+                    goals_for: 142,
+                    goals_against: 73,
+                    point_pct: 0.814,
+                    home_record: '13-2-2',
+                    away_record: '14-3-1'
+                },
+                injuries: [],
+                storylines: [
+                    'Pyotr Kochetkov anchoring the league’s stingiest crease with a 1.81 GAA.',
+                    'League-best +69 goal differential driven by dominant 5-on-5 forechecking.'
+                ]
+            },
+            updated_at: new Date().toISOString()
+        }
+    ];
+
     let activeLeague = 'nba';
-    const teamsByLeague = { nba: null, nfl: null };
-    const previewFallbackByLeague = { nba: false, nfl: false };
+    const teamsByLeague = { nba: null, nfl: null, nhl: null };
+    const previewFallbackByLeague = { nba: false, nfl: false, nhl: false };
 
     let allTeams = [];
     let isPreviewFallback = false;
@@ -586,6 +711,19 @@
         if (!clean) return '';
         const logoAbbr = NFL_LOGO_ABBR_ALIASES[clean] || clean.toLowerCase();
         return `https://a.espncdn.com/i/teamlogos/nfl/500/${logoAbbr}.png`;
+    }
+
+    function getNhlCanonicalAbbr(abbr) {
+        const clean = String(abbr || 'NHL').trim().toUpperCase();
+        return NHL_TEAM_ABBR_ALIASES[clean] || clean;
+    }
+
+    function getNhlLogoUrl(abbr, rawTeamLogo) {
+        const explicitUrl = String(rawTeamLogo || '').trim();
+        if (explicitUrl) return explicitUrl;
+        const canonical = getNhlCanonicalAbbr(abbr);
+        if (!canonical) return '';
+        return `https://assets.nhle.com/logos/nhl/svg/${canonical}_dark.svg`;
     }
 
     function getBillingEngine() {
@@ -724,8 +862,111 @@
         return 'STEADY';
     }
 
+    function parseJsonObjectMaybe(rawKm) {
+        let km = rawKm;
+        if (typeof km === 'string') {
+            try { km = JSON.parse(km); } catch (e) { return null; }
+        }
+        return (km && typeof km === 'object' && !Array.isArray(km)) ? km : null;
+    }
+
     function normalizeTeamRow(raw, league) {
-        const targetLeague = league === 'nfl' ? 'nfl' : 'nba';
+        const targetLeague = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        if (targetLeague === 'nhl') {
+            const rawAbbr = String(raw.team_abbr || raw.abbr || raw.abbreviation || 'NHL').trim().toUpperCase();
+            const abbr = getNhlCanonicalAbbr(rawAbbr);
+            const kmObj = parseJsonObjectMaybe(raw.key_metrics) || {};
+            const kmSplits = (kmObj.splits && typeof kmObj.splits === 'object') ? kmObj.splits : {};
+
+            const wins = Number.isFinite(Number(raw.wins)) ? Number(raw.wins) : 0;
+            const losses = Number.isFinite(Number(raw.losses)) ? Number(raw.losses) : 0;
+            const recordRaw = String(raw.record || kmObj.record || '').trim();
+            const recordParts = recordRaw ? recordRaw.split('-') : [];
+            const otLossesRaw = Number(raw.ot_losses);
+            const otLosses = (Number.isFinite(otLossesRaw) && otLossesRaw > 0)
+                ? otLossesRaw
+                : (recordParts.length >= 3 && Number.isFinite(Number(recordParts[2])) ? Number(recordParts[2]) : 0);
+            const record = recordRaw || `${wins}-${losses}-${otLosses}`;
+
+            const pointsRaw = Number(raw.points);
+            const kmPoints = Number(kmObj.points);
+            const points = (Number.isFinite(pointsRaw) && pointsRaw > 0)
+                ? pointsRaw
+                : ((Number.isFinite(kmPoints) && kmPoints > 0) ? kmPoints : (wins * 2 + otLosses));
+
+            const gpRaw = Number(raw.games_played);
+            const gamesPlayed = (Number.isFinite(gpRaw) && gpRaw > 0) ? gpRaw : (wins + losses + otLosses);
+
+            const pctRaw = Number(raw.point_pct);
+            const kmPct = Number(kmObj.point_pct ?? kmSplits.point_pct);
+            const pointPct = (Number.isFinite(pctRaw) && pctRaw > 0)
+                ? pctRaw
+                : ((Number.isFinite(kmPct) && kmPct > 0) ? kmPct : (gamesPlayed > 0 ? points / (gamesPlayed * 2) : 0));
+
+            const conf = String(raw.conference || 'Eastern').trim().toUpperCase().startsWith('W') ? 'WESTERN' : 'EASTERN';
+            const confShort = conf === 'WESTERN' ? 'WEST' : 'EAST';
+            const seed = Number.isFinite(Number(raw.seed)) ? Number(raw.seed) : 16;
+
+            const gfRaw = Number(raw.goals_for);
+            const kmGf = Number(kmSplits.goals_for);
+            const goalsFor = (Number.isFinite(gfRaw) && gfRaw > 0) ? gfRaw : (Number.isFinite(kmGf) ? kmGf : 0);
+
+            const gaRaw = Number(raw.goals_against);
+            const kmGa = Number(kmSplits.goals_against);
+            const goalsAgainst = (Number.isFinite(gaRaw) && gaRaw > 0) ? gaRaw : (Number.isFinite(kmGa) ? kmGa : 0);
+
+            const gdRaw = Number(raw.goal_diff);
+            const kmGd = Number(kmSplits.goal_diff);
+            const goalDiff = (raw.goal_diff !== null && raw.goal_diff !== undefined && Number.isFinite(gdRaw) && gdRaw !== 0)
+                ? gdRaw
+                : (Number.isFinite(kmGd) ? kmGd : (goalsFor - goalsAgainst));
+
+            const gfgRaw = Number(raw.gf_per_game);
+            const kmGfg = Number(kmSplits.gf_per_game);
+            const gfPerGame = (raw.gf_per_game !== null && raw.gf_per_game !== undefined && Number.isFinite(gfgRaw) && gfgRaw > 0)
+                ? gfgRaw
+                : (Number.isFinite(kmGfg) ? kmGfg : (gamesPlayed > 0 ? goalsFor / gamesPlayed : 0));
+
+            const gagRaw = Number(raw.ga_per_game);
+            const kmGag = Number(kmSplits.ga_per_game);
+            const gaPerGame = (raw.ga_per_game !== null && raw.ga_per_game !== undefined && Number.isFinite(gagRaw) && gagRaw > 0)
+                ? gagRaw
+                : (Number.isFinite(kmGag) ? kmGag : (gamesPlayed > 0 ? goalsAgainst / gamesPlayed : 0));
+
+            return {
+                league: 'nhl',
+                id: raw.id || abbr,
+                team_abbr: abbr,
+                team_name: String(raw.team_name || raw.team || abbr),
+                conference: conf,
+                conf_short: confShort,
+                division: String(raw.division || kmObj.division || ''),
+                seed: seed,
+                games_played: gamesPlayed,
+                wins: wins,
+                losses: losses,
+                ot_losses: otLosses,
+                points: points,
+                point_pct: pointPct,
+                win_pct: pointPct,
+                record: record,
+                last_10: String(raw.last_10 || kmObj.last_10 || kmObj.l10 || '5-5-0'),
+                streak: String(raw.streak || 'W1'),
+                goals_for: goalsFor,
+                goals_against: goalsAgainst,
+                goal_diff: goalDiff,
+                gf_per_game: gfPerGame,
+                ga_per_game: gaPerGame,
+                team_logo: raw.team_logo ? String(raw.team_logo).trim() : '',
+                verdict_tag: normalizeVerdict(raw),
+                trajectory: normalizeTrajectory(raw),
+                baseline_summary: String(raw.baseline_summary || 'Daily quantitative efficiency model active.'),
+                future_outlook: String(raw.future_outlook || 'Full front office Cup and playoff projection available for Operator members.'),
+                key_metrics: raw.key_metrics || null,
+                updated_at: raw.updated_at || raw.synced_at || raw.created_at || null
+            };
+        }
+
         if (targetLeague === 'nfl') {
             const rawAbbr = String(raw.team_abbr || raw.abbr || raw.abbreviation || 'NFL').trim().toUpperCase();
             const abbr = getNflCanonicalAbbr(rawAbbr);
@@ -814,15 +1055,21 @@
         };
     }
 
-    function renderTeamBadge(abbr, size, league) {
-        const targetLeague = league === 'nfl' ? 'nfl' : 'nba';
+    function renderTeamBadge(abbr, size, league, teamLogoOverride) {
+        const targetLeague = (league === 'nfl' || league === 'nhl') ? league : 'nba';
         const cleanAbbr = String(abbr || targetLeague.toUpperCase()).trim().toUpperCase();
-        const canonical = targetLeague === 'nfl'
-            ? getNflCanonicalAbbr(cleanAbbr)
-            : (NBA_TEAM_ABBR_ALIASES[cleanAbbr] || cleanAbbr);
-        const palette = targetLeague === 'nfl' ? NFL_TEAM_COLORS : NBA_TEAM_COLORS;
+        const canonical = targetLeague === 'nhl'
+            ? getNhlCanonicalAbbr(cleanAbbr)
+            : (targetLeague === 'nfl'
+                ? getNflCanonicalAbbr(cleanAbbr)
+                : (NBA_TEAM_ABBR_ALIASES[cleanAbbr] || cleanAbbr));
+        const palette = targetLeague === 'nhl'
+            ? NHL_TEAM_COLORS
+            : (targetLeague === 'nfl' ? NFL_TEAM_COLORS : NBA_TEAM_COLORS);
         const colors = palette[canonical] || { primary: '#06b6d4', secondary: '#f59e0b' };
-        const logoUrl = targetLeague === 'nfl' ? getNflLogoUrl(canonical) : getNbaLogoUrl(canonical);
+        const logoUrl = targetLeague === 'nhl'
+            ? getNhlLogoUrl(canonical, teamLogoOverride)
+            : (targetLeague === 'nfl' ? getNflLogoUrl(canonical) : getNbaLogoUrl(canonical));
         const boxCls = size === 'lg' ? 'w-14 h-14 rounded-2xl text-sm p-1.5' : 'w-12 h-12 rounded-xl text-xs p-1.5';
 
         const imgHtml = logoUrl
@@ -870,12 +1117,12 @@
         if (rawVal === null || rawVal === undefined || rawVal === '') return '—';
         const str = String(rawVal).trim();
         if (!str) return '—';
-        if (/[a-z]/i.test(str)) return str;
+        if (/[a-z%]/i.test(str)) return str;
         return unitSuffix ? `${str} ${unitSuffix}` : str;
     }
 
     function parseKeyMetricsData(team) {
-        const targetLeague = team && team.league === 'nfl' ? 'nfl' : 'nba';
+        const targetLeague = (team && (team.league === 'nfl' || team.league === 'nhl')) ? team.league : 'nba';
         const rawKm = team && team.key_metrics;
         let km = rawKm;
         if (typeof km === 'string') {
@@ -912,6 +1159,44 @@
         const storylines = rawStorylines
             .map(function (s) { return String(s || '').trim(); })
             .filter(Boolean);
+
+        if (targetLeague === 'nhl') {
+            const leaders = {
+                pts: {
+                    name: rawLeaders.pts && rawLeaders.pts.name ? String(rawLeaders.pts.name) : '—',
+                    value: rawLeaders.pts ? formatLeaderStatValue(rawLeaders.pts.value, 'PTS') : 'Awaiting Sync'
+                },
+                goals: {
+                    name: rawLeaders.goals && rawLeaders.goals.name ? String(rawLeaders.goals.name) : '—',
+                    value: rawLeaders.goals ? formatLeaderStatValue(rawLeaders.goals.value, 'G') : 'Awaiting Sync'
+                },
+                goalie: {
+                    name: rawLeaders.goalie && rawLeaders.goalie.name ? String(rawLeaders.goalie.name) : '—',
+                    value: rawLeaders.goalie ? formatLeaderStatValue(rawLeaders.goalie.value, '') : 'Awaiting Sync'
+                }
+            };
+
+            const gfgNum = Number(rawSplits.gf_per_game ?? (team && team.gf_per_game));
+            const gagNum = Number(rawSplits.ga_per_game ?? (team && team.ga_per_game));
+            const gdNum = Number(rawSplits.goal_diff ?? (team && team.goal_diff));
+            const gfNum = Number(rawSplits.goals_for ?? (team && team.goals_for));
+            const gaNum = Number(rawSplits.goals_against ?? (team && team.goals_against));
+            const pctNum = Number(rawSplits.point_pct ?? (team && team.point_pct));
+
+            const splits = {
+                gf_per_game: Number.isFinite(gfgNum) && gfgNum > 0 ? gfgNum.toFixed(2) : '—',
+                ga_per_game: Number.isFinite(gagNum) && gagNum > 0 ? gagNum.toFixed(2) : '—',
+                goal_diff_num: Number.isFinite(gdNum) ? gdNum : null,
+                goal_diff: Number.isFinite(gdNum) ? ((gdNum >= 0 ? '+' : '') + Math.round(gdNum)) : '—',
+                goals_for: Number.isFinite(gfNum) && gfNum > 0 ? String(Math.round(gfNum)) : '—',
+                goals_against: Number.isFinite(gaNum) && gaNum > 0 ? String(Math.round(gaNum)) : '—',
+                point_pct: Number.isFinite(pctNum) && pctNum > 0 ? pctNum.toFixed(3) : '—',
+                home_record: rawSplits.home_record ? String(rawSplits.home_record) : '—',
+                away_record: rawSplits.away_record ? String(rawSplits.away_record) : '—'
+            };
+
+            return { leaders, splits, injuries, storylines };
+        }
 
         if (targetLeague === 'nfl') {
             const leaders = {
@@ -991,17 +1276,26 @@
         const container = document.getElementById('dossier-leaders-grid');
         if (!container) return;
 
-        const cards = league === 'nfl'
-            ? [
+        let cards;
+        if (league === 'nhl') {
+            cards = [
+                { label: 'POINTS', accent: 'text-neon', data: leaders.pts || { name: '—', value: 'Awaiting Sync' } },
+                { label: 'GOALS', accent: 'text-cyanAccent', data: leaders.goals || { name: '—', value: 'Awaiting Sync' } },
+                { label: 'GOALTENDING', accent: 'text-brand', data: leaders.goalie || { name: '—', value: 'Awaiting Sync' } }
+            ];
+        } else if (league === 'nfl') {
+            cards = [
                 { label: 'PASSING', accent: 'text-cyanAccent', data: leaders.pass || { name: '—', value: 'Awaiting Sync' } },
                 { label: 'RUSHING', accent: 'text-neon', data: leaders.rush || { name: '—', value: 'Awaiting Sync' } },
                 { label: 'RECEIVING', accent: 'text-brand', data: leaders.rec || { name: '—', value: 'Awaiting Sync' } }
-            ]
-            : [
+            ];
+        } else {
+            cards = [
                 { label: 'SCORING', accent: 'text-neon', data: leaders.pts || { name: '—', value: 'Awaiting Sync' } },
                 { label: 'REBOUNDS', accent: 'text-cyanAccent', data: leaders.reb || { name: '—', value: 'Awaiting Sync' } },
                 { label: 'ASSISTS', accent: 'text-brand', data: leaders.ast || { name: '—', value: 'Awaiting Sync' } }
             ];
+        }
 
         container.innerHTML = cards.map(function (card) {
             return (
@@ -1019,7 +1313,22 @@
         if (!container) return;
 
         let cells;
-        if (league === 'nfl') {
+        if (league === 'nhl') {
+            const gdColor = splits.goal_diff_num === null
+                ? 'text-slate-300'
+                : (splits.goal_diff_num >= 15 ? 'text-neon' : (splits.goal_diff_num >= 0 ? 'text-emerald-300' : 'text-rose-400'));
+
+            cells = [
+                { label: 'GF/G', val: splits.gf_per_game, cls: 'text-cyanAccent' },
+                { label: 'GA/G', val: splits.ga_per_game, cls: 'text-slate-200' },
+                { label: 'GOAL DIFF', val: splits.goal_diff, cls: gdColor },
+                { label: 'POINT %', val: splits.point_pct, cls: 'text-white' },
+                { label: 'GOALS FOR', val: splits.goals_for, cls: 'text-slate-200' },
+                { label: 'GOALS AGN', val: splits.goals_against, cls: 'text-slate-300' },
+                { label: 'HOME', val: splits.home_record, cls: 'text-emerald-300' },
+                { label: 'AWAY', val: splits.away_record, cls: 'text-amber-300' }
+            ];
+        } else if (league === 'nfl') {
             const diffColor = splits.point_diff_num === null
                 ? 'text-slate-300'
                 : (splits.point_diff_num >= 40 ? 'text-neon' : (splits.point_diff_num >= 0 ? 'text-emerald-300' : 'text-rose-400'));
@@ -1152,9 +1461,10 @@
     }
 
     function getTeamPowerMetric(team) {
-        return team && team.league === 'nfl'
-            ? (Number(team.point_diff) || 0)
-            : (Number(team && team.net_rating) || 0);
+        if (!team) return 0;
+        if (team.league === 'nhl') return Number(team.goal_diff) || 0;
+        if (team.league === 'nfl') return Number(team.point_diff) || 0;
+        return Number(team.net_rating) || 0;
     }
 
     function getFilteredSortedTeams() {
@@ -1170,10 +1480,13 @@
         });
 
         filtered.sort(function (a, b) {
-            if (activeSort === 'net_rating' || activeSort === 'point_diff') {
+            if (activeSort === 'points') {
+                return (Number(b.points) || 0) - (Number(a.points) || 0) || getTeamPowerMetric(b) - getTeamPowerMetric(a);
+            }
+            if (activeSort === 'net_rating' || activeSort === 'point_diff' || activeSort === 'goal_diff') {
                 return getTeamPowerMetric(b) - getTeamPowerMetric(a);
             }
-            if (activeSort === 'win_pct') {
+            if (activeSort === 'win_pct' || activeSort === 'point_pct') {
                 return b.win_pct - a.win_pct || getTeamPowerMetric(b) - getTeamPowerMetric(a);
             }
             if (a.seed !== b.seed) return a.seed - b.seed;
@@ -1204,7 +1517,37 @@
 
         grid.innerHTML = teams.map(function (t) {
             let statsBarHtml;
-            if (t.league === 'nfl') {
+            let confSeedLabel = `${t.conference} #${t.seed}`;
+            let telemetryFooterLabel = 'QUANT TELEMETRY';
+
+            if (t.league === 'nhl') {
+                confSeedLabel = `${t.conf_short || t.conference} #${t.seed}`;
+                telemetryFooterLabel = 'NHL QUANT TELEMETRY';
+                const gdNum = Math.round(t.goal_diff || 0);
+                const gdStr = (gdNum >= 0 ? '+' : '') + String(gdNum);
+                const gdColor = gdNum >= 15 ? 'text-neon' : (gdNum >= 0 ? 'text-emerald-300' : 'text-rose-400');
+
+                statsBarHtml =
+                    '<div class="grid grid-cols-2 gap-2.5 bg-black/50 border border-white/10 rounded-xl px-3 py-2.5 text-center">' +
+                        '<div class="min-w-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">RECORD (PTS)</div>' +
+                            '<div class="font-mono font-bold text-[11px] text-white tabular-nums mt-0.5 whitespace-nowrap">' + escapeHtml(t.record) + ' • ' + escapeHtml(t.points) + ' PTS</div>' +
+                        '</div>' +
+                        '<div class="min-w-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">L10 / STRK</div>' +
+                            '<div class="font-mono font-bold text-[11px] text-slate-200 tabular-nums mt-0.5 whitespace-nowrap">' + escapeHtml(t.last_10) + ' • ' + escapeHtml(t.streak) + '</div>' +
+                        '</div>' +
+                        '<div class="min-w-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">GF / GA</div>' +
+                            '<div class="font-mono font-bold text-[11px] text-slate-300 tabular-nums mt-0.5 whitespace-nowrap">' + t.gf_per_game.toFixed(2) + ' / ' + t.ga_per_game.toFixed(2) + '</div>' +
+                        '</div>' +
+                        '<div class="min-w-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">GOAL DIFF</div>' +
+                            '<div class="font-mono font-black text-xs tabular-nums mt-0.5 ' + gdColor + '">' + escapeHtml(gdStr) + '</div>' +
+                        '</div>' +
+                    '</div>';
+            } else if (t.league === 'nfl') {
+                telemetryFooterLabel = 'NFL QUANT TELEMETRY';
                 const diffNum = Math.round(t.point_diff || 0);
                 const diffStr = (diffNum >= 0 ? '+' : '') + String(diffNum);
                 const diffColor = diffNum >= 40 ? 'text-neon' : (diffNum >= 0 ? 'text-emerald-300' : 'text-rose-400');
@@ -1259,13 +1602,13 @@
                     '<div class="space-y-3.5">' +
                         '<div class="flex items-center justify-between gap-2">' +
                             '<div class="flex items-center gap-2 min-w-0">' +
-                                '<span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[9px] font-bold uppercase tracking-wider text-slate-300 shrink-0">' + escapeHtml(t.conference) + ' #' + escapeHtml(t.seed) + '</span>' +
+                                '<span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[9px] font-bold uppercase tracking-wider text-slate-300 shrink-0">' + escapeHtml(confSeedLabel) + '</span>' +
                                 getTrajectoryHtml(t.trajectory) +
                             '</div>' +
                             '<div class="shrink-0">' + getVerdictBadgeHtml(t.verdict_tag) + '</div>' +
                         '</div>' +
                         '<div class="flex items-center gap-3 min-w-0">' +
-                            renderTeamBadge(t.team_abbr, 'md', t.league) +
+                            renderTeamBadge(t.team_abbr, 'md', t.league, t.team_logo) +
                             '<h2 class="font-heading font-black text-sm sm:text-base text-white group-hover:text-cyanAccent transition-colors leading-snug">' + escapeHtml(t.team_name) + '</h2>' +
                         '</div>' +
 
@@ -1275,7 +1618,7 @@
                     '</div>' +
 
                     '<div class="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">' +
-                        '<span class="font-mono text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-500">' + (t.league === 'nfl' ? 'NFL QUANT TELEMETRY' : 'QUANT TELEMETRY') + '</span>' +
+                        '<span class="font-mono text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-500">' + telemetryFooterLabel + '</span>' +
                         '<span class="font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-cyanAccent group-hover:text-neon group-hover:translate-x-0.5 transition-all whitespace-nowrap">OPEN DOSSIER &amp; ASK AI →</span>' +
                     '</div>' +
                 '</article>'
@@ -1315,7 +1658,7 @@
             }
             const lblEl = btn.querySelector('[data-league-label]');
             if (lblEl) {
-                const baseName = lg === 'nfl' ? 'NFL' : 'NBA';
+                const baseName = lg === 'nhl' ? 'NHL' : (lg === 'nfl' ? 'NFL' : 'NBA');
                 lblEl.textContent = isActive ? `${baseName} LIVE` : baseName;
             }
         });
@@ -1337,12 +1680,14 @@
         }
 
         const sortEl = document.getElementById('nba-sort-select');
-        const metricOption = document.getElementById('sort-metric-option');
-        if (metricOption) {
-            metricOption.value = cfg.metricSortValue;
-            metricOption.textContent = cfg.metricSortLabel;
-        }
-        if (sortEl) {
+        if (sortEl && Array.isArray(cfg.sortOptions)) {
+            sortEl.innerHTML = cfg.sortOptions.map(function (opt) {
+                return '<option value="' + escapeHtml(opt.value) + '">' + escapeHtml(opt.label) + '</option>';
+            }).join('');
+            const validValues = cfg.sortOptions.map(function (o) { return o.value; });
+            if (!validValues.includes(activeSort)) {
+                activeSort = 'seed';
+            }
             sortEl.value = activeSort;
         }
 
@@ -1632,15 +1977,26 @@
         const trajEl = document.getElementById('dossier-trajectory-pill');
         const nameEl = document.getElementById('dossier-team-name');
 
-        if (badgeSlot) badgeSlot.innerHTML = renderTeamBadge(team.team_abbr, 'lg', team.league);
+        if (badgeSlot) badgeSlot.innerHTML = renderTeamBadge(team.team_abbr, 'lg', team.league, team.team_logo);
         if (confSeedEl) {
-            confSeedEl.textContent = team.league === 'nfl' && team.division
-                ? `${team.conference} #${team.seed} • ${team.division}`
-                : `${team.conference} #${team.seed}`;
+            if (team.league === 'nhl') {
+                confSeedEl.textContent = team.division
+                    ? `${team.conf_short || team.conference} #${team.seed} • ${team.division}`
+                    : `${team.conf_short || team.conference} #${team.seed}`;
+            } else {
+                confSeedEl.textContent = team.league === 'nfl' && team.division
+                    ? `${team.conference} #${team.seed} • ${team.division}`
+                    : `${team.conference} #${team.seed}`;
+            }
         }
         if (verdictEl) verdictEl.innerHTML = getVerdictBadgeHtml(team.verdict_tag);
         if (trajEl) trajEl.innerHTML = getTrajectoryHtml(team.trajectory);
         if (nameEl) nameEl.textContent = team.team_name;
+
+        const headerStatsGrid = document.getElementById('dossier-header-stats-grid');
+        const boxPoints = document.getElementById('dossier-box-points');
+        const statPoints = document.getElementById('dossier-stat-points');
+        const boxCol7 = document.getElementById('dossier-box-col7');
 
         const lblCol3 = document.getElementById('dossier-label-col3');
         const lblCol5 = document.getElementById('dossier-label-col5');
@@ -1659,7 +2015,35 @@
         if (seedEl) seedEl.textContent = `#${team.seed}`;
         if (strkEl) strkEl.textContent = team.streak;
 
-        if (team.league === 'nfl') {
+        if (team.league === 'nhl') {
+            if (headerStatsGrid) headerStatsGrid.className = 'grid grid-cols-4 gap-2';
+            if (boxPoints) boxPoints.classList.remove('hidden');
+            if (statPoints) statPoints.textContent = String(team.points);
+            if (boxCol7) boxCol7.className = 'bg-black/50 border border-white/10 rounded-xl p-2.5 text-center';
+
+            if (lblCol3) lblCol3.textContent = 'L10';
+            if (lblCol5) lblCol5.textContent = 'GF/G';
+            if (lblCol6) lblCol6.textContent = 'GA/G';
+            if (lblCol7) lblCol7.textContent = 'GOAL DIFF';
+
+            if (recEl) recEl.classList.add('whitespace-nowrap');
+            if (l10El) {
+                l10El.textContent = team.last_10;
+                l10El.classList.add('whitespace-nowrap');
+            }
+            if (offEl) offEl.textContent = team.gf_per_game.toFixed(2);
+            if (defEl) defEl.textContent = team.ga_per_game.toFixed(2);
+            if (netEl) {
+                const gdNum = Math.round(team.goal_diff || 0);
+                const gdStr = (gdNum >= 0 ? '+' : '') + String(gdNum);
+                netEl.textContent = gdStr;
+                netEl.className = 'font-mono font-black text-xs sm:text-sm tabular-nums mt-0.5 ' + (gdNum >= 15 ? 'text-neon' : (gdNum >= 0 ? 'text-emerald-300' : 'text-rose-400'));
+            }
+        } else if (team.league === 'nfl') {
+            if (headerStatsGrid) headerStatsGrid.className = 'grid grid-cols-4 sm:grid-cols-7 gap-2';
+            if (boxPoints) boxPoints.classList.add('hidden');
+            if (boxCol7) boxCol7.className = 'col-span-2 sm:col-span-1 bg-black/50 border border-white/10 rounded-xl p-2.5 text-center';
+
             if (lblCol3) lblCol3.textContent = 'DIV';
             if (lblCol5) lblCol5.textContent = 'PPG';
             if (lblCol6) lblCol6.textContent = 'OPP PPG';
@@ -1675,6 +2059,10 @@
                 netEl.className = 'font-mono font-black text-xs sm:text-sm tabular-nums mt-0.5 ' + (diffNum >= 40 ? 'text-neon' : (diffNum >= 0 ? 'text-emerald-300' : 'text-rose-400'));
             }
         } else {
+            if (headerStatsGrid) headerStatsGrid.className = 'grid grid-cols-4 sm:grid-cols-7 gap-2';
+            if (boxPoints) boxPoints.classList.add('hidden');
+            if (boxCol7) boxCol7.className = 'col-span-2 sm:col-span-1 bg-black/50 border border-white/10 rounded-xl p-2.5 text-center';
+
             if (lblCol3) lblCol3.textContent = 'L10';
             if (lblCol5) lblCol5.textContent = 'OFF';
             if (lblCol6) lblCol6.textContent = 'DEF';
@@ -1756,6 +2144,32 @@
         const storylinesLine = parsedKm.storylines.length
             ? parsedKm.storylines.map(function (s) { return `- ${s}`; }).join('\n')
             : '- Quantitative efficiency model active';
+
+        if (team.league === 'nhl') {
+            const gdStr = (team.goal_diff >= 0 ? '+' : '') + Math.round(team.goal_diff || 0);
+            const leadersLine =
+                `Points: ${parsedKm.leaders.pts.name} (${parsedKm.leaders.pts.value}) | ` +
+                `Goals: ${parsedKm.leaders.goals.name} (${parsedKm.leaders.goals.value}) | ` +
+                `Goaltending: ${parsedKm.leaders.goalie.name} (${parsedKm.leaders.goalie.value})`;
+            const splitsLine =
+                `GF/G ${parsedKm.splits.gf_per_game} | GA/G ${parsedKm.splits.ga_per_game} | GOAL DIFF ${gdStr} | ` +
+                `POINT % ${parsedKm.splits.point_pct} | GF ${parsedKm.splits.goals_for} | GA ${parsedKm.splits.goals_against} | ` +
+                `HOME ${parsedKm.splits.home_record} | AWAY ${parsedKm.splits.away_record}`;
+
+            return (
+                `[NHL QUANT FRONT OFFICE CONTEXT]\n` +
+                `Team: ${team.team_name} (${team.team_abbr})\n` +
+                `Standing: ${team.conference} #${team.seed}${team.division ? ' (' + team.division + ')' : ''} | Record: ${team.record} (${team.points} PTS) | L10: ${team.last_10} | Streak: ${team.streak}\n` +
+                `Scoring & Differential: GF/G ${team.gf_per_game.toFixed(2)} | GA/G ${team.ga_per_game.toFixed(2)} | GOAL DIFF ${gdStr} (GF ${team.goals_for} / GA ${team.goals_against})\n` +
+                `Model Verdict: ${team.verdict_tag} (${team.trajectory})\n` +
+                `Baseline Summary: ${team.baseline_summary}\n` +
+                `Team Leaders: ${leadersLine}\n` +
+                `Efficiency Splits: ${splitsLine}\n` +
+                `Active Injury Watch: ${injuriesLine}\n` +
+                `Morale, Chemistry & Storylines:\n${storylinesLine}\n\n` +
+                `User Question: ${userQuestion}`
+            );
+        }
 
         if (team.league === 'nfl') {
             const diffStr = (team.point_diff >= 0 ? '+' : '') + Math.round(team.point_diff || 0);
@@ -2015,7 +2429,7 @@
     }
 
     async function loadLeagueOutlooks(league, forceReload) {
-        const targetLeague = league === 'nfl' ? 'nfl' : 'nba';
+        const targetLeague = (league === 'nfl' || league === 'nhl') ? league : 'nba';
         if (!forceReload && Array.isArray(teamsByLeague[targetLeague])) {
             if (targetLeague === activeLeague) {
                 applyLeagueViewFromCache(targetLeague);
@@ -2035,6 +2449,9 @@
 
         let loadedTeams = null;
         let usedFallback = false;
+        const fallbackList = targetLeague === 'nhl'
+            ? SAMPLE_NHL_FALLBACK_TEAMS
+            : (targetLeague === 'nfl' ? SAMPLE_NFL_FALLBACK_TEAMS : SAMPLE_FALLBACK_TEAMS);
 
         try {
             const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
@@ -2051,12 +2468,10 @@
                 loadedTeams = data.map(function (row) { return normalizeTeamRow(row, targetLeague); });
                 usedFallback = false;
             } else {
-                const fallbackList = targetLeague === 'nfl' ? SAMPLE_NFL_FALLBACK_TEAMS : SAMPLE_FALLBACK_TEAMS;
                 loadedTeams = fallbackList.map(function (row) { return normalizeTeamRow(row, targetLeague); });
                 usedFallback = true;
             }
         } catch (err) {
-            const fallbackList = targetLeague === 'nfl' ? SAMPLE_NFL_FALLBACK_TEAMS : SAMPLE_FALLBACK_TEAMS;
             loadedTeams = fallbackList.map(function (row) { return normalizeTeamRow(row, targetLeague); });
             usedFallback = true;
         }
@@ -2070,7 +2485,8 @@
     }
 
     function setActiveLeague(league) {
-        const nextLeague = String(league || 'nba').toLowerCase() === 'nfl' ? 'nfl' : 'nba';
+        const requested = String(league || 'nba').toLowerCase();
+        const nextLeague = (requested === 'nfl' || requested === 'nhl') ? requested : 'nba';
         if (nextLeague === activeLeague && Array.isArray(teamsByLeague[nextLeague])) return;
 
         if (selectedTeam) {
@@ -2081,11 +2497,7 @@
         activeConference = 'ALL';
         activeVerdict = 'ALL';
         searchQuery = '';
-        if (activeSort === 'net_rating' && nextLeague === 'nfl') {
-            activeSort = 'point_diff';
-        } else if (activeSort === 'point_diff' && nextLeague === 'nba') {
-            activeSort = 'net_rating';
-        }
+        activeSort = 'seed';
 
         const searchEl = document.getElementById('nba-search-input');
         if (searchEl) searchEl.value = '';
@@ -2195,8 +2607,9 @@
             handlePostCheckoutUpgradeBanner();
             try {
                 const urlParams = new URLSearchParams(window.location.search);
-                if (String(urlParams.get('league') || '').toLowerCase() === 'nfl') {
-                    activeLeague = 'nfl';
+                const reqLeague = String(urlParams.get('league') || '').toLowerCase();
+                if (reqLeague === 'nfl' || reqLeague === 'nhl') {
+                    activeLeague = reqLeague;
                 }
             } catch (e) {}
             syncLeagueChromeUI();
@@ -2211,6 +2624,7 @@
     window.NBA_TEAM_IDS = NBA_TEAM_IDS;
     window.getNbaLogoUrl = getNbaLogoUrl;
     window.getNflLogoUrl = getNflLogoUrl;
+    window.getNhlLogoUrl = getNhlLogoUrl;
     window.setFrontOfficeLeague = setActiveLeague;
     window.initNbaFrontOffice = initNbaFrontOffice;
     window.openNbaTeamDossier = openTeamDossier;
@@ -2220,8 +2634,10 @@
         buildTeamContextPrompt: buildTeamContextPrompt,
         normalizeTeamRow: normalizeTeamRow,
         getNflLogoUrl: getNflLogoUrl,
+        getNhlLogoUrl: getNhlLogoUrl,
         SAMPLE_FALLBACK_TEAMS: SAMPLE_FALLBACK_TEAMS,
-        SAMPLE_NFL_FALLBACK_TEAMS: SAMPLE_NFL_FALLBACK_TEAMS
+        SAMPLE_NFL_FALLBACK_TEAMS: SAMPLE_NFL_FALLBACK_TEAMS,
+        SAMPLE_NHL_FALLBACK_TEAMS: SAMPLE_NHL_FALLBACK_TEAMS
     };
 
     if (typeof document !== 'undefined') {
