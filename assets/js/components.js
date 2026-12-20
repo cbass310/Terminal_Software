@@ -697,7 +697,7 @@ function injectTerminalAICopilot() {
         <div class="text-slate-400 font-mono text-xs uppercase tracking-widest border-l-2 border-cyanAccent/60 pl-4 py-1 w-full bg-white/[0.02] rounded-r-xl">
             <span class="text-cyanAccent font-bold">&gt;</span> Initializing Master Terminal Node... <span class="text-neon">[OK]</span><br>
             <span class="text-cyanAccent font-bold">&gt;</span> Establishing Quantitative DaaS Uplink... <span class="text-neon">[OK]</span><br>
-            <span class="text-cyanAccent font-bold">&gt;</span> Ready for Sports +EV, Crypto ADX, or Prediction Market queries.
+            <span class="text-cyanAccent font-bold">&gt;</span> Ready for Live Sports, Crypto ADX, or Prediction Market queries.
         </div>
     `;
 
@@ -757,8 +757,8 @@ function injectTerminalAICopilot() {
                 <div class="relative z-10 bg-black/80 border-t border-white/10 p-4 sm:p-5 shrink-0 space-y-3">
                     <!-- 4 Quick-Prompt Chips -->
                     <div class="flex flex-wrap items-center gap-2">
-                        <button type="button" data-ai-chip="Show me the top +EV sports betting edge on the matrix right now" class="ai-modal-chip px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-neon/15 border border-white/10 hover:border-neon/50 font-mono text-[11px] text-slate-300 hover:text-neon transition-all cursor-pointer">
-                            ⚡ Top +EV Play
+                        <button type="button" data-ai-chip="Give me live matchup intel and key line movement on today's active sports slate" class="ai-modal-chip px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-neon/15 border border-white/10 hover:border-neon/50 font-mono text-[11px] text-slate-300 hover:text-neon transition-all cursor-pointer">
+                            ⚡ Live Matchup Intel
                         </button>
                         <button type="button" data-ai-chip="Which crypto assets have the strongest ADX trend velocity and breakout regime right now?" class="ai-modal-chip px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/10 hover:border-cyanAccent/50 font-mono text-[11px] text-slate-300 hover:text-cyanAccent transition-all cursor-pointer">
                             📈 Hot Crypto ADX
@@ -766,7 +766,7 @@ function injectTerminalAICopilot() {
                         <button type="button" data-ai-chip="Show top Kalshi prediction market volume movers and implied probabilities" class="ai-modal-chip px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-purpleAccent/15 border border-white/10 hover:border-purpleAccent/50 font-mono text-[11px] text-slate-300 hover:text-purpleAccent transition-all cursor-pointer">
                             🌍 Kalshi Movers
                         </button>
-                        <button type="button" data-ai-chip="Give me the cross-market Morning Briefing across Sports +EV, Crypto ADX, and Kalshi Event Contracts" class="ai-modal-chip px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-brand/15 border border-white/10 hover:border-brand/50 font-mono text-[11px] text-slate-300 hover:text-brand transition-all cursor-pointer">
+                        <button type="button" data-ai-chip="Give me the cross-market Morning Briefing across Live Sports, Crypto ADX, and Kalshi Event Contracts" class="ai-modal-chip px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-brand/15 border border-white/10 hover:border-brand/50 font-mono text-[11px] text-slate-300 hover:text-brand transition-all cursor-pointer">
                             ☀️ Market Briefing
                         </button>
                     </div>
@@ -778,7 +778,7 @@ function injectTerminalAICopilot() {
                             type="text"
                             id="ai-query-input"
                             class="w-full bg-transparent py-2.5 px-2 text-white focus:outline-none placeholder-slate-500 font-mono text-xs sm:text-sm disabled:opacity-50"
-                            placeholder="Query sports +EV edges, crypto ADX telemetry, or prediction markets..."
+                            placeholder="Ask about live games, crypto, or markets..."
                             autocomplete="off"
                             spellcheck="false"
                         >
@@ -963,7 +963,7 @@ function injectTerminalAICopilot() {
             primaryHex = '#39FF14';
             secondaryHex = '#10b981';
             dotClass = 'bg-neon';
-            tagText = 'SPORTS +EV MATRIX NODE';
+            tagText = 'TERMINAL A.I. CO-PILOT';
             tagColor = 'text-neon';
             borderClass = 'border-neon/40';
         } else if (norm === 'CRYPTO') {
