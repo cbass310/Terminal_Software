@@ -1586,12 +1586,22 @@ function generateSparklineSvg(dataArray) {
     `;
 }
 
+function getInitialSportsTab() {
+    try {
+        const hash = String(window.location.hash || '').toLowerCase();
+        const tabParam = new URLSearchParams(window.location.search).get('tab');
+        if (hash === '#front-office' || String(tabParam || '').toLowerCase() === 'front-office') {
+            return 'front-office';
+        }
+    } catch (e) {}
+    return window.TEMP_BRIDGE_DEFAULT ? 'live-bridge' : 'sports-ev';
+}
+
 async function checkAccess() {
     try {
         if (typeof db === 'undefined') {
             userAccessTier = "observer";
-            const defaultTab = window.TEMP_BRIDGE_DEFAULT ? 'live-bridge' : 'sports-ev';
-            switchTab(defaultTab);
+            switchTab(getInitialSportsTab());
             return;
         }
         const { data: { session }, error } = await db.auth.getSession();
@@ -1599,8 +1609,7 @@ async function checkAccess() {
             userEmail = "";
             window.userEmail = "";
             userAccessTier = "observer";
-            const defaultTab = window.TEMP_BRIDGE_DEFAULT ? 'live-bridge' : 'sports-ev';
-            switchTab(defaultTab);
+            switchTab(getInitialSportsTab());
         } else {
             userEmail = session.user.email;
             window.userEmail = userEmail;
@@ -1610,8 +1619,7 @@ async function checkAccess() {
     } catch(e) {
         console.error(e);
         userAccessTier = "observer";
-        const defaultTab = window.TEMP_BRIDGE_DEFAULT ? 'live-bridge' : 'sports-ev';
-        switchTab(defaultTab);
+        switchTab(getInitialSportsTab());
     }
 }
 
@@ -1626,22 +1634,27 @@ async function fetchUserData() {
             userAccessTier = "observer";
         }
 
-        const defaultTab = window.TEMP_BRIDGE_DEFAULT ? 'live-bridge' : 'sports-ev';
-        switchTab(defaultTab);
+        switchTab(getInitialSportsTab());
     } catch(e) {
         console.error(e);
         userAccessTier = "observer";
-        const defaultTab = window.TEMP_BRIDGE_DEFAULT ? 'live-bridge' : 'sports-ev';
-        switchTab(defaultTab);
+        switchTab(getInitialSportsTab());
     }
 }
 checkAccess();
+
+window.addEventListener('hashchange', () => {
+    if (String(window.location.hash || '').toLowerCase() === '#front-office') {
+        switchTab('front-office');
+    }
+});
 
 function switchTab(target) {
     currentActiveTab = target;
     window.currentActiveTab = target;
     const tabs = { 
         'live-bridge': document.getElementById('tab-live-bridge'),
+        'front-office': document.getElementById('tab-front-office'),
         'sports-ev': document.getElementById('tab-sports-ev'), 
         'sports-matrix': document.getElementById('tab-sports-matrix'),
         'sports-arb': document.getElementById('tab-sports-arb'), 
@@ -1649,6 +1662,7 @@ function switchTab(target) {
     };
     const views = { 
         'live-bridge': document.getElementById('view-live-bridge'),
+        'front-office': document.getElementById('view-front-office'),
         'sports-ev': document.getElementById('view-sports-ev'), 
         'sports-arb': document.getElementById('view-sports-arb'), 
         'sports-dfs': document.getElementById('view-sports-dfs'), 
@@ -1659,11 +1673,12 @@ function switchTab(target) {
     const activeClass = 'sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/15 border-l-2 border-l-neon bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1';
     const inactiveBridgeClass = 'sidebar-link w-full text-left flex items-center justify-between gap-2 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1';
     const activeBridgeClass = 'sidebar-link w-full text-left flex items-center justify-between gap-2 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/15 border-l-2 border-l-neon bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1';
+    const activeFrontOfficeClass = 'sidebar-link w-full text-left flex items-center justify-between gap-2 text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/15 border-l-2 border-l-cyanAccent bg-white/10 shadow-lg group transition-all duration-200 hover:translate-x-1';
 
     const resetTabs = () => {
         Object.entries(tabs).forEach(([key, t]) => {
             if (!t) return;
-            t.className = key === 'live-bridge' ? inactiveBridgeClass : inactiveClass;
+            t.className = (key === 'live-bridge' || key === 'front-office') ? inactiveBridgeClass : inactiveClass;
         });
     };
 
@@ -1673,8 +1688,23 @@ function switchTab(target) {
     if (target === 'live-bridge') {
         if (tabs['live-bridge']) tabs['live-bridge'].className = activeBridgeClass;
         if (views['live-bridge']) views['live-bridge'].classList.remove('hidden');
+        if (window.location.hash === '#front-office') {
+            try { history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+        }
         const tickerWrap = document.getElementById('global-ticker-wrapper');
         if (tickerWrap) tickerWrap.classList.remove('hidden');
+        return;
+    }
+
+    if (target === 'front-office') {
+        if (tabs['front-office']) tabs['front-office'].className = activeFrontOfficeClass;
+        if (views['front-office']) views['front-office'].classList.remove('hidden');
+        if (window.location.hash !== '#front-office') {
+            try { history.replaceState(null, '', '#front-office'); } catch (e) {}
+        }
+        if (typeof window.initNbaFrontOffice === 'function') {
+            window.initNbaFrontOffice();
+        }
         return;
     }
 

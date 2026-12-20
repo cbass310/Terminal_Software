@@ -249,6 +249,10 @@
                 <a href="tracker.html" class="sidebar-link w-full text-left flex items-center gap-3 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1">
                     <span class="text-neon font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Tracker
                 </a>
+                <button id="tab-front-office" onclick="switchTab('front-office')" class="sidebar-link w-full text-left flex items-center justify-between gap-2 text-sm font-medium text-slate-400 hover:text-white px-3 py-2.5 rounded-xl border border-transparent group transition-all duration-200 hover:translate-x-1 cursor-pointer">
+                    <span class="flex items-center gap-3"><span class="text-cyanAccent font-bold font-mono transition-transform group-hover:translate-x-0.5">&gt;</span> Front Office</span>
+                    <span class="px-1.5 py-0.5 rounded bg-cyanAccent/15 border border-cyanAccent/40 text-cyanAccent text-[9px] font-mono font-black tracking-wider uppercase shrink-0">NBA</span>
+                </button>
             </div>
             
             <div class="flex flex-col gap-1 mt-2">
@@ -601,6 +605,156 @@
                 </div>
             </div>
 
+            <div id="view-front-office" class="hidden w-full transition-opacity duration-300 space-y-5">
+                <!-- Post-Checkout Activation Confirmation Banner (?upgraded=true) -->
+                <div id="operator-upgraded-banner" class="hidden rounded-2xl border border-emerald-400/60 bg-gradient-to-r from-emerald-950/90 via-slate-950/95 to-cyan-950/90 px-4 py-3 shadow-[0_0_28px_rgba(16,185,129,0.28)] flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)] shrink-0"></span>
+                        <span class="font-mono text-xs sm:text-sm font-bold text-emerald-300 tracking-wide">
+                            ✓ TERMINAL AI OPERATOR ACTIVATED — FULL FRONT OFFICE OUTLOOKS &amp; 100 MONTHLY QUERIES UNLOCKED
+                        </span>
+                    </div>
+                    <button type="button" onclick="document.getElementById('operator-upgraded-banner').classList.add('hidden')" class="text-slate-400 hover:text-white font-mono text-xs px-2 py-0.5 rounded-lg hover:bg-white/10 transition-colors cursor-pointer shrink-0" aria-label="Dismiss activation banner">
+                        ✕
+                    </button>
+                </div>
+
+                <!-- Header & Telemetry Bar -->
+                <section class="bg-studio/65 backdrop-blur-xl border border-white/10 rounded-2xl p-4 sm:p-6 shadow-2xl">
+                    <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 pb-5 border-b border-white/10">
+                        <div class="min-w-0">
+                            <!-- League Selector Strip (NBA active, ready for future leagues) -->
+                            <div class="flex flex-wrap items-center gap-1.5 mb-2.5">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyanAccent/15 border border-cyanAccent/45 font-mono text-[10px] font-black uppercase tracking-widest text-cyanAccent">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>
+                                    NBA LIVE
+                                </span>
+                                <span class="px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/10 font-mono text-[10px] uppercase tracking-widest text-slate-500">NFL • SOON</span>
+                                <span class="px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/10 font-mono text-[10px] uppercase tracking-widest text-slate-500">MLB • SOON</span>
+                                <span class="px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/10 font-mono text-[10px] uppercase tracking-widest text-slate-500">NHL • SOON</span>
+                            </div>
+                            <h2 class="font-impact text-2xl sm:text-3xl lg:text-4xl font-black tracking-wide uppercase text-white leading-none">
+                                NBA QUANT <span class="bg-gradient-to-r from-cyanAccent via-brand to-neon bg-clip-text text-transparent">FRONT OFFICE</span>
+                            </h2>
+                            <p class="font-mono text-xs text-slate-400 mt-1.5">
+                                Daily AI-Synthesized Team Outlooks, Net Ratings &amp; Market Verdicts
+                            </p>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row xl:flex-col items-start sm:items-center xl:items-end gap-2 shrink-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <div id="nba-quota-pill" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(245,158,11,0.18)] transition-all">
+                                    <span id="nba-quota-text">⚡ FREE TIER • 3 / 3 QUERIES LEFT</span>
+                                </div>
+                                <a id="nba-upgrade-cta-btn" href="https://buy.stripe.com/eVqbJ21EV5wj29qajg7kc02" target="_blank" rel="noopener noreferrer" data-stripe-operator-cta="true" class="inline-flex items-center px-3 py-1.5 rounded-full bg-gradient-to-r from-brand to-amber-500 hover:from-amber-400 hover:to-brand text-background font-mono text-[10px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(245,158,11,0.35)] transition-all no-underline">
+                                    UPGRADE $9.99
+                                </a>
+                            </div>
+                            <div id="nba-auth-hint" class="font-mono text-[10px] text-slate-500 uppercase tracking-wider">
+                                Sign in to sync Operator Pro unlocks
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-4">
+                        <div class="bg-black/45 border border-white/10 rounded-xl px-3.5 py-2.5">
+                            <div class="font-mono text-[9px] uppercase tracking-widest text-slate-400">TEAMS TRACKED</div>
+                            <div id="stat-teams-tracked" class="font-mono font-black text-lg sm:text-xl text-white tabular-nums mt-0.5">--</div>
+                        </div>
+                        <div class="bg-black/45 border border-emerald-400/20 rounded-xl px-3.5 py-2.5">
+                            <div class="font-mono text-[9px] uppercase tracking-widest text-emerald-300/80">CONTENDERS</div>
+                            <div id="stat-contenders" class="font-mono font-black text-lg sm:text-xl text-emerald-400 tabular-nums mt-0.5">--</div>
+                        </div>
+                        <div class="bg-black/45 border border-cyanAccent/20 rounded-xl px-3.5 py-2.5">
+                            <div class="font-mono text-[9px] uppercase tracking-widest text-cyanAccent/80">VALUE BUYS</div>
+                            <div id="stat-value-buys" class="font-mono font-black text-lg sm:text-xl text-cyanAccent tabular-nums mt-0.5">--</div>
+                        </div>
+                        <div class="bg-black/45 border border-amber-400/20 rounded-xl px-3.5 py-2.5">
+                            <div class="font-mono text-[9px] uppercase tracking-widest text-amber-300/80">FRAUD WATCH</div>
+                            <div id="stat-fraud-watch" class="font-mono font-black text-lg sm:text-xl text-amber-400 tabular-nums mt-0.5">--</div>
+                        </div>
+                        <div class="col-span-2 sm:col-span-2 lg:col-span-1 bg-black/45 border border-white/10 rounded-xl px-3.5 py-2.5">
+                            <div class="font-mono text-[9px] uppercase tracking-widest text-slate-400">LAST SYNC</div>
+                            <div id="stat-last-sync" class="font-mono font-bold text-xs sm:text-sm text-slate-200 truncate mt-1.5">SYNCING...</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Preview Mode Banner -->
+                <div id="preview-mode-banner" class="hidden rounded-2xl border border-amber-400/45 bg-amber-500/10 backdrop-blur-md px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-[0_0_20px_rgba(245,158,11,0.12)]">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+                        <span class="font-mono text-xs font-bold uppercase tracking-wider text-amber-300">
+                            PREVIEW MODE — AWAITING FIRST DAILY CRON SYNC
+                        </span>
+                    </div>
+                    <span class="font-mono text-[10px] text-amber-200/80 uppercase tracking-wider">
+                        Displaying 6 Sample Front Office Dossiers
+                    </span>
+                </div>
+
+                <!-- Sticky / Compact Filter & Sort Bar -->
+                <section class="sticky top-20 z-30 bg-background/90 backdrop-blur-xl border border-white/10 rounded-2xl p-3 sm:p-4 shadow-xl">
+                    <div class="flex flex-col gap-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2.5">
+                            <div class="flex items-center gap-1.5 overflow-x-auto hide-scrollbar" role="group" aria-label="Conference Filter">
+                                <span class="font-mono text-[9px] uppercase tracking-widest text-slate-500 mr-1 hidden sm:inline">CONF</span>
+                                <button type="button" data-conf-filter="ALL" class="conf-filter-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white text-background transition-all cursor-pointer shrink-0">ALL</button>
+                                <button type="button" data-conf-filter="EAST" class="conf-filter-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer shrink-0">EAST</button>
+                                <button type="button" data-conf-filter="WEST" class="conf-filter-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer shrink-0">WEST</button>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-1.5 w-full lg:w-auto" role="group" aria-label="Verdict Filter">
+                                <span class="font-mono text-[9px] uppercase tracking-widest text-slate-500 mr-1 hidden sm:inline">VERDICT</span>
+                                <button type="button" data-verdict-filter="ALL" class="verdict-filter-btn px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-white text-background transition-all cursor-pointer shrink-0">ALL</button>
+                                <button type="button" data-verdict-filter="CONTENDER" class="verdict-filter-btn px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-300 border border-emerald-400/30 hover:bg-emerald-500/20 transition-all cursor-pointer shrink-0">CONTENDER</button>
+                                <button type="button" data-verdict-filter="VALUE BUY" class="verdict-filter-btn px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-cyanAccent/10 text-cyanAccent border border-cyanAccent/30 hover:bg-cyanAccent/20 transition-all cursor-pointer shrink-0">VALUE BUY</button>
+                                <button type="button" data-verdict-filter="FRAUD WATCH" class="verdict-filter-btn px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-300 border border-amber-400/30 hover:bg-amber-500/20 transition-all cursor-pointer shrink-0">FRAUD WATCH</button>
+                                <button type="button" data-verdict-filter="REBUILDING" class="verdict-filter-btn px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-slate-500/15 text-slate-300 border border-white/15 hover:bg-slate-500/25 transition-all cursor-pointer shrink-0">REBUILDING</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+                            <div class="sm:col-span-8 relative">
+                                <svg class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                </svg>
+                                <input
+                                    type="text"
+                                    id="nba-search-input"
+                                    placeholder="Filter by team or abbr..."
+                                    autocomplete="off"
+                                    class="w-full bg-black/60 border border-white/15 focus:border-cyanAccent rounded-xl pl-10 pr-4 py-2 text-xs sm:text-sm font-mono text-white placeholder-slate-500 focus:outline-none transition-colors"
+                                >
+                            </div>
+                            <div class="sm:col-span-4 flex items-center gap-2">
+                                <label for="nba-sort-select" class="font-mono text-[10px] uppercase tracking-widest text-slate-400 shrink-0">SORT</label>
+                                <select id="nba-sort-select" class="w-full bg-black/60 border border-white/15 focus:border-cyanAccent rounded-xl px-3 py-2 text-xs sm:text-sm font-mono text-white focus:outline-none transition-colors cursor-pointer">
+                                    <option value="seed">Seed</option>
+                                    <option value="net_rating">Net Rating (High → Low)</option>
+                                    <option value="win_pct">Win %</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 30-Team Responsive Grid -->
+                <div id="nba-loading-skeleton" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+                    <div class="h-64 rounded-2xl bg-studio/50 border border-white/10 animate-pulse"></div>
+                    <div class="h-64 rounded-2xl bg-studio/50 border border-white/10 animate-pulse"></div>
+                    <div class="h-64 rounded-2xl bg-studio/50 border border-white/10 animate-pulse hidden md:block"></div>
+                </div>
+                <div id="nba-teams-grid" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 pb-8"></div>
+                <div id="nba-empty-filter-state" class="hidden bg-studio/50 border border-white/10 rounded-2xl p-8 text-center">
+                    <div class="font-mono text-xs uppercase tracking-widest text-amber-300 mb-2">NO MATCHING FRANCHISES</div>
+                    <p class="font-mono text-xs text-slate-400 mb-4">No teams matched the active Conference, Verdict, or Search filter.</p>
+                    <button type="button" id="nba-reset-filters-btn" class="px-4 py-2 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
+                        RESET ALL FILTERS
+                    </button>
+                </div>
+            </div>
+
         </div>
 
     </main>
@@ -921,6 +1075,161 @@
         </div>
     </div>
 
+    <!-- NBA FRONT OFFICE TEAM DOSSIER SLIDE-OVER MODAL -->
+    <div id="nba-dossier-modal" class="hidden fixed inset-0 z-[950] bg-background/85 backdrop-blur-md flex justify-end opacity-0 transition-opacity duration-250" role="dialog" aria-modal="true" aria-labelledby="dossier-team-name">
+        <div id="nba-dossier-panel" class="w-full max-w-2xl h-full bg-studio/95 backdrop-blur-2xl border-l border-white/15 shadow-[0_0_65px_rgba(2,6,23,0.95)] flex flex-col transform translate-x-full transition-transform duration-300 overflow-hidden">
+
+            <div class="shrink-0 bg-black/55 border-b border-white/10 px-4 sm:px-6 py-4 flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="dossier-badge-slot" class="shrink-0"></div>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="dossier-conf-seed" class="px-2 py-0.5 rounded-md bg-white/5 border border-white/15 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-300"></span>
+                            <span id="dossier-verdict-pill"></span>
+                            <span id="dossier-trajectory-pill"></span>
+                        </div>
+                        <h2 id="dossier-team-name" class="font-impact text-xl sm:text-2xl font-black uppercase tracking-wide text-white truncate mt-1"></h2>
+                    </div>
+                </div>
+                <button type="button" id="close-dossier-btn" class="shrink-0 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl p-2 transition-colors cursor-pointer" aria-label="Close Team Dossier">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div id="dossier-scroll-body" class="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-5">
+                <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                    <div class="bg-black/50 border border-white/10 rounded-xl p-2.5 text-center">
+                        <div class="font-mono text-[9px] text-slate-400 uppercase">RECORD</div>
+                        <div id="dossier-stat-record" class="font-mono font-bold text-xs sm:text-sm text-white tabular-nums mt-0.5">--</div>
+                    </div>
+                    <div class="bg-black/50 border border-white/10 rounded-xl p-2.5 text-center">
+                        <div class="font-mono text-[9px] text-slate-400 uppercase">SEED</div>
+                        <div id="dossier-stat-seed" class="font-mono font-bold text-xs sm:text-sm text-white tabular-nums mt-0.5">--</div>
+                    </div>
+                    <div class="bg-black/50 border border-white/10 rounded-xl p-2.5 text-center">
+                        <div class="font-mono text-[9px] text-slate-400 uppercase">L10</div>
+                        <div id="dossier-stat-l10" class="font-mono font-bold text-xs sm:text-sm text-slate-200 tabular-nums mt-0.5">--</div>
+                    </div>
+                    <div class="bg-black/50 border border-white/10 rounded-xl p-2.5 text-center">
+                        <div class="font-mono text-[9px] text-slate-400 uppercase">STREAK</div>
+                        <div id="dossier-stat-streak" class="font-mono font-bold text-xs sm:text-sm text-slate-200 tabular-nums mt-0.5">--</div>
+                    </div>
+                    <div class="bg-black/50 border border-white/10 rounded-xl p-2.5 text-center">
+                        <div class="font-mono text-[9px] text-slate-400 uppercase">OFF</div>
+                        <div id="dossier-stat-off" class="font-mono font-bold text-xs sm:text-sm text-cyanAccent tabular-nums mt-0.5">--</div>
+                    </div>
+                    <div class="bg-black/50 border border-white/10 rounded-xl p-2.5 text-center">
+                        <div class="font-mono text-[9px] text-slate-400 uppercase">DEF</div>
+                        <div id="dossier-stat-def" class="font-mono font-bold text-xs sm:text-sm text-slate-200 tabular-nums mt-0.5">--</div>
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 bg-black/50 border border-white/10 rounded-xl p-2.5 text-center">
+                        <div class="font-mono text-[9px] text-slate-400 uppercase">NET</div>
+                        <div id="dossier-stat-net" class="font-mono font-black text-xs sm:text-sm tabular-nums mt-0.5">--</div>
+                    </div>
+                </div>
+
+                <div class="bg-black/45 border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-cyanAccent"></span>
+                            <h3 class="font-heading font-extrabold text-xs uppercase tracking-widest text-white">CURRENT STATE BASELINE</h3>
+                        </div>
+                        <span class="px-2 py-0.5 rounded bg-cyanAccent/10 border border-cyanAccent/30 font-mono text-[9px] font-bold uppercase text-cyanAccent">FREE INTEL</span>
+                    </div>
+                    <p id="dossier-baseline-summary" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+                    <div id="dossier-key-metrics" class="flex flex-wrap gap-2 pt-1"></div>
+                </div>
+
+                <div class="bg-black/45 border border-white/10 rounded-2xl p-4 sm:p-5 space-y-3 relative overflow-hidden">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-brand"></span>
+                            <h3 class="font-heading font-extrabold text-xs uppercase tracking-widest text-white">FUTURE OUTLOOK &amp; MARKET ANGLE</h3>
+                        </div>
+                        <span id="dossier-outlook-tier-badge" class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/40 font-mono text-[9px] font-bold uppercase text-amber-300">OPERATOR TIER</span>
+                    </div>
+
+                    <div id="dossier-outlook-unlocked" class="hidden">
+                        <p id="dossier-future-outlook-full" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></p>
+                    </div>
+
+                    <div id="dossier-outlook-locked" class="space-y-3">
+                        <div class="relative rounded-xl bg-slate-950/75 border border-white/10 p-3.5 overflow-hidden">
+                            <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                                <span id="dossier-future-outlook-teaser"></span><span id="dossier-future-outlook-blurred" class="blur-[5px] select-none pointer-events-none text-slate-400"></span>
+                            </p>
+                            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950 via-slate-950/85 to-transparent"></div>
+                        </div>
+
+                        <div class="bg-slate-950/90 backdrop-blur-xl border border-amber-400/45 rounded-2xl p-4 sm:p-5 shadow-[0_0_28px_rgba(245,158,11,0.18)]">
+                            <div class="flex items-center gap-2 mb-1.5">
+                                <span class="text-brand text-sm">⚡</span>
+                                <h4 class="font-heading font-black text-sm uppercase tracking-wider text-white">OPERATOR FRONT OFFICE REPORT</h4>
+                            </div>
+                            <p class="font-mono text-xs text-slate-300 leading-relaxed mb-4">
+                                Unlock full 30-team future outlooks, trade/market angles, and 100 monthly Terminal AI queries.
+                            </p>
+                            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                                <a id="dossier-paywall-cta" href="https://buy.stripe.com/eVqbJ21EV5wj29qajg7kc02" target="_blank" rel="noopener noreferrer" data-stripe-operator-cta="true" class="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyanAccent via-emerald-400 to-neon hover:brightness-110 text-background font-heading font-black text-xs uppercase tracking-wider text-center shadow-[0_0_20px_rgba(6,182,212,0.35)] transition-all no-underline">
+                                    ⚡ UNLOCK OPERATOR ($9.99/MO)
+                                </a>
+                                <button id="dossier-paywall-signin-btn" type="button" onclick="if(typeof window.openAuthModal === 'function'){ window.openAuthModal('signin'); }" class="py-2.5 px-4 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono font-bold text-xs uppercase tracking-wider transition-all cursor-pointer">
+                                    SIGN IN
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-black/55 border border-cyanAccent/30 rounded-2xl p-4 sm:p-5 space-y-3 shadow-[0_0_24px_rgba(6,182,212,0.1)]">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>
+                            <h3 class="font-heading font-extrabold text-xs uppercase tracking-widest text-white">ASK TERMINAL AI // TEAM CO-PILOT</h3>
+                        </div>
+                        <span id="dossier-ai-quota-badge" class="font-mono text-[10px] font-bold uppercase text-amber-300">⚡ 3 / 3 LEFT</span>
+                    </div>
+
+                    <p class="font-mono text-[11px] text-slate-400">
+                        Context-loaded with <strong id="dossier-ai-team-label" class="text-cyanAccent"></strong> live efficiency ratings, verdict &amp; key metrics.
+                    </p>
+
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" data-starter-prompt="Biggest roster flaw?" class="nba-starter-btn px-3 py-1.5 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/50 font-mono text-[11px] text-slate-200 hover:text-cyanAccent transition-all cursor-pointer">
+                            Biggest roster flaw?
+                        </button>
+                        <button type="button" data-starter-prompt="Buy or fade playoff odds?" class="nba-starter-btn px-3 py-1.5 rounded-xl bg-white/5 hover:bg-neon/15 border border-white/15 hover:border-neon/50 font-mono text-[11px] text-slate-200 hover:text-neon transition-all cursor-pointer">
+                            Buy or fade playoff odds?
+                        </button>
+                        <button type="button" data-starter-prompt="Realistic trade target?" class="nba-starter-btn px-3 py-1.5 rounded-xl bg-white/5 hover:bg-brand/15 border border-white/15 hover:border-brand/50 font-mono text-[11px] text-slate-200 hover:text-brand transition-all cursor-pointer">
+                            Realistic trade target?
+                        </button>
+                    </div>
+
+                    <div id="dossier-ai-stream" class="hidden flex-col gap-3 max-h-80 overflow-y-auto custom-scrollbar pr-1 pt-2 border-t border-white/10"></div>
+
+                    <form id="dossier-ai-form" class="flex items-center gap-2 bg-studio/80 border border-white/15 focus-within:border-cyanAccent rounded-xl p-1.5 transition-colors">
+                        <input
+                            type="text"
+                            id="dossier-ai-input"
+                            autocomplete="off"
+                            placeholder="Ask Terminal AI about this team..."
+                            class="w-full bg-transparent text-white placeholder-slate-500 font-mono text-xs sm:text-sm px-2.5 py-2 focus:outline-none"
+                        >
+                        <button
+                            type="submit"
+                            id="dossier-ai-submit-btn"
+                            class="shrink-0 px-3.5 py-2 rounded-lg bg-gradient-to-r from-cyanAccent to-cyan-500 hover:from-cyan-400 hover:to-cyanAccent text-background font-heading font-black text-[11px] uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            ASK AI
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="assets/js/nba-front-office.js"></script>
     <script src="assets/js/live-odds.js"></script>
     <script src="assets/js/live-bridge.js"></script>
     <script src="assets/js/sports.js"></script>

@@ -507,10 +507,6 @@ function renderGlobalComponents() {
                                 <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.8)] shrink-0"></span>
                             </a>
                             <a href="${root}dashboard.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-neon uppercase tracking-widest border-b border-white/5">Sports Matrix</a>
-                            <a href="${root}nba/index.html" class="px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-b border-white/5 flex items-center justify-between gap-2">
-                                <span>NBA Front Office</span>
-                                <span class="px-1.5 py-0.5 rounded bg-cyanAccent/15 border border-cyanAccent/40 text-cyanAccent text-[8px] font-mono font-black shrink-0">QUANT</span>
-                            </a>
                             <a href="${root}crypto-dashboard.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-cyanAccent uppercase tracking-widest border-b border-white/5">Crypto Radar</a>
                             <a href="${root}predictions-dashboard.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-[#a855f7] uppercase tracking-widest border-b border-white/5">Prediction Markets</a>
                             <a href="${root}greenbar.html" class="block px-5 py-3 text-[10px] font-bold text-[#00FF41] hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between">
@@ -584,10 +580,6 @@ function renderGlobalComponents() {
                         <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.8)] shrink-0"></span>
                     </a>
                     <a href="${root}dashboard.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-neon transition">- Sports Matrix</a>
-                    <a href="${root}nba/index.html" class="px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent flex items-center justify-between gap-2 transition">
-                        <span>- NBA Front Office</span>
-                        <span class="px-1.5 py-0.5 rounded bg-cyanAccent/15 border border-cyanAccent/40 text-cyanAccent text-[9px] font-mono font-black shrink-0">QUANT</span>
-                    </a>
                     <a href="${root}crypto-dashboard.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Crypto Radar</a>
                     <a href="${root}predictions-dashboard.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-[#a855f7] transition">- Prediction Markets</a>
                     <a href="${root}greenbar.html" class="block px-6 py-2 text-sm text-[#00FF41] hover:text-white transition">- GreenBar Personal Finance</a>
@@ -641,7 +633,6 @@ function renderGlobalComponents() {
                 <a href="${root}index.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs">Home</a>
                 <a href="${root}greenbar.html" class="hover:text-[#00FF41] transition uppercase tracking-wide text-[10px] md:text-xs font-bold text-[#00A86B]">Utilities (GreenBar)</a>
                 <a href="${root}games.html" class="hover:text-brand transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Terminal Arcade</a>
-                <a href="${root}nba/index.html" class="hover:text-cyanAccent transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">NBA Front Office</a>
                 <a href="${root}operator.html" class="hover:text-cyanAccent transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Telemetry &amp; DaaS</a>
                 <a href="${root}education.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Education</a>
                 <a href="${root}calculators.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Calculators</a>
