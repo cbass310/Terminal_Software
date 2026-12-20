@@ -360,5 +360,241 @@ test('Football Gamecast Visualizer: yard-line normalization, attack direction, f
     assert.equal(bridge.combinePlayByPlayWithGamecast('', mockFeed), mockFeed);
 });
 
+test('Basketball Gamecast Visualizer: NBA shot chart, sentinel filtering, scoring run, and NCAAB fallback', () => {
+    const nbaGame = {
+        id: '401705111',
+        leagueId: 'nba',
+        sportSlug: 'basketball',
+        leagueSlug: 'nba',
+        away: { id: '22', abbr: 'POR' },
+        home: { id: '30', abbr: 'CHA' }
+    };
+    const nbaSummary = {
+        header: {
+            competitions: [{
+                status: { period: 3, displayClock: '4:12', type: { shortDetail: 'Q3 4:12' } },
+                competitors: [
+                    { homeAway: 'away', score: '84', team: { id: '22', abbreviation: 'POR', color: 'e03a3e' } },
+                    { homeAway: 'home', score: '79', team: { id: '30', abbreviation: 'CHA', color: '00788c' } }
+                ]
+            }]
+        },
+        plays: [
+            { id: '1', team: { id: '22' }, shootingPlay: true, scoringPlay: true, scoreValue: 3, awayScore: 78, homeScore: 75, type: { text: 'Jump Shot' }, text: 'Anfernee Simons makes 26-foot three point jumper', coordinate: { x: 42, y: 24 } },
+            { id: '2', team: { id: '30' }, shootingPlay: true, scoringPlay: false, scoreValue: 0, awayScore: 78, homeScore: 75, type: { text: 'Jump Shot' }, text: 'LaMelo Ball misses 25-foot three point jumper', coordinate: { x: 10, y: 26 } },
+            // Sentinel coordinate should be ignored cleanly
+            { id: '3', team: { id: '22' }, shootingPlay: true, scoringPlay: false, scoreValue: 0, awayScore: 78, homeScore: 75, type: { text: 'Layup' }, text: 'Missed tip shot', coordinate: { x: -2147483648, y: -2147483648 } },
+            { id: '4', team: { id: '30' }, shootingPlay: true, scoringPlay: true, scoreValue: 2, awayScore: 78, homeScore: 77, type: { text: 'Layup' }, text: 'Miles Bridges makes driving layup', coordinate: { x: 25, y: 5 } },
+            { id: '5', team: { id: '22' }, shootingPlay: true, scoringPlay: true, scoreValue: 3, awayScore: 81, homeScore: 77, type: { text: 'Three Point Jumper' }, text: 'Shaedon Sharpe makes 27-foot three point jumper', coordinate: { x: 8, y: 25 } }
+        ]
+    };
+
+    assert.equal(bridge.isValidBasketballCoord({ x: -2147483648, y: -2147483648 }), false);
+    assert.equal(bridge.isValidBasketballCoord({ x: 25, y: 12 }), true);
+
+    const telemetry = bridge.extractBasketballGamecastTelemetry(nbaSummary, nbaGame, 'in');
+    assert.equal(telemetry.mode, 'shot_chart');
+    assert.equal(telemetry.shots.length, 4); // Sentinel filtered out
+    assert.equal(telemetry.lastPlayBadge, 'MADE 3PT');
+    assert.equal(telemetry.awayRun, 6);
+    assert.equal(telemetry.homeRun, 2);
+    assert.equal(telemetry.runLabel, 'POR 6 - 2 CHA RUN');
+
+    const nbaHtml = bridge.renderLiveGamecastVisualizer(nbaSummary, nbaGame, 'in');
+    assert.match(nbaHtml, /data-gamecast-mode="shot-chart"/);
+    assert.match(nbaHtml, /viewBox="0 0 940 340"/);
+    assert.match(nbaHtml, /LIVE COURT TELEMETRY/);
+    assert.match(nbaHtml, /MADE 3PT/);
+    assert.match(nbaHtml, /POR 6 - 2 CHA RUN/);
+    assert.match(nbaHtml, /animate-ping/);
+    assert.doesNotMatch(nbaHtml, /espn/i);
+
+    // Pre/Post states must return empty string
+    assert.equal(bridge.renderLiveGamecastVisualizer(nbaSummary, nbaGame, 'pre'), '');
+    assert.equal(bridge.renderLiveGamecastVisualizer(nbaSummary, nbaGame, 'post'), '');
+
+    // NCAAB Automatic Momentum Fallback when < 2 valid shot coordinates exist
+    const ncaabGame = {
+        id: '401712222',
+        leagueId: 'ncaab',
+        sportSlug: 'basketball',
+        leagueSlug: 'mens-college-basketball',
+        away: { id: '150', abbr: 'DUKE' },
+        home: { id: '153', abbr: 'UNC' }
+    };
+    const ncaabSummary = {
+        header: {
+            competitions: [{
+                competitors: [
+                    { homeAway: 'away', score: '44', team: { id: '150', abbreviation: 'DUKE' } },
+                    { homeAway: 'home', score: '39', team: { id: '153', abbreviation: 'UNC' } }
+                ]
+            }]
+        },
+        plays: [
+            { id: '1', team: { id: '150' }, shootingPlay: true, scoringPlay: true, scoreValue: 3, text: 'Cooper Flagg makes three point jumper', coordinate: { x: -2147483648, y: -2147483648 } },
+            { id: '2', team: { id: '153' }, shootingPlay: true, scoringPlay: true, scoreValue: 2, text: 'RJ Davis makes driving layup' },
+            { id: '3', team: { id: '150' }, shootingPlay: true, scoringPlay: true, scoreValue: 2, text: 'Kon Knueppel makes jumper' }
+        ]
+    };
+    const ncaabHtml = bridge.renderLiveGamecastVisualizer(ncaabSummary, ncaabGame, 'in');
+    assert.match(ncaabHtml, /data-gamecast-mode="momentum-fallback"/);
+    assert.match(ncaabHtml, /LAST 15 PLAYS MOMENTUM/);
+    assert.match(ncaabHtml, /DUKE \+3/);
+    assert.match(ncaabHtml, /UNC \+2/);
+    assert.doesNotMatch(ncaabHtml, /viewBox="0 0 940 340"/);
+    assert.doesNotMatch(ncaabHtml, /espn/i);
+});
+
+test('Hockey Gamecast Visualizer: NHL ice rink SVG, coordinate bounds, goals vs shots, and SOG pill', () => {
+    const nhlGame = {
+        id: '401688333',
+        leagueId: 'nhl',
+        sportSlug: 'hockey',
+        leagueSlug: 'nhl',
+        away: { id: '13', abbr: 'NYR' },
+        home: { id: '1', abbr: 'BOS' }
+    };
+    const nhlSummary = {
+        header: {
+            competitions: [{
+                status: { period: 2, displayClock: '08:41', type: { shortDetail: '2nd 08:41' } },
+                competitors: [
+                    { homeAway: 'away', score: '2', team: { id: '13', abbreviation: 'NYR' } },
+                    { homeAway: 'home', score: '1', team: { id: '1', abbreviation: 'BOS' } }
+                ]
+            }]
+        },
+        boxscore: {
+            teams: [
+                { team: { id: '13', abbreviation: 'NYR' }, statistics: [{ name: 'shotsTotal', displayValue: '21' }] },
+                { team: { id: '1', abbreviation: 'BOS' }, statistics: [{ name: 'shotsTotal', displayValue: '17' }] }
+            ]
+        },
+        plays: [
+            { id: '1', team: { id: '13' }, type: { text: 'Shot' }, text: 'Artemi Panarin Wrist Shot saved', coordinate: { x: 74, y: 14 } },
+            { id: '2', team: { id: '1' }, type: { text: 'Goal' }, scoringPlay: true, text: 'David Pastrnak Slap Shot Goal', coordinate: { x: -82, y: -8 } },
+            { id: '3', team: { id: '13' }, type: { text: 'Shot' }, text: 'Bad coord shot', coordinate: { x: 999, y: 999 } }
+        ]
+    };
+
+    assert.equal(bridge.isValidHockeyCoord({ x: 74, y: 14 }), true);
+    assert.equal(bridge.isValidHockeyCoord({ x: 120, y: 10 }), false);
+
+    const telemetry = bridge.extractHockeyGamecastTelemetry(nhlSummary, nhlGame, 'in');
+    assert.equal(telemetry.awaySog, 21);
+    assert.equal(telemetry.homeSog, 17);
+    assert.equal(telemetry.shots.length, 2);
+    assert.equal(telemetry.periodBadge, 'P2 • 08:41');
+
+    const html = bridge.renderLiveGamecastVisualizer(nhlSummary, nhlGame, 'in');
+    assert.match(html, /LIVE ICE TELEMETRY/);
+    assert.match(html, /SOG: NYR 21 - 17 BOS/);
+    assert.match(html, /viewBox="0 0 1000 220"/);
+    assert.match(html, /<polygon /); // Goal star marker
+    assert.doesNotMatch(html, /espn/i);
+});
+
+test('Baseball Gamecast Visualizer: MLB diamond SVG, occupied bases, BSO count, and matchup header', () => {
+    const mlbGame = {
+        id: '401695444',
+        leagueId: 'mlb',
+        sportSlug: 'baseball',
+        leagueSlug: 'mlb',
+        away: { id: '10', abbr: 'NYY' },
+        home: { id: '19', abbr: 'LAD' }
+    };
+    const mlbSummary = {
+        header: {
+            competitions: [{
+                status: { period: 6, type: { shortDetail: 'Top 6th' } },
+                competitors: [
+                    { homeAway: 'away', score: '3', team: { id: '10', abbreviation: 'NYY' } },
+                    { homeAway: 'home', score: '2', team: { id: '19', abbreviation: 'LAD' } }
+                ]
+            }]
+        },
+        situation: {
+            balls: 3,
+            strikes: 2,
+            outs: 1,
+            onFirst: true,
+            onSecond: false,
+            onThird: true,
+            pitcher: { athlete: { shortName: 'T. Glasnow' } },
+            batter: { athlete: { shortName: 'A. Judge' } },
+            lastPlay: { text: 'Foul Ball — 97 mph 4-Seam Fastball' }
+        }
+    };
+
+    const telemetry = bridge.extractBaseballGamecastTelemetry(mlbSummary, mlbGame, 'in');
+    assert.equal(telemetry.balls, 3);
+    assert.equal(telemetry.strikes, 2);
+    assert.equal(telemetry.outs, 1);
+    assert.equal(telemetry.onFirst, true);
+    assert.equal(telemetry.onSecond, false);
+    assert.equal(telemetry.onThird, true);
+    assert.equal(telemetry.pitcherName, 'T. Glasnow');
+    assert.equal(telemetry.batterName, 'A. Judge');
+
+    const html = bridge.renderLiveGamecastVisualizer(mlbSummary, mlbGame, 'in');
+    assert.match(html, /LIVE DIAMOND TELEMETRY/);
+    assert.match(html, /TOP 6TH/);
+    assert.match(html, /P: T\. Glasnow vs AB: A\. Judge/);
+    assert.match(html, /viewBox="0 0 180 140"/);
+    assert.match(html, /ON: 1B, 3B/);
+    assert.match(html, /BALLS/);
+    assert.match(html, /STRIKES/);
+    assert.match(html, /OUTS/);
+    assert.doesNotMatch(html, /espn/i);
+});
+
+test('Soccer Gamecast Visualizer: MLS pitch SVG, possession/shots telemetry, and key event markers', () => {
+    const mlsGame = {
+        id: '701234',
+        leagueId: 'mls',
+        sportSlug: 'soccer',
+        leagueSlug: 'usa.1',
+        away: { id: '20232', abbr: 'MIA' },
+        home: { id: '18966', abbr: 'LAFC' }
+    };
+    const mlsSummary = {
+        header: {
+            competitions: [{
+                status: { period: 2, displayClock: "64'", type: { shortDetail: "64'" } },
+                competitors: [
+                    { homeAway: 'away', score: '2', team: { id: '20232', abbreviation: 'MIA' } },
+                    { homeAway: 'home', score: '1', team: { id: '18966', abbreviation: 'LAFC' } }
+                ]
+            }]
+        },
+        boxscore: {
+            teams: [
+                { team: { id: '20232', abbreviation: 'MIA' }, statistics: [{ name: 'possessionPct', displayValue: '56' }, { name: 'totalShots', displayValue: '9' }] },
+                { team: { id: '18966', abbreviation: 'LAFC' }, statistics: [{ name: 'possessionPct', displayValue: '44' }, { name: 'totalShots', displayValue: '6' }] }
+            ]
+        },
+        keyEvents: [
+            { team: { id: '20232' }, clock: { displayValue: "28'" }, type: { text: 'Goal' }, scoringPlay: true, shortText: 'Goal! L. Messi (MIA)' },
+            { team: { id: '18966' }, clock: { displayValue: "52'" }, type: { text: 'Yellow Card' }, shortText: 'Yellow Card — D. Bouanga' }
+        ]
+    };
+
+    const telemetry = bridge.extractSoccerGamecastTelemetry(mlsSummary, mlsGame, 'in');
+    assert.equal(telemetry.awayPoss, 56);
+    assert.equal(telemetry.homePoss, 44);
+    assert.equal(telemetry.awayShots, 9);
+    assert.equal(telemetry.homeShots, 6);
+    assert.equal(telemetry.events.length, 2);
+
+    const html = bridge.renderLiveGamecastVisualizer(mlsSummary, mlsGame, 'in');
+    assert.match(html, /LIVE PITCH TELEMETRY/);
+    assert.match(html, /POSS: MIA 56% - 44% LAFC/);
+    assert.match(html, /viewBox="0 0 1000 220"/);
+    assert.match(html, /SHOTS 9-6/);
+    assert.doesNotMatch(html, /espn/i);
+});
+
+
 
 

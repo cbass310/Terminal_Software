@@ -799,8 +799,998 @@ const TEMP_BRIDGE_DEFAULT = true;
         `;
     }
 
+    // =========================================================================
+    // 1C. MULTI-SPORT LIVE GAMECAST VISUALIZERS (BASKETBALL, HOCKEY, BASEBALL, SOCCER)
+    // =========================================================================
+
+    function resolveGamecastSport(game) {
+        if (!game) return null;
+        if (isFootballGame(game)) return 'football';
+        const leagueId = String(game.leagueId || '').toLowerCase();
+        const sportSlug = String(game.sportSlug || '').toLowerCase();
+        const leagueSlug = String(game.leagueSlug || '').toLowerCase();
+
+        if (leagueId === 'nba' || leagueId === 'ncaab' || leagueId === 'wnba' || sportSlug === 'basketball' || leagueSlug === 'nba' || leagueSlug === 'wnba' || leagueSlug.includes('basketball')) {
+            return 'basketball';
+        }
+        if (leagueId === 'nhl' || sportSlug === 'hockey' || leagueSlug === 'nhl') {
+            return 'hockey';
+        }
+        if (leagueId === 'mlb' || sportSlug === 'baseball' || leagueSlug === 'mlb') {
+            return 'baseball';
+        }
+        if (leagueId === 'mls' || sportSlug === 'soccer' || leagueSlug === 'usa.1' || leagueSlug === 'mls') {
+            return 'soccer';
+        }
+        return null;
+    }
+
+    function stripExternalNetworkBrand(str) {
+        return String(str || '').replace(/\bespn\+?\b/gi, 'Terminal').trim();
+    }
+
+    function resolveGamecastTeams(summaryData, game) {
+        const headerComp = summaryData?.header?.competitions?.[0] || {};
+        const competitors = Array.isArray(headerComp.competitors) ? headerComp.competitors : [];
+        const awayComp = competitors.find(c => c.homeAway === 'away') || {};
+        const homeComp = competitors.find(c => c.homeAway === 'home') || {};
+
+        const awayAbbr = String(awayComp.team?.abbreviation || game?.away?.abbr || 'AWY').toUpperCase();
+        const homeAbbr = String(homeComp.team?.abbreviation || game?.home?.abbr || 'HME').toUpperCase();
+        const awayId = String(awayComp.team?.id || awayComp.id || game?.away?.id || '');
+        const homeId = String(homeComp.team?.id || homeComp.id || game?.home?.id || '');
+
+        const awayColor = normalizeTeamHexColor(awayComp.team?.color, '#06b6d4');
+        const homeColor = normalizeTeamHexColor(homeComp.team?.color, '#39ff14');
+        const awayLogo = awayComp.team?.logos?.[0]?.href || awayComp.team?.logo || game?.away?.logo || '';
+        const homeLogo = homeComp.team?.logos?.[0]?.href || homeComp.team?.logo || game?.home?.logo || '';
+
+        const statusObj = headerComp.status || {};
+        const statusDetail = stripExternalNetworkBrand(
+            statusObj.type?.shortDetail || statusObj.type?.detail || game?.statusShort || game?.statusDetail || 'LIVE'
+        );
+
+        return {
+            awayAbbr,
+            homeAbbr,
+            awayId,
+            homeId,
+            awayColor,
+            homeColor,
+            awayLogo,
+            homeLogo,
+            awayScore: Number(awayComp.score ?? game?.away?.score ?? 0) || 0,
+            homeScore: Number(homeComp.score ?? game?.home?.score ?? 0) || 0,
+            statusDetail,
+            period: Number(statusObj.period || 0) || 0,
+            clock: String(statusObj.displayClock || '').trim()
+        };
+    }
+
+    function resolvePlayTeamSide(play, teams) {
+        if (!play || !teams) return null;
+        const pTeam = play.team || {};
+        const pId = String(pTeam.id || play.teamId || '');
+        const pAbbr = String(pTeam.abbreviation || '').toUpperCase();
+        if (pId && teams.awayId && pId === teams.awayId) return 'away';
+        if (pId && teams.homeId && pId === teams.homeId) return 'home';
+        if (pAbbr && pAbbr === teams.awayAbbr) return 'away';
+        if (pAbbr && pAbbr === teams.homeAbbr) return 'home';
+        const txt = String(play.text || '').toUpperCase();
+        if (teams.awayAbbr && txt.includes(teams.awayAbbr)) return 'away';
+        if (teams.homeAbbr && txt.includes(teams.homeAbbr)) return 'home';
+        return null;
+    }
+
+    function readBoxscoreTeamStat(summaryData, teamSide, teams, candidateNames) {
+        const boxTeams = Array.isArray(summaryData?.boxscore?.teams) ? summaryData.boxscore.teams : [];
+        if (!boxTeams.length) return null;
+        const targetId = teamSide === 'away' ? teams.awayId : teams.homeId;
+        const targetAbbr = teamSide === 'away' ? teams.awayAbbr : teams.homeAbbr;
+
+        let matched = boxTeams.find(bt => {
+            const btId = String(bt.team?.id || '');
+            const btAbbr = String(bt.team?.abbreviation || '').toUpperCase();
+            return (targetId && btId === targetId) || (targetAbbr && btAbbr === targetAbbr);
+        });
+        if (!matched) {
+            matched = teamSide === 'away' ? boxTeams[0] : boxTeams[1];
+        }
+        const stats = Array.isArray(matched?.statistics) ? matched.statistics : [];
+        const lowerNames = candidateNames.map(n => n.toLowerCase());
+        const found = stats.find(s =>
+            lowerNames.includes(String(s.name || '').toLowerCase()) ||
+            lowerNames.includes(String(s.label || '').toLowerCase())
+        );
+        return found ? String(found.displayValue ?? found.value ?? '').trim() : null;
+    }
+
+    // -------------------------------------------------------------------------
+    // A. BASKETBALL (NBA, NCAAB, WNBA) — LIVE SHOT CHART + NCAAB MOMENTUM FALLBACK
+    // -------------------------------------------------------------------------
+
+    function isValidBasketballCoord(coord) {
+        if (!coord || typeof coord !== 'object') return false;
+        const x = Number(coord.x);
+        const y = Number(coord.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+        // Reject feed sentinel coordinates like -2147483648 or out-of-bounds values
+        if (Math.abs(x) > 100 || Math.abs(y) > 100) return false;
+        return x >= 0 && x <= 50 && y >= -5 && y <= 94;
+    }
+
+    function classifyBasketballPlayBadge(play) {
+        if (!play) return 'LIVE PLAY';
+        const raw = `${play.type?.text || ''} ${play.text || ''}`.toLowerCase();
+        const isMake = Boolean(play.scoringPlay) || /\bmakes?\b/.test(raw);
+        const isMiss = /\bmiss(es|ed)?\b/.test(raw);
+        if (/\bthree point|\b3-pt|\b3pt\b/.test(raw)) return isMake ? 'MADE 3PT' : (isMiss ? 'MISSED 3PT' : '3PT SHOT');
+        if (/\bdunk\b/.test(raw)) return isMake ? 'MADE DUNK' : 'DUNK ATTEMPT';
+        if (/\blayup\b/.test(raw)) return isMake ? 'MADE LAYUP' : 'MISSED LAYUP';
+        if (/\bfree throw\b/.test(raw)) return isMake ? 'FREE THROW' : 'MISSED FT';
+        if (/\bjumper\b|\bjump shot\b|\bhook shot\b|\btip shot\b/.test(raw)) return isMake ? 'MADE JUMPER' : 'MISSED JUMPER';
+        if (/\bturnover\b|\btraveling\b|\bsteal\b/.test(raw)) return 'TURNOVER';
+        if (/\bfoul\b/.test(raw)) return 'FOUL';
+        if (/\brebound\b/.test(raw)) return 'REBOUND';
+        if (/\btimeout\b/.test(raw)) return 'TIMEOUT';
+        if (/\bblock\b/.test(raw)) return 'BLOCK';
+        return isMake ? 'SCORING PLAY' : 'LIVE PLAY';
+    }
+
+    function extractBasketballGamecastTelemetry(summaryData, game, statusState) {
+        if (resolveGamecastSport(game) !== 'basketball' || statusState !== 'in') return null;
+        if (!summaryData || typeof summaryData !== 'object') return null;
+
+        const plays = Array.isArray(summaryData.plays) ? summaryData.plays : [];
+        if (!plays.length) return null;
+
+        const teams = resolveGamecastTeams(summaryData, game);
+        const lastPlay = plays[plays.length - 1] || null;
+        const lastPlayBadge = classifyBasketballPlayBadge(lastPlay);
+
+        // Compute live scoring run across the last 15 plays
+        const runWindowCount = Math.min(15, plays.length);
+        const windowStartIdx = plays.length - runWindowCount;
+        const windowPlays = plays.slice(windowStartIdx);
+        let awayRun = 0;
+        let homeRun = 0;
+
+        const prevPlay = windowStartIdx > 0 ? plays[windowStartIdx - 1] : null;
+        const hasScoreTrack = lastPlay && Number.isFinite(Number(lastPlay.awayScore)) && Number.isFinite(Number(lastPlay.homeScore));
+        if (hasScoreTrack && prevPlay && Number.isFinite(Number(prevPlay.awayScore)) && Number.isFinite(Number(prevPlay.homeScore))) {
+            awayRun = Math.max(0, Number(lastPlay.awayScore) - Number(prevPlay.awayScore));
+            homeRun = Math.max(0, Number(lastPlay.homeScore) - Number(prevPlay.homeScore));
+        } else {
+            windowPlays.forEach(p => {
+                if (!p.scoringPlay) return;
+                const pts = Number(p.scoreValue) || (/three point|3pt/i.test(p.text || '') ? 3 : (/free throw/i.test(p.text || '') ? 1 : 2));
+                const side = resolvePlayTeamSide(p, teams);
+                if (side === 'away') awayRun += pts;
+                else if (side === 'home') homeRun += pts;
+            });
+        }
+
+        const runLabel = awayRun >= homeRun
+            ? `${teams.awayAbbr} ${awayRun} - ${homeRun} ${teams.homeAbbr} RUN`
+            : `${teams.homeAbbr} ${homeRun} - ${awayRun} ${teams.awayAbbr} RUN`;
+
+        // Collect recent shooting plays with valid coordinates (last 15)
+        const rawValidShots = [];
+        for (let i = 0; i < plays.length; i++) {
+            const p = plays[i];
+            const isShot = Boolean(p.shootingPlay) || (p.coordinate && /shot|jumper|layup|dunk|three point|3pt|hook/i.test(`${p.type?.text || ''} ${p.text || ''}`));
+            if (!isShot || !isValidBasketballCoord(p.coordinate)) continue;
+            const side = resolvePlayTeamSide(p, teams) || 'home';
+            rawValidShots.push({
+                x: Number(p.coordinate.x),
+                y: Number(p.coordinate.y),
+                made: Boolean(p.scoringPlay),
+                side,
+                text: stripExternalNetworkBrand(p.text || '')
+            });
+        }
+
+        const recentShots = rawValidShots.slice(-15);
+        const isFullCourtCoords = recentShots.some(s => s.y > 47);
+
+        // Map onto horizontal full-court SVG viewBox="0 0 940 340" (court rect x:20..920, y:16..324)
+        const plottedShots = recentShots.map((s, idx) => {
+            const clampedX = Math.max(0, Math.min(50, s.x));
+            let svgX;
+            let svgY;
+            if (isFullCourtCoords) {
+                const clampedY = Math.max(0, Math.min(94, s.y));
+                svgX = 20 + (clampedY / 94) * 900;
+                svgY = 16 + (clampedX / 50) * 308;
+            } else {
+                const clampedHalfY = Math.max(0, Math.min(47, s.y));
+                if (s.side === 'away') {
+                    // Away attacks Right basket
+                    svgX = 920 - (clampedHalfY / 94) * 900;
+                    svgY = 16 + (clampedX / 50) * 308;
+                } else {
+                    // Home attacks Left basket
+                    svgX = 20 + (clampedHalfY / 94) * 900;
+                    svgY = 324 - (clampedX / 50) * 308;
+                }
+            }
+            return {
+                ...s,
+                svgX: Math.round(Math.max(28, Math.min(912, svgX)) * 10) / 10,
+                svgY: Math.round(Math.max(24, Math.min(316, svgY)) * 10) / 10,
+                isLatest: idx === recentShots.length - 1
+            };
+        });
+
+        // Recent scoring events for NCAAB fallback strip (last 8 scoring plays)
+        const scoringEvents = plays
+            .filter(p => p.scoringPlay)
+            .slice(-8)
+            .map(p => {
+                const side = resolvePlayTeamSide(p, teams) || 'home';
+                const pts = Number(p.scoreValue) || (/three point|3pt/i.test(p.text || '') ? 3 : (/free throw/i.test(p.text || '') ? 1 : 2));
+                return {
+                    side,
+                    abbr: side === 'away' ? teams.awayAbbr : teams.homeAbbr,
+                    pts,
+                    clock: String(p.clock?.displayValue || '').trim()
+                };
+            });
+
+        return {
+            sport: 'basketball',
+            teams,
+            lastPlayBadge,
+            awayRun,
+            homeRun,
+            runLabel,
+            mode: plottedShots.length >= 2 ? 'shot_chart' : 'momentum_fallback',
+            shots: plottedShots,
+            scoringEvents
+        };
+    }
+
+    function renderBasketballGamecastVisualizer(summaryData, game, statusState) {
+        const t = extractBasketballGamecastTelemetry(summaryData, game, statusState);
+        if (!t) return '';
+
+        const { teams, lastPlayBadge, awayRun, homeRun, runLabel, mode, shots, scoringEvents } = t;
+
+        const headerHtml = `
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shrink-0"></span>
+                    <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-300">LIVE COURT TELEMETRY</span>
+                    <span class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[10px] font-bold text-slate-200 uppercase truncate">${escapeBridgeHtml(lastPlayBadge)}</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/35 font-mono text-[10px] font-bold text-cyan-200 uppercase">${escapeBridgeHtml(runLabel)}</span>
+                </div>
+            </div>
+        `;
+
+        if (mode === 'momentum_fallback') {
+            const totalRun = awayRun + homeRun;
+            const awayPct = totalRun > 0 ? Math.round((awayRun / totalRun) * 100) : 50;
+            const homePct = 100 - awayPct;
+
+            const pillsHtml = scoringEvents.length > 0
+                ? scoringEvents.map(ev => {
+                    const isAway = ev.side === 'away';
+                    const cls = isAway
+                        ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-200'
+                        : 'bg-[#39ff14]/15 border-[#39ff14]/40 text-[#39ff14]';
+                    return `<span class="px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold ${cls}">${escapeBridgeHtml(ev.abbr)} +${ev.pts}</span>`;
+                }).join('')
+                : `<span class="font-mono text-[10px] text-slate-500">Tracking live scoring possessions...</span>`;
+
+            return `
+                <div id="live-basketball-gamecast" data-gamecast-sport="basketball" data-gamecast-mode="momentum-fallback" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
+                    ${headerHtml}
+                    <div class="rounded-lg bg-[#0c1219] border border-white/10 p-3">
+                        <div class="flex items-center justify-between font-mono text-[11px] font-bold mb-1.5">
+                            <span class="text-cyan-300">${escapeBridgeHtml(teams.awayAbbr)} <span class="text-white">${awayRun} PTS</span></span>
+                            <span class="text-[9px] text-slate-400 uppercase tracking-widest">LAST 15 PLAYS MOMENTUM</span>
+                            <span class="text-[#39ff14]"><span class="text-white">${homeRun} PTS</span> ${escapeBridgeHtml(teams.homeAbbr)}</span>
+                        </div>
+                        <div class="w-full h-2.5 rounded-full bg-slate-900 overflow-hidden flex border border-white/10 mb-2.5">
+                            <div class="h-full bg-gradient-to-r from-cyan-500 to-cyan-300 transition-all duration-300" style="width:${awayPct}%"></div>
+                            <div class="h-full bg-gradient-to-r from-[#22c55e] to-[#39ff14] transition-all duration-300" style="width:${homePct}%"></div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="font-mono text-[9px] text-slate-500 uppercase tracking-wider mr-1">SCORING SEQ:</span>
+                            ${pillsHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        const shotsSvg = shots.map(s => {
+            const strokeColor = s.side === 'away' ? '#06b6d4' : '#39ff14';
+            const pulseSvg = s.isLatest
+                ? `<circle cx="${s.svgX}" cy="${s.svgY}" r="14" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-opacity="0.75" class="animate-ping" style="transform-box:fill-box;transform-origin:center;" />
+                   <circle cx="${s.svgX}" cy="${s.svgY}" r="12" fill="${strokeColor}" fill-opacity="0.18" stroke="${strokeColor}" stroke-width="1.5" stroke-opacity="0.7" />`
+                : '';
+
+            if (s.made) {
+                return `
+                    <g>
+                        ${pulseSvg}
+                        <circle cx="${s.svgX}" cy="${s.svgY}" r="${s.isLatest ? 7.5 : 6}" fill="${strokeColor}" fill-opacity="0.92" stroke="#020617" stroke-width="1.5" />
+                        <circle cx="${s.svgX}" cy="${s.svgY}" r="2" fill="#ffffff" fill-opacity="0.85" />
+                    </g>
+                `;
+            }
+            const d = s.isLatest ? 5.5 : 4.5;
+            return `
+                <g>
+                    ${pulseSvg}
+                    <line x1="${s.svgX - d}" y1="${s.svgY - d}" x2="${s.svgX + d}" y2="${s.svgY + d}" stroke="${strokeColor}" stroke-width="2" stroke-opacity="0.78" stroke-linecap="round" />
+                    <line x1="${s.svgX + d}" y1="${s.svgY - d}" x2="${s.svgX - d}" y2="${s.svgY + d}" stroke="${strokeColor}" stroke-width="2" stroke-opacity="0.78" stroke-linecap="round" />
+                </g>
+            `;
+        }).join('');
+
+        return `
+            <div id="live-basketball-gamecast" data-gamecast-sport="basketball" data-gamecast-mode="shot-chart" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
+                ${headerHtml}
+                <svg viewBox="0 0 940 340" class="w-full h-auto block rounded-lg overflow-hidden border border-white/10" role="img" aria-label="Live basketball court shot chart for ${escapeBridgeHtml(teams.awayAbbr)} vs ${escapeBridgeHtml(teams.homeAbbr)}">
+                    <defs>
+                        <linearGradient id="bballHardwood" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#0b1118" />
+                            <stop offset="50%" stop-color="#0f1722" />
+                            <stop offset="100%" stop-color="#0b1118" />
+                        </linearGradient>
+                    </defs>
+
+                    <!-- Obsidian Hardwood Floor -->
+                    <rect x="0" y="0" width="940" height="340" fill="url(#bballHardwood)" />
+                    <g stroke="#38bdf8" stroke-opacity="0.04" stroke-width="1">
+                        <line x1="20" y1="54" x2="920" y2="54" />
+                        <line x1="20" y1="92" x2="920" y2="92" />
+                        <line x1="20" y1="130" x2="920" y2="130" />
+                        <line x1="20" y1="210" x2="920" y2="210" />
+                        <line x1="20" y1="248" x2="920" y2="248" />
+                        <line x1="20" y1="286" x2="920" y2="286" />
+                    </g>
+
+                    <!-- Paint / Key Shading -->
+                    <rect x="20" y="121" width="182" height="98" fill="#39ff14" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.5" />
+                    <rect x="738" y="121" width="182" height="98" fill="#06b6d4" fill-opacity="0.07" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.5" />
+
+                    <!-- Court Perimeter & Half-Court Markings -->
+                    <rect x="20" y="16" width="900" height="308" fill="none" stroke="#94a3b8" stroke-opacity="0.35" stroke-width="2" />
+                    <line x1="470" y1="16" x2="470" y2="324" stroke="#94a3b8" stroke-opacity="0.3" stroke-width="1.5" />
+                    <circle cx="470" cy="170" r="46" fill="none" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.5" />
+                    <circle cx="470" cy="170" r="14" fill="#06b6d4" fill-opacity="0.08" stroke="#38bdf8" stroke-opacity="0.25" stroke-width="1.2" />
+
+                    <!-- Free Throw Circles -->
+                    <circle cx="202" cy="170" r="44" fill="none" stroke="#94a3b8" stroke-opacity="0.24" stroke-width="1.4" />
+                    <circle cx="738" cy="170" r="44" fill="none" stroke="#94a3b8" stroke-opacity="0.24" stroke-width="1.4" />
+
+                    <!-- Left 3-Point Arc -->
+                    <path d="M 20 38 L 136 38 A 146 146 0 0 1 136 302 L 20 302" fill="none" stroke="#38bdf8" stroke-opacity="0.34" stroke-width="1.6" />
+                    <!-- Right 3-Point Arc -->
+                    <path d="M 920 38 L 804 38 A 146 146 0 0 0 804 302 L 920 302" fill="none" stroke="#38bdf8" stroke-opacity="0.34" stroke-width="1.6" />
+
+                    <!-- Backboards & Rims -->
+                    <line x1="48" y1="148" x2="48" y2="192" stroke="#cbd5e1" stroke-opacity="0.65" stroke-width="2.5" />
+                    <circle cx="60" cy="170" r="7" fill="none" stroke="#f59e0b" stroke-width="2" />
+                    <line x1="892" y1="148" x2="892" y2="192" stroke="#cbd5e1" stroke-opacity="0.65" stroke-width="2.5" />
+                    <circle cx="880" cy="170" r="7" fill="none" stroke="#f59e0b" stroke-width="2" />
+
+                    <!-- Subtle End Labels -->
+                    <text x="110" y="174" fill="#39ff14" fill-opacity="0.3" font-family="Space Mono, monospace" font-size="16" font-weight="700" text-anchor="middle">${escapeBridgeHtml(teams.homeAbbr)} ATK</text>
+                    <text x="830" y="174" fill="#06b6d4" fill-opacity="0.32" font-family="Space Mono, monospace" font-size="16" font-weight="700" text-anchor="middle">${escapeBridgeHtml(teams.awayAbbr)} ATK</text>
+
+                    <!-- Plotted Shots (Last 15) -->
+                    ${shotsSvg}
+                </svg>
+                <div class="flex items-center justify-between gap-2 mt-1.5 font-mono text-[9px] text-slate-400">
+                    <div class="flex items-center gap-3">
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cyan-400 inline-block"></span>${escapeBridgeHtml(teams.awayAbbr)}</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#39ff14] inline-block"></span>${escapeBridgeHtml(teams.homeAbbr)}</span>
+                    </div>
+                    <span>● MADE &nbsp; ✕ MISS &nbsp; • &nbsp; LAST ${shots.length} SHOTS</span>
+                </div>
+            </div>
+        `;
+    }
+
+    // -------------------------------------------------------------------------
+    // B. HOCKEY (NHL) — LIVE ICE RINK & SHOT PLOT
+    // -------------------------------------------------------------------------
+
+    function isValidHockeyCoord(coord) {
+        if (!coord || typeof coord !== 'object') return false;
+        const x = Number(coord.x);
+        const y = Number(coord.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+        return x >= -100 && x <= 100 && y >= -42.5 && y <= 42.5;
+    }
+
+    function extractHockeyGamecastTelemetry(summaryData, game, statusState) {
+        if (resolveGamecastSport(game) !== 'hockey' || statusState !== 'in') return null;
+        if (!summaryData || typeof summaryData !== 'object') return null;
+
+        const plays = Array.isArray(summaryData.plays) ? summaryData.plays : [];
+        const teams = resolveGamecastTeams(summaryData, game);
+
+        // Read Shots on Goal from boxscore first, then fall back to tallying plays
+        const boxAwaySog = readBoxscoreTeamStat(summaryData, 'away', teams, ['shotsTotal', 'shotsOnGoal', 'shots', 'SOG']);
+        const boxHomeSog = readBoxscoreTeamStat(summaryData, 'home', teams, ['shotsTotal', 'shotsOnGoal', 'shots', 'SOG']);
+
+        let talliedAwaySog = 0;
+        let talliedHomeSog = 0;
+        const rawShotEvents = [];
+
+        plays.forEach(p => {
+            const label = `${p.type?.text || ''} ${p.text || ''}`.toLowerCase();
+            const isGoal = Boolean(p.scoringPlay) || /\bgoal\b/.test(label);
+            const isSog = isGoal || /\bshot\b/.test(label) && !/\bmissed\b|\bblocked\b/.test(label);
+            const isAnyShotAttempt = isGoal || /\bshot\b|\bmissed\b|\bblocked\b/.test(label);
+            const side = resolvePlayTeamSide(p, teams) || 'home';
+
+            if (isSog) {
+                if (side === 'away') talliedAwaySog += 1;
+                else talliedHomeSog += 1;
+            }
+            if (isAnyShotAttempt && isValidHockeyCoord(p.coordinate)) {
+                rawShotEvents.push({
+                    x: Number(p.coordinate.x),
+                    y: Number(p.coordinate.y),
+                    isGoal,
+                    isMissOrBlock: !isGoal && /\bmissed\b|\bblocked\b/.test(label),
+                    side,
+                    text: stripExternalNetworkBrand(p.text || '')
+                });
+            }
+        });
+
+        const awaySog = boxAwaySog !== null && boxAwaySog !== '' ? parseInt(boxAwaySog, 10) || 0 : talliedAwaySog;
+        const homeSog = boxHomeSog !== null && boxHomeSog !== '' ? parseInt(boxHomeSog, 10) || 0 : talliedHomeSog;
+
+        if (!plays.length && boxAwaySog === null && boxHomeSog === null) return null;
+
+        const recentShots = rawShotEvents.slice(-15).map((s, idx, arr) => {
+            const svgX = 40 + ((s.x + 100) / 200) * 920;
+            const svgY = 20 + ((42.5 - s.y) / 85) * 180;
+            return {
+                ...s,
+                svgX: Math.round(Math.max(44, Math.min(956, svgX)) * 10) / 10,
+                svgY: Math.round(Math.max(24, Math.min(196, svgY)) * 10) / 10,
+                isLatest: idx === arr.length - 1
+            };
+        });
+
+        const periodBadge = teams.period > 0
+            ? `${teams.period <= 3 ? `P${teams.period}` : (teams.period === 4 ? 'OT' : `${teams.period - 3}OT`)}${teams.clock ? ` • ${teams.clock}` : ''}`
+            : teams.statusDetail;
+
+        return {
+            sport: 'hockey',
+            teams,
+            awaySog,
+            homeSog,
+            periodBadge,
+            shots: recentShots
+        };
+    }
+
+    function renderHockeyGamecastVisualizer(summaryData, game, statusState) {
+        const t = extractHockeyGamecastTelemetry(summaryData, game, statusState);
+        if (!t) return '';
+
+        const { teams, awaySog, homeSog, periodBadge, shots } = t;
+
+        const shotsSvg = shots.length > 0
+            ? shots.map(s => {
+                const color = s.side === 'away' ? '#06b6d4' : '#39ff14';
+                const pulseRing = s.isLatest
+                    ? `<circle cx="${s.svgX}" cy="${s.svgY}" r="14" fill="none" stroke="${color}" stroke-width="2" stroke-opacity="0.8" class="animate-ping" style="transform-box:fill-box;transform-origin:center;" />`
+                    : '';
+                if (s.isGoal) {
+                    return `
+                        <g>
+                            ${pulseRing}
+                            <circle cx="${s.svgX}" cy="${s.svgY}" r="10" fill="${color}" fill-opacity="0.24" stroke="${color}" stroke-width="1.5" />
+                            <polygon points="${s.svgX},${s.svgY - 7} ${s.svgX + 2.2},${s.svgY - 2.2} ${s.svgX + 7},${s.svgY} ${s.svgX + 2.2},${s.svgY + 2.2} ${s.svgX},${s.svgY + 7} ${s.svgX - 2.2},${s.svgY + 2.2} ${s.svgX - 7},${s.svgY} ${s.svgX - 2.2},${s.svgY - 2.2}" fill="#ffffff" stroke="${color}" stroke-width="1.2" />
+                        </g>
+                    `;
+                }
+                if (s.isMissOrBlock) {
+                    return `
+                        <g>
+                            ${pulseRing}
+                            <circle cx="${s.svgX}" cy="${s.svgY}" r="5" fill="#0a1520" stroke="${color}" stroke-width="1.8" stroke-opacity="0.85" />
+                        </g>
+                    `;
+                }
+                return `
+                    <g>
+                        ${pulseRing}
+                        <circle cx="${s.svgX}" cy="${s.svgY}" r="${s.isLatest ? 6.5 : 5.5}" fill="${color}" fill-opacity="0.92" stroke="#020617" stroke-width="1.4" />
+                    </g>
+                `;
+            }).join('')
+            : `<text x="500" y="114" fill="#94a3b8" fill-opacity="0.45" font-family="Space Mono, monospace" font-size="11" font-weight="700" text-anchor="middle" letter-spacing="2">AWAITING SHOT COORDINATES</text>`;
+
+        return `
+            <div id="live-hockey-gamecast" data-gamecast-sport="hockey" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shrink-0"></span>
+                        <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-300">LIVE ICE TELEMETRY</span>
+                        <span class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[10px] font-bold text-slate-200 uppercase">${escapeBridgeHtml(periodBadge)}</span>
+                    </div>
+                    <span class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/35 font-mono text-[10px] font-bold text-cyan-200 uppercase shrink-0">SOG: ${escapeBridgeHtml(teams.awayAbbr)} ${awaySog} - ${homeSog} ${escapeBridgeHtml(teams.homeAbbr)}</span>
+                </div>
+
+                <svg viewBox="0 0 1000 220" class="w-full h-auto block rounded-lg overflow-hidden border border-white/10" role="img" aria-label="Live hockey ice rink shot plot for ${escapeBridgeHtml(teams.awayAbbr)} vs ${escapeBridgeHtml(teams.homeAbbr)}">
+                    <defs>
+                        <linearGradient id="nhlFrostedIce" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#09131d" />
+                            <stop offset="50%" stop-color="#0d1c2b" />
+                            <stop offset="100%" stop-color="#09131d" />
+                        </linearGradient>
+                    </defs>
+
+                    <!-- Rink Surface & Rounded Boards -->
+                    <rect x="0" y="0" width="1000" height="220" fill="#060c13" />
+                    <rect x="16" y="12" width="968" height="196" rx="46" ry="46" fill="url(#nhlFrostedIce)" stroke="#38bdf8" stroke-opacity="0.38" stroke-width="2" />
+
+                    <!-- Goal Lines (Red) -->
+                    <line x1="94" y1="26" x2="94" y2="194" stroke="#ef4444" stroke-opacity="0.48" stroke-width="2" />
+                    <line x1="906" y1="26" x2="906" y2="194" stroke="#ef4444" stroke-opacity="0.48" stroke-width="2" />
+
+                    <!-- Blue Zone Lines -->
+                    <line x1="366" y1="13" x2="366" y2="207" stroke="#3b82f6" stroke-opacity="0.58" stroke-width="4" />
+                    <line x1="634" y1="13" x2="634" y2="207" stroke="#3b82f6" stroke-opacity="0.58" stroke-width="4" />
+
+                    <!-- Center Red Line & Center Ice Circle -->
+                    <line x1="500" y1="13" x2="500" y2="207" stroke="#ef4444" stroke-opacity="0.55" stroke-width="3" stroke-dasharray="7 5" />
+                    <circle cx="500" cy="110" r="34" fill="#06b6d4" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.34" stroke-width="1.8" />
+                    <circle cx="500" cy="110" r="4" fill="#38bdf8" fill-opacity="0.7" />
+
+                    <!-- 4 Zone Faceoff Circles & Dots -->
+                    <g fill="none" stroke="#ef4444" stroke-opacity="0.3" stroke-width="1.3">
+                        <circle cx="206" cy="64" r="24" />
+                        <circle cx="206" cy="156" r="24" />
+                        <circle cx="794" cy="64" r="24" />
+                        <circle cx="794" cy="156" r="24" />
+                    </g>
+                    <g fill="#ef4444" fill-opacity="0.6">
+                        <circle cx="206" cy="64" r="3" />
+                        <circle cx="206" cy="156" r="3" />
+                        <circle cx="794" cy="64" r="3" />
+                        <circle cx="794" cy="156" r="3" />
+                        <circle cx="404" cy="64" r="2.5" />
+                        <circle cx="404" cy="156" r="2.5" />
+                        <circle cx="596" cy="64" r="2.5" />
+                        <circle cx="596" cy="156" r="2.5" />
+                    </g>
+
+                    <!-- Cyan Goal Creases -->
+                    <path d="M 94 94 A 16 16 0 0 1 94 126 Z" fill="#06b6d4" fill-opacity="0.28" stroke="#06b6d4" stroke-width="1.6" />
+                    <path d="M 906 94 A 16 16 0 0 0 906 126 Z" fill="#06b6d4" fill-opacity="0.28" stroke="#06b6d4" stroke-width="1.6" />
+
+                    <!-- Team End Watermarks -->
+                    <text x="58" y="115" fill="#06b6d4" fill-opacity="0.45" font-family="Space Mono, monospace" font-size="13" font-weight="700" text-anchor="middle">${escapeBridgeHtml(teams.awayAbbr)}</text>
+                    <text x="942" y="115" fill="#39ff14" fill-opacity="0.45" font-family="Space Mono, monospace" font-size="13" font-weight="700" text-anchor="middle">${escapeBridgeHtml(teams.homeAbbr)}</text>
+
+                    <!-- Plotted Shots & Goals -->
+                    ${shotsSvg}
+                </svg>
+
+                <div class="flex items-center justify-between gap-2 mt-1.5 font-mono text-[9px] text-slate-400">
+                    <div class="flex items-center gap-3">
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cyan-400 inline-block"></span>${escapeBridgeHtml(teams.awayAbbr)}</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#39ff14] inline-block"></span>${escapeBridgeHtml(teams.homeAbbr)}</span>
+                    </div>
+                    <span>✦ GOAL &nbsp; ● SOG &nbsp; ○ MISS/BLK</span>
+                </div>
+            </div>
+        `;
+    }
+
+    // -------------------------------------------------------------------------
+    // C. BASEBALL (MLB) — LIVE DIAMOND, COUNT & MATCHUP STRIP
+    // -------------------------------------------------------------------------
+
+    function extractBaseballGamecastTelemetry(summaryData, game, statusState) {
+        if (resolveGamecastSport(game) !== 'baseball' || statusState !== 'in') return null;
+        if (!summaryData || typeof summaryData !== 'object') return null;
+
+        const teams = resolveGamecastTeams(summaryData, game);
+        const plays = Array.isArray(summaryData.plays) ? summaryData.plays : [];
+        const lastPlay = plays[plays.length - 1] || null;
+        const situation = summaryData.situation
+            || summaryData.header?.competitions?.[0]?.situation
+            || lastPlay?.situation
+            || null;
+
+        if (!situation && !plays.length) return null;
+
+        const balls = Math.max(0, Math.min(3, Number(situation?.balls ?? lastPlay?.resultCount?.balls ?? 0) || 0));
+        const strikes = Math.max(0, Math.min(2, Number(situation?.strikes ?? lastPlay?.resultCount?.strikes ?? 0) || 0));
+        const outs = Math.max(0, Math.min(2, Number(situation?.outs ?? lastPlay?.outs ?? 0) || 0));
+
+        const onFirst = Boolean(situation?.onFirst);
+        const onSecond = Boolean(situation?.onSecond);
+        const onThird = Boolean(situation?.onThird);
+
+        const pitcherName = stripExternalNetworkBrand(
+            situation?.pitcher?.athlete?.shortName
+            || situation?.pitcher?.athlete?.displayName
+            || situation?.pitcher?.shortName
+            || situation?.pitcher?.displayName
+            || ''
+        );
+        const batterName = stripExternalNetworkBrand(
+            situation?.batter?.athlete?.shortName
+            || situation?.batter?.athlete?.displayName
+            || situation?.batter?.shortName
+            || situation?.batter?.displayName
+            || ''
+        );
+
+        const rawInning = teams.statusDetail || (teams.period ? `INN ${teams.period}` : 'LIVE');
+        const inningBadge = rawInning.toUpperCase();
+        const lastPlayText = stripExternalNetworkBrand(situation?.lastPlay?.text || lastPlay?.text || '');
+
+        return {
+            sport: 'baseball',
+            teams,
+            inningBadge,
+            balls,
+            strikes,
+            outs,
+            onFirst,
+            onSecond,
+            onThird,
+            pitcherName,
+            batterName,
+            lastPlayText
+        };
+    }
+
+    function renderBaseballGamecastVisualizer(summaryData, game, statusState) {
+        const t = extractBaseballGamecastTelemetry(summaryData, game, statusState);
+        if (!t) return '';
+
+        const { inningBadge, balls, strikes, outs, onFirst, onSecond, onThird, pitcherName, batterName, lastPlayText } = t;
+
+        const renderDots = (count, max, activeCls) => {
+            let html = '';
+            for (let i = 0; i < max; i++) {
+                const filled = i < count;
+                html += `<span class="w-2.5 h-2.5 rounded-full border ${filled ? activeCls : 'bg-slate-900 border-white/15'}"></span>`;
+            }
+            return html;
+        };
+
+        const baseStyle = (occupied) => occupied
+            ? 'fill="#39ff14" stroke="#f59e0b" stroke-width="2" filter="url(#mlbBaseGlow)"'
+            : 'fill="#0f172a" stroke="#94a3b8" stroke-opacity="0.45" stroke-width="1.5"';
+
+        const matchupLabel = (pitcherName || batterName)
+            ? `${pitcherName ? `P: ${pitcherName}` : ''}${pitcherName && batterName ? ' vs ' : ''}${batterName ? `AB: ${batterName}` : ''}`
+            : '';
+
+        const runnersCount = (onFirst ? 1 : 0) + (onSecond ? 1 : 0) + (onThird ? 1 : 0);
+        const runnersText = runnersCount === 3
+            ? 'BASES LOADED'
+            : (runnersCount === 0
+                ? 'BASES EMPTY'
+                : `ON: ${[onFirst ? '1B' : '', onSecond ? '2B' : '', onThird ? '3B' : ''].filter(Boolean).join(', ')}`);
+
+        return `
+            <div id="live-baseball-gamecast" data-gamecast-sport="baseball" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#39ff14] animate-pulse shrink-0"></span>
+                        <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-300">LIVE DIAMOND TELEMETRY</span>
+                        <span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 font-mono text-[10px] font-bold text-amber-300 uppercase">${escapeBridgeHtml(inningBadge)}</span>
+                    </div>
+                    ${matchupLabel ? `<span class="font-mono text-[10px] font-semibold text-cyan-200 truncate max-w-[260px]">${escapeBridgeHtml(matchupLabel)}</span>` : ''}
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-[180px_1fr] gap-3 items-center rounded-lg bg-[#08100d] border border-white/10 p-2.5">
+                    <!-- Left: SVG Baseball Diamond -->
+                    <svg viewBox="0 0 180 140" class="w-full max-w-[180px] mx-auto h-auto block" role="img" aria-label="Live baseball diamond with ${escapeBridgeHtml(runnersText)}">
+                        <defs>
+                            <filter id="mlbBaseGlow" x="-40%" y="-40%" width="180%" height="180%">
+                                <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#39ff14" flood-opacity="0.85" />
+                            </filter>
+                        </defs>
+
+                        <!-- Outfield Arc & Infield Turf -->
+                        <path d="M 14 78 Q 90 -8 166 78 L 90 132 Z" fill="#0d1e15" stroke="#22c55e" stroke-opacity="0.22" stroke-width="1.2" />
+                        <!-- Infield Dirt Diamond -->
+                        <polygon points="90,26 142,74 90,122 38,74" fill="#1d1915" stroke="#94a3b8" stroke-opacity="0.3" stroke-width="1.5" />
+                        <!-- Inner Grass -->
+                        <polygon points="90,40 126,74 90,108 54,74" fill="#0b1a12" />
+                        <!-- Pitcher's Mound -->
+                        <circle cx="90" cy="74" r="6" fill="#29221b" stroke="#64748b" stroke-opacity="0.4" stroke-width="1" />
+                        <rect x="86" y="73" width="8" height="2" fill="#cbd5e1" fill-opacity="0.65" />
+
+                        <!-- Home Plate -->
+                        <polygon points="90,126 84,121 84,116 96,116 96,121" fill="#e2e8f0" fill-opacity="0.8" />
+
+                        <!-- 2nd Base (Top) -->
+                        <rect x="83" y="19" width="14" height="14" transform="rotate(45 90 26)" ${baseStyle(onSecond)} />
+                        <!-- 1st Base (Right) -->
+                        <rect x="135" y="67" width="14" height="14" transform="rotate(45 142 74)" ${baseStyle(onFirst)} />
+                        <!-- 3rd Base (Left) -->
+                        <rect x="31" y="67" width="14" height="14" transform="rotate(45 38 74)" ${baseStyle(onThird)} />
+
+                        <!-- Base Labels -->
+                        <text x="90" y="13" fill="${onSecond ? '#39ff14' : '#64748b'}" font-family="Space Mono, monospace" font-size="8.5" font-weight="700" text-anchor="middle">2B</text>
+                        <text x="163" y="77" fill="${onFirst ? '#39ff14' : '#64748b'}" font-family="Space Mono, monospace" font-size="8.5" font-weight="700" text-anchor="middle">1B</text>
+                        <text x="17" y="77" fill="${onThird ? '#39ff14' : '#64748b'}" font-family="Space Mono, monospace" font-size="8.5" font-weight="700" text-anchor="middle">3B</text>
+                    </svg>
+
+                    <!-- Right: Live B/S/O Count Readout -->
+                    <div class="flex flex-col justify-center gap-2 min-w-0">
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="rounded-lg bg-black/50 border border-white/10 px-2.5 py-2">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <span class="font-mono text-[9px] font-bold text-slate-400 tracking-wider">BALLS</span>
+                                    <span class="font-mono text-xs font-bold text-cyan-300">${balls}</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">${renderDots(balls, 3, 'bg-cyan-400 border-cyan-300 shadow-[0_0_8px_rgba(6,182,212,0.8)]')}</div>
+                            </div>
+                            <div class="rounded-lg bg-black/50 border border-white/10 px-2.5 py-2">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <span class="font-mono text-[9px] font-bold text-slate-400 tracking-wider">STRIKES</span>
+                                    <span class="font-mono text-xs font-bold text-amber-300">${strikes}</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">${renderDots(strikes, 2, 'bg-amber-400 border-amber-300 shadow-[0_0_8px_rgba(245,158,11,0.8)]')}</div>
+                            </div>
+                            <div class="rounded-lg bg-black/50 border border-white/10 px-2.5 py-2">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <span class="font-mono text-[9px] font-bold text-slate-400 tracking-wider">OUTS</span>
+                                    <span class="font-mono text-xs font-bold text-red-400">${outs}</span>
+                                </div>
+                                <div class="flex items-center gap-1.5">${renderDots(outs, 2, 'bg-red-500 border-red-400 shadow-[0_0_8px_rgba(239,68,68,0.8)]')}</div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-black/40 border border-white/5 font-mono text-[10px]">
+                            <span class="font-bold ${runnersCount > 0 ? 'text-[#39ff14]' : 'text-slate-400'} shrink-0">${escapeBridgeHtml(runnersText)}</span>
+                            ${lastPlayText ? `<span class="text-slate-300 truncate">${escapeBridgeHtml(lastPlayText)}</span>` : ''}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    // -------------------------------------------------------------------------
+    // D. SOCCER (MLS) — LIVE PITCH & MATCH TELEMETRY
+    // -------------------------------------------------------------------------
+
+    function extractSoccerGamecastTelemetry(summaryData, game, statusState) {
+        if (resolveGamecastSport(game) !== 'soccer' || statusState !== 'in') return null;
+        if (!summaryData || typeof summaryData !== 'object') return null;
+
+        const teams = resolveGamecastTeams(summaryData, game);
+        const keyEvents = Array.isArray(summaryData.keyEvents) ? summaryData.keyEvents : [];
+        const commentary = Array.isArray(summaryData.commentary) ? summaryData.commentary : [];
+        const plays = Array.isArray(summaryData.plays) ? summaryData.plays : [];
+
+        const rawAwayPoss = readBoxscoreTeamStat(summaryData, 'away', teams, ['possessionPct', 'possession']);
+        const rawHomePoss = readBoxscoreTeamStat(summaryData, 'home', teams, ['possessionPct', 'possession']);
+        const rawAwayShots = readBoxscoreTeamStat(summaryData, 'away', teams, ['totalShots', 'shots', 'shotsSummary']);
+        const rawHomeShots = readBoxscoreTeamStat(summaryData, 'home', teams, ['totalShots', 'shots', 'shotsSummary']);
+
+        const hasBoxStats = rawAwayPoss !== null || rawHomePoss !== null || rawAwayShots !== null || rawHomeShots !== null;
+        const sourceEvents = keyEvents.length ? keyEvents : (plays.length ? plays : commentary);
+        if (!hasBoxStats && !sourceEvents.length) return null;
+
+        const parsePct = (v) => {
+            const n = parseFloat(String(v || '').replace('%', ''));
+            return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : null;
+        };
+        let awayPoss = parsePct(rawAwayPoss);
+        let homePoss = parsePct(rawHomePoss);
+        if (awayPoss !== null && homePoss === null) homePoss = 100 - awayPoss;
+        if (homePoss !== null && awayPoss === null) awayPoss = 100 - homePoss;
+        if (awayPoss === null && homePoss === null) {
+            awayPoss = 50;
+            homePoss = 50;
+        }
+
+        const awayShots = rawAwayShots !== null ? parseInt(rawAwayShots, 10) || 0 : null;
+        const homeShots = rawHomeShots !== null ? parseInt(rawHomeShots, 10) || 0 : null;
+
+        const parsedEvents = sourceEvents
+            .slice(-10)
+            .map((ev, idx, arr) => {
+                const rawLabel = `${ev.type?.text || ''} ${ev.shortText || ''} ${ev.text || ''}`.toLowerCase();
+                const isGoal = Boolean(ev.scoringPlay) || /\bgoal\b/.test(rawLabel);
+                const isRedCard = /\bred card\b/.test(rawLabel);
+                const isYellowCard = /\byellow card\b/.test(rawLabel);
+                const isShot = !isGoal && /\bshot\b|\bsaved\b|\bpost\b|\bcrossbar\b/.test(rawLabel);
+                const side = resolvePlayTeamSide(ev, teams) || (idx % 2 === 0 ? 'away' : 'home');
+                const clockStr = String(ev.clock?.displayValue || ev.time?.displayValue || '').trim();
+                const minuteNum = parseInt(clockStr, 10);
+                // Place events horizontally by attacking zone: away attacks right, home attacks left
+                const baseZoneX = isGoal
+                    ? (side === 'away' ? 880 : 120)
+                    : (isShot
+                        ? (side === 'away' ? 790 : 210)
+                        : (side === 'away' ? 620 : 380));
+                const spreadOffset = ((idx % 5) - 2) * 24;
+                const svgX = Math.max(84, Math.min(916, baseZoneX + (side === 'away' ? -Math.abs(spreadOffset) * 0.5 : Math.abs(spreadOffset) * 0.5)));
+                const svgY = Math.max(38, Math.min(182, 110 + ((idx % 4) - 1.5) * 32));
+
+                return {
+                    kind: isGoal ? 'goal' : (isRedCard ? 'red_card' : (isYellowCard ? 'yellow_card' : (isShot ? 'shot' : 'event'))),
+                    side,
+                    clock: clockStr || (Number.isFinite(minuteNum) ? `${minuteNum}'` : ''),
+                    text: stripExternalNetworkBrand(ev.shortText || ev.text || ev.type?.text || ''),
+                    svgX,
+                    svgY,
+                    isLatest: idx === arr.length - 1
+                };
+            });
+
+        const latestEvent = parsedEvents[parsedEvents.length - 1] || null;
+        const statPill = rawAwayPoss !== null || rawHomePoss !== null
+            ? `POSS: ${teams.awayAbbr} ${awayPoss}% - ${homePoss}% ${teams.homeAbbr}`
+            : (awayShots !== null && homeShots !== null
+                ? `SHOTS: ${teams.awayAbbr} ${awayShots} - ${homeShots} ${teams.homeAbbr}`
+                : `${teams.awayAbbr} vs ${teams.homeAbbr}`);
+
+        return {
+            sport: 'soccer',
+            teams,
+            clockBadge: teams.statusDetail.toUpperCase(),
+            awayPoss,
+            homePoss,
+            awayShots,
+            homeShots,
+            statPill,
+            events: parsedEvents,
+            latestEvent
+        };
+    }
+
+    function renderSoccerGamecastVisualizer(summaryData, game, statusState) {
+        const t = extractSoccerGamecastTelemetry(summaryData, game, statusState);
+        if (!t) return '';
+
+        const { teams, clockBadge, awayPoss, homePoss, awayShots, homeShots, statPill, events, latestEvent } = t;
+
+        // Ball / momentum indicator X position scaled by possession share (center = 500)
+        const momentumX = Math.round(200 + (awayPoss / 100) * 600);
+
+        const eventsSvg = events.map(ev => {
+            const color = ev.side === 'away' ? '#06b6d4' : '#39ff14';
+            const pulse = ev.isLatest
+                ? `<circle cx="${ev.svgX}" cy="${ev.svgY}" r="14" fill="none" stroke="${color}" stroke-width="2" stroke-opacity="0.75" class="animate-ping" style="transform-box:fill-box;transform-origin:center;" />`
+                : '';
+            if (ev.kind === 'goal') {
+                return `
+                    <g>
+                        ${pulse}
+                        <circle cx="${ev.svgX}" cy="${ev.svgY}" r="10" fill="${color}" fill-opacity="0.24" stroke="${color}" stroke-width="1.5" />
+                        <circle cx="${ev.svgX}" cy="${ev.svgY}" r="5.5" fill="#ffffff" stroke="${color}" stroke-width="2" />
+                    </g>
+                `;
+            }
+            if (ev.kind === 'yellow_card' || ev.kind === 'red_card') {
+                const cardFill = ev.kind === 'red_card' ? '#ef4444' : '#eab308';
+                return `
+                    <g>
+                        ${pulse}
+                        <rect x="${ev.svgX - 4.5}" y="${ev.svgY - 6}" width="9" height="12" rx="1.5" fill="${cardFill}" stroke="#020617" stroke-width="1.2" />
+                    </g>
+                `;
+            }
+            return `
+                <g>
+                    ${pulse}
+                    <circle cx="${ev.svgX}" cy="${ev.svgY}" r="${ev.kind === 'shot' ? 5.5 : 4}" fill="${color}" fill-opacity="${ev.kind === 'shot' ? '0.9' : '0.6'}" stroke="#020617" stroke-width="1.2" />
+                </g>
+            `;
+        }).join('');
+
+        return `
+            <div id="live-soccer-gamecast" data-gamecast-sport="soccer" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#39ff14] animate-pulse shrink-0"></span>
+                        <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-300">LIVE PITCH TELEMETRY</span>
+                        <span class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[10px] font-bold text-slate-200 uppercase">${escapeBridgeHtml(clockBadge)}</span>
+                    </div>
+                    <span class="px-2 py-0.5 rounded bg-[#39ff14]/15 border border-[#39ff14]/35 font-mono text-[10px] font-bold text-[#39ff14] uppercase shrink-0">${escapeBridgeHtml(statPill)}</span>
+                </div>
+
+                <svg viewBox="0 0 1000 220" class="w-full h-auto block rounded-lg overflow-hidden border border-white/10" role="img" aria-label="Live soccer pitch telemetry for ${escapeBridgeHtml(teams.awayAbbr)} vs ${escapeBridgeHtml(teams.homeAbbr)}">
+                    <!-- Dark Emerald Pitch with Mowed Stripes -->
+                    <rect x="0" y="0" width="1000" height="220" fill="#07130f" />
+                    <g fill="#0c2018" fill-opacity="0.72">
+                        <rect x="36" y="16" width="92.8" height="188" />
+                        <rect x="221.6" y="16" width="92.8" height="188" />
+                        <rect x="407.2" y="16" width="92.8" height="188" />
+                        <rect x="592.8" y="16" width="92.8" height="188" />
+                        <rect x="778.4" y="16" width="92.8" height="188" />
+                    </g>
+
+                    <!-- Touchlines & Halfway Line -->
+                    <rect x="36" y="16" width="928" height="188" fill="none" stroke="#94a3b8" stroke-opacity="0.34" stroke-width="2" />
+                    <line x1="500" y1="16" x2="500" y2="204" stroke="#94a3b8" stroke-opacity="0.3" stroke-width="1.6" />
+                    <circle cx="500" cy="110" r="34" fill="none" stroke="#94a3b8" stroke-opacity="0.3" stroke-width="1.6" />
+                    <circle cx="500" cy="110" r="3.5" fill="#94a3b8" fill-opacity="0.55" />
+
+                    <!-- Left Penalty Box & 6-Yard Goal Area -->
+                    <rect x="36" y="54" width="118" height="112" fill="none" stroke="#94a3b8" stroke-opacity="0.32" stroke-width="1.6" />
+                    <rect x="36" y="82" width="44" height="56" fill="#06b6d4" fill-opacity="0.08" stroke="#06b6d4" stroke-opacity="0.35" stroke-width="1.5" />
+                    <circle cx="118" cy="110" r="2.5" fill="#94a3b8" fill-opacity="0.5" />
+                    <rect x="22" y="92" width="14" height="36" fill="none" stroke="#06b6d4" stroke-opacity="0.55" stroke-width="2" />
+
+                    <!-- Right Penalty Box & 6-Yard Goal Area -->
+                    <rect x="846" y="54" width="118" height="112" fill="none" stroke="#94a3b8" stroke-opacity="0.32" stroke-width="1.6" />
+                    <rect x="920" y="82" width="44" height="56" fill="#39ff14" fill-opacity="0.08" stroke="#39ff14" stroke-opacity="0.35" stroke-width="1.5" />
+                    <circle cx="882" cy="110" r="2.5" fill="#94a3b8" fill-opacity="0.5" />
+                    <rect x="964" y="92" width="14" height="36" fill="none" stroke="#39ff14" stroke-opacity="0.55" stroke-width="2" />
+
+                    <!-- Momentum Center Marker -->
+                    <line x1="${momentumX}" y1="16" x2="${momentumX}" y2="204" stroke="#38bdf8" stroke-opacity="0.22" stroke-width="1.5" stroke-dasharray="4 4" />
+
+                    <!-- Team Watermarks -->
+                    <text x="198" y="115" fill="#06b6d4" fill-opacity="0.34" font-family="Space Mono, monospace" font-size="14" font-weight="700" text-anchor="middle">${escapeBridgeHtml(teams.awayAbbr)}</text>
+                    <text x="802" y="115" fill="#39ff14" fill-opacity="0.34" font-family="Space Mono, monospace" font-size="14" font-weight="700" text-anchor="middle">${escapeBridgeHtml(teams.homeAbbr)}</text>
+
+                    <!-- Match Event Markers -->
+                    ${eventsSvg}
+                </svg>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 mt-1.5 font-mono text-[9px] text-slate-400">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="text-cyan-300 font-bold">${escapeBridgeHtml(teams.awayAbbr)} ${awayPoss}%</span>
+                        <div class="w-20 h-1.5 rounded-full bg-slate-900 overflow-hidden flex border border-white/10 shrink-0">
+                            <div class="h-full bg-cyan-400" style="width:${awayPoss}%"></div>
+                            <div class="h-full bg-[#39ff14]" style="width:${homePoss}%"></div>
+                        </div>
+                        <span class="text-[#39ff14] font-bold">${homePoss}% ${escapeBridgeHtml(teams.homeAbbr)}</span>
+                        ${awayShots !== null && homeShots !== null ? `<span class="text-slate-500">• SHOTS ${awayShots}-${homeShots}</span>` : ''}
+                    </div>
+                    ${latestEvent && latestEvent.text ? `<span class="text-slate-300 truncate max-w-[260px]">${latestEvent.clock ? `${escapeBridgeHtml(latestEvent.clock)} ` : ''}${escapeBridgeHtml(latestEvent.text)}</span>` : ''}
+                </div>
+            </div>
+        `;
+    }
+
     /**
-     * Combine optional live football Gamecast visualizer above Play-by-Play feed,
+     * Unified Multi-Sport Live Gamecast Router.
+     * Routes active live games (state === 'in') to their sport-specific SVG visualizer
+     * while preserving Football Gamecast 100% intact.
+     */
+    function renderLiveGamecastVisualizer(summaryData, game, statusState) {
+        if (statusState !== 'in' || !summaryData || !game) return '';
+        const sport = resolveGamecastSport(game);
+        switch (sport) {
+            case 'football':
+                return renderFootballGamecastVisualizer(summaryData, game, statusState);
+            case 'basketball':
+                return renderBasketballGamecastVisualizer(summaryData, game, statusState);
+            case 'hockey':
+                return renderHockeyGamecastVisualizer(summaryData, game, statusState);
+            case 'baseball':
+                return renderBaseballGamecastVisualizer(summaryData, game, statusState);
+            case 'soccer':
+                return renderSoccerGamecastVisualizer(summaryData, game, statusState);
+            default:
+                return '';
+        }
+    }
+
+    /**
+     * Combine optional live Gamecast visualizer above Play-by-Play feed,
      * keeping the Play-by-Play feed compact (max-h-[220px]) when Gamecast is visible.
      */
     function combinePlayByPlayWithGamecast(gamecastHtml, playByPlayHtml) {
@@ -833,6 +1823,18 @@ const TEMP_BRIDGE_DEFAULT = true;
         parsePossessionYardLine,
         extractFootballDriveTelemetry,
         renderFootballGamecastVisualizer,
+        resolveGamecastSport,
+        isValidBasketballCoord,
+        extractBasketballGamecastTelemetry,
+        renderBasketballGamecastVisualizer,
+        isValidHockeyCoord,
+        extractHockeyGamecastTelemetry,
+        renderHockeyGamecastVisualizer,
+        extractBaseballGamecastTelemetry,
+        renderBaseballGamecastVisualizer,
+        extractSoccerGamecastTelemetry,
+        renderSoccerGamecastVisualizer,
+        renderLiveGamecastVisualizer,
         combinePlayByPlayWithGamecast
     };
 
@@ -1468,8 +2470,8 @@ const TEMP_BRIDGE_DEFAULT = true;
             const rawPlayByPlayHtml = helpers
                 ? helpers.renderPlayByPlaySection(summaryData, game.sportSlug, statusState, escapeBridgeHtml)
                 : '';
-            const footballGamecastHtml = renderFootballGamecastVisualizer(summaryData, game, statusState);
-            const playByPlayHtml = combinePlayByPlayWithGamecast(footballGamecastHtml, rawPlayByPlayHtml);
+            const liveGamecastHtml = renderLiveGamecastVisualizer(summaryData, game, statusState);
+            const playByPlayHtml = combinePlayByPlayWithGamecast(liveGamecastHtml, rawPlayByPlayHtml);
 
             const winProbAndInjuriesHtml = helpers
                 ? helpers.renderWinProbAndInjuriesSection(summaryData, game.away.abbr, game.home.abbr, game.away.displayName, game.home.displayName, escapeBridgeHtml)
