@@ -1,5 +1,5 @@
 // assets/js/nba-front-office.js
-// Shared NBA Quant Front Office Engine (used in Sports Matrix #front-office & /nba/index.html)
+// Shared Quant Front Office Engine (NBA & NFL — used in Sports Matrix #front-office & /nba/index.html)
 
 (function () {
     'use strict';
@@ -89,6 +89,99 @@
         TOR: { primary: '#CE1141', secondary: '#A1A1AA' },
         UTA: { primary: '#002B5C', secondary: '#F9A01B' },
         WAS: { primary: '#002B5C', secondary: '#E31837' }
+    };
+
+    const NFL_LOGO_ABBR_ALIASES = {
+        WAS: 'wsh',
+        WSH: 'wsh',
+        LA: 'lar',
+        LAR: 'lar',
+        STL: 'lar',
+        JAC: 'jax',
+        JAX: 'jax',
+        OAK: 'lv',
+        SD: 'lac'
+    };
+
+    const NFL_TEAM_ABBR_ALIASES = {
+        WAS: 'WSH',
+        LA: 'LAR',
+        JAC: 'JAX',
+        OAK: 'LV',
+        SD: 'LAC',
+        STL: 'LAR'
+    };
+
+    const NFL_TEAM_COLORS = {
+        ARI: { primary: '#97233F', secondary: '#FFB612' },
+        ATL: { primary: '#A71930', secondary: '#A5ACAF' },
+        BAL: { primary: '#241773', secondary: '#9E7C0C' },
+        BUF: { primary: '#00338D', secondary: '#C60C30' },
+        CAR: { primary: '#0085CA', secondary: '#BFC0BF' },
+        CHI: { primary: '#0B162A', secondary: '#C83803' },
+        CIN: { primary: '#FB4F14', secondary: '#FFFFFF' },
+        CLE: { primary: '#FF3C00', secondary: '#5D3624' },
+        DAL: { primary: '#003594', secondary: '#869397' },
+        DEN: { primary: '#FB4F14', secondary: '#002244' },
+        DET: { primary: '#0076B6', secondary: '#B0B7BC' },
+        GB: { primary: '#203731', secondary: '#FFB612' },
+        HOU: { primary: '#03202F', secondary: '#A71930' },
+        IND: { primary: '#002C5F', secondary: '#A2AAAD' },
+        JAX: { primary: '#006778', secondary: '#D7A22A' },
+        KC: { primary: '#E31837', secondary: '#FFB81C' },
+        LAC: { primary: '#0080C6', secondary: '#FFC20E' },
+        LAR: { primary: '#003594', secondary: '#FFA300' },
+        LV: { primary: '#A5ACAF', secondary: '#FFFFFF' },
+        MIA: { primary: '#008E97', secondary: '#FC4C02' },
+        MIN: { primary: '#4F2683', secondary: '#FFC62F' },
+        NE: { primary: '#002244', secondary: '#C60C30' },
+        NO: { primary: '#D3BC8D', secondary: '#9F8958' },
+        NYG: { primary: '#0B2265', secondary: '#A71930' },
+        NYJ: { primary: '#125740', secondary: '#FFFFFF' },
+        PHI: { primary: '#004C54', secondary: '#A5ACAF' },
+        PIT: { primary: '#FFB612', secondary: '#A5ACAF' },
+        SEA: { primary: '#002244', secondary: '#69BE28' },
+        SF: { primary: '#AA0000', secondary: '#B3995D' },
+        TB: { primary: '#D50A0A', secondary: '#B1BABF' },
+        TEN: { primary: '#4B92DB', secondary: '#C8102E' },
+        WSH: { primary: '#5A1414', secondary: '#FFB612' }
+    };
+
+    const LEAGUE_CONFIG = {
+        nba: {
+            table: 'nba_team_outlooks',
+            label: 'NBA',
+            titleHtml: 'NBA QUANT <span class="bg-gradient-to-r from-cyanAccent via-brand to-neon bg-clip-text text-transparent">FRONT OFFICE</span>',
+            subtitle: 'Daily AI-Synthesized Team Outlooks, Net Ratings & Market Verdicts',
+            confs: ['EAST', 'WEST'],
+            metricSortValue: 'net_rating',
+            metricSortLabel: 'Net Rating (High → Low)',
+            paywallCopy: 'Unlock full 30-team future outlooks, trade/market angles, and 100 monthly Terminal AI queries.',
+            aiMetricsLabel: 'live efficiency ratings, verdict & key metrics.',
+            leadersSubtitle: 'PER GAME',
+            starters: [
+                'Biggest roster flaw?',
+                'Buy or fade playoff odds?',
+                'Realistic trade target?'
+            ]
+        },
+        nfl: {
+            table: 'nfl_team_outlooks',
+            label: 'NFL',
+            titleHtml: 'NFL QUANT <span class="bg-gradient-to-r from-cyanAccent via-brand to-neon bg-clip-text text-transparent">FRONT OFFICE</span>',
+            subtitle: 'Daily AI-Synthesized Team Outlooks, Point Differentials & Market Verdicts',
+            confs: ['AFC', 'NFC'],
+            metricSortValue: 'point_diff',
+            metricSortLabel: 'Point Diff (High → Low)',
+            paywallCopy: 'Unlock full 32-team future outlooks, playoff/futures angles, and 100 monthly Terminal AI queries.',
+            aiMetricsLabel: 'live scoring differentials, verdict & key metrics.',
+            leadersSubtitle: 'SEASON LEADERS',
+            starters: [
+                'Biggest roster vulnerability?',
+                'Buy or fade their playoff odds?',
+                'Key matchup weakness?'
+            ]
+        }
     };
 
     const SAMPLE_FALLBACK_TEAMS = [
@@ -358,6 +451,103 @@
         }
     ];
 
+    const SAMPLE_NFL_FALLBACK_TEAMS = [
+        {
+            team_abbr: 'BUF',
+            team_name: 'Buffalo Bills',
+            conference: 'AFC',
+            division: 'AFC East',
+            seed: 1,
+            wins: 12,
+            losses: 2,
+            ties: 0,
+            win_pct: 0.857,
+            division_record: '2-2',
+            streak: 'W2',
+            points_for: 424,
+            points_against: 309,
+            point_diff: 115,
+            ppg: 30.3,
+            opp_ppg: 22.1,
+            verdict_tag: 'CONTENDER',
+            trajectory: 'RISING',
+            baseline_summary: 'Buffalo commands the AFC East with a stellar 12-2 record and an elite +115 point differential. Balanced pass-run explosive efficiency keeps their red-zone conversion among the NFL elite.',
+            future_outlook: 'As the current AFC No. 1 seed, Buffalo holds a strong path toward home-field advantage throughout the conference playoffs. Balanced home and away splits demonstrate structural resilience in cold-weather games.',
+            key_metrics: {
+                leaders: {
+                    pass: { name: 'J. Allen', value: '3,377 YDS / 24 TD' },
+                    rush: { name: 'J. Cook III', value: '1,441 YDS / 13 TD' },
+                    rec: { name: 'K. Shakir', value: '860 YDS / 4 TD' }
+                },
+                splits: {
+                    ppg: 30.3,
+                    opp_ppg: 22.1,
+                    point_diff: 115,
+                    points_for: 424,
+                    points_against: 309,
+                    div_record: '2-2',
+                    home_record: '6-1',
+                    away_record: '6-1'
+                },
+                injuries: [],
+                storylines: [
+                    'Securing the AFC No. 1 seed behind a top-three scoring offense (30.3 PPG).',
+                    'Elite ground balance from James Cook III prevents defenses from sitting in two-high shells.'
+                ]
+            },
+            updated_at: new Date().toISOString()
+        },
+        {
+            team_abbr: 'SF',
+            team_name: 'San Francisco 49ers',
+            conference: 'NFC',
+            division: 'NFC West',
+            seed: 1,
+            wins: 13,
+            losses: 1,
+            ties: 0,
+            win_pct: 0.929,
+            division_record: '5-0',
+            streak: 'W7',
+            points_for: 427,
+            points_against: 279,
+            point_diff: 148,
+            ppg: 30.5,
+            opp_ppg: 19.9,
+            verdict_tag: 'CONTENDER',
+            trajectory: 'RISING',
+            baseline_summary: 'San Francisco owns the league-best +148 point differential and an undefeated 5-0 division mark. Elite yards-after-catch efficiency pairs with a sub-20 PPG defense.',
+            future_outlook: 'Dominating both lines of scrimmage positions San Francisco as the clear NFC favorite. Expect aggressive clock control and trench dominance in January.',
+            key_metrics: {
+                leaders: {
+                    pass: { name: 'B. Purdy', value: '3,410 YDS / 26 TD' },
+                    rush: { name: 'C. McCaffrey', value: '1,290 YDS / 14 TD' },
+                    rec: { name: 'G. Kittle', value: '910 YDS / 8 TD' }
+                },
+                splits: {
+                    ppg: 30.5,
+                    opp_ppg: 19.9,
+                    point_diff: 148,
+                    points_for: 427,
+                    points_against: 279,
+                    div_record: '5-0',
+                    home_record: '7-0',
+                    away_record: '6-1'
+                },
+                injuries: [],
+                storylines: [
+                    'Undefeated inside the NFC West while outscoring opponents by +10.6 PPG.',
+                    'Third-down conversion rate and turnover margin both rank inside the NFC top three.'
+                ]
+            },
+            updated_at: new Date().toISOString()
+        }
+    ];
+
+    let activeLeague = 'nba';
+    const teamsByLeague = { nba: null, nfl: null };
+    const previewFallbackByLeague = { nba: false, nfl: false };
+
     let allTeams = [];
     let isPreviewFallback = false;
     let activeConference = 'ALL';
@@ -367,7 +557,6 @@
     let selectedTeam = null;
     let isAiInFlight = false;
     let hasInitialized = false;
-    let hasLoadedOutlooks = false;
     let activeQuotaState = getBillingEngine().getGuestQuotaState();
 
     function escapeHtml(str) {
@@ -385,6 +574,18 @@
     function getNbaLogoUrl(abbr) {
         const teamId = getNbaTeamId(abbr);
         return teamId ? `https://cdn.nba.com/logos/nba/${teamId}/primary/L/logo.svg` : '';
+    }
+
+    function getNflCanonicalAbbr(abbr) {
+        const clean = String(abbr || 'NFL').trim().toUpperCase();
+        return NFL_TEAM_ABBR_ALIASES[clean] || clean;
+    }
+
+    function getNflLogoUrl(abbr) {
+        const clean = String(abbr || '').trim().toUpperCase();
+        if (!clean) return '';
+        const logoAbbr = NFL_LOGO_ABBR_ALIASES[clean] || clean.toLowerCase();
+        return `https://a.espncdn.com/i/teamlogos/nfl/500/${logoAbbr}.png`;
     }
 
     function getBillingEngine() {
@@ -507,7 +708,74 @@
         return blocks.join('');
     }
 
-    function normalizeTeamRow(raw) {
+    function normalizeVerdict(raw) {
+        const verdictRaw = String(raw.verdict_tag || raw.verdict || 'VALUE BUY').trim().toUpperCase();
+        if (verdictRaw.includes('CONTEND')) return 'CONTENDER';
+        if (verdictRaw.includes('FRAUD')) return 'FRAUD WATCH';
+        if (verdictRaw.includes('REBUILD')) return 'REBUILDING';
+        if (verdictRaw.includes('VALUE')) return 'VALUE BUY';
+        return 'VALUE BUY';
+    }
+
+    function normalizeTrajectory(raw) {
+        const trajRaw = String(raw.trajectory || 'STEADY').trim().toUpperCase();
+        if (trajRaw.includes('RIS') || trajRaw.includes('UP') || trajRaw.includes('SURG')) return 'RISING';
+        if (trajRaw.includes('SLID') || trajRaw.includes('DOWN') || trajRaw.includes('FALL')) return 'SLIDING';
+        return 'STEADY';
+    }
+
+    function normalizeTeamRow(raw, league) {
+        const targetLeague = league === 'nfl' ? 'nfl' : 'nba';
+        if (targetLeague === 'nfl') {
+            const rawAbbr = String(raw.team_abbr || raw.abbr || raw.abbreviation || 'NFL').trim().toUpperCase();
+            const abbr = getNflCanonicalAbbr(rawAbbr);
+            const wins = Number.isFinite(Number(raw.wins)) ? Number(raw.wins) : 0;
+            const losses = Number.isFinite(Number(raw.losses)) ? Number(raw.losses) : 0;
+            const ties = Number.isFinite(Number(raw.ties)) ? Number(raw.ties) : 0;
+            const record = raw.record ? String(raw.record) : (ties > 0 ? `${wins}-${losses}-${ties}` : `${wins}-${losses}`);
+            const totalGames = wins + losses + ties;
+            const winPct = Number.isFinite(Number(raw.win_pct))
+                ? Number(raw.win_pct)
+                : (totalGames > 0 ? (wins + 0.5 * ties) / totalGames : 0);
+            const conf = String(raw.conference || 'AFC').trim().toUpperCase().startsWith('N') ? 'NFC' : 'AFC';
+            const seed = Number.isFinite(Number(raw.seed)) ? Number(raw.seed) : 16;
+            const pointsFor = Number.isFinite(Number(raw.points_for)) ? Number(raw.points_for) : 0;
+            const pointsAgainst = Number.isFinite(Number(raw.points_against)) ? Number(raw.points_against) : 0;
+            const pointDiff = Number.isFinite(Number(raw.point_diff)) ? Number(raw.point_diff) : (pointsFor - pointsAgainst);
+            const ppg = Number.isFinite(Number(raw.ppg)) ? Number(raw.ppg) : 0;
+            const oppPpg = Number.isFinite(Number(raw.opp_ppg)) ? Number(raw.opp_ppg) : 0;
+            const splitsObj = raw.key_metrics && typeof raw.key_metrics === 'object' && raw.key_metrics.splits ? raw.key_metrics.splits : {};
+            const divRecord = String(raw.division_record || splitsObj.div_record || '0-0');
+
+            return {
+                league: 'nfl',
+                id: raw.id || abbr,
+                team_abbr: abbr,
+                team_name: String(raw.team_name || raw.team || abbr),
+                conference: conf,
+                division: String(raw.division || ''),
+                seed: seed,
+                wins: wins,
+                losses: losses,
+                ties: ties,
+                record: record,
+                win_pct: winPct,
+                division_record: divRecord,
+                streak: String(raw.streak || 'W1'),
+                points_for: pointsFor,
+                points_against: pointsAgainst,
+                point_diff: pointDiff,
+                ppg: ppg,
+                opp_ppg: oppPpg,
+                verdict_tag: normalizeVerdict(raw),
+                trajectory: normalizeTrajectory(raw),
+                baseline_summary: String(raw.baseline_summary || 'Daily quantitative efficiency model active.'),
+                future_outlook: String(raw.future_outlook || 'Full front office playoff and futures projection available for Operator members.'),
+                key_metrics: raw.key_metrics || null,
+                updated_at: raw.updated_at || raw.synced_at || raw.created_at || null
+            };
+        }
+
         const rawAbbr = String(raw.team_abbr || raw.abbr || raw.abbreviation || 'NBA').trim().toUpperCase();
         const abbr = NBA_TEAM_ABBR_ALIASES[rawAbbr] || rawAbbr;
         const wins = Number.isFinite(Number(raw.wins)) ? Number(raw.wins) : parseInt(String(raw.record || '0-0').split('-')[0], 10) || 0;
@@ -520,19 +788,9 @@
         const netRating = Number.isFinite(Number(raw.net_rating ?? raw.nrtg)) ? Number(raw.net_rating ?? raw.nrtg) : (offRating - defRating);
         const conf = String(raw.conference || 'WEST').trim().toUpperCase().startsWith('E') ? 'EAST' : 'WEST';
         const seed = Number.isFinite(Number(raw.seed)) ? Number(raw.seed) : 15;
-        const verdictRaw = String(raw.verdict_tag || raw.verdict || 'VALUE BUY').trim().toUpperCase();
-        let verdict = 'VALUE BUY';
-        if (verdictRaw.includes('CONTEND')) verdict = 'CONTENDER';
-        else if (verdictRaw.includes('FRAUD')) verdict = 'FRAUD WATCH';
-        else if (verdictRaw.includes('REBUILD')) verdict = 'REBUILDING';
-        else if (verdictRaw.includes('VALUE')) verdict = 'VALUE BUY';
-
-        const trajRaw = String(raw.trajectory || 'STEADY').trim().toUpperCase();
-        let trajectory = 'STEADY';
-        if (trajRaw.includes('RIS') || trajRaw.includes('UP') || trajRaw.includes('SURG')) trajectory = 'RISING';
-        else if (trajRaw.includes('SLID') || trajRaw.includes('DOWN') || trajRaw.includes('FALL')) trajectory = 'SLIDING';
 
         return {
+            league: 'nba',
             id: raw.id || abbr,
             team_abbr: abbr,
             team_name: String(raw.team_name || raw.team || abbr),
@@ -547,8 +805,8 @@
             off_rating: offRating,
             def_rating: defRating,
             net_rating: netRating,
-            verdict_tag: verdict,
-            trajectory: trajectory,
+            verdict_tag: normalizeVerdict(raw),
+            trajectory: normalizeTrajectory(raw),
             baseline_summary: String(raw.baseline_summary || 'Daily quantitative efficiency model active.'),
             future_outlook: String(raw.future_outlook || 'Full front office trade and playoff projection available for Operator members.'),
             key_metrics: raw.key_metrics || null,
@@ -556,11 +814,15 @@
         };
     }
 
-    function renderTeamBadge(abbr, size) {
-        const cleanAbbr = String(abbr || 'NBA').trim().toUpperCase();
-        const canonical = NBA_TEAM_ABBR_ALIASES[cleanAbbr] || cleanAbbr;
-        const colors = NBA_TEAM_COLORS[canonical] || { primary: '#06b6d4', secondary: '#f59e0b' };
-        const logoUrl = getNbaLogoUrl(canonical);
+    function renderTeamBadge(abbr, size, league) {
+        const targetLeague = league === 'nfl' ? 'nfl' : 'nba';
+        const cleanAbbr = String(abbr || targetLeague.toUpperCase()).trim().toUpperCase();
+        const canonical = targetLeague === 'nfl'
+            ? getNflCanonicalAbbr(cleanAbbr)
+            : (NBA_TEAM_ABBR_ALIASES[cleanAbbr] || cleanAbbr);
+        const palette = targetLeague === 'nfl' ? NFL_TEAM_COLORS : NBA_TEAM_COLORS;
+        const colors = palette[canonical] || { primary: '#06b6d4', secondary: '#f59e0b' };
+        const logoUrl = targetLeague === 'nfl' ? getNflLogoUrl(canonical) : getNbaLogoUrl(canonical);
         const boxCls = size === 'lg' ? 'w-14 h-14 rounded-2xl text-sm p-1.5' : 'w-12 h-12 rounded-xl text-xs p-1.5';
 
         const imgHtml = logoUrl
@@ -609,10 +871,11 @@
         const str = String(rawVal).trim();
         if (!str) return '—';
         if (/[a-z]/i.test(str)) return str;
-        return `${str} ${unitSuffix}`;
+        return unitSuffix ? `${str} ${unitSuffix}` : str;
     }
 
     function parseKeyMetricsData(team) {
+        const targetLeague = team && team.league === 'nfl' ? 'nfl' : 'nba';
         const rawKm = team && team.key_metrics;
         let km = rawKm;
         if (typeof km === 'string') {
@@ -634,6 +897,57 @@
                 }
                 return String(entry);
             }).filter(Boolean);
+        }
+
+        const injuries = rawInjuries
+            .filter(function (item) { return item && (item.player || item.name); })
+            .map(function (item) {
+                return {
+                    player: String(item.player || item.name),
+                    status: String(item.status || 'DTD').trim().toUpperCase(),
+                    detail: String(item.detail || item.note || 'Rotation status monitored')
+                };
+            });
+
+        const storylines = rawStorylines
+            .map(function (s) { return String(s || '').trim(); })
+            .filter(Boolean);
+
+        if (targetLeague === 'nfl') {
+            const leaders = {
+                pass: {
+                    name: rawLeaders.pass && rawLeaders.pass.name ? String(rawLeaders.pass.name) : '—',
+                    value: rawLeaders.pass ? formatLeaderStatValue(rawLeaders.pass.value, 'YDS') : 'Awaiting Sync'
+                },
+                rush: {
+                    name: rawLeaders.rush && rawLeaders.rush.name ? String(rawLeaders.rush.name) : '—',
+                    value: rawLeaders.rush ? formatLeaderStatValue(rawLeaders.rush.value, 'YDS') : 'Awaiting Sync'
+                },
+                rec: {
+                    name: rawLeaders.rec && rawLeaders.rec.name ? String(rawLeaders.rec.name) : '—',
+                    value: rawLeaders.rec ? formatLeaderStatValue(rawLeaders.rec.value, 'YDS') : 'Awaiting Sync'
+                }
+            };
+
+            const ppgNum = Number(rawSplits.ppg ?? (team && team.ppg));
+            const oppPpgNum = Number(rawSplits.opp_ppg ?? (team && team.opp_ppg));
+            const diffNum = Number(rawSplits.point_diff ?? (team && team.point_diff));
+            const pfNum = Number(rawSplits.points_for ?? (team && team.points_for));
+            const paNum = Number(rawSplits.points_against ?? (team && team.points_against));
+
+            const splits = {
+                ppg: Number.isFinite(ppgNum) && ppgNum > 0 ? ppgNum.toFixed(1) : '—',
+                opp_ppg: Number.isFinite(oppPpgNum) && oppPpgNum > 0 ? oppPpgNum.toFixed(1) : '—',
+                point_diff_num: Number.isFinite(diffNum) ? diffNum : null,
+                point_diff: Number.isFinite(diffNum) ? ((diffNum >= 0 ? '+' : '') + Math.round(diffNum)) : '—',
+                points_for: Number.isFinite(pfNum) && pfNum > 0 ? String(Math.round(pfNum)) : '—',
+                points_against: Number.isFinite(paNum) && paNum > 0 ? String(Math.round(paNum)) : '—',
+                div_record: rawSplits.div_record ? String(rawSplits.div_record) : (team && team.division_record ? String(team.division_record) : '—'),
+                home_record: rawSplits.home_record ? String(rawSplits.home_record) : '—',
+                away_record: rawSplits.away_record ? String(rawSplits.away_record) : '—'
+            };
+
+            return { leaders, splits, injuries, storylines };
         }
 
         const leaders = {
@@ -670,32 +984,24 @@
             away_record: rawSplits.away_record ? String(rawSplits.away_record) : '—'
         };
 
-        const injuries = rawInjuries
-            .filter(function (item) { return item && (item.player || item.name); })
-            .map(function (item) {
-                return {
-                    player: String(item.player || item.name),
-                    status: String(item.status || 'DTD').trim().toUpperCase(),
-                    detail: String(item.detail || item.note || 'Rotation status monitored')
-                };
-            });
-
-        const storylines = rawStorylines
-            .map(function (s) { return String(s || '').trim(); })
-            .filter(Boolean);
-
         return { leaders, splits, injuries, storylines };
     }
 
-    function renderDossierLeaders(leaders) {
+    function renderDossierLeaders(leaders, league) {
         const container = document.getElementById('dossier-leaders-grid');
         if (!container) return;
 
-        const cards = [
-            { label: 'SCORING', accent: 'text-neon', data: leaders.pts },
-            { label: 'REBOUNDS', accent: 'text-cyanAccent', data: leaders.reb },
-            { label: 'ASSISTS', accent: 'text-brand', data: leaders.ast }
-        ];
+        const cards = league === 'nfl'
+            ? [
+                { label: 'PASSING', accent: 'text-cyanAccent', data: leaders.pass || { name: '—', value: 'Awaiting Sync' } },
+                { label: 'RUSHING', accent: 'text-neon', data: leaders.rush || { name: '—', value: 'Awaiting Sync' } },
+                { label: 'RECEIVING', accent: 'text-brand', data: leaders.rec || { name: '—', value: 'Awaiting Sync' } }
+            ]
+            : [
+                { label: 'SCORING', accent: 'text-neon', data: leaders.pts || { name: '—', value: 'Awaiting Sync' } },
+                { label: 'REBOUNDS', accent: 'text-cyanAccent', data: leaders.reb || { name: '—', value: 'Awaiting Sync' } },
+                { label: 'ASSISTS', accent: 'text-brand', data: leaders.ast || { name: '—', value: 'Awaiting Sync' } }
+            ];
 
         container.innerHTML = cards.map(function (card) {
             return (
@@ -708,24 +1014,42 @@
         }).join('');
     }
 
-    function renderDossierSplits(splits) {
+    function renderDossierSplits(splits, league) {
         const container = document.getElementById('dossier-splits-grid');
         if (!container) return;
 
-        const netColor = splits.net_rtg_num === null
-            ? 'text-slate-300'
-            : (splits.net_rtg_num >= 4 ? 'text-neon' : (splits.net_rtg_num >= 0 ? 'text-emerald-300' : 'text-rose-400'));
+        let cells;
+        if (league === 'nfl') {
+            const diffColor = splits.point_diff_num === null
+                ? 'text-slate-300'
+                : (splits.point_diff_num >= 40 ? 'text-neon' : (splits.point_diff_num >= 0 ? 'text-emerald-300' : 'text-rose-400'));
 
-        const cells = [
-            { label: 'OFF RTG', val: splits.off_rtg, cls: 'text-cyanAccent' },
-            { label: 'DEF RTG', val: splits.def_rtg, cls: 'text-slate-200' },
-            { label: 'NET RTG', val: splits.net_rtg, cls: netColor },
-            { label: 'PACE', val: splits.pace, cls: 'text-slate-200' },
-            { label: 'PPG', val: splits.ppg, cls: 'text-white' },
-            { label: 'OPP PPG', val: splits.opp_ppg, cls: 'text-slate-300' },
-            { label: 'HOME', val: splits.home_record, cls: 'text-emerald-300' },
-            { label: 'AWAY', val: splits.away_record, cls: 'text-amber-300' }
-        ];
+            cells = [
+                { label: 'PPG', val: splits.ppg, cls: 'text-cyanAccent' },
+                { label: 'OPP PPG', val: splits.opp_ppg, cls: 'text-slate-200' },
+                { label: 'PT DIFF', val: splits.point_diff, cls: diffColor },
+                { label: 'DIV REC', val: splits.div_record, cls: 'text-slate-200' },
+                { label: 'PTS FOR', val: splits.points_for, cls: 'text-white' },
+                { label: 'PTS AGN', val: splits.points_against, cls: 'text-slate-300' },
+                { label: 'HOME', val: splits.home_record, cls: 'text-emerald-300' },
+                { label: 'AWAY', val: splits.away_record, cls: 'text-amber-300' }
+            ];
+        } else {
+            const netColor = splits.net_rtg_num === null
+                ? 'text-slate-300'
+                : (splits.net_rtg_num >= 4 ? 'text-neon' : (splits.net_rtg_num >= 0 ? 'text-emerald-300' : 'text-rose-400'));
+
+            cells = [
+                { label: 'OFF RTG', val: splits.off_rtg, cls: 'text-cyanAccent' },
+                { label: 'DEF RTG', val: splits.def_rtg, cls: 'text-slate-200' },
+                { label: 'NET RTG', val: splits.net_rtg, cls: netColor },
+                { label: 'PACE', val: splits.pace, cls: 'text-slate-200' },
+                { label: 'PPG', val: splits.ppg, cls: 'text-white' },
+                { label: 'OPP PPG', val: splits.opp_ppg, cls: 'text-slate-300' },
+                { label: 'HOME', val: splits.home_record, cls: 'text-emerald-300' },
+                { label: 'AWAY', val: splits.away_record, cls: 'text-amber-300' }
+            ];
+        }
 
         container.innerHTML = cells.map(function (cell) {
             return (
@@ -750,19 +1074,27 @@
         }
 
         container.innerHTML = injuries.map(function (inj) {
-            const isSevere = inj.status === 'OUT' || inj.status === 'DOUBTFUL';
+            const st = inj.status;
+            const isSevere = st === 'OUT' || st === 'DOUBTFUL' || st === 'IR' || st === 'PUP' || st === 'SUSP';
+            const isActive = st === 'ACTIVE' || st === 'HEALTHY' || st === 'PROBABLE';
             const pillCls = isSevere
                 ? 'bg-rose-500/15 border-rose-400/45 text-rose-300'
-                : 'bg-amber-500/15 border-amber-400/45 text-amber-300';
-            const rowBorder = isSevere ? 'border-rose-500/25' : 'border-amber-500/25';
+                : (isActive
+                    ? 'bg-emerald-500/15 border-emerald-400/45 text-emerald-300'
+                    : 'bg-amber-500/15 border-amber-400/45 text-amber-300');
+            const rowBorder = isSevere
+                ? 'border-rose-500/25'
+                : (isActive ? 'border-emerald-500/20' : 'border-amber-500/25');
 
             return (
                 '<div class="bg-black/50 border ' + rowBorder + ' rounded-xl px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
                     '<div class="flex items-center gap-2.5 min-w-0">' +
-                        '<span class="px-2 py-0.5 rounded-md border font-mono text-[9px] font-black uppercase tracking-wider shrink-0 ' + pillCls + '">' + escapeHtml(inj.status) + '</span>' +
+                        '<span class="px-2 py-0.5 rounded-md border font-mono text-[9px] font-black uppercase tracking-wider shrink-0 ' + pillCls + '">' + escapeHtml(st) + '</span>' +
                         '<span class="font-heading font-bold text-xs sm:text-sm text-white truncate">' + escapeHtml(inj.player) + '</span>' +
                     '</div>' +
-                    '<span class="font-mono text-[11px] text-slate-400 leading-snug">' + escapeHtml(inj.detail) + '</span>' +
+                    (inj.detail
+                        ? '<span class="font-mono text-[11px] text-slate-400 leading-snug">' + escapeHtml(inj.detail) + '</span>'
+                        : '') +
                 '</div>'
             );
         }).join('');
@@ -819,28 +1151,34 @@
         if (elSync) elSync.textContent = isPreviewFallback ? 'PREVIEW SAMPLE' : formatSyncTimestamp(latestIso);
     }
 
+    function getTeamPowerMetric(team) {
+        return team && team.league === 'nfl'
+            ? (Number(team.point_diff) || 0)
+            : (Number(team && team.net_rating) || 0);
+    }
+
     function getFilteredSortedTeams() {
         const q = searchQuery.trim().toLowerCase();
         const filtered = allTeams.filter(function (t) {
             if (activeConference !== 'ALL' && t.conference !== activeConference) return false;
             if (activeVerdict !== 'ALL' && t.verdict_tag !== activeVerdict) return false;
             if (q) {
-                const haystack = (t.team_name + ' ' + t.team_abbr).toLowerCase();
+                const haystack = (t.team_name + ' ' + t.team_abbr + ' ' + (t.division || '')).toLowerCase();
                 if (!haystack.includes(q)) return false;
             }
             return true;
         });
 
         filtered.sort(function (a, b) {
-            if (activeSort === 'net_rating') {
-                return b.net_rating - a.net_rating;
+            if (activeSort === 'net_rating' || activeSort === 'point_diff') {
+                return getTeamPowerMetric(b) - getTeamPowerMetric(a);
             }
             if (activeSort === 'win_pct') {
-                return b.win_pct - a.win_pct || b.net_rating - a.net_rating;
+                return b.win_pct - a.win_pct || getTeamPowerMetric(b) - getTeamPowerMetric(a);
             }
             if (a.seed !== b.seed) return a.seed - b.seed;
             if (a.conference !== b.conference) return a.conference.localeCompare(b.conference);
-            return b.net_rating - a.net_rating;
+            return getTeamPowerMetric(b) - getTeamPowerMetric(a);
         });
 
         return filtered;
@@ -865,8 +1203,55 @@
         grid.classList.remove('hidden');
 
         grid.innerHTML = teams.map(function (t) {
-            const netStr = (t.net_rating >= 0 ? '+' : '') + t.net_rating.toFixed(1);
-            const netColor = t.net_rating >= 4 ? 'text-neon' : (t.net_rating >= 0 ? 'text-emerald-300' : 'text-rose-400');
+            let statsBarHtml;
+            if (t.league === 'nfl') {
+                const diffNum = Math.round(t.point_diff || 0);
+                const diffStr = (diffNum >= 0 ? '+' : '') + String(diffNum);
+                const diffColor = diffNum >= 40 ? 'text-neon' : (diffNum >= 0 ? 'text-emerald-300' : 'text-rose-400');
+
+                statsBarHtml =
+                    '<div class="grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-2.5 sm:gap-2 bg-black/50 border border-white/10 rounded-xl px-3 py-2.5 text-center">' +
+                        '<div class="shrink-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">RECORD</div>' +
+                            '<div class="font-mono font-bold text-xs text-white tabular-nums mt-0.5">' + escapeHtml(t.record) + '</div>' +
+                        '</div>' +
+                        '<div class="shrink-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">DIV / STRK</div>' +
+                            '<div class="font-mono font-bold text-[10px] sm:text-[11px] text-slate-200 tabular-nums mt-0.5">' + escapeHtml(t.division_record) + ' • ' + escapeHtml(t.streak) + '</div>' +
+                        '</div>' +
+                        '<div class="shrink-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">PPG / OPP</div>' +
+                            '<div class="font-mono font-bold text-[10px] sm:text-[11px] text-slate-300 tabular-nums mt-0.5">' + t.ppg.toFixed(1) + '/' + t.opp_ppg.toFixed(1) + '</div>' +
+                        '</div>' +
+                        '<div class="shrink-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">PT DIFF</div>' +
+                            '<div class="font-mono font-black text-xs tabular-nums mt-0.5 ' + diffColor + '">' + escapeHtml(diffStr) + '</div>' +
+                        '</div>' +
+                    '</div>';
+            } else {
+                const netStr = (t.net_rating >= 0 ? '+' : '') + t.net_rating.toFixed(1);
+                const netColor = t.net_rating >= 4 ? 'text-neon' : (t.net_rating >= 0 ? 'text-emerald-300' : 'text-rose-400');
+
+                statsBarHtml =
+                    '<div class="grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-2.5 sm:gap-2 bg-black/50 border border-white/10 rounded-xl px-3 py-2.5 text-center">' +
+                        '<div class="shrink-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">RECORD</div>' +
+                            '<div class="font-mono font-bold text-xs text-white tabular-nums mt-0.5">' + escapeHtml(t.record) + '</div>' +
+                        '</div>' +
+                        '<div class="shrink-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">L10 / STRK</div>' +
+                            '<div class="font-mono font-bold text-[10px] sm:text-[11px] text-slate-200 tabular-nums mt-0.5">' + escapeHtml(t.l10) + ' • ' + escapeHtml(t.streak) + '</div>' +
+                        '</div>' +
+                        '<div class="shrink-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">OFF / DEF</div>' +
+                            '<div class="font-mono font-bold text-[10px] sm:text-[11px] text-slate-300 tabular-nums mt-0.5">' + t.off_rating.toFixed(1) + '/' + t.def_rating.toFixed(1) + '</div>' +
+                        '</div>' +
+                        '<div class="shrink-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">NET RTG</div>' +
+                            '<div class="font-mono font-black text-xs tabular-nums mt-0.5 ' + netColor + '">' + escapeHtml(netStr) + '</div>' +
+                        '</div>' +
+                    '</div>';
+            }
 
             return (
                 '<article data-team-abbr="' + escapeHtml(t.team_abbr) + '" tabindex="0" role="button" aria-label="Open ' + escapeHtml(t.team_name) + ' Dossier" ' +
@@ -880,34 +1265,17 @@
                             '<div class="shrink-0">' + getVerdictBadgeHtml(t.verdict_tag) + '</div>' +
                         '</div>' +
                         '<div class="flex items-center gap-3 min-w-0">' +
-                            renderTeamBadge(t.team_abbr, 'md') +
+                            renderTeamBadge(t.team_abbr, 'md', t.league) +
                             '<h2 class="font-heading font-black text-sm sm:text-base text-white group-hover:text-cyanAccent transition-colors leading-snug">' + escapeHtml(t.team_name) + '</h2>' +
                         '</div>' +
 
-                        '<div class="grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-2.5 sm:gap-2 bg-black/50 border border-white/10 rounded-xl px-3 py-2.5 text-center">' +
-                            '<div class="shrink-0">' +
-                                '<div class="font-mono text-[9px] text-slate-500 uppercase">RECORD</div>' +
-                                '<div class="font-mono font-bold text-xs text-white tabular-nums mt-0.5">' + escapeHtml(t.record) + '</div>' +
-                            '</div>' +
-                            '<div class="shrink-0">' +
-                                '<div class="font-mono text-[9px] text-slate-500 uppercase">L10 / STRK</div>' +
-                                '<div class="font-mono font-bold text-[10px] sm:text-[11px] text-slate-200 tabular-nums mt-0.5">' + escapeHtml(t.l10) + ' • ' + escapeHtml(t.streak) + '</div>' +
-                            '</div>' +
-                            '<div class="shrink-0">' +
-                                '<div class="font-mono text-[9px] text-slate-500 uppercase">OFF / DEF</div>' +
-                                '<div class="font-mono font-bold text-[10px] sm:text-[11px] text-slate-300 tabular-nums mt-0.5">' + t.off_rating.toFixed(1) + '/' + t.def_rating.toFixed(1) + '</div>' +
-                            '</div>' +
-                            '<div class="shrink-0">' +
-                                '<div class="font-mono text-[9px] text-slate-500 uppercase">NET RTG</div>' +
-                                '<div class="font-mono font-black text-xs tabular-nums mt-0.5 ' + netColor + '">' + escapeHtml(netStr) + '</div>' +
-                            '</div>' +
-                        '</div>' +
+                        statsBarHtml +
 
                         '<p class="text-xs text-slate-300 leading-relaxed line-clamp-3">' + escapeHtml(t.baseline_summary) + '</p>' +
                     '</div>' +
 
                     '<div class="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">' +
-                        '<span class="font-mono text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-500">QUANT TELEMETRY</span>' +
+                        '<span class="font-mono text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-500">' + (t.league === 'nfl' ? 'NFL QUANT TELEMETRY' : 'QUANT TELEMETRY') + '</span>' +
                         '<span class="font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-cyanAccent group-hover:text-neon group-hover:translate-x-0.5 transition-all whitespace-nowrap">OPEN DOSSIER &amp; ASK AI →</span>' +
                     '</div>' +
                 '</article>'
@@ -923,6 +1291,77 @@
                     openTeamDossier(abbr);
                 }
             });
+        });
+    }
+
+    function syncLeagueChromeUI() {
+        const cfg = LEAGUE_CONFIG[activeLeague] || LEAGUE_CONFIG.nba;
+
+        document.querySelectorAll('.league-switch-btn').forEach(function (btn) {
+            const lg = btn.getAttribute('data-league-tab');
+            const isActive = lg === activeLeague;
+            btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            if (isActive) {
+                btn.className = 'league-switch-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyanAccent/15 border border-cyanAccent/55 font-mono text-[10px] font-black uppercase tracking-widest text-cyanAccent shadow-[0_0_12px_rgba(6,182,212,0.22)] transition-all cursor-pointer';
+            } else {
+                btn.className = 'league-switch-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 hover:bg-white/10 border border-white/15 hover:border-cyanAccent/40 font-mono text-[10px] font-bold uppercase tracking-widest text-slate-300 hover:text-white transition-all cursor-pointer';
+            }
+
+            const dotEl = btn.querySelector('[data-league-dot]');
+            if (dotEl) {
+                dotEl.className = isActive
+                    ? 'w-1.5 h-1.5 rounded-full bg-neon animate-pulse'
+                    : 'w-1.5 h-1.5 rounded-full bg-emerald-400/75';
+            }
+            const lblEl = btn.querySelector('[data-league-label]');
+            if (lblEl) {
+                const baseName = lg === 'nfl' ? 'NFL' : 'NBA';
+                lblEl.textContent = isActive ? `${baseName} LIVE` : baseName;
+            }
+        });
+
+        const titleEl = document.getElementById('front-office-title');
+        const subtitleEl = document.getElementById('front-office-subtitle');
+        if (titleEl) titleEl.innerHTML = cfg.titleHtml;
+        if (subtitleEl) subtitleEl.textContent = cfg.subtitle;
+
+        const confBtn1 = document.getElementById('conf-filter-btn-1');
+        const confBtn2 = document.getElementById('conf-filter-btn-2');
+        if (confBtn1) {
+            confBtn1.setAttribute('data-conf-filter', cfg.confs[0]);
+            confBtn1.textContent = cfg.confs[0];
+        }
+        if (confBtn2) {
+            confBtn2.setAttribute('data-conf-filter', cfg.confs[1]);
+            confBtn2.textContent = cfg.confs[1];
+        }
+
+        const sortEl = document.getElementById('nba-sort-select');
+        const metricOption = document.getElementById('sort-metric-option');
+        if (metricOption) {
+            metricOption.value = cfg.metricSortValue;
+            metricOption.textContent = cfg.metricSortLabel;
+        }
+        if (sortEl) {
+            sortEl.value = activeSort;
+        }
+
+        const paywallCopyEl = document.getElementById('dossier-paywall-copy');
+        if (paywallCopyEl) paywallCopyEl.textContent = cfg.paywallCopy;
+
+        const aiMetricsEl = document.getElementById('dossier-ai-metrics-label');
+        if (aiMetricsEl) aiMetricsEl.textContent = cfg.aiMetricsLabel;
+
+        const leadersSubEl = document.getElementById('dossier-leaders-subtitle');
+        if (leadersSubEl) leadersSubEl.textContent = cfg.leadersSubtitle;
+
+        const starterBtns = document.querySelectorAll('.nba-starter-btn');
+        starterBtns.forEach(function (btn, idx) {
+            const promptText = cfg.starters[idx];
+            if (promptText) {
+                btn.setAttribute('data-starter-prompt', promptText);
+                btn.textContent = promptText;
+            }
         });
     }
 
@@ -1077,7 +1516,6 @@
                 window.syncStripeOperatorLinks(userEmail);
             }
 
-            // 1. Authoritative /quota check
             try {
                 const resp = await fetch(`${QUOTA_API_ENDPOINT}?email=${encodeURIComponent(userEmail)}`, {
                     method: 'GET',
@@ -1097,7 +1535,6 @@
                 }
             } catch (e) {}
 
-            // 2. Fallback check against ai_subscriptions if /quota did not confirm operator
             if (!activeQuotaState.isOperator) {
                 try {
                     const { data: subRow } = await activeDb
@@ -1123,7 +1560,6 @@
         updateQuotaUI();
     }
 
-    // Hook into global auth refresh without clobbering any existing page-level detector
     const prevDetectUserQuotaTier = typeof window.detectUserQuotaTier === 'function' ? window.detectUserQuotaTier : null;
     window.detectUserQuotaTier = function () {
         if (prevDetectUserQuotaTier) {
@@ -1186,6 +1622,7 @@
         const team = allTeams.find(function (t) { return t.team_abbr === abbr; });
         if (!team) return;
         selectedTeam = team;
+        const cfg = LEAGUE_CONFIG[team.league] || LEAGUE_CONFIG.nba;
 
         const modal = document.getElementById('nba-dossier-modal');
         const panel = document.getElementById('nba-dossier-panel');
@@ -1195,11 +1632,20 @@
         const trajEl = document.getElementById('dossier-trajectory-pill');
         const nameEl = document.getElementById('dossier-team-name');
 
-        if (badgeSlot) badgeSlot.innerHTML = renderTeamBadge(team.team_abbr, 'lg');
-        if (confSeedEl) confSeedEl.textContent = `${team.conference} #${team.seed}`;
+        if (badgeSlot) badgeSlot.innerHTML = renderTeamBadge(team.team_abbr, 'lg', team.league);
+        if (confSeedEl) {
+            confSeedEl.textContent = team.league === 'nfl' && team.division
+                ? `${team.conference} #${team.seed} • ${team.division}`
+                : `${team.conference} #${team.seed}`;
+        }
         if (verdictEl) verdictEl.innerHTML = getVerdictBadgeHtml(team.verdict_tag);
         if (trajEl) trajEl.innerHTML = getTrajectoryHtml(team.trajectory);
         if (nameEl) nameEl.textContent = team.team_name;
+
+        const lblCol3 = document.getElementById('dossier-label-col3');
+        const lblCol5 = document.getElementById('dossier-label-col5');
+        const lblCol6 = document.getElementById('dossier-label-col6');
+        const lblCol7 = document.getElementById('dossier-label-col7');
 
         const recEl = document.getElementById('dossier-stat-record');
         const seedEl = document.getElementById('dossier-stat-seed');
@@ -1211,24 +1657,54 @@
 
         if (recEl) recEl.textContent = team.record;
         if (seedEl) seedEl.textContent = `#${team.seed}`;
-        if (l10El) l10El.textContent = team.l10;
         if (strkEl) strkEl.textContent = team.streak;
-        if (offEl) offEl.textContent = team.off_rating.toFixed(1);
-        if (defEl) defEl.textContent = team.def_rating.toFixed(1);
-        if (netEl) {
-            const netStr = (team.net_rating >= 0 ? '+' : '') + team.net_rating.toFixed(1);
-            netEl.textContent = netStr;
-            netEl.className = 'font-mono font-black text-xs sm:text-sm tabular-nums mt-0.5 ' + (team.net_rating >= 4 ? 'text-neon' : (team.net_rating >= 0 ? 'text-emerald-300' : 'text-rose-400'));
+
+        if (team.league === 'nfl') {
+            if (lblCol3) lblCol3.textContent = 'DIV';
+            if (lblCol5) lblCol5.textContent = 'PPG';
+            if (lblCol6) lblCol6.textContent = 'OPP PPG';
+            if (lblCol7) lblCol7.textContent = 'PT DIFF';
+
+            if (l10El) l10El.textContent = team.division_record;
+            if (offEl) offEl.textContent = team.ppg.toFixed(1);
+            if (defEl) defEl.textContent = team.opp_ppg.toFixed(1);
+            if (netEl) {
+                const diffNum = Math.round(team.point_diff || 0);
+                const diffStr = (diffNum >= 0 ? '+' : '') + String(diffNum);
+                netEl.textContent = diffStr;
+                netEl.className = 'font-mono font-black text-xs sm:text-sm tabular-nums mt-0.5 ' + (diffNum >= 40 ? 'text-neon' : (diffNum >= 0 ? 'text-emerald-300' : 'text-rose-400'));
+            }
+        } else {
+            if (lblCol3) lblCol3.textContent = 'L10';
+            if (lblCol5) lblCol5.textContent = 'OFF';
+            if (lblCol6) lblCol6.textContent = 'DEF';
+            if (lblCol7) lblCol7.textContent = 'NET';
+
+            if (l10El) l10El.textContent = team.l10;
+            if (offEl) offEl.textContent = team.off_rating.toFixed(1);
+            if (defEl) defEl.textContent = team.def_rating.toFixed(1);
+            if (netEl) {
+                const netStr = (team.net_rating >= 0 ? '+' : '') + team.net_rating.toFixed(1);
+                netEl.textContent = netStr;
+                netEl.className = 'font-mono font-black text-xs sm:text-sm tabular-nums mt-0.5 ' + (team.net_rating >= 4 ? 'text-neon' : (team.net_rating >= 0 ? 'text-emerald-300' : 'text-rose-400'));
+            }
         }
 
         const baseEl = document.getElementById('dossier-baseline-summary');
         const teamLabelEl = document.getElementById('dossier-ai-team-label');
+        const aiMetricsEl = document.getElementById('dossier-ai-metrics-label');
+        const leadersSubEl = document.getElementById('dossier-leaders-subtitle');
+        const paywallCopyEl = document.getElementById('dossier-paywall-copy');
+
         if (baseEl) baseEl.textContent = team.baseline_summary;
         if (teamLabelEl) teamLabelEl.textContent = `${team.team_name} (${team.team_abbr})`;
+        if (aiMetricsEl) aiMetricsEl.textContent = cfg.aiMetricsLabel;
+        if (leadersSubEl) leadersSubEl.textContent = cfg.leadersSubtitle;
+        if (paywallCopyEl) paywallCopyEl.textContent = cfg.paywallCopy;
 
         const parsedKm = parseKeyMetricsData(team);
-        renderDossierLeaders(parsedKm.leaders);
-        renderDossierSplits(parsedKm.splits);
+        renderDossierLeaders(parsedKm.leaders, team.league);
+        renderDossierSplits(parsedKm.splits, team.league);
         renderDossierInjuries(parsedKm.injuries);
         renderDossierStorylines(parsedKm.storylines);
 
@@ -1260,6 +1736,7 @@
         const modal = document.getElementById('nba-dossier-modal');
         const panel = document.getElementById('nba-dossier-panel');
         if (!modal || !panel) return;
+        selectedTeam = null;
         modal.classList.add('opacity-0');
         panel.classList.add('translate-x-full');
         setTimeout(function () {
@@ -1273,6 +1750,39 @@
     // ============================================================
     function buildTeamContextPrompt(team, userQuestion) {
         const parsedKm = parseKeyMetricsData(team);
+        const injuriesLine = parsedKm.injuries.length
+            ? parsedKm.injuries.map(function (i) { return `${i.player} [${i.status}]${i.detail ? ' - ' + i.detail : ''}`; }).join('; ')
+            : 'No major rotation injuries reported';
+        const storylinesLine = parsedKm.storylines.length
+            ? parsedKm.storylines.map(function (s) { return `- ${s}`; }).join('\n')
+            : '- Quantitative efficiency model active';
+
+        if (team.league === 'nfl') {
+            const diffStr = (team.point_diff >= 0 ? '+' : '') + Math.round(team.point_diff || 0);
+            const leadersLine =
+                `Passing: ${parsedKm.leaders.pass.name} (${parsedKm.leaders.pass.value}) | ` +
+                `Rushing: ${parsedKm.leaders.rush.name} (${parsedKm.leaders.rush.value}) | ` +
+                `Receiving: ${parsedKm.leaders.rec.name} (${parsedKm.leaders.rec.value})`;
+            const splitsLine =
+                `PPG ${parsedKm.splits.ppg} | OPP PPG ${parsedKm.splits.opp_ppg} | PT DIFF ${diffStr} | ` +
+                `PTS FOR ${parsedKm.splits.points_for} | PTS AGN ${parsedKm.splits.points_against} | ` +
+                `DIV ${parsedKm.splits.div_record} | HOME ${parsedKm.splits.home_record} | AWAY ${parsedKm.splits.away_record}`;
+
+            return (
+                `[NFL QUANT FRONT OFFICE CONTEXT]\n` +
+                `Team: ${team.team_name} (${team.team_abbr})\n` +
+                `Standing: ${team.conference} #${team.seed}${team.division ? ' (' + team.division + ')' : ''} | Record: ${team.record} | DIV REC: ${team.division_record} | Streak: ${team.streak}\n` +
+                `Scoring & Differential: PPG ${team.ppg.toFixed(1)} | OPP PPG ${team.opp_ppg.toFixed(1)} | PT DIFF ${diffStr} (PF ${team.points_for} / PA ${team.points_against})\n` +
+                `Model Verdict: ${team.verdict_tag} (${team.trajectory})\n` +
+                `Baseline Summary: ${team.baseline_summary}\n` +
+                `Team Leaders: ${leadersLine}\n` +
+                `Efficiency Splits: ${splitsLine}\n` +
+                `Active Injury Watch: ${injuriesLine}\n` +
+                `Morale, Chemistry & Storylines:\n${storylinesLine}\n\n` +
+                `User Question: ${userQuestion}`
+            );
+        }
+
         const leadersLine =
             `Scoring: ${parsedKm.leaders.pts.name} (${parsedKm.leaders.pts.value}) | ` +
             `Rebounds: ${parsedKm.leaders.reb.name} (${parsedKm.leaders.reb.value}) | ` +
@@ -1281,12 +1791,6 @@
             `OFF ${parsedKm.splits.off_rtg} | DEF ${parsedKm.splits.def_rtg} | NET ${parsedKm.splits.net_rtg} | ` +
             `PACE ${parsedKm.splits.pace} | PPG ${parsedKm.splits.ppg} | OPP PPG ${parsedKm.splits.opp_ppg} | ` +
             `HOME ${parsedKm.splits.home_record} | AWAY ${parsedKm.splits.away_record}`;
-        const injuriesLine = parsedKm.injuries.length
-            ? parsedKm.injuries.map(function (i) { return `${i.player} [${i.status}] - ${i.detail}`; }).join('; ')
-            : 'No major rotation injuries reported';
-        const storylinesLine = parsedKm.storylines.length
-            ? parsedKm.storylines.map(function (s) { return `- ${s}`; }).join('\n')
-            : '- Quantitative efficiency model active';
 
         return (
             `[NBA QUANT FRONT OFFICE CONTEXT]\n` +
@@ -1493,43 +1997,112 @@
     }
 
     // ============================================================
-    // SUPABASE DATA HYDRATION
+    // SUPABASE DATA HYDRATION & LEAGUE SWITCHING
     // ============================================================
-    async function loadNbaOutlooks(forceReload) {
-        if (hasLoadedOutlooks && !forceReload) return;
-        hasLoadedOutlooks = true;
+    function applyLeagueViewFromCache(league) {
         const previewBanner = document.getElementById('preview-mode-banner');
+        const previewCount = document.getElementById('preview-mode-count');
+        allTeams = teamsByLeague[league] || [];
+        isPreviewFallback = Boolean(previewFallbackByLeague[league]);
+        if (previewBanner) {
+            previewBanner.classList.toggle('hidden', !isPreviewFallback);
+        }
+        if (previewCount && isPreviewFallback) {
+            previewCount.textContent = `Displaying ${allTeams.length} Sample Front Office Dossiers`;
+        }
+        updateTelemetryStrip();
+        renderTeamGrid();
+    }
+
+    async function loadLeagueOutlooks(league, forceReload) {
+        const targetLeague = league === 'nfl' ? 'nfl' : 'nba';
+        if (!forceReload && Array.isArray(teamsByLeague[targetLeague])) {
+            if (targetLeague === activeLeague) {
+                applyLeagueViewFromCache(targetLeague);
+            }
+            return;
+        }
+
+        const cfg = LEAGUE_CONFIG[targetLeague] || LEAGUE_CONFIG.nba;
+        const skel = document.getElementById('nba-loading-skeleton');
+        const grid = document.getElementById('nba-teams-grid');
+        const emptyEl = document.getElementById('nba-empty-filter-state');
+        if (targetLeague === activeLeague) {
+            if (skel) skel.classList.remove('hidden');
+            if (grid) grid.classList.add('hidden');
+            if (emptyEl) emptyEl.classList.add('hidden');
+        }
+
+        let loadedTeams = null;
+        let usedFallback = false;
+
         try {
             const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
             if (!activeDb || typeof activeDb.from !== 'function') {
                 throw new Error('Supabase client unavailable');
             }
             const { data, error } = await activeDb
-                .from('nba_team_outlooks')
+                .from(cfg.table)
                 .select('*')
                 .order('conference', { ascending: true })
                 .order('seed', { ascending: true });
 
             if (!error && Array.isArray(data) && data.length > 0) {
-                isPreviewFallback = false;
-                allTeams = data.map(normalizeTeamRow);
-                if (previewBanner) previewBanner.classList.add('hidden');
+                loadedTeams = data.map(function (row) { return normalizeTeamRow(row, targetLeague); });
+                usedFallback = false;
             } else {
-                isPreviewFallback = true;
-                allTeams = SAMPLE_FALLBACK_TEAMS.map(normalizeTeamRow);
-                if (previewBanner) previewBanner.classList.remove('hidden');
+                const fallbackList = targetLeague === 'nfl' ? SAMPLE_NFL_FALLBACK_TEAMS : SAMPLE_FALLBACK_TEAMS;
+                loadedTeams = fallbackList.map(function (row) { return normalizeTeamRow(row, targetLeague); });
+                usedFallback = true;
             }
         } catch (err) {
-            isPreviewFallback = true;
-            allTeams = SAMPLE_FALLBACK_TEAMS.map(normalizeTeamRow);
-            if (previewBanner) previewBanner.classList.remove('hidden');
+            const fallbackList = targetLeague === 'nfl' ? SAMPLE_NFL_FALLBACK_TEAMS : SAMPLE_FALLBACK_TEAMS;
+            loadedTeams = fallbackList.map(function (row) { return normalizeTeamRow(row, targetLeague); });
+            usedFallback = true;
         }
 
-        updateTelemetryStrip();
-        renderTeamGrid();
+        teamsByLeague[targetLeague] = loadedTeams;
+        previewFallbackByLeague[targetLeague] = usedFallback;
+
+        if (targetLeague === activeLeague) {
+            applyLeagueViewFromCache(targetLeague);
+        }
+    }
+
+    function setActiveLeague(league) {
+        const nextLeague = String(league || 'nba').toLowerCase() === 'nfl' ? 'nfl' : 'nba';
+        if (nextLeague === activeLeague && Array.isArray(teamsByLeague[nextLeague])) return;
+
+        if (selectedTeam) {
+            closeTeamDossier();
+        }
+
+        activeLeague = nextLeague;
+        activeConference = 'ALL';
+        activeVerdict = 'ALL';
+        searchQuery = '';
+        if (activeSort === 'net_rating' && nextLeague === 'nfl') {
+            activeSort = 'point_diff';
+        } else if (activeSort === 'point_diff' && nextLeague === 'nba') {
+            activeSort = 'net_rating';
+        }
+
+        const searchEl = document.getElementById('nba-search-input');
+        if (searchEl) searchEl.value = '';
+
+        syncLeagueChromeUI();
+        syncFilterButtonStyles();
+        loadLeagueOutlooks(nextLeague, false);
     }
 
     function bindEvents() {
+        document.querySelectorAll('.league-switch-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const targetLeague = btn.getAttribute('data-league-tab');
+                if (targetLeague) setActiveLeague(targetLeague);
+            });
+        });
+
         document.querySelectorAll('.conf-filter-btn').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 activeConference = btn.getAttribute('data-conf-filter') || 'ALL';
@@ -1620,23 +2193,35 @@
         if (!hasInitialized) {
             hasInitialized = true;
             handlePostCheckoutUpgradeBanner();
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                if (String(urlParams.get('league') || '').toLowerCase() === 'nfl') {
+                    activeLeague = 'nfl';
+                }
+            } catch (e) {}
+            syncLeagueChromeUI();
             syncFilterButtonStyles();
             bindEvents();
         }
         updateQuotaUI();
         detectNbaQuotaTier();
-        loadNbaOutlooks(false);
+        loadLeagueOutlooks(activeLeague, false);
     }
 
     window.NBA_TEAM_IDS = NBA_TEAM_IDS;
     window.getNbaLogoUrl = getNbaLogoUrl;
+    window.getNflLogoUrl = getNflLogoUrl;
+    window.setFrontOfficeLeague = setActiveLeague;
     window.initNbaFrontOffice = initNbaFrontOffice;
     window.openNbaTeamDossier = openTeamDossier;
     window.closeNbaTeamDossier = closeTeamDossier;
     window.NbaFrontOfficeHelpers = {
         parseKeyMetricsData: parseKeyMetricsData,
         buildTeamContextPrompt: buildTeamContextPrompt,
-        SAMPLE_FALLBACK_TEAMS: SAMPLE_FALLBACK_TEAMS
+        normalizeTeamRow: normalizeTeamRow,
+        getNflLogoUrl: getNflLogoUrl,
+        SAMPLE_FALLBACK_TEAMS: SAMPLE_FALLBACK_TEAMS,
+        SAMPLE_NFL_FALLBACK_TEAMS: SAMPLE_NFL_FALLBACK_TEAMS
     };
 
     if (typeof document !== 'undefined') {
