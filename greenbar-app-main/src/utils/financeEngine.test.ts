@@ -854,11 +854,210 @@ test('detectPotentialDuplicatePairs detects exact and ±1 day duplicate transact
   const nearPair = pairs.find((p) => p.primaryTx.id === 'tx-a1' || p.duplicateTx.id === 'tx-a1')!;
   assert.equal(nearPair.dayDifference, 1);
 
-  // Dismissing one pair removes it from detected results
+  // Dismissing one pair removes it from detected results (supports both ':' and legacy '::')
   const remaining = detectPotentialDuplicatePairs(sampleTxs, [
     buildDuplicatePairKey('tx-a1', 'tx-a2'),
   ]);
   assert.equal(remaining.length, 1);
+
+  assert.equal(buildDuplicatePairKey('tx-b', 'tx-a'), 'tx-a:tx-b');
+  const legacyRemaining = detectPotentialDuplicatePairs(sampleTxs, ['tx-a1::tx-a2']);
+  assert.equal(legacyRemaining.length, 1);
+});
+
+test('GreenBar v1.1: Property equity integrates into Total Net Worth without altering zero-property calculations', () => {
+  const props = [
+    {
+      id: 'prop-1',
+      name: 'Austin Duplex',
+      marketValue: 450000,
+      mortgageBalance: 300000,
+    },
+  ];
+  const nw = calculateNetWorth(INITIAL_ACCOUNTS, props);
+  assert.equal(nw.propertyMarketTotal, 450000);
+  assert.equal(nw.propertyMortgageTotal, 300000);
+  assert.equal(nw.propertyEquityTotal, 150000);
+  assert.equal(nw.netWorth, 88474.5 + 150000);
+});
+
+test('GreenBar v1.1: Subscriptions compute monthly equivalent, annualized run-rate, renewal advance, and RFC 5545 .ics', async () => {
+  const {
+    computeSubscriptionSummary,
+    advanceSubscriptionRenewalDate,
+    getUpcomingRenewalSubscriptions,
+    generateSubscriptionIcs,
+  } = await import('./financeEngine');
+
+  const subs = [
+    {
+      id: 's1',
+      name: 'Prime',
+      amount: 120,
+      cycle: 'annual' as const,
+      nextRenewalDate: '2026-12-25',
+      reminderDaysBefore: 7,
+      autoRenew: true,
+      status: 'active' as const,
+    },
+    {
+      id: 's2',
+      name: 'Gym',
+      amount: 50,
+      cycle: 'monthly' as const,
+      nextRenewalDate: '2027-01-10',
+      reminderDaysBefore: 3,
+      autoRenew: true,
+      status: 'active' as const,
+    },
+    {
+      id: 's3',
+      name: 'Old App',
+      amount: 30,
+      cycle: 'monthly' as const,
+      nextRenewalDate: '2026-12-22',
+      reminderDaysBefore: 3,
+      autoRenew: false,
+      status: 'canceled' as const,
+    },
+  ];
+
+  const summary = computeSubscriptionSummary(subs);
+  assert.equal(summary.activeCount, 2);
+  assert.equal(summary.monthlyEquivalentCost, 60);
+  assert.equal(summary.annualizedRunRate, 720);
+
+  const upcoming = getUpcomingRenewalSubscriptions(subs, '2026-12-21');
+  assert.equal(upcoming.length, 1);
+  assert.equal(upcoming[0].subscription.id, 's1');
+  assert.equal(upcoming[0].daysUntil, 4);
+
+  assert.equal(advanceSubscriptionRenewalDate('2026-01-31', 'monthly'), '2026-02-28');
+  assert.equal(advanceSubscriptionRenewalDate('2026-12-25', 'annual'), '2027-12-25');
+
+  const ics = generateSubscriptionIcs(subs[0]);
+  assert.ok(ics.includes('BEGIN:VCALENDAR'));
+  assert.ok(ics.includes('BEGIN:VALARM'));
+  assert.ok(ics.includes('TRIGGER:-P7D'));
+  assert.ok(ics.includes('DTSTART;VALUE=DATE:20261225'));
+});
+
+test('GreenBar v1.1: allowNegativeRollover, budgetMonth override, and reimbursement rollback + savings rate rules', async () => {
+  const { computeCircularHealthMetrics } = await import('./financeEngine');
+
+  const budgets = [
+    {
+      id: 'b-dining',
+      category: 'Dining Out',
+      monthlyLimit: 200,
+      rolloverEnabled: true,
+      allowNegativeRollover: true,
+    },
+    {
+      id: 'b-phone',
+      category: 'Phone',
+      monthlyLimit: 100,
+      rolloverEnabled: true,
+      allowNegativeRollover: false,
+    },
+  ];
+
+  const txs = [
+    // Prior month overspend on Dining Out: $260 vs $200 limit -> -$60 delta
+    {
+      id: 'tx-prev-dining',
+      date: '2026-11-18',
+      rawDescription: 'BISTRO',
+      cleanMerchant: 'Bistro',
+      amount: 260,
+      type: 'expense' as const,
+      category: 'Dining Out',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+    // Prior month overspend on Phone (allowNegativeRollover=false -> clamped at 0)
+    {
+      id: 'tx-prev-phone',
+      date: '2026-11-15',
+      rawDescription: 'VERIZON',
+      cleanMerchant: 'Verizon',
+      amount: 140,
+      type: 'expense' as const,
+      category: 'Phone',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+    // Current month paycheck ($5000)
+    {
+      id: 'tx-paycheck',
+      date: '2026-12-01',
+      rawDescription: 'PAYROLL',
+      cleanMerchant: 'Employer',
+      amount: 5000,
+      type: 'income' as const,
+      category: 'Paychecks',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+    // Current month Phone expense ($120) + friend reimbursement ($20) -> $100 net
+    {
+      id: 'tx-cur-phone',
+      date: '2026-12-10',
+      rawDescription: 'VERIZON',
+      cleanMerchant: 'Verizon',
+      amount: 120,
+      type: 'expense' as const,
+      category: 'Phone',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+    {
+      id: 'tx-cur-reimb',
+      date: '2026-12-12',
+      rawDescription: 'VENMO FROM ALEX',
+      cleanMerchant: 'Alex Venmo',
+      amount: 20,
+      type: 'income' as const,
+      category: 'Phone',
+      isReimbursement: true,
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+    // Expense dated 2026-11-30 rolled to 2026-12 via budgetMonth
+    {
+      id: 'tx-rolled',
+      date: '2026-11-30',
+      budgetMonth: '2026-12',
+      rawDescription: 'CAFE',
+      cleanMerchant: 'Late Cafe',
+      amount: 40,
+      type: 'expense' as const,
+      category: 'Dining Out',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+  ];
+
+  const statuses = computeBudgetStatuses(budgets, txs, '2026-12', '2026-11');
+  const dining = statuses.find((s) => s.id === 'b-dining')!;
+  const phone = statuses.find((s) => s.id === 'b-phone')!;
+
+  assert.equal(dining.rolloverAmount, -60);
+  assert.equal(dining.effectiveLimit, 140);
+  assert.equal(dining.spent, 40);
+
+  assert.equal(phone.rolloverAmount, 0);
+  assert.equal(phone.effectiveLimit, 100);
+  assert.equal(phone.grossSpent, 120);
+  assert.equal(phone.reimbursementTotal, 20);
+  assert.equal(phone.spent, 100);
+  assert.equal(phone.overBy, 0);
+
+  const health = computeCircularHealthMetrics([], txs, statuses, '2026-12');
+  // Income must remain $5,000 (not $5,020); expenses = 120 - 20 + 40 = $140
+  assert.equal(health.monthlyIncome, 5000);
+  assert.equal(health.monthlyExpenses, 140);
+  assert.equal(health.monthlyNetSavings, 4860);
 });
 
 

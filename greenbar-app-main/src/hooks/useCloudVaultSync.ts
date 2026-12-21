@@ -11,6 +11,8 @@ import type {
   FinancialGoal,
   InvestmentHolding,
   MerchantRule,
+  PropertyAsset,
+  SubscriptionItem,
   Transaction,
   UserEntitlement,
 } from '../types/finance.ts';
@@ -97,6 +99,9 @@ export function buildEmptyCloudVaultPayload(
     investments: [],
     rules: [],
     bills: [],
+    properties: [],
+    subscriptions: [],
+    dismissedDuplicatePairs: [],
     netWorthSnapshots: compute12MonthNetWorthTimeline([], []),
     entitlement: entitlement || { planTier: 'free', maxLiveBanks: 0 },
   };
@@ -220,6 +225,9 @@ export interface UseCloudVaultSyncParams {
   holdings: InvestmentHolding[];
   rules: MerchantRule[];
   bills: BillReminder[];
+  properties?: PropertyAsset[];
+  subscriptions?: SubscriptionItem[];
+  dismissedDuplicatePairs?: string[];
   entitlement?: UserEntitlement;
   onHydrateFromCloud: (payload: CloudVaultLedgerPayload) => void;
   onSignOutCleanup?: () => void;
@@ -234,6 +242,9 @@ function computeLedgerSignature(payload: {
   investments: InvestmentHolding[];
   rules: MerchantRule[];
   bills: BillReminder[];
+  properties?: PropertyAsset[];
+  subscriptions?: SubscriptionItem[];
+  dismissedDuplicatePairs?: string[];
   entitlement?: UserEntitlement;
 }): string {
   try {
@@ -245,6 +256,9 @@ function computeLedgerSignature(payload: {
       i: payload.investments,
       r: payload.rules,
       bi: payload.bills,
+      pr: payload.properties || [],
+      su: payload.subscriptions || [],
+      dp: payload.dismissedDuplicatePairs || [],
       e: payload.entitlement?.planTier || 'free',
       m: payload.entitlement?.maxLiveBanks || 0,
     });
@@ -261,6 +275,9 @@ export function useCloudVaultSync({
   holdings,
   rules,
   bills,
+  properties = [],
+  subscriptions = [],
+  dismissedDuplicatePairs = [],
   entitlement,
   onHydrateFromCloud,
   onSignOutCleanup,
@@ -312,15 +329,19 @@ export function useCloudVaultSync({
 
   // Build full ledger payload including 12-month netWorthSnapshots and entitlement
   const currentLedgerPayload = useMemo<CloudVaultLedgerPayload>(() => {
-    const netWorthSnapshots = compute12MonthNetWorthTimeline(accounts, transactions);
-    const isCustomizedFromDemo = isLocalLedgerCustomizedFromDemo({
-      accounts,
-      transactions,
-      holdings,
-      goals,
-      rules,
-      entitlement,
-    });
+    const netWorthSnapshots = compute12MonthNetWorthTimeline(accounts, transactions, properties);
+    const isCustomizedFromDemo =
+      isLocalLedgerCustomizedFromDemo({
+        accounts,
+        transactions,
+        holdings,
+        goals,
+        rules,
+        entitlement,
+      }) ||
+      properties.length > 0 ||
+      subscriptions.length > 0 ||
+      dismissedDuplicatePairs.length > 0;
     return {
       schemaVersion: 'GREENBAR-VAULT-1.0',
       updatedAt: new Date().toISOString(),
@@ -332,10 +353,25 @@ export function useCloudVaultSync({
       investments: holdings,
       rules,
       bills,
+      properties,
+      subscriptions,
+      dismissedDuplicatePairs,
       netWorthSnapshots,
       entitlement,
     };
-  }, [accounts, transactions, budgets, goals, holdings, rules, bills, entitlement]);
+  }, [
+    accounts,
+    transactions,
+    budgets,
+    goals,
+    holdings,
+    rules,
+    bills,
+    properties,
+    subscriptions,
+    dismissedDuplicatePairs,
+    entitlement,
+  ]);
 
   const currentLedgerSignature = useMemo(
     () =>
@@ -347,9 +383,24 @@ export function useCloudVaultSync({
         investments: holdings,
         rules,
         bills,
+        properties,
+        subscriptions,
+        dismissedDuplicatePairs,
         entitlement,
       }),
-    [accounts, transactions, budgets, goals, holdings, rules, bills, entitlement]
+    [
+      accounts,
+      transactions,
+      budgets,
+      goals,
+      holdings,
+      rules,
+      bills,
+      properties,
+      subscriptions,
+      dismissedDuplicatePairs,
+      entitlement,
+    ]
   );
 
   const latestPayloadRef = useRef<CloudVaultLedgerPayload>(currentLedgerPayload);

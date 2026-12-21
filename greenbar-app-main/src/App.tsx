@@ -19,6 +19,8 @@ import {
   CreditCard,
   Trash2,
   AlertTriangle,
+  Building2,
+  Repeat,
 } from 'lucide-react';
 import {
   Account,
@@ -32,7 +34,9 @@ import {
   ParsedStatementMetadata,
   PartnerReferralOffer,
   PlanTier,
+  PropertyAsset,
   QALedgerBackupSnapshot,
+  SubscriptionItem,
   Transaction,
   UserEntitlement,
 } from './types/finance';
@@ -44,10 +48,13 @@ import {
   INITIAL_GOALS,
   INITIAL_HOLDINGS,
   INITIAL_MERCHANT_RULES,
+  INITIAL_PROPERTIES,
+  INITIAL_SUBSCRIPTIONS,
   INITIAL_TRANSACTIONS,
   PREVIOUS_MONTH_PREFIX,
 } from './utils/demoData';
 import {
+  advanceSubscriptionRenewalDate,
   ALL_PREINSTALLED_CATEGORIES,
   buildEntitlementForTier,
   computeBudgetStatuses,
@@ -76,6 +83,8 @@ import { OverviewTab } from './components/OverviewTab';
 import { TransactionsTab } from './components/TransactionsTab';
 import { BudgetsTab } from './components/BudgetsTab';
 import { InvestmentsTab } from './components/InvestmentsTab';
+import { PropertiesTab } from './components/PropertiesTab';
+import { SubscriptionsTab } from './components/SubscriptionsTab';
 import { GoalsTab } from './components/GoalsTab';
 import { TrendsTab } from './components/TrendsTab';
 import { SavingsOptimizerTab } from './components/SavingsOptimizerTab';
@@ -108,6 +117,9 @@ const STORAGE_KEYS = {
   BILLS: 'greenbar_bills_v2',
   HOLDINGS: 'greenbar_holdings_v2',
   GOALS: 'greenbar_goals_v2',
+  PROPERTIES: 'greenbar_properties',
+  SUBSCRIPTIONS: 'greenbar_subscriptions',
+  DISMISSED_DUPLICATES: 'greenbar_dismissed_duplicates',
   REFERRALS: 'greenbar_referrals_v2',
   NOIR_DARK: 'greenbar_noir_dark_v1',
   QA_SMOKE_VISIBLE: 'greenbar_qa_smoke_visible_v2',
@@ -134,6 +146,8 @@ type GreenBarTab =
   | 'transactions'
   | 'budgets'
   | 'investments'
+  | 'properties'
+  | 'subscriptions'
   | 'goals'
   | 'trends'
   | 'optimizer';
@@ -288,6 +302,24 @@ export default function App() {
       Array.isArray(sandbox?.goals) ? sandbox.goals : INITIAL_GOALS
     );
   });
+  const [properties, setProperties] = useState<PropertyAsset[]>(() => {
+    if (!isLocalDemoMode) return loadFromStorage<PropertyAsset[]>(STORAGE_KEYS.PROPERTIES, []);
+    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
+      DEMO_SANDBOX_STORAGE_KEY,
+      null
+    );
+    if (Array.isArray(sandbox?.properties)) return sandbox.properties;
+    return loadFromStorage<PropertyAsset[]>(STORAGE_KEYS.PROPERTIES, INITIAL_PROPERTIES);
+  });
+  const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>(() => {
+    if (!isLocalDemoMode) return loadFromStorage<SubscriptionItem[]>(STORAGE_KEYS.SUBSCRIPTIONS, []);
+    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
+      DEMO_SANDBOX_STORAGE_KEY,
+      null
+    );
+    if (Array.isArray(sandbox?.subscriptions)) return sandbox.subscriptions;
+    return loadFromStorage<SubscriptionItem[]>(STORAGE_KEYS.SUBSCRIPTIONS, INITIAL_SUBSCRIPTIONS);
+  });
   const [appliedTransferTxIds, setAppliedTransferTxIds] = useState<string[]>([]);
 
   const [referralOffers, setReferralOffers] = useState<PartnerReferralOffer[]>(() =>
@@ -346,9 +378,11 @@ export default function App() {
   const [isCloudVaultModalOpen, setIsCloudVaultModalOpen] = useState(false);
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [isDeleteAccountModalOpen, setIsDeleteAccountModalOpen] = useState(false);
-  const [dismissedDuplicatePairs, setDismissedDuplicatePairs] = useState<string[]>(() =>
-    loadFromStorage<string[]>('greenbar_dismissed_duplicate_pairs_v1', [])
-  );
+  const [dismissedDuplicatePairs, setDismissedDuplicatePairs] = useState<string[]>(() => {
+    const newKeys = loadFromStorage<string[]>(STORAGE_KEYS.DISMISSED_DUPLICATES, []);
+    const legacyKeys = loadFromStorage<string[]>('greenbar_dismissed_duplicate_pairs_v1', []);
+    return Array.from(new Set([...legacyKeys, ...newKeys]));
+  });
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [pendingCheckoutPlan, setPendingCheckoutPlan] = useState<PendingCheckoutPlan | null>(() => {
     try {
@@ -383,6 +417,11 @@ export default function App() {
     setHoldings(Array.isArray(payload.investments) ? payload.investments : []);
     setRules(Array.isArray(payload.rules) ? payload.rules : []);
     setBills(Array.isArray(payload.bills) ? payload.bills : []);
+    setProperties(Array.isArray(payload.properties) ? payload.properties : []);
+    setSubscriptions(Array.isArray(payload.subscriptions) ? payload.subscriptions : []);
+    if (Array.isArray(payload.dismissedDuplicatePairs)) {
+      setDismissedDuplicatePairs(payload.dismissedDuplicatePairs);
+    }
     setEntitlement(
       payload.entitlement && payload.entitlement.planTier
         ? payload.entitlement
@@ -396,6 +435,12 @@ export default function App() {
   const handleSignOutCleanup = React.useCallback(() => {
     initializedUserIdRef.current = null;
     clearUnscopedDemoStorage();
+    try {
+      localStorage.removeItem(STORAGE_KEYS.PROPERTIES);
+      localStorage.removeItem(STORAGE_KEYS.SUBSCRIPTIONS);
+    } catch {
+      // ignore storage errors
+    }
     setIsLocalDemoMode(false);
     setAccounts([]);
     setTransactions([]);
@@ -404,6 +449,8 @@ export default function App() {
     setBills([]);
     setHoldings([]);
     setGoals([]);
+    setProperties([]);
+    setSubscriptions([]);
     setAppliedTransferTxIds([]);
     setQaBackupSnapshot(null);
     setStressTestActive(false);
@@ -421,6 +468,9 @@ export default function App() {
     holdings,
     rules,
     bills,
+    properties,
+    subscriptions,
+    dismissedDuplicatePairs,
     entitlement,
     onHydrateFromCloud: handleHydrateFromCloud,
     onSignOutCleanup: handleSignOutCleanup,
@@ -453,6 +503,12 @@ export default function App() {
     setHoldings(Array.isArray(sandbox?.investments) ? sandbox.investments : INITIAL_HOLDINGS);
     setGoals(
       normalizeDemoGoals(Array.isArray(sandbox?.goals) ? sandbox.goals : INITIAL_GOALS)
+    );
+    setProperties(
+      Array.isArray(sandbox?.properties) ? sandbox.properties : INITIAL_PROPERTIES
+    );
+    setSubscriptions(
+      Array.isArray(sandbox?.subscriptions) ? sandbox.subscriptions : INITIAL_SUBSCRIPTIONS
     );
     setEntitlement(DEFAULT_USER_ENTITLEMENT);
     setShowWelcomeScreen(false);
@@ -682,6 +738,8 @@ export default function App() {
       if (activeUserId) {
         return;
       }
+      localStorage.setItem(STORAGE_KEYS.PROPERTIES, JSON.stringify(properties));
+      localStorage.setItem(STORAGE_KEYS.SUBSCRIPTIONS, JSON.stringify(subscriptions));
       if (isLocalDemoMode) {
         localStorage.setItem(
           DEMO_SANDBOX_STORAGE_KEY,
@@ -693,6 +751,9 @@ export default function App() {
             bills,
             investments: holdings,
             goals,
+            properties,
+            subscriptions,
+            dismissedDuplicatePairs,
             entitlement,
           })
         );
@@ -710,6 +771,9 @@ export default function App() {
     bills,
     holdings,
     goals,
+    properties,
+    subscriptions,
+    dismissedDuplicatePairs,
     referralOffers,
     entitlement,
   ]);
@@ -865,12 +929,37 @@ export default function App() {
     showToast(`Updated ${txIds.length} transactions to ${newCategory}`);
   };
 
-  const handleAddTransaction = (newTx: Omit<Transaction, 'id'>) => {
+  const handleAddTransaction = (
+    newTx: Omit<Transaction, 'id'>,
+    adjustAccountBalance = false
+  ) => {
     const created: Transaction = {
       ...newTx,
       id: `tx-${Date.now()}`,
     };
     setTransactions((prev) => [created, ...prev]);
+
+    if (adjustAccountBalance && created.accountId) {
+      setAccounts((prev) =>
+        prev.map((acc) => {
+          if (acc.id !== created.accountId) return acc;
+          const isInflow = created.type === 'income';
+          const delta =
+            acc.type === 'credit'
+              ? isInflow
+                ? -created.amount
+                : created.amount
+              : isInflow
+              ? created.amount
+              : -created.amount;
+          return {
+            ...acc,
+            balance: Number(Math.max(0, acc.balance + delta).toFixed(2)),
+          };
+        })
+      );
+    }
+
     showToast(`Added transaction: ${created.cleanMerchant}`);
   };
 
@@ -901,7 +990,7 @@ export default function App() {
       if (prev.includes(pairKey)) return prev;
       const next = [...prev, pairKey];
       try {
-        localStorage.setItem('greenbar_dismissed_duplicate_pairs_v1', JSON.stringify(next));
+        localStorage.setItem(STORAGE_KEYS.DISMISSED_DUPLICATES, JSON.stringify(next));
       } catch {
         // ignore storage errors
       }
@@ -1024,6 +1113,17 @@ export default function App() {
     );
   };
 
+  const handleToggleNegativeRollover = (budgetId: string) => {
+    setBudgets((prev) =>
+      prev.map((b) =>
+        b.id === budgetId
+          ? { ...b, allowNegativeRollover: !b.allowNegativeRollover }
+          : b
+      )
+    );
+    showToast('Updated prior-month overspend rollover preference');
+  };
+
   const handleUpdateBudgetLimit = (budgetId: string, newLimit: number) => {
     setBudgets((prev) =>
       prev.map((b) =>
@@ -1038,7 +1138,8 @@ export default function App() {
     monthlyLimit: number,
     rolloverEnabled: boolean,
     group?: string,
-    iconKey?: string
+    iconKey?: string,
+    allowNegativeRollover = false
   ) => {
     const meta = resolveCategoryMetadata(category, group, iconKey);
     setBudgets((prev) => [
@@ -1048,6 +1149,7 @@ export default function App() {
         category,
         monthlyLimit,
         rolloverEnabled,
+        allowNegativeRollover,
         lastMonthCarryover: 0,
         group: meta.group,
         iconKey: meta.iconKey,
@@ -1059,6 +1161,73 @@ export default function App() {
   const handleDeleteBudgetCategory = (budgetId: string) => {
     setBudgets((prev) => prev.filter((b) => b.id !== budgetId));
     showToast('Removed budget category');
+  };
+
+  // Properties Handlers
+  const handleSaveProperty = (saved: PropertyAsset) => {
+    setProperties((prev) => {
+      const idx = prev.findIndex((p) => p.id === saved.id);
+      return idx >= 0
+        ? prev.map((p) => (p.id === saved.id ? saved : p))
+        : [saved, ...prev];
+    });
+    setAuditTriggerVersion((v) => v + 1);
+    showToast(`Saved property: ${saved.name}`);
+  };
+
+  const handleDeleteProperty = (propertyId: string) => {
+    setProperties((prev) => prev.filter((p) => p.id !== propertyId));
+    setTransactions((prev) =>
+      prev.map((tx) =>
+        tx.propertyId === propertyId ? { ...tx, propertyId: undefined } : tx
+      )
+    );
+    setAuditTriggerVersion((v) => v + 1);
+    showToast('Removed property');
+  };
+
+  // Subscriptions Handlers
+  const handleSaveSubscription = (saved: SubscriptionItem) => {
+    setSubscriptions((prev) => {
+      const idx = prev.findIndex((s) => s.id === saved.id);
+      return idx >= 0
+        ? prev.map((s) => (s.id === saved.id ? saved : s))
+        : [saved, ...prev];
+    });
+  };
+
+  const handleDeleteSubscription = (subId: string) => {
+    setSubscriptions((prev) => prev.filter((s) => s.id !== subId));
+    showToast('Removed subscription');
+  };
+
+  const handleTrackAsSubscription = (tx: Transaction) => {
+    const existing = subscriptions.find(
+      (s) =>
+        s.linkedTransactionId === tx.id ||
+        (s.name.toLowerCase() === tx.cleanMerchant.toLowerCase() &&
+          Math.abs(s.amount - tx.amount) < 0.01)
+    );
+    if (existing) {
+      setActiveTab('subscriptions');
+      showToast(`"${tx.cleanMerchant}" is already tracked in Subscriptions`);
+      return;
+    }
+    const nextRenewal = advanceSubscriptionRenewalDate(tx.date, 'monthly');
+    const created: SubscriptionItem = {
+      id: `sub-${Date.now()}`,
+      name: tx.cleanMerchant,
+      amount: tx.amount,
+      cycle: 'monthly',
+      nextRenewalDate: nextRenewal,
+      reminderDaysBefore: 3,
+      autoRenew: true,
+      status: 'active',
+      category: tx.category,
+      linkedTransactionId: tx.id,
+    };
+    setSubscriptions((prev) => [created, ...prev]);
+    showToast(`Tracked "${tx.cleanMerchant}" as a monthly subscription (next renewal ${nextRenewal})`);
   };
 
   // Investments Handlers
@@ -1407,6 +1576,8 @@ export default function App() {
     setBills(INITIAL_BILL_REMINDERS);
     setHoldings(INITIAL_HOLDINGS);
     setGoals(INITIAL_GOALS);
+    setProperties(INITIAL_PROPERTIES);
+    setSubscriptions(INITIAL_SUBSCRIPTIONS);
     setReferralOffers(DEFAULT_PARTNER_REFERRAL_OFFERS);
     setQaBackupSnapshot(null);
     setStressTestActive(false);
@@ -1441,6 +1612,7 @@ export default function App() {
     }
     try {
       clearUnscopedDemoStorage();
+      localStorage.removeItem('greenbar_dismissed_duplicate_pairs_v1');
       if (activeUserId) {
         localStorage.removeItem(getUserScopedStorageKey(activeUserId));
         localStorage.removeItem(`greenbar_user_profile_${activeUserId}`);
@@ -1457,6 +1629,9 @@ export default function App() {
     setBills([]);
     setHoldings([]);
     setGoals([]);
+    setProperties([]);
+    setSubscriptions([]);
+    setDismissedDuplicatePairs([]);
     setQaBackupSnapshot(null);
     setStressTestActive(false);
     setAuditTriggerVersion((v) => v + 1);
@@ -1478,6 +1653,9 @@ export default function App() {
       bills,
       holdings,
       goals,
+      properties,
+      subscriptions,
+      dismissedDuplicatePairs,
       referralOffers,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -1528,6 +1706,11 @@ export default function App() {
       if (Array.isArray(parsed.bills)) setBills(parsed.bills);
       if (Array.isArray(parsed.holdings)) setHoldings(parsed.holdings);
       if (Array.isArray(parsed.goals)) setGoals(parsed.goals);
+      if (Array.isArray(parsed.properties)) setProperties(parsed.properties);
+      if (Array.isArray(parsed.subscriptions)) setSubscriptions(parsed.subscriptions);
+      if (Array.isArray(parsed.dismissedDuplicatePairs)) {
+        setDismissedDuplicatePairs(parsed.dismissedDuplicatePairs);
+      }
       if (Array.isArray(parsed.referralOffers)) setReferralOffers(parsed.referralOffers);
       setAuditTriggerVersion((v) => v + 1);
       showToast('Restored ledger from JSON backup');
@@ -1556,6 +1739,8 @@ export default function App() {
     { id: 'transactions', label: 'Transactions', icon: <ListOrdered className="w-4 h-4" /> },
     { id: 'budgets', label: 'Budget', icon: <PieChart className="w-4 h-4" /> },
     { id: 'investments', label: 'Investments', icon: <TrendingUp className="w-4 h-4" /> },
+    { id: 'properties', label: 'Properties', icon: <Building2 className="w-4 h-4" /> },
+    { id: 'subscriptions', label: 'Subscriptions', icon: <Repeat className="w-4 h-4" /> },
     { id: 'goals', label: 'Goals', icon: <Target className="w-4 h-4" /> },
     { id: 'trends', label: 'Trends', icon: <BarChart3 className="w-4 h-4" /> },
     { id: 'optimizer', label: 'Savings', icon: <Sparkles className="w-4 h-4" /> },
@@ -1634,11 +1819,11 @@ export default function App() {
                 </a>
               </div>
 
-              {/* Zone 2 (Center): 7 Classic Tabs with Compact Laptop Padding & Overflow Protection */}
+              {/* Zone 2 (Center): 9 Tabs with Compact Laptop Padding & Smooth Horizontal Scroll */}
               <nav
                 aria-label="Primary Navigation"
                 data-testid="primary-nav-tabs"
-                className="hidden lg:flex min-w-0 flex-1 items-center justify-center gap-1 lg:gap-2 xl:gap-4 h-full overflow-x-auto no-scrollbar"
+                className="hidden lg:flex min-w-0 flex-1 items-center justify-start 2xl:justify-center gap-0.5 xl:gap-1 h-full overflow-x-auto no-scrollbar"
               >
                 {NAV_TABS.map((tab) => {
                   const isActive = activeTab === tab.id;
@@ -1654,7 +1839,7 @@ export default function App() {
                       }`}
                     >
                       <span
-                        className={`px-2 xl:px-3 py-1.5 text-xs xl:text-sm rounded-md whitespace-nowrap transition-colors duration-150 ${
+                        className={`px-1.5 xl:px-2 py-1.5 text-xs rounded-md whitespace-nowrap transition-colors duration-150 ${
                           isActive
                             ? 'bg-emerald-50/70 dark:bg-emerald-950/30'
                             : 'group-hover:bg-slate-100 dark:group-hover:bg-[#1E293B]/60'
@@ -1915,6 +2100,33 @@ export default function App() {
             </div>
           )}
 
+          {/* Compact Mobile Horizontally-Scrollable 9-Tab Strip (< lg) */}
+          <div className="lg:hidden border-b border-[#E2E8F0] dark:border-[#1E293B] bg-white/95 dark:bg-[#0B111E]/95">
+            <nav
+              aria-label="Mobile Quick Tabs"
+              className="flex items-center gap-1.5 px-3 py-2 overflow-x-auto no-scrollbar max-w-full"
+            >
+              {NAV_TABS.map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[#00A86B] text-white'
+                        : 'text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-[#111A2E]'
+                    }`}
+                  >
+                    {tab.icon}
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
           {/* Main Content Container with Smooth 180ms Tab Fade-and-Slide Transition */}
           <main className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-6 py-6 overflow-x-hidden">
             <div key={activeTab} className="tab-fade-slide-enter">
@@ -1924,6 +2136,7 @@ export default function App() {
                   transactions={transactions}
                   budgetStatuses={budgetStatuses}
                   bills={bills}
+                  properties={properties}
                   onToggleBillPaid={handleToggleBillPaid}
                   onNavigateTab={(tab) => setActiveTab(tab)}
                   onOpenBankLink={() => setIsAddAccountModalOpen(true)}
@@ -1937,9 +2150,11 @@ export default function App() {
                   accounts={accounts}
                   categories={activeCategories}
                   rules={rules}
+                  properties={properties}
                   onUpdateTransaction={handleUpdateTransaction}
                   onBulkRecategorize={handleBulkRecategorize}
                   onAddTransaction={handleAddTransaction}
+                  onTrackAsSubscription={handleTrackAsSubscription}
                   onMergeDuplicatePair={handleMergeDuplicatePair}
                   onMergeAllExactDuplicates={handleMergeAllExactDuplicates}
                   dismissedDuplicatePairs={dismissedDuplicatePairs}
@@ -1955,6 +2170,7 @@ export default function App() {
                   goals={goals}
                   categories={activeCategories}
                   onToggleRollover={handleToggleRollover}
+                  onToggleNegativeRollover={handleToggleNegativeRollover}
                   onUpdateLimit={handleUpdateBudgetLimit}
                   onAddBudgetCategory={handleAddBudgetCategory}
                   onDeleteBudgetCategory={handleDeleteBudgetCategory}
@@ -1978,6 +2194,27 @@ export default function App() {
                 />
               )}
 
+              {activeTab === 'properties' && (
+                <PropertiesTab
+                  properties={properties}
+                  transactions={transactions}
+                  retroDark={retroDark}
+                  onSaveProperty={handleSaveProperty}
+                  onDeleteProperty={handleDeleteProperty}
+                />
+              )}
+
+              {activeTab === 'subscriptions' && (
+                <SubscriptionsTab
+                  subscriptions={subscriptions}
+                  categories={activeCategories}
+                  retroDark={retroDark}
+                  onSaveSubscription={handleSaveSubscription}
+                  onDeleteSubscription={handleDeleteSubscription}
+                  onNotify={showToast}
+                />
+              )}
+
               {activeTab === 'goals' && (
                 <GoalsTab
                   goals={goals}
@@ -1992,6 +2229,7 @@ export default function App() {
                 <TrendsTab
                   accounts={accounts}
                   transactions={transactions}
+                  properties={properties}
                   retroDark={retroDark}
                 />
               )}
@@ -2301,6 +2539,7 @@ export default function App() {
         bills={bills}
         holdings={holdings}
         goals={goals}
+        properties={properties}
         activeCategories={activeCategories}
         retroDark={retroDark}
         hasBackupSnapshot={Boolean(qaBackupSnapshot)}

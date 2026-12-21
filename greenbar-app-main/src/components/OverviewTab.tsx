@@ -23,12 +23,14 @@ import {
   Account,
   BillReminder,
   BudgetComputedStatus,
+  PropertyAsset,
   Transaction,
 } from '../types/finance';
 import {
   calculateNetWorth,
   computeCircularHealthMetrics,
   computeMonthlySpendingComparison,
+  getEffectiveBudgetMonth,
 } from '../utils/financeEngine';
 import { CURRENT_MONTH_PREFIX, PREVIOUS_MONTH_PREFIX } from '../utils/demoData';
 
@@ -37,8 +39,9 @@ interface OverviewTabProps {
   transactions: Transaction[];
   budgetStatuses: BudgetComputedStatus[];
   bills: BillReminder[];
+  properties?: PropertyAsset[];
   onToggleBillPaid: (billId: string) => void;
-  onNavigateTab: (tab: 'transactions' | 'budgets' | 'trends' | 'optimizer') => void;
+  onNavigateTab: (tab: 'transactions' | 'budgets' | 'trends' | 'optimizer' | 'properties' | 'subscriptions') => void;
   onOpenBankLink: () => void;
   retroDark: boolean;
 }
@@ -132,6 +135,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   transactions,
   budgetStatuses,
   bills,
+  properties = [],
   onToggleBillPaid,
   onNavigateTab,
   onOpenBankLink,
@@ -147,7 +151,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     investment: true,
   });
 
-  const netWorthStats = calculateNetWorth(accounts);
+  const netWorthStats = calculateNetWorth(accounts, properties);
   const cashAccounts = accounts.filter((a) => a.type === 'cash');
   const creditAccounts = accounts.filter((a) => a.type === 'credit');
   const investmentAccounts = accounts.filter((a) => a.type === 'investment');
@@ -162,7 +166,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     accounts,
     transactions,
     budgetStatuses,
-    CURRENT_MONTH_PREFIX
+    CURRENT_MONTH_PREFIX,
+    properties
   );
 
   // Top 4 categories closest to or over their limit
@@ -175,16 +180,20 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 7);
 
-  // Current month cashflow ("Transfer" category is neutral to Monthly Income/Expense totals)
+  // Current month cashflow ("Transfer" neutral; reimbursements reduce spending without inflating income; respects budgetMonth)
   const currentMonthTx = transactions.filter(
-    (t) => t.date.startsWith(CURRENT_MONTH_PREFIX) && t.category !== 'Transfer'
+    (t) => getEffectiveBudgetMonth(t) === CURRENT_MONTH_PREFIX && t.category !== 'Transfer'
   );
   const currentMonthIncome = currentMonthTx
-    .filter((t) => t.type === 'income')
+    .filter((t) => t.type === 'income' && !t.isReimbursement)
     .reduce((sum, t) => sum + t.amount, 0);
-  const currentMonthExpenses = currentMonthTx
+  const currentMonthGrossExpenses = currentMonthTx
     .filter((t) => t.type === 'expense')
     .reduce((sum, t) => sum + t.amount, 0);
+  const currentMonthReimbursements = currentMonthTx
+    .filter((t) => Boolean(t.isReimbursement))
+    .reduce((sum, t) => sum + t.amount, 0);
+  const currentMonthExpenses = Math.max(0, currentMonthGrossExpenses - currentMonthReimbursements);
   const netCashflow = currentMonthIncome - currentMonthExpenses;
 
   const toggleGroup = (group: 'cash' | 'credit' | 'investment') => {
@@ -288,6 +297,21 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 </div>
               </div>
             </div>
+
+            {properties.length > 0 && (
+              <div className="mt-3 pt-3 border-t border-slate-100 dark:border-[#1E293B] flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('properties')}
+                  className="text-slate-500 dark:text-slate-400 hover:text-[#00A86B] dark:hover:text-[#10B981] font-medium cursor-pointer"
+                >
+                  Real Estate Equity ({properties.length}) →
+                </button>
+                <span className="font-semibold text-[#00A86B] dark:text-[#10B981] tabular-nums">
+                  {formatCurrency(netWorthStats.propertyEquityTotal)}
+                </span>
+              </div>
+            )}
 
             {accounts.length === 0 && (
               <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-[#1E293B] flex flex-col gap-2">

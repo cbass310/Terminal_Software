@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Search,
   Filter,
@@ -10,16 +11,22 @@ import {
   AlertTriangle,
   GitMerge,
   Check,
+  Repeat,
+  SlidersHorizontal,
+  Building2,
 } from 'lucide-react';
 import {
   Account,
   MerchantRule,
+  PropertyAsset,
   SplitItem,
   Transaction,
 } from '../types/finance';
 import {
   detectPotentialDuplicatePairs,
   DuplicateTransactionPair,
+  getEffectiveBudgetMonth,
+  shiftYearMonth,
 } from '../utils/financeEngine';
 import { formatCurrency } from './OverviewTab';
 
@@ -28,13 +35,25 @@ interface TransactionsTabProps {
   accounts: Account[];
   categories: string[];
   rules: MerchantRule[];
+  properties?: PropertyAsset[];
   onUpdateTransaction: (updated: Transaction, createRule?: boolean) => void;
   onBulkRecategorize: (txIds: string[], newCategory: string, createRules: boolean) => void;
-  onAddTransaction: (tx: Omit<Transaction, 'id'>) => void;
+  onAddTransaction: (tx: Omit<Transaction, 'id'>, adjustAccountBalance?: boolean) => void;
+  onTrackAsSubscription?: (tx: Transaction) => void;
   onMergeDuplicatePair?: (keepTx: Transaction, removeTxId: string) => void;
   onMergeAllExactDuplicates?: (pairs: DuplicateTransactionPair[]) => void;
   dismissedDuplicatePairs?: string[];
   onDismissDuplicatePair?: (pairKey: string) => void;
+}
+
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatShortMonthLabel(ym: string): string {
+  const parts = (ym || '').split('-');
+  if (parts.length !== 2) return ym;
+  const idx = parseInt(parts[1], 10) - 1;
+  if (idx < 0 || idx > 11) return ym;
+  return `${MONTH_SHORT[idx]} ${parts[0]}`;
 }
 
 export const TransactionsTab: React.FC<TransactionsTabProps> = ({
@@ -42,9 +61,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   accounts,
   categories,
   rules,
+  properties = [],
   onUpdateTransaction,
   onBulkRecategorize,
   onAddTransaction,
+  onTrackAsSubscription,
   onMergeDuplicatePair,
   onMergeAllExactDuplicates,
   dismissedDuplicatePairs,
@@ -60,11 +81,19 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   // Local fallback for dismissed duplicate pair keys if parent doesn't supply controlled state
   const [localDismissedPairs, setLocalDismissedPairs] = useState<string[]>(() => {
     try {
-      const raw = localStorage.getItem('greenbar_dismissed_duplicate_pairs_v1');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
+      const merged = new Set<string>();
+      for (const k of ['greenbar_dismissed_duplicates', 'greenbar_dismissed_duplicate_pairs_v1']) {
+        const raw = localStorage.getItem(k);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            parsed.forEach((item) => {
+              if (typeof item === 'string') merged.add(item);
+            });
+          }
+        }
       }
+      return Array.from(merged);
     } catch {
       // ignore
     }
@@ -85,6 +114,17 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [editMerchant, setEditMerchant] = useState('');
   const [editAmount, setEditAmount] = useState('');
 
+  // Full Edit Details Modal state (budgetMonth, isReimbursement, propertyId)
+  const [editDetailsTx, setEditDetailsTx] = useState<Transaction | null>(null);
+  const [detailDate, setDetailDate] = useState('');
+  const [detailMerchant, setDetailMerchant] = useState('');
+  const [detailAmount, setDetailAmount] = useState('');
+  const [detailType, setDetailType] = useState<'expense' | 'income'>('expense');
+  const [detailCategory, setDetailCategory] = useState('');
+  const [detailBudgetMonth, setDetailBudgetMonth] = useState('');
+  const [detailIsReimbursement, setDetailIsReimbursement] = useState(false);
+  const [detailPropertyId, setDetailPropertyId] = useState('');
+
   // Split modal state
   const [splitTarget, setSplitTarget] = useState<Transaction | null>(null);
   const [splitRows, setSplitRows] = useState<SplitItem[]>([]);
@@ -99,6 +139,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [newTxAccountId, setNewTxAccountId] = useState(accounts[0]?.id || '');
   const [newTxAmount, setNewTxAmount] = useState('');
   const [newTxType, setNewTxType] = useState<'expense' | 'income'>('expense');
+  const [newTxIsReimbursement, setNewTxIsReimbursement] = useState(false);
+  const [newTxBudgetMonth, setNewTxBudgetMonth] = useState('');
+  const [newTxPropertyId, setNewTxPropertyId] = useState('');
+  const [newTxAdjustBalance, setNewTxAdjustBalance] = useState(true);
   const [newTxError, setNewTxError] = useState('');
 
   // Detect potential duplicate transaction pairs across the ledger
@@ -138,7 +182,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     setLocalDismissedPairs((prev) => {
       const next = prev.includes(pairKey) ? prev : [...prev, pairKey];
       try {
-        localStorage.setItem('greenbar_dismissed_duplicate_pairs_v1', JSON.stringify(next));
+        localStorage.setItem('greenbar_dismissed_duplicates', JSON.stringify(next));
       } catch {
         // ignore
       }
@@ -284,6 +328,42 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     setSplitTarget(null);
   };
 
+  const openEditDetailsModal = (tx: Transaction) => {
+    setEditDetailsTx(tx);
+    setDetailDate(tx.date);
+    setDetailMerchant(tx.cleanMerchant);
+    setDetailAmount(String(tx.amount));
+    setDetailType(tx.type);
+    setDetailCategory(tx.category);
+    setDetailBudgetMonth(getEffectiveBudgetMonth(tx));
+    setDetailIsReimbursement(Boolean(tx.isReimbursement));
+    setDetailPropertyId(tx.propertyId || '');
+  };
+
+  const handleSaveDetailsModal = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editDetailsTx) return;
+    const parsedAmt = parseFloat(detailAmount);
+    if (!detailMerchant.trim() || isNaN(parsedAmt) || parsedAmt <= 0) return;
+
+    const txMonth = detailDate.slice(0, 7);
+    const cleanedBudgetMonth =
+      detailBudgetMonth && detailBudgetMonth !== txMonth ? detailBudgetMonth : undefined;
+
+    onUpdateTransaction({
+      ...editDetailsTx,
+      date: detailDate,
+      cleanMerchant: detailMerchant.trim(),
+      amount: Number(parsedAmt.toFixed(2)),
+      type: detailIsReimbursement ? 'income' : detailType,
+      category: detailCategory,
+      budgetMonth: cleanedBudgetMonth,
+      isReimbursement: detailType === 'income' || detailIsReimbursement ? detailIsReimbursement : false,
+      propertyId: detailPropertyId || undefined,
+    });
+    setEditDetailsTx(null);
+  };
+
   const handleAddManualTransaction = (e: React.FormEvent) => {
     e.preventDefault();
     const amt = parseFloat(newTxAmount);
@@ -301,24 +381,42 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         id: 'acc-manual-general',
         name: 'General Cash Account',
       };
-    onAddTransaction({
-      date: newTxDate,
-      cleanMerchant: newTxMerchant.trim(),
-      rawDescription: newTxRaw.trim() || newTxMerchant.trim().toUpperCase(),
-      amount: Number(amt.toFixed(2)),
-      type: newTxType,
-      category:
-        newTxCategory === 'Transfer'
-          ? 'Transfer'
-          : newTxType === 'income'
-          ? 'Income'
-          : newTxCategory,
-      accountId: targetAcc.id,
-      accountName: targetAcc.name,
-    });
+    const txMonth = newTxDate.slice(0, 7);
+    const cleanBudgetMonth =
+      newTxBudgetMonth && newTxBudgetMonth !== txMonth ? newTxBudgetMonth : undefined;
+    const isReimb = newTxType === 'income' && newTxIsReimbursement;
+
+    onAddTransaction(
+      {
+        date: newTxDate,
+        cleanMerchant: newTxMerchant.trim(),
+        rawDescription: newTxRaw.trim() || newTxMerchant.trim().toUpperCase(),
+        amount: Number(amt.toFixed(2)),
+        type: newTxType,
+        category:
+          newTxCategory === 'Transfer'
+            ? 'Transfer'
+            : isReimb
+            ? newTxCategory
+            : newTxType === 'income' && !categories.includes(newTxCategory)
+            ? 'Income'
+            : newTxType === 'income' && newTxCategory !== 'Rental Income' && newTxCategory !== 'Paychecks' && newTxCategory !== 'Other Income'
+            ? 'Income'
+            : newTxCategory,
+        accountId: targetAcc.id,
+        accountName: targetAcc.name,
+        budgetMonth: cleanBudgetMonth,
+        isReimbursement: isReimb,
+        propertyId: newTxPropertyId || undefined,
+      },
+      newTxAdjustBalance
+    );
     setNewTxMerchant('');
     setNewTxRaw('');
     setNewTxAmount('');
+    setNewTxIsReimbursement(false);
+    setNewTxBudgetMonth('');
+    setNewTxPropertyId('');
     setNewTxError('');
     setShowAddModal(false);
   };
@@ -536,7 +634,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         />
                       </td>
                       <td className="py-2.5 px-3 text-xs text-slate-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
-                        {tx.date}
+                        <div>{tx.date}</div>
+                        {tx.budgetMonth && tx.budgetMonth !== (tx.date || '').slice(0, 7) && (
+                          <div className="mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">
+                            Budgeted: {formatShortMonthLabel(tx.budgetMonth)}
+                          </div>
+                        )}
                       </td>
                       <td className="py-2.5 px-3">
                         {isEditing ? (
@@ -593,6 +696,17 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                 <AlertTriangle className="w-3 h-3 shrink-0" />
                                 Duplicate?
                               </button>
+                            )}
+                            {tx.isReimbursement && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-[#00A86B] dark:text-[#10B981]">
+                                Reimbursement / Payback
+                              </span>
+                            )}
+                            {tx.propertyId && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">
+                                <Building2 className="w-2.5 h-2.5" />
+                                {properties.find((p) => p.id === tx.propertyId)?.name || 'Property'}
+                              </span>
                             )}
                             {tx.isSplit && tx.splits && (
                               <span className="text-xs text-[#00A86B] dark:text-[#00FF88] font-medium">
@@ -668,7 +782,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         )}
                       </td>
                       <td className="py-2.5 px-3">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center justify-between gap-1.5 flex-wrap">
                           <label
                             className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-zinc-400 cursor-pointer"
                             title={`Apply "${tx.category}" to all future transactions from ${tx.cleanMerchant}`}
@@ -683,20 +797,42 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                               }}
                               className="rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
                             />
-                            <span className="truncate max-w-[155px]">
-                              {ruleActive ? 'Rule active (all future)' : 'Apply to all future'}
+                            <span className="truncate max-w-[125px]">
+                              {ruleActive ? 'Rule active' : 'Apply to future'}
                             </span>
                           </label>
 
-                          <button
-                            type="button"
-                            onClick={() => openSplitModal(tx)}
-                            title="Split transaction across multiple categories"
-                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-[#00A86B] dark:hover:text-[#00FF88] bg-slate-100 dark:bg-zinc-900 rounded transition-colors shrink-0"
-                          >
-                            <Split className="w-3 h-3" />
-                            Split
-                          </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {tx.type === 'expense' && onTrackAsSubscription && (
+                              <button
+                                type="button"
+                                onClick={() => onTrackAsSubscription(tx)}
+                                title="Track as Subscription"
+                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-[#00A86B] dark:hover:text-[#00FF88] bg-slate-100 dark:bg-zinc-900 rounded transition-colors cursor-pointer"
+                              >
+                                <Repeat className="w-3 h-3" />
+                                <span className="hidden xl:inline">Sub</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openEditDetailsModal(tx)}
+                              title="Edit budget month, payback/reimbursement, or property link"
+                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-[#00A86B] dark:hover:text-[#00FF88] bg-slate-100 dark:bg-zinc-900 rounded transition-colors cursor-pointer"
+                            >
+                              <SlidersHorizontal className="w-3 h-3" />
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openSplitModal(tx)}
+                              title="Split transaction across multiple categories"
+                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-[#00A86B] dark:hover:text-[#00FF88] bg-slate-100 dark:bg-zinc-900 rounded transition-colors shrink-0 cursor-pointer"
+                            >
+                              <Split className="w-3 h-3" />
+                              Split
+                            </button>
+                          </div>
                         </div>
                       </td>
                     </tr>
@@ -822,7 +958,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             onClick={() => handleDismissPair(pair.pairKey)}
                             className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                           >
-                            Keep Both
+                            Keep Both (Not a Duplicate)
                           </button>
                           <button
                             type="button"
@@ -1103,13 +1239,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       )}
 
       {/* Add Manual Transaction Modal */}
-      {showAddModal && (
-        <div
-          className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="add-tx-modal-title"
-        >
+      {showAddModal &&
+        createPortal(
+          <div
+            className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-tx-modal-title"
+          >
           <form
             onSubmit={handleAddManualTransaction}
             className="modal-scale-fade-enter bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg max-w-md w-full p-6 space-y-4"
@@ -1203,22 +1340,95 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                Account
-              </label>
-              <select
-                value={newTxAccountId}
-                onChange={(e) => setNewTxAccountId(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
-              >
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                  Account
+                </label>
+                <select
+                  value={newTxAccountId}
+                  onChange={(e) => setNewTxAccountId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
+                >
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                  Apply to Budget Month
+                </label>
+                <input
+                  type="month"
+                  value={newTxBudgetMonth || newTxDate.slice(0, 7)}
+                  onChange={(e) => setNewTxBudgetMonth(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
+                />
+              </div>
             </div>
+
+            {newTxType === 'income' && (
+              <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 space-y-2">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-zinc-100 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newTxIsReimbursement}
+                    onChange={(e) => setNewTxIsReimbursement(e.target.checked)}
+                    className="rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
+                  />
+                  <span>Reimbursement / Payback (rolls back expense budget)</span>
+                </label>
+                {newTxIsReimbursement && (
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-zinc-300">
+                    <span>
+                      Reduces <strong>{newTxCategory}</strong> spending without inflating income.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNewTxBudgetMonth(shiftYearMonth(newTxDate.slice(0, 7), -1))
+                      }
+                      className="px-2 py-0.5 rounded bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 font-semibold text-[#00A86B] dark:text-[#10B981] shrink-0 cursor-pointer"
+                    >
+                      Previous Month
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {properties.length > 0 && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                  Link Property (optional — Rental / Property Cash Flow)
+                </label>
+                <select
+                  value={newTxPropertyId}
+                  onChange={(e) => setNewTxPropertyId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
+                >
+                  <option value="">None</option>
+                  {properties.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-zinc-400 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={newTxAdjustBalance}
+                onChange={(e) => setNewTxAdjustBalance(e.target.checked)}
+                className="rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
+              />
+              <span>Update account balance with this transaction</span>
+            </label>
 
             {newTxError && (
               <div className="text-xs text-red-600 dark:text-[#FF3355] font-medium">
@@ -1242,8 +1452,208 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               </button>
             </div>
           </form>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
+
+      {/* Full Edit Transaction Details Modal (Rollover Month, Reimbursement, Property) */}
+      {editDetailsTx &&
+        createPortal(
+          <div
+            className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-tx-details-title"
+            onClick={() => setEditDetailsTx(null)}
+          >
+          <form
+            onSubmit={handleSaveDetailsModal}
+            onClick={(e) => e.stopPropagation()}
+            className="modal-scale-fade-enter bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl max-w-md w-full p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3
+                id="edit-tx-details-title"
+                className="text-base font-bold text-slate-900 dark:text-zinc-100"
+              >
+                Edit Transaction Details
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditDetailsTx(null)}
+                aria-label="Close edit details modal"
+                className="p-1 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                  Bank Date
+                </label>
+                <input
+                  type="date"
+                  value={detailDate}
+                  onChange={(e) => setDetailDate(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                  Budget Month
+                </label>
+                <input
+                  type="month"
+                  value={detailBudgetMonth}
+                  onChange={(e) => setDetailBudgetMonth(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setDetailBudgetMonth(shiftYearMonth(detailBudgetMonth || detailDate.slice(0, 7), 1))
+                }
+                className="px-2.5 py-1 rounded text-[11px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 hover:bg-sky-500/25 cursor-pointer"
+              >
+                Roll to Next Month
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setDetailBudgetMonth(shiftYearMonth(detailDate.slice(0, 7), -1))
+                }
+                className="px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 cursor-pointer"
+              >
+                Apply to Previous Month
+              </button>
+              <button
+                type="button"
+                onClick={() => setDetailBudgetMonth(detailDate.slice(0, 7))}
+                className="px-2.5 py-1 rounded text-[11px] font-semibold bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 cursor-pointer"
+              >
+                Reset to Transaction Month
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                  Merchant
+                </label>
+                <input
+                  type="text"
+                  value={detailMerchant}
+                  onChange={(e) => setDetailMerchant(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                  Amount ($)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={detailAmount}
+                  onChange={(e) => setDetailAmount(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100 tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                  Type
+                </label>
+                <select
+                  value={detailType}
+                  onChange={(e) => {
+                    const t = e.target.value as 'expense' | 'income';
+                    setDetailType(t);
+                    if (t === 'expense') setDetailIsReimbursement(false);
+                  }}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
+                >
+                  <option value="expense">Expense</option>
+                  <option value="income">Income</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                  Category
+                </label>
+                <select
+                  value={detailCategory}
+                  onChange={(e) => setDetailCategory(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
+                >
+                  {categories.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {detailType === 'income' && (
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-zinc-100 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={detailIsReimbursement}
+                  onChange={(e) => setDetailIsReimbursement(e.target.checked)}
+                  className="rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
+                />
+                <span>Reimbursement / Payback (apply credit to {detailCategory})</span>
+              </label>
+            )}
+
+            {properties.length > 0 && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                  Property (optional)
+                </label>
+                <select
+                  value={detailPropertyId}
+                  onChange={(e) => setDetailPropertyId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
+                >
+                  <option value="">None</option>
+                  {properties.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setEditDetailsTx(null)}
+                className="px-3.5 py-2 text-xs font-medium text-slate-600 dark:text-zinc-400"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md"
+              >
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>,
+          document.body
+        )}
     </div>
   );
 };

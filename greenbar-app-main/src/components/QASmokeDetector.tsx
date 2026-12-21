@@ -25,6 +25,7 @@ import {
   FinancialGoal,
   InvestmentHolding,
   MerchantRule,
+  PropertyAsset,
   QAApiConfigProbe,
   QASmokeAuditReport,
   Transaction,
@@ -48,6 +49,7 @@ interface QASmokeDetectorProps {
   bills: BillReminder[];
   holdings: InvestmentHolding[];
   goals: FinancialGoal[];
+  properties?: PropertyAsset[];
   activeCategories: string[];
   retroDark: boolean;
   hasBackupSnapshot: boolean;
@@ -71,6 +73,7 @@ export const QASmokeDetector: React.FC<QASmokeDetectorProps> = ({
   bills,
   holdings,
   goals,
+  properties = [],
   activeCategories,
   retroDark,
   hasBackupSnapshot,

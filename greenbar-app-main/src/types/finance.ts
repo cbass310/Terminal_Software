@@ -37,6 +37,9 @@ export interface Transaction {
   isSplit?: boolean;
   splits?: SplitItem[];
   ruleApplied?: boolean;
+  budgetMonth?: string; // optional "YYYY-MM" override for budgets and monthly spending charts
+  isReimbursement?: boolean; // incoming payback applied against an expense/budget category
+  propertyId?: string; // optional linked PropertyAsset id
 }
 
 export interface BudgetCategory {
@@ -44,9 +47,34 @@ export interface BudgetCategory {
   category: string;
   monthlyLimit: number;
   rolloverEnabled: boolean;
+  allowNegativeRollover?: boolean; // Carry forward prior-month overspending into next month's effectiveLimit
   lastMonthCarryover?: number; // optional manual/calculated rollover override
   group?: string;
   iconKey?: string;
+}
+
+export interface PropertyAsset {
+  id: string;
+  name: string;
+  marketValue: number;
+  mortgageBalance: number;
+  addressOrNote?: string;
+  updatedAt?: string;
+}
+
+export type SubscriptionBillingCycle = 'monthly' | 'quarterly' | 'annual';
+
+export interface SubscriptionItem {
+  id: string;
+  name: string;
+  amount: number;
+  cycle: SubscriptionBillingCycle;
+  nextRenewalDate: string; // YYYY-MM-DD
+  reminderDaysBefore: number;
+  autoRenew: boolean;
+  status: 'active' | 'canceled';
+  category?: string;
+  linkedTransactionId?: string;
 }
 
 export interface MerchantRule {
@@ -170,6 +198,10 @@ export interface BudgetComputedStatus {
   percentUsed: number;
   colorState: 'emerald' | 'amber' | 'crimson';
   rolloverEnabled: boolean;
+  allowNegativeRollover?: boolean;
+  previousMonthRolloverDelta?: number;
+  grossSpent?: number;
+  reimbursementTotal?: number;
   group?: string;
   iconKey?: string;
   isIncome?: boolean;
@@ -276,6 +308,9 @@ export interface CloudVaultLedgerPayload {
   investments: InvestmentHolding[];
   rules: MerchantRule[];
   bills: BillReminder[];
+  properties?: PropertyAsset[];
+  subscriptions?: SubscriptionItem[];
+  dismissedDuplicatePairs?: string[];
   netWorthSnapshots: NetWorthHistoryBucket[];
   entitlement?: UserEntitlement;
 }
@@ -343,4 +378,6 @@ export interface QALedgerBackupSnapshot {
   bills: BillReminder[];
   holdings?: InvestmentHolding[];
   goals?: FinancialGoal[];
+  properties?: PropertyAsset[];
+  subscriptions?: SubscriptionItem[];
 }

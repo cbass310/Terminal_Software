@@ -14,6 +14,9 @@ import type {
   ParsedStatementItem,
   ParsedStatementMetadata,
   PlanTier,
+  PropertyAsset,
+  SubscriptionBillingCycle,
+  SubscriptionItem,
   Transaction,
   UserEntitlement,
 } from '../types/finance.ts';
@@ -28,6 +31,8 @@ export const DEFAULT_CATEGORIES = [
   'Auto/Transport',
   'Shopping',
   'Income',
+  'Rental Income',
+  'Property Expenses',
   'Transfer',
   'Health & Fitness',
   'Travel',
@@ -109,6 +114,14 @@ export const BUDGET_CATEGORY_GROUPS: BudgetGroupDefinition[] = [
         ],
       },
       {
+        name: 'Rental Income',
+        group: 'Income',
+        iconKey: 'home',
+        isIncome: true,
+        aliases: ['rental income', 'rent income', 'tenant rent', 'lease income'],
+        keywords: ['RENTAL INCOME', 'TENANT', 'AIRBNB', 'VRBO', 'RENT DEPOSIT'],
+      },
+      {
         name: 'Other Income',
         group: 'Income',
         iconKey: 'wallet',
@@ -156,6 +169,14 @@ export const BUDGET_CATEGORY_GROUPS: BudgetGroupDefinition[] = [
         isIncome: false,
         aliases: ['mortgage', 'home loan', 'hoa'],
         keywords: ['MORTGAGE', 'HOA', 'ROCKET MORTGAGE', 'MR COOPER', 'ESCROW'],
+      },
+      {
+        name: 'Property Expenses',
+        group: 'Housing',
+        iconKey: 'home',
+        isIncome: false,
+        aliases: ['property expenses', 'property expense', 'landlord expense', 'property tax'],
+        keywords: ['PROPERTY TAX', 'PROPERTY EXPENSE', 'LANDLORD', 'PLUMBING', 'ROOFING'],
       },
       {
         name: 'Home Improvement',
@@ -798,10 +819,16 @@ export function formatAxisCurrencyTick(value: number, compactK = false): string 
 /**
  * Calculates total assets, total debt, and net worth (Assets minus Debt).
  */
-export function calculateNetWorth(accounts: Account[]): {
+export function calculateNetWorth(
+  accounts: Account[],
+  properties: PropertyAsset[] = []
+): {
   cashTotal: number;
   creditDebtTotal: number;
   investmentTotal: number;
+  propertyMarketTotal: number;
+  propertyMortgageTotal: number;
+  propertyEquityTotal: number;
   totalAssets: number;
   totalDebt: number;
   netWorth: number;
@@ -820,14 +847,27 @@ export function calculateNetWorth(accounts: Account[]): {
     }
   }
 
-  const totalAssets = Number((cashTotal + investmentTotal).toFixed(2));
-  const totalDebt = Number(creditDebtTotal.toFixed(2));
+  let propertyMarketTotal = 0;
+  let propertyMortgageTotal = 0;
+  for (const prop of properties) {
+    const mv = Number.isFinite(prop.marketValue) ? Math.max(0, prop.marketValue) : 0;
+    const mb = Number.isFinite(prop.mortgageBalance) ? Math.max(0, prop.mortgageBalance) : 0;
+    propertyMarketTotal += mv;
+    propertyMortgageTotal += mb;
+  }
+  const propertyEquityTotal = Number((propertyMarketTotal - propertyMortgageTotal).toFixed(2));
+
+  const totalAssets = Number((cashTotal + investmentTotal + propertyMarketTotal).toFixed(2));
+  const totalDebt = Number((creditDebtTotal + propertyMortgageTotal).toFixed(2));
   const netWorth = Number((totalAssets - totalDebt).toFixed(2));
 
   return {
     cashTotal: Number(cashTotal.toFixed(2)),
-    creditDebtTotal: totalDebt,
+    creditDebtTotal: Number(creditDebtTotal.toFixed(2)),
     investmentTotal: Number(investmentTotal.toFixed(2)),
+    propertyMarketTotal: Number(propertyMarketTotal.toFixed(2)),
+    propertyMortgageTotal: Number(propertyMortgageTotal.toFixed(2)),
+    propertyEquityTotal,
     totalAssets,
     totalDebt,
     netWorth,
@@ -1289,7 +1329,11 @@ export interface DuplicateTransactionPair {
 }
 
 export function buildDuplicatePairKey(txIdA: string, txIdB: string): string {
-  return [txIdA, txIdB].sort().join('::');
+  return [txIdA, txIdB].sort().join(':');
+}
+
+function normalizeDuplicatePairKey(key: string): string {
+  return (key || '').replace(/::/g, ':');
 }
 
 /**
@@ -1339,7 +1383,7 @@ export function detectPotentialDuplicatePairs(
 ): DuplicateTransactionPair[] {
   if (!Array.isArray(transactions) || transactions.length < 2) return [];
 
-  const dismissedSet = new Set(dismissedPairKeys);
+  const dismissedSet = new Set(dismissedPairKeys.map(normalizeDuplicatePairKey));
   const buckets = new Map<string, Transaction[]>();
 
   for (const tx of transactions) {
@@ -1381,7 +1425,7 @@ export function detectPotentialDuplicatePairs(
         if (!areMerchantsSimilarForDuplicate(txA, txB)) continue;
 
         const pairKey = buildDuplicatePairKey(txA.id, txB.id);
-        if (dismissedSet.has(pairKey)) continue;
+        if (dismissedSet.has(normalizeDuplicatePairKey(pairKey))) continue;
 
         const isExactDuplicate =
           dayDiff === 0 &&
@@ -1453,13 +1497,28 @@ const PARENT_SUBCATEGORY_EQUIVALENTS: Record<string, string[]> = {
   'financial fees': ['loan repayment', 'financial'],
 };
 
+export function getEffectiveBudgetMonth(tx: Transaction): string {
+  const bm = (tx.budgetMonth || '').trim();
+  if (/^\d{4}-\d{2}$/.test(bm)) {
+    return bm;
+  }
+  return (tx.date || '').slice(0, 7);
+}
+
+export function shiftYearMonth(yearMonth: string, deltaMonths: number): string {
+  const parts = (yearMonth || '').split('-');
+  const year = parseInt(parts[0], 10) || 2026;
+  const month = parseInt(parts[1], 10) || 12;
+  const d = new Date(year, month - 1 + deltaMonths, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
 /**
  * Deterministically finds the unique matching BudgetCategory (if any) for a transaction entry.
  * 1) Normalizes category names to be case-insensitive and trimmed (e.g., "rent" matches "Rent").
- * 2) Matches Income budgets against inflows (tx.type === 'income') and Expense budgets against outflows (tx.type === 'expense').
- * 3) Maps common merchant keywords and category aliases (e.g., rent/apartment/lease/timbers/property mgmt -> Rent under Housing;
- *    citi/amex/autopay -> Loan Repayment / Financial; workada/payroll/direct deposit -> Paychecks / Other Income)
- *    when the transaction's stored category is not itself a separate active budget.
+ * 2) Matches Income budgets against inflows (tx.type === 'income' && !tx.isReimbursement)
+ *    and Expense budgets against outflows (or incoming reimbursements tagged to an Expense category).
+ * 3) Maps common merchant keywords and category aliases when the transaction's stored category is not itself a separate active budget.
  */
 export function findMatchingBudgetForTransactionEntry(
   tx: Transaction,
@@ -1469,9 +1528,10 @@ export function findMatchingBudgetForTransactionEntry(
 ): BudgetCategory | null {
   if (!budgets || budgets.length === 0) return null;
 
+  const isExpenseBucket = entryType === 'expense' || Boolean(tx.isReimbursement);
   const candidateBudgets = budgets.filter((b) => {
     const meta = resolveCategoryMetadata(b.category, b.group, b.iconKey);
-    return entryType === 'income' ? meta.isIncome : !meta.isIncome;
+    return isExpenseBucket ? !meta.isIncome : meta.isIncome;
   });
   if (candidateBudgets.length === 0) return null;
 
@@ -1588,10 +1648,10 @@ export function getMatchingTransactionsForBudget(
   budget: BudgetCategory,
   allBudgets: BudgetCategory[],
   monthPrefix: string
-): Array<{ transaction: Transaction; matchedAmount: number }> {
-  const results: Array<{ transaction: Transaction; matchedAmount: number }> = [];
+): Array<{ transaction: Transaction; matchedAmount: number; isReimbursement?: boolean }> {
+  const results: Array<{ transaction: Transaction; matchedAmount: number; isReimbursement?: boolean }> = [];
   for (const tx of transactions) {
-    if (!tx.date.startsWith(monthPrefix)) continue;
+    if (getEffectiveBudgetMonth(tx) !== monthPrefix) continue;
     const entries = getTransactionCategoryAmounts(tx);
     let matchedSum = 0;
     for (const entry of entries) {
@@ -1609,6 +1669,7 @@ export function getMatchingTransactionsForBudget(
       results.push({
         transaction: tx,
         matchedAmount: Number(matchedSum.toFixed(2)),
+        isReimbursement: Boolean(tx.isReimbursement),
       });
     }
   }
@@ -1651,7 +1712,7 @@ export function getUnbudgetedTransactionsForMonth(
   >();
 
   for (const tx of transactions) {
-    if (!tx.date.startsWith(monthPrefix)) continue;
+    if (getEffectiveBudgetMonth(tx) !== monthPrefix) continue;
     const entries = getTransactionCategoryAmounts(tx);
     for (const entry of entries) {
       if ((entry.category || '').trim().toLowerCase() === 'transfer') continue;
@@ -1667,7 +1728,23 @@ export function getUnbudgetedTransactionsForMonth(
       const key = displayCat.toLowerCase();
       const meta = resolveCategoryMetadata(displayCat);
 
-      if (entry.type === 'income') {
+      if (tx.isReimbursement) {
+        const existing = expMap.get(key);
+        if (existing) {
+          existing.spent = Math.max(0, Number((existing.spent - entry.amount).toFixed(2)));
+          if (!existing.transactions.some((t) => t.id === tx.id)) {
+            existing.transactions.push(tx);
+          }
+        } else {
+          expMap.set(key, {
+            category: displayCat,
+            group: meta.group,
+            iconKey: meta.iconKey,
+            spent: 0,
+            transactions: [tx],
+          });
+        }
+      } else if (entry.type === 'income') {
         const existing = incMap.get(key);
         if (existing) {
           existing.earned = Number((existing.earned + entry.amount).toFixed(2));
@@ -1703,7 +1780,9 @@ export function getUnbudgetedTransactionsForMonth(
     }
   }
 
-  const unbudgetedExpenseGroups = Array.from(expMap.values()).sort((a, b) => b.spent - a.spent);
+  const unbudgetedExpenseGroups = Array.from(expMap.values())
+    .filter((g) => g.spent > 0)
+    .sort((a, b) => b.spent - a.spent);
   const unbudgetedIncomeGroups = Array.from(incMap.values()).sort((a, b) => b.earned - a.earned);
   const totalUnbudgetedExpenses = Number(
     unbudgetedExpenseGroups.reduce((sum, g) => sum + g.spent, 0).toFixed(2)
@@ -1722,14 +1801,10 @@ export function getUnbudgetedTransactionsForMonth(
 
 /**
  * Computes Classic Mint / Monarch Rollover Budget status for each budgeted category.
- * - Normalizes category matching (case-insensitive, trimmed, and keyword/alias aware).
- * - Sums outflows (expense) into `spent` for Expense categories and inflows (income) into `spent` for Income categories.
- * - Fixes the Phantom Rollover Bug: never auto-generates a prior-month rollover if no prior-month transaction history
- *   existed (`prevSpent === 0`) unless the user explicitly configured `lastMonthCarryover`.
- * Color logic:
- * - Emerald green when under 80% (< 80)
- * - Amber yellow between 80%–100% (>= 80 && <= 100)
- * - Crimson red when over 100% (> 100, displaying "Over by $X")
+ * - Groups transactions by `tx.budgetMonth || tx.date.slice(0, 7)`.
+ * - Supports reimbursement rollback (`netSpent = Math.max(0, grossSpent - reimbursements)`).
+ * - Supports optional `allowNegativeRollover` so overspending can carry forward when enabled (clamped >= 0 when disabled).
+ * - Preserves Phantom Rollover fix when prior month had zero activity and no manual `lastMonthCarryover`.
  */
 export function computeBudgetStatuses(
   budgets: BudgetCategory[],
@@ -1737,12 +1812,15 @@ export function computeBudgetStatuses(
   currentMonthPrefix: string, // e.g., "2026-12"
   previousMonthPrefix: string // e.g., "2026-11"
 ): BudgetComputedStatus[] {
-  const currentAmountByBudgetId: Record<string, number> = {};
-  const prevAmountByBudgetId: Record<string, number> = {};
+  const currentGrossByBudgetId: Record<string, number> = {};
+  const currentReimbByBudgetId: Record<string, number> = {};
+  const prevGrossByBudgetId: Record<string, number> = {};
+  const prevReimbByBudgetId: Record<string, number> = {};
 
   for (const tx of transactions) {
-    const isCurr = tx.date.startsWith(currentMonthPrefix);
-    const isPrev = tx.date.startsWith(previousMonthPrefix);
+    const effectiveMonth = getEffectiveBudgetMonth(tx);
+    const isCurr = effectiveMonth === currentMonthPrefix;
+    const isPrev = effectiveMonth === previousMonthPrefix;
     if (!isCurr && !isPrev) continue;
 
     const entries = getTransactionCategoryAmounts(tx);
@@ -1755,32 +1833,64 @@ export function computeBudgetStatuses(
       );
       if (!matchedBudget) continue;
 
+      const isReimb = Boolean(tx.isReimbursement);
       if (isCurr) {
-        currentAmountByBudgetId[matchedBudget.id] =
-          (currentAmountByBudgetId[matchedBudget.id] || 0) + entry.amount;
+        if (isReimb) {
+          currentReimbByBudgetId[matchedBudget.id] =
+            (currentReimbByBudgetId[matchedBudget.id] || 0) + entry.amount;
+        } else {
+          currentGrossByBudgetId[matchedBudget.id] =
+            (currentGrossByBudgetId[matchedBudget.id] || 0) + entry.amount;
+        }
       } else if (isPrev) {
-        prevAmountByBudgetId[matchedBudget.id] =
-          (prevAmountByBudgetId[matchedBudget.id] || 0) + entry.amount;
+        if (isReimb) {
+          prevReimbByBudgetId[matchedBudget.id] =
+            (prevReimbByBudgetId[matchedBudget.id] || 0) + entry.amount;
+        } else {
+          prevGrossByBudgetId[matchedBudget.id] =
+            (prevGrossByBudgetId[matchedBudget.id] || 0) + entry.amount;
+        }
       }
     }
   }
 
   return budgets.map((b) => {
     const meta = resolveCategoryMetadata(b.category, b.group, b.iconKey);
-    const spent = Number((currentAmountByBudgetId[b.id] || 0).toFixed(2));
-    const prevSpent = Number((prevAmountByBudgetId[b.id] || 0).toFixed(2));
+    const grossSpent = Number((currentGrossByBudgetId[b.id] || 0).toFixed(2));
+    const reimbursementTotal = Number((currentReimbByBudgetId[b.id] || 0).toFixed(2));
+    const spent = !meta.isIncome
+      ? Math.max(0, Number((grossSpent - reimbursementTotal).toFixed(2)))
+      : grossSpent;
+
+    const prevGross = Number((prevGrossByBudgetId[b.id] || 0).toFixed(2));
+    const prevReimb = Number((prevReimbByBudgetId[b.id] || 0).toFixed(2));
+    const prevSpent = !meta.isIncome
+      ? Math.max(0, Number((prevGross - prevReimb).toFixed(2)))
+      : prevGross;
 
     let rolloverAmount = 0;
-    if (b.rolloverEnabled && !meta.isIncome) {
+    const allowNeg = Boolean(b.allowNegativeRollover);
+    if (!meta.isIncome) {
       if (typeof b.lastMonthCarryover === 'number') {
-        rolloverAmount = b.lastMonthCarryover;
-      } else if (prevSpent > 0) {
-        // Only carry over unused budget from the prior month if there was actual tracked spend in that prior month
-        rolloverAmount = Math.max(0, Number((b.monthlyLimit - prevSpent).toFixed(2)));
+        const rawCarry = Number(b.lastMonthCarryover.toFixed(2));
+        if (b.rolloverEnabled) {
+          rolloverAmount = allowNeg ? rawCarry : Math.max(0, rawCarry);
+        } else if (allowNeg) {
+          rolloverAmount = Math.min(0, rawCarry);
+        }
+      } else if (prevGross > 0 || prevReimb > 0) {
+        const rawDelta = Number((b.monthlyLimit - prevSpent).toFixed(2));
+        if (b.rolloverEnabled && allowNeg) {
+          rolloverAmount = rawDelta;
+        } else if (b.rolloverEnabled) {
+          rolloverAmount = Math.max(0, rawDelta);
+        } else if (allowNeg) {
+          rolloverAmount = Math.min(0, rawDelta);
+        }
       }
     }
 
-    const effectiveLimit = Number((b.monthlyLimit + rolloverAmount).toFixed(2));
+    const effectiveLimit = Math.max(0, Number((b.monthlyLimit + rolloverAmount).toFixed(2)));
     const rawPercent = effectiveLimit > 0 ? (spent / effectiveLimit) * 100 : spent > 0 ? 100 : 0;
     const percentUsed = Number(rawPercent.toFixed(1));
     const remaining = Math.max(0, Number((effectiveLimit - spent).toFixed(2)));
@@ -1809,6 +1919,10 @@ export function computeBudgetStatuses(
       percentUsed,
       colorState,
       rolloverEnabled: b.rolloverEnabled,
+      allowNegativeRollover: allowNeg,
+      previousMonthRolloverDelta: rolloverAmount,
+      grossSpent,
+      reimbursementTotal,
       group: meta.group,
       iconKey: meta.iconKey,
       isIncome: meta.isIncome,
@@ -1818,6 +1932,7 @@ export function computeBudgetStatuses(
 
 /**
  * Calculates cumulative daily spending curve for current month vs. previous month (days 1..30).
+ * Respects `tx.budgetMonth` overrides and subtracts reimbursements (`isReimbursement`) from spending.
  */
 export function computeMonthlySpendingComparison(
   transactions: Transaction[],
@@ -1828,14 +1943,23 @@ export function computeMonthlySpendingComparison(
   const lastMonthDaily = new Array(32).fill(0);
 
   for (const tx of transactions) {
-    if (tx.type !== 'expense' || tx.category === 'Transfer') continue;
-    const dayNum = parseInt(tx.date.slice(8, 10), 10);
+    if (tx.category === 'Transfer') continue;
+    const isSpendingOutflow = tx.type === 'expense';
+    const isReimbCredit = Boolean(tx.isReimbursement);
+    if (!isSpendingOutflow && !isReimbCredit) continue;
+
+    const effectiveMonth = getEffectiveBudgetMonth(tx);
+    const dayNum =
+      tx.budgetMonth && tx.budgetMonth !== (tx.date || '').slice(0, 7)
+        ? 1
+        : parseInt(tx.date.slice(8, 10), 10);
     if (isNaN(dayNum) || dayNum < 1 || dayNum > 31) continue;
 
-    if (tx.date.startsWith(currentMonthPrefix)) {
-      thisMonthDaily[dayNum] += tx.amount;
-    } else if (tx.date.startsWith(previousMonthPrefix)) {
-      lastMonthDaily[dayNum] += tx.amount;
+    const delta = isReimbCredit ? -tx.amount : tx.amount;
+    if (effectiveMonth === currentMonthPrefix) {
+      thisMonthDaily[dayNum] += delta;
+    } else if (effectiveMonth === previousMonthPrefix) {
+      lastMonthDaily[dayNum] += delta;
     }
   }
 
@@ -1849,8 +1973,8 @@ export function computeMonthlySpendingComparison(
     result.push({
       day: `Day ${d}`,
       dayNum: d,
-      thisMonth: Number(cumThis.toFixed(2)),
-      lastMonth: Number(cumLast.toFixed(2)),
+      thisMonth: Math.max(0, Number(cumThis.toFixed(2))),
+      lastMonth: Math.max(0, Number(cumLast.toFixed(2))),
     });
   }
 
@@ -3054,7 +3178,8 @@ export function computeCircularHealthMetrics(
   accounts: Account[],
   transactions: Transaction[],
   budgetStatuses: BudgetComputedStatus[],
-  currentMonthPrefix: string
+  currentMonthPrefix: string,
+  properties: PropertyAsset[] = []
 ): CircularHealthMetrics {
   const totalBudgetCategories = budgetStatuses.length;
   const categoriesUnderLimit = budgetStatuses.filter((b) => b.percentUsed <= 100).length;
@@ -3067,11 +3192,18 @@ export function computeCircularHealthMetrics(
   let monthlyIncome = 0;
   let monthlyExpenses = 0;
   for (const tx of transactions) {
-    if (!tx.date.startsWith(currentMonthPrefix) || tx.category === 'Transfer') continue;
+    if (getEffectiveBudgetMonth(tx) !== currentMonthPrefix || tx.category === 'Transfer') continue;
     const amt = Number.isFinite(tx.amount) ? tx.amount : 0;
-    if (tx.type === 'income') monthlyIncome += amt;
-    else monthlyExpenses += amt;
+    if (tx.isReimbursement) {
+      // Reimbursements reduce monthly spending without inflating earned monthly income
+      monthlyExpenses -= amt;
+    } else if (tx.type === 'income') {
+      monthlyIncome += amt;
+    } else {
+      monthlyExpenses += amt;
+    }
   }
+  monthlyExpenses = Math.max(0, monthlyExpenses);
 
   const monthlyNetSavings = Number((monthlyIncome - monthlyExpenses).toFixed(2));
   const rawSavingsRate =
@@ -3080,7 +3212,7 @@ export function computeCircularHealthMetrics(
     ? Number(Math.max(0, Math.min(100, rawSavingsRate)).toFixed(1))
     : 0;
 
-  const nw = calculateNetWorth(accounts);
+  const nw = calculateNetWorth(accounts, properties);
   const rawCashToDebt =
     nw.creditDebtTotal > 0 ? nw.cashTotal / nw.creditDebtTotal : 0;
   const cashToDebtRatio = Number.isFinite(rawCashToDebt)
@@ -3132,9 +3264,10 @@ export const TWELVE_MONTH_SCHEDULE: Array<{ yearMonth: string; month: string }> 
  */
 export function compute12MonthNetWorthTimeline(
   accounts: Account[],
-  transactions: Transaction[]
+  transactions: Transaction[],
+  properties: PropertyAsset[] = []
 ): NetWorthHistoryBucket[] {
-  const live = calculateNetWorth(accounts);
+  const live = calculateNetWorth(accounts, properties);
 
   // Count transactions and net surplus per YYYY-MM (Transfer transactions are neutral to income/expenses)
   const monthStats = TWELVE_MONTH_SCHEDULE.map(({ yearMonth, month }) => {
@@ -3146,8 +3279,13 @@ export function compute12MonthNetWorthTimeline(
         txCount++;
         if (tx.category === 'Transfer') continue;
         const amt = Number.isFinite(tx.amount) ? tx.amount : 0;
-        if (tx.type === 'income') income += amt;
-        else expenses += amt;
+        if (tx.isReimbursement) {
+          expenses = Math.max(0, expenses - amt);
+        } else if (tx.type === 'income') {
+          income += amt;
+        } else {
+          expenses += amt;
+        }
       }
     }
     return {
@@ -3986,5 +4124,115 @@ export function extractReadableTextFromPdfBase64(fileBase64: string): string {
   } catch {
     return '';
   }
+}
+
+export function getSubscriptionMonthlyEquivalent(sub: SubscriptionItem): number {
+  const amt = Number.isFinite(sub.amount) ? Math.max(0, sub.amount) : 0;
+  if (sub.cycle === 'annual') return Number((amt / 12).toFixed(2));
+  if (sub.cycle === 'quarterly') return Number((amt / 3).toFixed(2));
+  return Number(amt.toFixed(2));
+}
+
+export function computeSubscriptionSummary(subscriptions: SubscriptionItem[]): {
+  activeCount: number;
+  monthlyEquivalentCost: number;
+  annualizedRunRate: number;
+} {
+  const active = subscriptions.filter((s) => s.status === 'active');
+  const monthlyEquivalentCost = Number(
+    active.reduce((sum, s) => sum + getSubscriptionMonthlyEquivalent(s), 0).toFixed(2)
+  );
+  const annualizedRunRate = Number((monthlyEquivalentCost * 12).toFixed(2));
+  return {
+    activeCount: active.length,
+    monthlyEquivalentCost,
+    annualizedRunRate,
+  };
+}
+
+export function advanceSubscriptionRenewalDate(
+  isoDate: string,
+  cycle: SubscriptionBillingCycle
+): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((isoDate || '').trim());
+  if (!m) return isoDate;
+  const year = parseInt(m[1], 10);
+  const monthIdx = parseInt(m[2], 10) - 1;
+  const day = parseInt(m[3], 10);
+  const addMonths = cycle === 'annual' ? 12 : cycle === 'quarterly' ? 3 : 1;
+  const targetYear = year + Math.floor((monthIdx + addMonths) / 12);
+  const targetMonthIdx = (monthIdx + addMonths) % 12;
+  const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonthIdx + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(day, daysInTargetMonth);
+  return `${targetYear}-${String(targetMonthIdx + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+}
+
+export function getDaysUntilIsoDate(targetIso: string, referenceIso?: string): number {
+  const refStr = referenceIso || new Date().toISOString().slice(0, 10);
+  const tMs = parseIsoDateUtcMs(targetIso);
+  const rMs = parseIsoDateUtcMs(refStr);
+  if (!Number.isFinite(tMs) || !Number.isFinite(rMs)) return Infinity;
+  return Math.round((tMs - rMs) / 86400000);
+}
+
+export function getUpcomingRenewalSubscriptions(
+  subscriptions: SubscriptionItem[],
+  referenceIso?: string
+): Array<{ subscription: SubscriptionItem; daysUntil: number }> {
+  return subscriptions
+    .filter((s) => s.status === 'active')
+    .map((subscription) => {
+      const daysUntil = getDaysUntilIsoDate(subscription.nextRenewalDate, referenceIso);
+      const windowDays =
+        typeof subscription.reminderDaysBefore === 'number'
+          ? subscription.reminderDaysBefore
+          : subscription.cycle === 'annual'
+          ? 7
+          : 3;
+      return { subscription, daysUntil, windowDays };
+    })
+    .filter(({ daysUntil, windowDays }) => daysUntil <= windowDays)
+    .sort((a, b) => a.daysUntil - b.daysUntil)
+    .map(({ subscription, daysUntil }) => ({ subscription, daysUntil }));
+}
+
+export function generateSubscriptionIcs(sub: SubscriptionItem): string {
+  const dateCompact = (sub.nextRenewalDate || '').replace(/-/g, '') || '20261231';
+  const nextDayMs = parseIsoDateUtcMs(sub.nextRenewalDate) + 86400000;
+  const dtEndCompact = Number.isFinite(nextDayMs)
+    ? new Date(nextDayMs).toISOString().slice(0, 10).replace(/-/g, '')
+    : dateCompact;
+  const remindDays = Math.max(0, Math.round(sub.reminderDaysBefore ?? (sub.cycle === 'annual' ? 7 : 3)));
+  const uid = `${sub.id}-${dateCompact}@greenbar.app`;
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  const escapeIcs = (str: string) =>
+    (str || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//GreenBar Personal Finance//Subscription Reminder//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:${uid}`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${dateCompact}`,
+    `DTEND;VALUE=DATE:${dtEndCompact}`,
+    `SUMMARY:${escapeIcs(`Renewal: ${sub.name} ($${sub.amount.toFixed(2)})`)}`,
+    `DESCRIPTION:${escapeIcs(
+      `GreenBar Subscription Renewal — ${sub.name} (${sub.cycle}, $${sub.amount.toFixed(
+        2
+      )}, Auto-Renew: ${sub.autoRenew ? 'ON' : 'OFF'})`
+    )}`,
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${escapeIcs(`${sub.name} renews soon ($${sub.amount.toFixed(2)})`)}`,
+    `TRIGGER:-P${remindDays}D`,
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  return `${lines.join('\r\n')}\r\n`;
 }
 

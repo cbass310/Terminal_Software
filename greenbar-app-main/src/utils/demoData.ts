@@ -5,6 +5,8 @@ import type {
   FinancialGoal,
   InvestmentHolding,
   MerchantRule,
+  PropertyAsset,
+  SubscriptionItem,
   Transaction,
 } from '../types/finance.ts';
 
@@ -726,6 +728,44 @@ export const INITIAL_BILL_REMINDERS: BillReminder[] = [
     category: 'Health & Fitness',
     autopay: true,
     isPaid: false,
+  },
+];
+
+export const INITIAL_PROPERTIES: PropertyAsset[] = [];
+
+export const INITIAL_SUBSCRIPTIONS: SubscriptionItem[] = [
+  {
+    id: 'sub-demo-equinox',
+    name: 'Equinox All-Access Membership',
+    amount: 245.0,
+    cycle: 'monthly',
+    nextRenewalDate: '2026-12-23',
+    reminderDaysBefore: 3,
+    autoRenew: true,
+    status: 'active',
+    category: 'Health & Fitness',
+  },
+  {
+    id: 'sub-demo-prime',
+    name: 'Amazon Prime Annual',
+    amount: 139.0,
+    cycle: 'annual',
+    nextRenewalDate: '2026-12-27',
+    reminderDaysBefore: 7,
+    autoRenew: true,
+    status: 'active',
+    category: 'Shopping',
+  },
+  {
+    id: 'sub-demo-icloud',
+    name: 'Apple One Family',
+    amount: 25.95,
+    cycle: 'monthly',
+    nextRenewalDate: '2027-01-05',
+    reminderDaysBefore: 3,
+    autoRenew: true,
+    status: 'active',
+    category: 'Utilities',
   },
 ];
 

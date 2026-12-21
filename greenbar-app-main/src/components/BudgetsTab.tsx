@@ -59,9 +59,11 @@ import {
   AVAILABLE_BUDGET_ICON_KEYS,
   BUDGET_CATEGORY_GROUPS,
   computeBudgetStatuses,
+  getEffectiveBudgetMonth,
   getMatchingTransactionsForBudget,
   getUnbudgetedTransactionsForMonth,
   resolveCategoryMetadata,
+  shiftYearMonth,
 } from '../utils/financeEngine';
 import { formatCurrency } from './OverviewTab';
 
@@ -72,13 +74,15 @@ interface BudgetsTabProps {
   goals?: FinancialGoal[];
   categories?: string[];
   onToggleRollover: (budgetId: string) => void;
+  onToggleNegativeRollover?: (budgetId: string) => void;
   onUpdateLimit: (budgetId: string, newLimit: number) => void;
   onAddBudgetCategory: (
     category: string,
     monthlyLimit: number,
     rolloverEnabled: boolean,
     group?: string,
-    iconKey?: string
+    iconKey?: string,
+    allowNegativeRollover?: boolean
   ) => void;
   onDeleteBudgetCategory?: (budgetId: string) => void;
   onUpdateTransaction?: (updatedTx: Transaction, createRule: boolean) => void;
@@ -230,6 +234,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
   goals = [],
   categories = [],
   onToggleRollover,
+  onToggleNegativeRollover,
   onUpdateLimit,
   onAddBudgetCategory,
   onDeleteBudgetCategory,
@@ -271,6 +276,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
   const [customIconKey, setCustomIconKey] = useState<string>('key');
   const [newMonthlyLimit, setNewMonthlyLimit] = useState('');
   const [newRollover, setNewRollover] = useState(true);
+  const [newAllowNegativeRollover, setNewAllowNegativeRollover] = useState(false);
   const [formError, setFormError] = useState('');
 
   const previousMonthPrefix = useMemo(
@@ -441,6 +447,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
     return found.transactions.map((tx) => ({
       transaction: tx,
       matchedAmount: tx.amount,
+      isReimbursement: Boolean(tx.isReimbursement),
     }));
   }, [drillDownTarget, budgets, transactions, selectedMonthPrefix, unbudgetedData]);
 
@@ -475,11 +482,13 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
           : ''
       );
       setNewRollover(!preset.isIncome);
+      setNewAllowNegativeRollover(false);
     } else {
       setAddModalMode('preinstalled');
       setSelectedPreinstalled(null);
       setNewMonthlyLimit('');
       setNewRollover(true);
+      setNewAllowNegativeRollover(false);
     }
     setPreinstalledSearch('');
     setCustomCategoryName('');
@@ -531,7 +540,8 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
       Number(parsedLimit.toFixed(2)),
       chosenGroup === 'Income' ? false : newRollover,
       chosenGroup,
-      chosenIcon
+      chosenIcon,
+      chosenGroup === 'Income' ? false : newAllowNegativeRollover
     );
     setShowAddModal(false);
   };
@@ -709,21 +719,51 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                 />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                   <span className="font-semibold text-sm truncate">{b.category}</span>
-                  {!isIncome && b.rolloverEnabled && (
+                  {!isIncome && (b.rolloverEnabled || b.allowNegativeRollover) && (
                     <span
                       className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
-                        retroDark
+                        b.rolloverAmount < 0
+                          ? retroDark
+                            ? 'bg-rose-950/80 text-rose-300 border border-rose-800/60'
+                            : 'bg-rose-50 text-rose-700 border border-rose-200'
+                          : retroDark
                           ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/60'
                           : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                       }`}
                     >
                       <RotateCcw className="w-2.5 h-2.5" />
-                      {b.rolloverAmount > 0 ? `+${formatCurrency(b.rolloverAmount)}` : 'Rollover'}
+                      {b.rolloverAmount > 0
+                        ? `+${formatCurrency(b.rolloverAmount)}`
+                        : b.rolloverAmount < 0
+                        ? `-${formatCurrency(Math.abs(b.rolloverAmount))}`
+                        : 'Rollover'}
                     </span>
                   )}
                 </div>
+                {!isIncome && b.rolloverAmount !== 0 && (
+                  <p
+                    className={`text-[10px] truncate mt-0.5 ${
+                      b.rolloverAmount < 0
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : 'text-emerald-600 dark:text-emerald-400'
+                    }`}
+                  >
+                    {formatCurrency(b.baseLimit)}{' '}
+                    {b.rolloverAmount >= 0
+                      ? `+ ${formatCurrency(b.rolloverAmount)} rollover`
+                      : `− ${formatCurrency(Math.abs(b.rolloverAmount))} overspend`}{' '}
+                    = {formatCurrency(b.effectiveLimit)}
+                  </p>
+                )}
+                {!isIncome && (b.reimbursementTotal || 0) > 0 && (
+                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 truncate mt-0.5">
+                    {formatCurrency(b.grossSpent ?? b.spent)} spent −{' '}
+                    {formatCurrency(b.reimbursementTotal || 0)} reimbursed ={' '}
+                    {formatCurrency(b.spent)} net
+                  </p>
+                )}
               </div>
             </div>
             <div className="shrink-0">
@@ -791,10 +831,26 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                 </button>
               )}
             </div>
-            <div className="text-slate-500 dark:text-slate-400">
-              Actual:{' '}
-              <span className="font-mono font-semibold text-slate-800 dark:text-slate-100">
-                {formatCurrency(b.spent)}
+            <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+              {!isIncome && onToggleNegativeRollover && (
+                <button
+                  type="button"
+                  onClick={() => onToggleNegativeRollover(b.id)}
+                  title="Roll over prior-month overspending into next month"
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
+                    b.allowNegativeRollover
+                      ? 'border-amber-400/60 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      : 'border-slate-300 dark:border-slate-700 text-slate-400'
+                  }`}
+                >
+                  Overspend Carry
+                </button>
+              )}
+              <span>
+                Actual:{' '}
+                <span className="font-mono font-semibold text-slate-800 dark:text-slate-100">
+                  {formatCurrency(b.spent)}
+                </span>
               </span>
             </div>
           </div>
@@ -813,7 +869,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
               />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="font-semibold text-sm truncate">{b.category}</span>
                 {!isIncome && (
                   <button
@@ -824,19 +880,48 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                     }}
                     title={
                       b.rolloverEnabled
-                        ? 'Rollover enabled (only carries over when prior month had tracked history). Click to toggle.'
+                        ? 'Rollover enabled (carries over unused budget when prior month had history). Click to toggle.'
                         : 'Rollover disabled. Click to enable.'
                     }
                     className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold transition-opacity shrink-0 ${
                       b.rolloverEnabled
-                        ? retroDark
+                        ? b.rolloverAmount < 0
+                          ? retroDark
+                            ? 'bg-rose-950/80 text-rose-300 border border-rose-800/60'
+                            : 'bg-rose-50 text-rose-700 border border-rose-200'
+                          : retroDark
                           ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/60'
                           : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                         : 'opacity-0 group-hover:opacity-100 text-slate-400 hover:text-slate-600'
                     }`}
                   >
                     <RotateCcw className="w-2.5 h-2.5" />
-                    {b.rolloverAmount > 0 ? `+${formatCurrency(b.rolloverAmount)}` : 'Rollover'}
+                    {b.rolloverAmount > 0
+                      ? `+${formatCurrency(b.rolloverAmount)}`
+                      : b.rolloverAmount < 0
+                      ? `-${formatCurrency(Math.abs(b.rolloverAmount))}`
+                      : 'Rollover'}
+                  </button>
+                )}
+                {!isIncome && onToggleNegativeRollover && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleNegativeRollover(b.id);
+                    }}
+                    title={
+                      b.allowNegativeRollover
+                        ? 'Roll over overspending ON: prior-month overages reduce next month limit. Click to disable.'
+                        : 'Roll over overspending OFF (clamped >= $0). Click to carry over overages.'
+                    }
+                    className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold transition-opacity shrink-0 border ${
+                      b.allowNegativeRollover
+                        ? 'border-amber-400/60 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        : 'opacity-0 group-hover:opacity-100 border-slate-200 dark:border-slate-700 text-slate-400 hover:text-slate-600'
+                    }`}
+                  >
+                    {b.allowNegativeRollover ? 'Roll Overspend: ON' : 'Roll Overspend'}
                   </button>
                 )}
                 {onDeleteBudgetCategory && (
@@ -856,9 +941,22 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                   </button>
                 )}
               </div>
-              {b.rolloverEnabled && b.rolloverAmount > 0 && (
+              {b.rolloverAmount > 0 && (
                 <p className="text-[10px] text-emerald-600 dark:text-emerald-400 truncate">
-                  Includes {formatCurrency(b.rolloverAmount)} prior-month rollover
+                  {formatCurrency(b.baseLimit)} + {formatCurrency(b.rolloverAmount)} prior-month rollover ={' '}
+                  {formatCurrency(b.effectiveLimit)}
+                </p>
+              )}
+              {b.rolloverAmount < 0 && (
+                <p className="text-[10px] text-rose-600 dark:text-rose-400 truncate">
+                  {formatCurrency(b.baseLimit)} − {formatCurrency(Math.abs(b.rolloverAmount))} overspend carryover ={' '}
+                  {formatCurrency(b.effectiveLimit)}
+                </p>
+              )}
+              {!isIncome && (b.reimbursementTotal || 0) > 0 && (
+                <p className="text-[10px] text-emerald-600 dark:text-emerald-400 truncate">
+                  {formatCurrency(b.grossSpent ?? b.spent)} spent −{' '}
+                  {formatCurrency(b.reimbursementTotal || 0)} reimbursed = {formatCurrency(b.spent)} net
                 </p>
               )}
             </div>
@@ -2233,10 +2331,17 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                     {drillDownTransactions.length === 1 ? 'transaction' : 'transactions'} ·{' '}
                     <strong className="font-mono">
                       {formatCurrency(
-                        drillDownTransactions.reduce((s, item) => s + item.matchedAmount, 0)
+                        Math.max(
+                          0,
+                          drillDownTransactions.reduce(
+                            (s, item) =>
+                              s + (item.isReimbursement ? -item.matchedAmount : item.matchedAmount),
+                            0
+                          )
+                        )
                       )}
                     </strong>{' '}
-                    {drillDownTarget.isIncome ? 'earned' : 'spent'}
+                    {drillDownTarget.isIncome ? 'earned' : 'net spent'}
                   </p>
                 </div>
               </div>
@@ -2281,8 +2386,12 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                   </p>
                 </div>
               ) : (
-                drillDownTransactions.map(({ transaction: tx, matchedAmount }) => {
+                drillDownTransactions.map(({ transaction: tx, matchedAmount, isReimbursement }) => {
                   const applyToFuture = applyRuleByTxId[tx.id] ?? true;
+                  const txMonth = (tx.date || '').slice(0, 7);
+                  const effMonth = getEffectiveBudgetMonth(tx);
+                  const hasMonthOverride = Boolean(tx.budgetMonth && tx.budgetMonth !== txMonth);
+                  const nextMonth = shiftYearMonth(effMonth, 1);
 
                   return (
                     <div
@@ -2295,82 +2404,135 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="text-sm font-bold truncate">{tx.cleanMerchant}</p>
-                          <p className="text-[11px] text-slate-400 truncate font-mono">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-sm font-bold truncate">{tx.cleanMerchant}</p>
+                            {isReimbursement && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                Reimbursement / Payback
+                              </span>
+                            )}
+                            {hasMonthOverride && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                                Budgeted: {formatMonthLabel(effMonth)}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-slate-400 truncate font-mono mt-0.5">
                             {tx.date} · {tx.accountName} · {tx.rawDescription}
                           </p>
                         </div>
                         <span
                           className={`font-mono text-sm font-bold shrink-0 ${
-                            tx.type === 'income'
+                            tx.type === 'income' || isReimbursement
                               ? 'text-emerald-600 dark:text-emerald-400'
                               : ''
                           }`}
                         >
-                          {tx.type === 'income' ? '+' : '-'}
+                          {tx.type === 'income' || isReimbursement ? '+' : '-'}
                           {formatCurrency(matchedAmount)}
                         </span>
                       </div>
 
-                      {/* Quick Recategorize + "Apply to all future transactions from this merchant" */}
+                      {/* Quick Recategorize + Month Rollover + "Apply to all future transactions from this merchant" */}
                       {onUpdateTransaction && (
                         <div
-                          className={`pt-2.5 border-t flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 ${
+                          className={`pt-2.5 border-t space-y-2 ${
                             retroDark ? 'border-slate-800' : 'border-slate-200/70'
                           }`}
                         >
-                          <div className="flex items-center gap-2">
-                            <span className="text-[11px] font-semibold text-slate-400">
-                              Category:
-                            </span>
-                            <select
-                              value={tx.category}
-                              onChange={(e) => {
-                                const nextCategory = e.target.value;
-                                const nextMeta = resolveCategoryMetadata(nextCategory);
-                                const updatedTx: Transaction = {
-                                  ...tx,
-                                  category: nextCategory,
-                                  type: nextMeta.isIncome ? 'income' : tx.type,
-                                  ruleApplied: applyToFuture ? true : tx.ruleApplied,
-                                };
-                                onUpdateTransaction(updatedTx, applyToFuture);
-                                setRecentRuleBanner(
-                                  applyToFuture
-                                    ? `Moved "${tx.cleanMerchant}" to ${nextCategory} and saved rule for all future transactions.`
-                                    : `Moved "${tx.cleanMerchant}" to ${nextCategory}.`
-                                );
-                              }}
-                              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${
-                                retroDark
-                                  ? 'bg-slate-900 border-slate-700 text-slate-100'
-                                  : 'bg-white border-slate-300 text-slate-800'
-                              }`}
-                            >
-                              {BUDGET_CATEGORY_GROUPS.map((grp) => (
-                                <optgroup key={grp.group} label={grp.group}>
-                                  {grp.subcategories.map((sub) => (
-                                    <option key={sub.name} value={sub.name}>
-                                      {sub.name}
-                                    </option>
-                                  ))}
+                          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11px] font-semibold text-slate-400">
+                                Category:
+                              </span>
+                              <select
+                                value={tx.category}
+                                onChange={(e) => {
+                                  const nextCategory = e.target.value;
+                                  const nextMeta = resolveCategoryMetadata(nextCategory);
+                                  const updatedTx: Transaction = {
+                                    ...tx,
+                                    category: nextCategory,
+                                    type: tx.isReimbursement
+                                      ? 'income'
+                                      : nextMeta.isIncome
+                                      ? 'income'
+                                      : tx.type,
+                                    ruleApplied: applyToFuture ? true : tx.ruleApplied,
+                                  };
+                                  onUpdateTransaction(updatedTx, applyToFuture);
+                                  setRecentRuleBanner(
+                                    applyToFuture
+                                      ? `Moved "${tx.cleanMerchant}" to ${nextCategory} and saved rule for all future transactions.`
+                                      : `Moved "${tx.cleanMerchant}" to ${nextCategory}.`
+                                  );
+                                }}
+                                className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+                                  retroDark
+                                    ? 'bg-slate-900 border-slate-700 text-slate-100'
+                                    : 'bg-white border-slate-300 text-slate-800'
+                                }`}
+                              >
+                                {BUDGET_CATEGORY_GROUPS.map((grp) => (
+                                  <optgroup key={grp.group} label={grp.group}>
+                                    {grp.subcategories.map((sub) => (
+                                      <option key={sub.name} value={sub.name}>
+                                        {sub.name}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                ))}
+                                <optgroup label="Other & Legacy Categories">
+                                  {allCategoryOptions
+                                    .filter(
+                                      (c) =>
+                                        !BUDGET_CATEGORY_GROUPS.some((g) =>
+                                          g.subcategories.some((s) => s.name === c)
+                                        )
+                                    )
+                                    .map((c) => (
+                                      <option key={c} value={c}>
+                                        {c}
+                                      </option>
+                                    ))}
                                 </optgroup>
-                              ))}
-                              <optgroup label="Other & Legacy Categories">
-                                {allCategoryOptions
-                                  .filter(
-                                    (c) =>
-                                      !BUDGET_CATEGORY_GROUPS.some((g) =>
-                                        g.subcategories.some((s) => s.name === c)
-                                      )
-                                  )
-                                  .map((c) => (
-                                    <option key={c} value={c}>
-                                      {c}
-                                    </option>
-                                  ))}
-                              </optgroup>
-                            </select>
+                              </select>
+                            </div>
+
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onUpdateTransaction(
+                                    { ...tx, budgetMonth: nextMonth },
+                                    false
+                                  );
+                                  setRecentRuleBanner(
+                                    `Rolled "${tx.cleanMerchant}" to ${formatMonthLabel(nextMonth)} budget.`
+                                  );
+                                }}
+                                className="px-2 py-1 rounded-md text-[11px] font-semibold bg-sky-500/15 text-sky-600 dark:text-sky-400 hover:bg-sky-500/25"
+                              >
+                                Roll to Next Month
+                              </button>
+                              {hasMonthOverride && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onUpdateTransaction(
+                                      { ...tx, budgetMonth: undefined },
+                                      false
+                                    );
+                                    setRecentRuleBanner(
+                                      `Reset "${tx.cleanMerchant}" back to ${formatMonthLabel(txMonth)}.`
+                                    );
+                                  }}
+                                  className="px-2 py-1 rounded-md text-[11px] font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                                >
+                                  Reset to Transaction Month
+                                </button>
+                              )}
+                            </div>
                           </div>
 
                           <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 cursor-pointer select-none">
@@ -2661,8 +2823,8 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                   />
                 </div>
 
-                <div className="flex flex-col justify-end">
-                  <label className="inline-flex items-center gap-2.5 cursor-pointer select-none py-2">
+                <div className="flex flex-col justify-end space-y-2">
+                  <label className="inline-flex items-center gap-2.5 cursor-pointer select-none py-1">
                     <input
                       type="checkbox"
                       checked={newRollover}
@@ -2679,6 +2841,24 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                       </span>
                       <span className="text-[11px] text-slate-400 block">
                         Starts at $0.00 rollover for new categories (no phantom prior-month carryover).
+                      </span>
+                    </div>
+                  </label>
+                  <label className="inline-flex items-center gap-2.5 cursor-pointer select-none py-1">
+                    <input
+                      type="checkbox"
+                      checked={newAllowNegativeRollover}
+                      disabled={
+                        (addModalMode === 'preinstalled' && selectedPreinstalled?.isIncome) ||
+                        (addModalMode === 'custom' && customGroup === 'Income')
+                      }
+                      onChange={(e) => setNewAllowNegativeRollover(e.target.checked)}
+                      className="rounded border-slate-300 text-amber-500 focus:ring-amber-500"
+                    />
+                    <div>
+                      <span className="text-xs font-semibold block">Roll over overspending</span>
+                      <span className="text-[11px] text-slate-400 block">
+                        Carry prior-month overages forward instead of clamping at $0.
                       </span>
                     </div>
                   </label>

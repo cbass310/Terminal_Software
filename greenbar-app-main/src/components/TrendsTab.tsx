@@ -15,11 +15,12 @@ import {
   Area,
   Legend,
 } from 'recharts';
-import { Account, Transaction } from '../types/finance';
+import { Account, PropertyAsset, Transaction } from '../types/finance';
 import {
   calculateNetWorth,
   compute12MonthNetWorthTimeline,
   formatAxisCurrencyTick,
+  getEffectiveBudgetMonth,
   getTransactionCategoryAmounts,
 } from '../utils/financeEngine';
 import { CURRENT_MONTH_PREFIX } from '../utils/demoData';
@@ -28,6 +29,7 @@ import { formatCurrency } from './OverviewTab';
 interface TrendsTabProps {
   accounts: Account[];
   transactions: Transaction[];
+  properties?: PropertyAsset[];
   retroDark: boolean;
 }
 
@@ -66,6 +68,7 @@ const NET_WORTH_Y_DOMAIN: [(dataMin: number) => number, (dataMax: number) => num
 export const TrendsTab: React.FC<TrendsTabProps> = ({
   accounts,
   transactions,
+  properties = [],
   retroDark,
 }) => {
   const [netWorthHorizon, setNetWorthHorizon] = useState<'6M' | '12M'>('6M');
@@ -75,27 +78,33 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
 
   const palette = retroDark ? CHART_COLORS_RETRO : CHART_COLORS_LIGHT;
 
-  // 1. Spending by Category (Donut chart)
+  // 1. Spending by Category (Donut chart) — groups by budgetMonth and subtracts reimbursements
   const categoryBreakdown = useMemo(() => {
     const totals: Record<string, number> = {};
-    let grandTotal = 0;
 
     for (const tx of transactions) {
-      if (tx.type !== 'expense' || tx.category === 'Transfer') continue;
-      if (spendMonthFilter !== 'ALL' && !tx.date.startsWith(spendMonthFilter)) continue;
+      if (tx.category === 'Transfer') continue;
+      const isSpendingOutflow = tx.type === 'expense';
+      const isReimb = Boolean(tx.isReimbursement);
+      if (!isSpendingOutflow && !isReimb) continue;
+      if (spendMonthFilter !== 'ALL' && getEffectiveBudgetMonth(tx) !== spendMonthFilter) continue;
 
       const entries = getTransactionCategoryAmounts(tx);
       for (const e of entries) {
         if (e.category === 'Transfer') continue;
-        totals[e.category] = (totals[e.category] || 0) + e.amount;
-        grandTotal += e.amount;
+        totals[e.category] = (totals[e.category] || 0) + (isReimb ? -e.amount : e.amount);
       }
     }
 
-    return Object.entries(totals)
+    const positiveEntries = Object.entries(totals)
+      .map(([name, val]) => [name, Math.max(0, Number(val.toFixed(2)))] as const)
+      .filter(([, val]) => val > 0);
+    const grandTotal = positiveEntries.reduce((sum, [, val]) => sum + val, 0);
+
+    return positiveEntries
       .map(([name, value]) => ({
         name,
-        value: Number(value.toFixed(2)),
+        value,
         share: grandTotal > 0 ? Number(((value / grandTotal) * 100).toFixed(1)) : 0,
       }))
       .sort((a, b) => b.value - a.value);
@@ -109,9 +118,14 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
       let inc = 0;
       let exp = 0;
       for (const tx of transactions) {
-        if (!tx.date.startsWith(prefix) || tx.category === 'Transfer') continue;
-        if (tx.type === 'income') inc += tx.amount;
-        else exp += tx.amount;
+        if (getEffectiveBudgetMonth(tx) !== prefix || tx.category === 'Transfer') continue;
+        if (tx.isReimbursement) {
+          exp = Math.max(0, exp - tx.amount);
+        } else if (tx.type === 'income') {
+          inc += tx.amount;
+        } else {
+          exp += tx.amount;
+        }
       }
       return {
         income: Number(inc.toFixed(2)),
@@ -182,9 +196,9 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
 
   // 3. Net Worth History over 6 / 12 months anchored to live net worth & statement timeline
   const netWorthHistory = useMemo(() => {
-    const all12 = compute12MonthNetWorthTimeline(accounts, transactions);
+    const all12 = compute12MonthNetWorthTimeline(accounts, transactions, properties);
     return netWorthHorizon === '6M' ? all12.slice(6) : all12;
-  }, [accounts, transactions, netWorthHorizon]);
+  }, [accounts, transactions, properties, netWorthHorizon]);
 
   return (
     <div className="tab-fade-slide-enter space-y-6 min-w-0 max-w-full overflow-x-hidden">

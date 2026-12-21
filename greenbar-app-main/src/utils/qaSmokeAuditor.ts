@@ -6,6 +6,7 @@ import type {
   FinancialGoal,
   InvestmentHolding,
   MerchantRule,
+  PropertyAsset,
   QAApiConfigProbe,
   QASmokeAuditReport,
   QASmokeCheckResult,
@@ -312,6 +313,7 @@ export function runFullQASmokeAudit(params: {
   bills: BillReminder[];
   holdings?: InvestmentHolding[];
   goals?: FinancialGoal[];
+  properties?: PropertyAsset[];
   activeCategories?: string[];
   currentMonthPrefix?: string;
   previousMonthPrefix?: string;
@@ -329,6 +331,7 @@ export function runFullQASmokeAudit(params: {
     bills,
     holdings = INITIAL_HOLDINGS,
     goals = INITIAL_GOALS,
+    properties = [],
     currentMonthPrefix = CURRENT_MONTH_PREFIX,
     previousMonthPrefix = PREVIOUS_MONTH_PREFIX,
     stressTestActive = false,
@@ -364,8 +367,17 @@ export function runFullQASmokeAudit(params: {
     else if (acc.type === 'credit') debtSum += acc.balance;
   }
 
-  const computedNetWorth = Number((cashSum + investmentSum - debtSum).toFixed(2));
-  const engineNetWorth = calculateNetWorth(accounts).netWorth;
+  let propertyAssetSum = 0;
+  let propertyMortgageSum = 0;
+  for (const prop of properties) {
+    if (Number.isFinite(prop.marketValue)) propertyAssetSum += Math.max(0, prop.marketValue);
+    if (Number.isFinite(prop.mortgageBalance)) propertyMortgageSum += Math.max(0, prop.mortgageBalance);
+  }
+
+  const computedNetWorth = Number(
+    (cashSum + investmentSum + propertyAssetSum - debtSum - propertyMortgageSum).toFixed(2)
+  );
+  const engineNetWorth = calculateNetWorth(accounts, properties).netWorth;
   const displayedNetWorth =
     typeof params.displayedNetWorth === 'number' ? params.displayedNetWorth : engineNetWorth;
   const nwDelta = Number(Math.abs(computedNetWorth - displayedNetWorth).toFixed(4));
