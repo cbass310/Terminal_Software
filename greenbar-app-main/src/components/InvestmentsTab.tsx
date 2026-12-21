@@ -59,11 +59,6 @@ const ALLOCATION_COLORS: Record<AssetClass, string> = {
   Cash: '#64748B',
 };
 
-const PORTFOLIO_Y_DOMAIN: [number, (dataMax: number) => number] = [
-  0,
-  (dataMax: number) => (Number.isFinite(dataMax) && dataMax > 0 ? Math.ceil(dataMax * 1.1) : 1000),
-];
-
 export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
   holdings,
   accounts,
@@ -249,7 +244,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#00A86B] hover:bg-[#008f5a] text-white shadow-xs transition-all duration-150 ease-out active:scale-[0.98] cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            + Add / Edit Holding
+            <span>Add / Edit Holding</span>
           </button>
         </div>
       </div>
@@ -436,7 +431,11 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                   tickLine={false}
                 />
                 <YAxis
-                  domain={PORTFOLIO_Y_DOMAIN}
+                  domain={[
+                    0,
+                    (dataMax: number) =>
+                      Math.max(1000, Math.ceil((Number.isFinite(dataMax) ? dataMax : 0) * 1.1)),
+                  ]}
                   tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
                   tick={{ fontSize: 11, fill: darkMode ? '#94A3B8' : '#64748B' }}
                   axisLine={false}
@@ -494,44 +493,49 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
           <h2 className="text-base font-bold">Asset Allocation</h2>
           <p className={`text-xs ${subText} mb-3`}>Diversification by asset class</p>
 
-          <div className="h-44 w-full flex items-center justify-center">
-            {portfolio.allocationBreakdown.some((a) => a.value > 0) ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={portfolio.allocationBreakdown.filter((a) => a.value > 0)}
-                    dataKey="value"
-                    nameKey="assetClass"
-                    innerRadius={45}
-                    outerRadius={70}
-                    paddingAngle={2}
-                    isAnimationActive={false}
-                  >
-                    {portfolio.allocationBreakdown
+          <div className="h-44 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={
+                    portfolio.allocationBreakdown.some((a) => a.value > 0)
+                      ? portfolio.allocationBreakdown.filter((a) => a.value > 0)
+                      : [{ assetClass: 'Cash' as const, value: 1, sharePct: 0 }]
+                  }
+                  dataKey="value"
+                  nameKey="assetClass"
+                  innerRadius={45}
+                  outerRadius={70}
+                  paddingAngle={portfolio.allocationBreakdown.some((a) => a.value > 0) ? 2 : 0}
+                  isAnimationActive={false}
+                >
+                  {portfolio.allocationBreakdown.some((a) => a.value > 0) ? (
+                    portfolio.allocationBreakdown
                       .filter((a) => a.value > 0)
                       .map((entry) => (
                         <Cell
                           key={entry.assetClass}
                           fill={ALLOCATION_COLORS[entry.assetClass]}
                         />
-                      ))}
-                  </Pie>
-                  <Tooltip
-                    formatter={(value) => formatCurrency(Number(value ?? 0))}
-                    contentStyle={{
-                      backgroundColor: darkMode ? '#171717' : '#FFFFFF',
-                      borderColor: darkMode ? '#2E2E2E' : '#E2E8F0',
-                      borderRadius: '0.5rem',
-                      fontSize: '12px',
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <p className={`text-xs ${subText} text-center px-4`}>
-                No investment holdings added yet.
-              </p>
-            )}
+                      ))
+                  ) : (
+                    <Cell
+                      key="empty-allocation-pie"
+                      fill={darkMode ? '#262626' : '#E2E8F0'}
+                    />
+                  )}
+                </Pie>
+                <Tooltip
+                  formatter={(value) => formatCurrency(Number(value ?? 0))}
+                  contentStyle={{
+                    backgroundColor: darkMode ? '#171717' : '#FFFFFF',
+                    borderColor: darkMode ? '#2E2E2E' : '#E2E8F0',
+                    borderRadius: '0.5rem',
+                    fontSize: '12px',
+                  }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
           </div>
 
           <div className="space-y-2 mt-2">
@@ -619,13 +623,6 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/60 dark:divide-[#262626] text-xs">
-              {filteredHoldings.length === 0 && (
-                <tr>
-                  <td colSpan={9} className={`py-10 text-center ${subText}`}>
-                    No investment holdings added yet. Click <strong>+ Add Account</strong>, <strong>Import Brokerage CSV/PDF</strong>, or <strong>+ Add / Edit Holding</strong> above to track your portfolio.
-                  </td>
-                </tr>
-              )}
               {filteredHoldings.map((h) => {
                 const marketValue = Number((h.shares * h.currentPrice).toFixed(2));
                 const gainDollar = Number((marketValue - h.costBasis).toFixed(2));

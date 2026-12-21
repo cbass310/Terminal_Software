@@ -1,3 +1,4 @@
+import { resolveApiUrl } from '../lib/supabase';
 import React, { useState, useEffect } from 'react';
 import {
   X,
@@ -20,6 +21,7 @@ import {
 import {
   Account,
   BankSyncProvider,
+  ImportTransactionRole,
   InvestmentHolding,
   MerchantRule,
   ParsedStatementItem,
@@ -33,17 +35,19 @@ import {
 import {
   buildStripePaymentLinkUrl,
   evaluateLiveBankMarginGuardrail,
-  extractReadableTextFromPdfBase64,
+  extractAccountLast4,
+  flipParsedImportItemsChargesAndRefunds,
   getPlanTierBadgeLabel,
   isDuplicateTransaction,
   launchStripeCheckout,
   MAX_LIVE_BANK_INSTITUTIONS,
-  parseRfc4180Csv,
+  normalizeCategoryKey,
+  parseRfc4180CsvRows,
   parseStatementTextDeterministically,
+  setParsedImportItemRole,
 } from '../utils/financeEngine';
-import { resolveApiUrl } from '../lib/supabase';
-import { isMobileStoreApp, MOBILE_STORE_SYNC_MESSAGE } from '../utils/platform';
 import { SAMPLE_BROKERAGE_CSV, SAMPLE_STATEMENT_CSV } from '../utils/demoData';
+import { isMobileStoreApp, MOBILE_STORE_SYNC_MESSAGE } from '../utils/platform';
 import { formatCurrency } from './OverviewTab';
 
 declare global {
@@ -385,6 +389,10 @@ export const BankSyncModal: React.FC<BankSyncModalProps> = ({
     });
 
     if (!check.hasLiveSyncEntitlement) {
+      if (isMobileStoreApp()) {
+        setErrorMsg(MOBILE_STORE_SYNC_MESSAGE);
+        return;
+      }
       onClose();
       onOpenUpgradeModal();
       return;
@@ -684,6 +692,8 @@ export const BankSyncModal: React.FC<BankSyncModalProps> = ({
   );
 };
 
+export const AUTO_CREATE_ACCOUNT_ID = '__auto_create__';
+
 interface StatementDropModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -695,8 +705,10 @@ interface StatementDropModalProps {
     items: ParsedStatementItem[],
     targetAccountId: string,
     holdings?: InvestmentHolding[],
-    metadata?: ParsedStatementMetadata | null,
-    sourceFileName?: string
+    importContext?: {
+      metadata?: ParsedStatementMetadata | null;
+      fileName?: string;
+    }
   ) => void;
 }
 
@@ -711,12 +723,12 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
 }) => {
   const [rawText, setRawText] = useState('');
   const [uploadedFileText, setUploadedFileText] = useState('');
-  const [uploadedFileRowCount, setUploadedFileRowCount] = useState(0);
   const [uploadedFileName, setUploadedFileName] = useState('');
+  const [uploadedRowCount, setUploadedRowCount] = useState<number>(0);
   const [fileBase64, setFileBase64] = useState('');
   const [fileMimeType, setFileMimeType] = useState('');
   const [targetAccountId, setTargetAccountId] = useState(
-    accounts[0]?.id || 'new-imported-account'
+    accounts[0]?.id || AUTO_CREATE_ACCOUNT_ID
   );
 
   const [isParsing, setIsParsing] = useState(false);
@@ -724,19 +736,20 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
   const [previewItems, setPreviewItems] = useState<ParsedStatementItem[]>([]);
   const [previewHoldings, setPreviewHoldings] = useState<InvestmentHolding[]>([]);
   const [ruleMatchedCount, setRuleMatchedCount] = useState(0);
-  const [parserEngine, setParserEngine] = useState<StatementParseEngineMode>(
-    'Local Instant Engine (Zero-Latency Fallback)'
-  );
+  const [parserEngine, setParserEngine] = useState<StatementParseEngineMode>('Gemini Flash');
   const [statementMetadata, setStatementMetadata] = useState<ParsedStatementMetadata | null>(null);
+  const [signsFlipped, setSignsFlipped] = useState(false);
+  const [isCreditCardPreview, setIsCreditCardPreview] = useState(false);
+
+  const selectedAccount = accounts.find((a) => a.id === targetAccountId);
 
   useEffect(() => {
     if (!isOpen) return;
     if (accounts.length === 0) {
-      setTargetAccountId('new-imported-account');
+      setTargetAccountId(AUTO_CREATE_ACCOUNT_ID);
     } else if (
-      !targetAccountId ||
-      (targetAccountId !== 'new-imported-account' &&
-        !accounts.some((a) => a.id === targetAccountId))
+      targetAccountId !== AUTO_CREATE_ACCOUNT_ID &&
+      !accounts.some((a) => a.id === targetAccountId)
     ) {
       setTargetAccountId(accounts[0].id);
     }
@@ -744,19 +757,12 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleClearUploadedFile = (e?: React.MouseEvent) => {
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
+  const handleClearUploadedFile = () => {
     setUploadedFileName('');
     setUploadedFileText('');
-    setUploadedFileRowCount(0);
+    setUploadedRowCount(0);
     setFileBase64('');
     setFileMimeType('');
-    setPreviewItems([]);
-    setPreviewHoldings([]);
-    setStatementMetadata(null);
     setParseError('');
   };
 
@@ -764,9 +770,6 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     if (!file) return;
     setUploadedFileName(file.name);
     setParseError('');
-    setPreviewItems([]);
-    setPreviewHoldings([]);
-    setStatementMetadata(null);
 
     const lowerName = file.name.toLowerCase();
     if (
@@ -777,11 +780,12 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     ) {
       const reader = new FileReader();
       reader.onload = () => {
-        const content = String(reader.result || '');
-        // Store CSV text in component state ONLY — never populate the right-hand paste textarea
-        setUploadedFileText(content);
-        const rows = parseRfc4180Csv(content);
-        setUploadedFileRowCount(Math.max(0, rows.length > 1 ? rows.length - 1 : rows.length));
+        const fileContent = String(reader.result || '');
+        const rows = parseRfc4180CsvRows(fileContent);
+        const dataRows = rows.length > 1 ? rows.length - 1 : rows.length;
+        // Store CSV text in component state ONLY — never dump sensitive CSV contents into the paste textarea
+        setUploadedFileText(fileContent);
+        setUploadedRowCount(dataRows);
         setFileBase64('');
         setFileMimeType('text/csv');
       };
@@ -792,7 +796,7 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
         const resultStr = String(reader.result || '');
         const base64Part = resultStr.includes(',') ? resultStr.split(',')[1] : resultStr;
         setUploadedFileText('');
-        setUploadedFileRowCount(0);
+        setUploadedRowCount(0);
         setFileBase64(base64Part);
         setFileMimeType(file.type || 'application/pdf');
       };
@@ -809,17 +813,51 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       type: 'expense' | 'income';
       category: string;
       matchedByRule?: boolean;
+      isReimbursement?: boolean;
+      reimbursementNote?: string;
+      importRole?: ImportTransactionRole;
     }>
-  ): ParsedStatementItem[] =>
-    rawItems.map((item, idx) => {
-      const isDup = isDuplicateTransaction(
-        {
-          date: item.date,
-          amount: item.amount,
-          cleanMerchant: item.cleanMerchant,
-        },
-        existingTransactions
-      );
+  ): ParsedStatementItem[] => {
+    const targetAccId =
+      targetAccountId && targetAccountId !== AUTO_CREATE_ACCOUNT_ID
+        ? targetAccountId
+        : undefined;
+    const seenInBatch: Transaction[] = [];
+
+    return rawItems.map((item, idx) => {
+      const candidate = {
+        date: item.date,
+        amount: item.amount,
+        cleanMerchant: item.cleanMerchant,
+        rawDescription: item.rawDescription,
+        accountId: targetAccId,
+      };
+      const isDupExisting = isDuplicateTransaction(candidate, existingTransactions);
+      const isDupBatch = isDuplicateTransaction(candidate, seenInBatch);
+      const isDup = isDupExisting || isDupBatch;
+
+      seenInBatch.push({
+        id: `batch-${idx}`,
+        date: item.date,
+        rawDescription: item.rawDescription,
+        cleanMerchant: item.cleanMerchant,
+        amount: item.amount,
+        type: item.type,
+        category: item.category,
+        accountId: targetAccId || 'imported',
+        accountName: 'Imported Statement',
+      });
+
+      const resolvedRole: ImportTransactionRole =
+        item.importRole ||
+        (normalizeCategoryKey(item.category) === 'transfer'
+          ? 'payment'
+          : item.isReimbursement
+          ? 'refund'
+          : item.type === 'income'
+          ? 'income'
+          : 'expense');
+
       return {
         id: `parsed-${idx}-${Date.now()}`,
         date: item.date,
@@ -830,116 +868,107 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
         category: item.category,
         matchedByRule: Boolean(item.matchedByRule),
         isDuplicate: isDup,
-        selected: !isDup,
+        selected: true,
+        isReimbursement: item.isReimbursement ? true : undefined,
+        reimbursementNote: item.reimbursementNote,
+        importRole: resolvedRole,
       };
     });
+  };
 
-  const runClientDeterministicFallback = (fallbackText?: string): {
-    success: boolean;
-    warning?: string;
-  } => {
-    const sourceText =
-      (fallbackText ?? (uploadedFileText || rawText)).trim() ||
-      (fileBase64 ? extractReadableTextFromPdfBase64(fileBase64) : '');
-    if (!sourceText) {
-      return { success: false };
+  const applyLocalParseResult = (
+    sourceText: string,
+    accountTypeOverride?: Account['type']
+  ): boolean => {
+    const resolvedAccountType = accountTypeOverride ?? selectedAccount?.type;
+    const localResult = parseStatementTextDeterministically(sourceText, rules, categories, {
+      accountType: resolvedAccountType,
+      fileName: uploadedFileName || undefined,
+    });
+    if (localResult.transactions.length > 0 || localResult.holdings.length > 0) {
+      const enriched = enrichParsedRows(localResult.transactions);
+      const last4 = extractAccountLast4(localResult.metadata.accountNumber, uploadedFileName);
+      const maskedAcctNum =
+        localResult.metadata.accountNumber && /^\d{5,}$/.test(localResult.metadata.accountNumber.replace(/\D/g, ''))
+          ? `••••${last4}`
+          : localResult.metadata.accountNumber || (last4 !== '0000' ? `••••${last4}` : undefined);
+
+      setPreviewItems(enriched);
+      setPreviewHoldings(localResult.holdings || []);
+      setRuleMatchedCount(localResult.ruleMatchedCount);
+      setParserEngine('Local Instant Engine (Zero-Latency Fallback)');
+      setIsCreditCardPreview(
+        Boolean(localResult.isCreditCardImport || resolvedAccountType === 'credit')
+      );
+      setSignsFlipped(false);
+      setStatementMetadata({
+        ...localResult.metadata,
+        accountNumber: maskedAcctNum,
+        accountLast4: last4,
+      });
+      setParseError('');
+      return true;
     }
-    const localResult = parseStatementTextDeterministically(
-      sourceText,
-      rules,
-      categories,
-      uploadedFileName || undefined
+
+    setPreviewItems([]);
+    setPreviewHoldings([]);
+    setParseError(
+      localResult.parseErrorReason ||
+        'No recognizable transactions found in statement. Check that your CSV includes Date, Description, and Amount columns.'
     );
-    if (localResult.transactions.length === 0 && (localResult.holdings || []).length === 0) {
-      return {
-        success: false,
-        warning: localResult.metadata.parseWarning,
-      };
-    }
-    const enriched = enrichParsedRows(localResult.transactions);
-    setPreviewItems(enriched);
-    setPreviewHoldings(localResult.holdings || []);
-    setRuleMatchedCount(localResult.ruleMatchedCount);
-    setParserEngine('Local Instant Engine (Zero-Latency Fallback)');
-    setStatementMetadata(localResult.metadata);
-    setParseError('');
-    return { success: true };
+    return false;
   };
 
   const handleRunParse = async () => {
-    const hasUploadedText = Boolean(uploadedFileText.trim());
-    const hasPastedText = Boolean(rawText.trim());
-    const hasPdfBinary = Boolean(fileBase64 && fileMimeType === 'application/pdf');
+    const activeText = uploadedFileText.trim() ? uploadedFileText : rawText;
 
-    if (!hasUploadedText && !hasPastedText && !hasPdfBinary) {
-      if (uploadedFileName) {
-        setParseError(`Uploaded file "${uploadedFileName}" appears to be empty (0 bytes).`);
-      } else {
-        setParseError('Please drop a PDF/CSV file, paste statement text, or load a sample CSV.');
-      }
+    if (!activeText.trim() && !fileBase64) {
+      setParseError('Please drop a PDF/CSV file, paste statement text, or load a sample CSV.');
       return;
     }
 
     setIsParsing(true);
     setParseError('');
 
-    // 1. Parse CSV files and pasted statement/CSV text 100% locally in the browser (no backend round-trip required)
-    if (!hasPdfBinary && (hasUploadedText || hasPastedText)) {
-      const sourceText = hasUploadedText ? uploadedFileText : rawText;
-      const localResult = parseStatementTextDeterministically(
-        sourceText,
-        rules,
-        categories,
-        uploadedFileName || undefined
-      );
-      if (localResult.transactions.length > 0 || localResult.holdings.length > 0) {
-        const enriched = enrichParsedRows(localResult.transactions);
-        setPreviewItems(enriched);
-        setPreviewHoldings(localResult.holdings || []);
-        setRuleMatchedCount(localResult.ruleMatchedCount);
-        setParserEngine('Local Instant Engine (Zero-Latency Fallback)');
-        setStatementMetadata(localResult.metadata);
-        setIsParsing(false);
-        return;
-      }
+    const isPdfBinary = Boolean(
+      fileBase64 &&
+        (fileMimeType === 'application/pdf' || uploadedFileName.toLowerCase().endsWith('.pdf')) &&
+        !uploadedFileText.trim()
+    );
 
-      setParseError(
-        localResult.metadata.parseWarning ||
-          `Could not parse any valid transactions from ${
-            uploadedFileName ? `"${uploadedFileName}"` : 'the provided CSV text'
-          }. Expected columns for Date, Description, and Amount.`
-      );
+    // 1. Parse all CSV files & pasted statement text 100% locally in the browser (zero backend round-trip required)
+    if (!isPdfBinary && activeText.trim()) {
+      applyLocalParseResult(activeText);
       setIsParsing(false);
       return;
     }
 
-    // 2. Binary PDF path: try local PDF text extraction first, then optional backend parser
-    const localPdfCheck = runClientDeterministicFallback();
-    if (localPdfCheck.success) {
-      setIsParsing(false);
-      return;
-    }
-
+    // 2. Binary PDF parsing via server route (with graceful fallback if offline/static)
     try {
       const response = await fetch(resolveApiUrl('/api/parse-statement'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          rawText: '',
+          rawText: activeText,
           fileBase64: fileBase64 || undefined,
           mimeType: fileMimeType || undefined,
           rules,
           activeCategories: categories,
+          accountType: selectedAccount?.type,
+          fileName: uploadedFileName || undefined,
         }),
       });
       const data = await response.json().catch(() => null);
       if (!response.ok || !data) {
-        throw new Error(
-          localPdfCheck.warning ||
-            `Could not extract readable transaction text from "${
-              uploadedFileName || 'PDF statement'
-            }". Please export a CSV statement from your bank instead.`
+        if (activeText.trim()) {
+          applyLocalParseResult(activeText);
+          return;
+        }
+        setParseError(
+          data?.error ||
+            `Unable to parse PDF "${uploadedFileName || 'statement'}". Please export a CSV statement from your bank or paste statement lines.`
         );
+        return;
       }
 
       const rawItems = (data.transactions || []) as Array<{
@@ -950,16 +979,21 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
         type: 'expense' | 'income';
         category: string;
         matchedByRule?: boolean;
+        isReimbursement?: boolean;
+        reimbursementNote?: string;
+        importRole?: ImportTransactionRole;
       }>;
       const holdingsItems = (data.holdings || []) as InvestmentHolding[];
 
       if (rawItems.length === 0 && holdingsItems.length === 0) {
-        throw new Error(
-          localPdfCheck.warning ||
-            `No transactions or holdings were detected in "${
-              uploadedFileName || 'PDF statement'
-            }". Try exporting a CSV file from your bank.`
+        if (activeText.trim()) {
+          applyLocalParseResult(activeText);
+          return;
+        }
+        setParseError(
+          `No transactions were detected in "${uploadedFileName || 'statement'}". Try exporting a CSV from your bank.`
         );
+        return;
       }
 
       const enriched = enrichParsedRows(rawItems);
@@ -972,16 +1006,19 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       setPreviewHoldings(holdingsItems);
       setRuleMatchedCount(data.ruleMatchedCount || 0);
       setParserEngine(engineMode);
-      setStatementMetadata(data.metadata || null);
-    } catch (err: unknown) {
-      setParseError(
-        err instanceof Error
-          ? err.message
-          : localPdfCheck.warning ||
-              `Unable to extract transactions from "${
-                uploadedFileName || 'statement'
-              }". Try exporting a CSV file from your bank.`
+      setIsCreditCardPreview(
+        Boolean(data.isCreditCardImport || selectedAccount?.type === 'credit')
       );
+      setSignsFlipped(false);
+      setStatementMetadata(data.metadata || null);
+    } catch {
+      if (activeText.trim()) {
+        applyLocalParseResult(activeText);
+      } else {
+        setParseError(
+          `Unable to reach PDF parser for "${uploadedFileName || 'file'}". Please upload a bank CSV file or paste statement lines.`
+        );
+      }
     } finally {
       setIsParsing(false);
     }
@@ -994,22 +1031,24 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     if (selected.length === 0 && previewHoldings.length === 0) return;
     onImportTransactions(
       selected,
-      targetAccountId || accounts[0]?.id || 'new-imported-account',
+      targetAccountId || AUTO_CREATE_ACCOUNT_ID,
       previewHoldings,
-      statementMetadata,
-      uploadedFileName || undefined
+      {
+        metadata: statementMetadata,
+        fileName: uploadedFileName,
+      }
     );
     setPreviewItems([]);
     setPreviewHoldings([]);
     setRawText('');
     setUploadedFileText('');
-    setUploadedFileRowCount(0);
     setUploadedFileName('');
+    setUploadedRowCount(0);
     setFileBase64('');
-    setFileMimeType('');
-    setStatementMetadata(null);
     onClose();
   };
+
+  const hasUploadedFile = Boolean(uploadedFileName && (uploadedFileText || fileBase64));
 
   return (
     <div
@@ -1044,86 +1083,84 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
         {/* Upload Zone + Target Account Selector */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
           <div className="md:col-span-5 flex flex-col justify-between space-y-3">
-            <label
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                handleFileChange(e.dataTransfer.files?.[0]);
-              }}
-              className={`border-2 border-dashed rounded-lg p-5 text-center cursor-pointer transition-colors flex flex-col items-center justify-center flex-1 ${
-                uploadedFileName
-                  ? 'border-[#00A86B] dark:border-[#10B981] bg-emerald-50/40 dark:bg-emerald-950/20'
-                  : 'border-slate-300 dark:border-[#1E293B] hover:border-[#00A86B] dark:hover:border-[#10B981]'
-              }`}
-            >
-              {uploadedFileName ? (
-                <>
-                  <CheckCircle2 className="w-6 h-6 text-[#00A86B] dark:text-[#10B981] mb-1.5" />
-                  <span className="text-xs font-bold text-[#0F172A] dark:text-slate-100 break-all">
-                    {uploadedFileName}
-                  </span>
-                  <span className="text-[11px] font-medium text-[#00A86B] dark:text-[#10B981] mt-1">
-                    {fileMimeType === 'text/csv'
-                      ? `${uploadedFileRowCount} row${
-                          uploadedFileRowCount === 1 ? '' : 's'
-                        } ready to parse · Raw contents hidden`
-                      : 'PDF statement ready to parse'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleClearUploadedFile}
-                    className="mt-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold text-red-600 dark:text-[#EF4444] bg-white dark:bg-[#0B111E] border border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                    Remove File
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Upload className="w-6 h-6 text-[#00A86B] dark:text-[#10B981] mb-2" />
-                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                    Drop .PDF or .CSV statement here, or click to browse
-                  </span>
-                  <span className="text-xs text-slate-400 mt-1">
-                    Supports Chase, Amex, Wells Fargo, Vanguard, Fidelity, Schwab PDFs &amp; CSVs
-                  </span>
-                </>
-              )}
-              <input
-                type="file"
-                accept=".csv,.pdf,.txt"
-                onChange={(e) => {
-                  handleFileChange(e.target.files?.[0]);
-                  e.target.value = '';
+            {hasUploadedFile ? (
+              <div
+                data-testid="uploaded-file-masked-card"
+                className="border-2 border-[#00A86B] dark:border-[#10B981] bg-emerald-50/50 dark:bg-emerald-950/20 rounded-lg p-5 text-center flex flex-col items-center justify-center flex-1 space-y-2"
+              >
+                <CheckCircle2 className="w-6 h-6 text-[#00A86B] dark:text-[#10B981]" />
+                <span className="text-xs font-bold text-[#0F172A] dark:text-slate-100 break-all">
+                  {uploadedFileName}
+                </span>
+                <span className="text-[11px] font-medium text-[#00A86B] dark:text-[#10B981]">
+                  {uploadedFileText
+                    ? `${uploadedRowCount} ${uploadedRowCount === 1 ? 'row' : 'rows'} ready to parse · Raw CSV masked`
+                    : 'PDF file loaded · Ready to parse'}
+                </span>
+                <button
+                  type="button"
+                  data-testid="clear-uploaded-file-btn"
+                  onClick={handleClearUploadedFile}
+                  className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 bg-white dark:bg-[#0B111E] border border-slate-200 dark:border-[#1E293B] hover:border-red-400 hover:text-red-600 rounded transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Remove file</span>
+                </button>
+              </div>
+            ) : (
+              <label
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  handleFileChange(e.dataTransfer.files?.[0]);
                 }}
-                className="hidden"
-              />
-            </label>
+                className="border-2 border-dashed border-slate-300 dark:border-[#1E293B] hover:border-[#00A86B] dark:hover:border-[#10B981] rounded-lg p-5 text-center cursor-pointer transition-colors flex flex-col items-center justify-center flex-1"
+              >
+                <Upload className="w-6 h-6 text-[#00A86B] dark:text-[#10B981] mb-2" />
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  Drop .PDF or .CSV statement here, or click to browse
+                </span>
+                <span className="text-xs text-slate-400 mt-1">
+                  Supports Chase, Amex, Wells Fargo, Vanguard, Fidelity, Schwab PDFs &amp; CSVs
+                </span>
+                <input
+                  type="file"
+                  data-testid="statement-file-input"
+                  accept=".csv,.pdf,.txt"
+                  onChange={(e) => handleFileChange(e.target.files?.[0])}
+                  className="hidden"
+                />
+              </label>
+            )}
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Import into Account
               </label>
               <select
-                value={targetAccountId || accounts[0]?.id || 'new-imported-account'}
-                onChange={(e) => setTargetAccountId(e.target.value)}
+                data-testid="statement-target-account-select"
+                value={targetAccountId}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setTargetAccountId(nextId);
+                  const nextAcc = accounts.find((a) => a.id === nextId);
+                  const activeText = uploadedFileText.trim() ? uploadedFileText : rawText;
+                  if (previewItems.length > 0 && activeText.trim()) {
+                    applyLocalParseResult(activeText, nextAcc?.type);
+                  } else if (nextAcc?.type === 'credit') {
+                    setIsCreditCardPreview(true);
+                  }
+                }}
                 className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
               >
-                {accounts.length === 0 && (
-                  <option value="new-imported-account">
-                    + Auto-Create Account from Imported Statement
-                  </option>
-                )}
                 {accounts.map((acc) => (
                   <option key={acc.id} value={acc.id}>
                     {acc.name} ({acc.institution})
                   </option>
                 ))}
-                {accounts.length > 0 && (
-                  <option value="new-imported-account">
-                    + Auto-Create Account from Imported Statement
-                  </option>
-                )}
+                <option value={AUTO_CREATE_ACCOUNT_ID}>
+                  + Auto-Create Account from Imported Statement
+                </option>
               </select>
             </div>
           </div>
@@ -1160,6 +1197,7 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
               </div>
             </div>
             <textarea
+              data-testid="statement-paste-textarea"
               rows={5}
               value={rawText}
               onChange={(e) => setRawText(e.target.value)}
@@ -1168,6 +1206,7 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
             />
             <button
               type="button"
+              data-testid="parse-statement-btn"
               disabled={isParsing}
               onClick={handleRunParse}
               className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] disabled:opacity-50 rounded-md transition-colors flex items-center justify-center gap-2 cursor-pointer"
@@ -1181,7 +1220,10 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
         </div>
 
         {parseError && (
-          <div className="p-3 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-[#EF4444]">
+          <div
+            data-testid="statement-parse-error"
+            className="p-3 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-[#EF4444]"
+          >
             {parseError}
           </div>
         )}
@@ -1273,8 +1315,48 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                 </span>
               </div>
               <div className="text-slate-500 dark:text-slate-400">
-                Duplicates auto-unchecked (Date + Amount + Merchant)
+                {previewItems.filter((i) => i.isDuplicate).length > 0
+                  ? `${previewItems.filter((i) => i.isDuplicate).length} potential duplicate(s) flagged — Review & Merge in Transactions`
+                  : 'Scanned for duplicates (±1 day + Amount + Merchant)'}
               </div>
+            </div>
+
+            {/* Credit Card / Import Role Summary Bar + One-Click Flip Charges <-> Refunds Button */}
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-400 border border-red-200 dark:border-red-900/60">
+                  {previewItems.filter((i) => (i.importRole || (i.type === 'expense' ? 'expense' : 'income')) === 'expense').length}{' '}
+                  Expense
+                </span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/50 dark:text-[#10B981] border border-emerald-200 dark:border-emerald-800/60">
+                  {previewItems.filter((i) => i.importRole === 'refund' || i.isReimbursement).length}{' '}
+                  Refund / Credit
+                </span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
+                  {previewItems.filter((i) => i.importRole === 'payment' || normalizeCategoryKey(i.category) === 'transfer').length}{' '}
+                  CC Payment
+                </span>
+              </div>
+              <button
+                type="button"
+                data-testid="flip-charges-refunds-btn"
+                onClick={() => {
+                  setPreviewItems((prev) => flipParsedImportItemsChargesAndRefunds(prev, categories));
+                  setSignsFlipped((prev) => !prev);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
+                  signsFlipped
+                    ? 'bg-[#00A86B] text-white border-[#00A86B]'
+                    : isCreditCardPreview
+                    ? 'bg-white dark:bg-[#111A2E] text-[#0F172A] dark:text-slate-100 border-[#00A86B]/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                    : 'bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-[#00A86B]'
+                }`}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>
+                  {signsFlipped ? 'Signs Flipped (Undo)' : 'Flip Charges ↔ Refunds'}
+                </span>
+              </button>
             </div>
 
             {statementMetadata &&
@@ -1318,73 +1400,131 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                 </div>
               )}
 
-            <div className="max-h-60 overflow-y-auto border border-[#E2E8F0] dark:border-[#1E293B] rounded-md">
+            <div className="max-h-64 overflow-y-auto overflow-x-auto border border-[#E2E8F0] dark:border-[#1E293B] rounded-md">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-[#0B111E] border-b border-[#E2E8F0] dark:border-[#1E293B] text-slate-500 dark:text-slate-400 font-semibold">
-                    <th className="py-2 px-3 w-8">Import</th>
-                    <th className="py-2 px-3">Date</th>
-                    <th className="py-2 px-3">Merchant</th>
-                    <th className="py-2 px-3">Category</th>
-                    <th className="py-2 px-3 text-right">Amount</th>
-                    <th className="py-2 px-3">Status</th>
+                    <th className="py-2 px-2.5 w-8">Import</th>
+                    <th className="py-2 px-2.5">Date</th>
+                    <th className="py-2 px-2.5">Merchant</th>
+                    <th className="py-2 px-2.5">Type</th>
+                    <th className="py-2 px-2.5">Category</th>
+                    <th className="py-2 px-2.5 text-right">Amount</th>
+                    <th className="py-2 px-2.5">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-[#1E293B]">
-                  {previewItems.map((item, idx) => (
-                    <tr
-                      key={item.id}
-                      className={
-                        item.isDuplicate
-                          ? 'bg-amber-50/40 dark:bg-amber-950/20 text-slate-400'
-                          : ''
-                      }
-                    >
-                      <td className="py-2 px-3">
-                        <input
-                          type="checkbox"
-                          checked={item.selected}
-                          onChange={(e) => {
-                            const next = [...previewItems];
-                            next[idx] = { ...item, selected: e.target.checked };
-                            setPreviewItems(next);
-                          }}
-                          className="rounded border-slate-300 text-[#00A86B]"
-                        />
-                      </td>
-                      <td className="py-2 px-3 tabular-nums whitespace-nowrap">{item.date}</td>
-                      <td className="py-2 px-3 font-medium text-[#0F172A] dark:text-slate-100">
-                        <div>{item.cleanMerchant}</div>
-                        <div className="text-[11px] text-slate-400 font-mono truncate max-w-[220px]">
-                          {item.rawDescription}
-                        </div>
-                      </td>
-                      <td className="py-2 px-3">{item.category}</td>
-                      <td className="py-2 px-3 text-right font-semibold tabular-nums">
-                        {item.type === 'income'
-                          ? '+'
-                          : item.category === 'Transfer'
-                          ? '-'
-                          : ''}
-                        {formatCurrency(item.amount)}
-                      </td>
-                      <td className="py-2 px-3 whitespace-nowrap">
-                        {item.isDuplicate ? (
-                          <span className="inline-flex items-center gap-1 text-amber-600 dark:text-[#F59E0B] font-medium">
-                            <AlertCircle className="w-3.5 h-3.5" />
-                            Duplicate Detected
-                          </span>
-                        ) : item.matchedByRule ? (
-                          <span className="inline-flex items-center gap-1 text-[#00A86B] dark:text-[#10B981] font-medium">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Auto-Rule Match
-                          </span>
-                        ) : (
-                          <span className="text-slate-600 dark:text-slate-300">Ready</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {previewItems.map((item, idx) => {
+                    const rowRole: ImportTransactionRole =
+                      item.importRole ||
+                      (normalizeCategoryKey(item.category) === 'transfer'
+                        ? 'payment'
+                        : item.isReimbursement
+                        ? 'refund'
+                        : item.type === 'income'
+                        ? 'income'
+                        : 'expense');
+
+                    const roleSelectClass =
+                      rowRole === 'refund'
+                        ? 'bg-emerald-50 text-[#00A86B] border-emerald-200 dark:bg-emerald-950/60 dark:text-[#10B981] dark:border-emerald-800'
+                        : rowRole === 'payment'
+                        ? 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                        : rowRole === 'income'
+                        ? 'bg-emerald-50 text-[#00A86B] border-emerald-200 dark:bg-emerald-950/60 dark:text-[#10B981] dark:border-emerald-800'
+                        : 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-400 dark:border-red-900/60';
+
+                    return (
+                      <tr
+                        key={item.id}
+                        className={
+                          item.isDuplicate
+                            ? 'bg-amber-50/70 dark:bg-amber-950/30'
+                            : ''
+                        }
+                      >
+                        <td className="py-2 px-2.5">
+                          <input
+                            type="checkbox"
+                            checked={item.selected}
+                            onChange={(e) => {
+                              const next = [...previewItems];
+                              next[idx] = { ...item, selected: e.target.checked };
+                              setPreviewItems(next);
+                            }}
+                            className="rounded border-slate-300 text-[#00A86B]"
+                          />
+                        </td>
+                        <td className="py-2 px-2.5 tabular-nums whitespace-nowrap">{item.date}</td>
+                        <td className="py-2 px-2.5 font-medium text-[#0F172A] dark:text-slate-100">
+                          <div className="flex items-center gap-1.5">
+                            <span>{item.cleanMerchant}</span>
+                            {item.isDuplicate && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-[#F59E0B] border border-amber-300 dark:border-amber-700/60">
+                                Duplicate?
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-slate-400 font-mono truncate max-w-[180px]">
+                            {item.rawDescription}
+                          </div>
+                        </td>
+                        <td className="py-2 px-2.5 whitespace-nowrap">
+                          <select
+                            data-testid={`import-row-role-select-${idx}`}
+                            aria-label={`Transaction type for ${item.cleanMerchant}`}
+                            value={rowRole}
+                            onChange={(e) => {
+                              const nextRole = e.target.value as ImportTransactionRole;
+                              setPreviewItems((prev) =>
+                                prev.map((it, i) =>
+                                  i === idx ? setParsedImportItemRole(it, nextRole, categories) : it
+                                )
+                              );
+                            }}
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border cursor-pointer focus:outline-none ${roleSelectClass}`}
+                          >
+                            <option value="expense">Expense</option>
+                            <option value="refund">Refund / Credit</option>
+                            <option value="payment">CC Payment</option>
+                            {!isCreditCardPreview && <option value="income">Income</option>}
+                          </select>
+                        </td>
+                        <td className="py-2 px-2.5 whitespace-nowrap">{item.category}</td>
+                        <td
+                          className={`py-2 px-2.5 text-right font-semibold tabular-nums whitespace-nowrap ${
+                            rowRole === 'refund' || rowRole === 'income'
+                              ? 'text-[#00A86B] dark:text-[#10B981]'
+                              : rowRole === 'payment'
+                              ? 'text-slate-500 dark:text-slate-400'
+                              : 'text-red-600 dark:text-red-400'
+                          }`}
+                        >
+                          {rowRole === 'refund' || rowRole === 'income'
+                            ? '+'
+                            : rowRole === 'payment'
+                            ? ''
+                            : '-'}
+                          {formatCurrency(item.amount)}
+                        </td>
+                        <td className="py-2 px-2.5 whitespace-nowrap">
+                          {item.isDuplicate ? (
+                            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-[#F59E0B] font-semibold">
+                              <AlertCircle className="w-3.5 h-3.5" />
+                              Duplicate?
+                            </span>
+                          ) : item.matchedByRule ? (
+                            <span className="inline-flex items-center gap-1 text-[#00A86B] dark:text-[#10B981] font-medium">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Auto-Rule
+                            </span>
+                          ) : (
+                            <span className="text-slate-600 dark:text-slate-300">Ready</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -1517,7 +1657,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     } else {
       setSbFeedback({
         type: 'ok',
-        text: 'Supabase Cloud Vault connected! Sign in from the top-right Account Pill.',
+        text: 'Encrypted cross-device sync connected! Sign in from the top-right Account Pill.',
       });
     }
   };
@@ -1577,7 +1717,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               Settings, Data &amp; Auto-Rules
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Manage your local backups, Cloud Vault connection, categorization rules, and preferences
+              Manage your local backups, encrypted cross-device sync, categorization rules, and preferences
             </p>
           </div>
           <button
@@ -1639,7 +1779,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <Shield className="w-4 h-4 text-[#00A86B] dark:text-[#10B981]" />
               <div>
                 <span className="text-xs font-bold text-[#0F172A] dark:text-slate-100">
-                  Cloud Vault Configuration (Supabase URL &amp; Anon Key)
+                  Encrypted Cross-Device Sync Configuration (Supabase URL &amp; Anon Key)
                 </span>
                 <span className="ml-2 text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-[#00A86B] dark:text-[#10B981]">
                   {supabaseConfigured ? 'Connected' : 'Local Device Mode'}
@@ -1647,7 +1787,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </div>
             <span className="text-xs font-semibold text-[#00A86B] dark:text-[#10B981]">
-              {showSupabaseQuickConnect ? 'Hide' : 'Configure Cloud Vault →'}
+              {showSupabaseQuickConnect ? 'Hide' : 'Configure Cross-Device Sync →'}
             </span>
           </button>
 
@@ -2082,12 +2222,12 @@ export const ComplianceModal: React.FC<ComplianceModalProps> = ({
         <div className="p-4 rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] space-y-1.5">
           <div className="flex items-center gap-2 text-xs font-bold text-[#00A86B] dark:text-[#10B981]">
             <Shield className="w-4 h-4" />
-            <span>1. Local-First &amp; Cloud Vault Privacy Guarantee</span>
+            <span>1. Local-First &amp; Encrypted Cross-Device Sync Privacy Guarantee</span>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
             Your financial ledgers, budgets, and merchant categorization rules remain stored on your
-            local device and, when signed in, synced exclusively to your row-level-secured Cloud
-            Vault (<code className="font-mono">public.greenbar_vaults</code>). Bank connections use
+            local device and, when signed in, synced exclusively via row-level-secured encrypted
+            cross-device sync (<code className="font-mono">public.greenbar_vaults</code>). Bank connections use
             encrypted read-only channels, and uploaded PDF/CSV statements are processed transiently
             in memory.
           </p>
@@ -2115,7 +2255,7 @@ export const ComplianceModal: React.FC<ComplianceModalProps> = ({
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
             In compliance with Apple App Store and Google Play Store user data-deletion policies,
             you can permanently erase all locally stored accounts, transactions, custom rules, bank
-            enrollments, and your synced Cloud Vault row (
+            enrollments, and your encrypted cross-device sync row (
             <code className="font-mono">public.greenbar_vaults</code>
             {isCloudSignedIn && cloudUserEmail ? ` for ${cloudUserEmail}` : ''}) in one click.
           </p>
@@ -2127,13 +2267,13 @@ export const ComplianceModal: React.FC<ComplianceModalProps> = ({
               className="w-full py-2.5 px-4 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-md transition-colors cursor-pointer"
             >
               {isCloudSignedIn
-                ? 'Wipe All Local + Cloud Vault Data & Disconnect Banks'
+                ? 'Wipe All Local + Synced Cloud Data & Disconnect Banks'
                 : 'Wipe All Local Data & Disconnect Banks'}
             </button>
           ) : (
             <div className="flex items-center justify-between gap-3 pt-1">
               <span className="text-xs font-semibold text-red-700 dark:text-[#EF4444]">
-                Confirm permanent local {isCloudSignedIn ? '& Cloud Vault ' : ''}data wipe?
+                Confirm permanent local {isCloudSignedIn ? '& synced cloud ' : ''}data wipe?
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -2191,10 +2331,11 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
 
   if (!isOpen) return null;
 
+  const mobileStoreMode = isMobileStoreApp();
   const planBadgeLabel = getPlanTierBadgeLabel(entitlement.planTier);
   const guardrail = evaluateLiveBankMarginGuardrail({ entitlement, accounts });
 
-  if (isMobileStoreApp()) {
+  if (mobileStoreMode) {
     return (
       <div
         className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto"
@@ -2202,12 +2343,15 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
         aria-modal="true"
         aria-labelledby="upgrade-greenbar-modal-title"
       >
-        <div className="modal-scale-fade-enter bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-xl max-w-md w-full p-6 space-y-5 my-8">
+        <div
+          data-testid="upgrade-modal-mobile-store-notice"
+          className="modal-scale-fade-enter bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-xl max-w-md w-full p-6 space-y-4 my-8"
+        >
           <div className="flex items-start justify-between gap-4">
             <div>
               <span
                 data-testid="upgrade-modal-current-plan-badge"
-                className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 text-[#00A86B] dark:text-[#10B981] border border-[#00A86B]/30 mb-1.5"
+                className="inline-block text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/50 text-[#00A86B] dark:text-[#10B981] border border-[#00A86B]/30 mb-2"
               >
                 Current Plan: {planBadgeLabel}
               </span>
@@ -2228,36 +2372,30 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
             </button>
           </div>
 
-          <div
-            data-testid="mobile-store-compliance-notice"
-            className="p-4 rounded-xl bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] space-y-3"
-          >
-            <p className="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
-              {MOBILE_STORE_SYNC_MESSAGE}
-            </p>
-            {userEmail ? (
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                Signed in as <span className="font-semibold text-[#0F172A] dark:text-slate-100">{userEmail}</span>
-              </div>
-            ) : onOpenAuthModal ? (
+          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            {MOBILE_STORE_SYNC_MESSAGE}
+          </p>
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            {!userId && onOpenAuthModal && (
               <button
                 type="button"
-                data-testid="mobile-store-signin-btn"
-                onClick={onOpenAuthModal}
-                className="w-full py-2.5 px-4 text-xs font-bold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-lg transition-colors cursor-pointer"
+                data-testid="mobile-store-sync-signin-btn"
+                onClick={() => {
+                  onClose();
+                  onOpenAuthModal();
+                }}
+                className="px-4 py-2 text-xs font-bold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-lg transition-colors cursor-pointer"
               >
-                Sign In to Sync Account
+                Sign In
               </button>
-            ) : null}
-          </div>
-
-          <div className="flex justify-end">
+            )}
             <button
               type="button"
               onClick={onClose}
               className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-[#0B111E] hover:bg-slate-200 dark:hover:bg-[#1E293B] rounded-lg transition-colors cursor-pointer"
             >
-              Done
+              Close
             </button>
           </div>
         </div>
@@ -2449,7 +2587,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-[#00A86B] dark:text-[#10B981] shrink-0 mt-0.5" />
-                  <span>Encrypted Cross-Device Cloud Vault (Phone, Tablet &amp; PC)</span>
+                  <span>Encrypted Cross-Device Sync (Phone, Tablet &amp; PC)</span>
                 </li>
               </ul>
             </div>
@@ -2599,7 +2737,7 @@ export const UpgradeModal: React.FC<UpgradeModalProps> = ({
           <span className="text-[11px] text-slate-400 font-mono">
             {entitlement.stripeCustomerId
               ? `Shared Stripe ID: ${entitlement.stripeCustomerId}`
-              : '256-Bit Stripe Checkout & Cloud Vault Sync'}
+              : '256-Bit Stripe Checkout & Encrypted Cross-Device Sync'}
           </span>
         </div>
 

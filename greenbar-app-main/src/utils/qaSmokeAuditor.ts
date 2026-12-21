@@ -5,6 +5,7 @@ import type {
   BudgetComputedStatus,
   FinancialGoal,
   InvestmentHolding,
+  MembershipSubscription,
   MerchantRule,
   PropertyAsset,
   QAApiConfigProbe,
@@ -23,10 +24,13 @@ import {
   computePortfolioSummary,
   DEFAULT_CATEGORIES,
   DEFAULT_USER_ENTITLEMENT,
+  detectPotentialDuplicatePairs,
   evaluateLiveBankMarginGuardrail,
   findMatchingBudgetForTransactionEntry,
+  getEffectiveBudgetMonth,
   getPlanTierBadgeLabel,
   getTransactionCategoryAmounts,
+  normalizeCategoryKey,
 } from './financeEngine.ts';
 import {
   CURRENT_MONTH_PREFIX,
@@ -314,6 +318,8 @@ export function runFullQASmokeAudit(params: {
   holdings?: InvestmentHolding[];
   goals?: FinancialGoal[];
   properties?: PropertyAsset[];
+  subscriptions?: MembershipSubscription[];
+  dismissedDuplicatePairs?: string[];
   activeCategories?: string[];
   currentMonthPrefix?: string;
   previousMonthPrefix?: string;
@@ -332,6 +338,8 @@ export function runFullQASmokeAudit(params: {
     holdings = INITIAL_HOLDINGS,
     goals = INITIAL_GOALS,
     properties = [],
+    subscriptions = [],
+    dismissedDuplicatePairs = [],
     currentMonthPrefix = CURRENT_MONTH_PREFIX,
     previousMonthPrefix = PREVIOUS_MONTH_PREFIX,
     stressTestActive = false,
@@ -367,15 +375,16 @@ export function runFullQASmokeAudit(params: {
     else if (acc.type === 'credit') debtSum += acc.balance;
   }
 
-  let propertyAssetSum = 0;
+  let propertyValueSum = 0;
   let propertyMortgageSum = 0;
   for (const prop of properties) {
-    if (Number.isFinite(prop.marketValue)) propertyAssetSum += Math.max(0, prop.marketValue);
-    if (Number.isFinite(prop.mortgageBalance)) propertyMortgageSum += Math.max(0, prop.mortgageBalance);
+    if (Number.isFinite(prop.estimatedValue)) propertyValueSum += prop.estimatedValue;
+    if (Number.isFinite(prop.mortgageBalance)) propertyMortgageSum += prop.mortgageBalance;
   }
+  const propertyEquitySum = Number((propertyValueSum - propertyMortgageSum).toFixed(2));
 
   const computedNetWorth = Number(
-    (cashSum + investmentSum + propertyAssetSum - debtSum - propertyMortgageSum).toFixed(2)
+    (cashSum + investmentSum + propertyValueSum - (debtSum + propertyMortgageSum)).toFixed(2)
   );
   const engineNetWorth = calculateNetWorth(accounts, properties).netWorth;
   const displayedNetWorth =
@@ -523,19 +532,28 @@ export function runFullQASmokeAudit(params: {
   // ============================================================================
   // CHECK 2: Budget Bar & Rollover Math Check (3 assertions)
   // ============================================================================
-  const directSpendByBudgetId: Record<string, number> = {};
+  const directCategoryGross: Record<string, number> = {};
+  const directCategoryReimb: Record<string, number> = {};
   for (const tx of transactions) {
-    if (!tx.date.startsWith(currentMonthPrefix)) continue;
+    if (
+      normalizeCategoryKey(tx.category) === 'transfer' ||
+      getEffectiveBudgetMonth(tx) !== currentMonthPrefix
+    )
+      continue;
+    const isReimb = Boolean(tx.isReimbursement);
+    if (tx.type !== 'expense' && !isReimb) continue;
+
     for (const entry of getTransactionCategoryAmounts(tx)) {
-      const matched = findMatchingBudgetForTransactionEntry(
-        tx,
-        entry.category,
-        entry.type,
-        budgets
-      );
-      if (!matched) continue;
-      directSpendByBudgetId[matched.id] =
-        (directSpendByBudgetId[matched.id] || 0) + entry.amount;
+      if (normalizeCategoryKey(entry.category) === 'transfer') continue;
+      const matchedBudget = findMatchingBudgetForTransactionEntry(entry, tx, budgets);
+      const targetCategory = matchedBudget ? matchedBudget.category : entry.category;
+      if (isReimb) {
+        directCategoryReimb[targetCategory] =
+          (directCategoryReimb[targetCategory] || 0) + entry.amount;
+      } else {
+        directCategoryGross[targetCategory] =
+          (directCategoryGross[targetCategory] || 0) + entry.amount;
+      }
     }
   }
 
@@ -545,7 +563,10 @@ export function runFullQASmokeAudit(params: {
   const overBudgetCategories: string[] = [];
 
   for (const bStatus of budgetStatuses) {
-    const expectedSpent = Number((directSpendByBudgetId[bStatus.id] || 0).toFixed(2));
+    if (bStatus.kind === 'income') continue;
+    const gross = directCategoryGross[bStatus.category] || 0;
+    const reimb = directCategoryReimb[bStatus.category] || 0;
+    const expectedSpent = Math.max(0, Number((gross - reimb).toFixed(2)));
     if (Math.abs(bStatus.spent - expectedSpent) > 0.01) {
       spendMismatches.push(
         `${bStatus.category}: bar=$${bStatus.spent.toFixed(2)} vs txSum=$${expectedSpent.toFixed(2)}`
@@ -562,20 +583,15 @@ export function runFullQASmokeAudit(params: {
     const rawPct =
       bStatus.effectiveLimit > 0
         ? (bStatus.spent / bStatus.effectiveLimit) * 100
-        : bStatus.spent > 0
+        : bStatus.spent > 0 || bStatus.effectiveLimit < 0
         ? 100
         : 0;
-    const expectedColor: 'emerald' | 'amber' | 'crimson' = bStatus.isIncome
-      ? rawPct >= 100
-        ? 'emerald'
-        : rawPct >= 50
+    const expectedColor: 'emerald' | 'amber' | 'crimson' =
+      bStatus.effectiveLimit < 0 || rawPct > 100
+        ? 'crimson'
+        : rawPct >= 80
         ? 'amber'
-        : 'emerald'
-      : rawPct > 100
-      ? 'crimson'
-      : rawPct >= 80
-      ? 'amber'
-      : 'emerald';
+        : 'emerald';
     if (bStatus.colorState !== expectedColor) {
       colorMismatches.push(
         `${bStatus.category}: state=${bStatus.colorState} vs expected=${expectedColor} (${bStatus.percentUsed}%)`
@@ -652,7 +668,7 @@ export function runFullQASmokeAudit(params: {
   // ============================================================================
   // CHECK 3: 12-Month Timeline & Interpolation Check (2 assertions)
   // ============================================================================
-  const timeline12 = compute12MonthNetWorthTimeline(accounts, transactions);
+  const timeline12 = compute12MonthNetWorthTimeline(accounts, transactions, properties);
   const invalidBuckets = timeline12.filter(
     (b) =>
       !Number.isFinite(b.assets) ||
@@ -724,21 +740,19 @@ export function runFullQASmokeAudit(params: {
   // ============================================================================
   // CHECK 4: Transaction & Rule Engine Hygiene (2 assertions)
   // ============================================================================
-  const signatureCounts = new Map<string, number>();
-  const duplicateSignatures: string[] = [];
+  const activeDuplicatePairs = detectPotentialDuplicatePairs(
+    transactions,
+    dismissedDuplicatePairs
+  );
+  const duplicateSignatures = activeDuplicatePairs.map(
+    (p) => `${p.primary.date} ${p.primary.cleanMerchant} ($${p.primary.amount.toFixed(2)})`
+  );
   const unmappedCategories: string[] = [];
   const signInversions: string[] = [];
 
   const validCategorySet = new Set(activeCategories);
 
   for (const tx of transactions) {
-    const sig = `${tx.date}|${tx.amount.toFixed(2)}|${tx.cleanMerchant.trim().toLowerCase()}|${tx.accountId}`;
-    const count = (signatureCounts.get(sig) || 0) + 1;
-    signatureCounts.set(sig, count);
-    if (count === 2) {
-      duplicateSignatures.push(`${tx.date} ${tx.cleanMerchant} ($${tx.amount.toFixed(2)})`);
-    }
-
     if (!tx.category || !validCategorySet.has(tx.category)) {
       unmappedCategories.push(`${tx.cleanMerchant} -> "${tx.category || 'EMPTY'}"`);
     }
@@ -884,6 +898,9 @@ export function runFullQASmokeAudit(params: {
     investments: holdings,
     rules,
     bills,
+    properties,
+    subscriptions,
+    dismissedDuplicatePairs,
     netWorthSnapshots: timeline12,
     entitlement,
   };
@@ -935,6 +952,8 @@ export function runFullQASmokeAudit(params: {
       bills: bills.length,
       holdings: holdings.length,
       goals: goals.length,
+      properties: properties.length,
+      subscriptions: subscriptions.length,
     },
   };
 
@@ -962,7 +981,7 @@ export function runFullQASmokeAudit(params: {
       id: '6a',
       label: 'Local Ledger Storage (localStorage KB usage & record counts)',
       passed: storageValid,
-      detail: `${apiProbe.localStorageKB} KB used · ${accounts.length} accounts, ${transactions.length} tx, ${holdings.length} holdings, ${goals.length} goals`,
+      detail: `${apiProbe.localStorageKB} KB used · ${accounts.length} accounts, ${transactions.length} tx, ${holdings.length} holdings, ${goals.length} goals, ${properties.length} properties, ${subscriptions.length} subs`,
       severity: storageValid ? 'pass' : 'fail',
     },
     {
@@ -1051,7 +1070,8 @@ export function runFullQASmokeAudit(params: {
     reconciliationMath: {
       cashTotal: Number(cashSum.toFixed(2)),
       investmentTotal: Number(investmentSum.toFixed(2)),
-      creditDebtTotal: Number(debtSum.toFixed(2)),
+      propertyEquityTotal: propertyEquitySum,
+      creditDebtTotal: Number((debtSum + propertyMortgageSum).toFixed(2)),
       computedNetWorth,
       displayedNetWorth,
       delta: nwDelta,

@@ -1,43 +1,62 @@
 import 'dotenv/config';
 import express, { type Request, type Response } from 'express';
 import https from 'node:https';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
   cleanRawMerchantName,
   DEFAULT_CATEGORIES,
+  getBudgetCategoryMeta,
   inferCategoryFromMerchant,
+  isCreditCardPaymentDescription,
+  isCreditCardStatementContext,
   isInternalTransferDescription,
   matchMerchantRule,
   normalizeStatementDate,
   parseStatementTextDeterministically,
 } from './src/utils/financeEngine.ts';
-import type { Account, MerchantRule, Transaction } from './src/types/finance.ts';
+import type {
+  Account,
+  ImportTransactionRole,
+  MerchantRule,
+  Transaction,
+} from './src/types/finance.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+
+const ALLOWED_CORS_ORIGINS = new Set([
+  'https://terminalsoftware.online',
+  'https://www.terminalsoftware.online',
+  'http://localhost:3000',
+  'http://localhost:5173',
+]);
+
 app.use((req, res, next) => {
-  const origin = req.headers.origin || '';
+  const origin = req.headers.origin;
   if (
-    origin === 'https://terminalsoftware.online' ||
-    origin === 'https://www.terminalsoftware.online' ||
-    origin.startsWith('http://localhost:')
+    origin &&
+    (ALLOWED_CORS_ORIGINS.has(origin) ||
+      origin.endsWith('.terminalsoftware.online') ||
+      origin.endsWith('.run.app'))
   ) {
     res.setHeader('Access-Control-Allow-Origin', origin);
-  } else {
-    res.setHeader('Access-Control-Allow-Origin', 'https://terminalsoftware.online');
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
   }
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   if (req.method === 'OPTIONS') {
     res.status(204).end();
     return;
   }
   next();
 });
+
 app.use(express.json({ limit: '15mb' }));
 
 function getGeminiClient(): GoogleGenAI | null {
@@ -1836,6 +1855,8 @@ app.post('/api/parse-statement', async (req: Request, res: Response) => {
     rules = [],
     activeCategories = DEFAULT_CATEGORIES,
     forceLocalFallback = false,
+    accountType,
+    fileName,
   } = (req.body || {}) as {
     rawText?: string;
     fileBase64?: string;
@@ -1843,6 +1864,8 @@ app.post('/api/parse-statement', async (req: Request, res: Response) => {
     rules?: MerchantRule[];
     activeCategories?: string[];
     forceLocalFallback?: boolean;
+    accountType?: Account['type'];
+    fileName?: string;
   };
 
   const categories = activeCategories.length > 0 ? activeCategories : DEFAULT_CATEGORIES;
@@ -1866,10 +1889,14 @@ app.post('/api/parse-statement', async (req: Request, res: Response) => {
   const initialLocalParse = parseStatementTextDeterministically(
     statementText,
     rules,
-    categories
+    categories,
+    { accountType, fileName }
   );
 
   const isPdfBinary = Boolean(fileBase64 && mimeType === 'application/pdf');
+  const isCreditCardContext =
+    Boolean(initialLocalParse.isCreditCardImport) ||
+    isCreditCardStatementContext({ accountType, fileName, rawText: statementText });
   const knownLocalResults = initialLocalParse.transactions.filter((t) => t.knownMerchant);
   const unmatchedLocalTransactions = initialLocalParse.transactions.filter(
     (t) => !t.knownMerchant
@@ -1891,6 +1918,7 @@ app.post('/api/parse-statement', async (req: Request, res: Response) => {
       modelUsed: 'local-instant-engine',
       ruleMatchedCount: initialLocalParse.ruleMatchedCount,
       metadata: initialLocalParse.metadata,
+      isCreditCardImport: isCreditCardContext,
     });
   }
 
@@ -1900,13 +1928,17 @@ app.post('/api/parse-statement', async (req: Request, res: Response) => {
     try {
       const systemPrompt = `You are a financial statement parser for GreenBar.
 Extract every bank or credit card transaction from the provided statement.
+Account hint: ${accountType || (isCreditCardContext ? 'credit' : 'auto-detect')}.
 For each transaction:
 - date: Format as YYYY-MM-DD (if only MM/DD is shown, use year 2026).
 - rawDescription: Exact original bank description string.
 - cleanMerchant: Human-readable merchant name (e.g., turning "POS DEBIT SQ *BLUE BOTTLE 0042" into "Blue Bottle Coffee").
-- amount: Positive number (e.g., 14.75).
-- type: Strictly "expense" or "income". Preserve "-" / "+" sign direction (a negative transfer like -$1,000.00 is "expense", never "income").
-- category: If the description contains ACH TRANSFER, ONLINE TRANSFER, XFER, or CREDIT CARD AUTOPAY, categorize as "Transfer". Otherwise map strictly to one of: ${JSON.stringify(categories)}.`;
+- amount: Positive dollar number (e.g., 14.75).
+- role: Strictly one of "expense", "refund", "payment", or "income":
+  * On credit cards: purchases/charges are "expense"; merchant returns/refunds/credits/rebates (including rows with CR suffix, parentheses (45.00), trailing minus 45.00-, or under PDF sections "Payments and Other Credits" / "Credits" / "Refunds") are "refund"; credit card bill payments (e.g. PAYMENT THANK YOU, ONLINE PAYMENT, AUTOPAY, AUTOMATIC PAYMENT, MOBILE PAYMENT, DIRECTPAY) are "payment".
+  * On checking/savings accounts: withdrawals/purchases are "expense"; paychecks/deposits are "income"; internal transfers/card autopays are "payment".
+- type: "expense" when role is "expense"; "income" when role is "refund", "income", or credit card "payment".
+- category: If role is "payment" (or internal transfer), use "Transfer". If role is "refund", map to the merchant's EXPENSE category (never "Income") from: ${JSON.stringify(categories)}. Otherwise map strictly to one of: ${JSON.stringify(categories)}.`;
 
       const parts: Array<
         { text: string } | { inlineData: { mimeType: string; data: string } }
@@ -1963,6 +1995,10 @@ For each transaction:
                   type: Type.STRING,
                   description: 'Either "expense" or "income"',
                 },
+                role: {
+                  type: Type.STRING,
+                  description: 'One of "expense", "refund", "payment", or "income"',
+                },
                 category: {
                   type: Type.STRING,
                   description: `Must be one of: ${categories.join(', ')}`,
@@ -1987,6 +2023,7 @@ For each transaction:
         cleanMerchant: string;
         amount: number;
         type: string;
+        role?: string;
         category: string;
       }>;
 
@@ -1997,36 +2034,49 @@ For each transaction:
           item.cleanMerchant,
           rules
         );
+        const isCcPayment =
+          (isCreditCardContext || item.role === 'payment') &&
+          isCreditCardPaymentDescription(item.rawDescription, item.cleanMerchant);
         const isTransfer =
+          isCcPayment ||
+          item.role === 'payment' ||
           isInternalTransferDescription(item.rawDescription, item.cleanMerchant) ||
           item.category === 'Transfer' ||
           ruleHit?.category === 'Transfer';
-        const hasNegativeIndicator =
-          Number(item.amount) < 0 ||
-          /(?:^|\s)-\$?\d/.test(item.rawDescription || '');
+        const isRefund =
+          !isTransfer &&
+          (item.role === 'refund' ||
+            (isCreditCardContext && item.type === 'income'));
 
-        const validType: 'expense' | 'income' = isTransfer
-          ? hasNegativeIndicator
-            ? 'expense'
-            : item.type === 'income'
-            ? 'income'
-            : 'expense'
-          : hasNegativeIndicator
-          ? 'expense'
-          : item.type === 'income'
-          ? 'income'
-          : 'expense';
+        let importRole: ImportTransactionRole;
+        let validType: 'expense' | 'income';
 
+        if (isTransfer) {
+          importRole = 'payment';
+          validType = isCcPayment ? 'income' : item.type === 'income' ? 'income' : 'expense';
+        } else if (isRefund) {
+          importRole = 'refund';
+          validType = 'income';
+        } else if (item.type === 'income' && !isCreditCardContext) {
+          importRole = 'income';
+          validType = 'income';
+        } else {
+          importRole = 'expense';
+          validType = 'expense';
+        }
+
+        const inferDirection: 'expense' | 'income' = isRefund ? 'expense' : validType;
         const validCat = isTransfer
           ? 'Transfer'
           : ruleHit
           ? ruleHit.category
-          : categories.includes(item.category)
+          : categories.includes(item.category) &&
+              !(isRefund && getBudgetCategoryMeta(item.category).kind === 'income')
           ? item.category
           : inferCategoryFromMerchant(
               item.rawDescription,
               item.cleanMerchant,
-              validType,
+              inferDirection,
               categories
             );
 
@@ -2040,6 +2090,10 @@ For each transaction:
           type: validType,
           category: validCat,
           matchedByRule: Boolean(ruleHit),
+          ...(isRefund
+            ? { isReimbursement: true, reimbursementNote: 'Credit card refund' }
+            : {}),
+          importRole,
         };
       });
 
@@ -2055,6 +2109,7 @@ For each transaction:
           modelUsed,
           ruleMatchedCount: merged.filter((i) => i.matchedByRule).length,
           metadata: initialLocalParse.metadata,
+          isCreditCardImport: isCreditCardContext,
         });
       }
     } catch {
@@ -2070,6 +2125,7 @@ For each transaction:
   ];
   let fallbackHoldings = initialLocalParse.holdings;
   let fallbackMetadata = initialLocalParse.metadata;
+  let fallbackIsCreditCard = isCreditCardContext;
 
   // If a binary PDF was uploaded and Gemini returned 503, attempt readable text extraction from the PDF buffer
   if (fallbackTransactions.length === 0 && fallbackHoldings.length === 0 && fileBase64) {
@@ -2078,11 +2134,13 @@ For each transaction:
       const pdfLocalParse = parseStatementTextDeterministically(
         pdfExtractedText,
         rules,
-        categories
+        categories,
+        { accountType, fileName }
       );
       fallbackTransactions = pdfLocalParse.transactions;
       fallbackHoldings = pdfLocalParse.holdings;
       fallbackMetadata = { ...fallbackMetadata, ...pdfLocalParse.metadata };
+      fallbackIsCreditCard = Boolean(pdfLocalParse.isCreditCardImport || fallbackIsCreditCard);
     }
   }
 
@@ -2098,6 +2156,7 @@ For each transaction:
     modelUsed: 'local-deterministic-engine',
     ruleMatchedCount: totalRuleMatched,
     metadata: fallbackMetadata,
+    isCreditCardImport: fallbackIsCreditCard,
   });
 });
 
@@ -2158,11 +2217,12 @@ app.post('/api/support/bug-report', async (req: Request, res: Response) => {
 
 async function startServer() {
   const PORT = Number(process.env.PORT) || 3000;
+  const distPath = path.join(__dirname, 'dist');
   const isProduction =
-    process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE);
+    process.env.NODE_ENV === 'production' &&
+    fs.existsSync(path.join(distPath, 'index.html'));
 
   if (isProduction) {
-    const distPath = path.join(__dirname, 'dist');
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));

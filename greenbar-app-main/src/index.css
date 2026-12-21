@@ -12,6 +12,7 @@
   body,
   #root {
     max-width: 100vw;
+    width: 100%;
     overflow-x: clip;
   }
 
@@ -36,14 +37,22 @@
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
+
+  /* Prevent iOS Safari / WebView auto-zoom and horizontal wiggle on form focus */
+  @media (max-width: 767px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
 }
 
-@media (max-width: 767px) {
-  input,
-  select,
-  textarea {
-    font-size: 16px !important;
-  }
+/* Ensure dashboard grid & flex children never exceed viewport width */
+main section,
+main .mogul-card {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .mogul-canvas {
@@ -102,7 +111,7 @@ tbody tr {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -141,8 +150,7 @@ tbody tr {
 }
 
 .tab-fade-slide-enter {
-  will-change: transform, opacity;
-  animation: greenbarTabFadeSlide 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: greenbarTabFadeSlide 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .modal-backdrop-enter {

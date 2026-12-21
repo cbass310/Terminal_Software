@@ -10,9 +10,9 @@ import type {
   CloudVaultUser,
   FinancialGoal,
   InvestmentHolding,
+  MembershipSubscription,
   MerchantRule,
   PropertyAsset,
-  SubscriptionItem,
   Transaction,
   UserEntitlement,
 } from '../types/finance.ts';
@@ -25,6 +25,7 @@ import {
 } from '../utils/demoData.ts';
 import { compute12MonthNetWorthTimeline } from '../utils/financeEngine.ts';
 import {
+  assertSupabaseMutationRows,
   clearCustomSupabaseConfig,
   getSupabaseClient,
   getSupabaseConfigState,
@@ -34,82 +35,12 @@ import {
   verifyLedgerPayloadSerialization,
 } from '../lib/supabase.ts';
 
-export const LEGACY_UNSCOPED_STORAGE_KEYS = [
-  'greenbar_accounts_v2',
-  'greenbar_transactions_v2',
-  'greenbar_budgets_v2',
-  'greenbar_rules_v2',
-  'greenbar_bills_v2',
-  'greenbar_holdings_v2',
-  'greenbar_goals_v2',
-  'greenbar_qa_backup_snapshot_v2',
-  'greenbar_entitlement_v1',
-  'greenbar_local_vault_updated_at_v1',
-  'greenbar_demo_mode_active_v1',
-  'greenbar_demo_sandbox_v1',
-];
-
-export function getUserScopedStorageKey(userId: string): string {
-  return `greenbar_user_${userId}`;
-}
-
-export function clearUnscopedDemoStorage(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    for (const key of LEGACY_UNSCOPED_STORAGE_KEYS) {
-      window.localStorage.removeItem(key);
-    }
-  } catch {
-    // ignore storage errors
-  }
-}
-
-/**
- * Detects whether a ledger payload is the pre-seeded demo dataset
- * ($88,474.50 Net Worth, Chase Total Checking, Marcus High-Yield Savings, Amex Gold, etc.).
- * Authenticated users must NEVER receive or persist demo seed data.
- */
-export function isDemoSeedPayload(
-  payload: Partial<CloudVaultLedgerPayload> | null | undefined
-): boolean {
-  if (!payload || !Array.isArray(payload.accounts) || payload.accounts.length === 0) {
-    return false;
-  }
-  const demoIds = new Set(INITIAL_ACCOUNTS.map((a) => a.id));
-  const allAccountsAreDemo =
-    payload.accounts.length === INITIAL_ACCOUNTS.length &&
-    payload.accounts.every((a) => demoIds.has(a.id));
-  if (allAccountsAreDemo) {
-    return true;
-  }
-  return false;
-}
-
-export function buildEmptyCloudVaultPayload(
-  entitlement?: UserEntitlement
-): CloudVaultLedgerPayload {
-  return {
-    schemaVersion: 'GREENBAR-VAULT-1.0',
-    updatedAt: new Date().toISOString(),
-    isCustomizedFromDemo: true,
-    accounts: [],
-    transactions: [],
-    budgets: [],
-    goals: [],
-    investments: [],
-    rules: [],
-    bills: [],
-    properties: [],
-    subscriptions: [],
-    dismissedDuplicatePairs: [],
-    netWorthSnapshots: compute12MonthNetWorthTimeline([], []),
-    entitlement: entitlement || { planTier: 'free', maxLiveBanks: 0 },
-  };
-}
+const LOCAL_VAULT_UPDATED_AT_KEY = 'greenbar_local_vault_updated_at_v1';
 
 /**
  * Pure helper that detects whether the current local ledger has been customized
- * beyond the initial pre-seeded sample data.
+ * beyond the initial pre-seeded sample data (e.g., guest imported a CSV/PDF statement,
+ * linked a bank, edited holdings/goals, or added rules before signing in).
  */
 export function isLocalLedgerCustomizedFromDemo(params: {
   accounts: Account[];
@@ -118,9 +49,25 @@ export function isLocalLedgerCustomizedFromDemo(params: {
   goals: FinancialGoal[];
   rules: MerchantRule[];
   entitlement?: UserEntitlement;
+  properties?: PropertyAsset[];
+  subscriptions?: MembershipSubscription[];
+  dismissedDuplicatePairs?: string[];
 }): boolean {
-  const { accounts, transactions, holdings, goals, rules, entitlement } = params;
+  const {
+    accounts,
+    transactions,
+    holdings,
+    goals,
+    rules,
+    entitlement,
+    properties = [],
+    subscriptions = [],
+    dismissedDuplicatePairs = [],
+  } = params;
   if (entitlement && entitlement.planTier !== 'free') return true;
+  if (properties.length > 0 || subscriptions.length > 0 || dismissedDuplicatePairs.length > 0) {
+    return true;
+  }
   if (accounts.length !== INITIAL_ACCOUNTS.length) return true;
   if (transactions.length !== INITIAL_TRANSACTIONS.length) return true;
   if (holdings.length !== INITIAL_HOLDINGS.length) return true;
@@ -135,7 +82,14 @@ export function isLocalLedgerCustomizedFromDemo(params: {
 
   const txDiff = transactions.some((t, i) => {
     const init = INITIAL_TRANSACTIONS[i];
-    return !init || t.id !== init.id || t.category !== init.category || t.amount !== init.amount;
+    return (
+      !init ||
+      t.id !== init.id ||
+      t.category !== init.category ||
+      t.amount !== init.amount ||
+      t.budgetMonth !== init.budgetMonth ||
+      Boolean(t.isReimbursement) !== Boolean(init.isReimbursement)
+    );
   });
   if (txDiff) return true;
 
@@ -144,8 +98,11 @@ export function isLocalLedgerCustomizedFromDemo(params: {
 
 /**
  * Pure conflict resolution helper for two-way Cloud Vault sync on Sign-In / App Load:
- * - Never carries over unauthenticated/demo localStorage into a signed-in account.
- * - Reconciles only between the user's cloud row and their user-scoped cache (`greenbar_user_${user.id}`).
+ * - If cloud vault exists and local storage is still on default sample data -> 'hydrate_from_cloud'
+ * - If no cloud vault exists yet -> 'push_local_to_cloud'
+ * - If cloud vault exists and local storage was customized:
+ *   - If cloud updated_at > local updated_at -> 'hydrate_from_cloud'
+ *   - If local updated_at >= cloud updated_at (guest imported statements before signing in) -> 'push_local_to_cloud'
  */
 export function resolveCloudVaultConflict(params: {
   cloudPayload: CloudVaultLedgerPayload | null;
@@ -155,7 +112,7 @@ export function resolveCloudVaultConflict(params: {
 }): 'hydrate_from_cloud' | 'push_local_to_cloud' {
   const { cloudPayload, cloudUpdatedAt, localIsCustomized, localUpdatedAt } = params;
 
-  if (!cloudPayload || !Array.isArray(cloudPayload.accounts) || isDemoSeedPayload(cloudPayload)) {
+  if (!cloudPayload || !Array.isArray(cloudPayload.accounts)) {
     return 'push_local_to_cloud';
   }
 
@@ -166,7 +123,7 @@ export function resolveCloudVaultConflict(params: {
   const cloudTs = cloudUpdatedAt ? Date.parse(cloudUpdatedAt) : 0;
   const localTs = localUpdatedAt ? Date.parse(localUpdatedAt) : 0;
 
-  if (Number.isFinite(localTs) && localTs > cloudTs) {
+  if (Number.isFinite(localTs) && localTs >= cloudTs) {
     return 'push_local_to_cloud';
   }
 
@@ -191,32 +148,6 @@ function mapSupabaseUser(u: User | null): CloudVaultUser | null {
   };
 }
 
-function readUserScopedCache(userId: string): CloudVaultLedgerPayload | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(getUserScopedStorageKey(userId));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as CloudVaultLedgerPayload;
-    if (!parsed || !Array.isArray(parsed.accounts) || isDemoSeedPayload(parsed)) {
-      window.localStorage.removeItem(getUserScopedStorageKey(userId));
-      return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function writeUserScopedCache(userId: string, payload: CloudVaultLedgerPayload): void {
-  if (typeof window === 'undefined') return;
-  if (isDemoSeedPayload(payload)) return;
-  try {
-    window.localStorage.setItem(getUserScopedStorageKey(userId), JSON.stringify(payload));
-  } catch {
-    // ignore storage quota errors
-  }
-}
-
 export interface UseCloudVaultSyncParams {
   accounts: Account[];
   transactions: Transaction[];
@@ -225,46 +156,24 @@ export interface UseCloudVaultSyncParams {
   holdings: InvestmentHolding[];
   rules: MerchantRule[];
   bills: BillReminder[];
-  properties?: PropertyAsset[];
-  subscriptions?: SubscriptionItem[];
-  dismissedDuplicatePairs?: string[];
   entitlement?: UserEntitlement;
+  properties?: PropertyAsset[];
+  subscriptions?: MembershipSubscription[];
+  dismissedDuplicatePairs?: string[];
   onHydrateFromCloud: (payload: CloudVaultLedgerPayload) => void;
-  onSignOutCleanup?: () => void;
   onNotify: (message: string) => void;
 }
 
-function computeLedgerSignature(payload: {
-  accounts: Account[];
-  transactions: Transaction[];
-  budgets: BudgetCategory[];
-  goals: FinancialGoal[];
-  investments: InvestmentHolding[];
-  rules: MerchantRule[];
-  bills: BillReminder[];
-  properties?: PropertyAsset[];
-  subscriptions?: SubscriptionItem[];
-  dismissedDuplicatePairs?: string[];
-  entitlement?: UserEntitlement;
-}): string {
-  try {
-    return JSON.stringify({
-      a: payload.accounts,
-      t: payload.transactions,
-      b: payload.budgets,
-      g: payload.goals,
-      i: payload.investments,
-      r: payload.rules,
-      bi: payload.bills,
-      pr: payload.properties || [],
-      su: payload.subscriptions || [],
-      dp: payload.dismissedDuplicatePairs || [],
-      e: payload.entitlement?.planTier || 'free',
-      m: payload.entitlement?.maxLiveBanks || 0,
-    });
-  } catch {
-    return '';
-  }
+export function getSupabaseAuthRedirectUrl(
+  baseUrl: string = typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL
+    ? import.meta.env.BASE_URL
+    : '/',
+  origin: string = typeof window !== 'undefined' ? window.location.origin : 'https://terminalsoftware.online',
+  pathname: string = typeof window !== 'undefined' ? window.location.pathname : '/'
+): string {
+  const effectiveBase =
+    baseUrl === '/' && pathname.startsWith('/greenbar') ? '/greenbar/' : baseUrl;
+  return new URL(effectiveBase, origin).toString();
 }
 
 export function useCloudVaultSync({
@@ -275,12 +184,11 @@ export function useCloudVaultSync({
   holdings,
   rules,
   bills,
+  entitlement,
   properties = [],
   subscriptions = [],
   dismissedDuplicatePairs = [],
-  entitlement,
   onHydrateFromCloud,
-  onSignOutCleanup,
   onNotify,
 }: UseCloudVaultSyncParams) {
   const initialCfg = getSupabaseConfigState();
@@ -296,52 +204,81 @@ export function useCloudVaultSync({
   const [syncError, setSyncError] = useState<string | null>(null);
   const [configVersion, setConfigVersion] = useState<number>(0);
 
-  // Store parent callbacks in refs so effects and callbacks never re-trigger on parent re-renders
-  const onHydrateRef = useRef(onHydrateFromCloud);
-  onHydrateRef.current = onHydrateFromCloud;
-  const onSignOutCleanupRef = useRef(onSignOutCleanup);
-  onSignOutCleanupRef.current = onSignOutCleanup;
+  const onHydrateFromCloudRef = useRef(onHydrateFromCloud);
+  onHydrateFromCloudRef.current = onHydrateFromCloud;
   const onNotifyRef = useRef(onNotify);
   onNotifyRef.current = onNotify;
+  const userRef = useRef<CloudVaultUser | null>(user);
+  userRef.current = user;
 
   const isHydratingFromCloudRef = useRef<boolean>(false);
   const initialVaultPullCompletedForUserRef = useRef<string | null>(null);
-  const lastSavedSignatureRef = useRef<string>('');
+  const reconcilingForUserRef = useRef<string | null>(null);
+  const lastSyncedFingerprintRef = useRef<string>('');
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const setStableUser = useCallback((next: CloudVaultUser | null) => {
+  const updateUserIfChanged = useCallback((nextUser: CloudVaultUser | null) => {
     setUser((prev) => {
-      if (!next && !prev) return null;
+      if (prev === nextUser) return prev;
+      if (!prev || !nextUser) return nextUser;
       if (
-        prev &&
-        next &&
-        prev.id === next.id &&
-        prev.email === next.email &&
-        prev.fullName === next.fullName &&
-        prev.avatarUrl === next.avatarUrl &&
-        prev.provider === next.provider
+        prev.id === nextUser.id &&
+        prev.email === nextUser.email &&
+        prev.fullName === nextUser.fullName &&
+        prev.avatarUrl === nextUser.avatarUrl &&
+        prev.provider === nextUser.provider
       ) {
         return prev;
       }
-      return next;
+      return nextUser;
     });
   }, []);
+
+  // Primitive fingerprint of ledger contents so effects never re-trigger on identical array/object literals
+  const ledgerDataFingerprint = useMemo(
+    () =>
+      JSON.stringify({
+        accounts,
+        transactions,
+        budgets,
+        goals,
+        holdings,
+        rules,
+        bills,
+        entitlement,
+        properties,
+        subscriptions,
+        dismissedDuplicatePairs,
+      }),
+    [
+      accounts,
+      transactions,
+      budgets,
+      goals,
+      holdings,
+      rules,
+      bills,
+      entitlement,
+      properties,
+      subscriptions,
+      dismissedDuplicatePairs,
+    ]
+  );
 
   // Build full ledger payload including 12-month netWorthSnapshots and entitlement
   const currentLedgerPayload = useMemo<CloudVaultLedgerPayload>(() => {
     const netWorthSnapshots = compute12MonthNetWorthTimeline(accounts, transactions, properties);
-    const isCustomizedFromDemo =
-      isLocalLedgerCustomizedFromDemo({
-        accounts,
-        transactions,
-        holdings,
-        goals,
-        rules,
-        entitlement,
-      }) ||
-      properties.length > 0 ||
-      subscriptions.length > 0 ||
-      dismissedDuplicatePairs.length > 0;
+    const isCustomizedFromDemo = isLocalLedgerCustomizedFromDemo({
+      accounts,
+      transactions,
+      holdings,
+      goals,
+      rules,
+      entitlement,
+      properties,
+      subscriptions,
+      dismissedDuplicatePairs,
+    });
     return {
       schemaVersion: 'GREENBAR-VAULT-1.0',
       updatedAt: new Date().toISOString(),
@@ -353,11 +290,11 @@ export function useCloudVaultSync({
       investments: holdings,
       rules,
       bills,
+      netWorthSnapshots,
+      entitlement,
       properties,
       subscriptions,
       dismissedDuplicatePairs,
-      netWorthSnapshots,
-      entitlement,
     };
   }, [
     accounts,
@@ -367,58 +304,33 @@ export function useCloudVaultSync({
     holdings,
     rules,
     bills,
+    entitlement,
     properties,
     subscriptions,
     dismissedDuplicatePairs,
-    entitlement,
   ]);
-
-  const currentLedgerSignature = useMemo(
-    () =>
-      computeLedgerSignature({
-        accounts,
-        transactions,
-        budgets,
-        goals,
-        investments: holdings,
-        rules,
-        bills,
-        properties,
-        subscriptions,
-        dismissedDuplicatePairs,
-        entitlement,
-      }),
-    [
-      accounts,
-      transactions,
-      budgets,
-      goals,
-      holdings,
-      rules,
-      bills,
-      properties,
-      subscriptions,
-      dismissedDuplicatePairs,
-      entitlement,
-    ]
-  );
 
   const latestPayloadRef = useRef<CloudVaultLedgerPayload>(currentLedgerPayload);
   latestPayloadRef.current = currentLedgerPayload;
+  const latestFingerprintRef = useRef<string>(ledgerDataFingerprint);
+  latestFingerprintRef.current = ledgerDataFingerprint;
 
   const serializationCheck = useMemo(
     () => verifyLedgerPayloadSerialization(currentLedgerPayload),
     [currentLedgerPayload]
   );
 
-  // Persist user-scoped cache whenever authenticated user modifies their ledger
+  // Track local modification timestamp whenever user customizes local ledger
   useEffect(() => {
-    if (!user?.id) return;
     if (isHydratingFromCloudRef.current) return;
-    if (initialVaultPullCompletedForUserRef.current !== user.id) return;
-    if (isDemoSeedPayload(latestPayloadRef.current)) return;
-    writeUserScopedCache(user.id, latestPayloadRef.current);
-  }, [user?.id, currentLedgerSignature]);
+    if (currentLedgerPayload.isCustomizedFromDemo) {
+      try {
+        localStorage.setItem(LOCAL_VAULT_UPDATED_AT_KEY, new Date().toISOString());
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [ledgerDataFingerprint, currentLedgerPayload.isCustomizedFromDemo]);
 
   // Push current ledger state up to public.greenbar_vaults
   const pushLedgerToCloud = useCallback(
@@ -426,96 +338,95 @@ export function useCloudVaultSync({
       const client = getSupabaseClient();
       if (!client) return false;
 
-      // Never push demo seed data into an authenticated user's Cloud Vault
-      const safePayload = isDemoSeedPayload(payload)
-        ? buildEmptyCloudVaultPayload(payload.entitlement)
-        : payload;
-
-      const sig = computeLedgerSignature(safePayload);
-      lastSavedSignatureRef.current = sig;
-      writeUserScopedCache(activeUser.id, safePayload);
-
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         setSyncStatus('offline_local');
         return false;
       }
 
-      const check = verifyLedgerPayloadSerialization(safePayload);
+      const check = verifyLedgerPayloadSerialization(payload);
       if (!check.valid) {
         setSyncStatus('error');
         setSyncError(check.error || 'Invalid ledger payload serialization');
         return false;
       }
 
-      setSyncStatus('syncing');
+      setSyncStatus((prev) => (prev === 'syncing' ? prev : 'syncing'));
       setSyncError(null);
 
       try {
         const nowIso = new Date().toISOString();
-        const syncedPayload: CloudVaultLedgerPayload = {
-          ...safePayload,
-          updatedAt: nowIso,
-        };
-        const { error } = await client.from('greenbar_vaults').upsert(
-          {
-            user_id: activeUser.id,
-            email: activeUser.email,
-            ledger_payload: syncedPayload,
-            updated_at: nowIso,
-          },
-          { onConflict: 'user_id' }
-        );
+        const { data, error } = await client
+          .from('greenbar_vaults')
+          .upsert(
+            {
+              user_id: activeUser.id,
+              email: activeUser.email,
+              ledger_payload: {
+                ...payload,
+                updatedAt: nowIso,
+              },
+              updated_at: nowIso,
+            },
+            { onConflict: 'user_id' }
+          )
+          .select('user_id');
 
-        if (error) {
-          setSyncStatus('offline_local');
-          setSyncError(error.message);
-          return false;
-        }
+        assertSupabaseMutationRows(data, error, 'Vault upsert blocked or no row returned');
 
-        writeUserScopedCache(activeUser.id, syncedPayload);
+        lastSyncedFingerprintRef.current = JSON.stringify({
+          accounts: payload.accounts,
+          transactions: payload.transactions,
+          budgets: payload.budgets,
+          goals: payload.goals,
+          holdings: payload.investments,
+          rules: payload.rules,
+          bills: payload.bills,
+          entitlement: payload.entitlement,
+          properties: payload.properties ?? [],
+          subscriptions: payload.subscriptions ?? [],
+          dismissedDuplicatePairs: payload.dismissedDuplicatePairs ?? [],
+        });
         setLastSyncedAt(nowIso);
         setSyncStatus('synced');
+        try {
+          localStorage.setItem(LOCAL_VAULT_UPDATED_AT_KEY, nowIso);
+        } catch {
+          // ignore
+        }
         if (showSuccessToast) {
-          onNotifyRef.current(`Cloud Vault synced (${activeUser.email})`);
+          onNotifyRef.current(`Encrypted cross-device sync updated (${activeUser.email})`);
         }
         return true;
       } catch (err: unknown) {
         setSyncStatus('offline_local');
-        setSyncError(err instanceof Error ? err.message : 'Network error during Cloud Vault sync');
+        setSyncError(
+          err instanceof Error ? err.message : 'Network error during encrypted cross-device sync'
+        );
         return false;
       }
     },
     []
   );
 
-  // Pull & reconcile cloud vault on sign-in or app load
+  // Pull & reconcile cloud vault on sign-in or app load (runs at most once per authenticated user ID)
   const reconcileVaultOnSignIn = useCallback(
     async (activeUser: CloudVaultUser) => {
-      isHydratingFromCloudRef.current = true;
+      const client = getSupabaseClient();
+      if (!client) return;
+      if (reconcilingForUserRef.current === activeUser.id) return;
+      reconcilingForUserRef.current = activeUser.id;
+
+      setSyncStatus((prev) => (prev === 'syncing' ? prev : 'syncing'));
+      setSyncError(null);
+
       try {
-        // 1. Immediately clear any legacy unscoped demo keys so demo data NEVER carries over
-        clearUnscopedDemoStorage();
-
-        // 2. Immediately hydrate either the user's scoped cache (`greenbar_user_${user.id}`) or a clean zeroed-out ledger
-        const scopedLocal = readUserScopedCache(activeUser.id);
-        const initialCleanPayload = scopedLocal || buildEmptyCloudVaultPayload();
-        lastSavedSignatureRef.current = computeLedgerSignature(initialCleanPayload);
-        onHydrateRef.current(initialCleanPayload);
-
-        const client = getSupabaseClient();
-        if (!client) {
-          return;
-        }
-
-        setSyncStatus('syncing');
-        setSyncError(null);
-
         const { data, error } = await client
           .from('greenbar_vaults')
           .select('ledger_payload, updated_at')
           .eq('user_id', activeUser.id)
           .single();
 
+        // PGRST116 = no row found for this user_id yet -> initialize or push local ledger
         if (error && error.code !== 'PGRST116') {
           setSyncStatus('offline_local');
           setSyncError(error.message);
@@ -527,48 +438,111 @@ export function useCloudVaultSync({
           updated_at?: string;
         } | null;
 
-        const rawCloudPayload = cloudRow?.ledger_payload || null;
-        const cloudHasValidNonDemoVault =
-          Boolean(rawCloudPayload) &&
-          Array.isArray(rawCloudPayload?.accounts) &&
-          !isDemoSeedPayload(rawCloudPayload);
+        const localUpdatedAt =
+          typeof window !== 'undefined'
+            ? window.localStorage.getItem(LOCAL_VAULT_UPDATED_AT_KEY)
+            : null;
 
-        if (cloudHasValidNonDemoVault && rawCloudPayload) {
-          const action = resolveCloudVaultConflict({
-            cloudPayload: rawCloudPayload,
-            cloudUpdatedAt: cloudRow?.updated_at || rawCloudPayload.updatedAt || null,
-            localIsCustomized: Boolean(scopedLocal),
-            localUpdatedAt: scopedLocal?.updatedAt || null,
+        const currentLocal = latestPayloadRef.current;
+        const localIsEmptyZeroState =
+          currentLocal.accounts.length === 0 &&
+          currentLocal.transactions.length === 0 &&
+          currentLocal.investments.length === 0 &&
+          currentLocal.goals.length === 0 &&
+          (currentLocal.properties?.length ?? 0) === 0 &&
+          (currentLocal.subscriptions?.length ?? 0) === 0;
+
+        const action = resolveCloudVaultConflict({
+          cloudPayload: cloudRow?.ledger_payload || null,
+          cloudUpdatedAt: cloudRow?.updated_at || null,
+          localIsCustomized: localIsEmptyZeroState ? false : currentLocal.isCustomizedFromDemo,
+          localUpdatedAt,
+        });
+
+        if (action === 'hydrate_from_cloud' && cloudRow?.ledger_payload) {
+          const cp = cloudRow.ledger_payload;
+          isHydratingFromCloudRef.current = true;
+          lastSyncedFingerprintRef.current = JSON.stringify({
+            accounts: Array.isArray(cp.accounts) ? cp.accounts : currentLocal.accounts,
+            transactions: Array.isArray(cp.transactions) ? cp.transactions : currentLocal.transactions,
+            budgets: Array.isArray(cp.budgets) ? cp.budgets : currentLocal.budgets,
+            goals: Array.isArray(cp.goals) ? cp.goals : currentLocal.goals,
+            holdings: Array.isArray(cp.investments) ? cp.investments : currentLocal.investments,
+            rules: Array.isArray(cp.rules) ? cp.rules : currentLocal.rules,
+            bills: Array.isArray(cp.bills) ? cp.bills : currentLocal.bills,
+            entitlement: cp.entitlement?.planTier ? cp.entitlement : currentLocal.entitlement,
+            properties: Array.isArray(cp.properties) ? cp.properties : currentLocal.properties ?? [],
+            subscriptions: Array.isArray(cp.subscriptions)
+              ? cp.subscriptions
+              : currentLocal.subscriptions ?? [],
+            dismissedDuplicatePairs: Array.isArray(cp.dismissedDuplicatePairs)
+              ? cp.dismissedDuplicatePairs
+              : currentLocal.dismissedDuplicatePairs ?? [],
           });
-
-          if (action === 'hydrate_from_cloud') {
-            lastSavedSignatureRef.current = computeLedgerSignature(rawCloudPayload);
-            onHydrateRef.current(rawCloudPayload);
-            const syncedTs =
-              cloudRow?.updated_at || rawCloudPayload.updatedAt || new Date().toISOString();
-            writeUserScopedCache(activeUser.id, {
-              ...rawCloudPayload,
-              updatedAt: syncedTs,
-            });
-            setLastSyncedAt(syncedTs);
-            setSyncStatus('synced');
-            onNotifyRef.current(`Restored Cloud Vault for ${activeUser.email}`);
-            return;
+          onHydrateFromCloudRef.current(cp);
+          const syncedTs = cloudRow.updated_at || new Date().toISOString();
+          setLastSyncedAt(syncedTs);
+          setSyncStatus('synced');
+          try {
+            localStorage.setItem(LOCAL_VAULT_UPDATED_AT_KEY, syncedTs);
+          } catch {
+            // ignore
           }
+          setTimeout(() => {
+            isHydratingFromCloudRef.current = false;
+          }, 250);
+          onNotifyRef.current(`Restored encrypted cross-device sync for ${activeUser.email}`);
+        } else if (!cloudRow?.ledger_payload && !currentLocal.isCustomizedFromDemo) {
+          // Brand-new signed-in user with no cloud vault and uncustomized demo data:
+          // initialize a clean $0.00 zero-state account once for this user ID
+          const emptyPayload: CloudVaultLedgerPayload = {
+            ...currentLocal,
+            updatedAt: new Date().toISOString(),
+            isCustomizedFromDemo: true,
+            accounts: [],
+            transactions: [],
+            budgets: [],
+            goals: [],
+            investments: [],
+            rules: [],
+            bills: [],
+            properties: [],
+            subscriptions: [],
+            dismissedDuplicatePairs: [],
+            netWorthSnapshots: compute12MonthNetWorthTimeline([], [], []),
+          };
+          isHydratingFromCloudRef.current = true;
+          lastSyncedFingerprintRef.current = JSON.stringify({
+            accounts: emptyPayload.accounts,
+            transactions: emptyPayload.transactions,
+            budgets: emptyPayload.budgets,
+            goals: emptyPayload.goals,
+            holdings: emptyPayload.investments,
+            rules: emptyPayload.rules,
+            bills: emptyPayload.bills,
+            entitlement: emptyPayload.entitlement,
+            properties: emptyPayload.properties ?? [],
+            subscriptions: emptyPayload.subscriptions ?? [],
+            dismissedDuplicatePairs: emptyPayload.dismissedDuplicatePairs ?? [],
+          });
+          onHydrateFromCloudRef.current(emptyPayload);
+          setTimeout(() => {
+            isHydratingFromCloudRef.current = false;
+          }, 250);
+          await pushLedgerToCloud(activeUser, emptyPayload, true);
+        } else {
+          // Guest imported real statements locally before signing in -> push local ledger up
+          await pushLedgerToCloud(activeUser, currentLocal, true);
         }
-
-        // Brand-new user (or cloud row had leaked demo seed data): persist clean zero state (or scoped local)
-        const payloadToSave = scopedLocal || initialCleanPayload;
-        lastSavedSignatureRef.current = computeLedgerSignature(payloadToSave);
-        writeUserScopedCache(activeUser.id, payloadToSave);
-        await pushLedgerToCloud(activeUser, payloadToSave, false);
       } catch (err: unknown) {
         setSyncStatus('offline_local');
-        setSyncError(err instanceof Error ? err.message : 'Unable to reach Cloud Vault');
+        setSyncError(
+          err instanceof Error ? err.message : 'Unable to reach encrypted cross-device sync'
+        );
       } finally {
-        setTimeout(() => {
-          isHydratingFromCloudRef.current = false;
-        }, 150);
+        if (reconcilingForUserRef.current === activeUser.id) {
+          reconcilingForUserRef.current = null;
+        }
       }
     },
     [pushLedgerToCloud]
@@ -578,6 +552,41 @@ export function useCloudVaultSync({
   useEffect(() => {
     let isMounted = true;
     let authSubscription: { unsubscribe: () => void } | null = null;
+
+    const initialSearchParams =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const initialAuthCode = initialSearchParams?.get('code') || null;
+    const initialHash = typeof window !== 'undefined' ? window.location.hash : '';
+    const hasHashTokens =
+      initialHash.includes('access_token=') || initialHash.includes('refresh_token=');
+
+    function cleanOAuthCallbackUrl() {
+      if (typeof window === 'undefined') return;
+      try {
+        const currentParams = new URLSearchParams(window.location.search);
+        let modified = false;
+        if (currentParams.has('code')) {
+          currentParams.delete('code');
+          modified = true;
+        }
+        if (currentParams.has('state')) {
+          currentParams.delete('state');
+          modified = true;
+        }
+        let nextHash = window.location.hash || '';
+        if (nextHash.includes('access_token=') || nextHash.includes('refresh_token=')) {
+          nextHash = '';
+          modified = true;
+        }
+        if (modified) {
+          const nextSearch = currentParams.toString();
+          const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${nextHash}`;
+          window.history.replaceState({}, '', cleanUrl);
+        }
+      } catch {
+        // ignore URL history errors
+      }
+    }
 
     async function setupSupabase() {
       await initSupabaseFromServerConfig();
@@ -590,91 +599,73 @@ export function useCloudVaultSync({
 
       const client = getSupabaseClient();
       if (!client) {
-        setStableUser(null);
+        updateUserIfChanged(null);
         setSyncStatus('local_only');
         return;
       }
 
       // Listen for Sign-In, OAuth redirect, Magic Link, or Sign-Out events
       const { data: listener } = client.auth.onAuthStateChange(
-        async (event: string, session: Session | null) => {
+        async (_event: string, session: Session | null) => {
           if (!isMounted) return;
           const mapped = mapSupabaseUser(session?.user ?? null);
-          setStableUser(mapped);
+          updateUserIfChanged(mapped);
 
           if (mapped) {
+            cleanOAuthCallbackUrl();
             if (initialVaultPullCompletedForUserRef.current !== mapped.id) {
               initialVaultPullCompletedForUserRef.current = mapped.id;
               await reconcileVaultOnSignIn(mapped);
             }
           } else {
-            const hadUser = initialVaultPullCompletedForUserRef.current !== null;
             initialVaultPullCompletedForUserRef.current = null;
-            lastSavedSignatureRef.current = '';
+            reconcilingForUserRef.current = null;
             setSyncStatus('ready_signed_out');
-            if (event === 'SIGNED_OUT' || hadUser) {
-              onSignOutCleanupRef.current?.();
-            }
           }
         }
       );
 
       authSubscription = listener.subscription;
 
-      // Read and complete existing or returning OAuth session (?code= or #access_token=)
+      // Check existing session or complete OAuth callback (?code= or #access_token=)
       try {
-        const searchParams = new URLSearchParams(window.location.search);
-        const oauthCode = searchParams.get('code');
-        const rawHash = window.location.hash.startsWith('#')
-          ? window.location.hash.slice(1)
-          : window.location.hash;
-        const hashParams = new URLSearchParams(rawHash);
-        const hashAccessToken = hashParams.get('access_token');
-        const hashRefreshToken = hashParams.get('refresh_token');
-
         let {
           data: { session },
         } = await client.auth.getSession();
 
-        // Explicit PKCE code exchange fallback if ?code= is in URL and session isn't hydrated yet
-        if (!session && oauthCode) {
-          const { data: codeData } = await client.auth.exchangeCodeForSession(oauthCode);
-          if (codeData?.session) {
+        // Handle PKCE OAuth callback (?code=...)
+        if (!session && initialAuthCode) {
+          const { data: codeData, error: codeError } =
+            await client.auth.exchangeCodeForSession(initialAuthCode);
+          if (!codeError && codeData?.session) {
             session = codeData.session;
           }
         }
 
-        // Explicit implicit-flow hash token fallback if #access_token= is in URL and session isn't hydrated yet
-        if (!session && hashAccessToken && hashRefreshToken) {
-          const { data: tokenData } = await client.auth.setSession({
-            access_token: hashAccessToken,
-            refresh_token: hashRefreshToken,
-          });
-          if (tokenData?.session) {
-            session = tokenData.session;
-          }
-        }
-
-        // Clean OAuth callback params (?code= or #access_token=) from URL once processed
-        if (oauthCode || hashAccessToken) {
-          try {
-            searchParams.delete('code');
-            searchParams.delete('state');
-            const nextSearch = searchParams.toString();
-            const nextHash = hashAccessToken ? '' : window.location.hash;
-            const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${nextHash}`;
-            window.history.replaceState({}, '', cleanUrl);
-          } catch {
-            // ignore URL history errors
+        // Handle implicit OAuth callback (#access_token=...&refresh_token=...)
+        if (!session && hasHashTokens && typeof window !== 'undefined') {
+          const rawHash = (window.location.hash || initialHash).replace(/^#/, '');
+          const hashParams = new URLSearchParams(rawHash);
+          const accessToken = hashParams.get('access_token');
+          const refreshToken = hashParams.get('refresh_token');
+          if (accessToken && refreshToken) {
+            const { data: tokenData, error: tokenError } = await client.auth.setSession({
+              access_token: accessToken,
+              refresh_token: refreshToken,
+            });
+            if (!tokenError && tokenData?.session) {
+              session = tokenData.session;
+            }
           }
         }
 
         if (!isMounted) return;
 
         const mapped = mapSupabaseUser(session?.user ?? null);
-        setStableUser(mapped);
+        updateUserIfChanged(mapped);
 
         if (mapped) {
+          cleanOAuthCallbackUrl();
           if (initialVaultPullCompletedForUserRef.current !== mapped.id) {
             initialVaultPullCompletedForUserRef.current = mapped.id;
             await reconcileVaultOnSignIn(mapped);
@@ -697,17 +688,16 @@ export function useCloudVaultSync({
         authSubscription.unsubscribe();
       }
     };
-  }, [configVersion, reconcileVaultOnSignIn, setStableUser]);
+  }, [configVersion, reconcileVaultOnSignIn, updateUserIfChanged]);
+
+  const activeUserId = user?.id ?? null;
 
   // Listen for browser online / offline events while signed in
-  const latestUserRef = useRef<CloudVaultUser | null>(user);
-  latestUserRef.current = user;
-
   useEffect(() => {
-    if (!user?.id) return;
+    if (!activeUserId) return;
     const handleOnline = () => {
-      if (latestUserRef.current) {
-        pushLedgerToCloud(latestUserRef.current, latestPayloadRef.current, false);
+      if (userRef.current) {
+        pushLedgerToCloud(userRef.current, latestPayloadRef.current, false);
       }
     };
     const handleOffline = () => {
@@ -719,23 +709,23 @@ export function useCloudVaultSync({
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [user?.id, pushLedgerToCloud]);
+  }, [activeUserId, pushLedgerToCloud]);
 
-  // Debounced 800ms auto-save ONLY when ledger data signature actually changes while signed in
+  // Debounced 800ms auto-save whenever ledger state actually changes while signed in
   useEffect(() => {
-    if (!user?.id || !supabaseConfigured) return;
+    if (!activeUserId || !supabaseConfigured) return;
     if (isHydratingFromCloudRef.current) return;
-    if (initialVaultPullCompletedForUserRef.current !== user.id) return;
-    if (currentLedgerSignature === lastSavedSignatureRef.current) return;
+    if (initialVaultPullCompletedForUserRef.current !== activeUserId) return;
+    if (lastSyncedFingerprintRef.current === ledgerDataFingerprint) return;
 
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
 
-    setSyncStatus('syncing');
+    setSyncStatus((prev) => (prev === 'syncing' ? prev : 'syncing'));
     debounceTimerRef.current = setTimeout(() => {
-      if (latestUserRef.current) {
-        pushLedgerToCloud(latestUserRef.current, latestPayloadRef.current, false);
+      if (userRef.current) {
+        pushLedgerToCloud(userRef.current, latestPayloadRef.current, false);
       }
     }, 800);
 
@@ -744,12 +734,7 @@ export function useCloudVaultSync({
         clearTimeout(debounceTimerRef.current);
       }
     };
-  }, [
-    user?.id,
-    supabaseConfigured,
-    currentLedgerSignature,
-    pushLedgerToCloud,
-  ]);
+  }, [activeUserId, supabaseConfigured, ledgerDataFingerprint, pushLedgerToCloud]);
 
   // Auth & Vault actions
   const signInWithGoogle = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
@@ -764,7 +749,10 @@ export function useCloudVaultSync({
     const { error } = await client.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: authRedirectUrl,
+        redirectTo:
+          import.meta.env.BASE_URL === '/' && window.location.pathname.startsWith('/greenbar')
+            ? getSupabaseAuthRedirectUrl()
+            : authRedirectUrl,
       },
     });
     if (error) {
@@ -785,7 +773,10 @@ export function useCloudVaultSync({
     const { error } = await client.auth.signInWithOAuth({
       provider: 'apple',
       options: {
-        redirectTo: authRedirectUrl,
+        redirectTo:
+          import.meta.env.BASE_URL === '/' && window.location.pathname.startsWith('/greenbar')
+            ? getSupabaseAuthRedirectUrl()
+            : authRedirectUrl,
       },
     });
     if (error) {
@@ -833,7 +824,10 @@ export function useCloudVaultSync({
         email: email.trim(),
         password,
         options: {
-          emailRedirectTo: authRedirectUrl,
+          emailRedirectTo:
+            import.meta.env.BASE_URL === '/' && window.location.pathname.startsWith('/greenbar')
+              ? getSupabaseAuthRedirectUrl()
+              : authRedirectUrl,
         },
       });
       if (error) {
@@ -841,7 +835,9 @@ export function useCloudVaultSync({
       }
       const needsEmailConfirmation = Boolean(data.user && !data.session);
       if (!needsEmailConfirmation) {
-        onNotifyRef.current(`Created GreenBar Cloud Vault for ${email.trim()}`);
+        onNotifyRef.current(
+          `Created GreenBar account with encrypted cross-device sync for ${email.trim()}`
+        );
       }
       return { ok: true, needsEmailConfirmation };
     },
@@ -861,7 +857,10 @@ export function useCloudVaultSync({
       const { error } = await client.auth.signInWithOtp({
         email: email.trim(),
         options: {
-          emailRedirectTo: authRedirectUrl,
+          emailRedirectTo:
+            import.meta.env.BASE_URL === '/' && window.location.pathname.startsWith('/greenbar')
+              ? getSupabaseAuthRedirectUrl()
+              : authRedirectUrl,
         },
       });
       if (error) {
@@ -877,61 +876,62 @@ export function useCloudVaultSync({
     if (client) {
       await client.auth.signOut();
     }
-    clearUnscopedDemoStorage();
     initialVaultPullCompletedForUserRef.current = null;
-    lastSavedSignatureRef.current = '';
-    setStableUser(null);
-    setLastSyncedAt(null);
+    reconcilingForUserRef.current = null;
+    updateUserIfChanged(null);
     setSyncStatus(supabaseConfigured ? 'ready_signed_out' : 'local_only');
-    onSignOutCleanupRef.current?.();
-    onNotifyRef.current('Signed out of GreenBar');
-  }, [supabaseConfigured, setStableUser]);
+    onNotifyRef.current('Signed out · Local Device Mode active');
+  }, [supabaseConfigured, updateUserIfChanged]);
 
   const forceCloudSyncNow = useCallback(async (): Promise<boolean> => {
-    if (!latestUserRef.current) return false;
-    return pushLedgerToCloud(latestUserRef.current, latestPayloadRef.current, true);
+    if (!userRef.current) return false;
+    return pushLedgerToCloud(userRef.current, latestPayloadRef.current, true);
   }, [pushLedgerToCloud]);
 
   const deleteCloudVault = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
     const client = getSupabaseClient();
-    const activeUser = latestUserRef.current;
-    if (!client || !activeUser) {
+    const currentUser = userRef.current;
+    if (!client || !currentUser) {
       return { ok: true };
     }
     try {
-      const targetUserId = activeUser.id;
-      const { error } = await client.from('greenbar_vaults').delete().eq('user_id', targetUserId);
-      if (error) {
-        return { ok: false, error: error.message };
+      const { data: existingVault, error: lookupError } = await client
+        .from('greenbar_vaults')
+        .select('user_id')
+        .eq('user_id', currentUser.id)
+        .maybeSingle();
+      if (lookupError) {
+        return { ok: false, error: lookupError.message };
       }
-      try {
-        window.localStorage.removeItem(getUserScopedStorageKey(targetUserId));
-      } catch {
-        // ignore storage errors
+      if (existingVault) {
+        const { data, error } = await client
+          .from('greenbar_vaults')
+          .delete()
+          .eq('user_id', currentUser.id)
+          .select('user_id');
+        assertSupabaseMutationRows(data, error, 'Delete blocked or vault row not found');
       }
-      clearUnscopedDemoStorage();
       await client.auth.signOut();
       initialVaultPullCompletedForUserRef.current = null;
-      lastSavedSignatureRef.current = '';
-      setStableUser(null);
+      reconcilingForUserRef.current = null;
+      updateUserIfChanged(null);
       setLastSyncedAt(null);
       setSyncStatus(supabaseConfigured ? 'ready_signed_out' : 'local_only');
-      onSignOutCleanupRef.current?.();
       return { ok: true };
     } catch (err: unknown) {
       return {
         ok: false,
-        error: err instanceof Error ? err.message : 'Failed to delete Cloud Vault',
+        error: err instanceof Error ? err.message : 'Failed to delete synced cloud data',
       };
     }
-  }, [supabaseConfigured, setStableUser]);
+  }, [supabaseConfigured, updateUserIfChanged]);
 
   const connectCustomSupabase = useCallback(
     (url: string, anonKey: string): { ok: boolean; error?: string } => {
       const res = saveCustomSupabaseConfig(url, anonKey);
       if (res.ok) {
         setConfigVersion((v) => v + 1);
-        onNotifyRef.current('Connected Supabase project for Cloud Vault sync');
+        onNotifyRef.current('Connected Supabase project for encrypted cross-device sync');
       }
       return res;
     },

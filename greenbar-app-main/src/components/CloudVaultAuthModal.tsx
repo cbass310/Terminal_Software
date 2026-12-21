@@ -38,9 +38,9 @@ interface MonarchAccountDropdownProps {
   onOpenWelcomeScreen: () => void;
   onOpenSettings: () => void;
   onOpenAuthModal: (tab?: AuthTabMode) => void;
+  onOpenDeleteAccountModal?: () => void;
   onForceCloudSyncNow: () => Promise<boolean>;
   onSignOut: () => Promise<void>;
-  onOpenDeleteAccountModal?: () => void;
 }
 
 export const MonarchAccountDropdown: React.FC<MonarchAccountDropdownProps> = ({
@@ -55,8 +55,8 @@ export const MonarchAccountDropdown: React.FC<MonarchAccountDropdownProps> = ({
   onOpenWelcomeScreen,
   onOpenSettings,
   onOpenAuthModal,
-  onSignOut,
   onOpenDeleteAccountModal,
+  onSignOut,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -161,11 +161,15 @@ export const MonarchAccountDropdown: React.FC<MonarchAccountDropdownProps> = ({
               </span>
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-bold text-[#0F172A] dark:text-slate-100 truncate">
-                  {user ? user.email : 'Local Device Vault'}
+                  {user ? user.email : 'Local Device Mode'}
                 </div>
                 {user ? (
                   <div className="mt-0.5 text-[11px] font-semibold text-[#00A86B] dark:text-[#10B981]">
-                    {isSyncing ? 'Syncing Cloud Vault...' : isOffline ? 'Saved Locally' : 'Cloud Synced'}
+                    {isSyncing
+                      ? 'Syncing across devices...'
+                      : isOffline
+                      ? 'Saved Locally'
+                      : 'Encrypted Cross-Device Sync'}
                   </div>
                 ) : (
                   <button
@@ -177,7 +181,7 @@ export const MonarchAccountDropdown: React.FC<MonarchAccountDropdownProps> = ({
                     }}
                     className="mt-0.5 text-[11px] font-semibold text-[#00A86B] dark:text-[#10B981] hover:underline cursor-pointer"
                   >
-                    Sign in to Cloud Vault →
+                    Sign in for encrypted cross-device sync →
                   </button>
                 )}
               </div>
@@ -242,7 +246,7 @@ export const MonarchAccountDropdown: React.FC<MonarchAccountDropdownProps> = ({
               <span>⚙️ Settings</span>
             </button>
 
-            {/* 3. 💳 Billing & Upgrade (Web & Desktop only — hidden in native mobile store apps) */}
+            {/* 3. 💳 Billing & Upgrade (hidden inside Apple App Store / Google Play mobile wrappers) */}
             {!isMobileStoreApp() && (
               <button
                 type="button"
@@ -265,7 +269,7 @@ export const MonarchAccountDropdown: React.FC<MonarchAccountDropdownProps> = ({
             )}
           </div>
 
-          {/* Bottom Divider Line + Crimson ↪ Sign out & Delete Account */}
+          {/* Bottom Divider Line + Sign out & Delete Account (Apple App Store & Google Play compliant) */}
           <div className="p-1.5 space-y-0.5">
             <button
               type="button"
@@ -278,9 +282,9 @@ export const MonarchAccountDropdown: React.FC<MonarchAccountDropdownProps> = ({
                 }
                 onOpenWelcomeScreen();
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E293B] rounded-lg transition-colors cursor-pointer"
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E293B] rounded-lg transition-colors cursor-pointer"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-4 h-4 text-slate-500 dark:text-slate-400" />
               <span>↪ Sign out</span>
             </button>
 
@@ -330,7 +334,7 @@ export const AccountCloudSyncPill: React.FC<AccountCloudSyncPillProps> = ({
         }`}
       >
         <Cloud className="w-3.5 h-3.5 text-[#00A86B] dark:text-[#10B981] shrink-0" />
-        <span className="truncate">Sign In / Cloud Vault Sync</span>
+        <span className="truncate">Sign In / Cross-Device Sync</span>
       </button>
     );
   }
@@ -396,14 +400,12 @@ export const AccountCloudSyncPill: React.FC<AccountCloudSyncPillProps> = ({
   );
 };
 
-export type AuthTabMode = 'signin' | 'signup';
+export type AuthTabMode = 'signin' | 'signup' | 'magic';
 
 interface CloudVaultAuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   initialTab?: AuthTabMode;
-  pendingCheckoutPlan?: 'pdf_drops' | 'pro_annual' | null;
-  onClearPendingCheckoutPlan?: () => void;
   isOnWelcomeScreen?: boolean;
   onLockToWelcomeScreen?: () => void;
   supabaseConfigured: boolean;
@@ -419,7 +421,7 @@ interface CloudVaultAuthModalProps {
     email: string,
     password: string
   ) => Promise<{ ok: boolean; needsEmailConfirmation?: boolean; error?: string }>;
-  onSignInWithMagicLink?: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  onSignInWithMagicLink: (email: string) => Promise<{ ok: boolean; error?: string }>;
   onSignOut: () => Promise<void>;
   onForceCloudSyncNow: () => Promise<boolean>;
   onConnectCustomSupabase: (url: string, anonKey: string) => { ok: boolean; error?: string };
@@ -429,7 +431,6 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
   isOpen,
   onClose,
   initialTab = 'signin',
-  pendingCheckoutPlan = null,
   isOnWelcomeScreen = false,
   onLockToWelcomeScreen,
   user,
@@ -440,10 +441,13 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
   onSignInWithApple,
   onSignInWithPassword,
   onSignUpWithPassword,
+  onSignInWithMagicLink,
   onSignOut,
   onForceCloudSyncNow,
 }) => {
-  const [authTab, setAuthTab] = useState<AuthTabMode>(initialTab);
+  const [authTab, setAuthTab] = useState<'signin' | 'signup'>(
+    initialTab === 'signup' ? 'signup' : 'signin'
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -454,7 +458,7 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      setAuthTab(initialTab);
+      setAuthTab(initialTab === 'signup' ? 'signup' : 'signin');
       setFeedbackMsg(null);
     }
   }, [isOpen, initialTab]);
@@ -533,7 +537,7 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
         } else if (res.needsEmailConfirmation) {
           setFeedbackMsg({
             type: 'success',
-            text: `Verification link sent to ${email.trim()}. Check your inbox to activate your account.`,
+            text: `Verification link sent to ${email.trim()}. Check your inbox to activate encrypted cross-device sync.`,
           });
         } else {
           onClose();
@@ -558,43 +562,23 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
               id="cloud-vault-modal-title"
               className="text-lg font-bold text-[#0F172A] dark:text-slate-100"
             >
-              {user ? 'GreenBar Account & Cross-Device Sync' : 'Sign In to GreenBar'}
+              {user ? 'GreenBar Account & Encrypted Cross-Device Sync' : 'Sign In to GreenBar'}
             </h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               {user
-                ? 'Your encrypted ledger automatically syncs across phone, tablet, and computer'
-                : 'Sync your accounts, transactions, budgets, investments, and goals across all devices'}
+                ? 'Your ledger automatically syncs across phone, tablet, and computer via encrypted cross-device sync'
+                : 'Enable encrypted cross-device sync for your accounts, transactions, budgets, investments, and goals'}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close Sign In modal"
+            aria-label="Close sign in modal"
             className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
-
-        {!user && pendingCheckoutPlan && !isMobileStoreApp() && (
-          <div
-            data-testid="pending-checkout-plan-banner"
-            className="p-3.5 rounded-lg bg-emerald-50/90 dark:bg-emerald-950/40 border border-[#00A86B]/40 flex items-start gap-2.5 text-xs"
-          >
-            <Sparkles className="w-4 h-4 text-[#00A86B] dark:text-[#10B981] shrink-0 mt-0.5" />
-            <div className="text-slate-700 dark:text-slate-200 leading-relaxed">
-              <span className="font-bold text-[#00A86B] dark:text-[#10B981]">
-                Selected Plan:{' '}
-                {pendingCheckoutPlan === 'pro_annual'
-                  ? 'GreenBar Pro Annual ($19.99/yr Live Sync Pass)'
-                  : 'Classic Pro ($4.99 One-Time Lifetime Unlock)'}
-              </span>
-              <span className="block mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
-                Sign in or create your GreenBar account below to continue directly to Stripe Checkout.
-              </span>
-            </div>
-          </div>
-        )}
 
         {/* SIGNED-IN VIEW */}
         {user ? (
@@ -828,7 +812,6 @@ export const CloudVaultAuthModal: React.FC<CloudVaultAuthModalProps> = ({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                data-testid="auth-modal-submit-btn"
                 className="w-full py-2.5 px-4 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] disabled:opacity-50 rounded-md transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 {authTab === 'signup' ? (

@@ -5,8 +5,6 @@ import type {
   FinancialGoal,
   InvestmentHolding,
   MerchantRule,
-  PropertyAsset,
-  SubscriptionItem,
   Transaction,
 } from '../types/finance.ts';
 
@@ -731,47 +729,10 @@ export const INITIAL_BILL_REMINDERS: BillReminder[] = [
   },
 ];
 
-export const INITIAL_PROPERTIES: PropertyAsset[] = [];
-
-export const INITIAL_SUBSCRIPTIONS: SubscriptionItem[] = [
-  {
-    id: 'sub-demo-equinox',
-    name: 'Equinox All-Access Membership',
-    amount: 245.0,
-    cycle: 'monthly',
-    nextRenewalDate: '2026-12-23',
-    reminderDaysBefore: 3,
-    autoRenew: true,
-    status: 'active',
-    category: 'Health & Fitness',
-  },
-  {
-    id: 'sub-demo-prime',
-    name: 'Amazon Prime Annual',
-    amount: 139.0,
-    cycle: 'annual',
-    nextRenewalDate: '2026-12-27',
-    reminderDaysBefore: 7,
-    autoRenew: true,
-    status: 'active',
-    category: 'Shopping',
-  },
-  {
-    id: 'sub-demo-icloud',
-    name: 'Apple One Family',
-    amount: 25.95,
-    cycle: 'monthly',
-    nextRenewalDate: '2027-01-05',
-    reminderDaysBefore: 3,
-    autoRenew: true,
-    status: 'active',
-    category: 'Utilities',
-  },
-];
-
 export const SAMPLE_STATEMENT_CSV = `Account Number,Transaction Description,Transaction Date,Transaction Type,Transaction Amount,Balance
 Sample Checking 0000,Coffee Shop,2026-12-06,Debit,6.50,4250.00
 Sample Checking 0000,Grocery Market,2026-12-05,Debit,84.20,4256.50
-Sample Checking 0000,City Electric Utility,2026-12-04,Debit,112.00,4340.70
-Sample Checking 0000,Local Transit Pass,2026-12-03,Debit,35.00,4452.70
-Sample Checking 0000,Sample Employer Payroll Direct Dep,2026-12-01,Credit,2400.00,4487.70`;
+Sample Checking 0000,City Transit Pass,2026-12-04,Debit,25.00,4340.70
+Sample Checking 0000,Corner Bakery Cafe,2026-12-03,Debit,18.40,4365.70
+Sample Checking 0000,Direct Deposit Payroll,2026-12-01,Credit,2500.00,4384.10`;
+

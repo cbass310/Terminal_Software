@@ -1,5 +1,4 @@
-import React, { useState, useMemo } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import {
   Search,
   Filter,
@@ -11,9 +10,16 @@ import {
   AlertTriangle,
   GitMerge,
   Check,
+  Home,
+  Edit3,
   Repeat,
-  SlidersHorizontal,
-  Building2,
+  ArrowRight,
+  RotateCcw,
+  Receipt,
+  ChevronLeft,
+  ChevronRight,
+  Trash2,
+  Calendar,
 } from 'lucide-react';
 import {
   Account,
@@ -23,12 +29,35 @@ import {
   Transaction,
 } from '../types/finance';
 import {
+  computeTransactionsMonthlySummary,
   detectPotentialDuplicatePairs,
-  DuplicateTransactionPair,
-  getEffectiveBudgetMonth,
+  formatTransactionDateGroupLabel,
+  formatYearMonthLong,
+  formatYearMonthShort,
+  getBudgetCategoryMeta,
+  normalizeCategoryKey,
   shiftYearMonth,
+  type DuplicateTransactionPair,
 } from '../utils/financeEngine';
+import { CURRENT_MONTH_PREFIX } from '../utils/demoData';
 import { formatCurrency } from './OverviewTab';
+
+function resolveDefaultTransactionsMonth(transactions: Transaction[]): string {
+  const hasCurrent = transactions.some(
+    (t) => (t.date || '').slice(0, 7) === CURRENT_MONTH_PREFIX
+  );
+  if (hasCurrent || transactions.length === 0) {
+    return CURRENT_MONTH_PREFIX;
+  }
+  const sortedMonths = Array.from(
+    new Set(
+      transactions
+        .map((t) => (t.date || '').slice(0, 7))
+        .filter((m) => /^\d{4}-\d{2}$/.test(m))
+    )
+  ).sort((a, b) => b.localeCompare(a));
+  return sortedMonths[0] || CURRENT_MONTH_PREFIX;
+}
 
 interface TransactionsTabProps {
   transactions: Transaction[];
@@ -36,24 +65,20 @@ interface TransactionsTabProps {
   categories: string[];
   rules: MerchantRule[];
   properties?: PropertyAsset[];
-  onUpdateTransaction: (updated: Transaction, createRule?: boolean) => void;
-  onBulkRecategorize: (txIds: string[], newCategory: string, createRules: boolean) => void;
-  onAddTransaction: (tx: Omit<Transaction, 'id'>, adjustAccountBalance?: boolean) => void;
-  onTrackAsSubscription?: (tx: Transaction) => void;
-  onMergeDuplicatePair?: (keepTx: Transaction, removeTxId: string) => void;
-  onMergeAllExactDuplicates?: (pairs: DuplicateTransactionPair[]) => void;
+  initialPropertyFilter?: string;
   dismissedDuplicatePairs?: string[];
+  onUpdateTransaction: (updated: Transaction, createRule?: boolean) => void;
+  onDeleteTransaction?: (txId: string) => void;
+  onBulkRecategorize: (txIds: string[], newCategory: string, createRules: boolean) => void;
+  onAddTransaction: (tx: Omit<Transaction, 'id'>) => void;
+  onTrackAsSubscription?: (tx: Transaction) => void;
+  onMergeDuplicatePair?: (
+    keepTxId: string,
+    removeTxId: string,
+    overrides?: Partial<Pick<Transaction, 'category' | 'cleanMerchant' | 'rawDescription'>>
+  ) => void;
   onDismissDuplicatePair?: (pairKey: string) => void;
-}
-
-const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-function formatShortMonthLabel(ym: string): string {
-  const parts = (ym || '').split('-');
-  if (parts.length !== 2) return ym;
-  const idx = parseInt(parts[1], 10) - 1;
-  if (idx < 0 || idx > 11) return ym;
-  return `${MONTH_SHORT[idx]} ${parts[0]}`;
+  onMergeAllExactDuplicates?: () => void;
 }
 
 export const TransactionsTab: React.FC<TransactionsTabProps> = ({
@@ -62,68 +87,82 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   categories,
   rules,
   properties = [],
+  initialPropertyFilter = 'ALL',
+  dismissedDuplicatePairs = [],
   onUpdateTransaction,
+  onDeleteTransaction,
   onBulkRecategorize,
   onAddTransaction,
   onTrackAsSubscription,
   onMergeDuplicatePair,
-  onMergeAllExactDuplicates,
-  dismissedDuplicatePairs,
   onDismissDuplicatePair,
+  onMergeAllExactDuplicates,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [accountFilter, setAccountFilter] = useState('ALL');
+  const [propertyFilter, setPropertyFilter] = useState(initialPropertyFilter || 'ALL');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkCategory, setBulkCategory] = useState(categories[0] || 'Dining Out');
   const [bulkCreateRules, setBulkCreateRules] = useState(false);
 
-  // Local fallback for dismissed duplicate pair keys if parent doesn't supply controlled state
-  const [localDismissedPairs, setLocalDismissedPairs] = useState<string[]>(() => {
-    try {
-      const merged = new Set<string>();
-      for (const k of ['greenbar_dismissed_duplicates', 'greenbar_dismissed_duplicate_pairs_v1']) {
-        const raw = localStorage.getItem(k);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            parsed.forEach((item) => {
-              if (typeof item === 'string') merged.add(item);
-            });
-          }
-        }
+  // Month-by-Month View state (defaults to CURRENT_MONTH_PREFIX if populated, else latest month with transactions)
+  const userHasManuallySelectedMonthRef = useRef(false);
+  const [selectedMonth, setSelectedMonth] = useState<string>(() =>
+    resolveDefaultTransactionsMonth(transactions)
+  );
+  const [viewAllMonths, setViewAllMonths] = useState(false);
+  const [searchAcrossAllMonths, setSearchAcrossAllMonths] = useState(false);
+
+  // If transactions hydrate asynchronously (e.g. Cloud Vault restore) and the user hasn't manually picked a month yet,
+  // snap to the current month (or latest month with transactions) if the selected month currently has 0 items.
+  useEffect(() => {
+    if (userHasManuallySelectedMonthRef.current || transactions.length === 0) return;
+    const hasSelected = transactions.some(
+      (t) => (t.date || '').slice(0, 7) === selectedMonth
+    );
+    if (!hasSelected) {
+      const nextDefault = resolveDefaultTransactionsMonth(transactions);
+      if (nextDefault !== selectedMonth) {
+        setSelectedMonth(nextDefault);
       }
-      return Array.from(merged);
-    } catch {
-      // ignore
     }
-    return [];
-  });
+  }, [transactions, selectedMonth]);
 
-  const activeDismissedPairKeys = dismissedDuplicatePairs ?? localDismissedPairs;
+  // Delete confirmation modal target
+  const [deleteConfirmTarget, setDeleteConfirmTarget] = useState<Transaction | null>(null);
 
-  // Duplicate review modal state
-  const [isReviewDuplicatesOpen, setIsReviewDuplicatesOpen] = useState(false);
+  useEffect(() => {
+    if (initialPropertyFilter) {
+      setPropertyFilter(initialPropertyFilter);
+    }
+  }, [initialPropertyFilter]);
+
+  // Duplicate Review & Merge modal state
+  const [showDuplicateReviewModal, setShowDuplicateReviewModal] = useState(false);
   const [focusedPairKey, setFocusedPairKey] = useState<string | null>(null);
   const [pairCategoryOverrides, setPairCategoryOverrides] = useState<Record<string, string>>({});
-  const [pairNoteOverrides, setPairNoteOverrides] = useState<Record<string, string>>({});
-  const [pairPreferredSide, setPairPreferredSide] = useState<Record<string, 'primary' | 'duplicate'>>({});
+  const [pairNotesOverrides, setPairNotesOverrides] = useState<Record<string, string>>({});
 
   // Inline editing state
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editMerchant, setEditMerchant] = useState('');
   const [editAmount, setEditAmount] = useState('');
 
-  // Full Edit Details Modal state (budgetMonth, isReimbursement, propertyId)
-  const [editDetailsTx, setEditDetailsTx] = useState<Transaction | null>(null);
+  // Transaction detail / edit modal state
+  const [detailTarget, setDetailTarget] = useState<Transaction | null>(null);
   const [detailDate, setDetailDate] = useState('');
   const [detailMerchant, setDetailMerchant] = useState('');
+  const [detailRaw, setDetailRaw] = useState('');
+  const [detailCategory, setDetailCategory] = useState('');
+  const [detailAccountId, setDetailAccountId] = useState('');
   const [detailAmount, setDetailAmount] = useState('');
   const [detailType, setDetailType] = useState<'expense' | 'income'>('expense');
-  const [detailCategory, setDetailCategory] = useState('');
+  const [detailPropertyId, setDetailPropertyId] = useState('');
   const [detailBudgetMonth, setDetailBudgetMonth] = useState('');
   const [detailIsReimbursement, setDetailIsReimbursement] = useState(false);
-  const [detailPropertyId, setDetailPropertyId] = useState('');
+  const [detailReimbursementNote, setDetailReimbursementNote] = useState('');
+  const [detailError, setDetailError] = useState('');
 
   // Split modal state
   const [splitTarget, setSplitTarget] = useState<Transaction | null>(null);
@@ -139,107 +178,159 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [newTxAccountId, setNewTxAccountId] = useState(accounts[0]?.id || '');
   const [newTxAmount, setNewTxAmount] = useState('');
   const [newTxType, setNewTxType] = useState<'expense' | 'income'>('expense');
-  const [newTxIsReimbursement, setNewTxIsReimbursement] = useState(false);
-  const [newTxBudgetMonth, setNewTxBudgetMonth] = useState('');
   const [newTxPropertyId, setNewTxPropertyId] = useState('');
-  const [newTxAdjustBalance, setNewTxAdjustBalance] = useState(true);
+  const [newTxBudgetMonth, setNewTxBudgetMonth] = useState('');
+  const [newTxIsReimbursement, setNewTxIsReimbursement] = useState(false);
+  const [newTxReimbursementNote, setNewTxReimbursementNote] = useState('');
   const [newTxError, setNewTxError] = useState('');
 
-  // Detect potential duplicate transaction pairs across the ledger
-  const duplicatePairs = useMemo(
-    () => detectPotentialDuplicatePairs(transactions, activeDismissedPairKeys),
-    [transactions, activeDismissedPairKeys]
+  const expenseCategories = useMemo(
+    () =>
+      categories.filter(
+        (c) =>
+          normalizeCategoryKey(c) !== 'transfer' &&
+          getBudgetCategoryMeta(c).kind !== 'income'
+      ),
+    [categories]
   );
 
+  const propertyById = useMemo(() => {
+    const map = new Map<string, PropertyAsset>();
+    for (const p of properties) {
+      map.set(p.id, p);
+    }
+    return map;
+  }, [properties]);
+
+  // Dynamic sorted list of YYYY-MM months present in transactions (plus current month)
+  const monthOptions = useMemo(() => {
+    const set = new Set<string>([CURRENT_MONTH_PREFIX, selectedMonth]);
+    for (const tx of transactions) {
+      const m = (tx.date || '').slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(m)) set.add(m);
+    }
+    return Array.from(set)
+      .sort((a, b) => b.localeCompare(a))
+      .map((prefix) => ({
+        prefix,
+        label: formatYearMonthLong(prefix),
+      }));
+  }, [transactions, selectedMonth]);
+
+  const activeMonthIdx = monthOptions.findIndex((m) => m.prefix === selectedMonth);
+
+  const handlePrevMonth = () => {
+    setViewAllMonths(false);
+    setSearchAcrossAllMonths(false);
+    if (activeMonthIdx < monthOptions.length - 1) {
+      setSelectedMonth(monthOptions[activeMonthIdx + 1].prefix);
+    }
+  };
+
+  const handleNextMonth = () => {
+    setViewAllMonths(false);
+    setSearchAcrossAllMonths(false);
+    if (activeMonthIdx > 0) {
+      setSelectedMonth(monthOptions[activeMonthIdx - 1].prefix);
+    }
+  };
+
+  // Automatically scan for potential duplicate pairs (±1 day, exact amount, same account, similar merchant)
+  const duplicatePairs = useMemo(
+    () => detectPotentialDuplicatePairs(transactions, dismissedDuplicatePairs),
+    [transactions, dismissedDuplicatePairs]
+  );
+
+  // Map every transaction ID involved in a duplicate pair to its pair object for instant row lookup
   const duplicatePairByTxId = useMemo(() => {
     const map = new Map<string, DuplicateTransactionPair>();
     for (const pair of duplicatePairs) {
-      map.set(pair.primaryTx.id, pair);
-      map.set(pair.duplicateTx.id, pair);
+      map.set(pair.primary.id, pair);
+      map.set(pair.duplicate.id, pair);
     }
     return map;
   }, [duplicatePairs]);
 
-  const exactDuplicatePairs = useMemo(
-    () => duplicatePairs.filter((p) => p.isExactDuplicate),
-    [duplicatePairs]
+  const matchesNonMonthFilters = useCallback(
+    (tx: Transaction) => {
+      if (categoryFilter !== 'ALL' && tx.category !== categoryFilter) return false;
+      if (accountFilter !== 'ALL' && tx.accountId !== accountFilter) return false;
+      if (propertyFilter !== 'ALL' && tx.propertyId !== propertyFilter) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchMerchant = tx.cleanMerchant.toLowerCase().includes(q);
+        const matchRaw = tx.rawDescription.toLowerCase().includes(q);
+        const matchCat = tx.category.toLowerCase().includes(q);
+        const matchNote = (tx.reimbursementNote || '').toLowerCase().includes(q);
+        const propName = tx.propertyId ? propertyById.get(tx.propertyId)?.name || '' : '';
+        const matchProp = propName.toLowerCase().includes(q);
+        if (!matchMerchant && !matchRaw && !matchCat && !matchProp && !matchNote) return false;
+      }
+      return true;
+    },
+    [categoryFilter, accountFilter, propertyFilter, searchQuery, propertyById]
   );
 
-  const orderedModalDuplicatePairs = useMemo(() => {
-    if (!focusedPairKey) return duplicatePairs;
-    return [...duplicatePairs].sort((a, b) => {
-      if (a.pairKey === focusedPairKey) return -1;
-      if (b.pairKey === focusedPairKey) return 1;
-      return 0;
-    });
-  }, [duplicatePairs, focusedPairKey]);
+  const allMatchingTransactions = useMemo(
+    () =>
+      transactions
+        .filter(matchesNonMonthFilters)
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [transactions, matchesNonMonthFilters]
+  );
 
-  const handleDismissPair = (pairKey: string) => {
-    if (onDismissDuplicatePair) {
-      onDismissDuplicatePair(pairKey);
-      return;
-    }
-    setLocalDismissedPairs((prev) => {
-      const next = prev.includes(pairKey) ? prev : [...prev, pairKey];
-      try {
-        localStorage.setItem('greenbar_dismissed_duplicates', JSON.stringify(next));
-      } catch {
-        // ignore
+  const monthMatchingTransactions = useMemo(
+    () =>
+      allMatchingTransactions.filter(
+        (tx) => (tx.date || '').slice(0, 7) === selectedMonth
+      ),
+    [allMatchingTransactions, selectedMonth]
+  );
+
+  const isEffectiveAllMonths =
+    viewAllMonths || (Boolean(searchQuery.trim()) && searchAcrossAllMonths);
+
+  const filteredTransactions = isEffectiveAllMonths
+    ? allMatchingTransactions
+    : monthMatchingTransactions;
+
+  const monthlySummary = useMemo(
+    () => computeTransactionsMonthlySummary(filteredTransactions),
+    [filteredTransactions]
+  );
+
+  const dateGroupedTransactions = useMemo(() => {
+    const groups: Array<{
+      date: string;
+      label: string;
+      items: Transaction[];
+      summary: ReturnType<typeof computeTransactionsMonthlySummary>;
+    }> = [];
+    for (const tx of filteredTransactions) {
+      const last = groups[groups.length - 1];
+      if (last && last.date === tx.date) {
+        last.items.push(tx);
+      } else {
+        groups.push({
+          date: tx.date,
+          label: formatTransactionDateGroupLabel(tx.date),
+          items: [tx],
+          summary: {
+            count: 0,
+            totalInflow: 0,
+            grossOutflow: 0,
+            reimbursements: 0,
+            totalOutflow: 0,
+            netChange: 0,
+          },
+        });
       }
-      return next;
-    });
-  };
-
-  const handleMergeSinglePair = (pair: DuplicateTransactionPair) => {
-    const preferred = pairPreferredSide[pair.pairKey] || 'primary';
-    const baseKeep = preferred === 'duplicate' ? pair.duplicateTx : pair.primaryTx;
-    const removeTx = preferred === 'duplicate' ? pair.primaryTx : pair.duplicateTx;
-
-    const chosenCategory = pairCategoryOverrides[pair.pairKey] || baseKeep.category;
-    const customMerchantOrNote = pairNoteOverrides[pair.pairKey]?.trim();
-
-    const mergedKeepTx: Transaction = {
-      ...baseKeep,
-      category: chosenCategory,
-      cleanMerchant: customMerchantOrNote || baseKeep.cleanMerchant,
-    };
-
-    if (onMergeDuplicatePair) {
-      onMergeDuplicatePair(mergedKeepTx, removeTx.id);
     }
-  };
-
-  const handleMergeAllExactShortcut = () => {
-    const targets = exactDuplicatePairs.length > 0 ? exactDuplicatePairs : duplicatePairs;
-    if (targets.length === 0) return;
-    if (onMergeAllExactDuplicates) {
-      onMergeAllExactDuplicates(targets);
-    } else if (onMergeDuplicatePair) {
-      for (const pair of targets) {
-        onMergeDuplicatePair(pair.primaryTx, pair.duplicateTx.id);
-      }
+    for (const g of groups) {
+      g.summary = computeTransactionsMonthlySummary(g.items);
     }
-    if (targets.length === duplicatePairs.length) {
-      setIsReviewDuplicatesOpen(false);
-    }
-  };
-
-  const filteredTransactions = useMemo(() => {
-    return [...transactions]
-      .filter((tx) => {
-        if (categoryFilter !== 'ALL' && tx.category !== categoryFilter) return false;
-        if (accountFilter !== 'ALL' && tx.accountId !== accountFilter) return false;
-        if (searchQuery.trim()) {
-          const q = searchQuery.toLowerCase();
-          const matchMerchant = tx.cleanMerchant.toLowerCase().includes(q);
-          const matchRaw = tx.rawDescription.toLowerCase().includes(q);
-          const matchCat = tx.category.toLowerCase().includes(q);
-          if (!matchMerchant && !matchRaw && !matchCat) return false;
-        }
-        return true;
-      })
-      .sort((a, b) => b.date.localeCompare(a.date));
-  }, [transactions, categoryFilter, accountFilter, searchQuery]);
+    return groups;
+  }, [filteredTransactions]);
 
   const hasRuleForMerchant = (cleanMerchant: string, category: string) => {
     return rules.some(
@@ -328,40 +419,67 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     setSplitTarget(null);
   };
 
-  const openEditDetailsModal = (tx: Transaction) => {
-    setEditDetailsTx(tx);
+  const openDetailModal = (tx: Transaction, options?: { presetReimbursement?: boolean }) => {
+    const startAsReimbursement =
+      tx.type === 'income' && (Boolean(tx.isReimbursement) || Boolean(options?.presetReimbursement));
+    const txDateMonth = (tx.date || '').slice(0, 7);
+    const defaultCategory =
+      startAsReimbursement && getBudgetCategoryMeta(tx.category).kind === 'income'
+        ? expenseCategories[0] || 'Dining Out'
+        : tx.category;
+
+    setDetailTarget(tx);
     setDetailDate(tx.date);
     setDetailMerchant(tx.cleanMerchant);
+    setDetailRaw(tx.rawDescription);
+    setDetailCategory(defaultCategory);
+    setDetailAccountId(tx.accountId);
     setDetailAmount(String(tx.amount));
     setDetailType(tx.type);
-    setDetailCategory(tx.category);
-    setDetailBudgetMonth(getEffectiveBudgetMonth(tx));
-    setDetailIsReimbursement(Boolean(tx.isReimbursement));
     setDetailPropertyId(tx.propertyId || '');
+    setDetailBudgetMonth(tx.budgetMonth || txDateMonth);
+    setDetailIsReimbursement(startAsReimbursement);
+    setDetailReimbursementNote(tx.reimbursementNote || '');
+    setDetailError('');
   };
 
-  const handleSaveDetailsModal = (e: React.FormEvent) => {
+  const handleSaveDetailModal = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editDetailsTx) return;
-    const parsedAmt = parseFloat(detailAmount);
-    if (!detailMerchant.trim() || isNaN(parsedAmt) || parsedAmt <= 0) return;
-
-    const txMonth = detailDate.slice(0, 7);
+    if (!detailTarget) return;
+    const amt = parseFloat(detailAmount);
+    if (!detailMerchant.trim()) {
+      setDetailError('Please enter a merchant name.');
+      return;
+    }
+    if (isNaN(amt) || amt <= 0) {
+      setDetailError('Please enter a valid positive amount.');
+      return;
+    }
+    const targetAcc = accounts.find((a) => a.id === detailAccountId) || accounts[0];
+    const effectiveDate = detailDate || detailTarget.date;
+    const dateMonth = (effectiveDate || '').slice(0, 7);
     const cleanedBudgetMonth =
-      detailBudgetMonth && detailBudgetMonth !== txMonth ? detailBudgetMonth : undefined;
+      detailBudgetMonth && /^\d{4}-\d{2}$/.test(detailBudgetMonth) && detailBudgetMonth !== dateMonth
+        ? detailBudgetMonth
+        : undefined;
+    const isReimb = detailType === 'income' && detailIsReimbursement;
 
     onUpdateTransaction({
-      ...editDetailsTx,
-      date: detailDate,
+      ...detailTarget,
+      date: effectiveDate,
       cleanMerchant: detailMerchant.trim(),
-      amount: Number(parsedAmt.toFixed(2)),
-      type: detailIsReimbursement ? 'income' : detailType,
-      category: detailCategory,
-      budgetMonth: cleanedBudgetMonth,
-      isReimbursement: detailType === 'income' || detailIsReimbursement ? detailIsReimbursement : false,
+      rawDescription: detailRaw.trim() || detailMerchant.trim().toUpperCase(),
+      category: detailCategory || detailTarget.category,
+      type: detailType,
+      amount: Number(amt.toFixed(2)),
+      accountId: targetAcc ? targetAcc.id : detailTarget.accountId,
+      accountName: targetAcc ? targetAcc.name : detailTarget.accountName,
       propertyId: detailPropertyId || undefined,
+      budgetMonth: cleanedBudgetMonth,
+      isReimbursement: isReimb ? true : undefined,
+      reimbursementNote: isReimb && detailReimbursementNote.trim() ? detailReimbursementNote.trim() : undefined,
     });
-    setEditDetailsTx(null);
+    setDetailTarget(null);
   };
 
   const handleAddManualTransaction = (e: React.FormEvent) => {
@@ -375,125 +493,311 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       setNewTxError('Please enter a valid positive dollar amount.');
       return;
     }
-    const targetAcc =
-      accounts.find((a) => a.id === newTxAccountId) ||
-      accounts[0] || {
-        id: 'acc-manual-general',
-        name: 'General Cash Account',
-      };
-    const txMonth = newTxDate.slice(0, 7);
-    const cleanBudgetMonth =
-      newTxBudgetMonth && newTxBudgetMonth !== txMonth ? newTxBudgetMonth : undefined;
+    const targetAcc = accounts.find((a) => a.id === newTxAccountId) || accounts[0];
     const isReimb = newTxType === 'income' && newTxIsReimbursement;
+    const resolvedCategory =
+      newTxCategory === 'Transfer'
+        ? 'Transfer'
+        : newTxCategory || (newTxType === 'income' && !isReimb ? 'Income' : 'Dining Out');
+    const dateMonth = (newTxDate || '').slice(0, 7);
+    const cleanedBudgetMonth =
+      newTxBudgetMonth && /^\d{4}-\d{2}$/.test(newTxBudgetMonth) && newTxBudgetMonth !== dateMonth
+        ? newTxBudgetMonth
+        : undefined;
 
-    onAddTransaction(
-      {
-        date: newTxDate,
-        cleanMerchant: newTxMerchant.trim(),
-        rawDescription: newTxRaw.trim() || newTxMerchant.trim().toUpperCase(),
-        amount: Number(amt.toFixed(2)),
-        type: newTxType,
-        category:
-          newTxCategory === 'Transfer'
-            ? 'Transfer'
-            : isReimb
-            ? newTxCategory
-            : newTxType === 'income' && !categories.includes(newTxCategory)
-            ? 'Income'
-            : newTxType === 'income' && newTxCategory !== 'Rental Income' && newTxCategory !== 'Paychecks' && newTxCategory !== 'Other Income'
-            ? 'Income'
-            : newTxCategory,
-        accountId: targetAcc.id,
-        accountName: targetAcc.name,
-        budgetMonth: cleanBudgetMonth,
-        isReimbursement: isReimb,
-        propertyId: newTxPropertyId || undefined,
-      },
-      newTxAdjustBalance
-    );
+    onAddTransaction({
+      date: newTxDate,
+      cleanMerchant: newTxMerchant.trim(),
+      rawDescription: newTxRaw.trim() || newTxMerchant.trim().toUpperCase(),
+      amount: Number(amt.toFixed(2)),
+      type: newTxType,
+      category: resolvedCategory,
+      accountId: targetAcc.id,
+      accountName: targetAcc.name,
+      propertyId: newTxPropertyId || undefined,
+      budgetMonth: cleanedBudgetMonth,
+      isReimbursement: isReimb ? true : undefined,
+      reimbursementNote: isReimb && newTxReimbursementNote.trim() ? newTxReimbursementNote.trim() : undefined,
+    });
     setNewTxMerchant('');
     setNewTxRaw('');
     setNewTxAmount('');
-    setNewTxIsReimbursement(false);
-    setNewTxBudgetMonth('');
     setNewTxPropertyId('');
+    setNewTxBudgetMonth('');
+    setNewTxIsReimbursement(false);
+    setNewTxReimbursementNote('');
     setNewTxError('');
     setShowAddModal(false);
   };
 
   return (
     <div className="tab-fade-slide-enter space-y-4 min-w-0">
-      {/* Top Duplicate Transactions Notification Banner */}
-      {duplicatePairs.length > 0 && (
-        <div
-          role="region"
-          aria-label="Potential duplicate transactions detected"
-          data-testid="duplicate-transactions-banner"
-          className="bg-amber-50/90 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-700/70 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
-              <AlertTriangle className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-200">
-                {duplicatePairs.length} potential duplicate{' '}
-                {duplicatePairs.length === 1 ? 'transaction' : 'transactions'} detected — Review &amp; Merge
-              </p>
-              <p className="text-[11px] text-amber-700/90 dark:text-amber-300/80">
-                Matched on same account, exact amount, date within ±1 day, and similar merchant description.
-              </p>
-            </div>
+      {/* Top Month Navigation & Monthly / All Months Segmented Toggle Bar (matching Budget tab style) */}
+      <div
+        data-testid="tx-month-selector-bar"
+        className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-xl px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 transition-colors duration-200 min-w-0"
+      >
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          <h2 className="text-base sm:text-lg font-bold text-[#0F172A] dark:text-slate-100 mr-0.5">
+            Transactions
+          </h2>
+
+          {/* < Month YYYY > Stepper */}
+          <div className="inline-flex items-center rounded-lg border border-[#E2E8F0] dark:border-[#1E293B] bg-slate-50 dark:bg-[#0B111E] p-0.5">
+            <button
+              type="button"
+              data-testid="tx-prev-month-btn"
+              onClick={() => {
+                userHasManuallySelectedMonthRef.current = true;
+                setSelectedMonth((prev) => shiftYearMonth(prev, -1));
+                setViewAllMonths(false);
+                setSearchAcrossAllMonths(false);
+              }}
+              aria-label="Previous month"
+              className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#00A86B] dark:hover:text-[#10B981] hover:bg-white dark:hover:bg-[#111A2E] rounded-md transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <select
+              data-testid="tx-month-select"
+              aria-label="Select transactions month"
+              value={selectedMonth}
+              onChange={(e) => {
+                userHasManuallySelectedMonthRef.current = true;
+                setSelectedMonth(e.target.value);
+                setViewAllMonths(false);
+                setSearchAcrossAllMonths(false);
+              }}
+              className="bg-transparent px-2 py-1 text-xs sm:text-sm font-bold text-[#0F172A] dark:text-slate-100 focus:outline-none cursor-pointer"
+            >
+              {monthOptions.map((m) => (
+                <option key={m.prefix} value={m.prefix} className="bg-white dark:bg-[#111A2E]">
+                  {m.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              data-testid="tx-next-month-btn"
+              onClick={() => {
+                userHasManuallySelectedMonthRef.current = true;
+                setSelectedMonth((prev) => shiftYearMonth(prev, 1));
+                setViewAllMonths(false);
+                setSearchAcrossAllMonths(false);
+              }}
+              aria-label="Next month"
+              className="p-1.5 text-slate-600 dark:text-slate-300 hover:text-[#00A86B] dark:hover:text-[#10B981] hover:bg-white dark:hover:bg-[#111A2E] rounded-md transition-colors cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {exactDuplicatePairs.length > 0 && (
+          {/* Explicit Monthly / All Months Segmented Toggle */}
+          <div
+            role="group"
+            aria-label="Transactions view mode"
+            data-testid="tx-view-mode-toggle"
+            className="inline-flex items-center rounded-lg border border-[#E2E8F0] dark:border-[#1E293B] bg-slate-100/90 dark:bg-[#0B111E] p-0.5"
+          >
+            <button
+              type="button"
+              data-testid="tx-monthly-view-btn"
+              aria-pressed={!viewAllMonths}
+              onClick={() => {
+                userHasManuallySelectedMonthRef.current = true;
+                setViewAllMonths(false);
+                setSearchAcrossAllMonths(false);
+              }}
+              className={`px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                !viewAllMonths
+                  ? 'bg-[#00A86B] text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-slate-100'
+              }`}
+            >
+              Monthly
+            </button>
+            <button
+              type="button"
+              data-testid="tx-all-months-btn"
+              aria-pressed={viewAllMonths}
+              onClick={() => {
+                userHasManuallySelectedMonthRef.current = true;
+                setViewAllMonths(true);
+                setSearchAcrossAllMonths(false);
+              }}
+              className={`px-2.5 sm:px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                viewAllMonths
+                  ? 'bg-[#00A86B] text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-slate-100'
+              }`}
+            >
+              All Months
+            </button>
+          </div>
+
+          {(viewAllMonths || selectedMonth !== CURRENT_MONTH_PREFIX || searchAcrossAllMonths) && (
+            <button
+              type="button"
+              data-testid="tx-jump-current-month-btn"
+              onClick={() => {
+                userHasManuallySelectedMonthRef.current = true;
+                setSelectedMonth(CURRENT_MONTH_PREFIX);
+                setViewAllMonths(false);
+                setSearchAcrossAllMonths(false);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#00A86B] dark:text-[#10B981] bg-emerald-50 dark:bg-emerald-950/40 border border-[#00A86B]/25 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>Today</span>
+            </button>
+          )}
+        </div>
+
+        <div className="text-xs text-slate-500 dark:text-slate-400">
+          {viewAllMonths ? (
+            <span>Showing all {allMatchingTransactions.length} matching transaction(s)</span>
+          ) : searchAcrossAllMonths && searchQuery.trim() ? (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 font-medium border border-sky-200 dark:border-sky-800">
+              Searching across all months ({filteredTransactions.length})
+            </span>
+          ) : (
+            <span>
+              Viewing <strong className="text-[#0F172A] dark:text-slate-200">{formatYearMonthLong(selectedMonth)}</strong>
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Compact Monthly Summary Strip (Count, Inflow, Outflow, Net — shown in Monthly view) */}
+      {!viewAllMonths && !(searchAcrossAllMonths && searchQuery.trim()) && (
+        <div
+          data-testid="tx-monthly-summary-strip"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3"
+        >
+          <div className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg px-3.5 py-2.5">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              Count
+            </div>
+            <div className="text-sm sm:text-base font-bold text-[#0F172A] dark:text-slate-100 tabular-nums mt-0.5">
+              {monthlySummary.count}
+            </div>
+          </div>
+          <div className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg px-3.5 py-2.5">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              Inflow
+            </div>
+            <div className="text-sm sm:text-base font-bold text-[#00A86B] dark:text-[#10B981] tabular-nums mt-0.5">
+              +{formatCurrency(monthlySummary.totalInflow)}
+            </div>
+          </div>
+          <div className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg px-3.5 py-2.5">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              Outflow
+            </div>
+            <div className="text-sm sm:text-base font-bold text-[#0F172A] dark:text-slate-100 tabular-nums mt-0.5">
+              -{formatCurrency(monthlySummary.totalOutflow)}
+            </div>
+            {monthlySummary.reimbursements > 0 && (
+              <div className="text-[10px] text-sky-700 dark:text-sky-300 mt-0.5 truncate">
+                Net after {formatCurrency(monthlySummary.reimbursements)} credit/payback
+              </div>
+            )}
+          </div>
+          <div className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg px-3.5 py-2.5">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              Net
+            </div>
+            <div
+              className={`text-sm sm:text-base font-bold tabular-nums mt-0.5 ${
+                monthlySummary.netChange >= 0
+                  ? 'text-[#00A86B] dark:text-[#10B981]'
+                  : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {monthlySummary.netChange >= 0 ? '+' : '-'}
+              {formatCurrency(Math.abs(monthlySummary.netChange))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Potential Duplicate Transactions Notification Banner */}
+      {duplicatePairs.length > 0 && (
+        <div
+          data-testid="duplicate-detection-banner"
+          className="bg-amber-50/95 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/70 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs"
+        >
+          <div className="flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-[#F59E0B] shrink-0" />
+            <span>
+              {duplicatePairs.length} potential duplicate{' '}
+              {duplicatePairs.length === 1 ? 'transaction' : 'transactions'} detected — Review &amp; Merge
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {duplicatePairs.length === 1 && onDismissDuplicatePair && (
               <button
                 type="button"
-                onClick={handleMergeAllExactShortcut}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-400/70 dark:border-amber-600/70 bg-white dark:bg-zinc-900 text-amber-800 dark:text-amber-200 hover:bg-amber-100/70 dark:hover:bg-amber-900/40 transition-colors cursor-pointer"
+                data-testid="banner-keep-both-btn"
+                onClick={() => onDismissDuplicatePair(duplicatePairs[0].pairKey)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#111A2E] border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
+              >
+                <span>Keep Both (Not a Duplicate)</span>
+              </button>
+            )}
+            {onMergeAllExactDuplicates && (
+              <button
+                type="button"
+                data-testid="banner-merge-all-exact-duplicates-btn"
+                onClick={() => onMergeAllExactDuplicates()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-900 dark:text-amber-100 bg-amber-200/80 dark:bg-amber-900/60 hover:bg-amber-300/80 dark:hover:bg-amber-800/70 rounded-md transition-colors cursor-pointer"
               >
                 <GitMerge className="w-3.5 h-3.5" />
-                Merge All Exact Duplicates ({exactDuplicatePairs.length})
+                <span>Merge All Exact Duplicates</span>
               </button>
             )}
             <button
               type="button"
+              data-testid="open-duplicate-review-modal-btn"
               onClick={() => {
                 setFocusedPairKey(null);
-                setIsReviewDuplicatesOpen(true);
+                setShowDuplicateReviewModal(true);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg bg-amber-600 hover:bg-amber-500 text-white shadow-2xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 dark:bg-[#F59E0B] dark:text-slate-950 dark:hover:bg-amber-400 rounded-md transition-colors cursor-pointer"
             >
               <GitMerge className="w-3.5 h-3.5" />
-              Review &amp; Merge
+              <span>Review &amp; Merge</span>
             </button>
           </div>
         </div>
       )}
 
       {/* Search, Filter & Action Bar */}
-      <div className="bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg p-4 flex flex-wrap items-center justify-between gap-4 transition-colors duration-200">
-        <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
-          <div className="relative flex-1 min-w-[220px] max-w-md">
+      <div className="bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg p-3.5 sm:p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 transition-colors duration-200">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
+          <div className="relative w-full sm:flex-1 sm:min-w-[200px] sm:max-w-md">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setSearchQuery(val);
+                if (!val.trim()) setSearchAcrossAllMonths(false);
+              }}
               placeholder="Search merchants, categories, or notes..."
               aria-label="Search transactions"
               className="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-md text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
             />
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
             <Filter className="w-4 h-4 text-slate-400 shrink-0" />
             <select
               aria-label="Filter by category"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="px-3 py-2 text-xs font-medium bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-md text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
+              className="min-w-0 flex-1 sm:flex-initial max-w-full px-2.5 py-2 text-xs font-medium bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-md text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
             >
               <option value="ALL">All Categories</option>
               {categories.map((cat) => (
@@ -507,7 +811,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               aria-label="Filter by account"
               value={accountFilter}
               onChange={(e) => setAccountFilter(e.target.value)}
-              className="px-3 py-2 text-xs font-medium bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-md text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
+              className="min-w-0 flex-1 sm:flex-initial max-w-full px-2.5 py-2 text-xs font-medium bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-md text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
             >
               <option value="ALL">All Accounts</option>
               {accounts.map((acc) => (
@@ -516,13 +820,29 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 </option>
               ))}
             </select>
+
+            {properties.length > 0 && (
+              <select
+                aria-label="Filter by property"
+                value={propertyFilter}
+                onChange={(e) => setPropertyFilter(e.target.value)}
+                className="min-w-0 flex-1 sm:flex-initial max-w-full px-2.5 py-2 text-xs font-medium bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-md text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
+              >
+                <option value="ALL">All Properties</option>
+                {properties.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         </div>
 
         <button
           type="button"
           onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md transition-colors whitespace-nowrap shrink-0"
+          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" />
           Add Transaction
@@ -574,8 +894,61 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         </div>
       )}
 
-      {/* Transactions Table */}
-      <div className="bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg overflow-hidden">
+      {/* Smart Search Across All Months Prompt / Active Pill */}
+      {!viewAllMonths &&
+        searchQuery.trim().length > 0 &&
+        !searchAcrossAllMonths &&
+        monthMatchingTransactions.length === 0 && (
+          <div
+            data-testid="smart-search-empty-month-banner"
+            className="bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/70 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          >
+            <p className="text-xs sm:text-sm text-sky-900 dark:text-sky-200">
+              No matches in <strong>{formatYearMonthLong(selectedMonth)}</strong> for &ldquo;{searchQuery.trim()}&rdquo;
+              {allMatchingTransactions.length > 0
+                ? ` — found ${allMatchingTransactions.length} match${
+                    allMatchingTransactions.length === 1 ? '' : 'es'
+                  } across other months.`
+                : '.'}
+            </p>
+            {allMatchingTransactions.length > 0 && (
+              <button
+                type="button"
+                data-testid="search-across-all-months-btn"
+                onClick={() => setSearchAcrossAllMonths(true)}
+                className="px-3 py-1.5 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md transition-colors cursor-pointer shrink-0"
+              >
+                Search across all months ({allMatchingTransactions.length})
+              </button>
+            )}
+          </div>
+        )}
+
+      {!viewAllMonths && searchQuery.trim().length > 0 && searchAcrossAllMonths && (
+        <div
+          data-testid="smart-search-all-months-pill-bar"
+          className="bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/70 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="inline-flex items-center gap-2 text-xs font-medium text-sky-900 dark:text-sky-200">
+            <span className="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900 text-sky-800 dark:text-sky-200 font-semibold">
+              All Months Search
+            </span>
+            <span>
+              Showing {filteredTransactions.length} match{filteredTransactions.length === 1 ? '' : 'es'} across all months
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setSearchAcrossAllMonths(false)}
+            className="text-xs font-semibold text-sky-700 dark:text-sky-300 hover:underline cursor-pointer"
+          >
+            Back to {formatYearMonthLong(selectedMonth)}
+          </button>
+        </div>
+      )}
+
+      {/* Transactions Table (Desktop >= 768px) */}
+      <div className="hidden md:block bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -604,25 +977,55 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               {filteredTransactions.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-500 dark:text-zinc-400">
-                    {transactions.length === 0
-                      ? 'No transactions recorded yet. Click + Add Account in the top bar to link an account or upload a PDF/CSV statement, or click + Add Transaction.'
-                      : 'No transactions match your current filter. Try clearing your search query.'}
+                    {!viewAllMonths &&
+                    !searchAcrossAllMonths &&
+                    searchQuery.trim() &&
+                    allMatchingTransactions.length > 0 ? (
+                      <div className="space-y-2">
+                        <p>No matches in {formatYearMonthLong(selectedMonth)}.</p>
+                        <button
+                          type="button"
+                          onClick={() => setSearchAcrossAllMonths(true)}
+                          className="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md cursor-pointer"
+                        >
+                          Search across all months ({allMatchingTransactions.length})
+                        </button>
+                      </div>
+                    ) : (
+                      'No transactions match your current filter. Try clearing your search query or switching months.'
+                    )}
                   </td>
                 </tr>
               ) : (
-                filteredTransactions.map((tx) => {
+                dateGroupedTransactions.map((group) => (
+                  <React.Fragment key={`group-${group.date}`}>
+                    <tr
+                      data-testid="tx-date-group-header"
+                      className="bg-slate-50/90 dark:bg-zinc-900/70 border-y border-slate-200/80 dark:border-zinc-800"
+                    >
+                      <td colSpan={7} className="py-1.5 px-3">
+                        <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-zinc-300">
+                          <span>{group.label}</span>
+                          <span className="text-[11px] font-normal text-slate-500 dark:text-zinc-400 tabular-nums">
+                            {group.items.length} transaction{group.items.length === 1 ? '' : 's'}
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                    {group.items.map((tx) => {
                   const isEditing = editingId === tx.id;
                   const ruleActive = hasRuleForMerchant(tx.cleanMerchant, tx.category);
-                  const duplicatePair = duplicatePairByTxId.get(tx.id);
+                  const dupPair = duplicatePairByTxId.get(tx.id);
 
                   return (
                     <tr
                       key={tx.id}
-                      className={`transition-colors group ${
-                        duplicatePair
-                          ? 'bg-amber-50/75 dark:bg-amber-950/25 hover:bg-amber-100/70 dark:hover:bg-amber-950/40'
-                          : 'hover:bg-slate-50/80 dark:hover:bg-zinc-900/40'
-                      }`}
+                      data-testid={dupPair ? 'duplicate-transaction-row' : undefined}
+                      className={
+                        dupPair
+                          ? 'bg-amber-50/75 dark:bg-amber-950/30 hover:bg-amber-100/75 dark:hover:bg-amber-950/45 transition-colors group'
+                          : 'hover:bg-slate-50/80 dark:hover:bg-zinc-900/40 transition-colors group'
+                      }
                     >
                       <td className="py-2.5 px-3">
                         <input
@@ -634,12 +1037,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         />
                       </td>
                       <td className="py-2.5 px-3 text-xs text-slate-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
-                        <div>{tx.date}</div>
-                        {tx.budgetMonth && tx.budgetMonth !== (tx.date || '').slice(0, 7) && (
-                          <div className="mt-0.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300">
-                            Budgeted: {formatShortMonthLabel(tx.budgetMonth)}
-                          </div>
-                        )}
+                        {tx.date}
                       </td>
                       <td className="py-2.5 px-3">
                         {isEditing ? (
@@ -667,7 +1065,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             </button>
                           </div>
                         ) : (
-                          <div className="flex items-center gap-2 flex-wrap">
+                          <div className="flex flex-wrap items-center gap-2">
                             <div className="relative group/tooltip">
                               <button
                                 type="button"
@@ -683,35 +1081,65 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                 Raw: {tx.rawDescription}
                               </div>
                             </div>
-                            {duplicatePair && (
+                            {dupPair && (
                               <button
                                 type="button"
+                                data-testid="duplicate-pill-badge"
                                 onClick={() => {
-                                  setFocusedPairKey(duplicatePair.pairKey);
-                                  setIsReviewDuplicatesOpen(true);
+                                  setFocusedPairKey(dupPair.pairKey);
+                                  setShowDuplicateReviewModal(true);
                                 }}
-                                title="Potential duplicate transaction detected — Click to Review & Merge"
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/70 hover:bg-amber-200 dark:hover:bg-amber-800/70 transition-colors cursor-pointer"
+                                title="Potential duplicate transaction — click to review & merge"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/90 dark:text-[#F59E0B] border border-amber-300 dark:border-amber-700/70 hover:bg-amber-200 dark:hover:bg-amber-900 transition-colors cursor-pointer"
                               >
-                                <AlertTriangle className="w-3 h-3 shrink-0" />
-                                Duplicate?
+                                <AlertTriangle className="w-2.5 h-2.5" />
+                                <span>Duplicate?</span>
                               </button>
-                            )}
-                            {tx.isReimbursement && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-[#00A86B] dark:text-[#10B981]">
-                                Reimbursement / Payback
-                              </span>
-                            )}
-                            {tx.propertyId && (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">
-                                <Building2 className="w-2.5 h-2.5" />
-                                {properties.find((p) => p.id === tx.propertyId)?.name || 'Property'}
-                              </span>
                             )}
                             {tx.isSplit && tx.splits && (
                               <span className="text-xs text-[#00A86B] dark:text-[#00FF88] font-medium">
                                 · Split ({tx.splits.length})
                               </span>
+                            )}
+                            {tx.propertyId && propertyById.get(tx.propertyId) && (
+                              <button
+                                type="button"
+                                onClick={() => openDetailModal(tx)}
+                                title="Tagged property — click to edit transaction details"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/60 dark:text-[#10B981] border border-emerald-200 dark:border-emerald-800/60 cursor-pointer"
+                              >
+                                <Home className="w-2.5 h-2.5" />
+                                <span>{propertyById.get(tx.propertyId)!.name}</span>
+                              </button>
+                            )}
+                            {tx.budgetMonth && tx.budgetMonth !== (tx.date || '').slice(0, 7) && (
+                              <button
+                                type="button"
+                                data-testid="budgeted-month-pill"
+                                onClick={() => openDetailModal(tx)}
+                                title="Budgeted in a different month — click to edit"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 cursor-pointer"
+                              >
+                                <span>Budgeted: {formatYearMonthShort(tx.budgetMonth)}</span>
+                              </button>
+                            )}
+                            {tx.isReimbursement && (
+                              <button
+                                type="button"
+                                data-testid="reimbursement-pill"
+                                onClick={() => openDetailModal(tx)}
+                                title={
+                                  tx.reimbursementNote
+                                    ? `Reimbursement: ${tx.reimbursementNote}`
+                                    : 'Reimbursement / Payback offsetting expense budget'
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 cursor-pointer"
+                              >
+                                <Receipt className="w-2.5 h-2.5" />
+                                <span>
+                                  Reimbursement{tx.reimbursementNote ? `: ${tx.reimbursementNote}` : ''}
+                                </span>
+                              </button>
                             )}
                           </div>
                         )}
@@ -721,10 +1149,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           aria-label={`Category for ${tx.cleanMerchant}`}
                           value={
                             categories.find(
-                              (c) => c.trim().toLowerCase() === (tx.category || '').trim().toLowerCase()
-                            ) ||
-                            tx.category ||
-                            categories[0]
+                              (c) => c.trim().toLowerCase() === tx.category.trim().toLowerCase()
+                            ) || tx.category
                           }
                           onChange={(e) =>
                             onUpdateTransaction(
@@ -740,9 +1166,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           className="w-full px-2.5 py-1.5 text-xs font-medium bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-800 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-[#00A86B]"
                         >
                           {!categories.some(
-                            (c) => c.trim().toLowerCase() === (tx.category || '').trim().toLowerCase()
-                          ) &&
-                            tx.category && <option value={tx.category}>{tx.category}</option>}
+                            (c) => c.trim().toLowerCase() === tx.category.trim().toLowerCase()
+                          ) && <option value={tx.category}>{tx.category}</option>}
                           {categories.map((cat) => (
                             <option key={cat} value={cat}>
                               {cat}
@@ -767,7 +1192,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           <span
                             onClick={() => startInlineEdit(tx)}
                             className={`font-semibold cursor-pointer ${
-                              tx.type === 'income'
+                              tx.isReimbursement
+                                ? 'text-sky-700 dark:text-sky-400'
+                                : tx.type === 'income'
                                 ? 'text-[#00A86B] dark:text-[#00FF88]'
                                 : 'text-slate-900 dark:text-zinc-100'
                             }`}
@@ -782,10 +1209,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         )}
                       </td>
                       <td className="py-2.5 px-3">
-                        <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <label
                             className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-zinc-400 cursor-pointer"
-                            title={`Apply "${tx.category}" to all future transactions from ${tx.cleanMerchant}`}
+                            title={`Apply to all future transactions from ${tx.cleanMerchant} (${tx.category})`}
                           >
                             <input
                               type="checkbox"
@@ -798,31 +1225,92 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                               className="rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
                             />
                             <span className="truncate max-w-[125px]">
-                              {ruleActive ? 'Rule active' : 'Apply to future'}
+                              {ruleActive ? 'Rule active' : 'Apply to all future'}
                             </span>
                           </label>
 
-                          <div className="flex items-center gap-1 shrink-0">
-                            {tx.type === 'expense' && onTrackAsSubscription && (
-                              <button
-                                type="button"
-                                onClick={() => onTrackAsSubscription(tx)}
-                                title="Track as Subscription"
-                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-[#00A86B] dark:hover:text-[#00FF88] bg-slate-100 dark:bg-zinc-900 rounded transition-colors cursor-pointer"
-                              >
-                                <Repeat className="w-3 h-3" />
-                                <span className="hidden xl:inline">Sub</span>
-                              </button>
-                            )}
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                             <button
                               type="button"
-                              onClick={() => openEditDetailsModal(tx)}
-                              title="Edit budget month, payback/reimbursement, or property link"
-                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-[#00A86B] dark:hover:text-[#00FF88] bg-slate-100 dark:bg-zinc-900 rounded transition-colors cursor-pointer"
+                              onClick={() => openDetailModal(tx)}
+                              title="Edit transaction details, property tag, & budget month"
+                              aria-label={`Edit details for ${tx.cleanMerchant}`}
+                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-[#00A86B] dark:hover:text-[#00FF88] bg-slate-100 dark:bg-zinc-900 rounded transition-colors shrink-0 cursor-pointer"
                             >
-                              <SlidersHorizontal className="w-3 h-3" />
-                              Edit
+                              <Edit3 className="w-3 h-3" />
+                              <span>Edit</span>
                             </button>
+
+                            {tx.type === 'expense' &&
+                              normalizeCategoryKey(tx.category) !== 'transfer' && (
+                                tx.budgetMonth && tx.budgetMonth !== (tx.date || '').slice(0, 7) ? (
+                                  <button
+                                    type="button"
+                                    data-testid="reset-budget-month-btn"
+                                    onClick={() =>
+                                      onUpdateTransaction({
+                                        ...tx,
+                                        budgetMonth: undefined,
+                                      })
+                                    }
+                                    title="Reset budget month to actual transaction month"
+                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 rounded transition-colors shrink-0 cursor-pointer"
+                                  >
+                                    <RotateCcw className="w-3 h-3" />
+                                    <span>Reset to Transaction Month</span>
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    data-testid="roll-next-month-btn"
+                                    onClick={() =>
+                                      onUpdateTransaction({
+                                        ...tx,
+                                        budgetMonth: shiftYearMonth((tx.date || '').slice(0, 7), 1),
+                                      })
+                                    }
+                                    title="Roll this expense into next month's budget"
+                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-[#00A86B] dark:hover:text-[#00FF88] bg-slate-100 dark:bg-zinc-900 rounded transition-colors shrink-0 cursor-pointer"
+                                  >
+                                    <ArrowRight className="w-3 h-3" />
+                                    <span>Roll to Next Month</span>
+                                  </button>
+                                )
+                              )}
+
+                            {tx.type === 'income' &&
+                              normalizeCategoryKey(tx.category) !== 'transfer' && (
+                                <button
+                                  type="button"
+                                  data-testid="mark-reimbursement-btn"
+                                  onClick={() => openDetailModal(tx, { presetReimbursement: true })}
+                                  title="Mark as Friend/Family Reimbursement or Payback to roll back an expense budget"
+                                  className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded transition-colors shrink-0 cursor-pointer ${
+                                    tx.isReimbursement
+                                      ? 'text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60'
+                                      : 'text-slate-600 dark:text-zinc-300 hover:text-sky-700 dark:hover:text-sky-300 bg-slate-100 dark:bg-zinc-900'
+                                  }`}
+                                >
+                                  <Receipt className="w-3 h-3" />
+                                  <span>{tx.isReimbursement ? 'Edit Payback' : 'Mark Payback'}</span>
+                                </button>
+                              )}
+
+                            {tx.type === 'expense' &&
+                              tx.category !== 'Transfer' &&
+                              onTrackAsSubscription && (
+                                <button
+                                  type="button"
+                                  data-testid="track-subscription-btn"
+                                  onClick={() => onTrackAsSubscription(tx)}
+                                  title="Track as Subscription"
+                                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-[#00A86B] dark:hover:text-[#00FF88] bg-slate-100 dark:bg-zinc-900 rounded transition-colors shrink-0 cursor-pointer"
+                                >
+                                  <Repeat className="w-3 h-3" />
+                                  <span>Track as Subscription</span>
+                                </button>
+                              )}
+
                             <button
                               type="button"
                               onClick={() => openSplitModal(tx)}
@@ -832,278 +1320,206 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                               <Split className="w-3 h-3" />
                               Split
                             </button>
+
+                            {onDeleteTransaction && (
+                              <button
+                                type="button"
+                                data-testid="delete-transaction-btn"
+                                onClick={() => setDeleteConfirmTarget(tx)}
+                                title="Delete transaction"
+                                aria-label={`Delete ${tx.cleanMerchant}`}
+                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 bg-slate-100 dark:bg-zinc-900 rounded transition-colors shrink-0 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                <span>Delete</span>
+                              </button>
+                            )}
                           </div>
                         </div>
                       </td>
                     </tr>
                   );
-                })
+                })}
+                  </React.Fragment>
+                ))
               )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Review & Merge Duplicate Transactions Modal */}
-      {isReviewDuplicatesOpen && (
-        <div
-          className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="review-duplicates-modal-title"
-          onClick={() => setIsReviewDuplicatesOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="modal-scale-fade-enter bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-2xl max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl"
-          >
-            {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-900/70 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700/70">
-                    <AlertTriangle className="w-3 h-3" />
-                    {duplicatePairs.length} {duplicatePairs.length === 1 ? 'Pair' : 'Pairs'} Found
-                  </span>
-                  <h3
-                    id="review-duplicates-modal-title"
-                    className="text-base font-bold text-slate-900 dark:text-zinc-100"
-                  >
-                    Review &amp; Merge Duplicate Transactions
-                  </h3>
-                </div>
-                <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
-                  Merge duplicates into a single transaction (immediately recalculating Net Worth, Budget, and Trends) or keep both if they are separate purchases.
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2">
-                {duplicatePairs.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleMergeAllExactShortcut}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white shadow-2xs transition-colors cursor-pointer"
-                  >
-                    <GitMerge className="w-3.5 h-3.5" />
-                    Merge All Exact Duplicates
-                    {exactDuplicatePairs.length > 0 ? ` (${exactDuplicatePairs.length})` : ''}
-                  </button>
-                )}
+      {/* Transactions Card List (Mobile < 768px, responsive down to 390px) */}
+      <div className="md:hidden space-y-3" data-testid="mobile-transactions-list">
+        {filteredTransactions.length === 0 ? (
+          <div className="bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg p-6 text-center text-sm text-slate-500 dark:text-zinc-400 space-y-2">
+            {!viewAllMonths &&
+            !searchAcrossAllMonths &&
+            searchQuery.trim() &&
+            allMatchingTransactions.length > 0 ? (
+              <>
+                <p>No matches in {formatYearMonthLong(selectedMonth)}.</p>
                 <button
                   type="button"
-                  onClick={() => setIsReviewDuplicatesOpen(false)}
-                  aria-label="Close duplicate review modal"
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200"
+                  onClick={() => setSearchAcrossAllMonths(true)}
+                  className="inline-flex items-center px-3 py-1.5 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md cursor-pointer"
                 >
-                  <X className="w-5 h-5" />
+                  Search across all months ({allMatchingTransactions.length})
                 </button>
+              </>
+            ) : (
+              <p>No transactions match your current filter. Try clearing your search query or switching months.</p>
+            )}
+          </div>
+        ) : (
+          dateGroupedTransactions.map((group) => (
+            <div key={`m-group-${group.date}`} className="space-y-2">
+              <div
+                data-testid="mobile-tx-date-group-header"
+                className="px-2 py-1 flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-zinc-300 bg-slate-100/90 dark:bg-zinc-900/80 rounded-md"
+              >
+                <span>{group.label}</span>
+                <span className="text-[11px] font-normal text-slate-500 dark:text-zinc-400 tabular-nums">
+                  {group.items.length} tx
+                </span>
               </div>
-            </div>
+              {group.items.map((tx) => {
+                const dupPair = duplicatePairByTxId.get(tx.id);
+                const linkedProperty = tx.propertyId
+                  ? properties.find((p) => p.id === tx.propertyId)
+                  : undefined;
+                const txDateMonth = (tx.date || '').slice(0, 7);
+                const hasBudgetOverride = Boolean(tx.budgetMonth && tx.budgetMonth !== txDateMonth);
 
-            {/* Modal Body: Side-by-Side Comparison Cards */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-5">
-              {orderedModalDuplicatePairs.length === 0 ? (
-                <div className="py-12 text-center space-y-2">
-                  <div className="w-10 h-10 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-                    <Check className="w-5 h-5" />
-                  </div>
-                  <p className="text-sm font-bold text-slate-900 dark:text-zinc-100">
-                    All duplicate transactions resolved!
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-zinc-400">
-                    Your transaction ledger, Monthly Budget, and Trends are cleanly synchronized.
-                  </p>
-                </div>
-              ) : (
-                orderedModalDuplicatePairs.map((pair) => {
-                  const preferredSide = pairPreferredSide[pair.pairKey] || 'primary';
-                  const activeBaseTx =
-                    preferredSide === 'duplicate' ? pair.duplicateTx : pair.primaryTx;
-                  const selectedCategory =
-                    pairCategoryOverrides[pair.pairKey] || activeBaseTx.category;
-                  const customMerchantNote =
-                    pairNoteOverrides[pair.pairKey] ?? activeBaseTx.cleanMerchant;
-
-                  return (
-                    <div
-                      key={pair.pairKey}
-                      className={`rounded-xl border p-4 sm:p-5 space-y-4 transition-colors ${
-                        pair.pairKey === focusedPairKey
-                          ? 'border-amber-400 dark:border-amber-600 bg-amber-50/40 dark:bg-amber-950/20'
-                          : 'border-slate-200 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/40'
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/80 dark:border-zinc-800">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-                            {pair.primaryTx.accountName}
-                          </span>
-                          <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-200/70 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100 tabular-nums">
-                            {formatCurrency(pair.primaryTx.amount)}
-                          </span>
-                          {pair.isExactDuplicate ? (
-                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300">
-                              Exact Match (Same Date &amp; Merchant)
-                            </span>
-                          ) : (
-                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100/70 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
-                              Date within ±{pair.dayDifference} day
-                            </span>
-                          )}
+                return (
+                  <div
+                    key={`m-${tx.id}`}
+                    data-testid={dupPair ? 'mobile-duplicate-transaction-card' : 'mobile-transaction-card'}
+                    className={`rounded-lg border p-3.5 space-y-2.5 transition-colors ${
+                      dupPair
+                        ? 'bg-amber-50/75 dark:bg-amber-950/30 border-amber-300 dark:border-amber-800/70'
+                        : 'bg-white dark:bg-zinc-950 border-slate-200 dark:border-zinc-800'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2 min-w-0">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold text-sm text-slate-900 dark:text-zinc-100 truncate">
+                          {tx.cleanMerchant}
                         </div>
-
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleDismissPair(pair.pairKey)}
-                            className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                          >
-                            Keep Both (Not a Duplicate)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleMergeSinglePair(pair)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#00A86B] hover:bg-[#008f5a] text-white shadow-2xs transition-colors cursor-pointer"
-                          >
-                            <GitMerge className="w-3.5 h-3.5" />
-                            Merge into One
-                          </button>
+                        <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 truncate">
+                          {tx.date} • {tx.accountName}
                         </div>
                       </div>
-
-                      {/* Side-by-Side Comparison Grid */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {/* Left Card: Transaction 1 */}
-                        <div
-                          onClick={() =>
-                            setPairPreferredSide((prev) => ({
-                              ...prev,
-                              [pair.pairKey]: 'primary',
-                            }))
-                          }
-                          className={`rounded-xl border p-3.5 cursor-pointer transition-all ${
-                            preferredSide === 'primary'
-                              ? 'border-[#00A86B] dark:border-[#10B981] bg-white dark:bg-zinc-950 ring-1 ring-[#00A86B]/30'
-                              : 'border-slate-200 dark:border-zinc-800 bg-white/60 dark:bg-zinc-950/50 opacity-80'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between text-xs mb-2">
-                            <span className="font-bold text-[#00A86B] dark:text-[#10B981]">
-                              Transaction A {preferredSide === 'primary' ? '(Keeping)' : ''}
-                            </span>
-                            <span className="font-mono text-slate-500 dark:text-zinc-400 tabular-nums">
-                              {pair.primaryTx.date}
-                            </span>
-                          </div>
-                          <p className="text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
-                            {pair.primaryTx.cleanMerchant}
-                          </p>
-                          <p className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
-                            Raw: {pair.primaryTx.rawDescription}
-                          </p>
-                          <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs">
-                            <span className="text-slate-500 dark:text-zinc-400">
-                              Category: <strong className="text-slate-800 dark:text-zinc-200">{pair.primaryTx.category}</strong>
-                            </span>
-                            <span className="font-mono font-bold tabular-nums">
-                              {formatCurrency(pair.primaryTx.amount)}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Right Card: Transaction 2 */}
-                        <div
-                          onClick={() =>
-                            setPairPreferredSide((prev) => ({
-                              ...prev,
-                              [pair.pairKey]: 'duplicate',
-                            }))
-                          }
-                          className={`rounded-xl border p-3.5 cursor-pointer transition-all ${
-                            preferredSide === 'duplicate'
-                              ? 'border-[#00A86B] dark:border-[#10B981] bg-white dark:bg-zinc-950 ring-1 ring-[#00A86B]/30'
-                              : 'border-slate-200 dark:border-zinc-800 bg-white/60 dark:bg-zinc-950/50 opacity-80'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between text-xs mb-2">
-                            <span className="font-bold text-amber-600 dark:text-amber-400">
-                              Transaction B {preferredSide === 'duplicate' ? '(Keeping)' : '(Duplicate to Remove)'}
-                            </span>
-                            <span className="font-mono text-slate-500 dark:text-zinc-400 tabular-nums">
-                              {pair.duplicateTx.date}
-                            </span>
-                          </div>
-                          <p className="text-sm font-bold text-slate-900 dark:text-zinc-100 truncate">
-                            {pair.duplicateTx.cleanMerchant}
-                          </p>
-                          <p className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 truncate mt-0.5">
-                            Raw: {pair.duplicateTx.rawDescription}
-                          </p>
-                          <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs">
-                            <span className="text-slate-500 dark:text-zinc-400">
-                              Category: <strong className="text-slate-800 dark:text-zinc-200">{pair.duplicateTx.category}</strong>
-                            </span>
-                            <span className="font-mono font-bold tabular-nums">
-                              {formatCurrency(pair.duplicateTx.amount)}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Merged Output Customization (Category & Merchant/Note Preservation) */}
-                      <div className="pt-2 flex flex-wrap items-center justify-between gap-3 text-xs">
-                        <div className="flex flex-wrap items-center gap-3 flex-1">
-                          <label className="flex items-center gap-2">
-                            <span className="font-semibold text-slate-600 dark:text-zinc-400">
-                              Merged Category:
-                            </span>
-                            <select
-                              value={selectedCategory}
-                              onChange={(e) =>
-                                setPairCategoryOverrides((prev) => ({
-                                  ...prev,
-                                  [pair.pairKey]: e.target.value,
-                                }))
-                              }
-                              className="px-2.5 py-1.5 text-xs font-semibold bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 rounded-lg text-slate-900 dark:text-zinc-100"
-                            >
-                              {!categories.includes(selectedCategory) && (
-                                <option value={selectedCategory}>{selectedCategory}</option>
-                              )}
-                              {categories.map((cat) => (
-                                <option key={cat} value={cat}>
-                                  {cat}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-
-                          <label className="flex items-center gap-2 flex-1 min-w-[200px]">
-                            <span className="font-semibold text-slate-600 dark:text-zinc-400 whitespace-nowrap">
-                              Merchant / Note:
-                            </span>
-                            <input
-                              type="text"
-                              value={customMerchantNote}
-                              onChange={(e) =>
-                                setPairNoteOverrides((prev) => ({
-                                  ...prev,
-                                  [pair.pairKey]: e.target.value,
-                                }))
-                              }
-                              className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 rounded-lg text-slate-900 dark:text-zinc-100"
-                            />
-                          </label>
-                        </div>
+                      <div
+                        className={`text-sm font-bold tabular-nums shrink-0 ${
+                          tx.type === 'income'
+                            ? tx.isReimbursement
+                              ? 'text-sky-600 dark:text-sky-400'
+                              : 'text-[#00A86B] dark:text-[#10B981]'
+                            : 'text-slate-900 dark:text-zinc-100'
+                        }`}
+                      >
+                        {tx.type === 'income' ? '+' : '-'}
+                        {formatCurrency(tx.amount)}
                       </div>
                     </div>
-                  );
-                })
-              )}
+
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 font-medium">
+                        {tx.category}
+                      </span>
+                      {tx.isReimbursement && (
+                        <span className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-950/80 text-sky-800 dark:text-sky-300 font-semibold">
+                          Payback
+                        </span>
+                      )}
+                      {hasBudgetOverride && tx.budgetMonth && (
+                        <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 font-medium">
+                          Budgeted: {formatYearMonthShort(tx.budgetMonth)}
+                        </span>
+                      )}
+                      {linkedProperty && (
+                        <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-medium">
+                          {linkedProperty.name}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-zinc-800/80">
+                      <button
+                        type="button"
+                        data-testid="mobile-edit-transaction-btn"
+                        onClick={() => openDetailModal(tx)}
+                        aria-label={`Edit ${tx.cleanMerchant}`}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-zinc-200 bg-slate-100 dark:bg-zinc-900 hover:text-[#00A86B] rounded transition-colors cursor-pointer"
+                      >
+                        <Edit3 className="w-3 h-3" />
+                        <span>Edit</span>
+                      </button>
+
+                      {onDeleteTransaction && (
+                        <button
+                          type="button"
+                          data-testid="mobile-delete-transaction-btn"
+                          onClick={() => setDeleteConfirmTarget(tx)}
+                          aria-label={`Delete ${tx.cleanMerchant}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 rounded transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Delete</span>
+                        </button>
+                      )}
+
+                      {tx.type === 'expense' &&
+                        normalizeCategoryKey(tx.category) !== 'transfer' &&
+                        (hasBudgetOverride ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateTransaction({
+                                ...tx,
+                                budgetMonth: undefined,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 rounded cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Reset Month</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateTransaction({
+                                ...tx,
+                                budgetMonth: shiftYearMonth(txDateMonth, 1),
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-zinc-300 bg-slate-100 dark:bg-zinc-900 rounded cursor-pointer"
+                          >
+                            <ArrowRight className="w-3 h-3" />
+                            <span>Roll Next</span>
+                          </button>
+                        ))}
+
+                      {tx.type === 'income' &&
+                        normalizeCategoryKey(tx.category) !== 'transfer' && (
+                          <button
+                            type="button"
+                            onClick={() => openDetailModal(tx, { presetReimbursement: true })}
+                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/60 rounded cursor-pointer"
+                          >
+                            <Receipt className="w-3 h-3" />
+                            <span>{tx.isReimbursement ? 'Edit Payback' : 'Payback'}</span>
+                          </button>
+                        )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          </div>
-        </div>
-      )}
+          ))
+        )}
+      </div>
 
       {/* Split Transaction Modal */}
       {splitTarget && (
@@ -1239,17 +1655,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       )}
 
       {/* Add Manual Transaction Modal */}
-      {showAddModal &&
-        createPortal(
-          <div
-            className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="add-tx-modal-title"
-          >
+      {showAddModal && (
+        <div
+          className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="add-tx-modal-title"
+        >
           <form
             onSubmit={handleAddManualTransaction}
-            className="modal-scale-fade-enter bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg max-w-md w-full p-6 space-y-4"
+            className="modal-scale-fade-enter bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg max-w-md w-full p-5 sm:p-6 space-y-4 my-8"
           >
             <div className="flex items-center justify-between">
               <h3
@@ -1262,7 +1677,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 type="button"
                 onClick={() => setShowAddModal(false)}
                 aria-label="Close add transaction modal"
-                className="p-1 text-slate-400 hover:text-slate-600"
+                className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1276,7 +1691,18 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 <input
                   type="date"
                   value={newTxDate}
-                  onChange={(e) => setNewTxDate(e.target.value)}
+                  onChange={(e) => {
+                    const nextDate = e.target.value;
+                    const prevDateMonth = (newTxDate || '').slice(0, 7);
+                    const nextDateMonth = (nextDate || '').slice(0, 7);
+                    setNewTxDate(nextDate);
+                    if (
+                      nextDateMonth &&
+                      (!newTxBudgetMonth || newTxBudgetMonth === prevDateMonth)
+                    ) {
+                      setNewTxBudgetMonth(nextDateMonth);
+                    }
+                  }}
                   className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
                 />
               </div>
@@ -1285,15 +1711,98 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   Type
                 </label>
                 <select
-                  value={newTxType}
-                  onChange={(e) => setNewTxType(e.target.value as 'expense' | 'income')}
+                  data-testid="add-tx-type-select"
+                  value={
+                    normalizeCategoryKey(newTxCategory) === 'transfer'
+                      ? 'payment'
+                      : newTxType === 'income' && newTxIsReimbursement
+                      ? 'refund'
+                      : newTxType
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value as 'expense' | 'refund' | 'income' | 'payment';
+                    if (val === 'refund') {
+                      setNewTxType('income');
+                      setNewTxIsReimbursement(true);
+                      if (
+                        normalizeCategoryKey(newTxCategory) === 'transfer' ||
+                        getBudgetCategoryMeta(newTxCategory).kind === 'income'
+                      ) {
+                        setNewTxCategory(expenseCategories[0] || 'Shopping');
+                      }
+                    } else if (val === 'payment') {
+                      setNewTxType('income');
+                      setNewTxIsReimbursement(false);
+                      setNewTxCategory('Transfer');
+                    } else if (val === 'expense') {
+                      setNewTxType('expense');
+                      setNewTxIsReimbursement(false);
+                      if (
+                        normalizeCategoryKey(newTxCategory) === 'transfer' ||
+                        ['Income', 'Rental Income', 'Paychecks', 'Other Income'].includes(newTxCategory)
+                      ) {
+                        setNewTxCategory('Dining Out');
+                      }
+                    } else {
+                      setNewTxType('income');
+                      setNewTxIsReimbursement(false);
+                      if (!['Income', 'Rental Income', 'Paychecks', 'Other Income'].includes(newTxCategory)) {
+                        setNewTxCategory('Income');
+                      }
+                    }
+                  }}
                   className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
                 >
                   <option value="expense">Expense</option>
+                  <option value="refund">Refund / Credit (Offsets Category)</option>
                   <option value="income">Income</option>
+                  <option value="payment">CC Payment / Transfer</option>
                 </select>
               </div>
             </div>
+
+            {newTxType === 'income' && normalizeCategoryKey(newTxCategory) !== 'transfer' && (
+              <div className="p-3 rounded-lg bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 space-y-2">
+                <label className="flex items-start gap-2 text-xs font-semibold text-sky-900 dark:text-sky-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    data-testid="add-tx-reimbursement-checkbox"
+                    checked={newTxIsReimbursement}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setNewTxIsReimbursement(checked);
+                      if (checked && getBudgetCategoryMeta(newTxCategory).kind === 'income') {
+                        setNewTxCategory(expenseCategories[0] || 'Dining Out');
+                      } else if (!checked && getBudgetCategoryMeta(newTxCategory).kind !== 'income') {
+                        setNewTxCategory('Income');
+                      }
+                    }}
+                    className="mt-0.5 rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
+                  />
+                  <span>
+                    Refund / Credit or Reimbursement / Payback
+                    <span className="block text-[11px] font-normal text-sky-700 dark:text-sky-300">
+                      Credits back an expense budget without counting as earned Monthly Income.
+                    </span>
+                  </span>
+                </label>
+
+                {newTxIsReimbursement && (
+                  <div>
+                    <label className="block text-[11px] font-medium text-sky-900 dark:text-sky-200 mb-1">
+                      Note / Source (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={newTxReimbursementNote}
+                      onChange={(e) => setNewTxReimbursementNote(e.target.value)}
+                      placeholder="e.g. Amazon return or Mom - phone share"
+                      className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-zinc-900 border border-sky-200 dark:border-sky-800 rounded text-slate-900 dark:text-zinc-100"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
@@ -1311,14 +1820,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                  Category
+                  {newTxIsReimbursement ? 'Expense Category to Credit Back' : 'Category'}
                 </label>
                 <select
                   value={newTxCategory}
                   onChange={(e) => setNewTxCategory(e.target.value)}
                   className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
                 >
-                  {categories.map((c) => (
+                  {(newTxIsReimbursement ? expenseCategories : categories).map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
@@ -1340,7 +1849,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
                   Account
@@ -1357,55 +1866,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   ))}
                 </select>
               </div>
+
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                  Apply to Budget Month
-                </label>
-                <input
-                  type="month"
-                  value={newTxBudgetMonth || newTxDate.slice(0, 7)}
-                  onChange={(e) => setNewTxBudgetMonth(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
-                />
-              </div>
-            </div>
-
-            {newTxType === 'income' && (
-              <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 space-y-2">
-                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-zinc-100 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={newTxIsReimbursement}
-                    onChange={(e) => setNewTxIsReimbursement(e.target.checked)}
-                    className="rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
-                  />
-                  <span>Reimbursement / Payback (rolls back expense budget)</span>
-                </label>
-                {newTxIsReimbursement && (
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-zinc-300">
-                    <span>
-                      Reduces <strong>{newTxCategory}</strong> spending without inflating income.
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setNewTxBudgetMonth(shiftYearMonth(newTxDate.slice(0, 7), -1))
-                      }
-                      className="px-2 py-0.5 rounded bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 font-semibold text-[#00A86B] dark:text-[#10B981] shrink-0 cursor-pointer"
-                    >
-                      Previous Month
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {properties.length > 0 && (
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                  Link Property (optional — Rental / Property Cash Flow)
+                  Property (Optional)
                 </label>
                 <select
+                  aria-label="Property (Optional)"
                   value={newTxPropertyId}
                   onChange={(e) => setNewTxPropertyId(e.target.value)}
                   className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
@@ -1418,17 +1885,57 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   ))}
                 </select>
               </div>
-            )}
+            </div>
 
-            <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-zinc-400 cursor-pointer">
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
+                  {newTxIsReimbursement ? 'Apply to Budget Month' : 'Budget Month (Optional)'}
+                </label>
+                <div className="flex items-center gap-1.5">
+                  {newTxIsReimbursement ? (
+                    <button
+                      type="button"
+                      data-testid="add-tx-prev-month-btn"
+                      onClick={() =>
+                        setNewTxBudgetMonth(shiftYearMonth((newTxDate || '').slice(0, 7), -1))
+                      }
+                      className="text-[11px] font-semibold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
+                    >
+                      Previous Month
+                    </button>
+                  ) : (
+                    newTxType === 'expense' && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNewTxBudgetMonth(shiftYearMonth((newTxDate || '').slice(0, 7), 1))
+                        }
+                        className="text-[11px] font-semibold text-[#00A86B] dark:text-[#10B981] hover:underline cursor-pointer"
+                      >
+                        Next Month
+                      </button>
+                    )
+                  )}
+                  {newTxBudgetMonth && newTxBudgetMonth !== (newTxDate || '').slice(0, 7) && (
+                    <button
+                      type="button"
+                      onClick={() => setNewTxBudgetMonth('')}
+                      className="text-[11px] text-slate-500 hover:underline cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
               <input
-                type="checkbox"
-                checked={newTxAdjustBalance}
-                onChange={(e) => setNewTxAdjustBalance(e.target.checked)}
-                className="rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
+                type="month"
+                aria-label="Budget Month"
+                value={newTxBudgetMonth || (newTxDate || '').slice(0, 7)}
+                onChange={(e) => setNewTxBudgetMonth(e.target.value)}
+                className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
               />
-              <span>Update account balance with this transaction</span>
-            </label>
+            </div>
 
             {newTxError && (
               <div className="text-xs text-red-600 dark:text-[#FF3355] font-medium">
@@ -1440,49 +1947,46 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
-                className="px-3.5 py-2 text-xs font-medium text-slate-600 dark:text-zinc-400"
+                className="px-3.5 py-2 text-xs font-medium text-slate-600 dark:text-zinc-400 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md"
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md cursor-pointer"
               >
                 Save Transaction
               </button>
             </div>
           </form>
-        </div>,
-          document.body
-        )}
+        </div>
+      )}
 
-      {/* Full Edit Transaction Details Modal (Rollover Month, Reimbursement, Property) */}
-      {editDetailsTx &&
-        createPortal(
-          <div
-            className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="edit-tx-details-title"
-            onClick={() => setEditDetailsTx(null)}
-          >
+      {/* Transaction Details & Edit Modal (with Property Tagging, Budget Month & Reimbursement) */}
+      {detailTarget && (
+        <div
+          data-testid="transaction-detail-modal"
+          className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="detail-tx-modal-title"
+        >
           <form
-            onSubmit={handleSaveDetailsModal}
-            onClick={(e) => e.stopPropagation()}
-            className="modal-scale-fade-enter bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl max-w-md w-full p-6 space-y-4 shadow-2xl"
+            onSubmit={handleSaveDetailModal}
+            className="modal-scale-fade-enter bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-xl max-w-md w-full p-5 sm:p-6 space-y-4 my-8 shadow-2xl"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-3">
               <h3
-                id="edit-tx-details-title"
-                className="text-base font-bold text-slate-900 dark:text-zinc-100"
+                id="detail-tx-modal-title"
+                className="text-base font-bold text-[#0F172A] dark:text-slate-100"
               >
-                Edit Transaction Details
+                Transaction Details
               </h3>
               <button
                 type="button"
-                onClick={() => setEditDetailsTx(null)}
-                aria-label="Close edit details modal"
-                className="p-1 text-slate-400 hover:text-slate-600"
+                onClick={() => setDetailTarget(null)}
+                aria-label="Close transaction details modal"
+                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1490,71 +1994,173 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                  Bank Date
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Date
                 </label>
                 <input
                   type="date"
+                  data-testid="edit-transaction-date-input"
                   value={detailDate}
-                  onChange={(e) => setDetailDate(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
+                  onChange={(e) => {
+                    const nextDate = e.target.value;
+                    const prevDateMonth = (detailDate || '').slice(0, 7);
+                    const nextDateMonth = (nextDate || '').slice(0, 7);
+                    setDetailDate(nextDate);
+                    if (
+                      nextDateMonth &&
+                      (!detailBudgetMonth || detailBudgetMonth === prevDateMonth)
+                    ) {
+                      setDetailBudgetMonth(nextDateMonth);
+                    }
+                  }}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                  Budget Month
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Type
                 </label>
-                <input
-                  type="month"
-                  value={detailBudgetMonth}
-                  onChange={(e) => setDetailBudgetMonth(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
-                />
+                <select
+                  data-testid="edit-transaction-type-select"
+                  value={
+                    normalizeCategoryKey(detailCategory) === 'transfer'
+                      ? 'payment'
+                      : detailType === 'income' && detailIsReimbursement
+                      ? 'refund'
+                      : detailType
+                  }
+                  onChange={(e) => {
+                    const val = e.target.value as 'expense' | 'refund' | 'income' | 'payment';
+                    if (val === 'refund') {
+                      setDetailType('income');
+                      setDetailIsReimbursement(true);
+                      if (
+                        normalizeCategoryKey(detailCategory) === 'transfer' ||
+                        getBudgetCategoryMeta(detailCategory).kind === 'income'
+                      ) {
+                        setDetailCategory(expenseCategories[0] || 'Shopping');
+                      }
+                    } else if (val === 'payment') {
+                      setDetailType('income');
+                      setDetailIsReimbursement(false);
+                      setDetailCategory('Transfer');
+                    } else if (val === 'expense') {
+                      setDetailType('expense');
+                      setDetailIsReimbursement(false);
+                      if (
+                        normalizeCategoryKey(detailCategory) === 'transfer' ||
+                        getBudgetCategoryMeta(detailCategory).kind === 'income'
+                      ) {
+                        setDetailCategory(expenseCategories[0] || 'Dining Out');
+                      }
+                    } else {
+                      setDetailType('income');
+                      setDetailIsReimbursement(false);
+                      if (
+                        normalizeCategoryKey(detailCategory) === 'transfer' ||
+                        getBudgetCategoryMeta(detailCategory).kind !== 'income'
+                      ) {
+                        setDetailCategory('Income');
+                      }
+                    }
+                  }}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
+                >
+                  <option value="expense">Expense</option>
+                  <option value="refund">Refund / Credit (Offsets Category)</option>
+                  <option value="income">Income</option>
+                  <option value="payment">CC Payment / Transfer</option>
+                </select>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  setDetailBudgetMonth(shiftYearMonth(detailBudgetMonth || detailDate.slice(0, 7), 1))
-                }
-                className="px-2.5 py-1 rounded text-[11px] font-semibold bg-sky-500/15 text-sky-700 dark:text-sky-300 hover:bg-sky-500/25 cursor-pointer"
-              >
-                Roll to Next Month
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setDetailBudgetMonth(shiftYearMonth(detailDate.slice(0, 7), -1))
-                }
-                className="px-2.5 py-1 rounded text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25 cursor-pointer"
-              >
-                Apply to Previous Month
-              </button>
-              <button
-                type="button"
-                onClick={() => setDetailBudgetMonth(detailDate.slice(0, 7))}
-                className="px-2.5 py-1 rounded text-[11px] font-semibold bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 cursor-pointer"
-              >
-                Reset to Transaction Month
-              </button>
+            {detailType === 'income' && normalizeCategoryKey(detailCategory) !== 'transfer' && (
+              <div className="p-3 rounded-lg bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/60 space-y-2">
+                <label className="flex items-start gap-2 text-xs font-semibold text-sky-900 dark:text-sky-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    data-testid="detail-tx-reimbursement-checkbox"
+                    checked={detailIsReimbursement}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setDetailIsReimbursement(checked);
+                      if (checked && getBudgetCategoryMeta(detailCategory).kind === 'income') {
+                        setDetailCategory(expenseCategories[0] || 'Dining Out');
+                      }
+                    }}
+                    className="mt-0.5 rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
+                  />
+                  <span>
+                    Refund / Credit or Reimbursement / Payback
+                    <span className="block text-[11px] font-normal text-sky-700 dark:text-sky-300">
+                      Credits back an expense category without inflating Monthly Income.
+                    </span>
+                  </span>
+                </label>
+
+                {detailIsReimbursement && (
+                  <div>
+                    <label className="block text-[11px] font-medium text-sky-900 dark:text-sky-200 mb-1">
+                      Note / Source (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={detailReimbursementNote}
+                      onChange={(e) => setDetailReimbursementNote(e.target.value)}
+                      placeholder="e.g. Amazon return or Mom - phone share"
+                      className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-[#0B111E] border border-sky-200 dark:border-sky-800 rounded text-[#0F172A] dark:text-slate-100"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Clean Merchant Name
+              </label>
+              <input
+                type="text"
+                value={detailMerchant}
+                onChange={(e) => setDetailMerchant(e.target.value)}
+                className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Raw Bank Description / Note
+              </label>
+              <input
+                type="text"
+                value={detailRaw}
+                onChange={(e) => setDetailRaw(e.target.value)}
+                className="w-full px-3 py-2 text-xs font-mono bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                  Merchant
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {detailIsReimbursement ? 'Category to Credit Back' : 'Category'}
                 </label>
-                <input
-                  type="text"
-                  value={detailMerchant}
-                  onChange={(e) => setDetailMerchant(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
-                />
+                <select
+                  value={detailCategory}
+                  onChange={(e) => setDetailCategory(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
+                >
+                  {!(detailIsReimbursement ? expenseCategories : categories).includes(detailCategory) && (
+                    <option value={detailCategory}>{detailCategory}</option>
+                  )}
+                  {(detailIsReimbursement ? expenseCategories : categories).map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Amount ($)
                 </label>
                 <input
@@ -1562,68 +2168,38 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   step="0.01"
                   value={detailAmount}
                   onChange={(e) => setDetailAmount(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100 tabular-nums"
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100 tabular-nums"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                  Type
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Account
                 </label>
                 <select
-                  value={detailType}
-                  onChange={(e) => {
-                    const t = e.target.value as 'expense' | 'income';
-                    setDetailType(t);
-                    if (t === 'expense') setDetailIsReimbursement(false);
-                  }}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
+                  value={detailAccountId}
+                  onChange={(e) => setDetailAccountId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
                 >
-                  <option value="expense">Expense</option>
-                  <option value="income">Income</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                  Category
-                </label>
-                <select
-                  value={detailCategory}
-                  onChange={(e) => setDetailCategory(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
-                >
-                  {categories.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
                     </option>
                   ))}
                 </select>
               </div>
-            </div>
 
-            {detailType === 'income' && (
-              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-zinc-100 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={detailIsReimbursement}
-                  onChange={(e) => setDetailIsReimbursement(e.target.checked)}
-                  className="rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
-                />
-                <span>Reimbursement / Payback (apply credit to {detailCategory})</span>
-              </label>
-            )}
-
-            {properties.length > 0 && (
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
-                  Property (optional)
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Property (Optional)
                 </label>
                 <select
+                  aria-label="Tag transaction to property"
                   value={detailPropertyId}
                   onChange={(e) => setDetailPropertyId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
                 >
                   <option value="">None</option>
                   {properties.map((p) => (
@@ -1633,27 +2209,394 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   ))}
                 </select>
               </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  {detailIsReimbursement ? 'Apply to Budget Month' : 'Budget Month (Optional)'}
+                </label>
+                <div className="flex items-center gap-2">
+                  {detailIsReimbursement ? (
+                    <button
+                      type="button"
+                      data-testid="detail-tx-prev-month-btn"
+                      onClick={() =>
+                        setDetailBudgetMonth(shiftYearMonth((detailDate || '').slice(0, 7), -1))
+                      }
+                      className="text-[11px] font-semibold text-sky-700 dark:text-sky-400 hover:underline cursor-pointer"
+                    >
+                      Previous Month
+                    </button>
+                  ) : (
+                    detailType === 'expense' && (
+                      <button
+                        type="button"
+                        data-testid="detail-tx-next-month-btn"
+                        onClick={() =>
+                          setDetailBudgetMonth(shiftYearMonth((detailDate || '').slice(0, 7), 1))
+                        }
+                        className="text-[11px] font-semibold text-[#00A86B] dark:text-[#10B981] hover:underline cursor-pointer"
+                      >
+                        Next Month
+                      </button>
+                    )
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setDetailBudgetMonth((detailDate || '').slice(0, 7))}
+                    className="text-[11px] text-slate-500 hover:underline cursor-pointer"
+                  >
+                    Tx Month
+                  </button>
+                </div>
+              </div>
+              <input
+                type="month"
+                aria-label="Edit Budget Month"
+                value={detailBudgetMonth || (detailDate || '').slice(0, 7)}
+                onChange={(e) => setDetailBudgetMonth(e.target.value)}
+                className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
+              />
+            </div>
+
+            {detailError && (
+              <div className="text-xs text-red-600 dark:text-[#EF4444] font-medium">
+                {detailError}
+              </div>
             )}
 
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-zinc-800">
+            <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-[#1E293B]">
+              {onDeleteTransaction ? (
+                <button
+                  type="button"
+                  data-testid="edit-modal-delete-tx-btn"
+                  onClick={() => {
+                    const target = detailTarget;
+                    setDetailTarget(null);
+                    if (target) setDeleteConfirmTarget(target);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-md transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
+                </button>
+              ) : (
+                <span />
+              )}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDetailTarget(null)}
+                  className="px-3.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  data-testid="save-transaction-detail-btn"
+                  className="px-4 py-2 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md cursor-pointer"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Side-by-Side Duplicate Transaction Review & Merge Modal */}
+      {showDuplicateReviewModal && duplicatePairs.length > 0 && (
+        <div
+          data-testid="duplicate-review-modal"
+          className="modal-backdrop-enter fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="duplicate-review-modal-title"
+        >
+          <div className="modal-scale-fade-enter bg-white dark:bg-[#111A2E] border border-slate-200 dark:border-[#1E293B] rounded-xl max-w-4xl w-full p-5 sm:p-6 space-y-5 my-8 shadow-2xl">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 dark:border-[#1E293B] pb-4">
+              <div>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/90 dark:text-[#F59E0B] border border-amber-300 dark:border-amber-700/70 mb-2">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span>{duplicatePairs.length} Potential Duplicate Pair(s)</span>
+                </div>
+                <h3
+                  id="duplicate-review-modal-title"
+                  className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100"
+                >
+                  Review &amp; Merge Potential Duplicate Transactions
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Matched on same account, exact amount, date within ±1 day, and similar merchant description. Merging keeps one clean record and automatically recalculates Net Worth, Budget, and Trends.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {onMergeAllExactDuplicates && (
+                  <button
+                    type="button"
+                    data-testid="merge-all-exact-duplicates-btn"
+                    onClick={() => {
+                      onMergeAllExactDuplicates();
+                      setShowDuplicateReviewModal(false);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md transition-colors cursor-pointer"
+                  >
+                    <GitMerge className="w-3.5 h-3.5" />
+                    <span>Merge All Exact Duplicates</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowDuplicateReviewModal(false)}
+                  aria-label="Close duplicate review modal"
+                  className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-md"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="max-h-[62vh] overflow-y-auto space-y-4 pr-1">
+              {[...duplicatePairs]
+                .sort((a, b) =>
+                  a.pairKey === focusedPairKey ? -1 : b.pairKey === focusedPairKey ? 1 : 0
+                )
+                .map((pair) => {
+                  const chosenCategory =
+                    pairCategoryOverrides[pair.pairKey] ?? pair.primary.category;
+                  const chosenMerchant =
+                    pairNotesOverrides[pair.pairKey] ?? pair.primary.cleanMerchant;
+
+                  return (
+                    <div
+                      key={pair.pairKey}
+                      data-testid="duplicate-pair-card"
+                      className="rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50/40 dark:bg-[#0B111E] p-4 space-y-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                          <span>{pair.primary.cleanMerchant}</span>
+                          <span className="font-mono text-amber-700 dark:text-[#F59E0B]">
+                            {formatCurrency(pair.primary.amount)}
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 font-semibold text-[11px]">
+                            {pair.daysApart === 0 ? 'Same Date' : '±1 Day Apart'}
+                          </span>
+                        </span>
+                        <span className="text-slate-500 dark:text-slate-400">
+                          Account: <strong className="text-slate-700 dark:text-slate-200">{pair.primary.accountName}</strong>
+                        </span>
+                      </div>
+
+                      {/* Side-by-side comparison */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                        <div className="rounded-md border border-emerald-300/80 dark:border-emerald-800/60 bg-white dark:bg-[#111A2E] p-3 space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1 font-bold text-[#00A86B] dark:text-[#10B981]">
+                              <Check className="w-3.5 h-3.5" />
+                              Primary Transaction (Keep)
+                            </span>
+                            <span className="font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                              {pair.primary.date}
+                            </span>
+                          </div>
+                          <div className="font-semibold text-slate-900 dark:text-slate-100">
+                            {pair.primary.cleanMerchant}
+                          </div>
+                          <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            Raw: {pair.primary.rawDescription}
+                          </div>
+                          <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span>Category: {pair.primary.category}</span>
+                            <span className="font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+                              {formatCurrency(pair.primary.amount)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="rounded-md border border-amber-300/80 dark:border-amber-800/60 bg-white dark:bg-[#111A2E] p-3 space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <span className="inline-flex items-center gap-1 font-bold text-amber-700 dark:text-[#F59E0B]">
+                              <AlertTriangle className="w-3.5 h-3.5" />
+                              Duplicate Candidate (Merge / Remove)
+                            </span>
+                            <span className="font-mono text-slate-500 dark:text-slate-400 tabular-nums">
+                              {pair.duplicate.date}
+                            </span>
+                          </div>
+                          <div className="font-semibold text-slate-900 dark:text-slate-100">
+                            {pair.duplicate.cleanMerchant}
+                          </div>
+                          <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                            Raw: {pair.duplicate.rawDescription}
+                          </div>
+                          <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span>Category: {pair.duplicate.category}</span>
+                            <span className="font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+                              {formatCurrency(pair.duplicate.amount)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Category & Merchant preservation controls + Merge / Keep Both actions */}
+                      <div className="flex flex-wrap items-end justify-between gap-3 pt-2 border-t border-amber-200/70 dark:border-slate-800">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                            Preserve Category
+                            <select
+                              value={chosenCategory}
+                              onChange={(e) =>
+                                setPairCategoryOverrides((prev) => ({
+                                  ...prev,
+                                  [pair.pairKey]: e.target.value,
+                                }))
+                              }
+                              className="mt-1 block px-2.5 py-1.5 text-xs bg-white dark:bg-[#111A2E] border border-slate-300 dark:border-[#1E293B] rounded text-slate-900 dark:text-slate-100"
+                            >
+                              {categories.map((cat) => (
+                                <option key={cat} value={cat}>
+                                  {cat}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+
+                          <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                            Clean Merchant / Note
+                            <input
+                              type="text"
+                              value={chosenMerchant}
+                              onChange={(e) =>
+                                setPairNotesOverrides((prev) => ({
+                                  ...prev,
+                                  [pair.pairKey]: e.target.value,
+                                }))
+                              }
+                              className="mt-1 block px-2.5 py-1.5 text-xs bg-white dark:bg-[#111A2E] border border-slate-300 dark:border-[#1E293B] rounded text-slate-900 dark:text-slate-100"
+                            />
+                          </label>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            data-testid="keep-both-btn"
+                            onClick={() => {
+                              const willBeEmpty = duplicatePairs.length <= 1;
+                              onDismissDuplicatePair?.(pair.pairKey);
+                              if (willBeEmpty) setShowDuplicateReviewModal(false);
+                            }}
+                            className="px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#111A2E] border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md transition-colors cursor-pointer"
+                          >
+                            Keep Both (Not a Duplicate)
+                          </button>
+
+                          <button
+                            type="button"
+                            data-testid="merge-into-one-btn"
+                            onClick={() => {
+                              const willBeEmpty = duplicatePairs.length <= 1;
+                              onMergeDuplicatePair?.(pair.primary.id, pair.duplicate.id, {
+                                category: chosenCategory,
+                                cleanMerchant: chosenMerchant.trim() || pair.primary.cleanMerchant,
+                              });
+                              if (willBeEmpty) setShowDuplicateReviewModal(false);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md transition-colors cursor-pointer"
+                          >
+                            <GitMerge className="w-3.5 h-3.5" />
+                            <span>Merge into One</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Transaction Confirmation Modal */}
+      {deleteConfirmTarget && (
+        <div
+          data-testid="delete-transaction-confirm-modal"
+          className="modal-backdrop-enter fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-tx-confirm-title"
+        >
+          <div className="modal-scale-fade-enter bg-white dark:bg-[#111A2E] border border-slate-200 dark:border-[#1E293B] rounded-xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-full bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3
+                    id="delete-tx-confirm-title"
+                    className="text-base font-bold text-slate-900 dark:text-slate-100"
+                  >
+                    Delete Transaction
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Delete this transaction? This will also update your account balance and budgets.
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
-                onClick={() => setEditDetailsTx(null)}
-                className="px-3.5 py-2 text-xs font-medium text-slate-600 dark:text-zinc-400"
+                onClick={() => setDeleteConfirmTarget(null)}
+                aria-label="Close delete confirmation modal"
+                className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-slate-200 dark:border-[#1E293B] p-3 text-xs space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                  {deleteConfirmTarget.cleanMerchant}
+                </span>
+                <span className="font-bold tabular-nums text-slate-900 dark:text-slate-100 shrink-0">
+                  {deleteConfirmTarget.type === 'income' ? '+' : '-'}
+                  {formatCurrency(deleteConfirmTarget.amount)}
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                {deleteConfirmTarget.date} • {deleteConfirmTarget.category} • {deleteConfirmTarget.accountName}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-[#1E293B]">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmTarget(null)}
+                className="px-3.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 cursor-pointer"
               >
                 Cancel
               </button>
               <button
-                type="submit"
-                className="px-4 py-2 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md"
+                type="button"
+                data-testid="confirm-delete-tx-btn"
+                onClick={() => {
+                  const txId = deleteConfirmTarget.id;
+                  onDeleteTransaction?.(txId);
+                  setSelectedIds((prev) => prev.filter((id) => id !== txId));
+                  setDeleteConfirmTarget(null);
+                }}
+                className="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-md transition-colors cursor-pointer"
               >
-                Save Changes
+                Delete Transaction
               </button>
             </div>
-          </form>
-        </div>,
-          document.body
-        )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

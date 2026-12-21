@@ -537,7 +537,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
               </button>
               <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
                 <Shield className="w-3.5 h-3.5 text-[#00A86B] dark:text-[#10B981]" />
-                <span>256-bit read-only encryption · Local-first &amp; Cloud Vault protected</span>
+                <span>256-bit read-only encryption · Local-first &amp; encrypted cross-device sync</span>
               </div>
             </div>
           </>

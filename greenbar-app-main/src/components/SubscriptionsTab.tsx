@@ -1,137 +1,120 @@
-import React, { useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Repeat,
-  Plus,
-  CalendarPlus,
   Bell,
+  CalendarPlus,
   CheckCircle2,
-  XCircle,
   Edit3,
+  Plus,
+  RefreshCw,
+  Repeat,
+  Search,
   Trash2,
   X,
-  RotateCcw,
+  XCircle,
 } from 'lucide-react';
-import type { SubscriptionBillingCycle, SubscriptionItem } from '../types/finance';
 import {
-  advanceSubscriptionRenewalDate,
-  computeSubscriptionSummary,
-  generateSubscriptionIcs,
-  getSubscriptionMonthlyEquivalent,
-  getUpcomingRenewalSubscriptions,
+  MembershipSubscription,
+  SubscriptionBillingCycle,
+  SubscriptionStatus,
+} from '../types/finance';
+import {
+  computeMonthlyEquivalentSubscriptionCost,
+  generateSubscriptionIcsContent,
+  getDefaultReminderDaysForCycle,
+  getLocalTodayIsoDate,
+  getUpcomingRenewalAlerts,
 } from '../utils/financeEngine';
 import { formatCurrency } from './OverviewTab';
 
-interface SubscriptionsTabProps {
-  subscriptions: SubscriptionItem[];
-  categories: string[];
-  retroDark: boolean;
-  onSaveSubscription: (sub: SubscriptionItem) => void;
-  onDeleteSubscription: (subId: string) => void;
-  onNotify?: (message: string) => void;
+export function downloadSubscriptionIcsFile(sub: MembershipSubscription): void {
+  const icsContent = generateSubscriptionIcsContent(sub);
+  const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const safeName = (sub.name || 'subscription')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  link.href = url;
+  link.download = `greenbar-${safeName || 'subscription'}-renewal.ics`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
-export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
-  subscriptions,
+export interface SubscriptionModalPrefill {
+  id?: string;
+  name?: string;
+  amount?: number;
+  billingCycle?: SubscriptionBillingCycle;
+  nextRenewalDate?: string;
+  reminderDaysBefore?: number;
+  autoRenew?: boolean;
+  status?: SubscriptionStatus;
+  category?: string;
+  notes?: string;
+}
+
+interface SubscriptionFormModalProps {
+  isOpen: boolean;
+  initialData?: SubscriptionModalPrefill | null;
+  categories: string[];
+  onClose: () => void;
+  onSave: (sub: MembershipSubscription) => void;
+}
+
+export const SubscriptionFormModal: React.FC<SubscriptionFormModalProps> = ({
+  isOpen,
+  initialData,
   categories,
-  retroDark,
-  onSaveSubscription,
-  onDeleteSubscription,
-  onNotify,
+  onClose,
+  onSave,
 }) => {
-  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'canceled'>('all');
-  const [showModal, setShowModal] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
-  const [cycle, setCycle] = useState<SubscriptionBillingCycle>('monthly');
-  const [nextRenewalDate, setNextRenewalDate] = useState('2027-01-15');
+  const [billingCycle, setBillingCycle] = useState<SubscriptionBillingCycle>('monthly');
+  const [nextRenewalDate, setNextRenewalDate] = useState(getLocalTodayIsoDate());
   const [reminderDaysBefore, setReminderDaysBefore] = useState('3');
+  const [reminderEditedManually, setReminderEditedManually] = useState(false);
   const [autoRenew, setAutoRenew] = useState(true);
-  const [status, setStatus] = useState<'active' | 'canceled'>('active');
-  const [category, setCategory] = useState('Utilities');
+  const [status, setStatus] = useState<SubscriptionStatus>('active');
+  const [category, setCategory] = useState('Subscriptions');
+  const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState('');
 
-  const summary = useMemo(() => computeSubscriptionSummary(subscriptions), [subscriptions]);
-  const upcomingRenewals = useMemo(
-    () => getUpcomingRenewalSubscriptions(subscriptions),
-    [subscriptions]
-  );
-
-  const visibleSubscriptions = useMemo(() => {
-    return subscriptions
-      .filter((s) => (filterStatus === 'all' ? true : s.status === filterStatus))
-      .sort((a, b) => a.nextRenewalDate.localeCompare(b.nextRenewalDate));
-  }, [subscriptions, filterStatus]);
-
-  const handleDownloadIcs = (sub: SubscriptionItem) => {
-    const icsContent = generateSubscriptionIcs(sub);
-    const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    const safeName = sub.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    link.download = `greenbar-${safeName || 'subscription'}-renewal.ics`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    onNotify?.(`Downloaded calendar reminder (.ics) for ${sub.name}`);
-  };
-
-  const handleMarkRenewed = (sub: SubscriptionItem) => {
-    const nextDate = advanceSubscriptionRenewalDate(sub.nextRenewalDate, sub.cycle);
-    onSaveSubscription({
-      ...sub,
-      nextRenewalDate: nextDate,
-      status: 'active',
-    });
-    onNotify?.(`Renewed ${sub.name} — next renewal set to ${nextDate}`);
-  };
-
-  const handleCancelSubscription = (sub: SubscriptionItem) => {
-    onSaveSubscription({
-      ...sub,
-      status: sub.status === 'active' ? 'canceled' : 'active',
-      autoRenew: sub.status === 'active' ? false : sub.autoRenew,
-    });
-    onNotify?.(
-      sub.status === 'active' ? `Marked ${sub.name} as canceled` : `Reactivated ${sub.name}`
+  useEffect(() => {
+    if (!isOpen) return;
+    const cycle: SubscriptionBillingCycle = initialData?.billingCycle || 'monthly';
+    setName(initialData?.name || '');
+    setAmount(
+      typeof initialData?.amount === 'number' && Number.isFinite(initialData.amount)
+        ? String(initialData.amount)
+        : ''
     );
-  };
-
-  const openAddModal = () => {
-    setEditingId(null);
-    setName('');
-    setAmount('');
-    setCycle('monthly');
-    setNextRenewalDate(new Date().toISOString().slice(0, 10));
-    setReminderDaysBefore('3');
-    setAutoRenew(true);
-    setStatus('active');
-    setCategory(categories[0] || 'Utilities');
+    setBillingCycle(cycle);
+    setNextRenewalDate(initialData?.nextRenewalDate || getLocalTodayIsoDate());
+    setReminderDaysBefore(
+      String(
+        typeof initialData?.reminderDaysBefore === 'number'
+          ? initialData.reminderDaysBefore
+          : getDefaultReminderDaysForCycle(cycle)
+      )
+    );
+    setReminderEditedManually(Boolean(initialData?.id));
+    setAutoRenew(initialData?.autoRenew ?? true);
+    setStatus(initialData?.status || 'active');
+    setCategory(initialData?.category || 'Subscriptions');
+    setNotes(initialData?.notes || '');
     setFormError('');
-    setShowModal(true);
-  };
+  }, [isOpen, initialData]);
 
-  const openEditModal = (sub: SubscriptionItem) => {
-    setEditingId(sub.id);
-    setName(sub.name);
-    setAmount(String(sub.amount));
-    setCycle(sub.cycle);
-    setNextRenewalDate(sub.nextRenewalDate);
-    setReminderDaysBefore(String(sub.reminderDaysBefore));
-    setAutoRenew(sub.autoRenew);
-    setStatus(sub.status);
-    setCategory(sub.category || categories[0] || 'Utilities');
-    setFormError('');
-    setShowModal(true);
-  };
+  if (!isOpen) return null;
 
   const handleCycleChange = (nextCycle: SubscriptionBillingCycle) => {
-    setCycle(nextCycle);
-    if (!editingId) {
-      setReminderDaysBefore(nextCycle === 'annual' ? '7' : nextCycle === 'quarterly' ? '5' : '3');
+    setBillingCycle(nextCycle);
+    if (!reminderEditedManually) {
+      setReminderDaysBefore(String(getDefaultReminderDaysForCycle(nextCycle)));
     }
   };
 
@@ -139,497 +122,599 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
     e.preventDefault();
     const cleanName = name.trim();
     const parsedAmount = parseFloat(amount);
-    const parsedRemind = parseInt(reminderDaysBefore, 10);
+    const parsedReminder = parseInt(reminderDaysBefore, 10);
 
     if (!cleanName) {
-      setFormError('Please enter a subscription name.');
+      setFormError('Please enter a subscription name (e.g. Costco, Netflix, Gym).');
       return;
     }
-    if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      setFormError('Please enter a positive billing amount.');
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      setFormError('Please enter a valid positive amount.');
       return;
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(nextRenewalDate)) {
-      setFormError('Please choose a valid renewal date.');
+    if (!nextRenewalDate) {
+      setFormError('Please choose a next renewal date.');
       return;
     }
 
-    onSaveSubscription({
-      id: editingId || `sub-${Date.now()}`,
+    const safeReminder =
+      Number.isFinite(parsedReminder) && parsedReminder >= 0
+        ? parsedReminder
+        : getDefaultReminderDaysForCycle(billingCycle);
+
+    const nowIso = new Date().toISOString();
+    const saved: MembershipSubscription = {
+      id: initialData?.id || `sub-${Date.now()}`,
       name: cleanName,
       amount: Number(parsedAmount.toFixed(2)),
-      cycle,
+      billingCycle,
       nextRenewalDate,
-      reminderDaysBefore: isNaN(parsedRemind) ? (cycle === 'annual' ? 7 : 3) : Math.max(0, parsedRemind),
+      reminderDaysBefore: safeReminder,
       autoRenew,
       status,
-      category,
-    });
-    setShowModal(false);
+      category: category.trim() || 'Subscriptions',
+      notes: notes.trim() || undefined,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    onSave(saved);
+    onClose();
   };
 
-  const cardSurface = retroDark
-    ? 'bg-[#111A2E] border-[#1E293B] text-slate-100'
-    : 'bg-white border-slate-200 text-slate-900';
+  const categoryChoices = Array.from(new Set(['Subscriptions', ...categories]));
 
   return (
-    <div className="tab-fade-slide-enter space-y-6 min-w-0">
-      {/* Header */}
-      <div className={`border rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 ${cardSurface}`}>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Repeat className="w-5 h-5 text-[#00A86B] dark:text-[#10B981] shrink-0" />
-            <h1 className="text-lg font-bold tracking-tight">Subscriptions &amp; Renewal Reminders</h1>
+    <div
+      className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="subscription-modal-title"
+      data-testid="subscription-form-modal"
+    >
+      <form
+        onSubmit={handleSubmit}
+        className="modal-scale-fade-enter bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl my-8"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h3
+            id="subscription-modal-title"
+            className="text-base font-bold text-[#0F172A] dark:text-slate-100"
+          >
+            {initialData?.id ? 'Edit Subscription' : 'Track Membership / Subscription'}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close subscription modal"
+            className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            Subscription Name
+          </label>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Costco, Netflix, Gym"
+            className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Amount ($)
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              min="0.01"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="15.99"
+              className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg text-[#0F172A] dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
+            />
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Monitor recurring monthly, quarterly, and annual charges, see your annualized run rate, and export calendar reminders (.ics) with zero push permission prompts.
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Billing Cycle
+            </label>
+            <select
+              value={billingCycle}
+              onChange={(e) => handleCycleChange(e.target.value as SubscriptionBillingCycle)}
+              className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
+            >
+              <option value="monthly">Monthly</option>
+              <option value="quarterly">Quarterly</option>
+              <option value="annual">Annual</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Next Renewal Date
+            </label>
+            <input
+              type="date"
+              value={nextRenewalDate}
+              onChange={(e) => setNextRenewalDate(e.target.value)}
+              className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Reminder Window (Days Before)
+            </label>
+            <input
+              type="number"
+              min="0"
+              max="90"
+              value={reminderDaysBefore}
+              onChange={(e) => {
+                setReminderEditedManually(true);
+                setReminderDaysBefore(e.target.value);
+              }}
+              className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg text-[#0F172A] dark:text-slate-100 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Status
+            </label>
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as SubscriptionStatus)}
+              className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
+            >
+              <option value="active">Active</option>
+              <option value="canceled">Canceled</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Category
+            </label>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
+            >
+              {categoryChoices.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <label className="flex items-center justify-between p-3 rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] cursor-pointer">
+          <div>
+            <div className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">
+              Auto-Renew Enabled
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              Toggle whether this membership charges automatically
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={autoRenew}
+            onChange={(e) => setAutoRenew(e.target.checked)}
+            className="w-4 h-4 rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
+          />
+        </label>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            Notes (Optional)
+          </label>
+          <input
+            type="text"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="e.g. Executive membership, cancel before renewal"
+            className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
+          />
+        </div>
+
+        {formError && (
+          <div className="text-xs font-medium text-red-600 dark:text-[#EF4444]">{formError}</div>
+        )}
+
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-[#1E293B]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            data-testid="save-subscription-btn"
+            className="px-4 py-2 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-lg cursor-pointer"
+          >
+            {initialData?.id ? 'Save Changes' : 'Save Subscription'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+interface SubscriptionsTabProps {
+  subscriptions: MembershipSubscription[];
+  categories: string[];
+  onOpenAddSubscription: (prefill?: SubscriptionModalPrefill) => void;
+  onMarkRenewed: (subId: string) => void;
+  onCancelSubscription: (subId: string) => void;
+  onReactivateSubscription: (subId: string) => void;
+  onDeleteSubscription: (subId: string) => void;
+  onDownloadIcs: (sub: MembershipSubscription) => void;
+}
+
+export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
+  subscriptions,
+  onOpenAddSubscription,
+  onMarkRenewed,
+  onCancelSubscription,
+  onReactivateSubscription,
+  onDeleteSubscription,
+  onDownloadIcs,
+}) => {
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'canceled'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const monthlyEquivalent = useMemo(
+    () => computeMonthlyEquivalentSubscriptionCost(subscriptions),
+    [subscriptions]
+  );
+
+  const annualizedCost = Number((monthlyEquivalent * 12).toFixed(2));
+  const activeCount = useMemo(
+    () => subscriptions.filter((s) => s.status === 'active').length,
+    [subscriptions]
+  );
+  const upcomingAlerts = useMemo(
+    () => getUpcomingRenewalAlerts(subscriptions),
+    [subscriptions]
+  );
+  const alertMap = useMemo(() => {
+    const map = new Map<string, { daysUntilRenewal: number; isOverdue: boolean }>();
+    for (const a of upcomingAlerts) {
+      map.set(a.subscription.id, {
+        daysUntilRenewal: a.daysUntilRenewal,
+        isOverdue: a.isOverdue,
+      });
+    }
+    return map;
+  }, [upcomingAlerts]);
+
+  const filtered = useMemo(() => {
+    return [...subscriptions]
+      .filter((s) => {
+        if (statusFilter !== 'all' && s.status !== statusFilter) return false;
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          return (
+            s.name.toLowerCase().includes(q) ||
+            (s.category || '').toLowerCase().includes(q) ||
+            (s.notes || '').toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.status !== b.status) return a.status === 'active' ? -1 : 1;
+        return a.nextRenewalDate.localeCompare(b.nextRenewalDate);
+      });
+  }, [subscriptions, statusFilter, searchQuery]);
+
+  const getCycleLabel = (cycle: SubscriptionBillingCycle) =>
+    cycle === 'annual' ? 'Annual' : cycle === 'quarterly' ? 'Quarterly' : 'Monthly';
+
+  const getMonthlyEquiv = (sub: MembershipSubscription) =>
+    sub.billingCycle === 'annual'
+      ? sub.amount / 12
+      : sub.billingCycle === 'quarterly'
+        ? sub.amount / 3
+        : sub.amount;
+
+  return (
+    <div className="tab-fade-slide-enter space-y-6 max-w-full overflow-x-hidden">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold tracking-tight text-[#0F172A] dark:text-slate-100">
+            Subscriptions &amp; Renewal Reminders
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Monitor recurring memberships, catch upcoming annual or monthly renewals early, and export calendar reminders.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={openAddModal}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-lg transition-colors cursor-pointer"
+          data-testid="add-subscription-btn"
+          onClick={() => onOpenAddSubscription()}
+          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#00A86B] hover:bg-[#008f5a] text-white shadow-xs transition-all duration-150 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <Plus className="w-4 h-4" />
-          Add Subscription
+          <Plus className="w-3.5 h-3.5" />
+          <span>Add Subscription</span>
         </button>
       </div>
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className={`border rounded-xl p-4 ${cardSurface}`}>
+      {/* Top Monthly Equivalent Cost & Summary Strip */}
+      <section
+        aria-label="Subscription Cost Summary"
+        className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+      >
+        <div className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-xl p-4 min-w-0">
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Active Subscriptions
+            Monthly Equivalent Subscription Cost
           </div>
-          <div className="mt-1.5 text-2xl font-bold tabular-nums">{summary.activeCount}</div>
+          <div
+            data-testid="monthly-equivalent-sub-cost"
+            className="mt-1.5 text-2xl font-bold text-[#0F172A] dark:text-[#10B981] tabular-nums"
+          >
+            {formatCurrency(monthlyEquivalent)}
+            <span className="text-xs font-medium text-slate-400 ml-1">/ mo</span>
+          </div>
+          <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+            Active plans normalized (annual / 12, quarterly / 3)
+          </div>
         </div>
 
-        <div className={`border rounded-xl p-4 ${cardSurface}`}>
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Monthly Equivalent Cost
-          </div>
-          <div className="mt-1.5 text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
-            {formatCurrency(summary.monthlyEquivalentCost)}
-            <span className="text-xs font-normal text-slate-400"> / mo</span>
-          </div>
-        </div>
-
-        <div className={`border rounded-xl p-4 ${cardSurface}`}>
+        <div className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-xl p-4 min-w-0">
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
             Annualized Run Rate
           </div>
-          <div className="mt-1.5 text-2xl font-bold tabular-nums">
-            {formatCurrency(summary.annualizedRunRate)}
-            <span className="text-xs font-normal text-slate-400"> / yr</span>
+          <div className="mt-1.5 text-2xl font-bold text-[#0F172A] dark:text-slate-100 tabular-nums">
+            {formatCurrency(annualizedCost)}
+            <span className="text-xs font-medium text-slate-400 ml-1">/ yr</span>
           </div>
+          <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+            {activeCount} active {activeCount === 1 ? 'subscription' : 'subscriptions'}
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-xl p-4 min-w-0">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Upcoming Renewal Alerts
+          </div>
+          <div className="mt-1.5 text-2xl font-bold text-[#F59E0B] tabular-nums">
+            {upcomingAlerts.length}
+          </div>
+          <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+            Within reminder window or overdue
+          </div>
+        </div>
+      </section>
+
+      {/* Filter & Search Bar */}
+      <div className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 min-w-[200px] max-w-md">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search subscriptions..."
+            aria-label="Search subscriptions"
+            className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-md text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
+          />
+        </div>
+
+        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0B111E] rounded-md">
+          {(['all', 'active', 'canceled'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setStatusFilter(tab)}
+              className={`px-3 py-1 text-xs font-semibold rounded capitalize transition-colors cursor-pointer ${
+                statusFilter === tab
+                  ? 'bg-white dark:bg-[#111A2E] text-[#00A86B] dark:text-[#10B981] shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Upcoming Renewals Reminder Card */}
-      {upcomingRenewals.length > 0 && (
-        <section
-          aria-label="Upcoming Subscription Renewals"
-          className="border border-amber-300 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/30 rounded-xl p-5 space-y-3"
-        >
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2">
-              <Bell className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-              <h2 className="text-sm font-bold text-amber-900 dark:text-amber-200">
-                Upcoming Renewals ({upcomingRenewals.length})
-              </h2>
-            </div>
-            <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
-              Within configured reminder window or overdue
-            </span>
+      {/* Subscriptions List */}
+      {filtered.length === 0 ? (
+        <div className="bg-white dark:bg-[#111A2E] border border-dashed border-slate-300 dark:border-[#1E293B] rounded-xl p-8 text-center space-y-3">
+          <div className="w-12 h-12 mx-auto rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-[#00A86B] dark:text-[#10B981] flex items-center justify-center">
+            <Repeat className="w-6 h-6" />
           </div>
+          <h2 className="text-base font-bold text-[#0F172A] dark:text-slate-100">
+            {subscriptions.length === 0
+              ? 'No Subscriptions Tracked Yet'
+              : 'No Subscriptions Match This Filter'}
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+            {subscriptions.length === 0
+              ? 'Add memberships manually or click "Track as Subscription" on any expense transaction to get timely renewal alerts and calendar reminders.'
+              : 'Try clearing your search or switching status filters.'}
+          </p>
+          {subscriptions.length === 0 && (
+            <button
+              type="button"
+              onClick={() => onOpenAddSubscription()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-lg transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add First Subscription</span>
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filtered.map((sub) => {
+            const alert = alertMap.get(sub.id);
+            const isCanceled = sub.status === 'canceled';
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {upcomingRenewals.map(({ subscription: sub, daysUntil }) => {
-              const dueLabel =
-                daysUntil < 0
-                  ? `Overdue by ${Math.abs(daysUntil)}d`
-                  : daysUntil === 0
-                  ? 'Due today'
-                  : `Renews in ${daysUntil}d`;
-
-              return (
-                <div
-                  key={sub.id}
-                  className={`rounded-xl border p-4 space-y-3 ${
-                    retroDark
-                      ? 'bg-[#111A2E] border-amber-800/60'
-                      : 'bg-white border-amber-200'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm font-bold truncate">{sub.name}</span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300">
-                          {dueLabel}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        {sub.nextRenewalDate} · {sub.cycle} · Auto-Renew: {sub.autoRenew ? 'On' : 'Off'}
-                      </p>
-                    </div>
-                    <div className="text-sm font-bold tabular-nums shrink-0">
-                      {formatCurrency(sub.amount)}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleMarkRenewed(sub)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#00A86B] hover:bg-[#008f5a] text-white cursor-pointer"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      Mark Renewed
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDownloadIcs(sub)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
-                        retroDark
-                          ? 'border-[#1E293B] bg-[#0B111E] text-slate-200 hover:bg-[#1E293B]'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <CalendarPlus className="w-3.5 h-3.5 text-[#00A86B] dark:text-[#10B981]" />
-                      Add to Calendar (.ics)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleCancelSubscription(sub)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-                    >
-                      <XCircle className="w-3.5 h-3.5" />
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Filter Bar + Subscriptions List */}
-      <div className={`border rounded-xl overflow-hidden ${cardSurface}`}>
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-bold">Tracked Subscriptions</h2>
-          <div className="flex items-center gap-1.5">
-            {(['all', 'active', 'canceled'] as const).map((statusKey) => (
-              <button
-                key={statusKey}
-                type="button"
-                onClick={() => setFilterStatus(statusKey)}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold capitalize cursor-pointer transition-colors ${
-                  filterStatus === statusKey
-                    ? 'bg-[#00A86B] text-white'
-                    : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#1E293B]'
+            return (
+              <article
+                key={sub.id}
+                data-testid="subscription-card"
+                className={`bg-white dark:bg-[#111A2E] border rounded-xl p-4 space-y-3 transition-colors ${
+                  alert && !isCanceled
+                    ? 'border-amber-300 dark:border-amber-700/70'
+                    : 'border-[#E2E8F0] dark:border-[#1E293B]'
                 }`}
               >
-                {statusKey}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {visibleSubscriptions.length === 0 ? (
-          <div className="p-10 text-center text-xs text-slate-500 dark:text-slate-400 space-y-2">
-            <p>No subscriptions match this view yet.</p>
-            <p>
-              Add a subscription above or click <strong>Track as Subscription</strong> on any expense row in Transactions.
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-100 dark:divide-[#1E293B]">
-            {visibleSubscriptions.map((sub) => {
-              const monthlyEq = getSubscriptionMonthlyEquivalent(sub);
-              return (
-                <div
-                  key={sub.id}
-                  className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-semibold text-sm truncate">{sub.name}</span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          sub.status === 'active'
-                            ? 'bg-emerald-500/15 text-[#00A86B] dark:text-[#10B981]'
-                            : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2
+                        className={`text-sm sm:text-base font-bold truncate ${
+                          isCanceled
+                            ? 'line-through text-slate-400 dark:text-slate-500'
+                            : 'text-[#0F172A] dark:text-slate-100'
                         }`}
                       >
-                        {sub.status}
+                        {sub.name}
+                      </h2>
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-[#0B111E] text-slate-700 dark:text-slate-300">
+                        {getCycleLabel(sub.billingCycle)}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 capitalize">
-                        {sub.cycle}
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                          isCanceled
+                            ? 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                            : 'bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/50 dark:text-[#10B981]'
+                        }`}
+                      >
+                        {isCanceled ? 'Canceled' : 'Active'}
                       </span>
-                      {sub.category && (
-                        <span className="text-[11px] text-slate-400">{sub.category}</span>
+                      {alert && !isCanceled && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-[#F59E0B]">
+                          <Bell className="w-3 h-3" />
+                          {alert.isOverdue
+                            ? `Overdue by ${Math.abs(alert.daysUntilRenewal)}d`
+                            : alert.daysUntilRenewal === 0
+                              ? 'Renews Today'
+                              : `In ${alert.daysUntilRenewal}d`}
+                        </span>
                       )}
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-3 gap-y-0.5 tabular-nums">
-                      <span>Next Renewal: {sub.nextRenewalDate}</span>
-                      <span>Remind {sub.reminderDaysBefore}d before</span>
-                      <span>Auto-Renew: {sub.autoRenew ? 'On' : 'Off'}</span>
-                      <span>Eq: {formatCurrency(monthlyEq)}/mo</span>
+
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                      <span>
+                        Next renewal:{' '}
+                        <strong className="text-slate-700 dark:text-slate-200 tabular-nums">
+                          {sub.nextRenewalDate}
+                        </strong>
+                      </span>
+                      <span>· Alert {sub.reminderDaysBefore}d before</span>
+                      <span>· {sub.autoRenew ? 'Auto-Renew On' : 'Manual Renew'}</span>
+                      {sub.category && <span>· {sub.category}</span>}
                     </div>
+                    {sub.notes && (
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{sub.notes}</p>
+                    )}
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 flex-wrap">
-                    <span className="font-bold text-sm tabular-nums mr-2">
+                  <div className="text-left sm:text-right shrink-0">
+                    <div className="text-base sm:text-lg font-bold text-[#0F172A] dark:text-slate-100 tabular-nums">
                       {formatCurrency(sub.amount)}
-                    </span>
+                    </div>
+                    {sub.billingCycle !== 'monthly' && (
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                        {formatCurrency(getMonthlyEquiv(sub))} / mo equiv
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Action Row */}
+                <div className="pt-2.5 border-t border-slate-100 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!isCanceled && (
+                      <button
+                        type="button"
+                        onClick={() => onMarkRenewed(sub.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#00A86B] dark:text-[#10B981] bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 rounded-md transition-colors cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Mark Renewed</span>
+                      </button>
+                    )}
 
                     <button
                       type="button"
-                      onClick={() => handleDownloadIcs(sub)}
-                      title="Download .ics calendar reminder"
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium border cursor-pointer ${
-                        retroDark
-                          ? 'border-[#1E293B] bg-[#0B111E] text-slate-300 hover:text-white'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                      }`}
+                      onClick={() => onDownloadIcs(sub)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-[#0B111E] hover:bg-slate-200 dark:hover:bg-[#1E293B] rounded-md transition-colors cursor-pointer"
                     >
                       <CalendarPlus className="w-3.5 h-3.5 text-[#00A86B] dark:text-[#10B981]" />
-                      <span className="hidden sm:inline">.ics</span>
+                      <span>Add to Calendar (.ics)</span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => handleCancelSubscription(sub)}
-                      title={sub.status === 'active' ? 'Cancel subscription' : 'Reactivate subscription'}
-                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium cursor-pointer ${
-                        sub.status === 'active'
-                          ? 'text-slate-500 hover:text-rose-500 hover:bg-rose-500/10'
-                          : 'text-[#00A86B] dark:text-[#10B981] hover:bg-emerald-500/10'
-                      }`}
-                    >
-                      {sub.status === 'active' ? (
-                        <>
-                          <XCircle className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Cancel</span>
-                        </>
-                      ) : (
-                        <>
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Reactivate</span>
-                        </>
-                      )}
-                    </button>
+                    {isCanceled ? (
+                      <button
+                        type="button"
+                        onClick={() => onReactivateSubscription(sub.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-[#0B111E] hover:bg-slate-200 dark:hover:bg-[#1E293B] rounded-md transition-colors cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        <span>Reactivate</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onCancelSubscription(sub.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-amber-700 dark:text-[#F59E0B] bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/50 rounded-md transition-colors cursor-pointer"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>Cancel</span>
+                      </button>
+                    )}
+                  </div>
 
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => openEditModal(sub)}
+                      onClick={() => onOpenAddSubscription(sub)}
                       aria-label={`Edit ${sub.name}`}
-                      className="p-1.5 rounded-md text-slate-400 hover:text-[#00A86B] hover:bg-slate-100 dark:hover:bg-[#1E293B]"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E293B] rounded-md transition-colors cursor-pointer"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
+                      <span>Edit</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onDeleteSubscription(sub.id)}
                       aria-label={`Delete ${sub.name}`}
-                      className="p-1.5 rounded-md text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-[#1E293B]"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-red-600 dark:text-[#EF4444] hover:bg-red-50 dark:hover:bg-red-950/30 rounded-md transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete</span>
                     </button>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      {/* Add / Edit Subscription Modal */}
-      {showModal &&
-        createPortal(
-          <div
-            className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="sub-modal-title"
-            onClick={() => setShowModal(false)}
-          >
-          <form
-            onSubmit={handleSubmit}
-            onClick={(e) => e.stopPropagation()}
-            className={`modal-scale-fade-enter border rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl ${cardSurface}`}
-          >
-            <div className="flex items-center justify-between">
-              <h3 id="sub-modal-title" className="text-base font-bold">
-                {editingId ? 'Edit Subscription' : 'Add Subscription'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowModal(false)}
-                aria-label="Close subscription modal"
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold mb-1">Subscription Name</label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., iCloud+, Amazon Prime, Equinox"
-                className={`w-full px-3 py-2 text-xs rounded-lg border ${
-                  retroDark
-                    ? 'bg-[#0B111E] border-[#1E293B] text-white'
-                    : 'bg-slate-50 border-slate-200 text-slate-900'
-                }`}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold mb-1">Amount ($)</label>
-                <input
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="19.99"
-                  className={`w-full px-3 py-2 text-xs rounded-lg border tabular-nums ${
-                    retroDark
-                      ? 'bg-[#0B111E] border-[#1E293B] text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                  }`}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">Billing Cycle</label>
-                <select
-                  value={cycle}
-                  onChange={(e) => handleCycleChange(e.target.value as SubscriptionBillingCycle)}
-                  className={`w-full px-3 py-2 text-xs rounded-lg border ${
-                    retroDark
-                      ? 'bg-[#0B111E] border-[#1E293B] text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                  }`}
-                >
-                  <option value="monthly">Monthly</option>
-                  <option value="quarterly">Quarterly</option>
-                  <option value="annual">Annual</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold mb-1">Next Renewal Date</label>
-                <input
-                  type="date"
-                  value={nextRenewalDate}
-                  onChange={(e) => setNextRenewalDate(e.target.value)}
-                  className={`w-full px-3 py-2 text-xs rounded-lg border ${
-                    retroDark
-                      ? 'bg-[#0B111E] border-[#1E293B] text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                  }`}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Reminder Window (days)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="60"
-                  value={reminderDaysBefore}
-                  onChange={(e) => setReminderDaysBefore(e.target.value)}
-                  className={`w-full px-3 py-2 text-xs rounded-lg border tabular-nums ${
-                    retroDark
-                      ? 'bg-[#0B111E] border-[#1E293B] text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                  }`}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold mb-1">Category</label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className={`w-full px-3 py-2 text-xs rounded-lg border ${
-                    retroDark
-                      ? 'bg-[#0B111E] border-[#1E293B] text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                  }`}
-                >
-                  {categories.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">Status</label>
-                <select
-                  value={status}
-                  onChange={(e) => setStatus(e.target.value as 'active' | 'canceled')}
-                  className={`w-full px-3 py-2 text-xs rounded-lg border ${
-                    retroDark
-                      ? 'bg-[#0B111E] border-[#1E293B] text-white'
-                      : 'bg-slate-50 border-slate-200 text-slate-900'
-                  }`}
-                >
-                  <option value="active">Active</option>
-                  <option value="canceled">Canceled</option>
-                </select>
-              </div>
-            </div>
-
-            <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={autoRenew}
-                onChange={(e) => setAutoRenew(e.target.checked)}
-                className="rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
-              />
-              <span>Auto-Renew enabled</span>
-            </label>
-
-            {formError && (
-              <div className="text-xs text-rose-600 dark:text-rose-400 font-medium">
-                {formError}
-              </div>
-            )}
-
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-[#1E293B]">
-              <button
-                type="button"
-                onClick={() => setShowModal(false)}
-                className="px-3.5 py-2 text-xs font-semibold text-slate-500 hover:text-slate-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 text-xs font-bold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-lg cursor-pointer"
-              >
-                Save Subscription
-              </button>
-            </div>
-          </form>
-        </div>,
-          document.body
-        )}
+              </article>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

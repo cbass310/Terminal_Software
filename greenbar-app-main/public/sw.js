@@ -1,5 +1,5 @@
 // GreenBar Scoped Service Worker — Network-First Strategy (/greenbar/)
-const CACHE_NAME = 'greenbar-v1.1';
+const CACHE_NAME = 'greenbar-v1.1.2';
 
 const CORE_ASSETS = [
     '/greenbar/',
@@ -15,6 +15,12 @@ const CORE_ASSETS = [
 ];
 
 const SENSITIVE_QUERY_RE = /[?&](code|access_token|refresh_token|token_hash|type|session_id|checkout|payment_intent)=/i;
+
+self.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'SKIP_WAITING') {
+        self.skipWaiting();
+    }
+});
 
 self.addEventListener('install', (event) => {
     event.waitUntil(

@@ -371,34 +371,22 @@ test('Cloud Vault conflict resolution and ledger_payload serialization verify sm
   const samplePayload = {
     schemaVersion: 'GREENBAR-VAULT-1.0' as const,
     updatedAt: '2026-12-07T08:00:00.000Z',
-    isCustomizedFromDemo: true,
-    accounts: [
-      {
-        id: 'acc-user-real-1',
-        name: 'Primary Checking (••••4321)',
-        institution: 'Statement Import',
-        type: 'cash' as const,
-        subtype: 'checking' as const,
-        mask: '4321',
-        balance: 5420.15,
-        lastSynced: 'Statement Import',
-        source: 'manual' as const,
-      },
-    ],
-    transactions: [],
-    budgets: [],
-    goals: [],
-    investments: [],
+    isCustomizedFromDemo: false,
+    accounts: INITIAL_ACCOUNTS,
+    transactions: INITIAL_TRANSACTIONS,
+    budgets: INITIAL_BUDGETS,
+    goals: INITIAL_GOALS,
+    investments: INITIAL_HOLDINGS,
     rules: INITIAL_MERCHANT_RULES,
-    bills: [],
-    netWorthSnapshots: compute12MonthNetWorthTimeline([], []),
+    bills: INITIAL_BILL_REMINDERS,
+    netWorthSnapshots: compute12MonthNetWorthTimeline(INITIAL_ACCOUNTS, INITIAL_TRANSACTIONS),
   };
 
   const serCheck = verifyLedgerPayloadSerialization(samplePayload);
   assert.equal(serCheck.valid, true);
-  assert.ok(serCheck.serializedBytes > 400);
+  assert.ok(serCheck.serializedBytes > 1000);
 
-  // 1. If cloud vault exists (non-demo user data) and local storage is not customized -> hydrate_from_cloud
+  // 1. If cloud vault exists and local storage is still on default demo data -> hydrate_from_cloud
   assert.equal(
     resolveCloudVaultConflict({
       cloudPayload: samplePayload,
@@ -587,478 +575,1459 @@ test('launchStripeCheckout and buildStripePaymentLinkUrl construct exact live St
     classicUrl,
     'https://buy.stripe.com/bJe9AU5Vb9Mz29qgHE7kc00?client_reference_id=usr_supabase_9941_abcd&prefilled_email=alex.morgan%40greenbar.app'
   );
+  assert.equal(
+    buildStripePaymentLinkUrl('pdf_drops', testUser),
+    'https://buy.stripe.com/bJe9AU5Vb9Mz29qgHE7kc00?client_reference_id=usr_supabase_9941_abcd&prefilled_email=alex.morgan%40greenbar.app'
+  );
 
   const annualUrl = launchStripeCheckout('live_sync_pass', testUser);
   assert.equal(
     annualUrl,
     'https://buy.stripe.com/bJefZi3N3cYL6pG8b87kc01?client_reference_id=usr_supabase_9941_abcd&prefilled_email=alex.morgan%40greenbar.app'
   );
+  assert.equal(
+    buildStripePaymentLinkUrl('pro_annual', testUser),
+    'https://buy.stripe.com/bJefZi3N3cYL6pG8b87kc01?client_reference_id=usr_supabase_9941_abcd&prefilled_email=alex.morgan%40greenbar.app'
+  );
 });
 
-test('parseStatementTextDeterministically handles 6-column bank CSVs, RFC-4180 quoted commas, 2-digit/4-digit dates, Debit/Credit types, last-4 account digits, and most recent Balance', async () => {
-  const { parseStatementTextDeterministically } = await import('./financeEngine');
+test('getSupabaseAuthRedirectUrl preserves /greenbar/ subpath via Vite BASE_URL and pathname fallback', async () => {
+  const { getSupabaseAuthRedirectUrl } = await import('../hooks/useCloudVaultSync.ts');
+
+  assert.equal(
+    getSupabaseAuthRedirectUrl('/greenbar/', 'https://terminalsoftware.online', '/greenbar/'),
+    'https://terminalsoftware.online/greenbar/'
+  );
+  assert.equal(
+    getSupabaseAuthRedirectUrl('/', 'https://terminalsoftware.online', '/greenbar/'),
+    'https://terminalsoftware.online/greenbar/'
+  );
+  assert.equal(
+    getSupabaseAuthRedirectUrl('/', 'https://terminalsoftware.online', '/'),
+    'https://terminalsoftware.online/'
+  );
+});
+
+test('Zero-state ($0.00 / empty arrays) ledger calculations produce finite 0 values with zero NaN or degenerate loops', async () => {
+  const {
+    calculateNetWorth,
+    computeMonthlySpendingComparison,
+    computeCircularHealthMetrics,
+    compute12MonthNetWorthTimeline,
+    computePortfolioSummary,
+    computeGoalProgressList,
+    computeBudgetStatuses,
+  } = await import('./financeEngine');
+
+  const nw = calculateNetWorth([]);
+  assert.equal(nw.totalAssets, 0);
+  assert.equal(nw.totalDebt, 0);
+  assert.equal(nw.netWorth, 0);
+
+  const spendCurve = computeMonthlySpendingComparison([], CURRENT_MONTH_PREFIX, PREVIOUS_MONTH_PREFIX);
+  assert.equal(spendCurve.length, 30);
+  for (const pt of spendCurve) {
+    assert.equal(pt.thisMonth, 0);
+    assert.equal(pt.lastMonth, 0);
+  }
+
+  const budgetStatuses = computeBudgetStatuses([], [], CURRENT_MONTH_PREFIX, PREVIOUS_MONTH_PREFIX);
+  assert.equal(budgetStatuses.length, 0);
+
+  const health = computeCircularHealthMetrics([], [], budgetStatuses, CURRENT_MONTH_PREFIX);
+  assert.ok(Number.isFinite(health.budgetHealthPercent));
+  assert.ok(Number.isFinite(health.monthlySavingsRatePercent));
+  assert.ok(Number.isFinite(health.cashToDebtRatio));
+  assert.equal(health.monthlySavingsRatePercent, 0);
+  assert.equal(health.cashToDebtRatio, 0);
+
+  const timeline = compute12MonthNetWorthTimeline([], []);
+  assert.equal(timeline.length, 12);
+  for (const pt of timeline) {
+    assert.equal(pt.assets, 0);
+    assert.equal(pt.debt, 0);
+    assert.equal(pt.netWorth, 0);
+  }
+
+  const portfolio = computePortfolioSummary([], []);
+  assert.equal(portfolio.totalPortfolioValue, 0);
+  assert.equal(portfolio.totalCostBasis, 0);
+  assert.equal(portfolio.totalGainLossPercent, 0);
+  assert.equal(portfolio.benchmarkHistory.length, 12);
+  for (const pt of portfolio.benchmarkHistory) {
+    assert.equal(pt.portfolioValue, 0);
+    assert.equal(pt.costBasis, 0);
+    assert.equal(pt.sp500Benchmark, 0);
+  }
+
+  const goalProgress = computeGoalProgressList([], []);
+  assert.equal(goalProgress.length, 0);
+});
+
+test('RFC-4180 CSV parser handles 6-column bank exports, quoted commas, 2-digit MM/DD/YY dates, Debit/Credit Transaction Type, and extracts accountLast4 + mostRecentBalance', async () => {
+  const {
+    parseRfc4180CsvRows,
+    parseStatementTextDeterministically,
+    extractAccountLast4,
+  } = await import('./financeEngine');
   const { SAMPLE_STATEMENT_CSV } = await import('./demoData');
 
-  const sixColCsv = `Account Number, Transaction Description, Transaction Date, Transaction Type, Transaction Amount, Balance
-009988774321, "COFFEE SHOP, DOWNTOWN #12", 12/08/26, Debit, 6.75, 5420.15
-009988774321, "GROCERY MARKET, INC.", 12/07/2026, Debit, 124.50, 5426.90
-009988774321, "EMPLOYER DIRECT DEP PAYROLL", 2026-12-01, Credit, 2800.00, 5551.40`;
+  const bankCsv6Col = `Account Number,Transaction Description,Transaction Date,Transaction Type,Transaction Amount,Balance
+"Checking - 7492","COFFEE SHOP, MAIN ST, #104",12/06/26,Debit,6.50,"5,420.15"
+"Checking - 7492","DIRECT DEPOSIT, PAYROLL INC",12/05/2026,Credit,"3,850.00","5,426.65"
+"Checking - 7492","GROCERY MARKET, FRESH FOODS",2026-12-03,Debit,94.25,"1,576.65"
+`;
 
-  const parsed = parseStatementTextDeterministically(
-    sixColCsv,
-    INITIAL_MERCHANT_RULES,
-    undefined,
-    'checking_export_2026.csv'
-  );
+  const rows = parseRfc4180CsvRows(bankCsv6Col);
+  assert.equal(rows.length, 4);
+  assert.equal(rows[1][1], 'COFFEE SHOP, MAIN ST, #104');
+  assert.equal(rows[1][5], '5,420.15');
 
+  const parsed = parseStatementTextDeterministically(bankCsv6Col, INITIAL_MERCHANT_RULES);
   assert.equal(parsed.transactions.length, 3);
-  assert.equal(parsed.metadata.accountLast4, '4321');
-  assert.equal(parsed.metadata.accountNumber, '••••4321');
+  assert.equal(parsed.metadata.accountLast4, '7492');
+  assert.equal(parsed.metadata.mostRecentBalance, 5420.15);
   assert.equal(parsed.metadata.endingBalance, 5420.15);
-  assert.equal(parsed.metadata.beginningBalance, 5551.4);
 
-  // Row 1: 12/08/26 -> 2026-12-08, Debit 6.75 -> expense
-  assert.equal(parsed.transactions[0].date, '2026-12-08');
+  // Row 1: 12/06/26 -> 2026-12-06, Debit 6.50 -> expense
+  assert.equal(parsed.transactions[0].date, '2026-12-06');
   assert.equal(parsed.transactions[0].type, 'expense');
-  assert.equal(parsed.transactions[0].amount, 6.75);
-  assert.equal(parsed.transactions[0].category, 'Dining Out');
+  assert.equal(parsed.transactions[0].amount, 6.5);
 
-  // Row 2: 12/07/2026 -> 2026-12-07, Debit 124.50 -> expense
-  assert.equal(parsed.transactions[1].date, '2026-12-07');
-  assert.equal(parsed.transactions[1].type, 'expense');
-  assert.equal(parsed.transactions[1].amount, 124.5);
-  assert.equal(parsed.transactions[1].category, 'Groceries');
+  // Row 2: 12/05/2026 -> 2026-12-05, Credit 3,850.00 -> income
+  assert.equal(parsed.transactions[1].date, '2026-12-05');
+  assert.equal(parsed.transactions[1].type, 'income');
+  assert.equal(parsed.transactions[1].amount, 3850.0);
+  assert.equal(parsed.transactions[1].category, 'Income');
 
-  // Row 3: 2026-12-01, Credit 2800.00 -> income
-  assert.equal(parsed.transactions[2].date, '2026-12-01');
-  assert.equal(parsed.transactions[2].type, 'income');
-  assert.equal(parsed.transactions[2].amount, 2800.0);
-  assert.equal(parsed.transactions[2].category, 'Income');
+  // Row 3: 2026-12-03, Debit 94.25 -> expense
+  assert.equal(parsed.transactions[2].date, '2026-12-03');
+  assert.equal(parsed.transactions[2].type, 'expense');
+  assert.equal(parsed.transactions[2].amount, 94.25);
 
-  // VerifyPosted Date, Payee, Debit, Credit split columns
-  const splitDebitCreditCsv = `Posted Date,Payee,Debit,Credit
-12/06/26,"Neighborhood Bakery, LLC",18.25,
-12/01/26,"Payroll Deposit",,2200.00`;
-  const parsedSplit = parseStatementTextDeterministically(
-    splitDebitCreditCsv,
-    INITIAL_MERCHANT_RULES,
-    undefined,
-    'stmt_acct_7788.csv'
-  );
-  assert.equal(parsedSplit.transactions.length, 2);
-  assert.equal(parsedSplit.transactions[0].type, 'expense');
-  assert.equal(parsedSplit.transactions[0].amount, 18.25);
-  assert.equal(parsedSplit.transactions[1].type, 'income');
-  assert.equal(parsedSplit.transactions[1].amount, 2200.0);
-  assert.equal(parsedSplit.metadata.accountLast4, '7788');
+  // Verify extractAccountLast4 fallback from filename when accountNumber has no 4 digits
+  assert.equal(extractAccountLast4('', 'chase_checking_9182_dec2026.csv'), '9182');
+  assert.equal(extractAccountLast4('Sample Checking 0000', 'statement.csv'), '0000');
 
-  // Verify generic SAMPLE_STATEMENT_CSV
-  const parsedSample = parseStatementTextDeterministically(
+  // Verify SAMPLE_STATEMENT_CSV uses 100% generic fictional data and parses cleanly
+  const sampleParsed = parseStatementTextDeterministically(
     SAMPLE_STATEMENT_CSV,
     INITIAL_MERCHANT_RULES
   );
-  assert.equal(parsedSample.transactions.length, 5);
-  assert.equal(parsedSample.metadata.accountLast4, '0000');
-  assert.equal(parsedSample.metadata.endingBalance, 4250.0);
-
-  // Verify unrecognized headers return a descriptive parseWarning
-  const badCsv = `FooHeader,BarHeader,BazHeader\n1,2,3`;
-  const parsedBad = parseStatementTextDeterministically(badCsv, INITIAL_MERCHANT_RULES);
-  assert.equal(parsedBad.transactions.length, 0);
-  assert.ok(parsedBad.metadata.parseWarning?.includes('Unrecognized CSV headers'));
+  assert.equal(sampleParsed.transactions.length, 5);
+  assert.equal(sampleParsed.metadata.accountLast4, '0000');
+  assert.equal(sampleParsed.metadata.mostRecentBalance, 4250);
 });
 
-test('Budget overhaul: case-insensitive & alias matching (Rent/Timbers, Citi/Amex, Workada/Paychecks), zero phantom rollover on new budgets, and unbudgeted tracking', async () => {
+test('Flexible CSV header detection supports Posted Date, Payee, Debit, Credit format and returns descriptive parseErrorReason on unrecognized headers', async () => {
+  const { parseStatementTextDeterministically } = await import('./financeEngine');
+
+  const splitDebitCreditCsv = `Posted Date,Payee,Debit,Credit
+12/07/26,"Corner Bakery Cafe",14.20,
+12/05/26,"Payroll Direct Deposit",,3200.00`;
+
+  const parsedSplit = parseStatementTextDeterministically(
+    splitDebitCreditCsv,
+    INITIAL_MERCHANT_RULES
+  );
+  assert.equal(parsedSplit.transactions.length, 2);
+  assert.equal(parsedSplit.transactions[0].date, '2026-12-07');
+  assert.equal(parsedSplit.transactions[0].type, 'expense');
+  assert.equal(parsedSplit.transactions[0].amount, 14.2);
+  assert.equal(parsedSplit.transactions[1].date, '2026-12-05');
+  assert.equal(parsedSplit.transactions[1].type, 'income');
+  assert.equal(parsedSplit.transactions[1].amount, 3200);
+
+  const unrecognizedCsv = `FooHeader,BarHeader,BazHeader
+alpha,beta,gamma`;
+  const failedParse = parseStatementTextDeterministically(
+    unrecognizedCsv,
+    INITIAL_MERCHANT_RULES
+  );
+  assert.equal(failedParse.transactions.length, 0);
+  assert.ok(failedParse.parseErrorReason);
+  assert.ok(failedParse.parseErrorReason!.includes('Unrecognized CSV headers'));
+});
+
+test('Transaction-to-budget matching is case-insensitive, maps aliases (timbers/rent -> Rent, citi/amex/autopay -> Loan Repayment, workada/payroll -> Paychecks), prevents phantom rollover on new categories, and surfaces unbudgeted spend', async () => {
   const {
-    BUDGET_CATEGORY_GROUPS,
-    ALL_PREINSTALLED_CATEGORIES,
+    PREINSTALLED_BUDGET_GROUPS,
+    ALL_PREINSTALLED_SUBCATEGORIES,
     computeBudgetStatuses,
     getMatchingTransactionsForBudget,
     getUnbudgetedTransactionsForMonth,
     parseStatementTextDeterministically,
   } = await import('./financeEngine');
 
-  // 1. Verify 11 standard groups exist in BUDGET_CATEGORY_GROUPS
-  assert.equal(BUDGET_CATEGORY_GROUPS.length, 11);
-  assert.ok(ALL_PREINSTALLED_CATEGORIES.includes('Rent'));
-  assert.ok(ALL_PREINSTALLED_CATEGORIES.includes('Paychecks'));
-  assert.ok(ALL_PREINSTALLED_CATEGORIES.includes('Loan Repayment'));
+  // Verify 11 pre-installed groups and 31 subcategories exist with SVG icons
+  assert.equal(PREINSTALLED_BUDGET_GROUPS.length, 11);
+  assert.equal(ALL_PREINSTALLED_SUBCATEGORIES.length, 31);
 
-  // 2. Parse a bank CSV containing Timbers rent, Citi autopay, Workada payroll, and an unbudgeted Coffee Shop row
-  const realUserCsv = `Account Number, Transaction Description, Transaction Date, Transaction Type, Transaction Amount, Balance
-001122334455, "TIMBERS PROPERTY MGMT LEASE", 12/02/26, Debit, 2150.00, 6200.00
-001122334455, "CITI CARD ONLINE AUTOPAY", 12/05/26, Debit, 420.50, 5779.50
-001122334455, "WORKADA DIRECT DEPOSIT PAYROLL", 12/06/26, Credit, 4500.00, 10279.50
-001122334455, "BLUE BOTTLE COFFEE", 12/07/26, Debit, 12.25, 10267.25`;
+  // Import a CSV containing Timbers apartment rent, Workada payroll, Citi autopay, and an unbudgeted Electronics purchase
+  const csv = `Account Number,Transaction Description,Transaction Date,Transaction Type,Transaction Amount,Balance
+"Checking 7492","TIMBERS APARTMENT LEASE PMT",12/01/26,Debit,1850.00,4000.00
+"Checking 7492","WORKADA DIRECT DEPOSIT PAYROLL",12/02/26,Credit,3500.00,7500.00
+"Checking 7492","CITI CARD AUTOPAY PMT",12/03/26,Debit,420.00,7080.00
+"Checking 7492","APPLE STORE MACBOOK PRO",12/04/26,Debit,1299.00,5781.00`;
 
   const parsed = parseStatementTextDeterministically(
-    realUserCsv,
+    csv,
     [],
-    ['rent', 'Loan Repayment', 'Paychecks', ...ALL_PREINSTALLED_CATEGORIES]
+    ALL_PREINSTALLED_SUBCATEGORIES.map((s) => s.name)
   );
   assert.equal(parsed.transactions.length, 4);
+  assert.equal(parsed.transactions[0].category, 'Rent');
+  assert.equal(parsed.transactions[1].type, 'income');
+  assert.equal(parsed.transactions[1].category, 'Paychecks');
+  assert.equal(parsed.transactions[2].category, 'Loan Repayment');
+  assert.equal(parsed.transactions[3].category, 'Electronics');
 
-  const importedTxs = parsed.transactions.map((t, idx) => ({
-    id: `tx-import-${idx}`,
-    date: t.date,
-    rawDescription: t.rawDescription,
-    cleanMerchant: t.cleanMerchant,
-    amount: t.amount,
-    type: t.type,
-    category: t.category,
-    accountId: 'acc-1',
-    accountName: 'Checking',
-  }));
-
-  // User created lowercase "rent", "Loan Repayment", and "Paychecks" budgets with rolloverEnabled: true,
-  // and has ZERO November 2026 transactions.
-  const userBudgets = [
+  const testBudgets = [
     {
       id: 'b-rent',
-      category: 'rent',
-      monthlyLimit: 2150,
-      rolloverEnabled: true,
+      category: 'Rent',
+      monthlyLimit: 1850,
+      rolloverEnabled: true, // rollover enabled, but NO November transactions exist -> must NOT fabricate a phantom $1,850 rollover!
     },
     {
       id: 'b-loan',
       category: 'Loan Repayment',
       monthlyLimit: 400,
       rolloverEnabled: true,
+      createdAtMonth: '2026-12',
     },
     {
       id: 'b-paychecks',
       category: 'Paychecks',
-      monthlyLimit: 4500,
+      monthlyLimit: 3500,
       rolloverEnabled: false,
-      group: 'Income',
+      kind: 'income' as const,
     },
   ];
 
-  const statuses = computeBudgetStatuses(userBudgets, importedTxs, '2026-12', '2026-11');
+  const txs = [
+    {
+      id: 'tx-rent-lower',
+      date: '2026-12-01',
+      rawDescription: 'TIMBERS APARTMENT LEASE PMT',
+      cleanMerchant: 'Timbers Apartment',
+      amount: 1850,
+      type: 'expense' as const,
+      category: '  rent ', // lowercase + whitespace -> still matches 'Rent'
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+    {
+      id: 'tx-workada',
+      date: '2026-12-02',
+      rawDescription: 'WORKADA DIRECT DEPOSIT PAYROLL',
+      cleanMerchant: 'Workada Payroll',
+      amount: 3500,
+      type: 'income' as const,
+      category: 'Income', // generic 'Income' -> matches 'Paychecks' budget
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+    {
+      id: 'tx-citi',
+      date: '2026-12-03',
+      rawDescription: 'CITI CARD AUTOPAY PMT',
+      cleanMerchant: 'Citi Autopay',
+      amount: 420,
+      type: 'expense' as const,
+      category: 'Shopping', // even if imported with fallback 'Shopping', keyword 'CITI' matches 'Loan Repayment' budget
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+    {
+      id: 'tx-apple-unbudgeted',
+      date: '2026-12-04',
+      rawDescription: 'APPLE STORE MACBOOK PRO',
+      cleanMerchant: 'Apple Store',
+      amount: 1299,
+      type: 'expense' as const,
+      category: 'Electronics',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+  ];
 
-  // Verify NO phantom rollover was added from 2026-11 (rolloverAmount MUST be 0, not 2150!)
+  const statuses = computeBudgetStatuses(testBudgets, txs, '2026-12', '2026-11');
   const rentStatus = statuses.find((s) => s.id === 'b-rent')!;
-  assert.equal(rentStatus.rolloverAmount, 0);
-  assert.equal(rentStatus.effectiveLimit, 2150);
-  assert.equal(rentStatus.spent, 2150);
+  assert.equal(rentStatus.spent, 1850);
+  assert.equal(rentStatus.rolloverAmount, 0); // Phantom Rollover Bug fixed: $0 prior rollover when no Nov history exists
+  assert.equal(rentStatus.effectiveLimit, 1850);
   assert.equal(rentStatus.remaining, 0);
-  assert.equal(rentStatus.group, 'Housing');
 
-  // Verify Citi autopay matched Loan Repayment and shows over-budget by $20.50
   const loanStatus = statuses.find((s) => s.id === 'b-loan')!;
+  assert.equal(loanStatus.spent, 420);
   assert.equal(loanStatus.rolloverAmount, 0);
-  assert.equal(loanStatus.spent, 420.5);
-  assert.equal(loanStatus.overBy, 20.5);
+  assert.equal(loanStatus.overBy, 20);
   assert.equal(loanStatus.colorState, 'crimson');
 
-  // Verify Workada payroll (Credit / income) summed into Paychecks Actual earned
   const paycheckStatus = statuses.find((s) => s.id === 'b-paychecks')!;
-  assert.equal(paycheckStatus.isIncome, true);
-  assert.equal(paycheckStatus.spent, 4500);
+  assert.equal(paycheckStatus.spent, 3500);
+  assert.equal(paycheckStatus.kind, 'income');
 
-  // Verify drill-down helper returns exact matching transactions
-  const rentMatches = getMatchingTransactionsForBudget(
-    importedTxs,
-    userBudgets[0],
-    userBudgets,
-    '2026-12'
-  );
-  assert.equal(rentMatches.length, 1);
-  assert.equal(rentMatches[0].matchedAmount, 2150);
+  const rentDrilldown = getMatchingTransactionsForBudget(testBudgets[0], testBudgets, txs, '2026-12');
+  assert.equal(rentDrilldown.length, 1);
+  assert.equal(rentDrilldown[0].transaction.cleanMerchant, 'Timbers Apartment');
 
-  // Verify unbudgeted Coffee Shops spend ($12.25) is surfaced in getUnbudgetedTransactionsForMonth
-  const unbudgeted = getUnbudgetedTransactionsForMonth(importedTxs, userBudgets, '2026-12');
-  assert.equal(unbudgeted.totalUnbudgetedExpenses, 12.25);
-  assert.equal(unbudgeted.unbudgetedExpenseGroups.length, 1);
+  const unbudgeted = getUnbudgetedTransactionsForMonth(testBudgets, txs, '2026-12');
+  assert.equal(unbudgeted.unbudgetedExpenseCategories.length, 1);
+  assert.equal(unbudgeted.unbudgetedExpenseCategories[0].category, 'Electronics');
+  assert.equal(unbudgeted.totalUnbudgetedExpenses, 1299);
 });
 
-test('formatAxisCurrencyTick formats negative currency values with minus before $ and comma separators', async () => {
-  const { formatAxisCurrencyTick } = await import('./financeEngine');
+test('detectPotentialDuplicatePairs, mergeDuplicateTransactionPair, and mergeAllExactDuplicateTransactions detect ±1 day duplicates, merge into one preserving category/notes, and respect Keep Both dismissals', async () => {
+  const {
+    detectPotentialDuplicatePairs,
+    mergeDuplicateTransactionPair,
+    mergeAllExactDuplicateTransactions,
+    getDuplicatePairKey,
+  } = await import('./financeEngine');
 
-  assert.equal(formatAxisCurrencyTick(-412), '-$412');
-  assert.equal(formatAxisCurrencyTick(-1957), '-$1,957');
-  assert.equal(formatAxisCurrencyTick(2450), '$2,450');
-  assert.equal(formatAxisCurrencyTick(0), '$0');
-  assert.equal(formatAxisCurrencyTick(-4000, true), '-$4k');
-  assert.equal(formatAxisCurrencyTick(12000, true), '$12k');
-});
-
-test('detectPotentialDuplicatePairs detects exact and ±1 day duplicate transactions on same account and respects dismissed pairs', async () => {
-  const { detectPotentialDuplicatePairs, buildDuplicatePairKey } = await import('./financeEngine');
-
-  const sampleTxs = [
+  const ledgerTxs = [
     {
-      id: 'tx-a1',
-      date: '2026-12-02',
-      rawDescription: 'TIMBERS APARTMENTS RENT AUTOPAY',
-      cleanMerchant: 'Timbers Apartments',
-      amount: 2150,
-      type: 'expense' as const,
-      category: 'Rent',
-      accountId: 'acc-checking',
-      accountName: 'Checking',
-    },
-    {
-      id: 'tx-a2',
-      date: '2026-12-03', // +1 day duplicate from second statement import
-      rawDescription: 'TIMBERS APARTMENTS MONTHLY RENT',
-      cleanMerchant: 'Timbers Apartments',
-      amount: 2150,
-      type: 'expense' as const,
-      category: 'Rent',
-      accountId: 'acc-checking',
-      accountName: 'Checking',
-    },
-    {
-      id: 'tx-b1',
-      date: '2026-12-05',
-      rawDescription: 'BLUE BOTTLE COFFEE',
+      id: 'tx-dup-1a',
+      date: '2026-12-06',
+      rawDescription: 'POS DEBIT SQ *BLUE BOTTLE 0042',
       cleanMerchant: 'Blue Bottle Coffee',
-      amount: 6.75,
+      amount: 14.75,
+      type: 'expense' as const,
+      category: 'Dining Out',
+      accountId: 'acc-chase-checking',
+      accountName: 'Chase Total Checking',
+    },
+    {
+      id: 'tx-dup-1b',
+      date: '2026-12-07', // ±1 day apart, same account, exact amount, normalized similar merchant
+      rawDescription: 'SQ *BLUE BOTTLE COFFEE #0042',
+      cleanMerchant: 'Blue Bottle Coffee',
+      amount: 14.75,
       type: 'expense' as const,
       category: 'Coffee Shops',
-      accountId: 'acc-checking',
-      accountName: 'Checking',
+      accountId: 'acc-chase-checking',
+      accountName: 'Chase Total Checking',
     },
     {
-      id: 'tx-b2',
-      date: '2026-12-05', // exact same date, amount, merchant, account
-      rawDescription: 'BLUE BOTTLE COFFEE #104',
-      cleanMerchant: 'Blue Bottle Coffee',
-      amount: 6.75,
+      id: 'tx-dup-2a',
+      date: '2026-12-03',
+      rawDescription: 'WHOLEFDS MKT 10248',
+      cleanMerchant: 'Whole Foods Market',
+      amount: 142.8,
       type: 'expense' as const,
-      category: 'Coffee Shops',
-      accountId: 'acc-checking',
-      accountName: 'Checking',
+      category: 'Groceries',
+      accountId: 'acc-amex-gold',
+      accountName: 'Amex Gold Card',
     },
     {
-      id: 'tx-different-day',
-      date: '2026-12-12', // 7 days later -> not a duplicate
-      rawDescription: 'BLUE BOTTLE COFFEE #104',
-      cleanMerchant: 'Blue Bottle Coffee',
-      amount: 6.75,
+      id: 'tx-dup-2b',
+      date: '2026-12-03', // exact same date
+      rawDescription: 'WHOLEFDS MKT 10248',
+      cleanMerchant: 'Whole Foods Market',
+      amount: 142.8,
       type: 'expense' as const,
-      category: 'Coffee Shops',
-      accountId: 'acc-checking',
-      accountName: 'Checking',
+      category: 'Groceries',
+      accountId: 'acc-amex-gold',
+      accountName: 'Amex Gold Card',
+    },
+    {
+      id: 'tx-non-dup-diff-day',
+      date: '2026-12-10', // 3 days apart -> not flagged
+      rawDescription: 'POS DEBIT SQ *BLUE BOTTLE 0042',
+      cleanMerchant: 'Blue Bottle Coffee',
+      amount: 14.75,
+      type: 'expense' as const,
+      category: 'Dining Out',
+      accountId: 'acc-chase-checking',
+      accountName: 'Chase Total Checking',
     },
   ];
 
-  const pairs = detectPotentialDuplicatePairs(sampleTxs);
+  const pairs = detectPotentialDuplicatePairs(ledgerTxs);
   assert.equal(pairs.length, 2);
 
-  const exactPair = pairs.find((p) => p.primaryTx.id === 'tx-b1' || p.duplicateTx.id === 'tx-b1')!;
-  assert.equal(exactPair.isExactDuplicate, true);
-  assert.equal(exactPair.dayDifference, 0);
+  const blueBottlePair = pairs.find((p) => p.primary.cleanMerchant === 'Blue Bottle Coffee')!;
+  assert.ok(blueBottlePair);
+  assert.equal(blueBottlePair.daysApart, 1);
 
-  const nearPair = pairs.find((p) => p.primaryTx.id === 'tx-a1' || p.duplicateTx.id === 'tx-a1')!;
-  assert.equal(nearPair.dayDifference, 1);
+  const wholeFoodsPair = pairs.find((p) => p.primary.cleanMerchant === 'Whole Foods Market')!;
+  assert.ok(wholeFoodsPair);
+  assert.equal(wholeFoodsPair.daysApart, 0);
+  assert.equal(wholeFoodsPair.isExactDuplicate, true);
 
-  // Dismissing one pair removes it from detected results (supports both ':' and legacy '::')
-  const remaining = detectPotentialDuplicatePairs(sampleTxs, [
-    buildDuplicatePairKey('tx-a1', 'tx-a2'),
-  ]);
-  assert.equal(remaining.length, 1);
+  // Dismissing a pair via Keep Both excludes it from future duplicate scans
+  const dismissedKey = getDuplicatePairKey('tx-dup-1a', 'tx-dup-1b');
+  const pairsAfterDismiss = detectPotentialDuplicatePairs(ledgerTxs, [dismissedKey]);
+  assert.equal(pairsAfterDismiss.length, 1);
+  assert.equal(pairsAfterDismiss[0].primary.cleanMerchant, 'Whole Foods Market');
 
-  assert.equal(buildDuplicatePairKey('tx-b', 'tx-a'), 'tx-a:tx-b');
-  const legacyRemaining = detectPotentialDuplicatePairs(sampleTxs, ['tx-a1::tx-a2']);
-  assert.equal(legacyRemaining.length, 1);
+  // Merging a single pair into one preserves chosen category & notes and removes the duplicate
+  const afterSingleMerge = mergeDuplicateTransactionPair(
+    ledgerTxs,
+    blueBottlePair.primary.id,
+    blueBottlePair.duplicate.id,
+    {
+      category: 'Coffee Shops',
+      rawDescription: 'Blue Bottle Morning Pour-Over (Merged)',
+    }
+  );
+  assert.equal(afterSingleMerge.length, 4);
+  const keptBlueBottle = afterSingleMerge.find((t) => t.id === blueBottlePair.primary.id)!;
+  assert.equal(keptBlueBottle.category, 'Coffee Shops');
+  assert.equal(keptBlueBottle.rawDescription, 'Blue Bottle Morning Pour-Over (Merged)');
+
+  // Merge All Exact Duplicates shortcut resolves all active duplicate pairs
+  const bulkMergeRes = mergeAllExactDuplicateTransactions(ledgerTxs);
+  assert.equal(bulkMergeRes.mergedCount, 2);
+  assert.equal(bulkMergeRes.nextTransactions.length, 3);
+  assert.equal(detectPotentialDuplicatePairs(bulkMergeRes.nextTransactions).length, 0);
 });
 
-test('GreenBar v1.1: Property equity integrates into Total Net Worth without altering zero-property calculations', () => {
-  const props = [
+test('formatTrendsAxisCurrency formats negative Y-axis ticks cleanly as -$412 and -$1,957 instead of $-412', async () => {
+  const { formatTrendsAxisCurrency } = await import('./financeEngine');
+
+  assert.equal(formatTrendsAxisCurrency(-412), '-$412');
+  assert.equal(formatTrendsAxisCurrency(-1957), '-$1,957');
+  assert.equal(formatTrendsAxisCurrency(0), '$0');
+  assert.equal(formatTrendsAxisCurrency(4650), '$4,650');
+  assert.equal(formatTrendsAxisCurrency(-412, true), '-$412');
+  assert.equal(formatTrendsAxisCurrency(-1957, true), '-$1,957');
+  assert.equal(formatTrendsAxisCurrency(-20000, true), '-$20k');
+  assert.equal(formatTrendsAxisCurrency(90000, true), '$90k');
+});
+
+test('v1.1 Feature 1: canonical sorted colon pair keys dismiss only that pair while flagging future accidental imports and honoring legacy :: keys', async () => {
+  const {
+    getDuplicatePairKey,
+    detectPotentialDuplicatePairs,
+  } = await import('./financeEngine');
+
+  assert.equal(getDuplicatePairKey('tx-b', 'tx-a'), 'tx-a:tx-b');
+  assert.equal(getDuplicatePairKey('tx-a', 'tx-b'), 'tx-a:tx-b');
+
+  const txs = [
     {
-      id: 'prop-1',
-      name: 'Austin Duplex',
-      marketValue: 450000,
+      id: 'tx-1',
+      date: '2026-12-10',
+      rawDescription: 'COFFEE ROASTERS #1',
+      cleanMerchant: 'Coffee Roasters',
+      amount: 6.5,
+      type: 'expense' as const,
+      category: 'Dining Out',
+      accountId: 'acc-chase-checking',
+      accountName: 'Chase Total Checking',
+    },
+    {
+      id: 'tx-2',
+      date: '2026-12-10',
+      rawDescription: 'COFFEE ROASTERS #1',
+      cleanMerchant: 'Coffee Roasters',
+      amount: 6.5,
+      type: 'expense' as const,
+      category: 'Dining Out',
+      accountId: 'acc-chase-checking',
+      accountName: 'Chase Total Checking',
+    },
+  ];
+
+  const dismissed = [getDuplicatePairKey('tx-1', 'tx-2')];
+  assert.equal(detectPotentialDuplicatePairs(txs, dismissed).length, 0);
+
+  // Legacy double-colon keys remain backward-compatible
+  assert.equal(detectPotentialDuplicatePairs(txs, ['tx-1::tx-2']).length, 0);
+
+  // Future accidental import (tx-3) is still flagged against tx-1
+  const txsWithNewImport = [
+    ...txs,
+    {
+      id: 'tx-3',
+      date: '2026-12-10',
+      rawDescription: 'COFFEE ROASTERS #1',
+      cleanMerchant: 'Coffee Roasters',
+      amount: 6.5,
+      type: 'expense' as const,
+      category: 'Dining Out',
+      accountId: 'acc-chase-checking',
+      accountName: 'Chase Total Checking',
+    },
+  ];
+  const pairsAfterThird = detectPotentialDuplicatePairs(txsWithNewImport, dismissed);
+  assert.equal(pairsAfterThird.length, 1);
+  assert.ok(pairsAfterThird[0].pairKey.includes('tx-3'));
+});
+
+test('v1.1 Feature 2: Properties equity integrates into Net Worth, Rental Income/Property Expenses are built-in, and monthly cashflow computes accurately', async () => {
+  const {
+    calculateNetWorth,
+    computePropertyMonthlyMetrics,
+    DEFAULT_CATEGORIES,
+    getBudgetCategoryMeta,
+  } = await import('./financeEngine');
+  const { runFullQASmokeAudit } = await import('./qaSmokeAuditor');
+  const { INITIAL_BILL_REMINDERS } = await import('./demoData');
+
+  assert.ok(DEFAULT_CATEGORIES.includes('Rental Income'));
+  assert.ok(DEFAULT_CATEGORIES.includes('Property Expenses'));
+  assert.equal(getBudgetCategoryMeta('Rental Income').kind, 'income');
+  assert.equal(getBudgetCategoryMeta('Property Expenses').kind, 'expense');
+
+  const properties = [
+    {
+      id: 'prop-oak',
+      name: '123 Oak St Rental',
+      estimatedValue: 450000,
       mortgageBalance: 300000,
     },
   ];
-  const nw = calculateNetWorth(INITIAL_ACCOUNTS, props);
-  assert.equal(nw.propertyMarketTotal, 450000);
-  assert.equal(nw.propertyMortgageTotal, 300000);
-  assert.equal(nw.propertyEquityTotal, 150000);
-  assert.equal(nw.netWorth, 88474.5 + 150000);
+
+  const nwWithProp = calculateNetWorth(INITIAL_ACCOUNTS, properties);
+  assert.equal(nwWithProp.propertyValueTotal, 450000);
+  assert.equal(nwWithProp.propertyMortgageTotal, 300000);
+  assert.equal(nwWithProp.propertyEquityTotal, 150000);
+  assert.equal(nwWithProp.netWorth, 88474.5 + 150000);
+
+  const propTxs = [
+    ...INITIAL_TRANSACTIONS,
+    {
+      id: 'tx-rent-in',
+      date: '2026-12-02',
+      rawDescription: 'ZELLE RENT DEPOSIT OAK ST',
+      cleanMerchant: 'Oak St Tenant',
+      amount: 2800,
+      type: 'income' as const,
+      category: 'Rental Income',
+      accountId: 'acc-chase-checking',
+      accountName: 'Chase Total Checking',
+      propertyId: 'prop-oak',
+    },
+    {
+      id: 'tx-prop-exp',
+      date: '2026-12-05',
+      rawDescription: 'PLUMBING REPAIR OAK ST',
+      cleanMerchant: 'Oak St Plumbing',
+      amount: 450,
+      type: 'expense' as const,
+      category: 'Property Expenses',
+      accountId: 'acc-chase-checking',
+      accountName: 'Chase Total Checking',
+      propertyId: 'prop-oak',
+    },
+    {
+      id: 'tx-prop-prev-month',
+      date: '2026-11-05',
+      rawDescription: 'PRIOR MONTH RENT',
+      cleanMerchant: 'Oak St Tenant',
+      amount: 2800,
+      type: 'income' as const,
+      category: 'Rental Income',
+      accountId: 'acc-chase-checking',
+      accountName: 'Chase Total Checking',
+      propertyId: 'prop-oak',
+    },
+  ];
+
+  const propMetrics = computePropertyMonthlyMetrics(properties[0], propTxs, '2026-12');
+  assert.equal(propMetrics.equity, 150000);
+  assert.equal(propMetrics.monthlyRentalIncome, 2800);
+  assert.equal(propMetrics.monthlyPropertyExpenses, 450);
+  assert.equal(propMetrics.monthlyNetCashFlow, 2350);
+  assert.equal(propMetrics.taggedTransactionCount, 3);
+
+  // QA Smoke Audit remains 18/18 PASS with properties and tagged transactions
+  const qaReport = runFullQASmokeAudit({
+    accounts: INITIAL_ACCOUNTS,
+    transactions: propTxs,
+    budgets: INITIAL_BUDGETS,
+    rules: INITIAL_MERCHANT_RULES,
+    bills: INITIAL_BILL_REMINDERS,
+    holdings: INITIAL_HOLDINGS,
+    goals: INITIAL_GOALS,
+    properties,
+    activeCategories: DEFAULT_CATEGORIES,
+  });
+  assert.equal(qaReport.overallStatus, 'ALL CHECKS PASS');
+  assert.equal(qaReport.reconciliationMath.propertyEquityTotal, 150000);
 });
 
-test('GreenBar v1.1: Subscriptions compute monthly equivalent, annualized run-rate, renewal advance, and RFC 5545 .ics', async () => {
+test('v1.1 Feature 3: Subscriptions monthly equivalent cost, renewal advancement, upcoming alerts, and RFC 5545 .ics export with VALARM', async () => {
   const {
-    computeSubscriptionSummary,
-    advanceSubscriptionRenewalDate,
-    getUpcomingRenewalSubscriptions,
-    generateSubscriptionIcs,
+    advanceRenewalDate,
+    computeMonthlyEquivalentSubscriptionCost,
+    generateSubscriptionIcsContent,
+    getDefaultReminderDaysForCycle,
+    getUpcomingRenewalAlerts,
   } = await import('./financeEngine');
+
+  assert.equal(getDefaultReminderDaysForCycle('annual'), 7);
+  assert.equal(getDefaultReminderDaysForCycle('monthly'), 3);
+  assert.equal(getDefaultReminderDaysForCycle('quarterly'), 3);
 
   const subs = [
     {
-      id: 's1',
-      name: 'Prime',
+      id: 'sub-costco',
+      name: 'Costco Executive',
       amount: 120,
-      cycle: 'annual' as const,
+      billingCycle: 'annual' as const,
       nextRenewalDate: '2026-12-25',
       reminderDaysBefore: 7,
       autoRenew: true,
       status: 'active' as const,
     },
     {
-      id: 's2',
-      name: 'Gym',
-      amount: 50,
-      cycle: 'monthly' as const,
-      nextRenewalDate: '2027-01-10',
+      id: 'sub-gym',
+      name: 'Neighborhood Gym',
+      amount: 90,
+      billingCycle: 'quarterly' as const,
+      nextRenewalDate: '2027-02-15',
       reminderDaysBefore: 3,
       autoRenew: true,
       status: 'active' as const,
     },
     {
-      id: 's3',
-      name: 'Old App',
-      amount: 30,
-      cycle: 'monthly' as const,
-      nextRenewalDate: '2026-12-22',
+      id: 'sub-netflix',
+      name: 'Netflix',
+      amount: 15.99,
+      billingCycle: 'monthly' as const,
+      nextRenewalDate: '2026-12-19', // overdue relative to 2026-12-20
       reminderDaysBefore: 3,
+      autoRenew: true,
+      status: 'active' as const,
+    },
+    {
+      id: 'sub-canceled',
+      name: 'Old Magazine',
+      amount: 50,
+      billingCycle: 'monthly' as const,
+      nextRenewalDate: '2026-12-21',
+      reminderDaysBefore: 7,
       autoRenew: false,
       status: 'canceled' as const,
     },
   ];
 
-  const summary = computeSubscriptionSummary(subs);
-  assert.equal(summary.activeCount, 2);
-  assert.equal(summary.monthlyEquivalentCost, 60);
-  assert.equal(summary.annualizedRunRate, 720);
+  // Monthly equivalent: 120/12 (10) + 90/3 (30) + 15.99 = 55.99 (canceled excluded)
+  assert.equal(computeMonthlyEquivalentSubscriptionCost(subs), 55.99);
 
-  const upcoming = getUpcomingRenewalSubscriptions(subs, '2026-12-21');
-  assert.equal(upcoming.length, 1);
-  assert.equal(upcoming[0].subscription.id, 's1');
-  assert.equal(upcoming[0].daysUntil, 4);
+  // Upcoming alerts relative to 2026-12-20: Netflix (-1d overdue) and Costco (+5d within 7d window)
+  const alerts = getUpcomingRenewalAlerts(subs, '2026-12-20');
+  assert.equal(alerts.length, 2);
+  assert.equal(alerts[0].subscription.id, 'sub-netflix');
+  assert.equal(alerts[0].isOverdue, true);
+  assert.equal(alerts[1].subscription.id, 'sub-costco');
+  assert.equal(alerts[1].daysUntilRenewal, 5);
 
-  assert.equal(advanceSubscriptionRenewalDate('2026-01-31', 'monthly'), '2026-02-28');
-  assert.equal(advanceSubscriptionRenewalDate('2026-12-25', 'annual'), '2027-12-25');
+  // Renewal date advancement (including Jan 31 -> Feb 28 clamp)
+  assert.equal(advanceRenewalDate('2026-01-31', 'monthly'), '2026-02-28');
+  assert.equal(advanceRenewalDate('2026-12-25', 'quarterly'), '2027-03-25');
+  assert.equal(advanceRenewalDate('2026-12-25', 'annual'), '2027-12-25');
 
-  const ics = generateSubscriptionIcs(subs[0]);
+  // RFC 5545 .ics output contains VCALENDAR, VEVENT, VALARM, TRIGGER:-P7D
+  const ics = generateSubscriptionIcsContent(subs[0]);
   assert.ok(ics.includes('BEGIN:VCALENDAR'));
-  assert.ok(ics.includes('BEGIN:VALARM'));
-  assert.ok(ics.includes('TRIGGER:-P7D'));
+  assert.ok(ics.includes('BEGIN:VEVENT'));
   assert.ok(ics.includes('DTSTART;VALUE=DATE:20261225'));
+  assert.ok(ics.includes('DTEND;VALUE=DATE:20261226'));
+  assert.ok(ics.includes('BEGIN:VALARM'));
+  assert.ok(ics.includes('ACTION:DISPLAY'));
+  assert.ok(ics.includes('TRIGGER:-P7D'));
+  assert.ok(ics.includes('END:VCALENDAR'));
 });
 
-test('GreenBar v1.1: allowNegativeRollover, budgetMonth override, and reimbursement rollback + savings rate rules', async () => {
-  const { computeCircularHealthMetrics } = await import('./financeEngine');
+test('Budgeting v1.2 Feature 1: Negative Rollover carries prior overage, guards <=0 effectiveLimit against NaN/negative %, and respects per-tx budgetMonth', async () => {
+  const {
+    computeBudgetStatuses,
+    getEffectiveBudgetMonth,
+    getMatchingTransactionsForBudget,
+    shiftYearMonth,
+    formatYearMonthShort,
+  } = await import('./financeEngine');
+  const { runFullQASmokeAudit } = await import('./qaSmokeAuditor');
 
-  const budgets = [
+  assert.equal(shiftYearMonth('2026-12', 1), '2027-01');
+  assert.equal(shiftYearMonth('2027-01', -1), '2026-12');
+  assert.equal(formatYearMonthShort('2027-01'), 'Jan 2027');
+
+  const baseBudgets = [
     {
       id: 'b-dining',
       category: 'Dining Out',
       monthlyLimit: 200,
       rolloverEnabled: true,
-      allowNegativeRollover: true,
+      negativeRolloverEnabled: false,
     },
     {
-      id: 'b-phone',
-      category: 'Phone',
-      monthlyLimit: 100,
-      rolloverEnabled: true,
-      allowNegativeRollover: false,
+      id: 'b-extreme',
+      category: 'Shopping',
+      monthlyLimit: 200,
+      rolloverEnabled: false,
+      negativeRolloverEnabled: true,
     },
   ];
 
   const txs = [
-    // Prior month overspend on Dining Out: $260 vs $200 limit -> -$60 delta
+    // November Dining Out: spent $230 ($30 overage)
     {
-      id: 'tx-prev-dining',
+      id: 'tx-nov-dine',
       date: '2026-11-18',
       rawDescription: 'BISTRO',
       cleanMerchant: 'Bistro',
-      amount: 260,
+      amount: 230,
       type: 'expense' as const,
       category: 'Dining Out',
       accountId: 'acc-1',
       accountName: 'Checking',
     },
-    // Prior month overspend on Phone (allowNegativeRollover=false -> clamped at 0)
+    // November Shopping: spent $450 ($250 overage -> extreme negative effectiveLimit -$50)
     {
-      id: 'tx-prev-phone',
-      date: '2026-11-15',
-      rawDescription: 'VERIZON',
-      cleanMerchant: 'Verizon',
-      amount: 140,
+      id: 'tx-nov-shop',
+      date: '2026-11-20',
+      rawDescription: 'MALL',
+      cleanMerchant: 'Mall',
+      amount: 450,
       type: 'expense' as const,
-      category: 'Phone',
+      category: 'Shopping',
       accountId: 'acc-1',
       accountName: 'Checking',
     },
-    // Current month paycheck ($5000)
+    // December Dining Out: $50
+    {
+      id: 'tx-dec-dine',
+      date: '2026-12-05',
+      rawDescription: 'CAFE',
+      cleanMerchant: 'Cafe',
+      amount: 50,
+      type: 'expense' as const,
+      category: 'Dining Out',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+    // December 30 Dining Out rolled to Jan 2027 budgetMonth
+    {
+      id: 'tx-dec-rolled',
+      date: '2026-12-30',
+      rawDescription: 'NYE GROCERY',
+      cleanMerchant: 'Whole Foods',
+      amount: 80,
+      type: 'expense' as const,
+      category: 'Dining Out',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+      budgetMonth: '2027-01',
+    },
+  ];
+
+  assert.equal(getEffectiveBudgetMonth(txs[0]), '2026-11');
+  assert.equal(getEffectiveBudgetMonth(txs[3]), '2027-01');
+
+  // With negativeRolloverEnabled = false, Dining Out clamps rollover at 0 -> effectiveLimit = 200
+  const decStatusesClamp = computeBudgetStatuses(baseBudgets, txs, '2026-12', '2026-11');
+  const diningClamped = decStatusesClamp.find((b) => b.id === 'b-dining')!;
+  assert.equal(diningClamped.rolloverAmount, 0);
+  assert.equal(diningClamped.effectiveLimit, 200);
+  assert.equal(diningClamped.spent, 50); // $80 rolled to 2027-01 is NOT counted in 2026-12!
+
+  // Extreme negative rollover (effectiveLimit = -50): percentUsed must be finite and >= 0
+  const extremeShop = decStatusesClamp.find((b) => b.id === 'b-extreme')!;
+  assert.equal(extremeShop.rolloverAmount, -250);
+  assert.equal(extremeShop.effectiveLimit, -50);
+  assert.equal(extremeShop.overBy, 50);
+  assert.equal(extremeShop.remaining, 0);
+  assert.ok(Number.isFinite(extremeShop.percentUsed) && extremeShop.percentUsed >= 0);
+  assert.equal(extremeShop.colorState, 'crimson');
+
+  // Turn negativeRolloverEnabled ON for Dining Out -> effectiveLimit = 200 - 30 = 170
+  const negOnBudgets = baseBudgets.map((b) =>
+    b.id === 'b-dining' ? { ...b, negativeRolloverEnabled: true } : b
+  );
+  const decStatusesNeg = computeBudgetStatuses(negOnBudgets, txs, '2026-12', '2026-11');
+  const diningNeg = decStatusesNeg.find((b) => b.id === 'b-dining')!;
+  assert.equal(diningNeg.rolloverAmount, -30);
+  assert.equal(diningNeg.effectiveLimit, 170);
+  assert.equal(diningNeg.remaining, 120);
+
+  // Rolled transaction appears in Jan 2027 matches and spending, excluded from Dec 2026
+  const janMatches = getMatchingTransactionsForBudget(negOnBudgets[0], negOnBudgets, txs, '2027-01');
+  assert.equal(janMatches.length, 1);
+  assert.equal(janMatches[0].transaction.id, 'tx-dec-rolled');
+
+  const janStatuses = computeBudgetStatuses(negOnBudgets, txs, '2027-01', '2026-12');
+  const janDining = janStatuses.find((b) => b.id === 'b-dining')!;
+  assert.equal(janDining.spent, 80);
+
+  // QA Smoke Auditor Check 2 passes cleanly with negative rollover + budgetMonth overrides
+  const qa = runFullQASmokeAudit({
+    accounts: [
+      {
+        id: 'acc-1',
+        name: 'Checking',
+        institution: 'Chase',
+        type: 'cash',
+        subtype: 'checking',
+        mask: '1111',
+        balance: 5000,
+        lastSynced: 'Just now',
+      },
+    ],
+    transactions: txs,
+    budgets: negOnBudgets,
+    rules: [],
+    bills: [],
+    holdings: [],
+    goals: [],
+    displayedNetWorth: 5000,
+    themeEnv: {
+      activeTheme: 'Classic Light',
+      htmlHasDarkClass: false,
+    },
+  });
+  const check2 = qa.checks.find((c) => c.id === 'budget-rollover-math')!;
+  assert.equal(check2.status, 'PASS');
+});
+
+test('Budgeting v1.2 Feature 2: Reimbursements roll back expense budgets, never divide negative/NaN, reduce spending, and preserve real Net Worth without inflating Monthly Income', async () => {
+  const {
+    computeBudgetStatuses,
+    computeCircularHealthMetrics,
+    computeMonthlySpendingComparison,
+    compute12MonthNetWorthTimeline,
+  } = await import('./financeEngine');
+  const { runFullQASmokeAudit } = await import('./qaSmokeAuditor');
+
+  const budgets = [
+    {
+      id: 'b-dining',
+      category: 'Dining Out',
+      monthlyLimit: 100,
+      rolloverEnabled: false,
+    },
+    {
+      id: 'b-phone',
+      category: 'Phone',
+      monthlyLimit: 80,
+      rolloverEnabled: false,
+    },
+  ];
+
+  const accounts = [
+    {
+      id: 'acc-1',
+      name: 'Checking',
+      institution: 'Chase',
+      type: 'cash' as const,
+      subtype: 'checking' as const,
+      mask: '1111',
+      balance: 2000,
+      lastSynced: 'Just now',
+    },
+  ];
+
+  const baseTxs = [
     {
       id: 'tx-paycheck',
       date: '2026-12-01',
       rawDescription: 'PAYROLL',
-      cleanMerchant: 'Employer',
-      amount: 5000,
+      cleanMerchant: 'Employer Payroll',
+      amount: 1000,
       type: 'income' as const,
-      category: 'Paychecks',
+      category: 'Income',
       accountId: 'acc-1',
       accountName: 'Checking',
     },
-    // Current month Phone expense ($120) + friend reimbursement ($20) -> $100 net
     {
-      id: 'tx-cur-phone',
-      date: '2026-12-10',
-      rawDescription: 'VERIZON',
-      cleanMerchant: 'Verizon',
+      id: 'tx-dinner',
+      date: '2026-12-04',
+      rawDescription: 'STEAKHOUSE',
+      cleanMerchant: 'Steakhouse',
       amount: 120,
       type: 'expense' as const,
-      category: 'Phone',
-      accountId: 'acc-1',
-      accountName: 'Checking',
-    },
-    {
-      id: 'tx-cur-reimb',
-      date: '2026-12-12',
-      rawDescription: 'VENMO FROM ALEX',
-      cleanMerchant: 'Alex Venmo',
-      amount: 20,
-      type: 'income' as const,
-      category: 'Phone',
-      isReimbursement: true,
-      accountId: 'acc-1',
-      accountName: 'Checking',
-    },
-    // Expense dated 2026-11-30 rolled to 2026-12 via budgetMonth
-    {
-      id: 'tx-rolled',
-      date: '2026-11-30',
-      budgetMonth: '2026-12',
-      rawDescription: 'CAFE',
-      cleanMerchant: 'Late Cafe',
-      amount: 40,
-      type: 'expense' as const,
       category: 'Dining Out',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+    {
+      id: 'tx-phone',
+      date: '2026-12-05',
+      rawDescription: 'VERIZON WIRELESS',
+      cleanMerchant: 'Verizon',
+      amount: 60,
+      type: 'expense' as const,
+      category: 'Phone',
       accountId: 'acc-1',
       accountName: 'Checking',
     },
   ];
 
-  const statuses = computeBudgetStatuses(budgets, txs, '2026-12', '2026-11');
-  const dining = statuses.find((s) => s.id === 'b-dining')!;
-  const phone = statuses.find((s) => s.id === 'b-phone')!;
+  // Before payback: Dining Out is Over Budget ($120 / $100 -> crimson, overBy = 20)
+  const beforeStatuses = computeBudgetStatuses(budgets, baseTxs, '2026-12', '2026-11');
+  const diningBefore = beforeStatuses.find((b) => b.id === 'b-dining')!;
+  assert.equal(diningBefore.overBy, 20);
+  assert.equal(diningBefore.colorState, 'crimson');
 
-  assert.equal(dining.rolloverAmount, -60);
-  assert.equal(dining.effectiveLimit, 140);
-  assert.equal(dining.spent, 40);
+  // Add $20 friend reimbursement for Dining Out & full+over $90 Mom payback for Phone
+  const withPaybackTxs = [
+    ...baseTxs,
+    {
+      id: 'tx-friend-venmo',
+      date: '2026-12-06',
+      rawDescription: 'VENMO FRIEND',
+      cleanMerchant: 'Alex Venmo',
+      amount: 20,
+      type: 'income' as const,
+      category: 'Dining Out',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+      isReimbursement: true,
+      reimbursementNote: 'Alex - dinner split',
+    },
+    {
+      id: 'tx-mom-phone',
+      date: '2026-12-07',
+      rawDescription: 'ZELLE MOM',
+      cleanMerchant: 'Mom',
+      amount: 90, // exceeds $60 Phone bill -> netCredit = $30, percentUsed must clamp to 0
+      type: 'income' as const,
+      category: 'Phone',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+      isReimbursement: true,
+      reimbursementNote: 'Mom - phone share',
+    },
+  ];
 
-  assert.equal(phone.rolloverAmount, 0);
-  assert.equal(phone.effectiveLimit, 100);
-  assert.equal(phone.grossSpent, 120);
-  assert.equal(phone.reimbursementTotal, 20);
-  assert.equal(phone.spent, 100);
-  assert.equal(phone.overBy, 0);
+  const afterStatuses = computeBudgetStatuses(budgets, withPaybackTxs, '2026-12', '2026-11');
+  const diningAfter = afterStatuses.find((b) => b.id === 'b-dining')!;
+  assert.equal(diningAfter.grossSpent, 120);
+  assert.equal(diningAfter.reimbursedAmount, 20);
+  assert.equal(diningAfter.spent, 100);
+  assert.equal(diningAfter.overBy, 0);
+  assert.equal(diningAfter.percentUsed, 100);
+  assert.equal(diningAfter.colorState, 'amber');
 
-  const health = computeCircularHealthMetrics([], txs, statuses, '2026-12');
-  // Income must remain $5,000 (not $5,020); expenses = 120 - 20 + 40 = $140
-  assert.equal(health.monthlyIncome, 5000);
-  assert.equal(health.monthlyExpenses, 140);
-  assert.equal(health.monthlyNetSavings, 4860);
+  const phoneAfter = afterStatuses.find((b) => b.id === 'b-phone')!;
+  assert.equal(phoneAfter.grossSpent, 60);
+  assert.equal(phoneAfter.reimbursedAmount, 90);
+  assert.equal(phoneAfter.spent, 0);
+  assert.equal(phoneAfter.netCredit, 30);
+  assert.equal(phoneAfter.percentUsed, 0);
+  assert.equal(phoneAfter.colorState, 'emerald');
+
+  // Accounting Rule:
+  // Earned Monthly Income must remain $1,000 (NOT $1,110), while Net Monthly Spending drops by $110 ($180 - $110 = $70)
+  const health = computeCircularHealthMetrics(accounts, withPaybackTxs, afterStatuses, '2026-12');
+  assert.equal(health.monthlyIncome, 1000);
+  assert.equal(health.monthlyExpenses, 70);
+  assert.equal(health.monthlyNetSavings, 930);
+  assert.equal(health.monthlySavingsRatePercent, 93);
+  assert.equal(health.budgetHealthPercent, 100);
+
+  // Overview Monthly Spending vs Last Month reflects net spending ($70 at end of Dec, never dips negative)
+  const curve = computeMonthlySpendingComparison(withPaybackTxs, '2026-12', '2026-11');
+  assert.equal(curve[curve.length - 1].thisMonth, 70);
+  assert.ok(curve.every((pt) => pt.thisMonth >= 0 && Number.isFinite(pt.thisMonth)));
+
+  // Real cash inflows (including reimbursements) still count toward Net Worth timeline cashflow
+  const timeline = compute12MonthNetWorthTimeline(accounts, withPaybackTxs, []);
+  assert.equal(timeline[11].netWorth, 2000);
+  assert.ok(timeline[10].assets < timeline[11].assets); // real positive cash surplus stepped assets up into Dec
+
+  // QA Smoke Auditor passes 100% with reimbursements active
+  const qa = runFullQASmokeAudit({
+    accounts,
+    transactions: withPaybackTxs,
+    budgets,
+    rules: [],
+    bills: [],
+    holdings: [],
+    goals: [],
+    displayedNetWorth: 2000,
+    themeEnv: {
+      activeTheme: 'Classic Light',
+      htmlHasDarkClass: false,
+    },
+  });
+  const check2 = qa.checks.find((c) => c.id === 'budget-rollover-math')!;
+  assert.equal(check2.status, 'PASS');
 });
+
+test('v1.1.1 formatTransactionDateGroupLabel formats YYYY-MM-DD in local calendar without UTC off-by-one shifts', async () => {
+  const { formatTransactionDateGroupLabel } = await import('./financeEngine');
+  const label = formatTransactionDateGroupLabel('2026-12-01');
+  assert.ok(label.includes('Dec') && label.includes('1') && label.includes('2026'), `Unexpected label: ${label}`);
+  assert.equal(formatTransactionDateGroupLabel('invalid-date'), 'invalid-date');
+});
+
+test('v1.1.1 computeTransactionsMonthlySummary respects reimbursement accounting and excludes transfers', async () => {
+  const { computeTransactionsMonthlySummary } = await import('./financeEngine');
+  const txs = [
+    {
+      id: 't1',
+      date: '2026-12-05',
+      rawDescription: 'PAYROLL',
+      cleanMerchant: 'Employer',
+      amount: 3000,
+      type: 'income' as const,
+      category: 'Income',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+    {
+      id: 't2',
+      date: '2026-12-06',
+      rawDescription: 'DINNER',
+      cleanMerchant: 'Bistro',
+      amount: 120,
+      type: 'expense' as const,
+      category: 'Dining Out',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+    {
+      id: 't3',
+      date: '2026-12-07',
+      rawDescription: 'VENMO',
+      cleanMerchant: 'Friend',
+      amount: 40,
+      type: 'income' as const,
+      category: 'Dining Out',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+      isReimbursement: true,
+    },
+    {
+      id: 't4',
+      date: '2026-12-08',
+      rawDescription: 'XFER',
+      cleanMerchant: 'Savings Transfer',
+      amount: 500,
+      type: 'expense' as const,
+      category: 'Transfer',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+  ];
+
+  const summary = computeTransactionsMonthlySummary(txs);
+  assert.equal(summary.count, 4);
+  assert.equal(summary.totalInflow, 3000);
+  assert.equal(summary.grossOutflow, 120);
+  assert.equal(summary.reimbursements, 40);
+  assert.equal(summary.totalOutflow, 80);
+  assert.equal(summary.netChange, 2920);
+});
+
+test('v1.1.1 transaction add, edit, delete recalculate linked cash & credit account balances and clean dismissed duplicate pairs', async () => {
+  const {
+    applyAccountBalanceForAddedTransaction,
+    applyAccountBalanceForTransactionUpdate,
+    revertAccountBalanceForDeletedTransaction,
+    removeTransactionReferencesFromDismissedPairs,
+    calculateNetWorth,
+  } = await import('./financeEngine');
+
+  const accounts = [
+    {
+      id: 'acc-cash',
+      name: 'Checking',
+      institution: 'Chase',
+      type: 'cash' as const,
+      subtype: 'checking' as const,
+      balance: 1000,
+      mask: '1111',
+      lastSynced: '2026-12-20',
+    },
+    {
+      id: 'acc-card',
+      name: 'Amex',
+      institution: 'Amex',
+      type: 'credit' as const,
+      subtype: 'credit_card' as const,
+      balance: 200,
+      mask: '2222',
+      lastSynced: '2026-12-20',
+    },
+  ];
+
+  // Add $50 expense on cash (-50 -> 950)
+  const addedTx = {
+    id: 'tx-new',
+    date: '2026-12-10',
+    rawDescription: 'CAFE',
+    cleanMerchant: 'Cafe',
+    amount: 50,
+    type: 'expense' as const,
+    category: 'Dining Out',
+    accountId: 'acc-cash',
+    accountName: 'Checking',
+  };
+  const afterAdd = applyAccountBalanceForAddedTransaction(accounts, addedTx);
+  assert.equal(afterAdd.find((a) => a.id === 'acc-cash')!.balance, 950);
+
+  // Edit tx: move from cash $50 -> credit card $80 (cash reverts +50 to 1000, credit increases by +80 to 280)
+  const updatedTx = {
+    ...addedTx,
+    amount: 80,
+    accountId: 'acc-card',
+    accountName: 'Amex',
+  };
+  const afterEdit = applyAccountBalanceForTransactionUpdate(afterAdd, addedTx, updatedTx);
+  assert.equal(afterEdit.find((a) => a.id === 'acc-cash')!.balance, 1000);
+  assert.equal(afterEdit.find((a) => a.id === 'acc-card')!.balance, 280);
+  assert.equal(calculateNetWorth(afterEdit).netWorth, 720);
+
+  // Delete tx: credit card reverts by -80 back to 200
+  const afterDelete = revertAccountBalanceForDeletedTransaction(afterEdit, updatedTx);
+  assert.equal(afterDelete.find((a) => a.id === 'acc-card')!.balance, 200);
+  assert.equal(calculateNetWorth(afterDelete).netWorth, 800);
+
+  // Dismissed duplicate pair cleanup removes only pairs referencing deleted tx ID
+  const cleanedPairs = removeTransactionReferencesFromDismissedPairs(
+    ['tx-new:tx-other', 'tx-a:tx-b'],
+    'tx-new'
+  );
+  assert.deepEqual(cleanedPairs, ['tx-a:tx-b']);
+});
+
+test('assertSupabaseMutationRows throws on error or silent 0-row RLS blocks and returns touched rows', async () => {
+  const { assertSupabaseMutationRows } = await import('../lib/supabase.ts');
+
+  const ok = assertSupabaseMutationRows([{ id: 'tx-1' }], null, 'Delete blocked or row not found');
+  assert.deepEqual(ok, [{ id: 'tx-1' }]);
+
+  assert.throws(
+    () => assertSupabaseMutationRows([], null, 'Delete blocked or row not found'),
+    /Delete blocked or row not found/
+  );
+
+  assert.throws(
+    () => assertSupabaseMutationRows(null, null, 'Update blocked or row not found'),
+    /Update blocked or row not found/
+  );
+
+  assert.throws(
+    () =>
+      assertSupabaseMutationRows(
+        [{ id: 'tx-1' }],
+        { message: 'new row violates row-level security policy' },
+        'Delete blocked or row not found'
+      ),
+    /new row violates row-level security policy/
+  );
+});
+
+test('buildTransactionUpdatePayload passes only editable transaction fields and never includes user_id', async () => {
+  const { buildTransactionUpdatePayload } = await import('../lib/supabase.ts');
+
+  const txWithExtras = {
+    id: 'tx-edit-1',
+    date: '2026-12-15',
+    rawDescription: 'TRADER JOES #123',
+    cleanMerchant: "Trader Joe's",
+    amount: 64.2,
+    type: 'expense' as const,
+    category: 'Groceries',
+    accountId: 'acc-1',
+    accountName: 'Checking',
+    propertyId: 'prop-1',
+    budgetMonth: '2027-01',
+    isReimbursement: false,
+    user_id: undefined,
+  } as unknown as import('../types/finance.ts').Transaction;
+
+  const payload = buildTransactionUpdatePayload(txWithExtras);
+  assert.equal('user_id' in payload, false);
+  assert.equal('id' in payload, false);
+  assert.equal(payload.date, '2026-12-15');
+  assert.equal(payload.clean_merchant, "Trader Joe's");
+  assert.equal(payload.amount, 64.2);
+  assert.equal(payload.type, 'expense');
+  assert.equal(payload.category, 'Groceries');
+  assert.equal(payload.account_id, 'acc-1');
+  assert.equal(payload.property_id, 'prop-1');
+  assert.equal(payload.budget_month, '2027-01');
+  assert.equal(payload.is_reimbursement, false);
+});
+
+test('v1.1.2 computeCategoryMonthRollover carries positive surplus and negative deficit chronologically across months and ignores legacy lastMonthCarryover: 0', async () => {
+  const { computeCategoryMonthRollover, computeBudgetStatuses } = await import('./financeEngine');
+  const { buildBudgetUpdatePayload } = await import('../lib/supabase.ts');
+
+  const budgets = [
+    {
+      id: 'b-pos',
+      category: 'Dining Out',
+      monthlyLimit: 200,
+      rolloverEnabled: true,
+      allowNegativeRollover: false,
+      lastMonthCarryover: 0, // legacy v1.1 placeholder must NOT block chronological rollover!
+    },
+    {
+      id: 'b-neg',
+      category: 'Shopping',
+      monthlyLimit: 200,
+      rolloverEnabled: false,
+      allowNegativeRollover: true,
+      lastMonthCarryover: 0,
+    },
+  ];
+
+  const txs = [
+    // Month 1 (2026-10): Dining Out spends $155 -> +$45 surplus; Shopping spends $230 -> -$30 deficit
+    {
+      id: 'tx-m1-dine',
+      date: '2026-10-12',
+      rawDescription: 'CAFE',
+      cleanMerchant: 'Cafe',
+      amount: 155,
+      type: 'expense' as const,
+      category: 'Dining Out',
+      accountId: 'acc-1',
+      accountName: 'Card',
+    },
+    {
+      id: 'tx-m1-shop',
+      date: '2026-10-14',
+      rawDescription: 'TARGET',
+      cleanMerchant: 'Target',
+      amount: 230,
+      type: 'expense' as const,
+      category: 'Shopping',
+      accountId: 'acc-1',
+      accountName: 'Card',
+    },
+    // Month 2 (2026-11): Dining Out spends $180 with $245 available -> +$65 carries to Month 3
+    {
+      id: 'tx-m2-dine',
+      date: '2026-11-10',
+      rawDescription: 'BISTRO',
+      cleanMerchant: 'Bistro',
+      amount: 180,
+      type: 'expense' as const,
+      category: 'Dining Out',
+      accountId: 'acc-1',
+      accountName: 'Card',
+    },
+    // Month 2 (2026-11): Shopping spends $200 with $170 available -> -$30 carries to Month 3
+    {
+      id: 'tx-m2-shop',
+      date: '2026-11-15',
+      rawDescription: 'AMAZON',
+      cleanMerchant: 'Amazon',
+      amount: 200,
+      type: 'expense' as const,
+      category: 'Shopping',
+      accountId: 'acc-1',
+      accountName: 'Card',
+    },
+  ];
+
+  // Month 1 -> Month 2 Positive Rollover: $200 + $45 = $245 available
+  const m2Pos = computeCategoryMonthRollover(budgets[0], '2026-11', txs, budgets);
+  assert.equal(m2Pos.incomingCarryover, 45);
+  assert.equal(m2Pos.effectiveLimit, 245);
+  assert.equal(m2Pos.netSpent, 180);
+  assert.equal(m2Pos.nextMonthCarryover, 65);
+
+  // Month 2 -> Month 3 Positive Rollover chains accurately: $200 + $65 = $265 available
+  const m3Pos = computeCategoryMonthRollover(budgets[0], '2026-12', txs, budgets);
+  assert.equal(m3Pos.incomingCarryover, 65);
+  assert.equal(m3Pos.effectiveLimit, 265);
+
+  // Month 1 -> Month 2 Negative Rollover: $200 - $30 = $170 available (NOT clamped to 0!)
+  const m2Neg = computeCategoryMonthRollover(budgets[1], '2026-11', txs, budgets);
+  assert.equal(m2Neg.incomingCarryover, -30);
+  assert.equal(m2Neg.effectiveLimit, 170);
+  assert.equal(m2Neg.netSpent, 200);
+  assert.equal(m2Neg.nextMonthCarryover, -30);
+
+  // computeBudgetStatuses reflects exact carryovers
+  const novStatuses = computeBudgetStatuses(budgets, txs, '2026-11');
+  assert.equal(novStatuses.find((s) => s.id === 'b-pos')!.rolloverAmount, 45);
+  assert.equal(novStatuses.find((s) => s.id === 'b-pos')!.effectiveLimit, 245);
+  assert.equal(novStatuses.find((s) => s.id === 'b-neg')!.rolloverAmount, -30);
+  assert.equal(novStatuses.find((s) => s.id === 'b-neg')!.effectiveLimit, 170);
+
+  // Supabase budget update payload maps allow_negative_rollover cleanly without user_id
+  const dbPayload = buildBudgetUpdatePayload(budgets[1]);
+  assert.equal(dbPayload.rollover_enabled, false);
+  assert.equal(dbPayload.allow_negative_rollover, true);
+  assert.equal(dbPayload.monthly_limit, 200);
+  assert.equal('user_id' in dbPayload, false);
+});
+
+test('v1.1.2 Credit Card CSV & PDF parser distinguishes charges, merchant refunds (as category credits), and CC payments across Chase, Amex/Citi, split columns, PDF sections, and manual Flip', async () => {
+  const {
+    parseStatementTextDeterministically,
+    parseRawStatementAmount,
+    flipParsedImportItemsChargesAndRefunds,
+    setParsedImportItemRole,
+    computeCircularHealthMetrics,
+    computeBudgetStatuses,
+  } = await import('./financeEngine');
+
+  // 1. Raw amount normalization BEFORE stripping symbols
+  assert.deepEqual(parseRawStatementAmount('(45.00)'), {
+    amount: 45,
+    hasExplicitPlus: false,
+    hasExplicitMinus: true,
+    isCrSuffix: false,
+    isDrSuffix: false,
+  });
+  assert.deepEqual(parseRawStatementAmount('45.00-'), {
+    amount: 45,
+    hasExplicitPlus: false,
+    hasExplicitMinus: true,
+    isCrSuffix: false,
+    isDrSuffix: false,
+  });
+  assert.deepEqual(parseRawStatementAmount('45.00 CR'), {
+    amount: 45,
+    hasExplicitPlus: false,
+    hasExplicitMinus: false,
+    isCrSuffix: true,
+    isDrSuffix: false,
+  });
+
+  // 2. Chase-style Credit Card CSV (negative charges, positive refunds, PAYMENT THANK YOU)
+  const chaseCsv = `Transaction Date,Post Date,Description,Category,Type,Amount
+12/01/2026,12/02/2026,AMZN MKTP US*12345,Shopping,Sale,-120.00
+12/02/2026,12/03/2026,WHOLE FOODS MARKET,Groceries,Sale,-85.50
+12/03/2026,12/04/2026,CHIPOTLE MEXICAN GRILL,Dining Out,Sale,-16.75
+12/04/2026,12/05/2026,AMZN MKTP US*12345,Shopping,Return,45.00
+12/05/2026,12/05/2026,PAYMENT THANK YOU - WEB,,Payment,500.00`;
+
+  const chaseParsed = parseStatementTextDeterministically(chaseCsv, [], undefined, {
+    accountType: 'credit',
+    fileName: 'Chase_Sapphire_Dec2026.csv',
+  });
+  assert.equal(chaseParsed.transactions.length, 5);
+  assert.equal(chaseParsed.transactions[0].type, 'expense');
+  assert.equal(chaseParsed.transactions[0].importRole, 'expense');
+  assert.equal(chaseParsed.transactions[1].type, 'expense');
+  assert.equal(chaseParsed.transactions[2].type, 'expense');
+  // Merchant return: refund / isReimbursement offsetting Shopping, NOT income!
+  assert.equal(chaseParsed.transactions[3].importRole, 'refund');
+  assert.equal(chaseParsed.transactions[3].type, 'income');
+  assert.equal(chaseParsed.transactions[3].isReimbursement, true);
+  assert.equal(chaseParsed.transactions[3].category, 'Shopping');
+  // Card bill payment: neutral Transfer
+  assert.equal(chaseParsed.transactions[4].importRole, 'payment');
+  assert.equal(chaseParsed.transactions[4].category, 'Transfer');
+
+  // 3. Amex / Citi / Capital One single-Amount Credit Card CSV (positive charges, negative refunds, no Type column)
+  const amexCsv = `Date,Description,Amount
+12/01/2026,AMAZON MARKETPLACE,120.00
+12/02/2026,TRADER JOES #109,85.00
+12/03/2026,STARBUCKS COFFEE,7.50
+12/04/2026,AMAZON MARKETPLACE,-45.00
+12/05/2026,ONLINE PAYMENT - THANK YOU,-400.00`;
+
+  const amexParsed = parseStatementTextDeterministically(amexCsv, [], undefined, {
+    accountType: 'credit',
+    fileName: 'Amex_Gold.csv',
+  });
+  assert.equal(amexParsed.detectedSignConvention, 'positive_charges');
+  assert.equal(amexParsed.transactions.length, 5);
+  assert.equal(amexParsed.transactions[0].importRole, 'expense');
+  assert.equal(amexParsed.transactions[0].type, 'expense');
+  assert.equal(amexParsed.transactions[1].importRole, 'expense');
+  assert.equal(amexParsed.transactions[2].importRole, 'expense');
+  assert.equal(amexParsed.transactions[3].importRole, 'refund');
+  assert.equal(amexParsed.transactions[3].isReimbursement, true);
+  assert.equal(amexParsed.transactions[3].category, 'Shopping');
+  assert.equal(amexParsed.transactions[4].importRole, 'payment');
+  assert.equal(amexParsed.transactions[4].category, 'Transfer');
+
+  // Verify accounting impact: $120 Amazon charge + $45 Amazon refund => $75 net Shopping spend & $0 Earned Income!
+  const importedTxs = amexParsed.transactions.map((t, i) => ({
+    id: `cc-${i}`,
+    date: t.date,
+    rawDescription: t.rawDescription,
+    cleanMerchant: t.cleanMerchant,
+    amount: t.amount,
+    type: t.type,
+    category: t.category,
+    accountId: 'acc-amex',
+    accountName: 'Amex Gold',
+    isReimbursement: t.isReimbursement,
+  }));
+  const ccBudgets = [
+    { id: 'b-shop', category: 'Shopping', monthlyLimit: 200, rolloverEnabled: false },
+  ];
+  const statuses = computeBudgetStatuses(ccBudgets, importedTxs, '2026-12');
+  assert.equal(statuses[0].spent, 75); // $120 - $45 refund
+  const health = computeCircularHealthMetrics([], importedTxs, statuses, '2026-12');
+  assert.equal(health.monthlyIncome, 0); // Neither refund nor CC payment inflates Monthly Income!
+  assert.equal(health.monthlyExpenses, 167.5); // 120 + 85 + 7.5 - 45 = 167.5
+
+  // 4. Separate Charges / Credits columns on Credit Card CSV
+  const splitCcCsv = `Date,Description,Charges,Credits
+2026-12-02,TARGET STORE #22,60.00,
+2026-12-03,TARGET STORE #22,,20.00
+2026-12-05,AUTOPAY PAYMENT,,300.00`;
+  const splitParsed = parseStatementTextDeterministically(splitCcCsv, [], undefined, {
+    accountType: 'credit',
+  });
+  assert.equal(splitParsed.transactions[0].importRole, 'expense');
+  assert.equal(splitParsed.transactions[1].importRole, 'refund');
+  assert.equal(splitParsed.transactions[1].isReimbursement, true);
+  assert.equal(splitParsed.transactions[1].category, 'Shopping');
+  assert.equal(splitParsed.transactions[2].importRole, 'payment');
+  assert.equal(splitParsed.transactions[2].category, 'Transfer');
+
+  // 5. PDF Statement Text with section headers, parentheses, trailing minus, and CR suffix
+  const pdfText = `Statement Period: 12/01/2026 - 12/31/2026
+Payments and Other Credits
+12/02/2026 DIRECTPAY AUTOMATIC PAYMENT 450.00
+12/04/2026 UNITED AIRLINES CREDIT 110.00 CR
+Purchases
+12/05/2026 WHOLE FOODS MARKET 92.40
+12/06/2026 AMAZON MARKETPLACE (32.00)
+12/07/2026 NIKE STORE RETURN 48.00-`;
+  const pdfParsed = parseStatementTextDeterministically(pdfText, [], undefined, {
+    accountType: 'credit',
+  });
+  assert.equal(pdfParsed.transactions.length, 5);
+  assert.equal(pdfParsed.transactions[0].importRole, 'payment');
+  assert.equal(pdfParsed.transactions[0].category, 'Transfer');
+  assert.equal(pdfParsed.transactions[1].importRole, 'refund');
+  assert.equal(pdfParsed.transactions[1].category, 'Travel');
+  assert.equal(pdfParsed.transactions[2].importRole, 'expense');
+  assert.equal(pdfParsed.transactions[3].importRole, 'refund');
+  assert.equal(pdfParsed.transactions[4].importRole, 'refund');
+
+  // 6. Manual "Flip Charges <-> Refunds" & per-row override
+  const preview = amexParsed.transactions.map((t, i) => ({
+    id: `p-${i}`,
+    date: t.date,
+    rawDescription: t.rawDescription,
+    cleanMerchant: t.cleanMerchant,
+    amount: t.amount,
+    type: t.type,
+    category: t.category,
+    matchedByRule: t.matchedByRule,
+    isDuplicate: false,
+    selected: true,
+    isReimbursement: t.isReimbursement,
+    reimbursementNote: t.reimbursementNote,
+    importRole: t.importRole,
+  }));
+  const flipped = flipParsedImportItemsChargesAndRefunds(preview);
+  assert.equal(flipped[0].importRole, 'refund');
+  assert.equal(flipped[0].isReimbursement, true);
+  assert.equal(flipped[3].importRole, 'expense');
+  assert.equal(flipped[3].isReimbursement, undefined);
+  // CC payment stays untouched!
+  assert.equal(flipped[4].importRole, 'payment');
+  assert.equal(flipped[4].category, 'Transfer');
+
+  const overridden = setParsedImportItemRole(preview[0], 'payment');
+  assert.equal(overridden.importRole, 'payment');
+  assert.equal(overridden.category, 'Transfer');
+});
+
+
 
 
 

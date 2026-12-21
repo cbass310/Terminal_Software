@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { CloudVaultLedgerPayload } from '../types/finance.ts';
+import type { CloudVaultLedgerPayload, Transaction } from '../types/finance.ts';
 
 export const SUPABASE_RUNTIME_STORAGE_KEY = 'greenbar_supabase_runtime_config_v1';
 
@@ -14,10 +14,13 @@ export const API_BASE_URL: string = (() => {
   return base.replace(/\/+$/, '');
 })();
 
-export function resolveApiUrl(path: string): string {
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+export function resolveApiUrl(apiPath: string): string {
+  const normalizedPath = apiPath.startsWith('/') ? apiPath : `/${apiPath}`;
   return `${API_BASE_URL}${normalizedPath}`;
 }
+
+export const DEFAULT_SUPABASE_URL = 'https://pkyvpckvpnfksykhuqew.supabase.co';
+export const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_rIPmk2W6AcFPuVBfd1C0Aw_4JRJGJtc';
 
 export type SupabaseConfigSource = 'env' | 'server_secrets' | 'ui_quick_connect' | 'none';
 
@@ -105,12 +108,9 @@ function createOrReuseClient(
   }
 }
 
-export const DEFAULT_SUPABASE_URL = 'https://pkyvpckvpnfksykhuqew.supabase.co';
-export const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_rIPmk2W6AcFPuVBfd1C0Aw_4JRJGJtc';
-
 /**
- * Synchronously initializes or retrieves the Supabase client from VITE_SUPABASE_* env vars,
- * user-configured Quick-Connect keys in localStorage, or the default public production credentials.
+ * Synchronously initializes or retrieves the Supabase client from VITE_SUPABASE_* env vars
+ * or user-configured Quick-Connect keys in localStorage.
  */
 export function getSupabaseClient(): SupabaseClient | null {
   if (activeClient) return activeClient;
@@ -390,4 +390,70 @@ export async function submitBugReportToSupabase(
     reportId,
   };
 }
+
+/**
+ * Ensures Supabase mutations chained with `.select()` actually touched at least one row.
+ * By default, an `.update()`, `.upsert()`, or `.delete()` blocked by RLS returns `{ error: null, data: [] }`;
+ * throwing here prevents silent client/database divergence.
+ */
+export function assertSupabaseMutationRows<T>(
+  data: T[] | null | undefined,
+  error: { message?: string } | null | undefined,
+  fallbackMessage = 'Operation blocked or row not found'
+): T[] {
+  if (error || !data?.length) {
+    throw new Error(error?.message || fallbackMessage);
+  }
+  return data;
+}
+
+/**
+ * Builds an explicit `.update()` payload containing only editable transaction fields.
+ * Never includes `user_id` or `id`, so Postgres `WITH CHECK ((select auth.uid()) = user_id)` passes cleanly.
+ */
+export function buildTransactionUpdatePayload(updated: Transaction) {
+  return {
+    date: updated.date,
+    raw_description: updated.rawDescription,
+    clean_merchant: updated.cleanMerchant,
+    amount: updated.amount,
+    type: updated.type,
+    category: updated.category,
+    account_id: updated.accountId,
+    account_name: updated.accountName,
+    is_split: Boolean(updated.isSplit),
+    splits: updated.splits ?? null,
+    rule_applied: Boolean(updated.ruleApplied),
+    property_id: updated.propertyId ?? null,
+    budget_month: updated.budgetMonth ?? null,
+    is_reimbursement: Boolean(updated.isReimbursement),
+    reimbursement_note: updated.reimbursementNote ?? null,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+/**
+ * Builds an explicit `.update()` payload for optional row-level `public.budgets` sync,
+ * mapping both positive and negative rollover flags cleanly without including `user_id` or `id`.
+ */
+export function buildBudgetUpdatePayload(budget: {
+  monthlyLimit: number;
+  rolloverEnabled: boolean;
+  allowPositiveRollover?: boolean;
+  negativeRolloverEnabled?: boolean;
+  allowNegativeRollover?: boolean;
+}) {
+  const positiveEnabled = Boolean(budget.allowPositiveRollover ?? budget.rolloverEnabled);
+  const negativeEnabled = Boolean(
+    budget.allowNegativeRollover ?? budget.negativeRolloverEnabled
+  );
+  return {
+    monthly_limit: budget.monthlyLimit,
+    rollover_enabled: positiveEnabled,
+    allow_negative_rollover: negativeEnabled,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+
 

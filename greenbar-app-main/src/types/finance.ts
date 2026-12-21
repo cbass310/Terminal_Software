@@ -37,9 +37,10 @@ export interface Transaction {
   isSplit?: boolean;
   splits?: SplitItem[];
   ruleApplied?: boolean;
-  budgetMonth?: string; // optional "YYYY-MM" override for budgets and monthly spending charts
-  isReimbursement?: boolean; // incoming payback applied against an expense/budget category
-  propertyId?: string; // optional linked PropertyAsset id
+  propertyId?: string;
+  budgetMonth?: string; // optional YYYY-MM override for budgeting
+  isReimbursement?: boolean; // when true on incoming tx, offsets expense category & monthly spending
+  reimbursementNote?: string;
 }
 
 export interface BudgetCategory {
@@ -47,34 +48,14 @@ export interface BudgetCategory {
   category: string;
   monthlyLimit: number;
   rolloverEnabled: boolean;
-  allowNegativeRollover?: boolean; // Carry forward prior-month overspending into next month's effectiveLimit
-  lastMonthCarryover?: number; // optional manual/calculated rollover override
-  group?: string;
-  iconKey?: string;
-}
-
-export interface PropertyAsset {
-  id: string;
-  name: string;
-  marketValue: number;
-  mortgageBalance: number;
-  addressOrNote?: string;
-  updatedAt?: string;
-}
-
-export type SubscriptionBillingCycle = 'monthly' | 'quarterly' | 'annual';
-
-export interface SubscriptionItem {
-  id: string;
-  name: string;
-  amount: number;
-  cycle: SubscriptionBillingCycle;
-  nextRenewalDate: string; // YYYY-MM-DD
-  reminderDaysBefore: number;
-  autoRenew: boolean;
-  status: 'active' | 'canceled';
-  category?: string;
-  linkedTransactionId?: string;
+  allowPositiveRollover?: boolean;
+  negativeRolloverEnabled?: boolean;
+  allowNegativeRollover?: boolean;
+  lastMonthCarryover?: number; // optional manual rollover override (non-zero)
+  group?: string; // parent group (e.g., 'Housing', 'Food & Dining', 'Income')
+  icon?: string; // SVG icon key
+  kind?: 'income' | 'expense';
+  createdAtMonth?: string; // YYYY-MM when created so brand-new budgets never fabricate prior-month rollovers
 }
 
 export interface MerchantRule {
@@ -169,9 +150,10 @@ export interface ParsedStatementMetadata {
   statementPeriod?: string;
   accountNumber?: string;
   accountLast4?: string;
-  detectedHeaders?: string[];
-  parseWarning?: string;
+  mostRecentBalance?: number;
 }
+
+export type ImportTransactionRole = 'expense' | 'refund' | 'payment' | 'income';
 
 export interface ParsedStatementItem {
   id: string;
@@ -184,6 +166,9 @@ export interface ParsedStatementItem {
   matchedByRule: boolean;
   isDuplicate: boolean;
   selected: boolean;
+  isReimbursement?: boolean;
+  reimbursementNote?: string;
+  importRole?: ImportTransactionRole;
 }
 
 export interface BudgetComputedStatus {
@@ -192,19 +177,21 @@ export interface BudgetComputedStatus {
   baseLimit: number;
   rolloverAmount: number;
   effectiveLimit: number;
-  spent: number;
+  spent: number; // net spent = Math.max(0, grossSpent - reimbursedAmount) for expense categories
+  grossSpent?: number;
+  reimbursedAmount?: number;
+  netCredit?: number;
   remaining: number;
   overBy: number;
   percentUsed: number;
   colorState: 'emerald' | 'amber' | 'crimson';
   rolloverEnabled: boolean;
+  negativeRolloverEnabled?: boolean;
   allowNegativeRollover?: boolean;
-  previousMonthRolloverDelta?: number;
-  grossSpent?: number;
-  reimbursementTotal?: number;
   group?: string;
-  iconKey?: string;
-  isIncome?: boolean;
+  icon?: string;
+  kind?: 'income' | 'expense';
+  matchingTransactionCount?: number;
 }
 
 export interface PartnerReferralOffer {
@@ -297,6 +284,35 @@ export interface UserEntitlement {
   updatedAt?: string;
 }
 
+export interface PropertyAsset {
+  id: string;
+  name: string;
+  estimatedValue: number;
+  mortgageBalance: number;
+  monthlyRentTarget?: number;
+  notes?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type SubscriptionBillingCycle = 'monthly' | 'quarterly' | 'annual';
+export type SubscriptionStatus = 'active' | 'canceled';
+
+export interface MembershipSubscription {
+  id: string;
+  name: string;
+  amount: number;
+  billingCycle: SubscriptionBillingCycle;
+  nextRenewalDate: string; // YYYY-MM-DD
+  reminderDaysBefore: number;
+  autoRenew: boolean;
+  status: SubscriptionStatus;
+  category?: string;
+  notes?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface CloudVaultLedgerPayload {
   schemaVersion: 'GREENBAR-VAULT-1.0';
   updatedAt: string;
@@ -308,11 +324,11 @@ export interface CloudVaultLedgerPayload {
   investments: InvestmentHolding[];
   rules: MerchantRule[];
   bills: BillReminder[];
-  properties?: PropertyAsset[];
-  subscriptions?: SubscriptionItem[];
-  dismissedDuplicatePairs?: string[];
   netWorthSnapshots: NetWorthHistoryBucket[];
   entitlement?: UserEntitlement;
+  properties?: PropertyAsset[];
+  subscriptions?: MembershipSubscription[];
+  dismissedDuplicatePairs?: string[];
 }
 
 export type BankSyncProvider = 'stripe' | 'plaid';
@@ -339,6 +355,8 @@ export interface QAApiConfigProbe {
     bills: number;
     holdings?: number;
     goals?: number;
+    properties?: number;
+    subscriptions?: number;
   };
 }
 
@@ -354,6 +372,7 @@ export interface QASmokeAuditReport {
   reconciliationMath: {
     cashTotal: number;
     investmentTotal: number;
+    propertyEquityTotal?: number;
     creditDebtTotal: number;
     computedNetWorth: number;
     displayedNetWorth: number;
@@ -379,5 +398,5 @@ export interface QALedgerBackupSnapshot {
   holdings?: InvestmentHolding[];
   goals?: FinancialGoal[];
   properties?: PropertyAsset[];
-  subscriptions?: SubscriptionItem[];
+  subscriptions?: MembershipSubscription[];
 }

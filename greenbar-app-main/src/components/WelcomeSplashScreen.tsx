@@ -372,7 +372,7 @@ export const WelcomeSplashScreen: React.FC<WelcomeSplashScreenProps> = ({
         {/* Bottom Security Seal Badge */}
         <div className="mt-8 pt-5 border-t border-[#E2E8F0] dark:border-[#1E293B] flex items-center justify-center gap-2 text-[11px] font-bold tracking-wider uppercase text-slate-500 dark:text-slate-400">
           <ShieldCheck className="w-4 h-4 text-[#00A86B] dark:text-[#10B981] shrink-0" />
-          <span>GREENBAR VERIFIED · 256-BIT ENCRYPTED VAULT</span>
+          <span>GREENBAR VERIFIED · 256-BIT ENCRYPTED CROSS-DEVICE SYNC</span>
         </div>
       </div>
 

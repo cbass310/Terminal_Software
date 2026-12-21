@@ -1,3 +1,4 @@
+import { resolveApiUrl } from '../lib/supabase';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Activity,
@@ -24,6 +25,7 @@ import {
   CloudVaultModeLabel,
   FinancialGoal,
   InvestmentHolding,
+  MembershipSubscription,
   MerchantRule,
   PropertyAsset,
   QAApiConfigProbe,
@@ -37,7 +39,6 @@ import {
   QAThemeLayoutEnvironment,
   runFullQASmokeAudit,
 } from '../utils/qaSmokeAuditor';
-import { resolveApiUrl } from '../lib/supabase';
 
 interface QASmokeDetectorProps {
   visible: boolean;
@@ -50,6 +51,8 @@ interface QASmokeDetectorProps {
   holdings: InvestmentHolding[];
   goals: FinancialGoal[];
   properties?: PropertyAsset[];
+  subscriptions?: MembershipSubscription[];
+  dismissedDuplicatePairs?: string[];
   activeCategories: string[];
   retroDark: boolean;
   hasBackupSnapshot: boolean;
@@ -74,6 +77,8 @@ export const QASmokeDetector: React.FC<QASmokeDetectorProps> = ({
   holdings,
   goals,
   properties = [],
+  subscriptions = [],
+  dismissedDuplicatePairs = [],
   activeCategories,
   retroDark,
   hasBackupSnapshot,
@@ -104,6 +109,9 @@ export const QASmokeDetector: React.FC<QASmokeDetectorProps> = ({
     bills,
     holdings,
     goals,
+    properties,
+    subscriptions,
+    dismissedDuplicatePairs,
     activeCategories,
     retroDark,
     stressTestActive,
@@ -121,6 +129,9 @@ export const QASmokeDetector: React.FC<QASmokeDetectorProps> = ({
     bills,
     holdings,
     goals,
+    properties,
+    subscriptions,
+    dismissedDuplicatePairs,
     activeCategories,
     retroDark,
     stressTestActive,
@@ -213,6 +224,9 @@ export const QASmokeDetector: React.FC<QASmokeDetectorProps> = ({
           bills: current.bills,
           holdings: current.holdings,
           goals: current.goals,
+          properties: current.properties,
+          subscriptions: current.subscriptions,
+          dismissedDuplicatePairs: current.dismissedDuplicatePairs,
           activeCategories: current.activeCategories,
           stressTestActive: current.stressTestActive,
           entitlement: current.entitlement,

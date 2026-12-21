@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Moon,
   Sun,
@@ -19,7 +19,7 @@ import {
   CreditCard,
   Trash2,
   AlertTriangle,
-  Building2,
+  Home,
   Repeat,
 } from 'lucide-react';
 import {
@@ -29,6 +29,7 @@ import {
   CloudVaultLedgerPayload,
   FinancialGoal,
   InvestmentHolding,
+  MembershipSubscription,
   MerchantRule,
   ParsedStatementItem,
   ParsedStatementMetadata,
@@ -36,7 +37,6 @@ import {
   PlanTier,
   PropertyAsset,
   QALedgerBackupSnapshot,
-  SubscriptionItem,
   Transaction,
   UserEntitlement,
 } from './types/finance';
@@ -48,47 +48,59 @@ import {
   INITIAL_GOALS,
   INITIAL_HOLDINGS,
   INITIAL_MERCHANT_RULES,
-  INITIAL_PROPERTIES,
-  INITIAL_SUBSCRIPTIONS,
   INITIAL_TRANSACTIONS,
   PREVIOUS_MONTH_PREFIX,
 } from './utils/demoData';
 import {
-  advanceSubscriptionRenewalDate,
-  ALL_PREINSTALLED_CATEGORIES,
+  advanceRenewalDate,
+  ALL_STANDARD_CATEGORY_NAMES,
+  applyAccountBalanceForAddedTransaction,
+  applyAccountBalanceForTransactionUpdate,
   buildEntitlementForTier,
   computeBudgetStatuses,
   DEFAULT_CATEGORIES,
   DEFAULT_USER_ENTITLEMENT,
-  detectPotentialDuplicatePairs,
-  DuplicateTransactionPair,
   extractAccountLast4,
+  getDefaultReminderDaysForCycle,
   getPlanTierBadgeLabel,
   launchStripeCheckout,
-  resolveCategoryMetadata,
+  mergeAllExactDuplicateTransactions,
+  mergeDuplicateTransactionPair,
+  normalizeBudgetCategory,
+  normalizeDuplicatePairKey,
+  removeTransactionReferencesFromDismissedPairs,
+  revertAccountBalanceForDeletedTransaction,
+  type StripeCheckoutPlanInput,
 } from './utils/financeEngine';
-import { initMobileStorePlatformDetection, isMobileStoreApp } from './utils/platform';
+import {
+  assertSupabaseMutationRows,
+  buildBudgetUpdatePayload,
+  buildTransactionUpdatePayload,
+  getSupabaseClient,
+} from './lib/supabase';
 import {
   DEFAULT_PARTNER_REFERRAL_OFFERS,
   normalizePartnerReferralOffers,
 } from './utils/referralOffers';
 import { generate12MonthMultiPdfStressDataset } from './utils/qaSmokeAuditor';
-import {
-  clearUnscopedDemoStorage,
-  getUserScopedStorageKey,
-  useCloudVaultSync,
-} from './hooks/useCloudVaultSync';
-import { resolveApiUrl } from './lib/supabase';
+import { isMobileStoreApp } from './utils/platform';
+import { useCloudVaultSync } from './hooks/useCloudVaultSync';
 import { OverviewTab } from './components/OverviewTab';
 import { TransactionsTab } from './components/TransactionsTab';
-import { BudgetsTab } from './components/BudgetsTab';
+import { BudgetsTab, type AddBudgetCategoryOptions } from './components/BudgetsTab';
 import { InvestmentsTab } from './components/InvestmentsTab';
 import { PropertiesTab } from './components/PropertiesTab';
-import { SubscriptionsTab } from './components/SubscriptionsTab';
+import {
+  downloadSubscriptionIcsFile,
+  SubscriptionFormModal,
+  SubscriptionsTab,
+  type SubscriptionModalPrefill,
+} from './components/SubscriptionsTab';
 import { GoalsTab } from './components/GoalsTab';
 import { TrendsTab } from './components/TrendsTab';
 import { SavingsOptimizerTab } from './components/SavingsOptimizerTab';
 import {
+  AUTO_CREATE_ACCOUNT_ID,
   BankSyncModal,
   ComplianceModal,
   StatementDropModal,
@@ -119,7 +131,6 @@ const STORAGE_KEYS = {
   GOALS: 'greenbar_goals_v2',
   PROPERTIES: 'greenbar_properties',
   SUBSCRIPTIONS: 'greenbar_subscriptions',
-  DISMISSED_DUPLICATES: 'greenbar_dismissed_duplicates',
   REFERRALS: 'greenbar_referrals_v2',
   NOIR_DARK: 'greenbar_noir_dark_v1',
   QA_SMOKE_VISIBLE: 'greenbar_qa_smoke_visible_v2',
@@ -128,10 +139,9 @@ const STORAGE_KEYS = {
   ENTITLEMENT: 'greenbar_entitlement_v1',
   USER_PROFILE: 'greenbar_user_profile_v1',
   DEMO_HIDE_NUMBERS: 'greenbar_demo_hide_numbers_v1',
+  DISMISSED_DUPLICATES: 'greenbar_dismissed_duplicates',
+  DISMISSED_DUPLICATE_PAIRS: 'greenbar_dismissed_dup_pairs_v1',
 };
-
-const PENDING_CHECKOUT_PLAN_KEY = 'greenbar_pending_checkout_plan_v1';
-type PendingCheckoutPlan = 'pdf_drops' | 'pro_annual';
 
 const DEFAULT_USER_PROFILE: ConsumerUserProfile = {
   fullName: 'Alex Morgan',
@@ -162,165 +172,81 @@ function loadFromStorage<T>(key: string, fallback: T): T {
   }
 }
 
-const DEMO_MODE_ACTIVE_KEY = 'greenbar_demo_mode_active_v1';
-const DEMO_SANDBOX_STORAGE_KEY = 'greenbar_demo_sandbox_v1';
-
-function hasActiveOrPendingSupabaseAuth(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const hash = window.location.hash || '';
-    if (
-      params.get('code') ||
-      hash.includes('access_token=') ||
-      hash.includes('refresh_token=')
-    ) {
-      return true;
-    }
-    for (let i = 0; i < window.localStorage.length; i++) {
-      const k = window.localStorage.key(i);
-      if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
-        const val = window.localStorage.getItem(k);
-        if (val && val.includes('access_token')) {
-          return true;
-        }
-      }
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return false;
-}
-
-function normalizeDemoGoals(rawGoals: FinancialGoal[]): FinancialGoal[] {
-  if (!Array.isArray(rawGoals) || rawGoals.length === 0) return INITIAL_GOALS;
-  return rawGoals.map((g) => {
-    if (g.id === 'goal-emergency-fund') {
-      return {
-        ...g,
-        goalType: 'savings',
-        targetAmount: g.targetAmount || 50000,
-        linkedAccountId: g.linkedAccountId || 'acc-hysa-savings',
-        linkedAccountIds:
-          Array.isArray(g.linkedAccountIds) && g.linkedAccountIds.length > 0
-            ? g.linkedAccountIds
-            : ['acc-hysa-savings'],
-      };
-    }
-    if (g.id === 'goal-crush-credit-debt' || g.categoryType === 'Pay Off Debt') {
-      const baseline =
-        (g.startingDebt && g.startingDebt > 3500 ? g.startingDebt : undefined) ||
-        (g.startingDebtAmount && g.startingDebtAmount > 3500 ? g.startingDebtAmount : undefined) ||
-        6000;
-      return {
-        ...g,
-        categoryType: 'Pay Off Debt',
-        goalType: 'debt_payoff',
-        targetAmount: 0,
-        startingDebt: baseline,
-        startingDebtAmount: baseline,
-        linkedAccountId: g.linkedAccountId || 'acc-amex-gold',
-        linkedAccountIds:
-          Array.isArray(g.linkedAccountIds) && g.linkedAccountIds.length > 0
-            ? g.linkedAccountIds
-            : ['acc-amex-gold', 'acc-visa-sig'],
-      };
-    }
-    return g;
-  });
-}
-
 export default function App() {
   const [activeTab, setActiveTab] = useState<GreenBarTab>('overview');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
-  // Only start in Local Demo Mode if user is NOT authenticated/authenticating and explicitly entered Local Mode
-  const [isLocalDemoMode, setIsLocalDemoMode] = useState<boolean>(() => {
-    if (hasActiveOrPendingSupabaseAuth()) return false;
-    try {
-      return localStorage.getItem(DEMO_MODE_ACTIVE_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
-
-  const [accounts, setAccounts] = useState<Account[]>(() => {
-    if (!isLocalDemoMode) return [];
-    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
-      DEMO_SANDBOX_STORAGE_KEY,
-      null
-    );
-    return Array.isArray(sandbox?.accounts) ? sandbox.accounts : INITIAL_ACCOUNTS;
-  });
-  const [transactions, setTransactions] = useState<Transaction[]>(() => {
-    if (!isLocalDemoMode) return [];
-    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
-      DEMO_SANDBOX_STORAGE_KEY,
-      null
-    );
-    return Array.isArray(sandbox?.transactions) ? sandbox.transactions : INITIAL_TRANSACTIONS;
-  });
+  const [accounts, setAccounts] = useState<Account[]>(() =>
+    loadFromStorage(STORAGE_KEYS.ACCOUNTS, INITIAL_ACCOUNTS)
+  );
+  const [transactions, setTransactions] = useState<Transaction[]>(() =>
+    loadFromStorage(STORAGE_KEYS.TRANSACTIONS, INITIAL_TRANSACTIONS)
+  );
   const [budgets, setBudgets] = useState<BudgetCategory[]>(() => {
-    if (!isLocalDemoMode) return [];
-    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
-      DEMO_SANDBOX_STORAGE_KEY,
-      null
-    );
-    return Array.isArray(sandbox?.budgets) ? sandbox.budgets : INITIAL_BUDGETS;
+    const loaded = loadFromStorage(STORAGE_KEYS.BUDGETS, INITIAL_BUDGETS);
+    return Array.isArray(loaded) ? loaded.map(normalizeBudgetCategory) : INITIAL_BUDGETS;
   });
-  const [rules, setRules] = useState<MerchantRule[]>(() => {
-    if (!isLocalDemoMode) return [];
-    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
-      DEMO_SANDBOX_STORAGE_KEY,
-      null
-    );
-    return Array.isArray(sandbox?.rules) ? sandbox.rules : INITIAL_MERCHANT_RULES;
-  });
-  const [bills, setBills] = useState<BillReminder[]>(() => {
-    if (!isLocalDemoMode) return [];
-    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
-      DEMO_SANDBOX_STORAGE_KEY,
-      null
-    );
-    return Array.isArray(sandbox?.bills) ? sandbox.bills : INITIAL_BILL_REMINDERS;
-  });
-  const [holdings, setHoldings] = useState<InvestmentHolding[]>(() => {
-    if (!isLocalDemoMode) return [];
-    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
-      DEMO_SANDBOX_STORAGE_KEY,
-      null
-    );
-    return Array.isArray(sandbox?.investments) ? sandbox.investments : INITIAL_HOLDINGS;
-  });
+  const [rules, setRules] = useState<MerchantRule[]>(() =>
+    loadFromStorage(STORAGE_KEYS.RULES, INITIAL_MERCHANT_RULES)
+  );
+  const [bills, setBills] = useState<BillReminder[]>(() =>
+    loadFromStorage(STORAGE_KEYS.BILLS, INITIAL_BILL_REMINDERS)
+  );
+  const [holdings, setHoldings] = useState<InvestmentHolding[]>(() =>
+    loadFromStorage(STORAGE_KEYS.HOLDINGS, INITIAL_HOLDINGS)
+  );
   const [goals, setGoals] = useState<FinancialGoal[]>(() => {
-    if (!isLocalDemoMode) return [];
-    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
-      DEMO_SANDBOX_STORAGE_KEY,
-      null
-    );
-    return normalizeDemoGoals(
-      Array.isArray(sandbox?.goals) ? sandbox.goals : INITIAL_GOALS
-    );
-  });
-  const [properties, setProperties] = useState<PropertyAsset[]>(() => {
-    if (!isLocalDemoMode) return loadFromStorage<PropertyAsset[]>(STORAGE_KEYS.PROPERTIES, []);
-    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
-      DEMO_SANDBOX_STORAGE_KEY,
-      null
-    );
-    if (Array.isArray(sandbox?.properties)) return sandbox.properties;
-    return loadFromStorage<PropertyAsset[]>(STORAGE_KEYS.PROPERTIES, INITIAL_PROPERTIES);
-  });
-  const [subscriptions, setSubscriptions] = useState<SubscriptionItem[]>(() => {
-    if (!isLocalDemoMode) return loadFromStorage<SubscriptionItem[]>(STORAGE_KEYS.SUBSCRIPTIONS, []);
-    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
-      DEMO_SANDBOX_STORAGE_KEY,
-      null
-    );
-    if (Array.isArray(sandbox?.subscriptions)) return sandbox.subscriptions;
-    return loadFromStorage<SubscriptionItem[]>(STORAGE_KEYS.SUBSCRIPTIONS, INITIAL_SUBSCRIPTIONS);
+    const rawGoals = loadFromStorage(STORAGE_KEYS.GOALS, INITIAL_GOALS);
+    if (!Array.isArray(rawGoals)) return INITIAL_GOALS;
+    if (rawGoals.length === 0) return [];
+    return rawGoals.map((g) => {
+      if (g.id === 'goal-emergency-fund') {
+        return {
+          ...g,
+          goalType: 'savings',
+          targetAmount: g.targetAmount || 50000,
+          linkedAccountId: g.linkedAccountId || 'acc-hysa-savings',
+          linkedAccountIds:
+            Array.isArray(g.linkedAccountIds) && g.linkedAccountIds.length > 0
+              ? g.linkedAccountIds
+              : ['acc-hysa-savings'],
+        };
+      }
+      if (g.id === 'goal-crush-credit-debt' || g.categoryType === 'Pay Off Debt') {
+        const baseline =
+          (g.startingDebt && g.startingDebt > 3500 ? g.startingDebt : undefined) ||
+          (g.startingDebtAmount && g.startingDebtAmount > 3500 ? g.startingDebtAmount : undefined) ||
+          6000;
+        return {
+          ...g,
+          categoryType: 'Pay Off Debt',
+          goalType: 'debt_payoff',
+          targetAmount: 0,
+          startingDebt: baseline,
+          startingDebtAmount: baseline,
+          linkedAccountId: g.linkedAccountId || 'acc-amex-gold',
+          linkedAccountIds:
+            Array.isArray(g.linkedAccountIds) && g.linkedAccountIds.length > 0
+              ? g.linkedAccountIds
+              : ['acc-amex-gold', 'acc-visa-sig'],
+        };
+      }
+      return g;
+    });
   });
   const [appliedTransferTxIds, setAppliedTransferTxIds] = useState<string[]>([]);
+  const [properties, setProperties] = useState<PropertyAsset[]>(() => {
+    const raw = loadFromStorage<PropertyAsset[]>(STORAGE_KEYS.PROPERTIES, []);
+    return Array.isArray(raw) ? raw : [];
+  });
+  const [subscriptions, setSubscriptions] = useState<MembershipSubscription[]>(() => {
+    const raw = loadFromStorage<MembershipSubscription[]>(STORAGE_KEYS.SUBSCRIPTIONS, []);
+    return Array.isArray(raw) ? raw : [];
+  });
+  const [transactionPropertyFilter, setTransactionPropertyFilter] = useState<string>('ALL');
+  const [isSubscriptionModalOpen, setIsSubscriptionModalOpen] = useState(false);
+  const [subscriptionModalPrefill, setSubscriptionModalPrefill] =
+    useState<SubscriptionModalPrefill | null>(null);
 
   const [referralOffers, setReferralOffers] = useState<PartnerReferralOffer[]>(() =>
     normalizePartnerReferralOffers(
@@ -339,8 +265,12 @@ export default function App() {
   const [showQASmokeDetector, setShowQASmokeDetector] = useState<boolean>(() =>
     loadFromStorage(STORAGE_KEYS.QA_SMOKE_VISIBLE, false)
   );
-  const [qaBackupSnapshot, setQaBackupSnapshot] = useState<QALedgerBackupSnapshot | null>(null);
-  const [entitlement, setEntitlement] = useState<UserEntitlement>(DEFAULT_USER_ENTITLEMENT);
+  const [qaBackupSnapshot, setQaBackupSnapshot] = useState<QALedgerBackupSnapshot | null>(() =>
+    loadFromStorage<QALedgerBackupSnapshot | null>(STORAGE_KEYS.QA_BACKUP_SNAPSHOT, null)
+  );
+  const [entitlement, setEntitlement] = useState<UserEntitlement>(() =>
+    loadFromStorage<UserEntitlement>(STORAGE_KEYS.ENTITLEMENT, DEFAULT_USER_ENTITLEMENT)
+  );
   const [stressTestActive, setStressTestActive] = useState<boolean>(false);
   const [auditTriggerVersion, setAuditTriggerVersion] = useState<number>(0);
 
@@ -352,6 +282,7 @@ export default function App() {
       if (
         params.get('autostart') === '1' ||
         params.get('checkout') ||
+        params.get('plan') ||
         params.get('code') ||
         hash.includes('access_token=') ||
         hash.includes('refresh_token=')
@@ -361,12 +292,12 @@ export default function App() {
     } catch {
       // ignore URL parse errors
     }
-    if (hasActiveOrPendingSupabaseAuth()) {
-      return false;
-    }
     return loadFromStorage(STORAGE_KEYS.WELCOME_GATE, true);
   });
   const [authModalInitialTab, setAuthModalInitialTab] = useState<AuthTabMode>('signin');
+  const [pendingCheckoutPlan, setPendingCheckoutPlan] = useState<StripeCheckoutPlanInput | null>(
+    null
+  );
   const [isAddAccountModalOpen, setIsAddAccountModalOpen] = useState(false);
   const [isBankModalOpen, setIsBankModalOpen] = useState(false);
   const [isStatementModalOpen, setIsStatementModalOpen] = useState(false);
@@ -379,84 +310,137 @@ export default function App() {
   const [isUpgradeModalOpen, setIsUpgradeModalOpen] = useState(false);
   const [isDeleteAccountModalOpen, setIsDeleteAccountModalOpen] = useState(false);
   const [dismissedDuplicatePairs, setDismissedDuplicatePairs] = useState<string[]>(() => {
-    const newKeys = loadFromStorage<string[]>(STORAGE_KEYS.DISMISSED_DUPLICATES, []);
-    const legacyKeys = loadFromStorage<string[]>('greenbar_dismissed_duplicate_pairs_v1', []);
-    return Array.from(new Set([...legacyKeys, ...newKeys]));
+    const primary = loadFromStorage<string[]>(STORAGE_KEYS.DISMISSED_DUPLICATES, []);
+    const legacy = loadFromStorage<string[]>(STORAGE_KEYS.DISMISSED_DUPLICATE_PAIRS, []);
+    const merged = new Set<string>();
+    for (const item of [...(Array.isArray(primary) ? primary : []), ...(Array.isArray(legacy) ? legacy : [])]) {
+      if (typeof item === 'string' && item.trim()) {
+        merged.add(normalizeDuplicatePairKey(item));
+      }
+    }
+    return Array.from(merged);
   });
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
-  const [pendingCheckoutPlan, setPendingCheckoutPlan] = useState<PendingCheckoutPlan | null>(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const urlPlan = params.get('plan');
-      if (urlPlan === 'pdf_drops' || urlPlan === 'pro_annual') {
-        sessionStorage.setItem(PENDING_CHECKOUT_PLAN_KEY, urlPlan);
-        return urlPlan;
-      }
-      const savedPlan = sessionStorage.getItem(PENDING_CHECKOUT_PLAN_KEY);
-      if (savedPlan === 'pdf_drops' || savedPlan === 'pro_annual') {
-        return savedPlan;
-      }
-    } catch {
-      // ignore storage errors
+  const [swUpdateVersion, setSwUpdateVersion] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      const flagged = (window as unknown as { __greenbarUpdateReady?: string }).__greenbarUpdateReady;
+      return typeof flagged === 'string' && flagged ? flagged : null;
     }
     return null;
   });
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const showToast = React.useCallback((msg: string) => {
+  // Listen for Service Worker update events and trigger update checks when mobile PWA returns to foreground
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleSwUpdateReady = (event: Event) => {
+      const custom = event as CustomEvent<{ version?: string }>;
+      setSwUpdateVersion(custom?.detail?.version || 'v1.1.2');
+    };
+    window.addEventListener('greenbar:sw-update-ready', handleSwUpdateReady);
+
+    const handleVisibilityChange = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        'serviceWorker' in navigator
+      ) {
+        navigator.serviceWorker
+          .getRegistration()
+          .then((reg) => {
+            if (!reg) return;
+            if (reg.waiting && navigator.serviceWorker.controller) {
+              setSwUpdateVersion('v1.1.2');
+            }
+            if (typeof reg.update === 'function') {
+              reg.update().catch(() => {});
+            }
+          })
+          .catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener('greenbar:sw-update-ready', handleSwUpdateReady);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+
+  const showToast = useCallback((msg: string) => {
     setBannerMessage(msg);
-    setTimeout(() => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
       setBannerMessage((prev) => (prev === msg ? null : prev));
     }, 4500);
   }, []);
 
-  const handleHydrateFromCloud = React.useCallback((payload: CloudVaultLedgerPayload) => {
-    setAccounts(Array.isArray(payload.accounts) ? payload.accounts : []);
-    setTransactions(Array.isArray(payload.transactions) ? payload.transactions : []);
-    setBudgets(Array.isArray(payload.budgets) ? payload.budgets : []);
-    setGoals(Array.isArray(payload.goals) ? payload.goals : []);
-    setHoldings(Array.isArray(payload.investments) ? payload.investments : []);
-    setRules(Array.isArray(payload.rules) ? payload.rules : []);
-    setBills(Array.isArray(payload.bills) ? payload.bills : []);
-    setProperties(Array.isArray(payload.properties) ? payload.properties : []);
-    setSubscriptions(Array.isArray(payload.subscriptions) ? payload.subscriptions : []);
+  const handleHydrateFromCloud = useCallback((payload: CloudVaultLedgerPayload) => {
+    if (Array.isArray(payload.accounts)) {
+      setAccounts((prev) =>
+        JSON.stringify(prev) === JSON.stringify(payload.accounts) ? prev : payload.accounts
+      );
+    }
+    if (Array.isArray(payload.transactions)) {
+      setTransactions((prev) =>
+        JSON.stringify(prev) === JSON.stringify(payload.transactions) ? prev : payload.transactions
+      );
+    }
+    if (Array.isArray(payload.budgets)) {
+      const normalizedBudgets = payload.budgets.map(normalizeBudgetCategory);
+      setBudgets((prev) =>
+        JSON.stringify(prev) === JSON.stringify(normalizedBudgets) ? prev : normalizedBudgets
+      );
+    }
+    if (Array.isArray(payload.goals)) {
+      setGoals((prev) =>
+        JSON.stringify(prev) === JSON.stringify(payload.goals) ? prev : payload.goals
+      );
+    }
+    if (Array.isArray(payload.investments)) {
+      setHoldings((prev) =>
+        JSON.stringify(prev) === JSON.stringify(payload.investments) ? prev : payload.investments
+      );
+    }
+    if (Array.isArray(payload.rules)) {
+      setRules((prev) =>
+        JSON.stringify(prev) === JSON.stringify(payload.rules) ? prev : payload.rules
+      );
+    }
+    if (Array.isArray(payload.bills)) {
+      setBills((prev) =>
+        JSON.stringify(prev) === JSON.stringify(payload.bills) ? prev : payload.bills
+      );
+    }
+    if (Array.isArray(payload.properties)) {
+      setProperties((prev) =>
+        JSON.stringify(prev) === JSON.stringify(payload.properties)
+          ? prev
+          : payload.properties!
+      );
+    }
+    if (Array.isArray(payload.subscriptions)) {
+      setSubscriptions((prev) =>
+        JSON.stringify(prev) === JSON.stringify(payload.subscriptions)
+          ? prev
+          : payload.subscriptions!
+      );
+    }
     if (Array.isArray(payload.dismissedDuplicatePairs)) {
-      setDismissedDuplicatePairs(payload.dismissedDuplicatePairs);
+      const normalized = payload.dismissedDuplicatePairs.map((k) =>
+        normalizeDuplicatePairKey(k)
+      );
+      setDismissedDuplicatePairs((prev) =>
+        JSON.stringify(prev) === JSON.stringify(normalized) ? prev : normalized
+      );
     }
-    setEntitlement(
-      payload.entitlement && payload.entitlement.planTier
-        ? payload.entitlement
-        : DEFAULT_USER_ENTITLEMENT
-    );
-    setAuditTriggerVersion((v) => v + 1);
-  }, []);
-
-  const initializedUserIdRef = React.useRef<string | null>(null);
-
-  const handleSignOutCleanup = React.useCallback(() => {
-    initializedUserIdRef.current = null;
-    clearUnscopedDemoStorage();
-    try {
-      localStorage.removeItem(STORAGE_KEYS.PROPERTIES);
-      localStorage.removeItem(STORAGE_KEYS.SUBSCRIPTIONS);
-    } catch {
-      // ignore storage errors
+    if (payload.entitlement && payload.entitlement.planTier) {
+      const nextEnt = payload.entitlement;
+      setEntitlement((prev) =>
+        JSON.stringify(prev) === JSON.stringify(nextEnt) ? prev : nextEnt
+      );
     }
-    setIsLocalDemoMode(false);
-    setAccounts([]);
-    setTransactions([]);
-    setBudgets([]);
-    setRules([]);
-    setBills([]);
-    setHoldings([]);
-    setGoals([]);
-    setProperties([]);
-    setSubscriptions([]);
-    setAppliedTransferTxIds([]);
-    setQaBackupSnapshot(null);
-    setStressTestActive(false);
-    setEntitlement(DEFAULT_USER_ENTITLEMENT);
-    setUserProfile(DEFAULT_USER_PROFILE);
-    setShowWelcomeScreen(true);
     setAuditTriggerVersion((v) => v + 1);
   }, []);
 
@@ -468,98 +452,13 @@ export default function App() {
     holdings,
     rules,
     bills,
+    entitlement,
     properties,
     subscriptions,
     dismissedDuplicatePairs,
-    entitlement,
     onHydrateFromCloud: handleHydrateFromCloud,
-    onSignOutCleanup: handleSignOutCleanup,
     onNotify: showToast,
   });
-
-  // Explicitly enter Local Demo Mode ONLY when user clicks "test-drive the live dashboard first (Local Mode)" while signed out
-  const handleEnterLocalDemoMode = () => {
-    if (cloudVault.user) {
-      setShowWelcomeScreen(false);
-      return;
-    }
-    setIsLocalDemoMode(true);
-    try {
-      localStorage.setItem(DEMO_MODE_ACTIVE_KEY, 'true');
-    } catch {
-      // ignore storage errors
-    }
-    const sandbox = loadFromStorage<Partial<CloudVaultLedgerPayload> | null>(
-      DEMO_SANDBOX_STORAGE_KEY,
-      null
-    );
-    setAccounts(Array.isArray(sandbox?.accounts) ? sandbox.accounts : INITIAL_ACCOUNTS);
-    setTransactions(
-      Array.isArray(sandbox?.transactions) ? sandbox.transactions : INITIAL_TRANSACTIONS
-    );
-    setBudgets(Array.isArray(sandbox?.budgets) ? sandbox.budgets : INITIAL_BUDGETS);
-    setRules(Array.isArray(sandbox?.rules) ? sandbox.rules : INITIAL_MERCHANT_RULES);
-    setBills(Array.isArray(sandbox?.bills) ? sandbox.bills : INITIAL_BILL_REMINDERS);
-    setHoldings(Array.isArray(sandbox?.investments) ? sandbox.investments : INITIAL_HOLDINGS);
-    setGoals(
-      normalizeDemoGoals(Array.isArray(sandbox?.goals) ? sandbox.goals : INITIAL_GOALS)
-    );
-    setProperties(
-      Array.isArray(sandbox?.properties) ? sandbox.properties : INITIAL_PROPERTIES
-    );
-    setSubscriptions(
-      Array.isArray(sandbox?.subscriptions) ? sandbox.subscriptions : INITIAL_SUBSCRIPTIONS
-    );
-    setEntitlement(DEFAULT_USER_ENTITLEMENT);
-    setShowWelcomeScreen(false);
-    setAuditTriggerVersion((v) => v + 1);
-  };
-
-  // Capture ?platform=android / ?platform=ios override into sessionStorage immediately on first load
-  const mobileStoreApp = initMobileStorePlatformDetection();
-
-  // Handle ?plan=pdf_drops or ?plan=pro_annual query parameters & post-sign-in Stripe Checkout redirect
-  useEffect(() => {
-    if (isMobileStoreApp()) return;
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const urlPlan = params.get('plan');
-      if (urlPlan === 'pdf_drops' || urlPlan === 'pro_annual') {
-        sessionStorage.setItem(PENDING_CHECKOUT_PLAN_KEY, urlPlan);
-        setPendingCheckoutPlan(urlPlan);
-        params.delete('plan');
-        const nextSearch = params.toString();
-        const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
-        window.history.replaceState({}, '', cleanUrl);
-      }
-    } catch {
-      // ignore URL parse errors
-    }
-  }, []);
-
-  const activeUserId = cloudVault.user?.id || null;
-  const activeUserEmail = cloudVault.user?.email || '';
-  const activeUserFullName = cloudVault.user?.fullName || '';
-
-  useEffect(() => {
-    if (!pendingCheckoutPlan || isMobileStoreApp()) return;
-    if (activeUserId) {
-      const planToLaunch = pendingCheckoutPlan;
-      try {
-        sessionStorage.removeItem(PENDING_CHECKOUT_PLAN_KEY);
-      } catch {
-        // ignore storage errors
-      }
-      setPendingCheckoutPlan(null);
-      setIsCloudVaultModalOpen(false);
-      launchStripeCheckout(planToLaunch, {
-        id: activeUserId,
-        email: activeUserEmail,
-      });
-    } else {
-      setIsCloudVaultModalOpen(true);
-    }
-  }, [pendingCheckoutPlan, activeUserId, activeUserEmail]);
 
   // Verify Stripe Checkout return URL parameters (?checkout=success&tier=...&session_id=...)
   useEffect(() => {
@@ -582,9 +481,7 @@ export default function App() {
           void (async () => {
             try {
               const res = await fetch(
-                resolveApiUrl(
-                  `/api/billing/verify-session?session_id=${encodeURIComponent(sessionId)}&tier=${encodeURIComponent(tierParam)}`
-                )
+                resolveApiUrl(`/api/billing/verify-session?session_id=${encodeURIComponent(sessionId)}&tier=${encodeURIComponent(tierParam)}`)
               );
               const data = await res.json();
               if (res.ok && data.verified) {
@@ -651,14 +548,21 @@ export default function App() {
 
   useEffect(() => {
     try {
-      const profileKey = activeUserId
-        ? `greenbar_user_profile_${activeUserId}`
-        : STORAGE_KEYS.USER_PROFILE;
-      localStorage.setItem(profileKey, JSON.stringify(userProfile));
+      localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(userProfile));
     } catch {
       // ignore
     }
-  }, [userProfile, activeUserId]);
+  }, [userProfile]);
+
+  useEffect(() => {
+    try {
+      const serialized = JSON.stringify(dismissedDuplicatePairs);
+      localStorage.setItem(STORAGE_KEYS.DISMISSED_DUPLICATES, serialized);
+      localStorage.setItem(STORAGE_KEYS.DISMISSED_DUPLICATE_PAIRS, serialized);
+    } catch {
+      // ignore
+    }
+  }, [dismissedDuplicatePairs]);
 
   // Persist Welcome Splash Screen state & auto-dismiss upon active authenticated session
   useEffect(() => {
@@ -669,39 +573,59 @@ export default function App() {
     }
   }, [showWelcomeScreen]);
 
-  // Run strictly ONCE per authenticated user ID transition
+  const activeCloudUserId = cloudVault.user?.id ?? null;
+  const activeCloudUserEmail = cloudVault.user?.email ?? null;
+
   useEffect(() => {
-    if (!activeUserId) {
-      initializedUserIdRef.current = null;
-      return;
+    if (activeCloudUserId) {
+      setShowWelcomeScreen(false);
+      setIsCloudVaultModalOpen(false);
     }
-    if (initializedUserIdRef.current === activeUserId) {
-      return;
+  }, [activeCloudUserId]);
+
+  // Handle ?plan=pdf_drops or ?plan=pro_annual checkout handoff from marketing website
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      // Persist ?platform=android / ?platform=ios override to sessionStorage on initial load
+      const mobileStore = isMobileStoreApp();
+
+      const planParam = params.get('plan');
+      if (
+        !mobileStore &&
+        (planParam === 'pdf_drops' ||
+          planParam === 'pro_annual' ||
+          planParam === 'classic_pro' ||
+          planParam === 'live_sync_pass')
+      ) {
+        params.delete('plan');
+        const nextSearch = params.toString();
+        const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', cleanUrl);
+
+        setShowWelcomeScreen(false);
+        setPendingCheckoutPlan(planParam);
+        if (!cloudVault.user) {
+          setAuthModalInitialTab('signin');
+          setIsCloudVaultModalOpen(true);
+        }
+      }
+    } catch {
+      // ignore URL parse errors
     }
-    initializedUserIdRef.current = activeUserId;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    setIsLocalDemoMode(false);
-    clearUnscopedDemoStorage();
-    setShowWelcomeScreen(false);
-    setIsCloudVaultModalOpen(false);
-
-    // Load or initialize user-scoped profile for this authenticated user
-    const profileKey = `greenbar_user_profile_${activeUserId}`;
-    const fallbackName =
-      activeUserFullName ||
-      activeUserEmail.split('@')[0] ||
-      'Account';
-    const savedProfile = loadFromStorage<ConsumerUserProfile | null>(profileKey, null);
-    if (savedProfile) {
-      setUserProfile(savedProfile);
-    } else {
-      setUserProfile({
-        ...DEFAULT_USER_PROFILE,
-        fullName: fallbackName,
-        displayName: fallbackName,
+  useEffect(() => {
+    if (pendingCheckoutPlan && activeCloudUserId) {
+      const planToLaunch = pendingCheckoutPlan;
+      setPendingCheckoutPlan(null);
+      launchStripeCheckout(planToLaunch, {
+        id: activeCloudUserId,
+        email: activeCloudUserEmail,
       });
     }
-  }, [activeUserId, activeUserEmail, activeUserFullName]);
+  }, [pendingCheckoutPlan, activeCloudUserId, activeCloudUserEmail]);
 
   // Persist QA Smoke Detector visibility & keyboard shortcuts (Ctrl+Shift+D and Ctrl+Shift+K)
   useEffect(() => {
@@ -729,41 +653,29 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Strictly separated persistence:
-  // - When signed in (`activeUserId`), data is persisted ONLY under `greenbar_user_${user.id}` (never unscoped keys).
-  // - When signed out and explicitly in Local Demo Mode (`isLocalDemoMode`), sandbox changes are stored in `greenbar_demo_sandbox_v1`.
+  // Persist local-first data
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.REFERRALS, JSON.stringify(referralOffers));
-      if (activeUserId) {
-        return;
-      }
+      localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(accounts));
+      localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(transactions));
+      localStorage.setItem(STORAGE_KEYS.BUDGETS, JSON.stringify(budgets));
+      localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(rules));
+      localStorage.setItem(STORAGE_KEYS.BILLS, JSON.stringify(bills));
+      localStorage.setItem(STORAGE_KEYS.HOLDINGS, JSON.stringify(holdings));
+      localStorage.setItem(STORAGE_KEYS.GOALS, JSON.stringify(goals));
       localStorage.setItem(STORAGE_KEYS.PROPERTIES, JSON.stringify(properties));
       localStorage.setItem(STORAGE_KEYS.SUBSCRIPTIONS, JSON.stringify(subscriptions));
-      if (isLocalDemoMode) {
-        localStorage.setItem(
-          DEMO_SANDBOX_STORAGE_KEY,
-          JSON.stringify({
-            accounts,
-            transactions,
-            budgets,
-            rules,
-            bills,
-            investments: holdings,
-            goals,
-            properties,
-            subscriptions,
-            dismissedDuplicatePairs,
-            entitlement,
-          })
-        );
+      localStorage.setItem(STORAGE_KEYS.REFERRALS, JSON.stringify(referralOffers));
+      localStorage.setItem(STORAGE_KEYS.ENTITLEMENT, JSON.stringify(entitlement));
+      if (qaBackupSnapshot) {
+        localStorage.setItem(STORAGE_KEYS.QA_BACKUP_SNAPSHOT, JSON.stringify(qaBackupSnapshot));
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.QA_BACKUP_SNAPSHOT);
       }
     } catch {
       // ignore storage quota errors
     }
   }, [
-    activeUserId,
-    isLocalDemoMode,
     accounts,
     transactions,
     budgets,
@@ -773,9 +685,9 @@ export default function App() {
     goals,
     properties,
     subscriptions,
-    dismissedDuplicatePairs,
     referralOffers,
     entitlement,
+    qaBackupSnapshot,
   ]);
 
   // Sync investment account balances whenever holdings change so Investments Holdings Sum === Investment Account Balances
@@ -796,23 +708,17 @@ export default function App() {
     );
   };
 
-  // Active categories list prioritizing user budget categories, pre-installed categories, and default categories
+  // Active categories list combining default + pre-installed categories + custom budget categories
   const activeCategories = useMemo(() => {
-    const set = new Set<string>();
+    const set = new Set<string>([
+      ...DEFAULT_CATEGORIES,
+      ...ALL_STANDARD_CATEGORY_NAMES,
+    ]);
     for (const b of budgets) {
-      if (b.category) set.add(b.category);
-    }
-    for (const c of DEFAULT_CATEGORIES) {
-      set.add(c);
-    }
-    for (const c of ALL_PREINSTALLED_CATEGORIES) {
-      set.add(c);
-    }
-    for (const tx of transactions) {
-      if (tx.category) set.add(tx.category);
+      set.add(b.category);
     }
     return Array.from(set);
-  }, [budgets, transactions]);
+  }, [budgets]);
 
   // Computed budget statuses with rollover math & color states
   const budgetStatuses = useMemo(() => {
@@ -832,6 +738,13 @@ export default function App() {
   };
 
   const handleUpdateTransaction = (updated: Transaction, createRule?: boolean) => {
+    const previousTx = transactions.find((t) => t.id === updated.id);
+    if (previousTx) {
+      setAccounts((prevAcc) =>
+        applyAccountBalanceForTransactionUpdate(prevAcc, previousTx, updated)
+      );
+    }
+
     if (createRule) {
       const rulePattern = updated.cleanMerchant.toUpperCase();
       setRules((prevRules) => {
@@ -876,7 +789,48 @@ export default function App() {
       setTransactions((prev) =>
         prev.map((tx) => (tx.id === updated.id ? updated : tx))
       );
+      showToast(`Saved changes to ${updated.cleanMerchant}`);
     }
+    setAuditTriggerVersion((v) => v + 1);
+
+    // Optional row-level sync check in Supabase if signed in and row exists in public.transactions
+    void (async () => {
+      try {
+        const client = getSupabaseClient();
+        if (!client || !activeCloudUserId) return;
+        const isUuid =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+            updated.id
+          );
+        const col = isUuid ? 'id' : 'client_id';
+        const { data: existingRows, error: lookupError } = await client
+          .from('transactions')
+          .select('id')
+          .eq(col, updated.id)
+          .eq('user_id', activeCloudUserId)
+          .limit(1);
+        if (lookupError) {
+          throw new Error(lookupError.message);
+        }
+        if (existingRows && existingRows.length > 0) {
+          const { data, error } = await client
+            .from('transactions')
+            .update(buildTransactionUpdatePayload(updated))
+            .eq(col, updated.id)
+            .eq('user_id', activeCloudUserId)
+            .select('id');
+
+          assertSupabaseMutationRows(data, error, 'Update blocked or row not found');
+        }
+      } catch (err: unknown) {
+        console.error('[GreenBar] Supabase transaction update failed:', err);
+        showToast(
+          err instanceof Error
+            ? `Sync error: ${err.message}`
+            : 'Sync error: Update blocked or row not found'
+        );
+      }
+    })();
   };
 
   const handleBulkRecategorize = (
@@ -929,84 +883,208 @@ export default function App() {
     showToast(`Updated ${txIds.length} transactions to ${newCategory}`);
   };
 
-  const handleAddTransaction = (
-    newTx: Omit<Transaction, 'id'>,
-    adjustAccountBalance = false
-  ) => {
+  const handleAddTransaction = (newTx: Omit<Transaction, 'id'>) => {
     const created: Transaction = {
       ...newTx,
       id: `tx-${Date.now()}`,
     };
     setTransactions((prev) => [created, ...prev]);
-
-    if (adjustAccountBalance && created.accountId) {
-      setAccounts((prev) =>
-        prev.map((acc) => {
-          if (acc.id !== created.accountId) return acc;
-          const isInflow = created.type === 'income';
-          const delta =
-            acc.type === 'credit'
-              ? isInflow
-                ? -created.amount
-                : created.amount
-              : isInflow
-              ? created.amount
-              : -created.amount;
-          return {
-            ...acc,
-            balance: Number(Math.max(0, acc.balance + delta).toFixed(2)),
-          };
-        })
-      );
-    }
-
+    setAccounts((prevAcc) => applyAccountBalanceForAddedTransaction(prevAcc, created));
+    setAuditTriggerVersion((v) => v + 1);
     showToast(`Added transaction: ${created.cleanMerchant}`);
   };
 
-  const handleMergeDuplicatePair = (keepTx: Transaction, removeTxId: string) => {
-    setTransactions((prev) =>
-      prev
-        .filter((tx) => tx.id !== removeTxId)
-        .map((tx) => (tx.id === keepTx.id ? keepTx : tx))
+  const handleDeleteTransaction = (txId: string) => {
+    const targetTx = transactions.find((tx) => tx.id === txId);
+    if (!targetTx) return;
+
+    setTransactions((prev) => prev.filter((tx) => tx.id !== txId));
+    setAccounts((prevAcc) => revertAccountBalanceForDeletedTransaction(prevAcc, targetTx));
+    setDismissedDuplicatePairs((prev) =>
+      removeTransactionReferencesFromDismissedPairs(prev, txId)
     );
     setAuditTriggerVersion((v) => v + 1);
-    showToast(
-      `Merged duplicate transaction for ${keepTx.cleanMerchant} — Net Worth, Budget & Trends recalculated`
-    );
+
+    // Optional row-level cleanup in Supabase if signed in and row exists in public.transactions
+    void (async () => {
+      try {
+        const client = getSupabaseClient();
+        if (!client || !activeCloudUserId) return;
+        const isUuid =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+            txId
+          );
+        const col = isUuid ? 'id' : 'client_id';
+        const { data: existingRows, error: lookupError } = await client
+          .from('transactions')
+          .select('id')
+          .eq(col, txId)
+          .eq('user_id', activeCloudUserId)
+          .limit(1);
+        if (lookupError) {
+          throw new Error(lookupError.message);
+        }
+        if (existingRows && existingRows.length > 0) {
+          const { data, error } = await client
+            .from('transactions')
+            .delete()
+            .eq(col, txId)
+            .eq('user_id', activeCloudUserId)
+            .select('id');
+
+          assertSupabaseMutationRows(data, error, 'Delete blocked or row not found');
+        }
+      } catch (err: unknown) {
+        console.error('[GreenBar] Supabase transaction delete failed:', err);
+        showToast(
+          err instanceof Error
+            ? `Sync error: ${err.message}`
+            : 'Sync error: Delete blocked or row not found'
+        );
+      }
+    })();
+
+    showToast('Deleted transaction — account balance and budgets updated');
   };
 
-  const handleMergeAllExactDuplicates = (pairs: DuplicateTransactionPair[]) => {
-    if (pairs.length === 0) return;
-    const removeIds = new Set(pairs.map((p) => p.duplicateTx.id));
-    setTransactions((prev) => prev.filter((tx) => !removeIds.has(tx.id)));
-    setAuditTriggerVersion((v) => v + 1);
-    showToast(
-      `Merged ${removeIds.size} duplicate transaction${removeIds.size === 1 ? '' : 's'} — Net Worth, Budget & Trends recalculated`
+  const handleMergeDuplicatePair = (
+    keepTxId: string,
+    removeTxId: string,
+    overrides?: Partial<Pick<Transaction, 'category' | 'cleanMerchant' | 'rawDescription'>>
+  ) => {
+    setTransactions((prev) =>
+      mergeDuplicateTransactionPair(prev, keepTxId, removeTxId, overrides)
     );
+    setAuditTriggerVersion((v) => v + 1);
+    showToast('Merged duplicate transactions into one — Budget & Trends recalculated');
   };
 
   const handleDismissDuplicatePair = (pairKey: string) => {
-    setDismissedDuplicatePairs((prev) => {
-      if (prev.includes(pairKey)) return prev;
-      const next = [...prev, pairKey];
-      try {
-        localStorage.setItem(STORAGE_KEYS.DISMISSED_DUPLICATES, JSON.stringify(next));
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
-    showToast('Kept both transactions and dismissed duplicate flag');
+    const normalized = normalizeDuplicatePairKey(pairKey);
+    setDismissedDuplicatePairs((prev) =>
+      prev.includes(normalized) ? prev : [...prev, normalized]
+    );
+    showToast('Kept both transactions and dismissed duplicate flag for this pair');
   };
 
-  const handleConfirmDeleteAccount = async () => {
-    await handleWipeAllLocalData();
-    if (cloudVault.user) {
-      await cloudVault.signOut();
+  // Properties Handlers
+  const handleSaveProperty = (saved: PropertyAsset) => {
+    setProperties((prev) => {
+      const exists = prev.some((p) => p.id === saved.id);
+      return exists ? prev.map((p) => (p.id === saved.id ? saved : p)) : [...prev, saved];
+    });
+    setAuditTriggerVersion((v) => v + 1);
+    showToast(`Saved property: ${saved.name}`);
+  };
+
+  const handleDeleteProperty = (propertyId: string) => {
+    setProperties((prev) => prev.filter((p) => p.id !== propertyId));
+    setTransactions((prev) =>
+      prev.map((tx) => (tx.propertyId === propertyId ? { ...tx, propertyId: undefined } : tx))
+    );
+    setAuditTriggerVersion((v) => v + 1);
+    showToast('Deleted property (linked transaction tags cleared)');
+  };
+
+  // Subscriptions Handlers
+  const handleSaveSubscription = (saved: MembershipSubscription) => {
+    setSubscriptions((prev) => {
+      const exists = prev.some((s) => s.id === saved.id);
+      return exists ? prev.map((s) => (s.id === saved.id ? saved : s)) : [...prev, saved];
+    });
+    showToast(`Saved subscription: ${saved.name}`);
+  };
+
+  const handleDeleteSubscription = (subId: string) => {
+    setSubscriptions((prev) => prev.filter((s) => s.id !== subId));
+    showToast('Deleted subscription');
+  };
+
+  const handleMarkSubscriptionRenewed = (subId: string) => {
+    let renewedName = '';
+    let nextDate = '';
+    setSubscriptions((prev) =>
+      prev.map((s) => {
+        if (s.id !== subId) return s;
+        renewedName = s.name;
+        nextDate = advanceRenewalDate(s.nextRenewalDate, s.billingCycle);
+        return {
+          ...s,
+          nextRenewalDate: nextDate,
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
+    if (renewedName) {
+      showToast(`Marked ${renewedName} renewed — next renewal ${nextDate}`);
     }
-    setIsDeleteAccountModalOpen(false);
-    setShowWelcomeScreen(true);
-    showToast('Account and all personal financial records permanently deleted');
+  };
+
+  const handleCancelSubscription = (subId: string) => {
+    let canceledName = '';
+    setSubscriptions((prev) =>
+      prev.map((s) => {
+        if (s.id !== subId) return s;
+        canceledName = s.name;
+        return {
+          ...s,
+          status: 'canceled',
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
+    if (canceledName) {
+      showToast(`Canceled ${canceledName} — removed from upcoming alerts`);
+    }
+  };
+
+  const handleReactivateSubscription = (subId: string) => {
+    setSubscriptions((prev) =>
+      prev.map((s) =>
+        s.id === subId ? { ...s, status: 'active', updatedAt: new Date().toISOString() } : s
+      )
+    );
+    showToast('Reactivated subscription');
+  };
+
+  const handleDownloadSubscriptionIcs = (sub: MembershipSubscription) => {
+    downloadSubscriptionIcsFile(sub);
+    showToast(`Downloaded calendar reminder (.ics) for ${sub.name}`);
+  };
+
+  const handleTrackTransactionAsSubscription = (tx: Transaction) => {
+    const nextRenewal = advanceRenewalDate(tx.date, 'monthly');
+    setSubscriptionModalPrefill({
+      name: tx.cleanMerchant,
+      amount: tx.amount,
+      billingCycle: 'monthly',
+      nextRenewalDate: nextRenewal,
+      reminderDaysBefore: getDefaultReminderDaysForCycle('monthly'),
+      autoRenew: true,
+      status: 'active',
+      category: tx.category || 'Subscriptions',
+    });
+    setIsSubscriptionModalOpen(true);
+  };
+
+  const handleMergeAllExactDuplicates = () => {
+    setTransactions((prev) => {
+      const { nextTransactions, mergedCount } = mergeAllExactDuplicateTransactions(
+        prev,
+        dismissedDuplicatePairs
+      );
+      if (mergedCount > 0) {
+        showToast(
+          `Merged ${mergedCount} duplicate transaction ${
+            mergedCount === 1 ? 'pair' : 'pairs'
+          } — Net Worth, Budget & Trends recalculated`
+        );
+      } else {
+        showToast('No duplicate transaction pairs remaining to merge');
+      }
+      return nextTransactions;
+    });
+    setAuditTriggerVersion((v) => v + 1);
   };
 
   const handleAddManualAccount = (newAcc: Account, optionalHolding?: InvestmentHolding) => {
@@ -1105,30 +1183,93 @@ export default function App() {
     showToast(`Added auto-rule: If "${created.merchantPattern}" -> ${created.category}`);
   };
 
+  const syncBudgetRowToSupabase = useCallback(
+    (updatedBudget: BudgetCategory) => {
+      void (async () => {
+        try {
+          const client = getSupabaseClient();
+          if (!client || !activeCloudUserId) return;
+          const isUuid =
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+              updatedBudget.id
+            );
+          const col = isUuid ? 'id' : 'client_id';
+          const { data: existingRows, error: lookupError } = await client
+            .from('budgets')
+            .select('id')
+            .eq(col, updatedBudget.id)
+            .eq('user_id', activeCloudUserId)
+            .limit(1);
+          // Gracefully ignore missing table or missing column if user only uses greenbar_vaults JSONB
+          if (lookupError || !existingRows || existingRows.length === 0) return;
+          const fullPayload = buildBudgetUpdatePayload(updatedBudget);
+          const { error: updateErr } = await client
+            .from('budgets')
+            .update(fullPayload)
+            .eq(col, updatedBudget.id)
+            .eq('user_id', activeCloudUserId)
+            .select('id');
+          // Fallback if allow_negative_rollover column does not exist yet on an older Supabase schema
+          if (updateErr && /allow_negative_rollover|column/i.test(updateErr.message || '')) {
+            await client
+              .from('budgets')
+              .update({
+                monthly_limit: fullPayload.monthly_limit,
+                rollover_enabled: fullPayload.rollover_enabled,
+                updated_at: fullPayload.updated_at,
+              })
+              .eq(col, updatedBudget.id)
+              .eq('user_id', activeCloudUserId)
+              .select('id');
+          }
+        } catch {
+          // Non-fatal: greenbar_vaults JSONB sync remains authoritative
+        }
+      })();
+    },
+    [activeCloudUserId]
+  );
+
   const handleToggleRollover = (budgetId: string) => {
     setBudgets((prev) =>
-      prev.map((b) =>
-        b.id === budgetId ? { ...b, rolloverEnabled: !b.rolloverEnabled } : b
-      )
+      prev.map((b) => {
+        if (b.id !== budgetId) return b;
+        const nextVal = !Boolean(b.allowPositiveRollover ?? b.rolloverEnabled);
+        const updated: BudgetCategory = {
+          ...b,
+          rolloverEnabled: nextVal,
+          allowPositiveRollover: nextVal,
+        };
+        syncBudgetRowToSupabase(updated);
+        return updated;
+      })
     );
   };
 
   const handleToggleNegativeRollover = (budgetId: string) => {
     setBudgets((prev) =>
-      prev.map((b) =>
-        b.id === budgetId
-          ? { ...b, allowNegativeRollover: !b.allowNegativeRollover }
-          : b
-      )
+      prev.map((b) => {
+        if (b.id !== budgetId) return b;
+        const nextVal = !Boolean(b.allowNegativeRollover ?? b.negativeRolloverEnabled);
+        const updated: BudgetCategory = {
+          ...b,
+          negativeRolloverEnabled: nextVal,
+          allowNegativeRollover: nextVal,
+        };
+        syncBudgetRowToSupabase(updated);
+        return updated;
+      })
     );
-    showToast('Updated prior-month overspend rollover preference');
   };
 
   const handleUpdateBudgetLimit = (budgetId: string, newLimit: number) => {
     setBudgets((prev) =>
-      prev.map((b) =>
-        b.id === budgetId ? { ...b, monthlyLimit: newLimit } : b
-      )
+      prev.map((b) => {
+        if (b.id !== budgetId) return b;
+        const updated: BudgetCategory = { ...b, monthlyLimit: newLimit };
+        syncBudgetRowToSupabase(updated);
+        return updated;
+      })
     );
     showToast('Updated monthly budget limit');
   };
@@ -1137,11 +1278,15 @@ export default function App() {
     category: string,
     monthlyLimit: number,
     rolloverEnabled: boolean,
-    group?: string,
-    iconKey?: string,
-    allowNegativeRollover = false
+    options?: AddBudgetCategoryOptions
   ) => {
-    const meta = resolveCategoryMetadata(category, group, iconKey);
+    const negEnabled = Boolean(options?.negativeRolloverEnabled);
+    const explicitCarryover =
+      typeof options?.lastMonthCarryover === 'number' &&
+      Number.isFinite(options.lastMonthCarryover) &&
+      options.lastMonthCarryover !== 0
+        ? options.lastMonthCarryover
+        : undefined;
     setBudgets((prev) => [
       ...prev,
       {
@@ -1149,108 +1294,21 @@ export default function App() {
         category,
         monthlyLimit,
         rolloverEnabled,
-        allowNegativeRollover,
-        lastMonthCarryover: 0,
-        group: meta.group,
-        iconKey: meta.iconKey,
+        allowPositiveRollover: rolloverEnabled,
+        negativeRolloverEnabled: negEnabled,
+        allowNegativeRollover: negEnabled,
+        lastMonthCarryover: explicitCarryover,
+        group: options?.group,
+        icon: options?.icon,
+        kind: options?.kind,
+        createdAtMonth: options?.createdAtMonth ?? CURRENT_MONTH_PREFIX,
       },
     ]);
     showToast(`Added budget category: ${category}`);
   };
 
-  const handleDeleteBudgetCategory = (budgetId: string) => {
-    setBudgets((prev) => prev.filter((b) => b.id !== budgetId));
-    showToast('Removed budget category');
-  };
-
-  // Properties Handlers
-  const handleSaveProperty = (saved: PropertyAsset) => {
-    setProperties((prev) => {
-      const idx = prev.findIndex((p) => p.id === saved.id);
-      return idx >= 0
-        ? prev.map((p) => (p.id === saved.id ? saved : p))
-        : [saved, ...prev];
-    });
-    setAuditTriggerVersion((v) => v + 1);
-    showToast(`Saved property: ${saved.name}`);
-  };
-
-  const handleDeleteProperty = (propertyId: string) => {
-    setProperties((prev) => prev.filter((p) => p.id !== propertyId));
-    setTransactions((prev) =>
-      prev.map((tx) =>
-        tx.propertyId === propertyId ? { ...tx, propertyId: undefined } : tx
-      )
-    );
-    setAuditTriggerVersion((v) => v + 1);
-    showToast('Removed property');
-  };
-
-  // Subscriptions Handlers
-  const handleSaveSubscription = (saved: SubscriptionItem) => {
-    setSubscriptions((prev) => {
-      const idx = prev.findIndex((s) => s.id === saved.id);
-      return idx >= 0
-        ? prev.map((s) => (s.id === saved.id ? saved : s))
-        : [saved, ...prev];
-    });
-  };
-
-  const handleDeleteSubscription = (subId: string) => {
-    setSubscriptions((prev) => prev.filter((s) => s.id !== subId));
-    showToast('Removed subscription');
-  };
-
-  const handleTrackAsSubscription = (tx: Transaction) => {
-    const existing = subscriptions.find(
-      (s) =>
-        s.linkedTransactionId === tx.id ||
-        (s.name.toLowerCase() === tx.cleanMerchant.toLowerCase() &&
-          Math.abs(s.amount - tx.amount) < 0.01)
-    );
-    if (existing) {
-      setActiveTab('subscriptions');
-      showToast(`"${tx.cleanMerchant}" is already tracked in Subscriptions`);
-      return;
-    }
-    const nextRenewal = advanceSubscriptionRenewalDate(tx.date, 'monthly');
-    const created: SubscriptionItem = {
-      id: `sub-${Date.now()}`,
-      name: tx.cleanMerchant,
-      amount: tx.amount,
-      cycle: 'monthly',
-      nextRenewalDate: nextRenewal,
-      reminderDaysBefore: 3,
-      autoRenew: true,
-      status: 'active',
-      category: tx.category,
-      linkedTransactionId: tx.id,
-    };
-    setSubscriptions((prev) => [created, ...prev]);
-    showToast(`Tracked "${tx.cleanMerchant}" as a monthly subscription (next renewal ${nextRenewal})`);
-  };
-
   // Investments Handlers
   const handleSaveHolding = (saved: InvestmentHolding) => {
-    setAccounts((prevAccs) => {
-      const hasInvestAcc = prevAccs.some((a) => a.id === saved.accountId);
-      if (hasInvestAcc) return prevAccs;
-      const mv = Number((saved.shares * saved.currentPrice).toFixed(2));
-      return [
-        ...prevAccs,
-        {
-          id: saved.accountId,
-          name: saved.accountName || 'Brokerage Portfolio',
-          institution: 'Manual Brokerage',
-          type: 'investment',
-          subtype: 'brokerage',
-          mask: '0001',
-          balance: mv,
-          lastSynced: 'Manual',
-          source: 'manual',
-        },
-      ];
-    });
     setHoldings((prev) => {
       const idx = prev.findIndex((h) => h.id === saved.id);
       const next =
@@ -1413,71 +1471,177 @@ export default function App() {
     items: ParsedStatementItem[],
     targetAccountId: string,
     importedHoldings?: InvestmentHolding[],
-    metadata?: ParsedStatementMetadata | null,
-    sourceFileName?: string
+    importContext?: {
+      metadata?: ParsedStatementMetadata | null;
+      fileName?: string;
+    }
   ) => {
-    const isBrokerageDrop = Boolean(importedHoldings && importedHoldings.length > 0);
-    const shouldAutoCreate = targetAccountId === 'new-imported-account';
-    let targetAcc = shouldAutoCreate
-      ? undefined
-      : accounts.find((a) => a.id === targetAccountId) || accounts[0];
+    const metadata = importContext?.metadata ?? null;
+    const fileName = importContext?.fileName ?? '';
+    const existingTargetAcc =
+      targetAccountId !== AUTO_CREATE_ACCOUNT_ID
+        ? accounts.find((a) => a.id === targetAccountId)
+        : undefined;
 
-    if (!targetAcc) {
-      const extractedLast4 =
+    let targetAcc: Account;
+    let wasAutoCreated = false;
+
+    if (existingTargetAcc) {
+      targetAcc = existingTargetAcc;
+      const reportedBalance =
+        typeof metadata?.mostRecentBalance === 'number' &&
+        Number.isFinite(metadata.mostRecentBalance)
+          ? metadata.mostRecentBalance
+          : typeof metadata?.endingBalance === 'number' &&
+              Number.isFinite(metadata.endingBalance)
+            ? metadata.endingBalance
+            : undefined;
+      if (reportedBalance !== undefined) {
+        setAccounts((prev) =>
+          prev.map((a) =>
+            a.id === existingTargetAcc.id
+              ? {
+                  ...a,
+                  balance: Number(reportedBalance.toFixed(2)),
+                  lastSynced: 'Imported just now',
+                }
+              : a
+          )
+        );
+      }
+    } else {
+      wasAutoCreated = true;
+      const mask =
         metadata?.accountLast4 ||
-        extractAccountLast4(metadata?.accountNumber, sourceFileName) ||
-        '0001';
-      const hasExtractedMask = Boolean(
-        metadata?.accountLast4 || extractAccountLast4(metadata?.accountNumber, sourceFileName)
-      );
+        extractAccountLast4(metadata?.accountNumber, fileName);
 
-      const netTxBalance = items.reduce(
-        (sum, it) => sum + (it.type === 'income' ? it.amount : -it.amount),
+      const reportedBalance =
+        typeof metadata?.mostRecentBalance === 'number' &&
+        Number.isFinite(metadata.mostRecentBalance)
+          ? metadata.mostRecentBalance
+          : typeof metadata?.endingBalance === 'number' &&
+              Number.isFinite(metadata.endingBalance)
+            ? metadata.endingBalance
+            : undefined;
+
+      const holdingsTotal =
+        importedHoldings && importedHoldings.length > 0
+          ? importedHoldings.reduce(
+              (sum, h) => sum + h.shares * h.currentPrice,
+              0
+            )
+          : undefined;
+
+      const isBrokerage = Boolean(
+        importedHoldings && importedHoldings.length > 0
+      );
+      const rawAcctLabel = (metadata?.accountNumber || '').trim();
+      const combinedSourceText = `${rawAcctLabel} ${fileName}`.toLowerCase();
+
+      let institution = 'Imported Statement';
+      if (combinedSourceText.includes('chase')) institution = 'Chase';
+      else if (combinedSourceText.includes('wells')) institution = 'Wells Fargo';
+      else if (
+        combinedSourceText.includes('bofa') ||
+        combinedSourceText.includes('bank of america')
+      )
+        institution = 'Bank of America';
+      else if (combinedSourceText.includes('capital one'))
+        institution = 'Capital One';
+      else if (
+        combinedSourceText.includes('amex') ||
+        combinedSourceText.includes('american express')
+      )
+        institution = 'American Express';
+      else if (combinedSourceText.includes('vanguard'))
+        institution = 'Vanguard';
+      else if (combinedSourceText.includes('fidelity'))
+        institution = 'Fidelity';
+      else if (combinedSourceText.includes('schwab'))
+        institution = 'Charles Schwab';
+      else if (combinedSourceText.includes('sofi')) institution = 'SoFi';
+      else if (combinedSourceText.includes('citi')) institution = 'Citibank';
+
+      const isSavings =
+        combinedSourceText.includes('saving') ||
+        combinedSourceText.includes('hysa');
+      const isCredit =
+        combinedSourceText.includes('credit') ||
+        combinedSourceText.includes('card') ||
+        combinedSourceText.includes('amex') ||
+        combinedSourceText.includes('sapphire') ||
+        combinedSourceText.includes('freedom') ||
+        combinedSourceText.includes('venture') ||
+        combinedSourceText.includes('discover');
+
+      const accountType: Account['type'] = isBrokerage
+        ? 'investment'
+        : isCredit
+          ? 'credit'
+          : 'cash';
+
+      const subtype: Account['subtype'] = isBrokerage
+        ? 'brokerage'
+        : isCredit
+          ? 'credit_card'
+          : isSavings
+            ? 'savings'
+            : 'checking';
+
+      const netTransactionsBalance = items.reduce(
+        (sum, item) =>
+          sum +
+          (accountType === 'credit'
+            ? item.type === 'expense'
+              ? item.amount
+              : -item.amount
+            : item.type === 'income'
+            ? item.amount
+            : -item.amount),
         0
       );
-      const holdingsSum = (importedHoldings || []).reduce(
-        (sum, h) => sum + Number((h.shares * h.currentPrice).toFixed(2)),
-        0
+
+      const initialBalance = Number(
+        (
+          reportedBalance ??
+          holdingsTotal ??
+          (accountType === 'credit' ? Math.max(0, netTransactionsBalance) : netTransactionsBalance) ??
+          0
+        ).toFixed(2)
       );
 
-      const hasMostRecentBalance =
-        typeof metadata?.endingBalance === 'number' && Number.isFinite(metadata.endingBalance);
-      const initialCashBalance = hasMostRecentBalance
-        ? Number((metadata!.endingBalance as number).toFixed(2))
-        : Number(Math.max(0, netTxBalance).toFixed(2));
+      const subtypeLabel = isBrokerage
+        ? 'Brokerage'
+        : isCredit
+          ? 'Credit Card'
+          : isSavings
+            ? 'Savings'
+            : 'Checking';
 
-      targetAcc = isBrokerageDrop
-        ? {
-            id: `acc-imported-brokerage-${Date.now()}`,
-            name: hasExtractedMask
-              ? `Imported Brokerage (••••${extractedLast4})`
-              : 'Imported Brokerage Account',
-            institution: 'Statement Import',
-            type: 'investment',
-            subtype: 'brokerage',
-            mask: extractedLast4,
-            balance: Number((hasMostRecentBalance ? (metadata!.endingBalance as number) : holdingsSum).toFixed(2)),
-            lastSynced: 'Statement Import',
-            source: 'manual',
-          }
-        : {
-            id: `acc-imported-cash-${Date.now()}`,
-            name: hasExtractedMask
-              ? `Imported Checking (••••${extractedLast4})`
-              : 'Imported Checking Account',
-            institution: 'Statement Import',
-            type: 'cash',
-            subtype: 'checking',
-            mask: extractedLast4,
-            balance: initialCashBalance,
-            lastSynced: 'Statement Import',
-            source: 'manual',
-          };
-      const createdAcc = targetAcc;
-      setAccounts((prev) => [...prev, createdAcc]);
+      const cleanLabelWithoutTrailingDigits = rawAcctLabel
+        .replace(/[-•*xX#\s]*\d{4,}$/, '')
+        .trim();
+
+      const accountName = cleanLabelWithoutTrailingDigits
+        ? `${cleanLabelWithoutTrailingDigits} ••${mask}`
+        : institution !== 'Imported Statement'
+          ? `${institution} ${subtypeLabel} ••${mask}`
+          : `Imported ${subtypeLabel} ••${mask}`;
+
+      targetAcc = {
+        id: `acc-stmt-${Date.now()}`,
+        institution,
+        name: accountName,
+        mask,
+        type: accountType,
+        subtype,
+        balance: initialBalance,
+        lastSynced: 'Imported just now',
+      };
+
+      setAccounts((prev) => [...prev, targetAcc]);
     }
 
-    let detectedDupCount = 0;
     if (items.length > 0) {
       const imported: Transaction[] = items.map((item, idx) => ({
         id: `stmt-import-${Date.now()}-${idx}`,
@@ -1490,18 +1654,19 @@ export default function App() {
         accountId: targetAcc.id,
         accountName: targetAcc.name,
         ruleApplied: item.matchedByRule,
+        isReimbursement: item.isReimbursement ? true : undefined,
+        reimbursementNote:
+          item.isReimbursement && item.reimbursementNote
+            ? item.reimbursementNote
+            : undefined,
       }));
-      const combined = [...imported, ...transactions];
-      detectedDupCount = detectPotentialDuplicatePairs(
-        combined,
-        dismissedDuplicatePairs
-      ).length;
       setTransactions((prev) => [...imported, ...prev]);
     }
 
     if (importedHoldings && importedHoldings.length > 0) {
-      const investAcc =
-        accounts.find((a) => a.type === 'investment') || targetAcc;
+      const investAcc = wasAutoCreated
+        ? targetAcc
+        : accounts.find((a) => a.type === 'investment') || targetAcc;
       const normalizedHoldings = importedHoldings.map((h) => ({
         ...h,
         accountId: investAcc.id,
@@ -1513,9 +1678,9 @@ export default function App() {
       showToast(
         `Imported ${normalizedHoldings.length} brokerage holdings into ${investAcc.name}`
       );
-    } else if (detectedDupCount > 0) {
+    } else if (wasAutoCreated) {
       showToast(
-        `Imported ${items.length} transactions into ${targetAcc.name} (${detectedDupCount} potential duplicate${detectedDupCount === 1 ? '' : 's'} detected — Review & Merge in Transactions)`
+        `Created ${targetAcc.name} ($${targetAcc.balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}) & imported ${items.length} transactions`
       );
     } else {
       showToast(`Imported ${items.length} transactions into ${targetAcc.name}`);
@@ -1535,6 +1700,8 @@ export default function App() {
         bills,
         holdings,
         goals,
+        properties,
+        subscriptions,
       });
     }
 
@@ -1546,6 +1713,8 @@ export default function App() {
     setBills(stress.bills);
     setHoldings(stress.holdings);
     setGoals(stress.goals);
+    setProperties([]);
+    setSubscriptions([]);
     setStressTestActive(true);
     setAuditTriggerVersion((v) => v + 1);
     showToast(
@@ -1562,6 +1731,8 @@ export default function App() {
     setBills(qaBackupSnapshot.bills);
     if (qaBackupSnapshot.holdings) setHoldings(qaBackupSnapshot.holdings);
     if (qaBackupSnapshot.goals) setGoals(qaBackupSnapshot.goals);
+    if (Array.isArray(qaBackupSnapshot.properties)) setProperties(qaBackupSnapshot.properties);
+    if (Array.isArray(qaBackupSnapshot.subscriptions)) setSubscriptions(qaBackupSnapshot.subscriptions);
     setQaBackupSnapshot(null);
     setStressTestActive(false);
     setAuditTriggerVersion((v) => v + 1);
@@ -1576,8 +1747,9 @@ export default function App() {
     setBills(INITIAL_BILL_REMINDERS);
     setHoldings(INITIAL_HOLDINGS);
     setGoals(INITIAL_GOALS);
-    setProperties(INITIAL_PROPERTIES);
-    setSubscriptions(INITIAL_SUBSCRIPTIONS);
+    setProperties([]);
+    setSubscriptions([]);
+    setDismissedDuplicatePairs([]);
     setReferralOffers(DEFAULT_PARTNER_REFERRAL_OFFERS);
     setQaBackupSnapshot(null);
     setStressTestActive(false);
@@ -1587,7 +1759,6 @@ export default function App() {
 
   const handleWipeAllLocalData = async () => {
     const wasSignedIn = Boolean(cloudVault.user);
-    const activeUserId = cloudVault.user?.id;
     if (wasSignedIn) {
       await cloudVault.deleteCloudVault();
     }
@@ -1611,20 +1782,12 @@ export default function App() {
       // ignore disconnect network errors
     }
     try {
-      clearUnscopedDemoStorage();
-      localStorage.removeItem('greenbar_dismissed_duplicate_pairs_v1');
-      if (activeUserId) {
-        localStorage.removeItem(getUserScopedStorageKey(activeUserId));
-        localStorage.removeItem(`greenbar_user_profile_${activeUserId}`);
-      }
       Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
     } catch {
       // ignore storage errors
     }
-    setIsLocalDemoMode(false);
     setAccounts([]);
     setTransactions([]);
-    setBudgets([]);
     setRules([]);
     setBills([]);
     setHoldings([]);
@@ -1637,7 +1800,7 @@ export default function App() {
     setAuditTriggerVersion((v) => v + 1);
     showToast(
       wasSignedIn
-        ? 'All local & Cloud Vault financial data wiped and bank enrollments disconnected'
+        ? 'All local & encrypted cross-device sync financial data wiped and bank enrollments disconnected'
         : 'All local financial data wiped & bank enrollments disconnected'
     );
   };
@@ -1709,7 +1872,9 @@ export default function App() {
       if (Array.isArray(parsed.properties)) setProperties(parsed.properties);
       if (Array.isArray(parsed.subscriptions)) setSubscriptions(parsed.subscriptions);
       if (Array.isArray(parsed.dismissedDuplicatePairs)) {
-        setDismissedDuplicatePairs(parsed.dismissedDuplicatePairs);
+        setDismissedDuplicatePairs(
+          parsed.dismissedDuplicatePairs.map((k: string) => normalizeDuplicatePairKey(k))
+        );
       }
       if (Array.isArray(parsed.referralOffers)) setReferralOffers(parsed.referralOffers);
       setAuditTriggerVersion((v) => v + 1);
@@ -1728,9 +1893,8 @@ export default function App() {
   const handleSignOutAndReturnToWelcome = async () => {
     if (cloudVault.user) {
       await cloudVault.signOut();
-    } else {
-      handleSignOutCleanup();
     }
+    setShowWelcomeScreen(true);
     showToast('Signed out and returned to Welcome Screen');
   };
 
@@ -1739,7 +1903,7 @@ export default function App() {
     { id: 'transactions', label: 'Transactions', icon: <ListOrdered className="w-4 h-4" /> },
     { id: 'budgets', label: 'Budget', icon: <PieChart className="w-4 h-4" /> },
     { id: 'investments', label: 'Investments', icon: <TrendingUp className="w-4 h-4" /> },
-    { id: 'properties', label: 'Properties', icon: <Building2 className="w-4 h-4" /> },
+    { id: 'properties', label: 'Properties', icon: <Home className="w-4 h-4" /> },
     { id: 'subscriptions', label: 'Subscriptions', icon: <Repeat className="w-4 h-4" /> },
     { id: 'goals', label: 'Goals', icon: <Target className="w-4 h-4" /> },
     { id: 'trends', label: 'Trends', icon: <BarChart3 className="w-4 h-4" /> },
@@ -1764,13 +1928,40 @@ export default function App() {
             setAuthModalInitialTab('signup');
             setIsCloudVaultModalOpen(true);
           }}
-          onEnterLocalDashboard={handleEnterLocalDemoMode}
+          onEnterLocalDashboard={() => setShowWelcomeScreen(false)}
           user={cloudVault.user}
           onSignInWithGoogle={cloudVault.signInWithGoogle}
           onSignInWithApple={cloudVault.signInWithApple}
         />
       ) : (
         <>
+          {/* Service Worker Update Banner (shown when a new build activates or is ready) */}
+          {swUpdateVersion && (
+            <div
+              data-testid="sw-update-banner"
+              role="status"
+              className="sticky top-0 z-50 bg-[#00A86B] text-white px-3 py-2 text-xs font-semibold flex items-center justify-center gap-3 shadow-md"
+            >
+              <button
+                type="button"
+                data-testid="sw-update-refresh-btn"
+                onClick={() => window.location.reload()}
+                className="inline-flex items-center gap-1.5 underline-offset-2 hover:underline cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>GreenBar updated to {swUpdateVersion} — Tap to Refresh</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSwUpdateVersion(null)}
+                aria-label="Dismiss update banner"
+                className="p-0.5 rounded hover:bg-white/15 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* Top Navigation Bar: 3-Zone Overflow-Protected Flex Row (Logo | 7 Tabs | + Add Account + Account Pill) */}
           <header className="sticky top-0 z-40 mogul-header border-b">
             <div className="max-w-[1380px] mx-auto h-16 flex items-center justify-between gap-2 lg:gap-4 px-3 lg:px-6">
@@ -1819,11 +2010,11 @@ export default function App() {
                 </a>
               </div>
 
-              {/* Zone 2 (Center): 9 Tabs with Compact Laptop Padding & Smooth Horizontal Scroll */}
+              {/* Zone 2 (Center): Navigation Tabs with Compact Laptop Padding & Safe Overflow Alignment */}
               <nav
                 aria-label="Primary Navigation"
                 data-testid="primary-nav-tabs"
-                className="hidden lg:flex min-w-0 flex-1 items-center justify-start 2xl:justify-center gap-0.5 xl:gap-1 h-full overflow-x-auto no-scrollbar"
+                className="hidden lg:flex min-w-0 flex-1 items-center justify-start 2xl:justify-center gap-0.5 lg:gap-1 2xl:gap-1.5 h-full overflow-x-auto no-scrollbar"
               >
                 {NAV_TABS.map((tab) => {
                   const isActive = activeTab === tab.id;
@@ -1839,7 +2030,7 @@ export default function App() {
                       }`}
                     >
                       <span
-                        className={`px-1.5 xl:px-2 py-1.5 text-xs rounded-md whitespace-nowrap transition-colors duration-150 ${
+                        className={`px-2 2xl:px-2.5 py-1.5 text-xs 2xl:text-[13px] rounded-md whitespace-nowrap transition-colors duration-150 ${
                           isActive
                             ? 'bg-emerald-50/70 dark:bg-emerald-950/30'
                             : 'group-hover:bg-slate-100 dark:group-hover:bg-[#1E293B]/60'
@@ -1893,9 +2084,9 @@ export default function App() {
                     setAuthModalInitialTab(tab);
                     setIsCloudVaultModalOpen(true);
                   }}
+                  onOpenDeleteAccountModal={() => setIsDeleteAccountModalOpen(true)}
                   onForceCloudSyncNow={cloudVault.forceCloudSyncNow}
                   onSignOut={cloudVault.signOut}
-                  onOpenDeleteAccountModal={() => setIsDeleteAccountModalOpen(true)}
                 />
               </div>
             </div>
@@ -1962,9 +2153,10 @@ export default function App() {
                         setIsCloudVaultModalOpen(true);
                       }}
                     />
-                    {!mobileStoreApp && (
+                    {!isMobileStoreApp() && (
                       <button
                         type="button"
+                        data-testid="mobile-drawer-upgrade-btn"
                         onClick={() => {
                           setIsMobileSidebarOpen(false);
                           setIsUpgradeModalOpen(true);
@@ -2066,7 +2258,7 @@ export default function App() {
                       setIsMobileSidebarOpen(false);
                       await handleSignOutAndReturnToWelcome();
                     }}
-                    className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-lg text-xs font-semibold text-[#DC2626] dark:text-[#EF4444] hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                    className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
                   >
                     <LogOut className="w-4 h-4" />
                     <span>Sign out</span>
@@ -2079,9 +2271,9 @@ export default function App() {
                       setIsMobileSidebarOpen(false);
                       setIsDeleteAccountModalOpen(true);
                     }}
-                    className="w-full flex items-center gap-2 px-3.5 py-2 rounded-lg text-[11px] font-semibold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                    className="w-full flex items-center gap-2 px-3.5 py-2.5 rounded-lg text-xs font-semibold text-[#DC2626] dark:text-[#EF4444] hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4" />
                     <span>Delete Account</span>
                   </button>
                 </div>
@@ -2100,33 +2292,6 @@ export default function App() {
             </div>
           )}
 
-          {/* Compact Mobile Horizontally-Scrollable 9-Tab Strip (< lg) */}
-          <div className="lg:hidden border-b border-[#E2E8F0] dark:border-[#1E293B] bg-white/95 dark:bg-[#0B111E]/95">
-            <nav
-              aria-label="Mobile Quick Tabs"
-              className="flex items-center gap-1.5 px-3 py-2 overflow-x-auto no-scrollbar max-w-full"
-            >
-              {NAV_TABS.map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                      isActive
-                        ? 'bg-[#00A86B] text-white'
-                        : 'text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-[#111A2E]'
-                    }`}
-                  >
-                    {tab.icon}
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
-
           {/* Main Content Container with Smooth 180ms Tab Fade-and-Slide Transition */}
           <main className="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-6 py-6 overflow-x-hidden">
             <div key={activeTab} className="tab-fade-slide-enter">
@@ -2137,8 +2302,15 @@ export default function App() {
                   budgetStatuses={budgetStatuses}
                   bills={bills}
                   properties={properties}
+                  subscriptions={subscriptions}
                   onToggleBillPaid={handleToggleBillPaid}
-                  onNavigateTab={(tab) => setActiveTab(tab)}
+                  onMarkSubscriptionRenewed={handleMarkSubscriptionRenewed}
+                  onCancelSubscription={handleCancelSubscription}
+                  onDownloadSubscriptionIcs={handleDownloadSubscriptionIcs}
+                  onNavigateTab={(tab) => {
+                    if (tab === 'transactions') setTransactionPropertyFilter('ALL');
+                    setActiveTab(tab);
+                  }}
                   onOpenBankLink={() => setIsAddAccountModalOpen(true)}
                   retroDark={retroDark}
                 />
@@ -2151,14 +2323,16 @@ export default function App() {
                   categories={activeCategories}
                   rules={rules}
                   properties={properties}
+                  initialPropertyFilter={transactionPropertyFilter}
+                  dismissedDuplicatePairs={dismissedDuplicatePairs}
                   onUpdateTransaction={handleUpdateTransaction}
+                  onDeleteTransaction={handleDeleteTransaction}
                   onBulkRecategorize={handleBulkRecategorize}
                   onAddTransaction={handleAddTransaction}
-                  onTrackAsSubscription={handleTrackAsSubscription}
+                  onTrackAsSubscription={handleTrackTransactionAsSubscription}
                   onMergeDuplicatePair={handleMergeDuplicatePair}
-                  onMergeAllExactDuplicates={handleMergeAllExactDuplicates}
-                  dismissedDuplicatePairs={dismissedDuplicatePairs}
                   onDismissDuplicatePair={handleDismissDuplicatePair}
+                  onMergeAllExactDuplicates={handleMergeAllExactDuplicates}
                 />
               )}
 
@@ -2168,12 +2342,11 @@ export default function App() {
                   budgetStatuses={budgetStatuses}
                   transactions={transactions}
                   goals={goals}
-                  categories={activeCategories}
+                  rules={rules}
                   onToggleRollover={handleToggleRollover}
                   onToggleNegativeRollover={handleToggleNegativeRollover}
                   onUpdateLimit={handleUpdateBudgetLimit}
                   onAddBudgetCategory={handleAddBudgetCategory}
-                  onDeleteBudgetCategory={handleDeleteBudgetCategory}
                   onUpdateTransaction={handleUpdateTransaction}
                   retroDark={retroDark}
                 />
@@ -2198,9 +2371,13 @@ export default function App() {
                 <PropertiesTab
                   properties={properties}
                   transactions={transactions}
-                  retroDark={retroDark}
                   onSaveProperty={handleSaveProperty}
                   onDeleteProperty={handleDeleteProperty}
+                  onViewPropertyTransactions={(propertyId) => {
+                    setTransactionPropertyFilter(propertyId);
+                    setActiveTab('transactions');
+                  }}
+                  retroDark={retroDark}
                 />
               )}
 
@@ -2208,10 +2385,15 @@ export default function App() {
                 <SubscriptionsTab
                   subscriptions={subscriptions}
                   categories={activeCategories}
-                  retroDark={retroDark}
-                  onSaveSubscription={handleSaveSubscription}
+                  onOpenAddSubscription={(prefill) => {
+                    setSubscriptionModalPrefill(prefill ?? null);
+                    setIsSubscriptionModalOpen(true);
+                  }}
+                  onMarkRenewed={handleMarkSubscriptionRenewed}
+                  onCancelSubscription={handleCancelSubscription}
+                  onReactivateSubscription={handleReactivateSubscription}
                   onDeleteSubscription={handleDeleteSubscription}
-                  onNotify={showToast}
+                  onDownloadIcs={handleDownloadSubscriptionIcs}
                 />
               )}
 
@@ -2291,15 +2473,6 @@ export default function App() {
         isOpen={isCloudVaultModalOpen}
         onClose={() => setIsCloudVaultModalOpen(false)}
         initialTab={authModalInitialTab}
-        pendingCheckoutPlan={pendingCheckoutPlan}
-        onClearPendingCheckoutPlan={() => {
-          try {
-            sessionStorage.removeItem(PENDING_CHECKOUT_PLAN_KEY);
-          } catch {
-            // ignore
-          }
-          setPendingCheckoutPlan(null);
-        }}
         isOnWelcomeScreen={showWelcomeScreen}
         onLockToWelcomeScreen={() => setShowWelcomeScreen(true)}
         supabaseConfigured={cloudVault.supabaseConfigured}
@@ -2354,7 +2527,6 @@ export default function App() {
         userEmail={cloudVault.user?.email}
         userId={cloudVault.user?.id}
         onOpenAuthModal={() => {
-          setIsUpgradeModalOpen(false);
           setAuthModalInitialTab('signin');
           setIsCloudVaultModalOpen(true);
         }}
@@ -2431,14 +2603,18 @@ export default function App() {
         onRestoreFromBackupJson={handleRestoreFromBackupJson}
         onResetToDemo={handleResetToDemoData}
         onWipeAllData={handleWipeAllLocalData}
-        onOpenUpgradeModal={() => {
+        onOpenDeleteAccountModal={() => {
           setIsSettingsModalOpen(false);
-          setIsUpgradeModalOpen(true);
+          setIsDeleteAccountModalOpen(true);
         }}
         onOpenAuthModal={() => {
           setIsSettingsModalOpen(false);
           setAuthModalInitialTab('signin');
           setIsCloudVaultModalOpen(true);
+        }}
+        onOpenUpgradeModal={() => {
+          setIsSettingsModalOpen(false);
+          setIsUpgradeModalOpen(true);
         }}
         onOpenComplianceModal={() => setIsComplianceModalOpen(true)}
         onLockToWelcomeScreen={() => {
@@ -2473,52 +2649,77 @@ export default function App() {
         cloudUserEmail={cloudVault.user?.email}
       />
 
-      {/* Delete Account Confirmation Modal (Apple App Store & Google Play Compliance) */}
+      {/* Dedicated Delete Account Confirmation Modal (Apple App Store & Google Play Compliance) */}
       {isDeleteAccountModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-account-modal-title"
+          data-testid="delete-account-confirm-modal"
         >
-          <div
-            className="modal-backdrop-enter fixed inset-0 bg-black/60 backdrop-blur-xs"
-            onClick={() => setIsDeleteAccountModalOpen(false)}
-          />
-          <div className="modal-scale-fade-enter relative z-10 w-full max-w-md bg-white dark:bg-[#111A2E] border border-red-300 dark:border-red-900/60 rounded-2xl shadow-2xl p-6 space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-5 h-5" />
+          <div className="modal-scale-fade-enter bg-white dark:bg-[#111A2E] border border-red-200 dark:border-red-900/60 rounded-xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-full bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-[#EF4444] inline-flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </span>
+                <div>
+                  <h3
+                    id="delete-account-modal-title"
+                    className="text-base font-bold text-[#0F172A] dark:text-slate-100"
+                  >
+                    Delete Account?
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {cloudVault.user
+                      ? `Signed in as ${cloudVault.user.email}`
+                      : 'Local GreenBar Account'}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <h3
-                  id="delete-account-modal-title"
-                  className="text-base font-bold text-[#0F172A] dark:text-white"
-                >
-                  Permanently Delete Account?
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                  This action permanently deletes your GreenBar account, all imported transactions,
-                  budgets, goals, merchant rules, and Cloud Vault records
-                  {cloudVault.user?.email ? ` for ${cloudVault.user.email}` : ''}. This cannot be
-                  undone.
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsDeleteAccountModalOpen(false)}
+                aria-label="Close delete account modal"
+                className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-lg bg-red-50/70 dark:bg-red-950/25 border border-red-200/80 dark:border-red-900/50 text-xs text-slate-700 dark:text-slate-200 space-y-2 leading-relaxed">
+              <p className="font-semibold text-red-700 dark:text-[#EF4444]">
+                This action is permanent and cannot be undone:
+              </p>
+              <ul className="list-disc pl-4 space-y-1 text-slate-600 dark:text-slate-300">
+                <li>Permanently deletes your encrypted cross-device sync vault</li>
+                <li>Wipes all local accounts, transactions, budgets, and goals</li>
+                <li>Disconnects any linked bank institutions</li>
+              </ul>
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
+                data-testid="cancel-delete-account-btn"
                 onClick={() => setIsDeleteAccountModalOpen(false)}
-                className="px-4 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-[#1E293B] text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-[#0B111E] hover:bg-slate-200 dark:hover:bg-[#1E293B] rounded-lg transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                data-testid="confirm-delete-account-modal-btn"
-                onClick={handleConfirmDeleteAccount}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg bg-[#DC2626] hover:bg-red-700 text-white transition-colors cursor-pointer shadow-xs"
+                data-testid="confirm-delete-account-btn"
+                onClick={async () => {
+                  await handleWipeAllLocalData();
+                  if (cloudVault.user) {
+                    await cloudVault.signOut();
+                  }
+                  setDismissedDuplicatePairs([]);
+                  setIsDeleteAccountModalOpen(false);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Permanently Delete Account</span>
@@ -2527,6 +2728,18 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* Shared Add / Edit Membership Subscription Modal */}
+      <SubscriptionFormModal
+        isOpen={isSubscriptionModalOpen}
+        initialData={subscriptionModalPrefill}
+        categories={activeCategories}
+        onClose={() => {
+          setIsSubscriptionModalOpen(false);
+          setSubscriptionModalPrefill(null);
+        }}
+        onSave={handleSaveSubscription}
+      />
 
       {/* Non-Destructive Bottom-Left QA Smoke Detector & Ledger Auditor Pill + Drawer */}
       <QASmokeDetector
@@ -2540,6 +2753,8 @@ export default function App() {
         holdings={holdings}
         goals={goals}
         properties={properties}
+        subscriptions={subscriptions}
+        dismissedDuplicatePairs={dismissedDuplicatePairs}
         activeCategories={activeCategories}
         retroDark={retroDark}
         hasBackupSnapshot={Boolean(qaBackupSnapshot)}

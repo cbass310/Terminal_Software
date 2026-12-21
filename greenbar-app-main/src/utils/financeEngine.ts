@@ -6,8 +6,10 @@ import type {
   CircularHealthMetrics,
   ComputedGoalProgress,
   FinancialGoal,
+  ImportTransactionRole,
   InvestmentHolding,
   InvestmentTransferSuggestion,
+  MembershipSubscription,
   MerchantRule,
   NetWorthBucketOrigin,
   NetWorthHistoryBucket,
@@ -16,11 +18,10 @@ import type {
   PlanTier,
   PropertyAsset,
   SubscriptionBillingCycle,
-  SubscriptionItem,
   Transaction,
   UserEntitlement,
 } from '../types/finance.ts';
-import { isMobileStoreApp } from './platform';
+import { isMobileStoreApp } from './platform.ts';
 
 export const DEFAULT_CATEGORIES = [
   'Housing',
@@ -38,786 +39,8 @@ export const DEFAULT_CATEGORIES = [
   'Travel',
 ];
 
-export interface PreinstalledCategoryOption {
-  name: string;
-  group: string;
-  iconKey: string;
-  isIncome: boolean;
-  aliases: string[];
-  keywords: string[];
-}
-
-export interface BudgetGroupDefinition {
-  group: string;
-  isIncome: boolean;
-  iconKey: string;
-  subcategories: PreinstalledCategoryOption[];
-}
-
-export const AVAILABLE_BUDGET_ICON_KEYS = [
-  'dollar-sign',
-  'wallet',
-  'key',
-  'home',
-  'hammer',
-  'fuel',
-  'wrench',
-  'car',
-  'shield',
-  'zap',
-  'smartphone',
-  'wifi',
-  'droplets',
-  'shopping-cart',
-  'utensils',
-  'coffee',
-  'plane',
-  'film',
-  'paw-print',
-  'shopping-bag',
-  'laptop',
-  'shirt',
-  'dumbbell',
-  'heart-pulse',
-  'landmark',
-  'credit-card',
-  'briefcase',
-  'code',
-  'gift',
-  'sparkles',
-  'tag',
-] as const;
-
-export const BUDGET_CATEGORY_GROUPS: BudgetGroupDefinition[] = [
-  {
-    group: 'Income',
-    isIncome: true,
-    iconKey: 'dollar-sign',
-    subcategories: [
-      {
-        name: 'Paychecks',
-        group: 'Income',
-        iconKey: 'dollar-sign',
-        isIncome: true,
-        aliases: ['paycheck', 'payroll', 'salary', 'wages', 'direct deposit'],
-        keywords: [
-          'WORKADA',
-          'WORKDAY',
-          'ADP',
-          'GUSTO',
-          'PAYCHEX',
-          'PAYROLL',
-          'DIRECT DEP',
-          'DIRECT DEPOSIT',
-          'SALARY',
-          'PAYCHECK',
-        ],
-      },
-      {
-        name: 'Rental Income',
-        group: 'Income',
-        iconKey: 'home',
-        isIncome: true,
-        aliases: ['rental income', 'rent income', 'tenant rent', 'lease income'],
-        keywords: ['RENTAL INCOME', 'TENANT', 'AIRBNB', 'VRBO', 'RENT DEPOSIT'],
-      },
-      {
-        name: 'Other Income',
-        group: 'Income',
-        iconKey: 'wallet',
-        isIncome: true,
-        aliases: ['income', 'other income', 'interest', 'dividend', 'bonus', 'reimbursement'],
-        keywords: [
-          'DIVIDEND',
-          'INTEREST PAYMENT',
-          'BONUS',
-          'VENMO CASHOUT',
-          'ZELLE FROM',
-          'TAX REFUND',
-        ],
-      },
-    ],
-  },
-  {
-    group: 'Housing',
-    isIncome: false,
-    iconKey: 'home',
-    subcategories: [
-      {
-        name: 'Rent',
-        group: 'Housing',
-        iconKey: 'key',
-        isIncome: false,
-        aliases: ['rent', 'apartment', 'lease', 'apartment rent'],
-        keywords: [
-          'RENT',
-          'APARTMENT',
-          'LEASE',
-          'TIMBERS',
-          'PROPERTY MGMT',
-          'PROPERTY MANAGEMENT',
-          'AVALON',
-          'EQUITY RESIDENTIAL',
-          'GREYSTAR',
-          'BILT',
-        ],
-      },
-      {
-        name: 'Mortgage',
-        group: 'Housing',
-        iconKey: 'home',
-        isIncome: false,
-        aliases: ['mortgage', 'home loan', 'hoa'],
-        keywords: ['MORTGAGE', 'HOA', 'ROCKET MORTGAGE', 'MR COOPER', 'ESCROW'],
-      },
-      {
-        name: 'Property Expenses',
-        group: 'Housing',
-        iconKey: 'home',
-        isIncome: false,
-        aliases: ['property expenses', 'property expense', 'landlord expense', 'property tax'],
-        keywords: ['PROPERTY TAX', 'PROPERTY EXPENSE', 'LANDLORD', 'PLUMBING', 'ROOFING'],
-      },
-      {
-        name: 'Home Improvement',
-        group: 'Housing',
-        iconKey: 'hammer',
-        isIncome: false,
-        aliases: ['home improvement', 'hardware', 'home repair', 'furniture'],
-        keywords: [
-          'HOME DEPOT',
-          'LOWES',
-          'ACE HARDWARE',
-          'WAYFAIR',
-          'WEST ELM',
-          'CRATE & BARREL',
-        ],
-      },
-    ],
-  },
-  {
-    group: 'Auto & Transport',
-    isIncome: false,
-    iconKey: 'car',
-    subcategories: [
-      {
-        name: 'Gas',
-        group: 'Auto & Transport',
-        iconKey: 'fuel',
-        isIncome: false,
-        aliases: ['gas', 'fuel', 'ev charging'],
-        keywords: [
-          'SHELL',
-          'CHEVRON',
-          'EXXON',
-          'MOBIL',
-          'ARCO',
-          'TESLA SUPERCHARGER',
-          'EVGO',
-          'CHARGEPOINT',
-          'GAS STATION',
-          'FUEL',
-        ],
-      },
-      {
-        name: 'Auto Maintenance',
-        group: 'Auto & Transport',
-        iconKey: 'wrench',
-        isIncome: false,
-        aliases: ['auto maintenance', 'car repair', 'parking', 'tolls'],
-        keywords: [
-          'JIFFY LUBE',
-          'MIDAS',
-          'FIRESTONE',
-          'DISCOUNT TIRE',
-          'AUTOZONE',
-          'OREILLY AUTO',
-          'PARKING',
-          'FASTRAK',
-          'EZPASS',
-        ],
-      },
-      {
-        name: 'Taxi & Ride Shares',
-        group: 'Auto & Transport',
-        iconKey: 'car',
-        isIncome: false,
-        aliases: ['taxi & ride shares', 'taxi', 'rideshare', 'uber', 'lyft', 'transit'],
-        keywords: ['UBER', 'LYFT', 'WAYMO', 'TAXI', 'YELLOW CAB', 'BART', 'MTA', 'CLIPPER', 'METRO'],
-      },
-      {
-        name: 'Auto Insurance',
-        group: 'Auto & Transport',
-        iconKey: 'shield',
-        isIncome: false,
-        aliases: ['auto insurance', 'car insurance'],
-        keywords: ['GEICO', 'STATE FARM', 'PROGRESSIVE', 'ALLSTATE', 'USAA AUTO', 'LIBERTY MUTUAL'],
-      },
-    ],
-  },
-  {
-    group: 'Bills & Utilities',
-    isIncome: false,
-    iconKey: 'zap',
-    subcategories: [
-      {
-        name: 'Gas & Electric',
-        group: 'Bills & Utilities',
-        iconKey: 'zap',
-        isIncome: false,
-        aliases: ['gas & electric', 'electric', 'electricity', 'power', 'energy'],
-        keywords: [
-          'PG&E',
-          'PGE',
-          'CON EDISON',
-          'CONED',
-          'DUKE ENERGY',
-          'SO CAL EDISON',
-          'NATIONAL GRID',
-          'ELECTRIC',
-        ],
-      },
-      {
-        name: 'Phone',
-        group: 'Bills & Utilities',
-        iconKey: 'smartphone',
-        isIncome: false,
-        aliases: ['phone', 'mobile', 'cell phone', 'wireless'],
-        keywords: [
-          'VERIZON',
-          'AT&T',
-          'T-MOBILE',
-          'TMOBILE',
-          'MINT MOBILE',
-          'GOOGLE FI',
-          'VISIBLE',
-        ],
-      },
-      {
-        name: 'Internet',
-        group: 'Bills & Utilities',
-        iconKey: 'wifi',
-        isIncome: false,
-        aliases: ['internet', 'cable', 'broadband', 'wifi', 'fiber'],
-        keywords: [
-          'COMCAST',
-          'XFINITY',
-          'SPECTRUM',
-          'ASTOUND',
-          'SONIC FIBER',
-          'GOOGLE FIBER',
-          'STARLINK',
-          'COX COMM',
-          'FIBER',
-        ],
-      },
-      {
-        name: 'Water & Trash',
-        group: 'Bills & Utilities',
-        iconKey: 'droplets',
-        isIncome: false,
-        aliases: ['water & trash', 'water', 'trash', 'sewer', 'garbage'],
-        keywords: [
-          'WATER',
-          'SEWER',
-          'RECOLOGY',
-          'WASTE MANAGEMENT',
-          'REPUBLIC SERVICES',
-          'MUNICIPAL UTILITY',
-          'UTILITY',
-        ],
-      },
-    ],
-  },
-  {
-    group: 'Food & Dining',
-    isIncome: false,
-    iconKey: 'utensils',
-    subcategories: [
-      {
-        name: 'Groceries',
-        group: 'Food & Dining',
-        iconKey: 'shopping-cart',
-        isIncome: false,
-        aliases: ['groceries', 'grocery', 'supermarket'],
-        keywords: [
-          'TRADER JOE',
-          'WHOLE FOODS',
-          'WHOLEFDS',
-          'SAFEWAY',
-          'KROGER',
-          'COSTCO',
-          'WEGMANS',
-          'ALDI',
-          'PUBLIX',
-          'SPROUTS',
-          'GROCERY',
-          'MARKET',
-          'H MART',
-          'RALPHS',
-          'VONS',
-        ],
-      },
-      {
-        name: 'Restaurants & Bars',
-        group: 'Food & Dining',
-        iconKey: 'utensils',
-        isIncome: false,
-        aliases: ['restaurants & bars', 'restaurants', 'dining out', 'dining', 'bars'],
-        keywords: [
-          'CHIPOTLE',
-          'SWEETGREEN',
-          'STATE BIRD',
-          'DOORDASH',
-          'UBER EATS',
-          'GRUBHUB',
-          'PIZZA',
-          'BISTRO',
-          'SUSHI',
-          'RESTAURANT',
-          'SHAKE SHACK',
-          'PANERA',
-          'DINER',
-          'GRILL',
-          'TACO',
-          'BURGER',
-          'BREWERY',
-          'TAVERN',
-        ],
-      },
-      {
-        name: 'Coffee Shops',
-        group: 'Food & Dining',
-        iconKey: 'coffee',
-        isIncome: false,
-        aliases: ['coffee shops', 'coffee', 'cafe', 'bakery'],
-        keywords: [
-          'BLUE BOTTLE',
-          'STARBUCKS',
-          'TARTINE',
-          'MANUFACTORY',
-          'BAKERY',
-          'PHILZ',
-          'PEETS',
-          'DUNKIN',
-          'CAFE',
-          'COFFEE',
-          'ESPRESSO',
-        ],
-      },
-    ],
-  },
-  {
-    group: 'Travel & Lifestyle',
-    isIncome: false,
-    iconKey: 'plane',
-    subcategories: [
-      {
-        name: 'Travel & Vacation',
-        group: 'Travel & Lifestyle',
-        iconKey: 'plane',
-        isIncome: false,
-        aliases: ['travel & vacation', 'travel', 'vacation', 'flights', 'hotels'],
-        keywords: [
-          'UNITED AIRLINES',
-          'DELTA AIR',
-          'AMERICAN AIR',
-          'SOUTHWEST',
-          'JETBLUE',
-          'ALASKA AIR',
-          'AIRBNB',
-          'MARRIOTT',
-          'HILTON',
-          'HYATT',
-          'EXPEDIA',
-          'BOOKING.COM',
-          'HOTEL',
-          'AIRLINE',
-        ],
-      },
-      {
-        name: 'Entertainment & Recreation',
-        group: 'Travel & Lifestyle',
-        iconKey: 'film',
-        isIncome: false,
-        aliases: ['entertainment & recreation', 'entertainment', 'streaming', 'movies', 'games'],
-        keywords: [
-          'NETFLIX',
-          'SPOTIFY',
-          'HULU',
-          'AMC',
-          'STEAM',
-          'PLAYSTATION',
-          'NINTENDO',
-          'HBO',
-          'APPLE.COM/BILL',
-          'NYTIMES',
-          'CINEMA',
-          'TICKETMASTER',
-          'YOUTUBE PREMIUM',
-          'DISNEY PLUS',
-        ],
-      },
-      {
-        name: 'Pets',
-        group: 'Travel & Lifestyle',
-        iconKey: 'paw-print',
-        isIncome: false,
-        aliases: ['pets', 'pet care', 'veterinary', 'vet'],
-        keywords: ['CHEWY', 'PETCO', 'PETSMART', 'VETERINARY', 'BANFIELD', 'ROVER.COM'],
-      },
-    ],
-  },
-  {
-    group: 'Shopping',
-    isIncome: false,
-    iconKey: 'shopping-bag',
-    subcategories: [
-      {
-        name: 'Shopping',
-        group: 'Shopping',
-        iconKey: 'shopping-bag',
-        isIncome: false,
-        aliases: ['shopping', 'general merchandise', 'amazon'],
-        keywords: [
-          'AMAZON',
-          'AMZN',
-          'TARGET',
-          'WALMART',
-          'ETSY',
-          'EBAY',
-          'NORDSTROM',
-          'MACYS',
-          'IKEA',
-        ],
-      },
-      {
-        name: 'Electronics',
-        group: 'Shopping',
-        iconKey: 'laptop',
-        isIncome: false,
-        aliases: ['electronics', 'tech', 'gadgets'],
-        keywords: ['APPLE STORE', 'BEST BUY', 'B&H PHOTO', 'MICRO CENTER', 'NEWEGG'],
-      },
-      {
-        name: 'Clothing',
-        group: 'Shopping',
-        iconKey: 'shirt',
-        isIncome: false,
-        aliases: ['clothing', 'apparel', 'shoes', 'fashion'],
-        keywords: [
-          'NIKE',
-          'UNIQLO',
-          'ZARA',
-          'LULULEMON',
-          'PATAGONIA',
-          'MADEWELL',
-          'ARITZIA',
-          'EVERLANE',
-        ],
-      },
-    ],
-  },
-  {
-    group: 'Health & Wellness',
-    isIncome: false,
-    iconKey: 'heart-pulse',
-    subcategories: [
-      {
-        name: 'Fitness',
-        group: 'Health & Wellness',
-        iconKey: 'dumbbell',
-        isIncome: false,
-        aliases: ['fitness', 'gym', 'workout', 'health & fitness'],
-        keywords: [
-          'EQUINOX',
-          'GYM',
-          'FITNESS',
-          'PELOTON',
-          'CLASSPASS',
-          'ORANGETHEORY',
-          'SOULCYCLE',
-          'YMCA',
-          'PLANET FITNESS',
-        ],
-      },
-      {
-        name: 'Medical & Pharmacy',
-        group: 'Health & Wellness',
-        iconKey: 'heart-pulse',
-        isIncome: false,
-        aliases: ['medical & pharmacy', 'medical', 'pharmacy', 'doctor', 'dental', 'healthcare'],
-        keywords: [
-          'CVS',
-          'WALGREENS',
-          'RITE AID',
-          'PHARMACY',
-          'KAISER',
-          'ONE MEDICAL',
-          'DENTAL',
-          'OPTOMETRY',
-          'CLINIC',
-          'HOSPITAL',
-        ],
-      },
-    ],
-  },
-  {
-    group: 'Financial',
-    isIncome: false,
-    iconKey: 'landmark',
-    subcategories: [
-      {
-        name: 'Insurance',
-        group: 'Financial',
-        iconKey: 'shield',
-        isIncome: false,
-        aliases: ['insurance', 'life insurance', 'renters insurance'],
-        keywords: ['LEMONADE INS', 'METLIFE', 'NORTHWESTERN MUTUAL', 'PRUDENTIAL', 'INSURANCE'],
-      },
-      {
-        name: 'Financial Fees',
-        group: 'Financial',
-        iconKey: 'landmark',
-        isIncome: false,
-        aliases: ['financial fees', 'bank fee', 'atm fee', 'annual fee', 'interest charge'],
-        keywords: [
-          'MONTHLY SERVICE FEE',
-          'OVERDRAFT FEE',
-          'ATM FEE',
-          'WIRE FEE',
-          'ANNUAL MEMBERSHIP FEE',
-          'FINANCE CHARGE',
-        ],
-      },
-      {
-        name: 'Loan Repayment',
-        group: 'Financial',
-        iconKey: 'credit-card',
-        isIncome: false,
-        aliases: [
-          'loan repayment',
-          'credit card',
-          'credit card payment',
-          'debt payment',
-          'student loan',
-          'autopay',
-          'citi',
-          'amex',
-        ],
-        keywords: [
-          'CITI',
-          'CITIBANK',
-          'CITICARD',
-          'AMEX',
-          'AMERICAN EXPRESS',
-          'AUTOPAY',
-          'AUTO PAY',
-          'EPAYMENT',
-          'CARD PAYMENT',
-          'CHASE CREDIT CRD',
-          'CAPITAL ONE PMT',
-          'DISCOVER PAYMENT',
-          'NAVIENT',
-          'NELNET',
-          'MOHELA',
-          'SOFI LOAN',
-          'AFFIRM',
-          'KLARNA',
-          'LOAN',
-        ],
-      },
-    ],
-  },
-  {
-    group: 'Business',
-    isIncome: false,
-    iconKey: 'briefcase',
-    subcategories: [
-      {
-        name: 'Software & Tools',
-        group: 'Business',
-        iconKey: 'code',
-        isIncome: false,
-        aliases: ['software & tools', 'software', 'saas', 'cloud'],
-        keywords: [
-          'GITHUB',
-          'VERCEL',
-          'SUPABASE',
-          'OPENAI',
-          'ANTHROPIC',
-          'CLAUDE',
-          'CHATGPT',
-          'FIGMA',
-          'NOTION',
-          'SLACK',
-          'ZOOM',
-          'GOOGLE WORKSPACE',
-          'AWS',
-          'DIGITALOCEAN',
-          'ADOBE',
-          '1PASSWORD',
-        ],
-      },
-      {
-        name: 'Contractors & Services',
-        group: 'Business',
-        iconKey: 'briefcase',
-        isIncome: false,
-        aliases: ['contractors & services', 'contractors', 'freelancers', 'professional services'],
-        keywords: ['UPWORK', 'FIVERR', 'GUSTO CONTRACTOR', 'DEEL', 'QUICKBOOKS', 'TURBOTAX'],
-      },
-    ],
-  },
-  {
-    group: 'Other',
-    isIncome: false,
-    iconKey: 'sparkles',
-    subcategories: [
-      {
-        name: 'Gifts & Donations',
-        group: 'Other',
-        iconKey: 'gift',
-        isIncome: false,
-        aliases: ['gifts & donations', 'gifts', 'charity', 'donations'],
-        keywords: ['GOFUNDME', 'PATREON', 'RED CROSS', 'CHARITY', 'DONATION', '1800FLOWERS'],
-      },
-      {
-        name: 'Miscellaneous',
-        group: 'Other',
-        iconKey: 'sparkles',
-        isIncome: false,
-        aliases: ['miscellaneous', 'other', 'uncategorized', 'general'],
-        keywords: ['MISC', 'MISCELLANEOUS'],
-      },
-    ],
-  },
-];
-
-export const ALL_PREINSTALLED_CATEGORIES: string[] = Array.from(
-  new Set([
-    ...BUDGET_CATEGORY_GROUPS.flatMap((g) => g.subcategories.map((s) => s.name)),
-    ...DEFAULT_CATEGORIES,
-  ])
-);
-
-const LEGACY_CATEGORY_META: Record<
-  string,
-  { group: string; iconKey: string; isIncome: boolean }
-> = {
-  housing: { group: 'Housing', iconKey: 'home', isIncome: false },
-  groceries: { group: 'Food & Dining', iconKey: 'shopping-cart', isIncome: false },
-  'dining out': { group: 'Food & Dining', iconKey: 'utensils', isIncome: false },
-  utilities: { group: 'Bills & Utilities', iconKey: 'zap', isIncome: false },
-  entertainment: { group: 'Travel & Lifestyle', iconKey: 'film', isIncome: false },
-  'auto/transport': { group: 'Auto & Transport', iconKey: 'car', isIncome: false },
-  'auto & transport': { group: 'Auto & Transport', iconKey: 'car', isIncome: false },
-  shopping: { group: 'Shopping', iconKey: 'shopping-bag', isIncome: false },
-  income: { group: 'Income', iconKey: 'dollar-sign', isIncome: true },
-  'health & fitness': { group: 'Health & Wellness', iconKey: 'dumbbell', isIncome: false },
-  travel: { group: 'Travel & Lifestyle', iconKey: 'plane', isIncome: false },
-};
-
 /**
- * Resolves the parent group, iconKey, and whether a category is an Income category
- * for any pre-installed, legacy, or custom budget category.
- */
-export function resolveCategoryMetadata(
-  categoryName: string,
-  explicitGroup?: string,
-  explicitIconKey?: string
-): { group: string; iconKey: string; isIncome: boolean } {
-  const norm = (categoryName || '').trim().toLowerCase();
-
-  for (const grp of BUDGET_CATEGORY_GROUPS) {
-    for (const sub of grp.subcategories) {
-      if (sub.name.toLowerCase() === norm || sub.aliases.includes(norm)) {
-        const resolvedGroup = explicitGroup || sub.group;
-        return {
-          group: resolvedGroup,
-          iconKey: explicitIconKey || sub.iconKey,
-          isIncome: resolvedGroup === 'Income' || sub.isIncome,
-        };
-      }
-    }
-  }
-
-  if (LEGACY_CATEGORY_META[norm]) {
-    const legacy = LEGACY_CATEGORY_META[norm];
-    const resolvedGroup = explicitGroup || legacy.group;
-    return {
-      group: resolvedGroup,
-      iconKey: explicitIconKey || legacy.iconKey,
-      isIncome: resolvedGroup === 'Income' || legacy.isIncome,
-    };
-  }
-
-  for (const grp of BUDGET_CATEGORY_GROUPS) {
-    if (grp.group.toLowerCase() === norm) {
-      const resolvedGroup = explicitGroup || grp.group;
-      return {
-        group: resolvedGroup,
-        iconKey: explicitIconKey || grp.iconKey,
-        isIncome: resolvedGroup === 'Income' || grp.isIncome,
-      };
-    }
-  }
-
-  const inferredIncome =
-    explicitGroup === 'Income' ||
-    /\b(income|paycheck|payroll|salary|wage|dividend|bonus)\b/i.test(norm);
-
-  let inferredGroup = explicitGroup || (inferredIncome ? 'Income' : 'Other');
-  let inferredIcon = explicitIconKey || (inferredIncome ? 'dollar-sign' : 'tag');
-
-  if (!explicitGroup) {
-    if (/\b(rent|mortgage|apartment|lease|housing|hoa|timbers)\b/i.test(norm)) {
-      inferredGroup = 'Housing';
-      inferredIcon = explicitIconKey || 'key';
-    } else if (/\b(citi|amex|card|loan|debt|autopay|financial|fee)\b/i.test(norm)) {
-      inferredGroup = 'Financial';
-      inferredIcon = explicitIconKey || 'credit-card';
-    } else if (/\b(coffee|cafe|restaurant|dining|food|grocery|groceries|bar)\b/i.test(norm)) {
-      inferredGroup = 'Food & Dining';
-      inferredIcon = explicitIconKey || 'utensils';
-    } else if (/\b(gas|auto|car|uber|lyft|transit|parking)\b/i.test(norm)) {
-      inferredGroup = 'Auto & Transport';
-      inferredIcon = explicitIconKey || 'car';
-    } else if (/\b(utility|utilities|electric|water|trash|internet|wifi|phone)\b/i.test(norm)) {
-      inferredGroup = 'Bills & Utilities';
-      inferredIcon = explicitIconKey || 'zap';
-    }
-  }
-
-  return {
-    group: inferredGroup,
-    iconKey: inferredIcon,
-    isIncome: inferredGroup === 'Income' || inferredIncome,
-  };
-}
-
-/**
- * Formats chart Y-axis currency ticks cleanly with the minus sign before the dollar sign
- * and comma separators (e.g., -$412, -$1,957, or -$12k in compact mode).
- */
-export function formatAxisCurrencyTick(value: number, compactK = false): string {
-  const num = Number(value);
-  if (!Number.isFinite(num) || num === 0) return '$0';
-  const sign = num < 0 ? '-' : '';
-  const abs = Math.abs(num);
-  if (compactK && abs >= 1000) {
-    const kVal = abs / 1000;
-    const formattedK = Number.isInteger(kVal)
-      ? kVal.toLocaleString('en-US', { maximumFractionDigits: 0 })
-      : kVal.toLocaleString('en-US', { maximumFractionDigits: 1 });
-    return `${sign}$${formattedK}k`;
-  }
-  const rounded = Math.round(abs).toLocaleString('en-US');
-  return `${sign}$${rounded}`;
-}
-
-/**
- * Calculates total assets, total debt, and net worth (Assets minus Debt).
+ * Calculates total assets, total debt, property equity, and net worth (Assets minus Debt).
  */
 export function calculateNetWorth(
   accounts: Account[],
@@ -826,7 +49,7 @@ export function calculateNetWorth(
   cashTotal: number;
   creditDebtTotal: number;
   investmentTotal: number;
-  propertyMarketTotal: number;
+  propertyValueTotal: number;
   propertyMortgageTotal: number;
   propertyEquityTotal: number;
   totalAssets: number;
@@ -847,17 +70,17 @@ export function calculateNetWorth(
     }
   }
 
-  let propertyMarketTotal = 0;
+  let propertyValueTotal = 0;
   let propertyMortgageTotal = 0;
   for (const prop of properties) {
-    const mv = Number.isFinite(prop.marketValue) ? Math.max(0, prop.marketValue) : 0;
-    const mb = Number.isFinite(prop.mortgageBalance) ? Math.max(0, prop.mortgageBalance) : 0;
-    propertyMarketTotal += mv;
-    propertyMortgageTotal += mb;
+    const val = Number.isFinite(prop.estimatedValue) ? prop.estimatedValue : 0;
+    const mort = Number.isFinite(prop.mortgageBalance) ? prop.mortgageBalance : 0;
+    propertyValueTotal += val;
+    propertyMortgageTotal += mort;
   }
-  const propertyEquityTotal = Number((propertyMarketTotal - propertyMortgageTotal).toFixed(2));
 
-  const totalAssets = Number((cashTotal + investmentTotal + propertyMarketTotal).toFixed(2));
+  const propertyEquityTotal = Number((propertyValueTotal - propertyMortgageTotal).toFixed(2));
+  const totalAssets = Number((cashTotal + investmentTotal + propertyValueTotal).toFixed(2));
   const totalDebt = Number((creditDebtTotal + propertyMortgageTotal).toFixed(2));
   const netWorth = Number((totalAssets - totalDebt).toFixed(2));
 
@@ -865,7 +88,7 @@ export function calculateNetWorth(
     cashTotal: Number(cashTotal.toFixed(2)),
     creditDebtTotal: Number(creditDebtTotal.toFixed(2)),
     investmentTotal: Number(investmentTotal.toFixed(2)),
-    propertyMarketTotal: Number(propertyMarketTotal.toFixed(2)),
+    propertyValueTotal: Number(propertyValueTotal.toFixed(2)),
     propertyMortgageTotal: Number(propertyMortgageTotal.toFixed(2)),
     propertyEquityTotal,
     totalAssets,
@@ -950,10 +173,528 @@ export function isInternalTransferDescription(
   );
 }
 
+export interface PreinstalledBudgetSubcategory {
+  name: string;
+  group: string;
+  icon: string;
+  kind: 'income' | 'expense';
+  aliases: string[];
+  keywords: string[];
+}
+
+export interface PreinstalledBudgetGroup {
+  group: string;
+  kind: 'income' | 'expense';
+  icon: string;
+  subcategories: PreinstalledBudgetSubcategory[];
+}
+
+export const PREINSTALLED_BUDGET_GROUPS: PreinstalledBudgetGroup[] = [
+  {
+    group: 'Income',
+    kind: 'income',
+    icon: 'wallet',
+    subcategories: [
+      {
+        name: 'Paychecks',
+        group: 'Income',
+        icon: 'wallet',
+        kind: 'income',
+        aliases: ['income', 'paycheck', 'paychecks', 'salary', 'wages', 'payroll'],
+        keywords: ['WORKADA', 'PAYROLL', 'DIRECT DEPOSIT', 'DIRECT DEP', 'ACH DEPOSIT', 'SALARY', 'PAYCHECK'],
+      },
+      {
+        name: 'Other Income',
+        group: 'Income',
+        icon: 'dollar',
+        kind: 'income',
+        aliases: ['other income', 'bonus', 'dividend', 'interest'],
+        keywords: ['DIVIDEND', 'INTEREST PAYMENT', 'BONUS', 'REFUND', 'REIMBURSEMENT', 'VENMO CASHOUT'],
+      },
+    ],
+  },
+  {
+    group: 'Housing',
+    kind: 'expense',
+    icon: 'home',
+    subcategories: [
+      {
+        name: 'Rent',
+        group: 'Housing',
+        icon: 'home',
+        kind: 'expense',
+        aliases: ['housing', 'rent', 'apartment', 'lease'],
+        keywords: [
+          'RENT',
+          'APARTMENT',
+          'LEASE',
+          'TIMBERS',
+          'PROPERTY MGMT',
+          'PROPERTY MANAGEMENT',
+          'AVALON',
+          'EQUITY RESIDENTIAL',
+          'GREYSTAR',
+          'ESSEX',
+        ],
+      },
+      {
+        name: 'Mortgage',
+        group: 'Housing',
+        icon: 'landmark',
+        kind: 'expense',
+        aliases: ['mortgage', 'hoa'],
+        keywords: ['MORTGAGE', 'HOA', 'HOME LOAN', 'ROCKET MORTGAGE', 'PENNYMAC'],
+      },
+      {
+        name: 'Home Improvement',
+        group: 'Housing',
+        icon: 'hammer',
+        kind: 'expense',
+        aliases: ['home improvement', 'home maintenance'],
+        keywords: ['HOME DEPOT', 'LOWES', 'ACE HARDWARE', 'HANDYMAN', 'PLUMBING'],
+      },
+    ],
+  },
+  {
+    group: 'Auto & Transport',
+    kind: 'expense',
+    icon: 'car',
+    subcategories: [
+      {
+        name: 'Gas',
+        group: 'Auto & Transport',
+        icon: 'fuel',
+        kind: 'expense',
+        aliases: ['gas', 'fuel', 'ev charging'],
+        keywords: ['SHELL', 'CHEVRON', 'EXXON', 'MOBIL', 'ARCO', 'TESLA SUPERCHARGER', 'EVGO', 'CHARGEPOINT', 'GAS'],
+      },
+      {
+        name: 'Auto Maintenance',
+        group: 'Auto & Transport',
+        icon: 'wrench',
+        kind: 'expense',
+        aliases: ['auto maintenance', 'car repair'],
+        keywords: ['JIFFY LUBE', 'AUTOZONE', 'TIRE', 'CAR WASH', 'AUTO REPAIR', 'SMOG'],
+      },
+      {
+        name: 'Taxi & Ride Shares',
+        group: 'Auto & Transport',
+        icon: 'car',
+        kind: 'expense',
+        aliases: ['auto/transport', 'auto & transport', 'taxi & ride shares', 'transit', 'transportation'],
+        keywords: ['UBER', 'LYFT', 'WAYMO', 'BART', 'MTA', 'PARKING', 'CITY TRANSIT', 'CLIPPER', 'FASTRAK'],
+      },
+      {
+        name: 'Auto Insurance',
+        group: 'Auto & Transport',
+        icon: 'shield',
+        kind: 'expense',
+        aliases: ['auto insurance', 'car insurance'],
+        keywords: ['GEICO', 'STATE FARM', 'PROGRESSIVE', 'ALLSTATE', 'USAA AUTO'],
+      },
+    ],
+  },
+  {
+    group: 'Bills & Utilities',
+    kind: 'expense',
+    icon: 'zap',
+    subcategories: [
+      {
+        name: 'Gas & Electric',
+        group: 'Bills & Utilities',
+        icon: 'zap',
+        kind: 'expense',
+        aliases: ['utilities', 'bills & utilities', 'gas & electric', 'electric'],
+        keywords: ['PG&E', 'PGE', 'CON EDISON', 'DUKE ENERGY', 'EDISON', 'ELECTRIC', 'ENERGY'],
+      },
+      {
+        name: 'Phone',
+        group: 'Bills & Utilities',
+        icon: 'smartphone',
+        kind: 'expense',
+        aliases: ['phone', 'mobile', 'wireless'],
+        keywords: ['VERIZON', 'AT&T', 'T-MOBILE', 'MINT MOBILE', 'VISIBLE', 'WIRELESS'],
+      },
+      {
+        name: 'Internet',
+        group: 'Bills & Utilities',
+        icon: 'wifi',
+        kind: 'expense',
+        aliases: ['internet', 'cable', 'wi-fi'],
+        keywords: ['COMCAST', 'XFINITY', 'FIBER', 'SPECTRUM', 'SONIC', 'STARLINK', 'GOOGLE FIBER'],
+      },
+      {
+        name: 'Water & Trash',
+        group: 'Bills & Utilities',
+        icon: 'droplets',
+        kind: 'expense',
+        aliases: ['water & trash', 'water', 'trash'],
+        keywords: ['WATER', 'TRASH', 'WASTE MANAGEMENT', 'RECOLOGY', 'SEWER', 'UTILITY'],
+      },
+    ],
+  },
+  {
+    group: 'Food & Dining',
+    kind: 'expense',
+    icon: 'utensils',
+    subcategories: [
+      {
+        name: 'Groceries',
+        group: 'Food & Dining',
+        icon: 'shopping-cart',
+        kind: 'expense',
+        aliases: ['groceries', 'grocery', 'supermarket'],
+        keywords: [
+          'TRADER JOE',
+          'WHOLE FOODS',
+          'WHOLEFDS',
+          'SAFEWAY',
+          'KROGER',
+          'COSTCO',
+          'WEGMANS',
+          'ALDI',
+          'PUBLIX',
+          'SPROUTS',
+          'GROCERY',
+          'MARKET',
+          'EREWHON',
+        ],
+      },
+      {
+        name: 'Restaurants & Bars',
+        group: 'Food & Dining',
+        icon: 'utensils',
+        kind: 'expense',
+        aliases: ['dining out', 'restaurants & bars', 'restaurants', 'dining', 'bars', 'food & dining'],
+        keywords: [
+          'CHIPOTLE',
+          'SWEETGREEN',
+          'MANUFACTORY',
+          'STATE BIRD',
+          'DOORDASH',
+          'UBER EATS',
+          'GRUBHUB',
+          'PIZZA',
+          'BISTRO',
+          'SUSHI',
+          'RESTAURANT',
+          'SHAKE SHACK',
+          'PANERA',
+          'DINER',
+          'GRILL',
+          'TACO',
+          'TAVERN',
+        ],
+      },
+      {
+        name: 'Coffee Shops',
+        group: 'Food & Dining',
+        icon: 'coffee',
+        kind: 'expense',
+        aliases: ['coffee shops', 'coffee', 'cafe'],
+        keywords: [
+          'BLUE BOTTLE',
+          'STARBUCKS',
+          'TARTINE',
+          'BAKERY',
+          'PHILZ',
+          'CAFE',
+          'COFFEE',
+          'PEETS',
+          'DUNKIN',
+        ],
+      },
+    ],
+  },
+  {
+    group: 'Travel & Lifestyle',
+    kind: 'expense',
+    icon: 'plane',
+    subcategories: [
+      {
+        name: 'Travel & Vacation',
+        group: 'Travel & Lifestyle',
+        icon: 'plane',
+        kind: 'expense',
+        aliases: ['travel', 'travel & vacation', 'vacation', 'flights', 'hotels'],
+        keywords: ['UNITED AIRLINES', 'DELTA', 'AMERICAN AIRLINES', 'SOUTHWEST', 'AIRBNB', 'MARRIOTT', 'HILTON', 'HOTEL', 'EXPEDIA'],
+      },
+      {
+        name: 'Entertainment & Recreation',
+        group: 'Travel & Lifestyle',
+        icon: 'film',
+        kind: 'expense',
+        aliases: ['entertainment', 'entertainment & recreation', 'streaming', 'recreation'],
+        keywords: [
+          'NETFLIX',
+          'SPOTIFY',
+          'HULU',
+          'AMC',
+          'STEAM',
+          'PLAYSTATION',
+          'NINTENDO',
+          'HBO',
+          'APPLE.COM/BILL',
+          'NYTIMES',
+          'CINEMA',
+          'TICKETMASTER',
+        ],
+      },
+      {
+        name: 'Pets',
+        group: 'Travel & Lifestyle',
+        icon: 'paw',
+        kind: 'expense',
+        aliases: ['pets', 'pet care', 'vet'],
+        keywords: ['CHEWY', 'PETCO', 'PETSMART', 'VETERINARY', 'VET CLINIC'],
+      },
+    ],
+  },
+  {
+    group: 'Shopping',
+    kind: 'expense',
+    icon: 'shopping-bag',
+    subcategories: [
+      {
+        name: 'Shopping',
+        group: 'Shopping',
+        icon: 'shopping-bag',
+        kind: 'expense',
+        aliases: ['shopping', 'general merchandise'],
+        keywords: ['AMAZON', 'AMZN', 'TARGET', 'WALMART', 'ETSY', 'IKEA', 'EBAY'],
+      },
+      {
+        name: 'Electronics',
+        group: 'Shopping',
+        icon: 'laptop',
+        kind: 'expense',
+        aliases: ['electronics', 'tech'],
+        keywords: ['APPLE STORE', 'BEST BUY', 'B&H PHOTO', 'MICRO CENTER'],
+      },
+      {
+        name: 'Clothing',
+        group: 'Shopping',
+        icon: 'shirt',
+        kind: 'expense',
+        aliases: ['clothing', 'apparel', 'shoes'],
+        keywords: ['NIKE', 'UNIQLO', 'ZARA', 'NORDSTROM', 'LULULEMON', 'PATAGONIA', 'GAP'],
+      },
+    ],
+  },
+  {
+    group: 'Health & Wellness',
+    kind: 'expense',
+    icon: 'heart-pulse',
+    subcategories: [
+      {
+        name: 'Fitness',
+        group: 'Health & Wellness',
+        icon: 'dumbbell',
+        kind: 'expense',
+        aliases: ['health & fitness', 'fitness', 'gym'],
+        keywords: ['EQUINOX', 'GYM', 'FITNESS', 'PELOTON', 'CLASSPASS', 'ORANGETHEORY', 'YOGA'],
+      },
+      {
+        name: 'Medical & Pharmacy',
+        group: 'Health & Wellness',
+        icon: 'heart-pulse',
+        kind: 'expense',
+        aliases: ['medical & pharmacy', 'medical', 'pharmacy', 'healthcare', 'doctor'],
+        keywords: ['CVS', 'WALGREENS', 'PHARMACY', 'KAISER', 'ONE MEDICAL', 'DENTAL', 'OPTOMETRY'],
+      },
+    ],
+  },
+  {
+    group: 'Financial',
+    kind: 'expense',
+    icon: 'landmark',
+    subcategories: [
+      {
+        name: 'Insurance',
+        group: 'Financial',
+        icon: 'shield-check',
+        kind: 'expense',
+        aliases: ['insurance', 'life insurance', 'renters insurance'],
+        keywords: ['LEMONADE INS', 'RENTERS INSURANCE', 'LIFE INSURANCE'],
+      },
+      {
+        name: 'Financial Fees',
+        group: 'Financial',
+        icon: 'landmark',
+        kind: 'expense',
+        aliases: ['financial fees', 'bank fees', 'atm fees'],
+        keywords: ['ATM FEE', 'OVERDRAFT FEE', 'WIRE FEE', 'ANNUAL MEMBERSHIP FEE', 'SERVICE FEE'],
+      },
+      {
+        name: 'Loan Repayment',
+        group: 'Financial',
+        icon: 'credit-card',
+        kind: 'expense',
+        aliases: ['loan repayment', 'debt payment', 'credit card payment', 'financial'],
+        keywords: ['CITI AUTOPAY', 'CITI CARD', 'CITI', 'AMEX EPAYMENT', 'AMEX', 'DISCOVER PAYMENT', 'STUDENT LOAN', 'SOFI LOAN', 'NAVIENT', 'NELNET', 'AUTOPAY'],
+      },
+    ],
+  },
+  {
+    group: 'Business',
+    kind: 'expense',
+    icon: 'briefcase',
+    subcategories: [
+      {
+        name: 'Software & Tools',
+        group: 'Business',
+        icon: 'code',
+        kind: 'expense',
+        aliases: ['software & tools', 'software', 'saas'],
+        keywords: ['GITHUB', 'VERCEL', 'AWS', 'OPENAI', 'ANTHROPIC', 'FIGMA', 'NOTION', 'ADOBE', 'GOOGLE WORKSPACE', 'SLACK'],
+      },
+      {
+        name: 'Contractors & Services',
+        group: 'Business',
+        icon: 'briefcase',
+        kind: 'expense',
+        aliases: ['contractors & services', 'business services'],
+        keywords: ['UPWORK', 'FIVERR', 'GUSTO', 'LEGALZOOM', 'STRIPE FEE'],
+      },
+    ],
+  },
+  {
+    group: 'Other',
+    kind: 'expense',
+    icon: 'sparkles',
+    subcategories: [
+      {
+        name: 'Gifts & Donations',
+        group: 'Other',
+        icon: 'gift',
+        kind: 'expense',
+        aliases: ['gifts & donations', 'gifts', 'charity', 'donations'],
+        keywords: ['CHARITY', 'DONATION', 'GOFUNDME', 'PATREON', 'GIFT SHOP'],
+      },
+      {
+        name: 'Miscellaneous',
+        group: 'Other',
+        icon: 'sparkles',
+        kind: 'expense',
+        aliases: ['miscellaneous', 'uncategorized', 'other'],
+        keywords: ['MISC', 'UNCATEGORIZED'],
+      },
+    ],
+  },
+];
+
+export const ALL_PREINSTALLED_SUBCATEGORIES: PreinstalledBudgetSubcategory[] =
+  PREINSTALLED_BUDGET_GROUPS.flatMap((g) => g.subcategories);
+
+export const ALL_STANDARD_CATEGORY_NAMES: string[] = Array.from(
+  new Set([
+    ...DEFAULT_CATEGORIES,
+    ...ALL_PREINSTALLED_SUBCATEGORIES.map((s) => s.name),
+  ])
+);
+
+export function normalizeCategoryKey(cat: string): string {
+  return (cat || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+/**
+ * Resolves group, icon, and kind ('income' | 'expense') for any category name (pre-installed, legacy, or custom).
+ */
+export function getBudgetCategoryMeta(
+  categoryName: string,
+  explicitGroup?: string,
+  explicitIcon?: string,
+  explicitKind?: 'income' | 'expense'
+): {
+  group: string;
+  icon: string;
+  kind: 'income' | 'expense';
+  sub: PreinstalledBudgetSubcategory | null;
+} {
+  const norm = normalizeCategoryKey(categoryName);
+
+  if (norm === 'rental income') {
+    return {
+      group: explicitGroup || 'Income',
+      icon: explicitIcon || 'home',
+      kind: explicitKind || 'income',
+      sub: null,
+    };
+  }
+
+  if (norm === 'property expenses') {
+    return {
+      group: explicitGroup || 'Housing',
+      icon: explicitIcon || 'home',
+      kind: explicitKind || 'expense',
+      sub: null,
+    };
+  }
+
+  // Exact subcategory match
+  const exactSub = ALL_PREINSTALLED_SUBCATEGORIES.find(
+    (s) => normalizeCategoryKey(s.name) === norm
+  );
+  if (exactSub) {
+    return {
+      group: explicitGroup || exactSub.group,
+      icon: explicitIcon || exactSub.icon,
+      kind: explicitKind || exactSub.kind,
+      sub: exactSub,
+    };
+  }
+
+  // Alias match (e.g. 'Housing' -> Rent/Housing, 'Dining Out' -> Food & Dining, 'Utilities' -> Bills & Utilities, 'Auto/Transport' -> Auto & Transport, 'Income' -> Paychecks)
+  const aliasSub = ALL_PREINSTALLED_SUBCATEGORIES.find((s) =>
+    s.aliases.some((a) => normalizeCategoryKey(a) === norm)
+  );
+  if (aliasSub) {
+    return {
+      group: explicitGroup || aliasSub.group,
+      icon: explicitIcon || aliasSub.icon,
+      kind: explicitKind || aliasSub.kind,
+      sub: aliasSub,
+    };
+  }
+
+  // Group name match
+  const groupMatch = PREINSTALLED_BUDGET_GROUPS.find(
+    (g) => normalizeCategoryKey(g.group) === norm
+  );
+  if (groupMatch) {
+    return {
+      group: explicitGroup || groupMatch.group,
+      icon: explicitIcon || groupMatch.icon,
+      kind: explicitKind || groupMatch.kind,
+      sub: groupMatch.subcategories[0] || null,
+    };
+  }
+
+  const inferredKind: 'income' | 'expense' =
+    explicitKind ||
+    (explicitGroup && normalizeCategoryKey(explicitGroup) === 'income') ||
+    norm.includes('income') ||
+    norm.includes('paycheck') ||
+    norm.includes('salary') ||
+    norm.includes('payroll')
+      ? 'income'
+      : 'expense';
+
+  return {
+    group: explicitGroup || (inferredKind === 'income' ? 'Income' : 'Other'),
+    icon: explicitIcon || (inferredKind === 'income' ? 'wallet' : 'sparkles'),
+    kind: inferredKind,
+    sub: null,
+  };
+}
+
 const KEYWORD_CATEGORY_MAPPING: Array<{
   keywords: string[];
-  preferredSubcategory: string;
-  legacyCategory: string;
+  category: string;
+  subcategory: string;
 }> = [
   {
     keywords: [
@@ -966,56 +707,24 @@ const KEYWORD_CATEGORY_MAPPING: Array<{
       'AVALON',
       'EQUITY RESIDENTIAL',
       'GREYSTAR',
-      'BILT',
     ],
-    preferredSubcategory: 'Rent',
-    legacyCategory: 'Housing',
+    category: 'Housing',
+    subcategory: 'Rent',
   },
   {
-    keywords: ['MORTGAGE', 'HOA', 'ROCKET MORTGAGE', 'MR COOPER', 'ESCROW', 'PROPERTY'],
-    preferredSubcategory: 'Mortgage',
-    legacyCategory: 'Housing',
+    keywords: ['MORTGAGE', 'HOA', 'HOME LOAN', 'ROCKET MORTGAGE'],
+    category: 'Housing',
+    subcategory: 'Mortgage',
   },
   {
-    keywords: ['HOME DEPOT', 'LOWES', 'ACE HARDWARE', 'WAYFAIR', 'WEST ELM', 'CRATE & BARREL'],
-    preferredSubcategory: 'Home Improvement',
-    legacyCategory: 'Housing',
+    keywords: ['HOME DEPOT', 'LOWES', 'ACE HARDWARE', 'HOME IMPROVEMENT'],
+    category: 'Housing',
+    subcategory: 'Home Improvement',
   },
   {
-    keywords: [
-      'CITI',
-      'CITIBANK',
-      'CITICARD',
-      'AMEX',
-      'AMERICAN EXPRESS',
-      'AUTOPAY',
-      'AUTO PAY',
-      'EPAYMENT',
-      'CARD PAYMENT',
-      'CHASE CREDIT CRD',
-      'CAPITAL ONE PMT',
-      'DISCOVER PAYMENT',
-      'NAVIENT',
-      'NELNET',
-      'MOHELA',
-      'SOFI LOAN',
-      'STUDENT LOAN',
-      'LOAN REPAYMENT',
-    ],
-    preferredSubcategory: 'Loan Repayment',
-    legacyCategory: 'Financial Fees',
-  },
-  {
-    keywords: [
-      'MONTHLY SERVICE FEE',
-      'OVERDRAFT FEE',
-      'ATM FEE',
-      'WIRE FEE',
-      'ANNUAL MEMBERSHIP FEE',
-      'FINANCE CHARGE',
-    ],
-    preferredSubcategory: 'Financial Fees',
-    legacyCategory: 'Financial Fees',
+    keywords: ['AMAZON MARKETPLACE', 'AMZN MKTP', 'AMAZON.COM'],
+    category: 'Shopping',
+    subcategory: 'Shopping',
   },
   {
     keywords: [
@@ -1031,34 +740,30 @@ const KEYWORD_CATEGORY_MAPPING: Array<{
       'SPROUTS',
       'GROCERY',
       'MARKET',
-      'H MART',
-      'RALPHS',
-      'VONS',
     ],
-    preferredSubcategory: 'Groceries',
-    legacyCategory: 'Groceries',
+    category: 'Groceries',
+    subcategory: 'Groceries',
   },
   {
     keywords: [
       'BLUE BOTTLE',
       'STARBUCKS',
       'TARTINE',
-      'MANUFACTORY',
       'BAKERY',
       'PHILZ',
-      'PEETS',
-      'DUNKIN',
       'CAFE',
       'COFFEE',
-      'ESPRESSO',
+      'PEETS',
+      'DUNKIN',
     ],
-    preferredSubcategory: 'Coffee Shops',
-    legacyCategory: 'Dining Out',
+    category: 'Dining Out',
+    subcategory: 'Coffee Shops',
   },
   {
     keywords: [
       'CHIPOTLE',
       'SWEETGREEN',
+      'MANUFACTORY',
       'STATE BIRD',
       'DOORDASH',
       'UBER EATS',
@@ -1071,33 +776,29 @@ const KEYWORD_CATEGORY_MAPPING: Array<{
       'PANERA',
       'DINER',
       'GRILL',
-      'TACO',
-      'BURGER',
-      'BREWERY',
-      'TAVERN',
     ],
-    preferredSubcategory: 'Restaurants & Bars',
-    legacyCategory: 'Dining Out',
+    category: 'Dining Out',
+    subcategory: 'Restaurants & Bars',
   },
   {
-    keywords: ['PG&E', 'PGE', 'CON EDISON', 'CONED', 'DUKE ENERGY', 'ELECTRIC'],
-    preferredSubcategory: 'Gas & Electric',
-    legacyCategory: 'Utilities',
+    keywords: ['PG&E', 'PGE', 'CON EDISON', 'DUKE ENERGY', 'ELECTRIC'],
+    category: 'Utilities',
+    subcategory: 'Gas & Electric',
   },
   {
-    keywords: ['COMCAST', 'XFINITY', 'SPECTRUM', 'ASTOUND', 'SONIC FIBER', 'GOOGLE FIBER', 'FIBER'],
-    preferredSubcategory: 'Internet',
-    legacyCategory: 'Utilities',
+    keywords: ['VERIZON', 'AT&T', 'T-MOBILE', 'MINT MOBILE', 'WIRELESS'],
+    category: 'Utilities',
+    subcategory: 'Phone',
   },
   {
-    keywords: ['VERIZON', 'AT&T', 'T-MOBILE', 'TMOBILE', 'MINT MOBILE', 'GOOGLE FI'],
-    preferredSubcategory: 'Phone',
-    legacyCategory: 'Utilities',
+    keywords: ['COMCAST', 'XFINITY', 'FIBER', 'SPECTRUM', 'STARLINK', 'INTERNET'],
+    category: 'Utilities',
+    subcategory: 'Internet',
   },
   {
-    keywords: ['WATER', 'SEWER', 'RECOLOGY', 'WASTE MANAGEMENT', 'UTILITY'],
-    preferredSubcategory: 'Water & Trash',
-    legacyCategory: 'Utilities',
+    keywords: ['WATER', 'TRASH', 'SEWER', 'WASTE', 'UTILITY'],
+    category: 'Utilities',
+    subcategory: 'Water & Trash',
   },
   {
     keywords: [
@@ -1114,61 +815,84 @@ const KEYWORD_CATEGORY_MAPPING: Array<{
       'CINEMA',
       'TICKETMASTER',
     ],
-    preferredSubcategory: 'Entertainment & Recreation',
-    legacyCategory: 'Entertainment',
-  },
-  {
-    keywords: ['SHELL', 'CHEVRON', 'EXXON', 'MOBIL', 'ARCO', 'TESLA SUPERCHARGER', 'GAS'],
-    preferredSubcategory: 'Gas',
-    legacyCategory: 'Auto/Transport',
-  },
-  {
-    keywords: ['UBER', 'LYFT', 'WAYMO', 'TAXI', 'BART', 'MTA'],
-    preferredSubcategory: 'Taxi & Ride Shares',
-    legacyCategory: 'Auto/Transport',
-  },
-  {
-    keywords: ['GEICO', 'STATE FARM', 'PROGRESSIVE', 'ALLSTATE'],
-    preferredSubcategory: 'Auto Insurance',
-    legacyCategory: 'Auto/Transport',
-  },
-  {
-    keywords: ['PARKING', 'FASTRAK', 'EZPASS', 'AUTO', 'JIFFY LUBE', 'FIRESTONE'],
-    preferredSubcategory: 'Auto Maintenance',
-    legacyCategory: 'Auto/Transport',
-  },
-  {
-    keywords: ['APPLE STORE', 'BEST BUY', 'B&H PHOTO', 'MICRO CENTER'],
-    preferredSubcategory: 'Electronics',
-    legacyCategory: 'Shopping',
-  },
-  {
-    keywords: ['NIKE', 'UNIQLO', 'ZARA', 'LULULEMON', 'PATAGONIA'],
-    preferredSubcategory: 'Clothing',
-    legacyCategory: 'Shopping',
+    category: 'Entertainment',
+    subcategory: 'Entertainment & Recreation',
   },
   {
     keywords: [
-      'AMAZON',
-      'AMZN',
-      'TARGET',
-      'WALMART',
-      'NORDSTROM',
-      'ETSY',
-      'IKEA',
+      'CITI AUTOPAY',
+      'CITI CARD',
+      'CITI',
+      'AMEX EPAYMENT',
+      'AMEX',
+      'DISCOVER',
+      'STUDENT LOAN',
+      'SOFI LOAN',
+      'LOAN REPAYMENT',
+      'AUTOPAY',
     ],
-    preferredSubcategory: 'Shopping',
-    legacyCategory: 'Shopping',
+    category: 'Loan Repayment',
+    subcategory: 'Loan Repayment',
   },
   {
-    keywords: ['EQUINOX', 'GYM', 'FITNESS', 'PELOTON', 'CLASSPASS', 'ORANGETHEORY'],
-    preferredSubcategory: 'Fitness',
-    legacyCategory: 'Health & Fitness',
+    keywords: ['SHELL', 'CHEVRON', 'EXXON', 'MOBIL', 'ARCO', 'GAS', 'TESLA SUPERCHARGER'],
+    category: 'Auto/Transport',
+    subcategory: 'Gas',
   },
   {
-    keywords: ['CVS', 'WALGREENS', 'PHARMACY', 'KAISER', 'ONE MEDICAL', 'DENTAL'],
-    preferredSubcategory: 'Medical & Pharmacy',
-    legacyCategory: 'Health & Fitness',
+    keywords: ['GEICO', 'STATE FARM', 'PROGRESSIVE', 'ALLSTATE', 'AUTO INS'],
+    category: 'Auto/Transport',
+    subcategory: 'Auto Insurance',
+  },
+  {
+    keywords: ['JIFFY LUBE', 'AUTOZONE', 'TIRE', 'CAR WASH', 'AUTO REPAIR'],
+    category: 'Auto/Transport',
+    subcategory: 'Auto Maintenance',
+  },
+  {
+    keywords: ['UBER', 'LYFT', 'WAYMO', 'BART', 'MTA', 'PARKING', 'TAXI', 'RIDESHARE', 'METRO', 'TRANSIT'],
+    category: 'Auto/Transport',
+    subcategory: 'Taxi & Ride Shares',
+  },
+  {
+    keywords: ['APPLE STORE', 'BEST BUY', 'MICRO CENTER', 'ELECTRONICS'],
+    category: 'Shopping',
+    subcategory: 'Electronics',
+  },
+  {
+    keywords: ['NIKE', 'UNIQLO', 'ZARA', 'NORDSTROM', 'LULULEMON', 'CLOTHING'],
+    category: 'Shopping',
+    subcategory: 'Clothing',
+  },
+  {
+    keywords: ['AMAZON', 'AMZN', 'TARGET', 'WALMART', 'ETSY', 'IKEA'],
+    category: 'Shopping',
+    subcategory: 'Shopping',
+  },
+  {
+    keywords: ['EQUINOX', 'GYM', 'FITNESS', 'PELOTON', 'CLASSPASS'],
+    category: 'Health & Fitness',
+    subcategory: 'Fitness',
+  },
+  {
+    keywords: ['CVS', 'WALGREENS', 'PHARMACY', 'MEDICAL', 'DENTAL'],
+    category: 'Health & Fitness',
+    subcategory: 'Medical & Pharmacy',
+  },
+  {
+    keywords: ['UNITED AIRLINES', 'DELTA', 'AIRBNB', 'MARRIOTT', 'HILTON', 'HOTEL', 'FLIGHT'],
+    category: 'Travel',
+    subcategory: 'Travel & Vacation',
+  },
+  {
+    keywords: ['CHEWY', 'PETCO', 'PETSMART', 'VET'],
+    category: 'Pets',
+    subcategory: 'Pets',
+  },
+  {
+    keywords: ['GITHUB', 'VERCEL', 'AWS', 'OPENAI', 'FIGMA', 'NOTION', 'ADOBE'],
+    category: 'Software & Tools',
+    subcategory: 'Software & Tools',
   },
 ];
 
@@ -1176,7 +900,7 @@ export function hasKnownMerchantKeyword(rawDescription: string, cleanMerchant: s
   if (isInternalTransferDescription(rawDescription, cleanMerchant)) return true;
   const combined = `${rawDescription || ''} ${cleanMerchant || ''}`.toUpperCase();
   if (
-    /\b(WORKADA|WORKDAY|ADP|GUSTO|PAYCHEX|PAYROLL|DIRECT\s+DEP|DIRECT\s+DEPOSIT|SALARY)\b/i.test(
+    /\b(WORKADA|PAYROLL|DIRECT\s+DEP|ACH\s+DEPOSIT|ACH\s+CREDIT|SALARY|DIVIDEND)\b/i.test(
       combined
     )
   ) {
@@ -1187,18 +911,10 @@ export function hasKnownMerchantKeyword(rawDescription: string, cleanMerchant: s
   );
 }
 
-function findCaseInsensitiveCategory(
-  activeCategories: string[],
-  candidateName: string
-): string | null {
-  const norm = candidateName.trim().toLowerCase();
-  return activeCategories.find((c) => c.trim().toLowerCase() === norm) || null;
-}
-
 /**
  * Heuristic fallback categorization when Gemini is not needed or for instant local preview.
- * Maps aliases/keywords automatically during CSV/PDF import (e.g., rent/apartment/lease/timbers/property mgmt -> Rent or Housing;
- * citi/amex/autopay -> Loan Repayment or Financial Fees; workada/payroll/direct deposit -> Paychecks / Other Income / Income).
+ * Automatically maps common aliases/keywords (rent, apartment, lease, timbers, property mgmt -> Rent / Housing;
+ * citi, amex, autopay -> Loan Repayment; workada, payroll, direct deposit -> Paychecks / Income).
  */
 export function inferCategoryFromMerchant(
   rawDescription: string,
@@ -1206,139 +922,154 @@ export function inferCategoryFromMerchant(
   type: 'expense' | 'income',
   activeCategories: string[]
 ): string {
-  const combined = `${rawDescription || ''} ${cleanMerchant || ''}`.toUpperCase();
-
-  // Check if user has an explicit Loan Repayment / Credit Card budget category active for citi/amex/autopay
-  const isCreditCardOrLoanPayment =
-    /\b(CITI|CITIBANK|CITICARD|AMEX|AMERICAN\s+EXPRESS|EPAYMENT|CARD\s+PAYMENT|LOAN|NAVIENT|MOHELA|SOFI)\b/i.test(
-      combined
-    );
-  if (isCreditCardOrLoanPayment && !combined.includes('CREDIT CARD AUTOPAY')) {
-    const loanCat =
-      findCaseInsensitiveCategory(activeCategories, 'Loan Repayment') ||
-      findCaseInsensitiveCategory(activeCategories, 'Financial Fees') ||
-      findCaseInsensitiveCategory(activeCategories, 'Credit Card');
-    if (loanCat) return loanCat;
-  }
-
   if (isInternalTransferDescription(rawDescription, cleanMerchant)) {
     return 'Transfer';
   }
 
-  if (type === 'income') {
-    const isPayrollKeyword =
-      /\b(WORKADA|WORKDAY|ADP|GUSTO|PAYCHEX|PAYROLL|DIRECT\s+DEP|DIRECT\s+DEPOSIT|SALARY|PAYCHECK|EMPLOYER)\b/i.test(
-        combined
+  const combined = `${rawDescription || ''} ${cleanMerchant || ''}`.toUpperCase();
+  const findInActive = (candidates: string[]): string | null => {
+    for (const cand of candidates) {
+      const hit = activeCategories.find(
+        (c) => normalizeCategoryKey(c) === normalizeCategoryKey(cand)
       );
-    if (isPayrollKeyword) {
-      const paycheckCat = findCaseInsensitiveCategory(activeCategories, 'Paychecks');
-      if (paycheckCat) return paycheckCat;
+      if (hit) return hit;
     }
-    const incomeCat =
-      findCaseInsensitiveCategory(activeCategories, 'Income') ||
-      findCaseInsensitiveCategory(activeCategories, 'Paychecks') ||
-      findCaseInsensitiveCategory(activeCategories, 'Other Income');
-    return incomeCat || activeCategories[0] || 'Income';
+    return null;
+  };
+
+  if (type === 'income') {
+    const isOtherIncome = /\b(DIVIDEND|INTEREST|REFUND|BONUS|REIMBURSEMENT)\b/i.test(combined);
+    if (isOtherIncome) {
+      const otherHit = findInActive(['Other Income', 'Income', 'Paychecks']);
+      if (otherHit) return otherHit;
+    }
+    // Prefer 'Income' if it's in activeCategories and 'Paychecks' is not, or 'Paychecks' if specifically added
+    const hasPaychecks = activeCategories.some(
+      (c) => normalizeCategoryKey(c) === 'paychecks'
+    );
+    const hasGenericIncome = activeCategories.some(
+      (c) => normalizeCategoryKey(c) === 'income'
+    );
+    if (hasPaychecks && !hasGenericIncome) return 'Paychecks';
+    if (hasGenericIncome) {
+      return activeCategories.find((c) => normalizeCategoryKey(c) === 'income') || 'Income';
+    }
+    return findInActive(['Paychecks', 'Income', 'Other Income']) || 'Income';
   }
 
   for (const item of KEYWORD_CATEGORY_MAPPING) {
     if (item.keywords.some((kw) => combined.includes(kw))) {
-      // If activeCategories is the legacy DEFAULT_CATEGORIES list (which has legacyCategory),
-      // prefer whichever of preferredSubcategory or legacyCategory appears first in activeCategories.
-      const subMatch = findCaseInsensitiveCategory(activeCategories, item.preferredSubcategory);
-      const legMatch = findCaseInsensitiveCategory(activeCategories, item.legacyCategory);
-      if (subMatch && legMatch) {
-        const subIdx = activeCategories.indexOf(subMatch);
-        const legIdx = activeCategories.indexOf(legMatch);
-        return subIdx <= legIdx ? subMatch : legMatch;
-      }
-      if (subMatch) return subMatch;
-      if (legMatch) return legMatch;
+      // If the user has a budget/active category for the specific subcategory (and not just default legacy categories), or if the legacy category is in activeCategories, return the matching active category
+      const exactLegacy = activeCategories.find(
+        (c) => normalizeCategoryKey(c) === normalizeCategoryKey(item.category)
+      );
+      const exactSub = activeCategories.find(
+        (c) => normalizeCategoryKey(c) === normalizeCategoryKey(item.subcategory)
+      );
+      if (exactSub) return exactSub;
+      if (exactLegacy) return exactLegacy;
+      return item.subcategory;
     }
   }
 
-  return (
-    findCaseInsensitiveCategory(activeCategories, 'Shopping') ||
-    activeCategories[0] ||
-    'Shopping'
-  );
+  return findInActive(['Shopping', 'Miscellaneous', 'Uncategorized']) || activeCategories[0] || 'Shopping';
 }
 
-function parseIsoDateUtcMs(dateStr: string): number {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec((dateStr || '').trim());
-  if (m) {
-    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  }
-  const parsed = Date.parse(dateStr);
-  return Number.isFinite(parsed) ? parsed : NaN;
-}
-
-export function getDaysBetweenDates(dateA: string, dateB: string): number {
-  if ((dateA || '').trim() === (dateB || '').trim()) return 0;
-  const msA = parseIsoDateUtcMs(dateA);
-  const msB = parseIsoDateUtcMs(dateB);
-  if (!Number.isFinite(msA) || !Number.isFinite(msB)) return Infinity;
-  return Math.round(Math.abs(msA - msB) / 86400000);
-}
-
-export function areDatesWithinOneDay(dateA: string, dateB: string): boolean {
-  return getDaysBetweenDates(dateA, dateB) <= 1;
-}
-
-function normalizeMerchantForDuplicateCheck(text: string): string {
+/**
+ * Normalizes a merchant or raw description string for duplicate detection by lowercasing,
+ * stripping POS prefixes, store numbers, trailing digits, and punctuation.
+ */
+export function normalizeMerchantForDupCheck(text: string): string {
   return cleanRawMerchantName(text || '')
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\b\d+\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-export function areMerchantsSimilarForDuplicate(
-  txA: { cleanMerchant: string; rawDescription?: string },
-  txB: { cleanMerchant: string; rawDescription?: string }
+/**
+ * Returns the absolute difference in days between two ISO YYYY-MM-DD dates.
+ */
+export function getDaysDifferenceIso(dateA: string, dateB: string): number {
+  if (!dateA || !dateB) return 999;
+  if (dateA === dateB) return 0;
+  const parsedA = Date.parse(`${dateA.slice(0, 10)}T00:00:00Z`);
+  const parsedB = Date.parse(`${dateB.slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(parsedA) || !Number.isFinite(parsedB)) return 999;
+  return Math.round(Math.abs(parsedA - parsedB) / (1000 * 60 * 60 * 24));
+}
+
+/**
+ * Determines whether two transactions share a normalized or similar merchant description.
+ */
+export function areMerchantsSimilarForDupCheck(
+  a: { cleanMerchant: string; rawDescription?: string },
+  b: { cleanMerchant: string; rawDescription?: string }
 ): boolean {
-  const cleanA = (txA.cleanMerchant || '').trim().toLowerCase();
-  const cleanB = (txB.cleanMerchant || '').trim().toLowerCase();
-  if (cleanA && cleanB && cleanA === cleanB) return true;
-
-  const rawA = (txA.rawDescription || '').trim().toLowerCase();
-  const rawB = (txB.rawDescription || '').trim().toLowerCase();
-  if (rawA && rawB && rawA === rawB) return true;
-
-  const normA = normalizeMerchantForDuplicateCheck(txA.cleanMerchant || txA.rawDescription || '');
-  const normB = normalizeMerchantForDuplicateCheck(txB.cleanMerchant || txB.rawDescription || '');
-  if (normA && normB && normA === normB) return true;
-
-  if (
-    normA.length > 3 &&
-    normB.length > 3 &&
-    (normA.includes(normB) || normB.includes(normA))
-  ) {
-    return true;
+  const normCleanA = normalizeMerchantForDupCheck(a.cleanMerchant);
+  const normCleanB = normalizeMerchantForDupCheck(b.cleanMerchant);
+  if (normCleanA && normCleanB) {
+    if (normCleanA === normCleanB) return true;
+    if (
+      normCleanA.length >= 3 &&
+      normCleanB.length >= 3 &&
+      (normCleanA.includes(normCleanB) || normCleanB.includes(normCleanA))
+    ) {
+      return true;
+    }
+    const tokensA = normCleanA.split(' ').filter((t) => t.length >= 2);
+    const tokensB = normCleanB.split(' ').filter((t) => t.length >= 2);
+    if (tokensA.length > 0 && tokensB.length > 0) {
+      const setB = new Set(tokensB);
+      const shared = tokensA.filter((t) => setB.has(t)).length;
+      const minLen = Math.min(tokensA.length, tokensB.length);
+      if (shared > 0 && shared / minLen >= 0.6) return true;
+    }
   }
 
+  const normRawA = normalizeMerchantForDupCheck(a.rawDescription || '');
+  const normRawB = normalizeMerchantForDupCheck(b.rawDescription || '');
+  if (normRawA && normRawB) {
+    if (normRawA === normRawB) return true;
+    if (
+      normRawA.length >= 4 &&
+      normRawB.length >= 4 &&
+      (normRawA.includes(normRawB) || normRawB.includes(normRawA))
+    ) {
+      return true;
+    }
+  }
   return false;
+}
+
+export function getDuplicatePairKey(idA: string, idB: string): string {
+  return [idA, idB].sort().join(':');
+}
+
+export function normalizeDuplicatePairKey(key: string): string {
+  const parts = (key || '').includes('::') ? key.split('::') : key.split(':');
+  if (parts.length === 2 && parts[0] && parts[1]) {
+    return [parts[0], parts[1]].sort().join(':');
+  }
+  return key;
 }
 
 export interface DuplicateTransactionPair {
   pairKey: string;
-  primaryTx: Transaction;
-  duplicateTx: Transaction;
+  primary: Transaction;
+  duplicate: Transaction;
+  daysApart: number;
   isExactDuplicate: boolean;
-  dayDifference: number;
-}
-
-export function buildDuplicatePairKey(txIdA: string, txIdB: string): string {
-  return [txIdA, txIdB].sort().join(':');
-}
-
-function normalizeDuplicatePairKey(key: string): string {
-  return (key || '').replace(/::/g, ':');
 }
 
 /**
- * Checks whether an incoming transaction is a duplicate of an existing one.
- * Matches either by exact ID or by (same account if specified + Date within ±1 day + exact Amount within 0.01 + normalized/similar Merchant).
+ * Checks whether an incoming transaction is a potential duplicate of an existing one.
+ * Matches either by exact ID or by:
+ * - Same account (when accountId is provided on both)
+ * - Exact amount (within $0.01)
+ * - Date within ±1 day
+ * - Normalized / similar merchant description
  */
 export function isDuplicateTransaction(
   candidate: {
@@ -1353,270 +1084,317 @@ export function isDuplicateTransaction(
 ): boolean {
   return existingTransactions.some((tx) => {
     if (candidate.id && tx.id === candidate.id) return true;
-    if (
-      candidate.accountId &&
-      candidate.accountId !== 'new-imported-account' &&
-      tx.accountId &&
-      candidate.accountId !== tx.accountId
-    ) {
+    if (candidate.accountId && tx.accountId && candidate.accountId !== tx.accountId) {
       return false;
     }
     const sameAmount = Math.abs(tx.amount - candidate.amount) < 0.01;
     if (!sameAmount) return false;
-    const withinOneDay = areDatesWithinOneDay(tx.date, candidate.date);
-    if (!withinOneDay) return false;
-    return areMerchantsSimilarForDuplicate(tx, candidate);
+    const daysDiff = getDaysDifferenceIso(tx.date, candidate.date);
+    if (daysDiff > 1) return false;
+    return areMerchantsSimilarForDupCheck(candidate, tx);
   });
 }
 
 /**
- * Automatically scans the ledger for potential duplicate transaction pairs matching on:
- * - Same account (accountId or accountName)
- * - Exact amount (within $0.01) and same transaction type
+ * Scans a ledger of transactions for potential duplicate pairs:
+ * - Same account (accountId match or normalized accountName match)
+ * - Same transaction type ('expense' or 'income')
+ * - Exact amount (within $0.01)
  * - Date within ±1 day
  * - Normalized / similar merchant description
- * Excludes pairs whose pairKey is in `dismissedPairKeys`.
+ * - Excludes pairs that the user has explicitly dismissed via "Keep Both (Not a Duplicate)"
  */
 export function detectPotentialDuplicatePairs(
   transactions: Transaction[],
   dismissedPairKeys: string[] = []
 ): DuplicateTransactionPair[] {
-  if (!Array.isArray(transactions) || transactions.length < 2) return [];
-
-  const dismissedSet = new Set(dismissedPairKeys.map(normalizeDuplicatePairKey));
-  const buckets = new Map<string, Transaction[]>();
-
-  for (const tx of transactions) {
-    const amountCents = Math.round((Number(tx.amount) || 0) * 100);
-    const key = `${tx.type}:${amountCents}`;
-    const list = buckets.get(key);
-    if (list) {
-      list.push(tx);
-    } else {
-      buckets.set(key, [tx]);
-    }
+  const dismissedSet = new Set<string>();
+  for (const key of dismissedPairKeys) {
+    dismissedSet.add(key);
+    dismissedSet.add(normalizeDuplicatePairKey(key));
   }
-
   const pairs: DuplicateTransactionPair[] = [];
   const pairedDuplicateIds = new Set<string>();
 
-  for (const group of buckets.values()) {
-    if (group.length < 2) continue;
+  // Sort deterministically by date desc then id
+  const sorted = [...transactions].sort(
+    (a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id)
+  );
 
-    for (let i = 0; i < group.length; i++) {
-      const txA = group[i];
-      if (pairedDuplicateIds.has(txA.id)) continue;
+  for (let i = 0; i < sorted.length; i++) {
+    const txA = sorted[i];
+    if (pairedDuplicateIds.has(txA.id)) continue;
 
-      for (let j = i + 1; j < group.length; j++) {
-        const txB = group[j];
-        if (pairedDuplicateIds.has(txB.id)) continue;
-        if (txA.id === txB.id) continue;
+    for (let j = i + 1; j < sorted.length; j++) {
+      const txB = sorted[j];
+      if (txA.id === txB.id || pairedDuplicateIds.has(txB.id)) continue;
 
-        const sameAccount =
-          (txA.accountId && txB.accountId && txA.accountId === txB.accountId) ||
-          ((txA.accountName || '').trim().toLowerCase() !== '' &&
-            (txA.accountName || '').trim().toLowerCase() ===
-              (txB.accountName || '').trim().toLowerCase());
-        if (!sameAccount) continue;
+      const pairKey = getDuplicatePairKey(txA.id, txB.id);
+      const legacyPairKey = [txA.id, txB.id].sort().join('::');
+      if (dismissedSet.has(pairKey) || dismissedSet.has(legacyPairKey)) continue;
 
-        const dayDiff = getDaysBetweenDates(txA.date, txB.date);
-        if (dayDiff > 1) continue;
+      if (txA.type !== txB.type) continue;
+      if (Math.abs(txA.amount - txB.amount) >= 0.01) continue;
 
-        if (!areMerchantsSimilarForDuplicate(txA, txB)) continue;
+      const daysApart = getDaysDifferenceIso(txA.date, txB.date);
+      if (daysApart > 1) continue;
 
-        const pairKey = buildDuplicatePairKey(txA.id, txB.id);
-        if (dismissedSet.has(normalizeDuplicatePairKey(pairKey))) continue;
+      const sameAccount =
+        txA.accountId === txB.accountId ||
+        (txA.accountName || '').trim().toLowerCase() ===
+          (txB.accountName || '').trim().toLowerCase();
+      if (!sameAccount) continue;
 
-        const isExactDuplicate =
-          dayDiff === 0 &&
-          (txA.cleanMerchant || '').trim().toLowerCase() ===
-            (txB.cleanMerchant || '').trim().toLowerCase();
+      if (!areMerchantsSimilarForDupCheck(txA, txB)) continue;
 
-        pairs.push({
-          pairKey,
-          primaryTx: txA,
-          duplicateTx: txB,
-          isExactDuplicate,
-          dayDifference: dayDiff,
-        });
-        pairedDuplicateIds.add(txB.id);
-      }
+      const isExactDuplicate =
+        daysApart === 0 &&
+        normalizeMerchantForDupCheck(txA.cleanMerchant) ===
+          normalizeMerchantForDupCheck(txB.cleanMerchant);
+
+      pairs.push({
+        pairKey,
+        primary: txA,
+        duplicate: txB,
+        daysApart,
+        isExactDuplicate,
+      });
+      pairedDuplicateIds.add(txB.id);
+      break;
     }
   }
 
-  return pairs.sort((a, b) => b.primaryTx.date.localeCompare(a.primaryTx.date));
+  return pairs;
 }
 
 /**
- * Expands a transaction into category spend amounts (handling split transactions cleanly).
+ * Merges a duplicate pair into a single transaction, preserving the user's chosen category/merchant/notes
+ * and removing the duplicate transaction from the ledger.
  */
-export function getTransactionCategoryAmounts(
-  tx: Transaction
-): Array<{ category: string; amount: number; type: 'expense' | 'income' }> {
-  if (tx.isSplit && tx.splits && tx.splits.length > 0) {
-    return tx.splits.map((s) => ({
-      category: s.category,
-      amount: s.amount,
-      type: tx.type,
-    }));
-  }
-  return [{ category: tx.category, amount: tx.amount, type: tx.type }];
+export function mergeDuplicateTransactionPair(
+  transactions: Transaction[],
+  keepTxId: string,
+  removeTxId: string,
+  overrides?: Partial<Pick<Transaction, 'category' | 'cleanMerchant' | 'rawDescription'>>
+): Transaction[] {
+  return transactions
+    .filter((tx) => tx.id !== removeTxId)
+    .map((tx) => {
+      if (tx.id !== keepTxId) return tx;
+      return {
+        ...tx,
+        ...(overrides?.category ? { category: overrides.category } : {}),
+        ...(overrides?.cleanMerchant ? { cleanMerchant: overrides.cleanMerchant } : {}),
+        ...(overrides?.rawDescription ? { rawDescription: overrides.rawDescription } : {}),
+      };
+    });
 }
 
-const PARENT_SUBCATEGORY_EQUIVALENTS: Record<string, string[]> = {
-  housing: ['rent', 'mortgage', 'home improvement'],
-  rent: ['housing', 'apartment', 'lease'],
-  mortgage: ['housing'],
-  'home improvement': ['housing'],
-  income: ['paychecks', 'other income', 'payroll', 'salary'],
-  paychecks: ['income', 'other income', 'payroll', 'salary'],
-  'other income': ['income', 'paychecks'],
-  'dining out': ['restaurants & bars', 'coffee shops', 'restaurants', 'coffee'],
-  'restaurants & bars': ['dining out', 'coffee shops'],
-  'coffee shops': ['dining out'],
-  'auto/transport': ['gas', 'auto maintenance', 'taxi & ride shares', 'auto insurance', 'auto & transport'],
-  'auto & transport': ['gas', 'auto maintenance', 'taxi & ride shares', 'auto insurance', 'auto/transport'],
-  gas: ['auto/transport', 'auto & transport'],
-  'auto maintenance': ['auto/transport', 'auto & transport'],
-  'taxi & ride shares': ['auto/transport', 'auto & transport'],
-  'auto insurance': ['auto/transport', 'auto & transport'],
-  utilities: ['gas & electric', 'phone', 'internet', 'water & trash', 'bills & utilities'],
-  'bills & utilities': ['gas & electric', 'phone', 'internet', 'water & trash', 'utilities'],
-  'gas & electric': ['utilities', 'bills & utilities'],
-  phone: ['utilities', 'bills & utilities'],
-  internet: ['utilities', 'bills & utilities'],
-  'water & trash': ['utilities', 'bills & utilities'],
-  entertainment: ['entertainment & recreation'],
-  'entertainment & recreation': ['entertainment'],
-  travel: ['travel & vacation'],
-  'travel & vacation': ['travel'],
-  'health & fitness': ['fitness', 'medical & pharmacy', 'health & wellness'],
-  fitness: ['health & fitness'],
-  'medical & pharmacy': ['health & fitness'],
-  'loan repayment': ['financial fees', 'credit card', 'financial', 'autopay'],
-  'financial fees': ['loan repayment', 'financial'],
-};
+/**
+ * Merges all exact duplicate pairs (same date, same account, exact amount, same normalized merchant)
+ * or all detected duplicate pairs when exactOnly is false.
+ */
+export function mergeAllExactDuplicateTransactions(
+  transactions: Transaction[],
+  dismissedPairKeys: string[] = [],
+  exactOnly = false
+): { transactions: Transaction[]; nextTransactions: Transaction[]; mergedCount: number } {
+  const pairs = detectPotentialDuplicatePairs(transactions, dismissedPairKeys);
+  const targetPairs = exactOnly
+    ? pairs.filter((p) => p.isExactDuplicate)
+    : pairs;
+  const fallbackPairs =
+    exactOnly && targetPairs.length === 0 ? pairs : targetPairs;
 
-export function getEffectiveBudgetMonth(tx: Transaction): string {
-  const bm = (tx.budgetMonth || '').trim();
-  if (/^\d{4}-\d{2}$/.test(bm)) {
-    return bm;
+  if (fallbackPairs.length === 0) {
+    return { transactions, nextTransactions: transactions, mergedCount: 0 };
+  }
+
+  const removeIds = new Set(fallbackPairs.map((p) => p.duplicate.id));
+  const next = transactions.filter((tx) => !removeIds.has(tx.id));
+  return {
+    transactions: next,
+    nextTransactions: next,
+    mergedCount: removeIds.size,
+  };
+}
+
+/**
+ * Returns the effective YYYY-MM budget month for a transaction
+ * (honoring optional `budgetMonth` override or falling back to `transaction.date.slice(0, 7)`).
+ */
+export function getEffectiveBudgetMonth(
+  tx: Pick<Transaction, 'date' | 'budgetMonth'>
+): string {
+  if (tx.budgetMonth && /^\d{4}-\d{2}$/.test(tx.budgetMonth)) {
+    return tx.budgetMonth;
   }
   return (tx.date || '').slice(0, 7);
 }
 
+/**
+ * Shifts a YYYY-MM string by `deltaMonths` (positive or negative) using UTC calendar math.
+ */
 export function shiftYearMonth(yearMonth: string, deltaMonths: number): string {
-  const parts = (yearMonth || '').split('-');
-  const year = parseInt(parts[0], 10) || 2026;
-  const month = parseInt(parts[1], 10) || 12;
-  const d = new Date(year, month - 1 + deltaMonths, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const match = /^(\d{4})-(\d{2})$/.exec((yearMonth || '').trim());
+  if (!match) return yearMonth;
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1 + deltaMonths;
+  const dt = new Date(Date.UTC(year, monthIdx, 1));
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+const SHORT_MONTH_NAMES = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+const LONG_MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/**
+ * Formats YYYY-MM as "Jan 2027".
+ */
+export function formatYearMonthShort(yearMonth: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec((yearMonth || '').trim());
+  if (!match) return yearMonth;
+  const monthIdx = Number(match[2]) - 1;
+  if (monthIdx < 0 || monthIdx > 11) return yearMonth;
+  return `${SHORT_MONTH_NAMES[monthIdx]} ${match[1]}`;
 }
 
 /**
- * Deterministically finds the unique matching BudgetCategory (if any) for a transaction entry.
- * 1) Normalizes category names to be case-insensitive and trimmed (e.g., "rent" matches "Rent").
- * 2) Matches Income budgets against inflows (tx.type === 'income' && !tx.isReimbursement)
- *    and Expense budgets against outflows (or incoming reimbursements tagged to an Expense category).
- * 3) Maps common merchant keywords and category aliases when the transaction's stored category is not itself a separate active budget.
+ * Formats YYYY-MM as "January 2027".
+ */
+export function formatYearMonthLong(yearMonth: string): string {
+  const match = /^(\d{4})-(\d{2})$/.exec((yearMonth || '').trim());
+  if (!match) return yearMonth;
+  const monthIdx = Number(match[2]) - 1;
+  if (monthIdx < 0 || monthIdx > 11) return yearMonth;
+  return `${LONG_MONTH_NAMES[monthIdx]} ${match[1]}`;
+}
+
+/**
+ * Expands a transaction into category spend amounts (handling split transactions cleanly).
+ * Reimbursement credits target expense categories.
+ */
+export function getTransactionCategoryAmounts(
+  tx: Transaction
+): Array<{ category: string; amount: number; type: 'expense' | 'income'; isReimbursement?: boolean }> {
+  const isReimb = Boolean(tx.isReimbursement);
+  const effectiveEntryType: 'expense' | 'income' = isReimb ? 'expense' : tx.type;
+  if (tx.isSplit && tx.splits && tx.splits.length > 0) {
+    return tx.splits.map((s) => ({
+      category: s.category,
+      amount: s.amount,
+      type: effectiveEntryType,
+      isReimbursement: isReimb,
+    }));
+  }
+  return [
+    {
+      category: tx.category,
+      amount: tx.amount,
+      type: effectiveEntryType,
+      isReimbursement: isReimb,
+    },
+  ];
+}
+
+/**
+ * Finds the best matching BudgetCategory for a transaction entry.
+ * 1. Normalizes category names (case-insensitive, trimmed).
+ * 2. Matches outflows ('expense' and reimbursement credits) to expense budgets and inflows ('income') to income budgets.
+ * 3. Maps canonical aliases and parent/subcategory equivalents (e.g., 'Rent' <-> 'Housing',
+ *    'Paychecks' <-> 'Income', 'Restaurants & Bars' / 'Coffee Shops' <-> 'Dining Out',
+ *    'Gas & Electric' / 'Phone' / 'Internet' <-> 'Utilities', 'Loan Repayment' <-> citi/amex/autopay)
+ *    when the transaction's literal category doesn't have its own separate budget row.
+ * 4. Inspects rawDescription & cleanMerchant keywords when a transaction has a generic fallback category
+ *    (like 'Shopping', 'Uncategorized', 'Other') so imported spend (e.g. 'TIMBERS LEASE', 'WORKADA PAYROLL',
+ *    'CITI AUTOPAY') always shows up in the matching budget row.
  */
 export function findMatchingBudgetForTransactionEntry(
-  tx: Transaction,
-  entryCategory: string,
-  entryType: 'expense' | 'income',
+  entry: { category: string; amount: number; type: 'expense' | 'income'; isReimbursement?: boolean },
+  tx: Pick<Transaction, 'rawDescription' | 'cleanMerchant' | 'type' | 'isReimbursement'>,
   budgets: BudgetCategory[]
 ): BudgetCategory | null {
-  if (!budgets || budgets.length === 0) return null;
+  if (!entry.category || normalizeCategoryKey(entry.category) === 'transfer') {
+    return null;
+  }
 
-  const isExpenseBucket = entryType === 'expense' || Boolean(tx.isReimbursement);
-  const candidateBudgets = budgets.filter((b) => {
-    const meta = resolveCategoryMetadata(b.category, b.group, b.iconKey);
-    return isExpenseBucket ? !meta.isIncome : meta.isIncome;
+  const entryNorm = normalizeCategoryKey(entry.category);
+  const isReimb = Boolean(entry.isReimbursement || tx.isReimbursement);
+  const entryType: 'expense' | 'income' = isReimb ? 'expense' : entry.type || tx.type;
+
+  // Filter budgets compatible with the transaction direction (income vs expense)
+  const compatibleBudgets = budgets.filter((b) => {
+    const meta = getBudgetCategoryMeta(b.category, b.group, b.icon, b.kind);
+    return meta.kind === entryType;
   });
-  if (candidateBudgets.length === 0) return null;
 
-  const txCatNorm = (entryCategory || '').trim().toLowerCase();
+  if (compatibleBudgets.length === 0) return null;
 
-  // Pass 1: Exact case-insensitive trimmed category match (e.g., "rent" === "Rent")
-  const exactMatch = candidateBudgets.find(
-    (b) => (b.category || '').trim().toLowerCase() === txCatNorm
+  // Pass 1: Exact case-insensitive trimmed category match (e.g. 'rent' === 'Rent')
+  const exactHit = compatibleBudgets.find(
+    (b) => normalizeCategoryKey(b.category) === entryNorm
   );
-  if (exactMatch) {
-    return exactMatch;
-  }
+  if (exactHit) return exactHit;
 
-  const combinedUpper = `${tx.rawDescription || ''} ${tx.cleanMerchant || ''}`.toUpperCase();
-
-  // If transaction is marked 'Transfer', keep it neutral UNLESS it is a credit card / loan payment
-  // (e.g. citi, amex, autopay, loan) AND the user has an explicit Loan Repayment / Financial / Credit Card budget.
-  if (txCatNorm === 'transfer') {
-    const isCardOrLoanAutopay =
-      /\b(CITI|CITIBANK|CITICARD|AMEX|AMERICAN\s+EXPRESS|AUTOPAY|AUTO\s+PAY|EPAYMENT|CARD\s+PAYMENT|LOAN)\b/i.test(
-        combinedUpper
-      );
-    if (!isCardOrLoanAutopay) return null;
-
-    const financialBudget = candidateBudgets.find((b) => {
-      const bNorm = b.category.trim().toLowerCase();
-      const meta = resolveCategoryMetadata(b.category, b.group, b.iconKey);
-      return (
-        meta.group === 'Financial' ||
-        /\b(loan|credit\s*card|autopay|citi|amex|debt|financial)\b/i.test(bNorm)
-      );
-    });
-    return financialBudget || null;
-  }
-
-  // Pass 2: Merchant/Description keyword matching against pre-installed subcategories
-  for (const grp of BUDGET_CATEGORY_GROUPS) {
-    if ((entryType === 'income') !== grp.isIncome) continue;
-    for (const sub of grp.subcategories) {
-      if (sub.keywords.some((kw) => combinedUpper.includes(kw))) {
-        const subNorm = sub.name.toLowerCase();
-        const bySubName = candidateBudgets.find((b) => {
-          const bNorm = b.category.trim().toLowerCase();
-          return bNorm === subNorm || sub.aliases.includes(bNorm);
-        });
-        if (bySubName) return bySubName;
-
-        // Also check if user budgeted the parent group or legacy equivalent (e.g. 'Housing' for 'Rent')
-        const equivalents = PARENT_SUBCATEGORY_EQUIVALENTS[subNorm] || [];
-        const byParent = candidateBudgets.find((b) => {
-          const bNorm = b.category.trim().toLowerCase();
-          return bNorm === sub.group.toLowerCase() || equivalents.includes(bNorm);
-        });
-        if (byParent) return byParent;
-      }
-    }
-  }
-
-  // Pass 3: Stored category alias equivalence (e.g. tx has category 'Housing' and user budgeted 'Rent',
-  // or tx has category 'Income' and user budgeted 'Paychecks')
-  const storedEquivalents = PARENT_SUBCATEGORY_EQUIVALENTS[txCatNorm] || [];
-  if (storedEquivalents.length > 0) {
-    const byStoredAlias = candidateBudgets.find((b) =>
-      storedEquivalents.includes(b.category.trim().toLowerCase())
-    );
-    if (byStoredAlias) return byStoredAlias;
-  }
-
-  // Also check reverse alias equivalence (if the budget category is in PARENT_SUBCATEGORY_EQUIVALENTS)
-  for (const b of candidateBudgets) {
-    const bNorm = b.category.trim().toLowerCase();
-    const bEquivs = PARENT_SUBCATEGORY_EQUIVALENTS[bNorm] || [];
-    if (bEquivs.includes(txCatNorm)) {
+  // Pass 2: If transaction has a generic fallback category ('shopping', 'uncategorized', 'miscellaneous', 'other')
+  // OR an alias category, check if rawDescription / cleanMerchant has specific keywords for a budgeted category
+  // (e.g., 'TIMBERS APARTMENT LEASE' -> 'Rent', 'CITI AUTOPAY' -> 'Loan Repayment', 'WORKADA' -> 'Paychecks')
+  const combinedDesc = `${tx.rawDescription || ''} ${tx.cleanMerchant || ''}`.toUpperCase();
+  for (const b of compatibleBudgets) {
+    const bNorm = normalizeCategoryKey(b.category);
+    if (bNorm === 'shopping' || bNorm === 'miscellaneous' || bNorm === 'other') continue;
+    const meta = getBudgetCategoryMeta(b.category, b.group, b.icon, b.kind);
+    if (meta.sub && meta.sub.keywords.some((kw) => combinedDesc.includes(kw))) {
       return b;
     }
   }
 
-  // Pass 4: Custom budget name substring match in merchant/description (e.g. custom budget named "Timbers" or "Workada")
-  for (const b of candidateBudgets) {
-    const bUpper = b.category.trim().toUpperCase();
-    if (
-      bUpper.length >= 3 &&
-      !['OTHER', 'SHOPPING', 'INCOME', 'MISCELLANEOUS'].includes(bUpper) &&
-      combinedUpper.includes(bUpper)
-    ) {
+  // Pass 3: Canonical alias & parent-group equivalence (e.g. tx is 'Housing' and budget is 'Rent', or tx is 'Rent' and budget is 'Housing')
+  const entryMeta = getBudgetCategoryMeta(entry.category, undefined, undefined, entryType);
+  for (const b of compatibleBudgets) {
+    const bNorm = normalizeCategoryKey(b.category);
+    const bMeta = getBudgetCategoryMeta(b.category, b.group, b.icon, b.kind);
+
+    // Check if budget category is listed in entry's subcategory aliases or vice versa
+    if (entryMeta.sub && entryMeta.sub.aliases.some((a) => normalizeCategoryKey(a) === bNorm)) {
+      return b;
+    }
+    if (bMeta.sub && bMeta.sub.aliases.some((a) => normalizeCategoryKey(a) === entryNorm)) {
+      return b;
+    }
+    // Check if entry category equals budget's parent group (e.g. tx is 'Housing' and budget is 'Rent' under 'Housing')
+    if (normalizeCategoryKey(bMeta.group) === entryNorm) {
+      return b;
+    }
+    if (normalizeCategoryKey(entryMeta.group) === bNorm) {
       return b;
     }
   }
@@ -1625,154 +1403,143 @@ export function findMatchingBudgetForTransactionEntry(
 }
 
 /**
- * Returns true if the given transaction contributes to the specified budget category.
- */
-export function doesTransactionMatchBudgetCategory(
-  tx: Transaction,
-  budget: BudgetCategory,
-  allBudgets: BudgetCategory[]
-): boolean {
-  const entries = getTransactionCategoryAmounts(tx);
-  return entries.some((entry) => {
-    const matched = findMatchingBudgetForTransactionEntry(tx, entry.category, entry.type, allBudgets);
-    return matched !== null && matched.id === budget.id;
-  });
-}
-
-/**
- * Returns all transactions in `monthPrefix` (e.g., "2026-12") that match `budget`,
- * along with the matched dollar amount from each transaction.
+ * Returns all transactions whose effective budget month matches `monthPrefix` (e.g. '2026-12')
+ * that apply to a specific `BudgetCategory`.
  */
 export function getMatchingTransactionsForBudget(
-  transactions: Transaction[],
   budget: BudgetCategory,
   allBudgets: BudgetCategory[],
+  transactions: Transaction[],
   monthPrefix: string
-): Array<{ transaction: Transaction; matchedAmount: number; isReimbursement?: boolean }> {
-  const results: Array<{ transaction: Transaction; matchedAmount: number; isReimbursement?: boolean }> = [];
+): Array<{ transaction: Transaction; matchedAmount: number }> {
+  const results: Array<{ transaction: Transaction; matchedAmount: number }> = [];
+
   for (const tx of transactions) {
     if (getEffectiveBudgetMonth(tx) !== monthPrefix) continue;
+    if (normalizeCategoryKey(tx.category) === 'transfer') continue;
+
     const entries = getTransactionCategoryAmounts(tx);
-    let matchedSum = 0;
+    let matchedAmountForTx = 0;
+
     for (const entry of entries) {
-      const matched = findMatchingBudgetForTransactionEntry(
-        tx,
-        entry.category,
-        entry.type,
-        allBudgets
-      );
-      if (matched && matched.id === budget.id) {
-        matchedSum += entry.amount;
+      if (normalizeCategoryKey(entry.category) === 'transfer') continue;
+      const matchedBudget = findMatchingBudgetForTransactionEntry(entry, tx, allBudgets);
+      if (matchedBudget && matchedBudget.id === budget.id) {
+        matchedAmountForTx += entry.amount;
       }
     }
-    if (matchedSum > 0) {
+
+    if (matchedAmountForTx > 0) {
       results.push({
         transaction: tx,
-        matchedAmount: Number(matchedSum.toFixed(2)),
-        isReimbursement: Boolean(tx.isReimbursement),
+        matchedAmount: Number(matchedAmountForTx.toFixed(2)),
       });
     }
   }
-  return results;
+
+  return results.sort((a, b) => b.transaction.date.localeCompare(a.transaction.date));
+}
+
+export interface UnbudgetedCategorySummary {
+  category: string;
+  group: string;
+  icon: string;
+  kind: 'income' | 'expense';
+  actualAmount: number;
+  grossAmount?: number;
+  reimbursedAmount?: number;
+  transactions: Transaction[];
 }
 
 /**
- * Returns all non-Transfer transactions in `monthPrefix` that do not match any active budget category,
- * grouped by their normalized category name so the UI can surface a "Show X unbudgeted" section.
+ * Returns all non-Transfer transactions in `monthPrefix` (using `effectiveBudgetMonth`) that do not
+ * match any active budget category, grouped by normalized category name.
+ * Reimbursements offset unbudgeted expense totals rather than adding earned income.
  */
 export function getUnbudgetedTransactionsForMonth(
-  transactions: Transaction[],
   budgets: BudgetCategory[],
+  transactions: Transaction[],
   monthPrefix: string
 ): {
-  unbudgetedExpenseGroups: Array<{
-    category: string;
-    group: string;
-    iconKey: string;
-    spent: number;
-    transactions: Transaction[];
-  }>;
-  unbudgetedIncomeGroups: Array<{
-    category: string;
-    group: string;
-    iconKey: string;
-    earned: number;
-    transactions: Transaction[];
-  }>;
+  unbudgetedExpenseCategories: UnbudgetedCategorySummary[];
+  unbudgetedIncomeCategories: UnbudgetedCategorySummary[];
   totalUnbudgetedExpenses: number;
   totalUnbudgetedIncome: number;
 } {
-  const expMap = new Map<
+  const expenseMap = new Map<
     string,
-    { category: string; group: string; iconKey: string; spent: number; transactions: Transaction[] }
+    UnbudgetedCategorySummary & { grossAmount: number; reimbursedAmount: number }
   >();
-  const incMap = new Map<
-    string,
-    { category: string; group: string; iconKey: string; earned: number; transactions: Transaction[] }
-  >();
+  const incomeMap = new Map<string, UnbudgetedCategorySummary>();
 
   for (const tx of transactions) {
     if (getEffectiveBudgetMonth(tx) !== monthPrefix) continue;
+    if (normalizeCategoryKey(tx.category) === 'transfer') continue;
+
     const entries = getTransactionCategoryAmounts(tx);
     for (const entry of entries) {
-      if ((entry.category || '').trim().toLowerCase() === 'transfer') continue;
-      const matched = findMatchingBudgetForTransactionEntry(
-        tx,
-        entry.category,
-        entry.type,
-        budgets
-      );
-      if (matched) continue;
+      if (normalizeCategoryKey(entry.category) === 'transfer') continue;
+      const matchedBudget = findMatchingBudgetForTransactionEntry(entry, tx, budgets);
+      if (matchedBudget) continue;
 
-      const displayCat = (entry.category || 'Uncategorized').trim() || 'Uncategorized';
-      const key = displayCat.toLowerCase();
-      const meta = resolveCategoryMetadata(displayCat);
+      const isReimb = Boolean(entry.isReimbursement || tx.isReimbursement);
+      const entryKind: 'income' | 'expense' = isReimb ? 'expense' : entry.type;
 
-      if (tx.isReimbursement) {
-        const existing = expMap.get(key);
+      // Determine best display category name using merchant inference if raw category is generic
+      const inferredCat =
+        entry.category && normalizeCategoryKey(entry.category) !== 'uncategorized'
+          ? entry.category.trim()
+          : inferCategoryFromMerchant(
+              tx.rawDescription,
+              tx.cleanMerchant,
+              entryKind,
+              ALL_STANDARD_CATEGORY_NAMES
+            );
+
+      const meta = getBudgetCategoryMeta(inferredCat, undefined, undefined, entryKind);
+      const displayCat = meta.sub ? meta.sub.name : inferredCat;
+      const key = normalizeCategoryKey(displayCat);
+
+      if (entryKind === 'income') {
+        const existing = incomeMap.get(key);
         if (existing) {
-          existing.spent = Math.max(0, Number((existing.spent - entry.amount).toFixed(2)));
+          existing.actualAmount = Number((existing.actualAmount + entry.amount).toFixed(2));
           if (!existing.transactions.some((t) => t.id === tx.id)) {
             existing.transactions.push(tx);
           }
         } else {
-          expMap.set(key, {
+          incomeMap.set(key, {
             category: displayCat,
             group: meta.group,
-            iconKey: meta.iconKey,
-            spent: 0,
-            transactions: [tx],
-          });
-        }
-      } else if (entry.type === 'income') {
-        const existing = incMap.get(key);
-        if (existing) {
-          existing.earned = Number((existing.earned + entry.amount).toFixed(2));
-          if (!existing.transactions.some((t) => t.id === tx.id)) {
-            existing.transactions.push(tx);
-          }
-        } else {
-          incMap.set(key, {
-            category: displayCat,
-            group: meta.group,
-            iconKey: meta.iconKey,
-            earned: Number(entry.amount.toFixed(2)),
+            icon: meta.icon,
+            kind: 'income',
+            actualAmount: Number(entry.amount.toFixed(2)),
             transactions: [tx],
           });
         }
       } else {
-        const existing = expMap.get(key);
+        const existing = expenseMap.get(key);
+        const grossDelta = isReimb ? 0 : entry.amount;
+        const reimbDelta = isReimb ? entry.amount : 0;
         if (existing) {
-          existing.spent = Number((existing.spent + entry.amount).toFixed(2));
+          existing.grossAmount = Number((existing.grossAmount + grossDelta).toFixed(2));
+          existing.reimbursedAmount = Number((existing.reimbursedAmount + reimbDelta).toFixed(2));
+          existing.actualAmount = Math.max(
+            0,
+            Number((existing.grossAmount - existing.reimbursedAmount).toFixed(2))
+          );
           if (!existing.transactions.some((t) => t.id === tx.id)) {
             existing.transactions.push(tx);
           }
         } else {
-          expMap.set(key, {
+          expenseMap.set(key, {
             category: displayCat,
             group: meta.group,
-            iconKey: meta.iconKey,
-            spent: Number(entry.amount.toFixed(2)),
+            icon: meta.icon,
+            kind: 'expense',
+            grossAmount: Number(grossDelta.toFixed(2)),
+            reimbursedAmount: Number(reimbDelta.toFixed(2)),
+            actualAmount: Math.max(0, Number((grossDelta - reimbDelta).toFixed(2))),
             transactions: [tx],
           });
         }
@@ -1780,126 +1547,329 @@ export function getUnbudgetedTransactionsForMonth(
     }
   }
 
-  const unbudgetedExpenseGroups = Array.from(expMap.values())
-    .filter((g) => g.spent > 0)
-    .sort((a, b) => b.spent - a.spent);
-  const unbudgetedIncomeGroups = Array.from(incMap.values()).sort((a, b) => b.earned - a.earned);
-  const totalUnbudgetedExpenses = Number(
-    unbudgetedExpenseGroups.reduce((sum, g) => sum + g.spent, 0).toFixed(2)
+  const unbudgetedExpenseCategories = Array.from(expenseMap.values()).sort(
+    (a, b) => b.actualAmount - a.actualAmount
   );
+  const unbudgetedIncomeCategories = Array.from(incomeMap.values()).sort(
+    (a, b) => b.actualAmount - a.actualAmount
+  );
+
+  // Sum unbudgeted gross minus unbudgeted reimbursements cleanly clamped at >= 0
+  let totalGross = 0;
+  let totalReimb = 0;
+  for (const c of unbudgetedExpenseCategories) {
+    totalGross += c.grossAmount;
+    totalReimb += c.reimbursedAmount;
+  }
+  const totalUnbudgetedExpenses = Math.max(0, Number((totalGross - totalReimb).toFixed(2)));
   const totalUnbudgetedIncome = Number(
-    unbudgetedIncomeGroups.reduce((sum, g) => sum + g.earned, 0).toFixed(2)
+    unbudgetedIncomeCategories.reduce((s, c) => s + c.actualAmount, 0).toFixed(2)
   );
 
   return {
-    unbudgetedExpenseGroups,
-    unbudgetedIncomeGroups,
+    unbudgetedExpenseCategories,
+    unbudgetedIncomeCategories,
     totalUnbudgetedExpenses,
     totalUnbudgetedIncome,
   };
 }
 
 /**
- * Computes Classic Mint / Monarch Rollover Budget status for each budgeted category.
- * - Groups transactions by `tx.budgetMonth || tx.date.slice(0, 7)`.
- * - Supports reimbursement rollback (`netSpent = Math.max(0, grossSpent - reimbursements)`).
- * - Supports optional `allowNegativeRollover` so overspending can carry forward when enabled (clamped >= 0 when disabled).
- * - Preserves Phantom Rollover fix when prior month had zero activity and no manual `lastMonthCarryover`.
+ * Normalizes a BudgetCategory object so both legacy `negativeRolloverEnabled` and
+ * canonical `allowNegativeRollover` / `allowPositiveRollover` flags stay in sync,
+ * and cleans up legacy `lastMonthCarryover: 0` placeholders that previously blocked rollover math.
  */
-export function computeBudgetStatuses(
-  budgets: BudgetCategory[],
+export function normalizeBudgetCategory(b: BudgetCategory): BudgetCategory {
+  const positiveEnabled = Boolean(b.allowPositiveRollover ?? b.rolloverEnabled);
+  const negativeEnabled = Boolean(b.allowNegativeRollover ?? b.negativeRolloverEnabled);
+  const explicitCarryover =
+    typeof b.lastMonthCarryover === 'number' &&
+    Number.isFinite(b.lastMonthCarryover) &&
+    b.lastMonthCarryover !== 0
+      ? Number(b.lastMonthCarryover.toFixed(2))
+      : undefined;
+
+  return {
+    ...b,
+    rolloverEnabled: positiveEnabled,
+    allowPositiveRollover: positiveEnabled,
+    negativeRolloverEnabled: negativeEnabled,
+    allowNegativeRollover: negativeEnabled,
+    lastMonthCarryover: explicitCarryover,
+  };
+}
+
+export interface CategoryMonthRolloverResult {
+  budgetId: string;
+  category: string;
+  targetMonth: string;
+  baseLimit: number;
+  incomingCarryover: number;
+  grossSpent: number;
+  credits: number;
+  netSpent: number;
+  rawNetSpent: number;
+  netCredit: number;
+  effectiveLimit: number;
+  remaining: number;
+  nextMonthCarryover: number;
+  matchingTransactionCount: number;
+  positiveRolloverEnabled: boolean;
+  negativeRolloverEnabled: boolean;
+  kind: 'income' | 'expense';
+}
+
+/**
+ * Deterministic chronological rollover calculator for a single budget category up to `targetMonth`.
+ * Walks month-by-month from the earliest matching transaction/budget month before `targetMonth`
+ * up to `targetMonth`:
+ * - `grossSpent` = sum of expense entries assigned to this category for month `m` (`budgetMonth || date.slice(0, 7)`)
+ * - `credits` = sum of refund & reimbursement entries assigned to this category for month `m`
+ * - `rawNetSpent = grossSpent - credits` (keeps over-reimbursement credit intact for carryover; `netSpent = Math.max(0, rawNetSpent)` for display)
+ * - `effectiveLimit = baseLimit + incomingCarryover`
+ * - `remaining = effectiveLimit - rawNetSpent`
+ * - `nextMonthCarryover`:
+ *   - if `remaining > 0`: carries `remaining` ONLY if positive rollover is enabled; else `0`
+ *   - if `remaining < 0`: carries `remaining` (negative, never clamped to 0) ONLY if negative rollover is enabled; else `0`
+ */
+export function computeCategoryMonthRollover(
+  categoryOrBudget: BudgetCategory | string,
+  targetMonth: string,
   transactions: Transaction[],
-  currentMonthPrefix: string, // e.g., "2026-12"
-  previousMonthPrefix: string // e.g., "2026-11"
-): BudgetComputedStatus[] {
-  const currentGrossByBudgetId: Record<string, number> = {};
-  const currentReimbByBudgetId: Record<string, number> = {};
-  const prevGrossByBudgetId: Record<string, number> = {};
-  const prevReimbByBudgetId: Record<string, number> = {};
+  budgets: BudgetCategory[]
+): CategoryMonthRolloverResult {
+  const matchedBudget =
+    typeof categoryOrBudget === 'string'
+      ? budgets.find(
+          (b) => normalizeCategoryKey(b.category) === normalizeCategoryKey(categoryOrBudget)
+        )
+      : categoryOrBudget;
+
+  if (!matchedBudget) {
+    return {
+      budgetId: '',
+      category: typeof categoryOrBudget === 'string' ? categoryOrBudget : '',
+      targetMonth,
+      baseLimit: 0,
+      incomingCarryover: 0,
+      grossSpent: 0,
+      credits: 0,
+      netSpent: 0,
+      rawNetSpent: 0,
+      netCredit: 0,
+      effectiveLimit: 0,
+      remaining: 0,
+      nextMonthCarryover: 0,
+      matchingTransactionCount: 0,
+      positiveRolloverEnabled: false,
+      negativeRolloverEnabled: false,
+      kind: 'expense',
+    };
+  }
+
+  const normalized = normalizeBudgetCategory(matchedBudget);
+  const meta = getBudgetCategoryMeta(
+    normalized.category,
+    normalized.group,
+    normalized.icon,
+    normalized.kind
+  );
+  const baseLimit = Number.isFinite(normalized.monthlyLimit)
+    ? Number(normalized.monthlyLimit.toFixed(2))
+    : 0;
+  const positiveRolloverEnabled =
+    meta.kind === 'expense' &&
+    Boolean(normalized.allowPositiveRollover ?? normalized.rolloverEnabled);
+  const negativeRolloverEnabled =
+    meta.kind === 'expense' &&
+    Boolean(normalized.allowNegativeRollover ?? normalized.negativeRolloverEnabled);
+
+  // Aggregate monthly grossSpent, credits, and matching tx count for this budget across all months <= targetMonth
+  const monthlyStats = new Map<
+    string,
+    { grossSpent: number; credits: number; count: number }
+  >();
+  let earliestPriorTxMonth: string | null = null;
 
   for (const tx of transactions) {
-    const effectiveMonth = getEffectiveBudgetMonth(tx);
-    const isCurr = effectiveMonth === currentMonthPrefix;
-    const isPrev = effectiveMonth === previousMonthPrefix;
-    if (!isCurr && !isPrev) continue;
+    if (normalizeCategoryKey(tx.category) === 'transfer') continue;
+    const effMonth = getEffectiveBudgetMonth(tx);
+    if (!/^\d{4}-\d{2}$/.test(effMonth) || effMonth > targetMonth) continue;
 
     const entries = getTransactionCategoryAmounts(tx);
     for (const entry of entries) {
-      const matchedBudget = findMatchingBudgetForTransactionEntry(
-        tx,
-        entry.category,
-        entry.type,
-        budgets
-      );
-      if (!matchedBudget) continue;
+      if (normalizeCategoryKey(entry.category) === 'transfer') continue;
+      const resolvedBudget = findMatchingBudgetForTransactionEntry(entry, tx, budgets);
+      if (!resolvedBudget || resolvedBudget.id !== normalized.id) continue;
 
-      const isReimb = Boolean(tx.isReimbursement);
-      if (isCurr) {
-        if (isReimb) {
-          currentReimbByBudgetId[matchedBudget.id] =
-            (currentReimbByBudgetId[matchedBudget.id] || 0) + entry.amount;
-        } else {
-          currentGrossByBudgetId[matchedBudget.id] =
-            (currentGrossByBudgetId[matchedBudget.id] || 0) + entry.amount;
-        }
-      } else if (isPrev) {
-        if (isReimb) {
-          prevReimbByBudgetId[matchedBudget.id] =
-            (prevReimbByBudgetId[matchedBudget.id] || 0) + entry.amount;
-        } else {
-          prevGrossByBudgetId[matchedBudget.id] =
-            (prevGrossByBudgetId[matchedBudget.id] || 0) + entry.amount;
+      const isCredit = Boolean(entry.isReimbursement || tx.isReimbursement);
+      const amt = Number.isFinite(entry.amount) ? entry.amount : 0;
+      const bucket = monthlyStats.get(effMonth) || { grossSpent: 0, credits: 0, count: 0 };
+      if (isCredit) {
+        bucket.credits += amt;
+      } else {
+        bucket.grossSpent += amt;
+      }
+      bucket.count += 1;
+      monthlyStats.set(effMonth, bucket);
+
+      if (effMonth < targetMonth) {
+        if (!earliestPriorTxMonth || effMonth < earliestPriorTxMonth) {
+          earliestPriorTxMonth = effMonth;
         }
       }
     }
   }
 
-  return budgets.map((b) => {
-    const meta = resolveCategoryMetadata(b.category, b.group, b.iconKey);
-    const grossSpent = Number((currentGrossByBudgetId[b.id] || 0).toFixed(2));
-    const reimbursementTotal = Number((currentReimbByBudgetId[b.id] || 0).toFixed(2));
-    const spent = !meta.isIncome
-      ? Math.max(0, Number((grossSpent - reimbursementTotal).toFixed(2)))
-      : grossSpent;
+  // Determine chronological start month before targetMonth:
+  // - If prior transactions exist for this category, walk from the earliest prior transaction month.
+  // - Else if createdAtMonth is strictly before targetMonth, walk from createdAtMonth.
+  // - Otherwise (no prior history), never fabricate a phantom prior-month rollover.
+  let startMonth: string | null = earliestPriorTxMonth;
+  if (
+    !startMonth &&
+    normalized.createdAtMonth &&
+    /^\d{4}-\d{2}$/.test(normalized.createdAtMonth) &&
+    normalized.createdAtMonth < targetMonth
+  ) {
+    startMonth = normalized.createdAtMonth;
+  }
 
-    const prevGross = Number((prevGrossByBudgetId[b.id] || 0).toFixed(2));
-    const prevReimb = Number((prevReimbByBudgetId[b.id] || 0).toFixed(2));
-    const prevSpent = !meta.isIncome
-      ? Math.max(0, Number((prevGross - prevReimb).toFixed(2)))
-      : prevGross;
-
-    let rolloverAmount = 0;
-    const allowNeg = Boolean(b.allowNegativeRollover);
-    if (!meta.isIncome) {
-      if (typeof b.lastMonthCarryover === 'number') {
-        const rawCarry = Number(b.lastMonthCarryover.toFixed(2));
-        if (b.rolloverEnabled) {
-          rolloverAmount = allowNeg ? rawCarry : Math.max(0, rawCarry);
-        } else if (allowNeg) {
-          rolloverAmount = Math.min(0, rawCarry);
-        }
-      } else if (prevGross > 0 || prevReimb > 0) {
-        const rawDelta = Number((b.monthlyLimit - prevSpent).toFixed(2));
-        if (b.rolloverEnabled && allowNeg) {
-          rolloverAmount = rawDelta;
-        } else if (b.rolloverEnabled) {
-          rolloverAmount = Math.max(0, rawDelta);
-        } else if (allowNeg) {
-          rolloverAmount = Math.min(0, rawDelta);
-        }
-      }
+  // Guard against corrupted historical dates (cap walk to 120 months / 10 years max)
+  if (startMonth) {
+    const earliestAllowed = shiftYearMonth(targetMonth, -120);
+    if (startMonth < earliestAllowed) {
+      startMonth = earliestAllowed;
     }
+  }
 
-    const effectiveLimit = Math.max(0, Number((b.monthlyLimit + rolloverAmount).toFixed(2)));
-    const rawPercent = effectiveLimit > 0 ? (spent / effectiveLimit) * 100 : spent > 0 ? 100 : 0;
-    const percentUsed = Number(rawPercent.toFixed(1));
+  // Seed with explicit non-zero manual carryover override if set
+  let incomingCarryover = 0;
+  if (
+    meta.kind === 'expense' &&
+    typeof normalized.lastMonthCarryover === 'number' &&
+    Number.isFinite(normalized.lastMonthCarryover) &&
+    normalized.lastMonthCarryover !== 0
+  ) {
+    if (normalized.lastMonthCarryover > 0 && positiveRolloverEnabled) {
+      incomingCarryover = Number(normalized.lastMonthCarryover.toFixed(2));
+    } else if (normalized.lastMonthCarryover < 0 && negativeRolloverEnabled) {
+      incomingCarryover = Number(normalized.lastMonthCarryover.toFixed(2));
+    }
+  }
+
+  // Walk chronologically month-by-month up to (strictly before) targetMonth
+  if (meta.kind === 'expense' && startMonth && (positiveRolloverEnabled || negativeRolloverEnabled)) {
+    let cursor = startMonth;
+    let safety = 0;
+    while (cursor < targetMonth && safety < 125) {
+      const mStats = monthlyStats.get(cursor);
+      const mGross = Number((mStats?.grossSpent || 0).toFixed(2));
+      const mCredits = Number((mStats?.credits || 0).toFixed(2));
+      const mRawNet = Number((mGross - mCredits).toFixed(2));
+      const mEffective = Number((baseLimit + incomingCarryover).toFixed(2));
+      const mRemaining = Number((mEffective - mRawNet).toFixed(2));
+
+      if (mRemaining > 0) {
+        incomingCarryover = positiveRolloverEnabled ? mRemaining : 0;
+      } else if (mRemaining < 0) {
+        incomingCarryover = negativeRolloverEnabled ? mRemaining : 0;
+      } else {
+        incomingCarryover = 0;
+      }
+
+      const nextCursor = shiftYearMonth(cursor, 1);
+      if (nextCursor === cursor) break;
+      cursor = nextCursor;
+      safety++;
+    }
+  } else if (meta.kind !== 'expense' || (!positiveRolloverEnabled && !negativeRolloverEnabled)) {
+    incomingCarryover = 0;
+  }
+
+  const targetStats = monthlyStats.get(targetMonth);
+  const grossSpent = Number((targetStats?.grossSpent || 0).toFixed(2));
+  const credits = Number((targetStats?.credits || 0).toFixed(2));
+  const rawNetSpent =
+    meta.kind === 'income' ? grossSpent : Number((grossSpent - credits).toFixed(2));
+  const netSpent = meta.kind === 'income' ? grossSpent : Math.max(0, rawNetSpent);
+  const netCredit =
+    meta.kind !== 'income' && rawNetSpent < 0
+      ? Number(Math.abs(rawNetSpent).toFixed(2))
+      : 0;
+
+  incomingCarryover = Number(incomingCarryover.toFixed(2));
+  const effectiveLimit = Number((baseLimit + incomingCarryover).toFixed(2));
+  const remaining = Number((effectiveLimit - rawNetSpent).toFixed(2));
+
+  let nextMonthCarryover = 0;
+  if (meta.kind === 'expense') {
+    if (remaining > 0) {
+      nextMonthCarryover = positiveRolloverEnabled ? remaining : 0;
+    } else if (remaining < 0) {
+      nextMonthCarryover = negativeRolloverEnabled ? remaining : 0;
+    }
+  }
+
+  return {
+    budgetId: normalized.id,
+    category: normalized.category,
+    targetMonth,
+    baseLimit,
+    incomingCarryover,
+    grossSpent,
+    credits,
+    netSpent,
+    rawNetSpent,
+    netCredit,
+    effectiveLimit,
+    remaining,
+    nextMonthCarryover: Number(nextMonthCarryover.toFixed(2)),
+    matchingTransactionCount: targetStats?.count || 0,
+    positiveRolloverEnabled,
+    negativeRolloverEnabled,
+    kind: meta.kind,
+  };
+}
+
+/**
+ * Computes Rollover Budget status for each budgeted category.
+ * - Delegates true month-to-month rollover math to `computeCategoryMonthRollover`.
+ * - Groups transactions by `getEffectiveBudgetMonth(tx)` (`budgetMonth || date.slice(0, 7)`).
+ * - Computes `grossSpent`, `reimbursedAmount`, and `spent = Math.max(0, grossSpent - reimbursedAmount)`.
+ * - Supports positive rollover (`rolloverEnabled`) AND negative overspend rollover (`allowNegativeRollover` / `negativeRolloverEnabled`).
+ * - Fixes the Phantom Rollover Bug: never fabricates a prior-month rollover if no prior-month history exists.
+ * - Always produces finite, non-negative `percentUsed` values even when fully reimbursed or `effectiveLimit <= 0`.
+ */
+export function computeBudgetStatuses(
+  budgets: BudgetCategory[],
+  transactions: Transaction[],
+  currentMonthPrefix: string, // e.g., "2026-12"
+  _previousMonthPrefix?: string // retained for API compatibility; chronological walk computes all prior months
+): BudgetComputedStatus[] {
+  return budgets.map((rawBudget) => {
+    const b = normalizeBudgetCategory(rawBudget);
+    const meta = getBudgetCategoryMeta(b.category, b.group, b.icon, b.kind);
+    const calc = computeCategoryMonthRollover(b, currentMonthPrefix, transactions, budgets);
+
+    const spent = calc.netSpent;
+    const rolloverAmount = calc.incomingCarryover;
+    const effectiveLimit = calc.effectiveLimit;
+
+    const rawPercent =
+      effectiveLimit > 0
+        ? (spent / effectiveLimit) * 100
+        : spent > 0 || effectiveLimit < 0
+        ? 100
+        : 0;
+    const percentUsed = Number(Math.max(0, rawPercent).toFixed(1));
     const remaining = Math.max(0, Number((effectiveLimit - spent).toFixed(2)));
     const overBy = spent > effectiveLimit ? Number((spent - effectiveLimit).toFixed(2)) : 0;
 
     let colorState: 'emerald' | 'amber' | 'crimson' = 'emerald';
-    if (meta.isIncome) {
-      colorState = rawPercent >= 100 ? 'emerald' : rawPercent >= 50 ? 'amber' : 'emerald';
-    } else if (rawPercent > 100) {
+    if (meta.kind === 'income') {
+      colorState = 'emerald';
+    } else if (effectiveLimit < 0 || rawPercent > 100) {
       colorState = 'crimson';
     } else if (rawPercent >= 80) {
       colorState = 'amber';
@@ -1910,29 +1880,31 @@ export function computeBudgetStatuses(
     return {
       id: b.id,
       category: b.category,
-      baseLimit: b.monthlyLimit,
+      baseLimit: calc.baseLimit,
       rolloverAmount,
       effectiveLimit,
       spent,
+      grossSpent: calc.grossSpent,
+      reimbursedAmount: calc.credits,
+      netCredit: calc.netCredit,
       remaining,
       overBy,
       percentUsed,
       colorState,
-      rolloverEnabled: b.rolloverEnabled,
-      allowNegativeRollover: allowNeg,
-      previousMonthRolloverDelta: rolloverAmount,
-      grossSpent,
-      reimbursementTotal,
+      rolloverEnabled: calc.positiveRolloverEnabled,
+      negativeRolloverEnabled: calc.negativeRolloverEnabled,
+      allowNegativeRollover: calc.negativeRolloverEnabled,
       group: meta.group,
-      iconKey: meta.iconKey,
-      isIncome: meta.isIncome,
+      icon: meta.icon,
+      kind: meta.kind,
+      matchingTransactionCount: calc.matchingTransactionCount,
     };
   });
 }
 
 /**
- * Calculates cumulative daily spending curve for current month vs. previous month (days 1..30).
- * Respects `tx.budgetMonth` overrides and subtracts reimbursements (`isReimbursement`) from spending.
+ * Calculates cumulative daily net spending curve for current month vs. previous month (days 1..30).
+ * Respects `budgetMonth` overrides and subtracts reimbursements from daily spending.
  */
 export function computeMonthlySpendingComparison(
   transactions: Transaction[],
@@ -1943,23 +1915,25 @@ export function computeMonthlySpendingComparison(
   const lastMonthDaily = new Array(32).fill(0);
 
   for (const tx of transactions) {
-    if (tx.category === 'Transfer') continue;
-    const isSpendingOutflow = tx.type === 'expense';
-    const isReimbCredit = Boolean(tx.isReimbursement);
-    if (!isSpendingOutflow && !isReimbCredit) continue;
+    if (normalizeCategoryKey(tx.category) === 'transfer') continue;
+    const isReimb = Boolean(tx.isReimbursement);
+    if (tx.type !== 'expense' && !isReimb) continue;
 
-    const effectiveMonth = getEffectiveBudgetMonth(tx);
+    const effMonth = getEffectiveBudgetMonth(tx);
+    if (effMonth !== currentMonthPrefix && effMonth !== previousMonthPrefix) continue;
+
+    const dateMonth = (tx.date || '').slice(0, 7);
+    const parsedDay = parseInt((tx.date || '').slice(8, 10), 10);
+    // If rolled into a different budget month, anchor on Day 1 of the target budget month
     const dayNum =
-      tx.budgetMonth && tx.budgetMonth !== (tx.date || '').slice(0, 7)
-        ? 1
-        : parseInt(tx.date.slice(8, 10), 10);
-    if (isNaN(dayNum) || dayNum < 1 || dayNum > 31) continue;
+      effMonth !== dateMonth ? 1 : !isNaN(parsedDay) && parsedDay >= 1 && parsedDay <= 31 ? parsedDay : 1;
 
-    const delta = isReimbCredit ? -tx.amount : tx.amount;
-    if (effectiveMonth === currentMonthPrefix) {
-      thisMonthDaily[dayNum] += delta;
-    } else if (effectiveMonth === previousMonthPrefix) {
-      lastMonthDaily[dayNum] += delta;
+    const signedAmt = isReimb ? -tx.amount : tx.amount;
+
+    if (effMonth === currentMonthPrefix) {
+      thisMonthDaily[dayNum] += signedAmt;
+    } else if (effMonth === previousMonthPrefix) {
+      lastMonthDaily[dayNum] += signedAmt;
     }
   }
 
@@ -2101,22 +2075,23 @@ export function calculateSavingsOptimization(
 }
 
 /**
- * RFC-4180 compliant CSV parser that handles quoted fields, escaped quotes (""),
- * commas inside descriptions/currencies, CRLF/LF line endings, and blank lines.
+ * Full RFC-4180 CSV parser that handles quoted fields, escaped double-quotes (""),
+ * commas inside quoted descriptions/amounts, CRLF/LF line endings, and blank lines.
  */
-export function parseRfc4180Csv(csvText: string): string[][] {
-  const cleanedText = (csvText || '').replace(/^\uFEFF/, '');
+export function parseRfc4180CsvRows(csvText: string): string[][] {
   const rows: string[][] = [];
   let currentRow: string[] = [];
   let currentField = '';
   let inQuotes = false;
 
-  for (let i = 0; i < cleanedText.length; i++) {
-    const ch = cleanedText[i];
+  const text = (csvText || '').replace(/^\uFEFF/, ''); // strip UTF-8 BOM if present
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
 
     if (inQuotes) {
       if (ch === '"') {
-        if (i + 1 < cleanedText.length && cleanedText[i + 1] === '"') {
+        if (i + 1 < text.length && text[i + 1] === '"') {
           currentField += '"';
           i++;
         } else {
@@ -2126,14 +2101,13 @@ export function parseRfc4180Csv(csvText: string): string[][] {
         currentField += ch;
       }
     } else {
-      if (ch === '"' && currentField.trim() === '') {
-        currentField = '';
+      if (ch === '"') {
         inQuotes = true;
       } else if (ch === ',') {
         currentRow.push(currentField.trim());
         currentField = '';
       } else if (ch === '\r' || ch === '\n') {
-        if (ch === '\r' && i + 1 < cleanedText.length && cleanedText[i + 1] === '\n') {
+        if (ch === '\r' && i + 1 < text.length && text[i + 1] === '\n') {
           i++;
         }
         currentRow.push(currentField.trim());
@@ -2158,47 +2132,337 @@ export function parseRfc4180Csv(csvText: string): string[][] {
   return rows;
 }
 
-/**
- * Extracts the last 4 digits of an account from an Account Number string or filename.
- */
-export function extractAccountLast4(
-  rawAccountStr?: string,
-  fallbackFileName?: string
-): string | undefined {
-  if (rawAccountStr) {
-    const digits = rawAccountStr.replace(/\D/g, '');
-    if (digits.length >= 4) {
-      return digits.slice(-4);
-    }
-    if (digits.length > 0) {
-      return digits.padStart(4, '0');
-    }
-  }
-  if (fallbackFileName) {
-    const withoutExt = fallbackFileName.replace(/\.[a-z0-9]+$/i, '');
-    const groups = withoutExt.match(/\d{4,}/g) || [];
-    const nonYearGroup = groups.find((g) => {
-      const n = parseInt(g, 10);
-      return !(g.length === 4 && n >= 2020 && n <= 2035);
-    });
-    const chosen = nonYearGroup || groups[groups.length - 1];
-    if (chosen) {
-      return chosen.slice(-4);
-    }
-  }
-  return undefined;
+export interface CsvColumnMapping {
+  hasHeader: boolean;
+  headerRowIndex: number;
+  accountIdx: number;
+  dateIdx: number;
+  descIdx: number;
+  typeIdx: number;
+  amountIdx: number;
+  debitIdx: number;
+  creditIdx: number;
+  balanceIdx: number;
+  categoryIdx: number;
+  unrecognizedHeaderLine?: string;
 }
 
 /**
- * Normalizes a date string (YYYY-MM-DD, MM/DD/YYYY, MM/DD/YY, MM-DD-YY, or MM/DD) into YYYY-MM-DD.
+ * Detects column positions across flexible bank CSV header formats:
+ * - 6-column bank format: Account Number, Transaction Description, Transaction Date, Transaction Type, Transaction Amount, Balance
+ * - Standard 3-column format: Date, Description, Amount
+ * - Split Debit/Credit format: Posted Date, Payee, Debit, Credit [, Balance]
+ * - Chase / BofA / Wells Fargo / Capital One / Citi / Mint formats
+ */
+export function detectCsvColumnMap(rows: string[][]): CsvColumnMapping | null {
+  const defaultMap: CsvColumnMapping = {
+    hasHeader: false,
+    headerRowIndex: -1,
+    accountIdx: -1,
+    dateIdx: -1,
+    descIdx: -1,
+    typeIdx: -1,
+    amountIdx: -1,
+    debitIdx: -1,
+    creditIdx: -1,
+    balanceIdx: -1,
+    categoryIdx: -1,
+  };
+
+  if (rows.length === 0) return null;
+
+  const maxScan = Math.min(rows.length, 10);
+  let candidateUnexpectedHeader: string | undefined;
+
+  for (let r = 0; r < maxScan; r++) {
+    const row = rows[r];
+    if (row.length < 2) continue;
+
+    const norms = row.map((c) =>
+      c
+        .toLowerCase()
+        .replace(/[^a-z0-9#$]+/g, ' ')
+        .trim()
+    );
+
+    // Skip brokerage holding headers (Ticker, Shares, Cost Basis...)
+    if (
+      norms.some((n) => n === 'ticker' || n === 'symbol' || n === 'shares' || n === 'quantity')
+    ) {
+      return null;
+    }
+
+    let accountIdx = -1;
+    let dateIdx = -1;
+    let descIdx = -1;
+    let typeIdx = -1;
+    let amountIdx = -1;
+    let debitIdx = -1;
+    let creditIdx = -1;
+    let balanceIdx = -1;
+    let categoryIdx = -1;
+
+    // Pass 1: high-specificity matches
+    norms.forEach((n, idx) => {
+      if (
+        accountIdx === -1 &&
+        (n === 'account number' ||
+          n === 'account #' ||
+          n === 'account num' ||
+          n === 'acct number' ||
+          n === 'acct #' ||
+          n === 'account id' ||
+          n === 'card number' ||
+          n === 'card #' ||
+          n === 'account' ||
+          n === 'account name')
+      ) {
+        accountIdx = idx;
+      } else if (
+        dateIdx === -1 &&
+        (n === 'transaction date' ||
+          n === 'trans date' ||
+          n === 'date' ||
+          n === 'posted date' ||
+          n === 'posting date' ||
+          n === 'post date' ||
+          n === 'effective date' ||
+          n === 'settlement date' ||
+          n === 'activity date' ||
+          n.endsWith(' date'))
+      ) {
+        dateIdx = idx;
+      } else if (
+        descIdx === -1 &&
+        (n === 'transaction description' ||
+          n === 'trans description' ||
+          n === 'description' ||
+          n === 'payee' ||
+          n === 'merchant' ||
+          n === 'merchant name' ||
+          n === 'original description' ||
+          n === 'memo' ||
+          n === 'narrative' ||
+          n === 'name' ||
+          n === 'vendor')
+      ) {
+        descIdx = idx;
+      } else if (
+        typeIdx === -1 &&
+        (n === 'transaction type' ||
+          n === 'trans type' ||
+          n === 'type' ||
+          n === 'debit credit' ||
+          n === 'credit debit' ||
+          n === 'dr cr' ||
+          n === 'indicator' ||
+          n === 'entry type')
+      ) {
+        typeIdx = idx;
+      } else if (
+        amountIdx === -1 &&
+        (n === 'transaction amount' ||
+          n === 'trans amount' ||
+          n === 'amount' ||
+          n === 'amt' ||
+          n === 'amount $' ||
+          n === 'amount usd' ||
+          n === 'net amount' ||
+          n === 'dollar amount' ||
+          n === 'total amount' ||
+          n.startsWith('amount '))
+      ) {
+        amountIdx = idx;
+      } else if (
+        debitIdx === -1 &&
+        (n === 'debit' ||
+          n === 'debits' ||
+          n === 'debit amount' ||
+          n === 'withdrawal' ||
+          n === 'withdrawals' ||
+          n === 'withdrawal amount' ||
+          n === 'outflow' ||
+          n === 'charge' ||
+          n === 'charges' ||
+          n === 'charge amount' ||
+          n === 'purchase' ||
+          n === 'purchases')
+      ) {
+        debitIdx = idx;
+      } else if (
+        creditIdx === -1 &&
+        (n === 'credit' ||
+          n === 'credits' ||
+          n === 'credit amount' ||
+          n === 'deposit' ||
+          n === 'deposits' ||
+          n === 'deposit amount' ||
+          n === 'inflow' ||
+          n === 'payment' ||
+          n === 'payments' ||
+          n === 'refund' ||
+          n === 'refunds' ||
+          n === 'payments and credits' ||
+          n === 'payments credits')
+      ) {
+        creditIdx = idx;
+      } else if (
+        balanceIdx === -1 &&
+        (n === 'balance' ||
+          n === 'running balance' ||
+          n === 'ending balance' ||
+          n === 'available balance' ||
+          n === 'ledger balance' ||
+          n === 'current balance' ||
+          n === 'closing balance' ||
+          n === 'account balance')
+      ) {
+        balanceIdx = idx;
+      } else if (
+        categoryIdx === -1 &&
+        (n === 'category' || n === 'transaction category' || n === 'spend category')
+      ) {
+        categoryIdx = idx;
+      }
+    });
+
+    // Pass 2: Handle "details" column (Chase uses "Details" for DEBIT/CREDIT when "Description" is present, or "Details" as description if no Description column exists)
+    norms.forEach((n, idx) => {
+      if (n === 'details') {
+        if (descIdx === -1) descIdx = idx;
+        else if (typeIdx === -1) typeIdx = idx;
+      }
+    });
+
+    const hasAmountOrSplit = amountIdx !== -1 || debitIdx !== -1 || creditIdx !== -1;
+    if (dateIdx !== -1 && descIdx !== -1 && hasAmountOrSplit) {
+      return {
+        hasHeader: true,
+        headerRowIndex: r,
+        accountIdx,
+        dateIdx,
+        descIdx,
+        typeIdx,
+        amountIdx,
+        debitIdx,
+        creditIdx,
+        balanceIdx,
+        categoryIdx,
+      };
+    }
+
+    // Track if row 0 looks like a CSV header row (all non-date text columns) that didn't match required columns
+    const rowHasAnyDate = row.some((cell) => normalizeStatementDate(cell) !== null);
+    if (r === 0 && !rowHasAnyDate && row.length >= 2) {
+      candidateUnexpectedHeader = row.join(', ');
+    }
+  }
+
+  // Fallback for headerless CSV rows: inspect the first row that contains a valid date cell
+  for (let r = 0; r < maxScan; r++) {
+    const row = rows[r];
+    if (row.length < 3) continue;
+
+    const foundDateIdx = row.findIndex((cell) => normalizeStatementDate(cell) !== null);
+    if (foundDateIdx === -1) continue;
+
+    // 3-column or 4-column standard headerless CSV starting with Date: Date, Description, [Category,] Amount
+    if (foundDateIdx === 0) {
+      return {
+        ...defaultMap,
+        dateIdx: 0,
+        descIdx: 1,
+        amountIdx: row.length - 1,
+      };
+    }
+
+    // 6-column headerless CSV where Date is column 2: Account, Description, Date, Type, Amount, Balance
+    if (foundDateIdx === 2 && row.length >= 5) {
+      return {
+        ...defaultMap,
+        accountIdx: 0,
+        descIdx: 1,
+        dateIdx: 2,
+        typeIdx: 3,
+        amountIdx: 4,
+        balanceIdx: row.length >= 6 ? 5 : -1,
+      };
+    }
+
+    // General headerless row with a date column
+    const typeCol = row.findIndex((cell, idx) =>
+      idx !== foundDateIdx && /^(debit|credit|dr|cr|withdrawal|deposit)$/i.test(cell.trim())
+    );
+    const numericCols: number[] = [];
+    row.forEach((cell, idx) => {
+      if (idx === foundDateIdx || idx === typeCol) return;
+      const cleaned = cell.replace(/[$,\s()+-]/g, '');
+      if (/^\d+(\.\d{1,2})?$/.test(cleaned) && (cell.includes('.') || idx > foundDateIdx)) {
+        numericCols.push(idx);
+      }
+    });
+    const textCols = row
+      .map((_, idx) => idx)
+      .filter((idx) => idx !== foundDateIdx && idx !== typeCol && !numericCols.includes(idx));
+
+    if (textCols.length > 0 && numericCols.length > 0) {
+      return {
+        ...defaultMap,
+        accountIdx: textCols.length > 1 ? textCols[0] : -1,
+        descIdx: textCols.length > 1 ? textCols[1] : textCols[0],
+        dateIdx: foundDateIdx,
+        typeIdx: typeCol,
+        amountIdx: numericCols[0],
+        balanceIdx: numericCols.length > 1 ? numericCols[1] : -1,
+      };
+    }
+  }
+
+  if (candidateUnexpectedHeader) {
+    return {
+      ...defaultMap,
+      unrecognizedHeaderLine: candidateUnexpectedHeader,
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Extracts the last 4 digits from an Account Number string or fallback filename.
+ */
+export function extractAccountLast4(
+  accountNumber?: string,
+  fallbackFilename?: string
+): string {
+  for (const source of [accountNumber, fallbackFilename]) {
+    if (!source) continue;
+    const allDigitGroups = source.match(/\d{4,}/g);
+    if (allDigitGroups && allDigitGroups.length > 0) {
+      const nonYearGroups = allDigitGroups.filter((g) => {
+        if (g.length !== 4) return true;
+        const yr = parseInt(g, 10);
+        return !(yr >= 2020 && yr <= 2035);
+      });
+      const chosenGroup =
+        nonYearGroups.length > 0
+          ? nonYearGroups[nonYearGroups.length - 1]
+          : allDigitGroups[allDigitGroups.length - 1];
+      return chosenGroup.slice(-4);
+    }
+  }
+  return '0000';
+}
+
+/**
+ * Normalizes a date string (YYYY-MM-DD, YYYY/MM/DD, MM/DD/YYYY, MM/DD/YY, MM-DD-YYYY, MM-DD-YY, or MM/DD) into YYYY-MM-DD.
  */
 export function normalizeStatementDate(rawDate: string): string | null {
   if (!rawDate) return null;
   const trimmed = rawDate
     .trim()
     .replace(/^["']|["']$/g, '')
-    .replace(/\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?$/i, '')
-    .replace(/T\d{2}:\d{2}:\d{2}.*$/i, '')
+    .split(/[T\s]/)[0]
     .trim();
 
   // YYYY-MM-DD or YYYY/MM/DD
@@ -2210,25 +2474,25 @@ export function normalizeStatementDate(rawDate: string): string | null {
     if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
       return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     }
+    return null;
   }
 
   // MM/DD/YYYY, MM/DD/YY, MM-DD-YYYY, MM-DD-YY
-  const mdyFull = trimmed.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})$/);
+  const mdyFull = trimmed.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2}|\d{4})$/);
   if (mdyFull) {
     const [, mStr, dStr, yRaw] = mdyFull;
     const m = parseInt(mStr, 10);
     const d = parseInt(dStr, 10);
-    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-      let year = yRaw;
-      if (yRaw.length === 2) {
-        const yy = parseInt(yRaw, 10);
-        year = yy >= 70 ? `19${yRaw}` : `20${yRaw}`;
-      }
-      return `${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+    let year = yRaw;
+    if (yRaw.length === 2) {
+      const twoDigit = parseInt(yRaw, 10);
+      year = twoDigit >= 80 ? `19${yRaw}` : `20${yRaw}`;
     }
+    return `${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   }
 
-  // MM/DD without year
+  // MM/DD (defaults to 2026)
   const mdOnly = trimmed.match(/^(\d{1,2})\/(\d{1,2})$/);
   if (mdOnly) {
     const [, mStr, dStr] = mdOnly;
@@ -2237,435 +2501,6 @@ export function normalizeStatementDate(rawDate: string): string | null {
     if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
       return `2026-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     }
-  }
-
-  return null;
-}
-
-interface ParsedCurrencyValue {
-  signedValue: number;
-  absValue: number;
-  hasExplicitMinus: boolean;
-  hasExplicitPlus: boolean;
-  trailingType: 'debit' | 'credit' | null;
-}
-
-function parseCurrencyField(raw: string): ParsedCurrencyValue | null {
-  if (!raw) return null;
-  const trimmed = raw.trim().replace(/^["']|["']$/g, '').trim();
-  if (!trimmed) return null;
-
-  let trailingType: 'debit' | 'credit' | null = null;
-  if (/\b(?:DR|DEBIT)\s*$/i.test(trimmed)) {
-    trailingType = 'debit';
-  } else if (/\b(?:CR|CREDIT)\s*$/i.test(trimmed)) {
-    trailingType = 'credit';
-  }
-
-  const hasParenNegative = /^\(.*\)$/.test(trimmed) || /^\$\(.*\)$/.test(trimmed);
-  const hasMinusSign = trimmed.startsWith('-') || trimmed.includes('-');
-  const hasExplicitMinus = hasParenNegative || hasMinusSign || trailingType === 'debit';
-  const hasExplicitPlus = trimmed.startsWith('+') || trailingType === 'credit';
-
-  const numericStr = trimmed
-    .replace(/\b(?:USD|DR|CR|DEBIT|CREDIT)\b/gi, '')
-    .replace(/[$,\s()+]/g, '')
-    .replace(/^-/, '');
-
-  if (!/^\d+(?:\.\d+)?$/.test(numericStr)) {
-    return null;
-  }
-
-  const parsed = parseFloat(numericStr);
-  if (!Number.isFinite(parsed)) return null;
-
-  const absValue = Number(Math.abs(parsed).toFixed(2));
-  const signedValue = hasExplicitMinus ? -absValue : absValue;
-
-  return {
-    signedValue,
-    absValue,
-    hasExplicitMinus,
-    hasExplicitPlus,
-    trailingType,
-  };
-}
-
-interface CsvColumnMapping {
-  headerRowIndex: number;
-  headers: string[];
-  accountCol: number;
-  dateCol: number;
-  descCol: number;
-  typeCol: number;
-  amountCol: number;
-  debitCol: number;
-  creditCol: number;
-  balanceCol: number;
-  categoryCol: number;
-  isBrokerageHoldingsCsv: boolean;
-}
-
-function detectCsvColumnMapping(rows: string[][]): {
-  mapping: CsvColumnMapping | null;
-  unrecognizedHeaders?: string[];
-} {
-  const maxHeaderScan = Math.min(rows.length, 15);
-  let candidateHeaderRow: string[] | undefined;
-
-  for (let r = 0; r < maxHeaderScan; r++) {
-    const row = rows[r];
-    if (row.length < 2) continue;
-
-    const normCells = row.map((c) =>
-      c
-        .toLowerCase()
-        .replace(/[^a-z0-9#/]+/g, ' ')
-        .trim()
-    );
-
-    // Check if this is a Brokerage Holdings CSV header (Ticker, Asset Name, Shares, Cost Basis, Current Price)
-    const hasTicker = normCells.some((h) => h === 'ticker' || h === 'symbol');
-    const hasShares = normCells.some((h) => h === 'shares' || h === 'quantity' || h === 'qty');
-    if (hasTicker && hasShares) {
-      return {
-        mapping: {
-          headerRowIndex: r,
-          headers: row,
-          accountCol: -1,
-          dateCol: -1,
-          descCol: -1,
-          typeCol: -1,
-          amountCol: -1,
-          debitCol: -1,
-          creditCol: -1,
-          balanceCol: -1,
-          categoryCol: -1,
-          isBrokerageHoldingsCsv: true,
-        },
-      };
-    }
-
-    let accountCol = -1;
-    let primaryDateCol = -1;
-    let secondaryDateCol = -1;
-    let primaryDescCol = -1;
-    let secondaryDescCol = -1;
-    let typeCol = -1;
-    let amountCol = -1;
-    let debitCol = -1;
-    let creditCol = -1;
-    let balanceCol = -1;
-    let categoryCol = -1;
-
-    normCells.forEach((h, idx) => {
-      if (!h) return;
-
-      if (
-        accountCol === -1 &&
-        (h === 'account number' ||
-          h === 'account #' ||
-          h === 'account no' ||
-          h === 'account num' ||
-          h === 'account id' ||
-          h === 'acct number' ||
-          h === 'acct #' ||
-          h === 'acct no' ||
-          h === 'acct' ||
-          h === 'account' ||
-          h === 'account name' ||
-          h === 'card number' ||
-          h === 'card no' ||
-          h === 'card #')
-      ) {
-        accountCol = idx;
-        return;
-      }
-
-      if (
-        primaryDateCol === -1 &&
-        (h === 'transaction date' ||
-          h === 'trans date' ||
-          h === 'txn date' ||
-          h === 'date' ||
-          h === 'activity date')
-      ) {
-        primaryDateCol = idx;
-        return;
-      }
-
-      if (
-        secondaryDateCol === -1 &&
-        (h === 'posted date' ||
-          h === 'post date' ||
-          h === 'posting date' ||
-          h === 'effective date' ||
-          h === 'settlement date' ||
-          h === 'value date' ||
-          h.endsWith(' date'))
-      ) {
-        secondaryDateCol = idx;
-        return;
-      }
-
-      if (
-        primaryDescCol === -1 &&
-        (h === 'transaction description' ||
-          h === 'trans description' ||
-          h === 'txn description' ||
-          h === 'description' ||
-          h === 'desc' ||
-          h === 'merchant' ||
-          h === 'merchant name' ||
-          h === 'payee' ||
-          h === 'payee name' ||
-          h === 'original description')
-      ) {
-        primaryDescCol = idx;
-        return;
-      }
-
-      if (
-        secondaryDescCol === -1 &&
-        (h === 'name' ||
-          h === 'memo' ||
-          h === 'narrative' ||
-          h === 'details' ||
-          h === 'particulars' ||
-          h === 'reference' ||
-          h.includes('description') ||
-          h.includes('merchant') ||
-          h.includes('payee'))
-      ) {
-        secondaryDescCol = idx;
-        return;
-      }
-
-      if (
-        typeCol === -1 &&
-        (h === 'transaction type' ||
-          h === 'trans type' ||
-          h === 'txn type' ||
-          h === 'type' ||
-          h === 'debit/credit' ||
-          h === 'credit/debit' ||
-          h === 'debit credit' ||
-          h === 'dr/cr' ||
-          h === 'cr/dr' ||
-          h === 'direction' ||
-          h === 'indicator' ||
-          h === 'entry type')
-      ) {
-        typeCol = idx;
-        return;
-      }
-
-      if (
-        balanceCol === -1 &&
-        (h === 'balance' ||
-          h === 'running balance' ||
-          h === 'ending balance' ||
-          h === 'available balance' ||
-          h === 'current balance' ||
-          h === 'ledger balance' ||
-          h === 'account balance' ||
-          h === 'statement balance' ||
-          h === 'closing balance' ||
-          h.endsWith(' balance'))
-      ) {
-        balanceCol = idx;
-        return;
-      }
-
-      if (
-        debitCol === -1 &&
-        (h === 'debit' ||
-          h === 'debits' ||
-          h === 'debit amount' ||
-          h === 'withdrawal' ||
-          h === 'withdrawals' ||
-          h === 'withdrawal amount' ||
-          h === 'charge' ||
-          h === 'charges' ||
-          h === 'outflow' ||
-          h === 'money out')
-      ) {
-        debitCol = idx;
-        return;
-      }
-
-      if (
-        creditCol === -1 &&
-        (h === 'credit' ||
-          h === 'credits' ||
-          h === 'credit amount' ||
-          h === 'deposit' ||
-          h === 'deposits' ||
-          h === 'deposit amount' ||
-          h === 'inflow' ||
-          h === 'money in')
-      ) {
-        creditCol = idx;
-        return;
-      }
-
-      if (
-        amountCol === -1 &&
-        (h === 'transaction amount' ||
-          h === 'trans amount' ||
-          h === 'txn amount' ||
-          h === 'amount' ||
-          h === 'amt' ||
-          h === 'amount usd' ||
-          h === 'usd amount' ||
-          h === 'net amount' ||
-          h === 'dollar amount' ||
-          h.includes('amount'))
-      ) {
-        amountCol = idx;
-        return;
-      }
-
-      if (
-        categoryCol === -1 &&
-        (h === 'category' || h === 'transaction category' || h === 'spend category')
-      ) {
-        categoryCol = idx;
-      }
-    });
-
-    const dateCol = primaryDateCol !== -1 ? primaryDateCol : secondaryDateCol;
-    let descCol = primaryDescCol !== -1 ? primaryDescCol : secondaryDescCol;
-    const hasAmountOrSplit = amountCol !== -1 || debitCol !== -1 || creditCol !== -1;
-
-    if (dateCol !== -1 && hasAmountOrSplit) {
-      if (descCol === -1) {
-        const usedCols = new Set([
-          accountCol,
-          dateCol,
-          typeCol,
-          amountCol,
-          debitCol,
-          creditCol,
-          balanceCol,
-          categoryCol,
-        ]);
-        for (let c = 0; c < row.length; c++) {
-          if (!usedCols.has(c)) {
-            descCol = c;
-            break;
-          }
-        }
-      }
-      if (descCol !== -1) {
-        return {
-          mapping: {
-            headerRowIndex: r,
-            headers: row,
-            accountCol,
-            dateCol,
-            descCol,
-            typeCol,
-            amountCol,
-            debitCol,
-            creditCol,
-            balanceCol,
-            categoryCol,
-            isBrokerageHoldingsCsv: false,
-          },
-        };
-      }
-    }
-
-    // Track first row that looks like a header row (contains letters, no valid date cell)
-    if (
-      !candidateHeaderRow &&
-      row.length >= 2 &&
-      !row.some((cell) => normalizeStatementDate(cell) !== null) &&
-      row.some((cell) => /[a-zA-Z]/.test(cell))
-    ) {
-      candidateHeaderRow = row;
-    }
-  }
-
-  // Fallback for headerless CSV data rows: inspect the first row with a valid date
-  for (let r = 0; r < maxHeaderScan; r++) {
-    const row = rows[r];
-    if (row.length < 3) continue;
-    const dateIdx = row.findIndex((cell) => normalizeStatementDate(cell) !== null);
-    if (dateIdx === -1) continue;
-
-    // 6-column headerless bank export: Account, Description, Date, Type, Amount, Balance
-    if (
-      row.length >= 6 &&
-      dateIdx === 2 &&
-      /^(debit|credit|dr|cr|withdrawal|deposit|pos|ach|check)$/i.test(row[3].trim())
-    ) {
-      return {
-        mapping: {
-          headerRowIndex: -1,
-          headers: [],
-          accountCol: 0,
-          descCol: 1,
-          dateCol: 2,
-          typeCol: 3,
-          amountCol: 4,
-          debitCol: -1,
-          creditCol: -1,
-          balanceCol: 5,
-          categoryCol: -1,
-          isBrokerageHoldingsCsv: false,
-        },
-      };
-    }
-
-    // Standard headerless CSV starting with Date in col 0: Date, Description, ..., Amount
-    if (dateIdx === 0) {
-      const lastAmt = parseCurrencyField(row[row.length - 1]);
-      if (lastAmt !== null) {
-        return {
-          mapping: {
-            headerRowIndex: -1,
-            headers: [],
-            accountCol: -1,
-            dateCol: 0,
-            descCol: 1,
-            typeCol:
-              row.length >= 4 && /^(debit|credit|dr|cr)$/i.test(row[2].trim()) ? 2 : -1,
-            amountCol: row.length - 1,
-            debitCol: -1,
-            creditCol: -1,
-            balanceCol: -1,
-            categoryCol: -1,
-            isBrokerageHoldingsCsv: false,
-          },
-        };
-      }
-    }
-  }
-
-  return {
-    mapping: null,
-    unrecognizedHeaders: candidateHeaderRow,
-  };
-}
-
-function classifyTransactionTypeFromColumn(rawTypeCell: string): 'expense' | 'income' | null {
-  const norm = (rawTypeCell || '').trim().toLowerCase();
-  if (!norm) return null;
-  if (
-    /\b(debit|dr|withdrawal|purchase|sale|payment|check|fee|charge|pos|outflow|ach\s*debit|card)\b/i.test(
-      norm
-    )
-  ) {
-    return 'expense';
-  }
-  if (
-    /\b(credit|cr|deposit|refund|interest|dividend|payroll|inflow|ach\s*credit)\b/i.test(
-      norm
-    )
-  ) {
-    return 'income';
   }
   return null;
 }
@@ -2682,7 +2517,7 @@ export function parseCSVStatementLinesLocally(
   parsedByRule: ParsedStatementItem[];
   unmatchedLines: Array<{ date: string; rawDescription: string; amount: number; type: 'expense' | 'income' }>;
 } {
-  const deterministic = parseStatementTextDeterministically(csvText, rules, activeCategories);
+  const result = parseStatementTextDeterministically(csvText, rules, activeCategories);
   const parsedByRule: ParsedStatementItem[] = [];
   const unmatchedLines: Array<{
     date: string;
@@ -2691,14 +2526,14 @@ export function parseCSVStatementLinesLocally(
     type: 'expense' | 'income';
   }> = [];
 
-  deterministic.transactions.forEach((tx, i) => {
+  result.transactions.forEach((tx, idx) => {
     if (tx.matchedByRule) {
       const isDup = isDuplicateTransaction(
         { date: tx.date, amount: tx.amount, cleanMerchant: tx.cleanMerchant },
         existingTransactions
       );
       parsedByRule.push({
-        id: `stmt-rule-${i}-${Date.now()}`,
+        id: `stmt-rule-${idx}-${Date.now()}`,
         date: tx.date,
         rawDescription: tx.rawDescription,
         cleanMerchant: tx.cleanMerchant,
@@ -2723,17 +2558,217 @@ export function parseCSVStatementLinesLocally(
 }
 
 /**
+ * Detects credit card bill payment descriptions so payments are classified as neutral
+ * `payment` / `Transfer` (neither spending nor earned income).
+ */
+export function isCreditCardPaymentDescription(
+  rawDescription: string,
+  cleanMerchant = ''
+): boolean {
+  const combined = `${rawDescription || ''} ${cleanMerchant || ''}`.toUpperCase();
+  return (
+    /\bPAYMENT\s*[-–—]?\s*THANK\s*YOU\b/.test(combined) ||
+    /\bTHANK\s*YOU\s*[-–—]?\s*PAYMENT\b/.test(combined) ||
+    /\bPMT\s*[-–—]?\s*THANK\s*YOU\b/.test(combined) ||
+    /\bONLINE\s+(?:ACH\s+)?PAYMENT\b/.test(combined) ||
+    /\bAUTOMATIC\s+PAYMENT\b/.test(combined) ||
+    /\bMOBILE\s+PAYMENT\b/.test(combined) ||
+    /\bDIRECT\s*PAY\b/.test(combined) ||
+    /\bAUTOPAY\b/.test(combined) ||
+    /\bE-?PAYMENT\b/.test(combined) ||
+    /\bWEB\s+PAYMENT\b/.test(combined) ||
+    /\bELECTRONIC\s+PAYMENT\b/.test(combined) ||
+    /\bPAYMENT\s+RECEIVED\b/.test(combined) ||
+    /\bCREDIT\s+CARD\s+PAYMENT\b/.test(combined)
+  );
+}
+
+/**
+ * Determines whether a statement import should use Credit Card sign & refund conventions.
+ * Explicit non-credit accountType ('cash' | 'investment') always returns false.
+ */
+export function isCreditCardStatementContext(options?: {
+  accountType?: Account['type'];
+  fileName?: string;
+  rawText?: string;
+}): boolean {
+  if (options?.accountType === 'credit') return true;
+  if (options?.accountType === 'cash' || options?.accountType === 'investment') {
+    return false;
+  }
+  const fileLower = (options?.fileName || '').toLowerCase();
+  const textSample = (options?.rawText || '').slice(0, 2500).toLowerCase();
+  if (
+    /\b(credit\s*card|amex|american\s+express|sapphire|freedom|venture|double\s*cash|discover\s+card|mastercard|visa\s+signature)\b/.test(
+      fileLower
+    )
+  ) {
+    return true;
+  }
+  if (
+    /\b(payments\s+and\s+other\s+credits|purchases\s+and\s+adjustments|minimum\s+payment\s+due|credit\s+limit|cardmember|payment\s*[-–—]?\s*thank\s*you|new\s+charges)\b/.test(
+      textSample
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Normalizes a raw CSV or PDF currency string BEFORE stripping symbols:
+ * - Parentheses `(45.00)` or `($45.00)` -> negative
+ * - Trailing minus `45.00-` or `$45.00-` -> negative
+ * - Leading minus `-45.00` or `-$45.00` or `$-45.00` -> negative
+ * - `CR` / `CREDIT` suffix `45.00 CR` -> `isCrSuffix: true`
+ * - `DR` / `DEBIT` suffix `45.00 DR` -> `isDrSuffix: true`
+ * - Leading plus `+45.00` or `+$45.00` -> `hasExplicitPlus: true`
+ */
+export function parseRawStatementAmount(rawStr: string): {
+  amount: number;
+  hasExplicitPlus: boolean;
+  hasExplicitMinus: boolean;
+  isCrSuffix: boolean;
+  isDrSuffix: boolean;
+} | null {
+  const trimmed = (rawStr || '').trim();
+  if (!trimmed) return null;
+
+  const isCrSuffix = /\b(?:CR|CREDIT)\s*$/i.test(trimmed) || /\d\s*CR$/i.test(trimmed);
+  const isDrSuffix = /\b(?:DR|DEBIT)\s*$/i.test(trimmed) || /\d\s*DR$/i.test(trimmed);
+
+  const withoutSuffix = trimmed.replace(/\s*(?:CR|CREDIT|DR|DEBIT)\s*$/i, '').trim();
+  const isParenNeg = /^\(?\$?\s*\([^)]+\)\s*\)?$/.test(withoutSuffix) ||
+    (withoutSuffix.startsWith('(') && withoutSuffix.endsWith(')'));
+  const isTrailingMinus = /-\s*$/.test(withoutSuffix);
+  const isLeadingMinus = /^-|^\$-/.test(withoutSuffix);
+  const hasExplicitMinus = isParenNeg || isTrailingMinus || isLeadingMinus;
+  const hasExplicitPlus = !hasExplicitMinus && /^\+|^\$\+/.test(withoutSuffix);
+
+  const numericStr = withoutSuffix.replace(/[$,\s()+-]/g, '');
+  if (!/^\d+(?:\.\d+)?$/.test(numericStr)) return null;
+  const parsed = parseFloat(numericStr);
+  if (!Number.isFinite(parsed) || parsed === 0) return null;
+
+  return {
+    amount: Math.abs(Number(parsed.toFixed(2))),
+    hasExplicitPlus,
+    hasExplicitMinus,
+    isCrSuffix,
+    isDrSuffix,
+  };
+}
+
+/**
+ * Updates a single parsed statement preview row to a user-selected role (`expense`, `refund`, `payment`, `income`).
+ */
+export function setParsedImportItemRole(
+  item: ParsedStatementItem,
+  nextRole: ImportTransactionRole,
+  activeCategories: string[] = DEFAULT_CATEGORIES
+): ParsedStatementItem {
+  const categories = activeCategories.length > 0 ? activeCategories : DEFAULT_CATEGORIES;
+  const isIncomeOrTransferCat = (cat: string) =>
+    normalizeCategoryKey(cat) === 'transfer' || getBudgetCategoryMeta(cat).kind === 'income';
+
+  if (nextRole === 'payment') {
+    return {
+      ...item,
+      type: 'income',
+      category: 'Transfer',
+      isReimbursement: undefined,
+      reimbursementNote: undefined,
+      importRole: 'payment',
+    };
+  }
+
+  if (nextRole === 'refund') {
+    const resolvedCategory = isIncomeOrTransferCat(item.category)
+      ? inferCategoryFromMerchant(item.rawDescription, item.cleanMerchant, 'expense', categories)
+      : item.category;
+    return {
+      ...item,
+      type: 'income',
+      category: resolvedCategory,
+      isReimbursement: true,
+      reimbursementNote: item.reimbursementNote || 'Credit card refund',
+      importRole: 'refund',
+    };
+  }
+
+  if (nextRole === 'income') {
+    const resolvedCategory =
+      !isIncomeOrTransferCat(item.category) || normalizeCategoryKey(item.category) === 'transfer'
+        ? inferCategoryFromMerchant(item.rawDescription, item.cleanMerchant, 'income', categories)
+        : item.category;
+    return {
+      ...item,
+      type: 'income',
+      category: resolvedCategory,
+      isReimbursement: undefined,
+      reimbursementNote: undefined,
+      importRole: 'income',
+    };
+  }
+
+  // expense
+  const resolvedCategory = isIncomeOrTransferCat(item.category)
+    ? inferCategoryFromMerchant(item.rawDescription, item.cleanMerchant, 'expense', categories)
+    : item.category;
+  return {
+    ...item,
+    type: 'expense',
+    category: resolvedCategory,
+    isReimbursement: undefined,
+    reimbursementNote: undefined,
+    importRole: 'expense',
+  };
+}
+
+/**
+ * Inverts every non-payment row in a statement import preview between `expense` and `refund`
+ * (keeping CC Payments / Transfers intact).
+ */
+export function flipParsedImportItemsChargesAndRefunds(
+  items: ParsedStatementItem[],
+  activeCategories: string[] = DEFAULT_CATEGORIES
+): ParsedStatementItem[] {
+  return items.map((item) => {
+    const currentRole: ImportTransactionRole =
+      item.importRole ||
+      (normalizeCategoryKey(item.category) === 'transfer'
+        ? 'payment'
+        : item.isReimbursement
+        ? 'refund'
+        : item.type === 'income'
+        ? 'refund'
+        : 'expense');
+
+    if (currentRole === 'payment') {
+      return item;
+    }
+
+    const flippedRole: ImportTransactionRole =
+      currentRole === 'expense' ? 'refund' : 'expense';
+    return setParsedImportItemRole(item, flippedRole, activeCategories);
+  });
+}
+
+/**
  * Deterministic Local Statement & CSV Parser:
- * Parses RFC-4180 CSV bank exports across major formats (including 6-column
- * Account Number, Transaction Description, Transaction Date, Transaction Type, Transaction Amount, Balance;
- * standard Date, Description, Amount; and Posted Date, Payee, Debit, Credit) as well as free-form
- * PDF statement text lines. Extracts Beginning/Ending Balance, Statement Period, and Account Last 4.
+ * Parses RFC-4180 CSV exports (6-column bank exports, split Debit/Credit or Charges/Credits,
+ * Chase negative-charge CC exports, Amex/Capital One/Citi/Discover positive-charge CC exports)
+ * as well as free-form / PDF statement lines (with section headers, parentheses, trailing minus,
+ * and CR suffixes), cleanly distinguishing Expenses, Merchant Refunds, and CC Payments.
  */
 export function parseStatementTextDeterministically(
   statementText: string,
   rules: MerchantRule[],
   activeCategories: string[] = DEFAULT_CATEGORIES,
-  sourceFileName?: string
+  options?: {
+    accountType?: Account['type'];
+    fileName?: string;
+  }
 ): {
   metadata: ParsedStatementMetadata;
   transactions: Array<{
@@ -2745,15 +2780,21 @@ export function parseStatementTextDeterministically(
     category: string;
     matchedByRule: boolean;
     knownMerchant: boolean;
+    isReimbursement?: boolean;
+    reimbursementNote?: string;
+    importRole?: ImportTransactionRole;
   }>;
   holdings: InvestmentHolding[];
   ruleMatchedCount: number;
   unknownMerchantLines: string[];
+  parseErrorReason?: string;
+  isCreditCardImport?: boolean;
+  detectedSignConvention?: 'positive_charges' | 'negative_charges' | 'split_columns' | 'bank_standard';
 } {
   const categories = activeCategories.length > 0 ? activeCategories : DEFAULT_CATEGORIES;
   const text = (statementText || '').trim();
 
-  // 1. Extract Statement Header Metadata from free-form text if present
+  // 1. Extract Free-Text Statement Header Metadata (if present)
   const metadata: ParsedStatementMetadata = {};
 
   const begMatch = text.match(
@@ -2769,7 +2810,10 @@ export function parseStatementTextDeterministically(
   );
   if (endMatch) {
     const val = parseFloat(endMatch[1].replace(/,/g, ''));
-    if (Number.isFinite(val)) metadata.endingBalance = Number(val.toFixed(2));
+    if (Number.isFinite(val)) {
+      metadata.endingBalance = Number(val.toFixed(2));
+      metadata.mostRecentBalance = Number(val.toFixed(2));
+    }
   }
 
   const periodMatch = text.match(
@@ -2782,12 +2826,331 @@ export function parseStatementTextDeterministically(
   const acctMatch = text.match(
     /\b(?:Account(?:\s+Number|\s+#)?|Acct(?:\s+#)?)[:\s]+([*•X0-9-]{4,})/i
   );
-  if (acctMatch && !/^Account\s+Number\s*,/i.test(acctMatch[0])) {
+  if (acctMatch && !/^transaction/i.test(acctMatch[1])) {
     metadata.accountNumber = acctMatch[1].trim();
-    const extracted4 = extractAccountLast4(metadata.accountNumber, sourceFileName);
-    if (extracted4) metadata.accountLast4 = extracted4;
+    metadata.accountLast4 = extractAccountLast4(metadata.accountNumber);
   }
 
+  interface IntermediateRow {
+    normalizedDate: string;
+    rawDescription: string;
+    amount: number;
+    hasExplicitPlus: boolean;
+    hasExplicitMinus: boolean;
+    isCrSuffix: boolean;
+    isDrSuffix: boolean;
+    explicitType: 'debit' | 'credit' | 'refund' | 'payment' | null;
+    fromSplitColumn: boolean;
+    pdfSection: 'charges' | 'credits' | 'payments' | null;
+    explicitCategory?: string;
+    sourceLine: string;
+  }
+
+  const rawParsedRows: IntermediateRow[] = [];
+
+  // 2. First attempt structured RFC-4180 CSV parsing with flexible header detection
+  const csvRows = parseRfc4180CsvRows(text);
+  const csvMap = detectCsvColumnMap(csvRows);
+  let parseErrorReason: string | undefined;
+  let usedSplitColumns = false;
+
+  if (csvMap && csvMap.unrecognizedHeaderLine) {
+    parseErrorReason = `Unrecognized CSV headers: "${csvMap.unrecognizedHeaderLine}". Expected columns for Date, Description/Payee, and Amount (or Debit/Credit).`;
+  } else if (csvMap && csvMap.dateIdx !== -1 && csvMap.descIdx !== -1) {
+    const startRow = csvMap.hasHeader ? csvMap.headerRowIndex + 1 : 0;
+    const rowBalances: Array<{ date: string; rowIndex: number; balance: number }> = [];
+    const hasSplitColumns = csvMap.debitIdx !== -1 && csvMap.creditIdx !== -1;
+
+    for (let r = startRow; r < csvRows.length; r++) {
+      const row = csvRows[r];
+      if (row.length <= Math.max(csvMap.dateIdx, csvMap.descIdx)) continue;
+
+      const normalizedDate = normalizeStatementDate(row[csvMap.dateIdx] || '');
+      if (!normalizedDate) continue;
+
+      const rawDescription = (row[csvMap.descIdx] || '').trim();
+      if (!rawDescription) continue;
+
+      // Extract Account Number / Last 4 digits if Account Number column is present
+      if (csvMap.accountIdx !== -1 && row[csvMap.accountIdx]) {
+        const rawAcctCell = row[csvMap.accountIdx].trim();
+        if (rawAcctCell) {
+          if (!metadata.accountNumber) {
+            metadata.accountNumber = rawAcctCell;
+          }
+          if (!metadata.accountLast4) {
+            const l4 = extractAccountLast4(rawAcctCell);
+            if (l4 !== '0000' || /\d{4}/.test(rawAcctCell)) {
+              metadata.accountLast4 = l4;
+            }
+          }
+        }
+      }
+
+      // Extract Balance column if present
+      if (csvMap.balanceIdx !== -1 && row[csvMap.balanceIdx] !== undefined) {
+        const rawBalStr = row[csvMap.balanceIdx].trim();
+        if (rawBalStr) {
+          const parsedBal = parseRawStatementAmount(rawBalStr);
+          if (parsedBal) {
+            rowBalances.push({
+              date: normalizedDate,
+              rowIndex: r,
+              balance: Number(
+                (parsedBal.hasExplicitMinus ? -parsedBal.amount : parsedBal.amount).toFixed(2)
+              ),
+            });
+          }
+        }
+      }
+
+      // Determine Transaction Type from explicit Type column
+      let explicitType: 'debit' | 'credit' | 'refund' | 'payment' | null = null;
+      if (csvMap.typeIdx !== -1 && row[csvMap.typeIdx]) {
+        const rawType = row[csvMap.typeIdx].trim();
+        if (/\b(payment|pmt|autopay)\b/i.test(rawType)) {
+          explicitType = 'payment';
+        } else if (
+          /\b(return|refund|adjustment|rebate|cashback|cash\s*back|reward)\b/i.test(rawType)
+        ) {
+          explicitType = 'refund';
+        } else if (
+          /\b(debit|dr|withdrawal|outflow|purchase|sale|check|fee|charge|pos)\b/i.test(rawType)
+        ) {
+          explicitType = 'debit';
+        } else if (
+          /\b(credit|cr|deposit|inflow|dividend|interest|payroll)\b/i.test(rawType)
+        ) {
+          explicitType = 'credit';
+        }
+      }
+
+      // Check separate Debit/Charges & Credit/Credits columns FIRST when present
+      let rawAmtStr = '';
+      let fromSplitColumn = false;
+      if (hasSplitColumns || (csvMap.amountIdx === -1 && (csvMap.debitIdx !== -1 || csvMap.creditIdx !== -1))) {
+        const debitCell =
+          csvMap.debitIdx !== -1 && row[csvMap.debitIdx] ? row[csvMap.debitIdx].trim() : '';
+        const creditCell =
+          csvMap.creditIdx !== -1 && row[csvMap.creditIdx] ? row[csvMap.creditIdx].trim() : '';
+        const debitParsed = parseRawStatementAmount(debitCell);
+        const creditParsed = parseRawStatementAmount(creditCell);
+        if (debitParsed) {
+          rawAmtStr = debitCell;
+          explicitType = explicitType || 'debit';
+          fromSplitColumn = true;
+          usedSplitColumns = true;
+        } else if (creditParsed) {
+          rawAmtStr = creditCell;
+          explicitType = explicitType || 'credit';
+          fromSplitColumn = true;
+          usedSplitColumns = true;
+        }
+      }
+
+      if (!rawAmtStr && csvMap.amountIdx !== -1 && row[csvMap.amountIdx] !== undefined) {
+        rawAmtStr = row[csvMap.amountIdx].trim();
+      }
+
+      if (!rawAmtStr) continue;
+
+      const parsedAmt = parseRawStatementAmount(rawAmtStr);
+      if (!parsedAmt) continue;
+
+      const explicitCategory =
+        csvMap.categoryIdx !== -1 && row[csvMap.categoryIdx]
+          ? row[csvMap.categoryIdx].trim()
+          : undefined;
+
+      rawParsedRows.push({
+        normalizedDate,
+        rawDescription,
+        amount: parsedAmt.amount,
+        hasExplicitPlus: parsedAmt.hasExplicitPlus,
+        hasExplicitMinus: parsedAmt.hasExplicitMinus,
+        isCrSuffix: parsedAmt.isCrSuffix,
+        isDrSuffix: parsedAmt.isDrSuffix,
+        explicitType,
+        fromSplitColumn,
+        pdfSection: null,
+        explicitCategory,
+        sourceLine: row.join(','),
+      });
+    }
+
+    // Populate mostRecentBalance & endingBalance/beginningBalance from CSV Balance column
+    if (rowBalances.length > 0) {
+      const firstDate = rowBalances[0].date;
+      const lastDate = rowBalances[rowBalances.length - 1].date;
+      const isDescendingOrder = firstDate >= lastDate;
+
+      const sortedByRecency = [...rowBalances].sort((a, b) => {
+        if (a.date !== b.date) {
+          return b.date.localeCompare(a.date);
+        }
+        return isDescendingOrder ? a.rowIndex - b.rowIndex : b.rowIndex - a.rowIndex;
+      });
+
+      const mostRecent = sortedByRecency[0].balance;
+      const earliest = sortedByRecency[sortedByRecency.length - 1].balance;
+      metadata.mostRecentBalance = mostRecent;
+      if (metadata.endingBalance === undefined) {
+        metadata.endingBalance = mostRecent;
+      }
+      if (metadata.beginningBalance === undefined && sortedByRecency.length > 1) {
+        metadata.beginningBalance = earliest;
+      }
+    }
+
+    if (rawParsedRows.length === 0 && csvMap.hasHeader) {
+      parseErrorReason = `No valid transaction rows could be parsed under headers (${csvRows[csvMap.headerRowIndex].join(', ')}). Check that your Date column uses MM/DD/YY, MM/DD/YYYY, or YYYY-MM-DD and Transaction Amount is non-zero.`;
+    }
+  }
+
+  // 3. If not a structured CSV (or 0 rows found), scan free-form / PDF statement lines with section tracking
+  if (rawParsedRows.length === 0) {
+    const lines = text
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+
+    let activePdfSection: 'charges' | 'credits' | 'payments' | null = null;
+
+    for (const line of lines) {
+      // Detect PDF credit card statement section headers
+      if (
+        /^(?:payments\s+(?:and|&)\s+other\s+credits|payments\s+(?:and|&)\s+credits|account\s+payments|payments)\b[:\s]*$/i.test(
+          line
+        )
+      ) {
+        activePdfSection = 'payments';
+        continue;
+      }
+      if (
+        /^(?:other\s+credits|credits|refunds|returns|credits\s+(?:and|&)\s+refunds|merchandise\s+credits|adjustments|credits\s+(?:and|&)\s+adjustments)\b[:\s]*$/i.test(
+          line
+        )
+      ) {
+        activePdfSection = 'credits';
+        continue;
+      }
+      if (
+        /^(?:purchases|new\s+charges|charges|purchase\s+activity|standard\s+purchases|debits|purchases\s+(?:and|&)\s+adjustments|account\s+activity|transactions)\b[:\s]*$/i.test(
+          line
+        )
+      ) {
+        activePdfSection = 'charges';
+        continue;
+      }
+
+      if (
+        /^(date|trans(action)?\s*date|posted|beginning\s+balance|ending\s+balance|statement\s+period|account\s+number|chase\s+|summary|total|ticker\s*,)/i.test(
+          line
+        )
+      ) {
+        continue;
+      }
+
+      // Match leading date, description, and trailing amount supporting -$45.00, +$45.00, ($45.00), 45.00-, and 45.00 CR/DR
+      const stmtRowMatch = line.match(
+        /^(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s+(.+?)\s+([+-]?\$?\(?[+-]?\$?[0-9,]+(?:\.\d{1,2})?\)?-?(?:\s*(?:CR|DR|CREDIT|DEBIT))?)$/i
+      );
+      if (!stmtRowMatch) continue;
+
+      const normalizedDate = normalizeStatementDate(stmtRowMatch[1]);
+      const rawDescription = stmtRowMatch[2].trim();
+      const amountStr = stmtRowMatch[3].trim();
+      if (!normalizedDate || !rawDescription || !amountStr) continue;
+
+      const parsedAmt = parseRawStatementAmount(amountStr);
+      if (!parsedAmt) continue;
+
+      rawParsedRows.push({
+        normalizedDate,
+        rawDescription,
+        amount: parsedAmt.amount,
+        hasExplicitPlus: parsedAmt.hasExplicitPlus,
+        hasExplicitMinus: parsedAmt.hasExplicitMinus,
+        isCrSuffix: parsedAmt.isCrSuffix,
+        isDrSuffix: parsedAmt.isDrSuffix,
+        explicitType: null,
+        fromSplitColumn: false,
+        pdfSection: activePdfSection,
+        sourceLine: line,
+      });
+    }
+  }
+
+  // 4. Determine Credit Card context & auto-detect single-column sign convention
+  const isCreditCardImport = isCreditCardStatementContext({
+    accountType: options?.accountType,
+    fileName: options?.fileName,
+    rawText: text,
+  });
+
+  let detectedSignConvention:
+    | 'positive_charges'
+    | 'negative_charges'
+    | 'split_columns'
+    | 'bank_standard' = usedSplitColumns
+    ? 'split_columns'
+    : 'bank_standard';
+
+  if (isCreditCardImport && !usedSplitColumns) {
+    // Inspect non-payment, non-explicit-refund merchant rows to infer Chase (majority negative charges)
+    // vs Amex / Capital One / Citi / Discover (majority positive charges)
+    let negMerchantCount = 0;
+    let posMerchantCount = 0;
+    let paymentHasMinus = false;
+    let paymentHasPositive = false;
+    const hasPdfSections = rawParsedRows.some((r) => r.pdfSection !== null);
+
+    for (const r of rawParsedRows) {
+      const clean = cleanRawMerchantName(r.rawDescription);
+      const isPmt =
+        r.explicitType === 'payment' || isCreditCardPaymentDescription(r.rawDescription, clean);
+      if (isPmt) {
+        if (r.hasExplicitMinus) paymentHasMinus = true;
+        else if (!r.isCrSuffix) paymentHasPositive = true;
+        continue;
+      }
+      if (
+        r.isCrSuffix ||
+        r.isDrSuffix ||
+        r.explicitType === 'refund' ||
+        r.explicitType === 'credit' ||
+        r.pdfSection === 'credits' ||
+        r.pdfSection === 'payments'
+      ) {
+        continue;
+      }
+      // Exclude obvious merchant return/refund lines from voting as charges
+      if (/\b(return|refund|credit|rebate|cashback|credit\s+adj)\b/i.test(r.rawDescription)) {
+        continue;
+      }
+      if (r.hasExplicitMinus) negMerchantCount++;
+      else posMerchantCount++;
+    }
+
+    const totalMerchantSignRows = negMerchantCount + posMerchantCount;
+    if (totalMerchantSignRows > 0) {
+      const negRatio = negMerchantCount / totalMerchantSignRows;
+      const posRatio = posMerchantCount / totalMerchantSignRows;
+      if (negRatio > 0.6 && !hasPdfSections) {
+        detectedSignConvention = 'negative_charges';
+      } else if (posRatio > 0.6 || hasPdfSections) {
+        detectedSignConvention = 'positive_charges';
+      } else if (paymentHasPositive && !paymentHasMinus) {
+        detectedSignConvention = 'negative_charges';
+      } else {
+        detectedSignConvention = 'positive_charges';
+      }
+    } else {
+      detectedSignConvention = 'positive_charges';
+    }
+  }
+
+  // 5. Materialize finalized transactions with Expense / Refund / CC Payment / Income roles
   const transactions: Array<{
     date: string;
     rawDescription: string;
@@ -2797,89 +3160,155 @@ export function parseStatementTextDeterministically(
     category: string;
     matchedByRule: boolean;
     knownMerchant: boolean;
+    isReimbursement?: boolean;
+    reimbursementNote?: string;
+    importRole?: ImportTransactionRole;
   }> = [];
   const unknownMerchantLines: string[] = [];
 
-  const appendTransaction = (params: {
-    normalizedDate: string;
-    rawDescription: string;
-    amount: number;
-    explicitType: 'expense' | 'income' | null;
-    hasExplicitMinus: boolean;
-    hasExplicitPlus: boolean;
-    csvHasSignedNegatives: boolean;
-    csvCategoryHint?: string;
-    sourceLine: string;
-  }) => {
+  for (const row of rawParsedRows) {
     const {
       normalizedDate,
       rawDescription,
       amount,
-      explicitType,
-      hasExplicitMinus,
       hasExplicitPlus,
-      csvHasSignedNegatives,
-      csvCategoryHint,
+      hasExplicitMinus,
+      isCrSuffix,
+      isDrSuffix,
+      explicitType,
+      fromSplitColumn,
+      pdfSection,
+      explicitCategory,
       sourceLine,
-    } = params;
-
-    if (!normalizedDate || !rawDescription || !Number.isFinite(amount) || amount <= 0) {
-      return;
-    }
+    } = row;
 
     const fallbackClean = cleanRawMerchantName(rawDescription);
     const ruleHit = matchMerchantRule(rawDescription, fallbackClean, rules);
-    const isTransfer =
+    const isInternalTransfer =
       isInternalTransferDescription(rawDescription, fallbackClean) ||
       ruleHit?.category === 'Transfer';
+    const isCcPaymentKeyword = isCreditCardPaymentDescription(rawDescription, fallbackClean);
+    const isCcPayment =
+      isCreditCardImport && (explicitType === 'payment' || isCcPaymentKeyword);
 
     const hasIncomeKeyword =
-      !isTransfer &&
-      /\b(workada|workday|adp|gusto|paychex|payroll|direct\s+dep|direct\s+deposit|ach\s+deposit|ach\s+credit|salary|dividend|refund|interest\s+payment|employer|deposit)\b/i.test(
+      !isInternalTransfer &&
+      !isCcPayment &&
+      /\b(workada|paycheck|payroll|direct\s+dep|ach\s+deposit|ach\s+credit|salary|dividend|refund|interest\s+payment)\b/i.test(
         rawDescription
       );
 
-    let type: 'expense' | 'income';
-    if (explicitType) {
-      type = explicitType;
-    } else if (isTransfer) {
-      type = hasExplicitPlus && !hasExplicitMinus ? 'income' : 'expense';
-    } else if (hasExplicitMinus) {
-      type = 'expense';
-    } else if (
-      hasExplicitPlus ||
-      hasIncomeKeyword ||
-      (ruleHit && resolveCategoryMetadata(ruleHit.category).isIncome)
-    ) {
+    let type: 'expense' | 'income' = 'expense';
+    let isReimbursement = false;
+    let reimbursementNote: string | undefined;
+    let importRole: ImportTransactionRole = 'expense';
+
+    if (isCcPayment) {
+      // Credit Card bill payment: neutral Transfer, reduces CC balance owed
       type = 'income';
-    } else if (csvHasSignedNegatives) {
-      // In a signed CSV where outflows are negative (-14.75) and inflows are unsigned positive (2500.00)
-      type = 'income';
+      importRole = 'payment';
+      isReimbursement = false;
+    } else if (isInternalTransfer) {
+      importRole = 'payment';
+      if (explicitType === 'credit') {
+        type = 'income';
+      } else if (explicitType === 'debit') {
+        type = 'expense';
+      } else {
+        type = hasExplicitPlus && !hasExplicitMinus ? 'income' : 'expense';
+      }
+    } else if (isCreditCardImport) {
+      // Credit Card row (non-payment): classify as Expense vs Merchant Refund/Credit
+      let isRefund = false;
+      if (explicitType === 'refund' || explicitType === 'credit') {
+        isRefund = true;
+      } else if (explicitType === 'debit') {
+        isRefund = false;
+      } else if (isCrSuffix) {
+        isRefund = true;
+      } else if (isDrSuffix) {
+        isRefund = false;
+      } else if (pdfSection === 'credits' || pdfSection === 'payments') {
+        isRefund = true;
+      } else if (pdfSection === 'charges') {
+        isRefund =
+          detectedSignConvention === 'positive_charges'
+            ? hasExplicitMinus
+            : !hasExplicitMinus && hasExplicitPlus;
+      } else if (!fromSplitColumn) {
+        if (detectedSignConvention === 'negative_charges') {
+          // Chase credit card convention: negative = expense, positive = refund
+          isRefund = !hasExplicitMinus;
+        } else {
+          // Amex / Capital One / Citi / Discover convention: positive = expense, negative = refund
+          isRefund = hasExplicitMinus;
+        }
+      }
+
+      if (isRefund) {
+        type = 'income';
+        isReimbursement = true;
+        reimbursementNote = 'Credit card refund';
+        importRole = 'refund';
+      } else {
+        type = 'expense';
+        isReimbursement = false;
+        importRole = 'expense';
+      }
     } else {
-      type = 'expense';
+      // Standard Bank / Checking / Savings / Brokerage account
+      if (explicitType === 'refund') {
+        type = 'income';
+        isReimbursement = true;
+        reimbursementNote = 'Refund / Credit';
+        importRole = 'refund';
+      } else if (explicitType === 'debit' || isDrSuffix) {
+        type = 'expense';
+        importRole = 'expense';
+      } else if (explicitType === 'credit' || isCrSuffix) {
+        type = 'income';
+        importRole = 'income';
+      } else if (pdfSection === 'credits') {
+        type = 'income';
+        isReimbursement = true;
+        reimbursementNote = 'Refund / Credit';
+        importRole = 'refund';
+      } else if (hasExplicitMinus) {
+        type = 'expense';
+        importRole = 'expense';
+      } else if (hasExplicitPlus || hasIncomeKeyword || ruleHit?.category === 'Income') {
+        type = 'income';
+        importRole = 'income';
+      } else {
+        type = 'expense';
+        importRole = 'expense';
+      }
     }
 
     const cleanMerchant = ruleHit ? ruleHit.cleanMerchant : fallbackClean;
+    const matchedExplicitCategory =
+      explicitCategory &&
+      categories.find((c) => c.toLowerCase() === explicitCategory.trim().toLowerCase());
 
-    let matchedCsvCategory = '';
-    if (csvCategoryHint) {
-      const hintNorm = csvCategoryHint.trim().toLowerCase();
-      const foundCat = categories.find((c) => c.toLowerCase() === hintNorm);
-      if (foundCat) matchedCsvCategory = foundCat;
-    }
+    // For merchant refunds/credits, infer the merchant's EXPENSE category (so refunds offset spending, not Income!)
+    const categoryInferenceType: 'expense' | 'income' = isReimbursement ? 'expense' : type;
 
-    const category = isTransfer
-      ? 'Transfer'
-      : ruleHit
-      ? ruleHit.category
-      : matchedCsvCategory ||
-        inferCategoryFromMerchant(rawDescription, cleanMerchant, type, categories);
+    const category =
+      isCcPayment || isInternalTransfer
+        ? 'Transfer'
+        : ruleHit
+        ? ruleHit.category
+        : matchedExplicitCategory &&
+            !(isReimbursement && getBudgetCategoryMeta(matchedExplicitCategory).kind === 'income')
+        ? matchedExplicitCategory
+        : inferCategoryFromMerchant(rawDescription, cleanMerchant, categoryInferenceType, categories);
 
     const knownMerchant =
       Boolean(ruleHit) ||
-      isTransfer ||
+      isInternalTransfer ||
+      isCcPayment ||
       hasIncomeKeyword ||
-      Boolean(matchedCsvCategory) ||
+      Boolean(matchedExplicitCategory) ||
       hasKnownMerchantKeyword(rawDescription, cleanMerchant);
 
     if (!knownMerchant) {
@@ -2890,273 +3319,31 @@ export function parseStatementTextDeterministically(
       date: normalizedDate,
       rawDescription,
       cleanMerchant,
-      amount: Number(amount.toFixed(2)),
+      amount,
       type,
       category,
       matchedByRule: Boolean(ruleHit),
       knownMerchant,
+      ...(isReimbursement ? { isReimbursement: true, reimbursementNote } : {}),
+      importRole,
     });
-  };
-
-  // 2. Try RFC-4180 CSV Table Parsing First when comma-separated rows exist
-  const csvRows = parseRfc4180Csv(text);
-  const { mapping, unrecognizedHeaders } = detectCsvColumnMapping(csvRows);
-
-  if (mapping && !mapping.isBrokerageHoldingsCsv) {
-    if (mapping.headers.length > 0) {
-      metadata.detectedHeaders = mapping.headers;
-    }
-
-    const startRow = mapping.headerRowIndex >= 0 ? mapping.headerRowIndex + 1 : 0;
-
-    // Pre-scan single-amount column without typeCol to see if CSV uses signed negative convention
-    let csvHasSignedNegatives = false;
-    if (mapping.amountCol >= 0 && mapping.typeCol === -1) {
-      let negCount = 0;
-      let posCount = 0;
-      for (let r = startRow; r < csvRows.length; r++) {
-        const row = csvRows[r];
-        if (mapping.amountCol < row.length) {
-          const parsedAmt = parseCurrencyField(row[mapping.amountCol]);
-          if (parsedAmt && parsedAmt.absValue > 0) {
-            if (parsedAmt.hasExplicitMinus) negCount++;
-            else posCount++;
-          }
-        }
-      }
-      csvHasSignedNegatives = negCount > 0 && posCount > 0;
-    }
-
-    const rowBalances: Array<{ date: string; rowIndex: number; balance: number }> = [];
-    const parsedDates: string[] = [];
-
-    for (let r = startRow; r < csvRows.length; r++) {
-      const row = csvRows[r];
-      if (row.length < 2) continue;
-
-      // Extract Account Number / Last 4 if accountCol is present
-      if (mapping.accountCol >= 0 && mapping.accountCol < row.length) {
-        const rawAcct = row[mapping.accountCol].trim();
-        if (rawAcct && !metadata.accountLast4) {
-          const last4 = extractAccountLast4(rawAcct, sourceFileName);
-          if (last4) {
-            metadata.accountLast4 = last4;
-            metadata.accountNumber = `••••${last4}`;
-          } else if (!metadata.accountNumber) {
-            metadata.accountNumber = rawAcct;
-          }
-        }
-      }
-
-      const rawDateCell = mapping.dateCol >= 0 && mapping.dateCol < row.length ? row[mapping.dateCol] : '';
-      const normalizedDate = normalizeStatementDate(rawDateCell);
-      if (!normalizedDate) continue;
-
-      const rawDescription =
-        mapping.descCol >= 0 && mapping.descCol < row.length ? row[mapping.descCol].trim() : '';
-      if (!rawDescription) continue;
-
-      // Record balance if balanceCol is present
-      if (mapping.balanceCol >= 0 && mapping.balanceCol < row.length) {
-        const parsedBal = parseCurrencyField(row[mapping.balanceCol]);
-        if (parsedBal !== null) {
-          rowBalances.push({
-            date: normalizedDate,
-            rowIndex: r,
-            balance: parsedBal.signedValue,
-          });
-        }
-      }
-
-      let amount = 0;
-      let explicitType: 'expense' | 'income' | null = null;
-      let hasExplicitMinus = false;
-      let hasExplicitPlus = false;
-
-      if (mapping.typeCol >= 0 && mapping.typeCol < row.length) {
-        explicitType = classifyTransactionTypeFromColumn(row[mapping.typeCol]);
-      }
-
-      if (mapping.amountCol >= 0 && mapping.amountCol < row.length) {
-        const parsedAmt = parseCurrencyField(row[mapping.amountCol]);
-        if (parsedAmt && parsedAmt.absValue > 0) {
-          amount = parsedAmt.absValue;
-          hasExplicitMinus = parsedAmt.hasExplicitMinus;
-          hasExplicitPlus = parsedAmt.hasExplicitPlus;
-          if (!explicitType && parsedAmt.trailingType) {
-            explicitType = parsedAmt.trailingType === 'debit' ? 'expense' : 'income';
-          }
-        }
-      }
-
-      // Support split Debit / Credit columns (either standalone or when Amount cell is empty)
-      if (amount === 0 && (mapping.debitCol >= 0 || mapping.creditCol >= 0)) {
-        const debitVal =
-          mapping.debitCol >= 0 && mapping.debitCol < row.length
-            ? parseCurrencyField(row[mapping.debitCol])
-            : null;
-        const creditVal =
-          mapping.creditCol >= 0 && mapping.creditCol < row.length
-            ? parseCurrencyField(row[mapping.creditCol])
-            : null;
-
-        if (debitVal && debitVal.absValue > 0) {
-          amount = debitVal.absValue;
-          explicitType = 'expense';
-          hasExplicitMinus = true;
-        } else if (creditVal && creditVal.absValue > 0) {
-          amount = creditVal.absValue;
-          explicitType = 'income';
-          hasExplicitPlus = true;
-        }
-      }
-
-      if (amount <= 0) continue;
-
-      parsedDates.push(normalizedDate);
-
-      const csvCategoryHint =
-        mapping.categoryCol >= 0 && mapping.categoryCol < row.length
-          ? row[mapping.categoryCol]
-          : undefined;
-
-      appendTransaction({
-        normalizedDate,
-        rawDescription,
-        amount,
-        explicitType,
-        hasExplicitMinus,
-        hasExplicitPlus,
-        csvHasSignedNegatives,
-        csvCategoryHint,
-        sourceLine: row.join(','),
-      });
-    }
-
-    // Compute most recent Balance from the Balance column
-    if (rowBalances.length > 0) {
-      const firstDate = rowBalances[0].date;
-      const lastDate = rowBalances[rowBalances.length - 1].date;
-      const isDescendingOrder = firstDate >= lastDate;
-
-      let maxDate = rowBalances[0].date;
-      let minDate = rowBalances[0].date;
-      for (const b of rowBalances) {
-        if (b.date > maxDate) maxDate = b.date;
-        if (b.date < minDate) minDate = b.date;
-      }
-
-      const maxDateRows = rowBalances.filter((b) => b.date === maxDate);
-      const mostRecentRow = isDescendingOrder
-        ? maxDateRows[0]
-        : maxDateRows[maxDateRows.length - 1];
-      if (mostRecentRow && metadata.endingBalance === undefined) {
-        metadata.endingBalance = Number(mostRecentRow.balance.toFixed(2));
-      }
-
-      if (rowBalances.length > 1 && metadata.beginningBalance === undefined) {
-        const minDateRows = rowBalances.filter((b) => b.date === minDate);
-        const oldestRow = isDescendingOrder
-          ? minDateRows[minDateRows.length - 1]
-          : minDateRows[0];
-        if (oldestRow) {
-          metadata.beginningBalance = Number(oldestRow.balance.toFixed(2));
-        }
-      }
-    }
-
-    if (parsedDates.length > 0 && !metadata.statementPeriod) {
-      const sortedDates = [...parsedDates].sort();
-      const earliest = sortedDates[0];
-      const latest = sortedDates[sortedDates.length - 1];
-      metadata.statementPeriod = earliest === latest ? earliest : `${earliest} to ${latest}`;
-    }
-
-    if (transactions.length === 0) {
-      const dataRowCount = Math.max(0, csvRows.length - startRow);
-      metadata.parseWarning = `Recognized CSV headers (${mapping.headers.join(
-        ', '
-      )}), but 0 of ${dataRowCount} data rows contained a valid date (MM/DD/YY, MM/DD/YYYY, or YYYY-MM-DD) and non-zero amount.`;
-    }
   }
 
-  // 3. Fallback to line-by-line statement text parser (for PDF extracted text or whitespace-delimited statement lines)
-  if (transactions.length === 0 && (!mapping || !mapping.isBrokerageHoldingsCsv)) {
-    const lines = text
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0);
-
-    for (const line of lines) {
-      if (
-        /^(date|trans(action)?\s*date|posted|beginning\s+balance|ending\s+balance|statement\s+period|account\s+number|chase\s+|summary|total|ticker\s*,)/i.test(
-          line
-        )
-      ) {
-        continue;
-      }
-
-      let normalizedDate: string | null = null;
-      let rawDescription = '';
-      let amountStr = '';
-
-      // Whitespace-separated statement row: YYYY-MM-DD DESCRIPTION +/-AMOUNT
-      const stmtRowMatch = line.match(
-        /^(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?)\s+(.+?)\s+([+-]?\$?\(?[0-9,]+(?:\.\d{1,2})?\)?)$/
-      );
-      if (stmtRowMatch) {
-        normalizedDate = normalizeStatementDate(stmtRowMatch[1]);
-        rawDescription = stmtRowMatch[2].trim();
-        amountStr = stmtRowMatch[3].trim();
-      }
-
-      if (!normalizedDate || !rawDescription || !amountStr) {
-        continue;
-      }
-
-      const parsedAmt = parseCurrencyField(amountStr);
-      if (!parsedAmt || parsedAmt.absValue === 0) continue;
-
-      appendTransaction({
-        normalizedDate,
-        rawDescription,
-        amount: parsedAmt.absValue,
-        explicitType: parsedAmt.trailingType
-          ? parsedAmt.trailingType === 'debit'
-            ? 'expense'
-            : 'income'
-          : null,
-        hasExplicitMinus: parsedAmt.hasExplicitMinus,
-        hasExplicitPlus: parsedAmt.hasExplicitPlus,
-        csvHasSignedNegatives: false,
-        sourceLine: line,
-      });
-    }
-  }
-
-  // 4. Populate accountLast4 from filename if not yet extracted from statement body
-  if (!metadata.accountLast4) {
-    const fallback4 = extractAccountLast4(metadata.accountNumber, sourceFileName);
-    if (fallback4) {
-      metadata.accountLast4 = fallback4;
-      if (!metadata.accountNumber) {
-        metadata.accountNumber = `••••${fallback4}`;
-      }
-    }
+  if (!metadata.statementPeriod && transactions.length > 0) {
+    const sortedDates = transactions.map((t) => t.date).sort();
+    const minD = sortedDates[0];
+    const maxD = sortedDates[sortedDates.length - 1];
+    metadata.statementPeriod = minD === maxD ? minD : `${minD} to ${maxD}`;
   }
 
   const ruleMatchedCount = transactions.filter((t) => t.matchedByRule).length;
   const holdings = extractBrokerageHoldingsDeterministically(text);
 
-  if (transactions.length === 0 && holdings.length === 0 && !metadata.parseWarning) {
-    if (unrecognizedHeaders && unrecognizedHeaders.length > 0) {
-      metadata.detectedHeaders = unrecognizedHeaders;
-      metadata.parseWarning = `Unrecognized CSV headers: [${unrecognizedHeaders
-        .filter(Boolean)
-        .join(', ')}]. Expected columns for Date, Description, and Amount (or Debit/Credit).`;
-    } else if (csvRows.length > 0) {
-      metadata.parseWarning = `Could not find valid transaction rows across ${csvRows.length} line(s). Ensure your file has Date (MM/DD/YY, MM/DD/YYYY, or YYYY-MM-DD), Description, and Amount columns.`;
-    }
+  if (transactions.length > 0 || holdings.length > 0) {
+    parseErrorReason = undefined;
+  } else if (!parseErrorReason && text.length > 0) {
+    parseErrorReason =
+      'No recognizable transactions or holdings found. Ensure CSV headers include Date, Description, and Amount (or Debit/Credit).';
   }
 
   return {
@@ -3165,6 +3352,9 @@ export function parseStatementTextDeterministically(
     holdings,
     ruleMatchedCount,
     unknownMerchantLines,
+    parseErrorReason,
+    isCreditCardImport,
+    detectedSignConvention,
   };
 }
 
@@ -3178,56 +3368,54 @@ export function computeCircularHealthMetrics(
   accounts: Account[],
   transactions: Transaction[],
   budgetStatuses: BudgetComputedStatus[],
-  currentMonthPrefix: string,
-  properties: PropertyAsset[] = []
+  currentMonthPrefix: string
 ): CircularHealthMetrics {
   const totalBudgetCategories = budgetStatuses.length;
   const categoriesUnderLimit = budgetStatuses.filter((b) => b.percentUsed <= 100).length;
-  const rawBudgetHealth =
-    totalBudgetCategories > 0 ? (categoriesUnderLimit / totalBudgetCategories) * 100 : 0;
-  const budgetHealthPercent = Number.isFinite(rawBudgetHealth)
-    ? Number(Math.max(0, Math.min(100, rawBudgetHealth)).toFixed(1))
-    : 0;
+  const budgetHealthPercent =
+    totalBudgetCategories > 0
+      ? Number(((categoriesUnderLimit / totalBudgetCategories) * 100).toFixed(1))
+      : 100;
 
   let monthlyIncome = 0;
-  let monthlyExpenses = 0;
+  let grossMonthlyExpenses = 0;
+  let monthlyReimbursements = 0;
   for (const tx of transactions) {
-    if (getEffectiveBudgetMonth(tx) !== currentMonthPrefix || tx.category === 'Transfer') continue;
+    if (getEffectiveBudgetMonth(tx) !== currentMonthPrefix || normalizeCategoryKey(tx.category) === 'transfer') {
+      continue;
+    }
     const amt = Number.isFinite(tx.amount) ? tx.amount : 0;
     if (tx.isReimbursement) {
-      // Reimbursements reduce monthly spending without inflating earned monthly income
-      monthlyExpenses -= amt;
+      monthlyReimbursements += amt;
     } else if (tx.type === 'income') {
       monthlyIncome += amt;
     } else {
-      monthlyExpenses += amt;
+      grossMonthlyExpenses += amt;
     }
   }
-  monthlyExpenses = Math.max(0, monthlyExpenses);
+  const monthlyExpenses = Math.max(0, Number((grossMonthlyExpenses - monthlyReimbursements).toFixed(2)));
 
   const monthlyNetSavings = Number((monthlyIncome - monthlyExpenses).toFixed(2));
   const rawSavingsRate =
     monthlyIncome > 0 ? ((monthlyIncome - monthlyExpenses) / monthlyIncome) * 100 : 0;
-  const monthlySavingsRatePercent = Number.isFinite(rawSavingsRate)
-    ? Number(Math.max(0, Math.min(100, rawSavingsRate)).toFixed(1))
-    : 0;
+  const monthlySavingsRatePercent = Number(Math.max(0, Math.min(100, rawSavingsRate)).toFixed(1));
 
-  const nw = calculateNetWorth(accounts, properties);
-  const rawCashToDebt =
-    nw.creditDebtTotal > 0 ? nw.cashTotal / nw.creditDebtTotal : 0;
-  const cashToDebtRatio = Number.isFinite(rawCashToDebt)
-    ? Number(Math.max(0, rawCashToDebt).toFixed(1))
-    : 0;
-
-  const rawCashToDebtGauge =
-    nw.creditDebtTotal > 0 && nw.cashTotal + nw.creditDebtTotal > 0
-      ? Math.min(100, Math.max(5, (nw.cashTotal / (nw.cashTotal + nw.creditDebtTotal)) * 100))
+  const nw = calculateNetWorth(accounts);
+  const cashToDebtRatio =
+    nw.creditDebtTotal > 0
+      ? Number((nw.cashTotal / nw.creditDebtTotal).toFixed(1))
       : nw.cashTotal > 0
-      ? 100
+      ? 99.9
       : 0;
-  const cashToDebtGaugePercent = Number.isFinite(rawCashToDebtGauge)
-    ? Number(rawCashToDebtGauge.toFixed(1))
-    : 0;
+  // Normalize gauge: a 10x+ cash-to-debt ratio is 95-100% healthy
+  const cashToDebtGaugePercent =
+    nw.creditDebtTotal > 0
+      ? Number(
+          Math.min(100, Math.max(5, (nw.cashTotal / (nw.cashTotal + nw.creditDebtTotal)) * 100)).toFixed(
+            1
+          )
+        )
+      : 100;
 
   return {
     budgetHealthPercent,
@@ -3279,13 +3467,8 @@ export function compute12MonthNetWorthTimeline(
         txCount++;
         if (tx.category === 'Transfer') continue;
         const amt = Number.isFinite(tx.amount) ? tx.amount : 0;
-        if (tx.isReimbursement) {
-          expenses = Math.max(0, expenses - amt);
-        } else if (tx.type === 'income') {
-          income += amt;
-        } else {
-          expenses += amt;
-        }
+        if (tx.type === 'income') income += amt;
+        else expenses += amt;
       }
     }
     return {
@@ -3323,36 +3506,25 @@ export function compute12MonthNetWorthTimeline(
   rawAssets[11] = Number.isFinite(live.totalAssets) ? live.totalAssets : 0;
   rawDebt[11] = Number.isFinite(live.totalDebt) ? live.totalDebt : 0;
 
-  const isCompletelyEmpty =
+  const isZeroStateLedger =
     accounts.length === 0 &&
     transactions.length === 0 &&
-    live.totalAssets === 0 &&
-    live.totalDebt === 0;
+    rawAssets[11] === 0 &&
+    rawDebt[11] === 0;
 
-  for (let i = 10; i >= 0; i--) {
-    if (isCompletelyEmpty) {
-      rawAssets[i] = 0;
-      rawDebt[i] = 0;
-      continue;
+  if (!isZeroStateLedger) {
+    for (let i = 10; i >= 0; i--) {
+      const nextMonthStat = monthStats[i + 1];
+      // Use actual net surplus if transactions exist in (i + 1) and positive, otherwise baseline ~$1,650 monthly step
+      const assetDelta =
+        nextMonthStat.txCount > 0 && nextMonthStat.netSurplus !== 0
+          ? Math.max(600, Math.min(4200, nextMonthStat.netSurplus))
+          : 1650;
+      const debtWave = i % 2 === 0 ? 85 : -65;
+
+      rawAssets[i] = Number(Math.max(1000, rawAssets[i + 1] - assetDelta).toFixed(2));
+      rawDebt[i] = Number(Math.max(250, rawDebt[i + 1] + debtWave).toFixed(2));
     }
-    const nextMonthStat = monthStats[i + 1];
-    // Use actual net surplus if transactions exist in (i + 1) and positive, otherwise baseline ~$1,650 monthly step
-    const assetDelta =
-      nextMonthStat.txCount > 0 && nextMonthStat.netSurplus !== 0
-        ? Math.max(600, Math.min(4200, nextMonthStat.netSurplus))
-        : live.totalAssets > 0
-        ? 1650
-        : 0;
-    const debtWave = live.totalDebt > 0 ? (i % 2 === 0 ? 85 : -65) : 0;
-
-    rawAssets[i] =
-      live.totalAssets > 0
-        ? Number(Math.max(0, rawAssets[i + 1] - assetDelta).toFixed(2))
-        : 0;
-    rawDebt[i] =
-      live.totalDebt > 0
-        ? Number(Math.max(0, rawDebt[i + 1] + debtWave).toFixed(2))
-        : 0;
   }
 
   // Second pass: linearly interpolate any 'Interpolated' gap months between surrounding 'Official Snapshot' anchors
@@ -3593,9 +3765,10 @@ export function computePortfolioSummary(
   });
 
   // 12-Month Portfolio Value vs Cost Basis vs S&P 500 Benchmark curve anchored at Dec 26
-  const hasHoldings = holdings.length > 0 && (totalPortfolioValue > 0 || totalCostBasis > 0);
+  const isEmptyPortfolio =
+    holdings.length === 0 && totalPortfolioValue === 0 && totalCostBasis === 0;
   const benchmarkHistory = TWELVE_MONTH_SCHEDULE.map((sched, idx) => {
-    if (!hasHoldings) {
+    if (isEmptyPortfolio) {
       return {
         month: sched.month,
         portfolioValue: 0,
@@ -4083,156 +4256,438 @@ export function launchStripeCheckout(
   plan: StripeCheckoutPlanInput,
   user?: StripeCheckoutUserInput | null
 ): string {
+  if (isMobileStoreApp()) {
+    return '';
+  }
   const checkoutUrl = buildStripePaymentLinkUrl(plan, user);
-  if (typeof window !== 'undefined' && !isMobileStoreApp()) {
+  if (typeof window !== 'undefined') {
     window.location.href = checkoutUrl;
   }
   return checkoutUrl;
 }
 
 /**
- * Extracts readable ASCII/UTF-8 text runs from a PDF base64 buffer in both browser and Node environments
- * so local-first PDF statement drops continue to work even when the Cloud Run backend is sleeping or offline.
+ * Formats Y-axis ticks and chart currency values cleanly so negative numbers
+ * always place the minus sign before the dollar sign with comma separators
+ * (e.g. `-$412`, `-$1,957`, `-$12k`) instead of `$-412`.
  */
-export function extractReadableTextFromPdfBase64(fileBase64: string): string {
-  try {
-    const cleanB64 = (fileBase64 || '').trim();
-    if (!cleanB64) return '';
-    let raw = '';
-    if (typeof atob === 'function') {
-      raw = atob(cleanB64);
-    } else if (typeof Buffer !== 'undefined') {
-      raw = Buffer.from(cleanB64, 'base64').toString('latin1');
-    }
-    if (!raw) return '';
+export function formatTrendsAxisCurrency(
+  value: number,
+  compactLargeThousands = false
+): string {
+  const num = Number.isFinite(value) ? value : 0;
+  const isNeg = num < 0;
+  const abs = Math.abs(num);
+  const sign = isNeg ? '-' : '';
 
-    const chunks: string[] = [];
-    const literalRegex = /\(([^()]{3,200})\)/g;
-    let m: RegExpExecArray | null;
-    while ((m = literalRegex.exec(raw)) !== null) {
-      const cleaned = m[1].replace(/\\([()\\])/g, '$1').trim();
-      if (/[A-Za-z0-9]/.test(cleaned)) {
-        chunks.push(cleaned);
-      }
-    }
-    const printableLines = raw
-      .replace(/[^\x20-\x7E\r\n]/g, ' ')
-      .split(/\r?\n/)
-      .map((l) => l.replace(/\s+/g, ' ').trim())
-      .filter((l) => /\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4}|Balance/i.test(l));
-    return [...chunks, ...printableLines].join('\n');
-  } catch {
-    return '';
+  if (compactLargeThousands && abs >= 10000 && abs % 1000 === 0) {
+    return `${sign}$${(abs / 1000).toLocaleString('en-US', {
+      maximumFractionDigits: 0,
+    })}k`;
   }
+
+  return `${sign}$${Math.round(abs).toLocaleString('en-US')}`;
 }
 
-export function getSubscriptionMonthlyEquivalent(sub: SubscriptionItem): number {
-  const amt = Number.isFinite(sub.amount) ? Math.max(0, sub.amount) : 0;
-  if (sub.cycle === 'annual') return Number((amt / 12).toFixed(2));
-  if (sub.cycle === 'quarterly') return Number((amt / 3).toFixed(2));
-  return Number(amt.toFixed(2));
-}
-
-export function computeSubscriptionSummary(subscriptions: SubscriptionItem[]): {
-  activeCount: number;
-  monthlyEquivalentCost: number;
-  annualizedRunRate: number;
+/**
+ * Computes Equity and Monthly Net Cash Flow (tagged Rental Income minus tagged Property Expenses)
+ * for a single real estate property in the given YYYY-MM month.
+ */
+export function computePropertyMonthlyMetrics(
+  property: PropertyAsset,
+  transactions: Transaction[],
+  monthPrefix: string
+): {
+  marketValue: number;
+  mortgageBalance: number;
+  equity: number;
+  monthlyRentalIncome: number;
+  monthlyPropertyExpenses: number;
+  monthlyNetCashFlow: number;
+  taggedTransactionCount: number;
 } {
-  const active = subscriptions.filter((s) => s.status === 'active');
-  const monthlyEquivalentCost = Number(
-    active.reduce((sum, s) => sum + getSubscriptionMonthlyEquivalent(s), 0).toFixed(2)
+  const marketValue = Number((Number.isFinite(property.estimatedValue) ? property.estimatedValue : 0).toFixed(2));
+  const mortgageBalance = Number((Number.isFinite(property.mortgageBalance) ? property.mortgageBalance : 0).toFixed(2));
+  const equity = Number((marketValue - mortgageBalance).toFixed(2));
+
+  let monthlyRentalIncome = 0;
+  let grossPropertyExpenses = 0;
+  let propertyReimbursements = 0;
+  let taggedTransactionCount = 0;
+
+  for (const tx of transactions) {
+    if (tx.propertyId !== property.id) continue;
+    taggedTransactionCount++;
+    if (!tx.date || getEffectiveBudgetMonth(tx) !== monthPrefix) continue;
+    if (normalizeCategoryKey(tx.category) === 'transfer') continue;
+
+    const isReimb = Boolean(tx.isReimbursement);
+    if (tx.isSplit && tx.splits && tx.splits.length > 0) {
+      for (const s of tx.splits) {
+        if (normalizeCategoryKey(s.category) === 'transfer') continue;
+        const amt = Number.isFinite(s.amount) ? s.amount : 0;
+        if (isReimb) propertyReimbursements += amt;
+        else if (tx.type === 'income') monthlyRentalIncome += amt;
+        else grossPropertyExpenses += amt;
+      }
+    } else {
+      const amt = Number.isFinite(tx.amount) ? tx.amount : 0;
+      if (isReimb) propertyReimbursements += amt;
+      else if (tx.type === 'income') monthlyRentalIncome += amt;
+      else grossPropertyExpenses += amt;
+    }
+  }
+
+  monthlyRentalIncome = Number(monthlyRentalIncome.toFixed(2));
+  const monthlyPropertyExpenses = Math.max(
+    0,
+    Number((grossPropertyExpenses - propertyReimbursements).toFixed(2))
   );
-  const annualizedRunRate = Number((monthlyEquivalentCost * 12).toFixed(2));
+  const monthlyNetCashFlow = Number((monthlyRentalIncome - monthlyPropertyExpenses).toFixed(2));
+
   return {
-    activeCount: active.length,
-    monthlyEquivalentCost,
-    annualizedRunRate,
+    marketValue,
+    mortgageBalance,
+    equity,
+    monthlyRentalIncome,
+    monthlyPropertyExpenses,
+    monthlyNetCashFlow,
+    taggedTransactionCount,
   };
 }
 
-export function advanceSubscriptionRenewalDate(
-  isoDate: string,
+/**
+ * Returns default reminder window in days: 7 for annual, 3 for monthly/quarterly.
+ */
+export function getDefaultReminderDaysForCycle(cycle: SubscriptionBillingCycle): number {
+  return cycle === 'annual' ? 7 : 3;
+}
+
+/**
+ * Returns today's date in local YYYY-MM-DD format without UTC midnight drift.
+ */
+export function getLocalTodayIsoDate(now: Date = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Advances an ISO YYYY-MM-DD renewal date by 1 month, 3 months, or 1 year,
+ * clamping end-of-month days cleanly (e.g., Jan 31 + 1 month -> Feb 28/29).
+ */
+export function advanceRenewalDate(
+  currentIsoDate: string,
   cycle: SubscriptionBillingCycle
 ): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((isoDate || '').trim());
-  if (!m) return isoDate;
-  const year = parseInt(m[1], 10);
-  const monthIdx = parseInt(m[2], 10) - 1;
-  const day = parseInt(m[3], 10);
-  const addMonths = cycle === 'annual' ? 12 : cycle === 'quarterly' ? 3 : 1;
-  const targetYear = year + Math.floor((monthIdx + addMonths) / 12);
-  const targetMonthIdx = (monthIdx + addMonths) % 12;
-  const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonthIdx + 1, 0)).getUTCDate();
-  const clampedDay = Math.min(day, daysInTargetMonth);
-  return `${targetYear}-${String(targetMonthIdx + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+  const clean = (currentIsoDate || '').slice(0, 10);
+  const parts = clean.split('-').map((p) => parseInt(p, 10));
+  const baseDate =
+    parts.length === 3 && parts.every((n) => Number.isFinite(n))
+      ? { year: parts[0], month: parts[1], day: parts[2] }
+      : (() => {
+          const today = getLocalTodayIsoDate();
+          const [y, m, d] = today.split('-').map((p) => parseInt(p, 10));
+          return { year: y, month: m, day: d };
+        })();
+
+  const monthsToAdd = cycle === 'annual' ? 12 : cycle === 'quarterly' ? 3 : 1;
+  const zeroBasedTargetMonth = baseDate.month - 1 + monthsToAdd;
+  const targetYear = baseDate.year + Math.floor(zeroBasedTargetMonth / 12);
+  const targetMonthIndex = ((zeroBasedTargetMonth % 12) + 12) % 12; // 0..11
+  const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonthIndex + 1, 0)).getUTCDate();
+  const targetDay = Math.min(baseDate.day, daysInTargetMonth);
+
+  return `${targetYear}-${String(targetMonthIndex + 1).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`;
 }
 
-export function getDaysUntilIsoDate(targetIso: string, referenceIso?: string): number {
-  const refStr = referenceIso || new Date().toISOString().slice(0, 10);
-  const tMs = parseIsoDateUtcMs(targetIso);
-  const rMs = parseIsoDateUtcMs(refStr);
-  if (!Number.isFinite(tMs) || !Number.isFinite(rMs)) return Infinity;
-  return Math.round((tMs - rMs) / 86400000);
+/**
+ * Computes total Monthly Equivalent Subscription Cost for active subscriptions
+ * (monthly * 1, quarterly / 3, annual / 12).
+ */
+export function computeMonthlyEquivalentSubscriptionCost(
+  subscriptions: MembershipSubscription[]
+): number {
+  let total = 0;
+  for (const sub of subscriptions) {
+    if (sub.status !== 'active') continue;
+    const amt = Number.isFinite(sub.amount) ? sub.amount : 0;
+    if (sub.billingCycle === 'annual') {
+      total += amt / 12;
+    } else if (sub.billingCycle === 'quarterly') {
+      total += amt / 3;
+    } else {
+      total += amt;
+    }
+  }
+  return Number(total.toFixed(2));
 }
 
-export function getUpcomingRenewalSubscriptions(
-  subscriptions: SubscriptionItem[],
-  referenceIso?: string
-): Array<{ subscription: SubscriptionItem; daysUntil: number }> {
-  return subscriptions
-    .filter((s) => s.status === 'active')
-    .map((subscription) => {
-      const daysUntil = getDaysUntilIsoDate(subscription.nextRenewalDate, referenceIso);
-      const windowDays =
-        typeof subscription.reminderDaysBefore === 'number'
-          ? subscription.reminderDaysBefore
-          : subscription.cycle === 'annual'
-          ? 7
-          : 3;
-      return { subscription, daysUntil, windowDays };
-    })
-    .filter(({ daysUntil, windowDays }) => daysUntil <= windowDays)
-    .sort((a, b) => a.daysUntil - b.daysUntil)
-    .map(({ subscription, daysUntil }) => ({ subscription, daysUntil }));
+export interface UpcomingRenewalAlert {
+  subscription: MembershipSubscription;
+  daysUntilRenewal: number;
+  isOverdue: boolean;
 }
 
-export function generateSubscriptionIcs(sub: SubscriptionItem): string {
-  const dateCompact = (sub.nextRenewalDate || '').replace(/-/g, '') || '20261231';
-  const nextDayMs = parseIsoDateUtcMs(sub.nextRenewalDate) + 86400000;
-  const dtEndCompact = Number.isFinite(nextDayMs)
-    ? new Date(nextDayMs).toISOString().slice(0, 10).replace(/-/g, '')
-    : dateCompact;
-  const remindDays = Math.max(0, Math.round(sub.reminderDaysBefore ?? (sub.cycle === 'annual' ? 7 : 3)));
-  const uid = `${sub.id}-${dateCompact}@greenbar.app`;
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-  const escapeIcs = (str: string) =>
-    (str || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+/**
+ * Surfaces active subscriptions whose nextRenewalDate is within their reminderDaysBefore
+ * window (or overdue relative to referenceDateIso).
+ */
+export function getUpcomingRenewalAlerts(
+  subscriptions: MembershipSubscription[],
+  referenceDateIso: string = getLocalTodayIsoDate()
+): UpcomingRenewalAlert[] {
+  const refMs = Date.parse(`${referenceDateIso.slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(refMs)) return [];
+
+  const alerts: UpcomingRenewalAlert[] = [];
+  for (const sub of subscriptions) {
+    if (sub.status !== 'active') continue;
+    const renewMs = Date.parse(`${(sub.nextRenewalDate || '').slice(0, 10)}T00:00:00Z`);
+    if (!Number.isFinite(renewMs)) continue;
+
+    const daysUntilRenewal = Math.round((renewMs - refMs) / (1000 * 60 * 60 * 24));
+    const windowDays = Math.max(0, Number.isFinite(sub.reminderDaysBefore) ? sub.reminderDaysBefore : 3);
+    if (daysUntilRenewal <= windowDays) {
+      alerts.push({
+        subscription: sub,
+        daysUntilRenewal,
+        isOverdue: daysUntilRenewal < 0,
+      });
+    }
+  }
+
+  return alerts.sort((a, b) => a.daysUntilRenewal - b.daysUntilRenewal);
+}
+
+function escapeIcsText(value: string): string {
+  return (value || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n');
+}
+
+/**
+ * Generates a valid RFC 5545 .ics calendar reminder file client-side with a VALARM alert.
+ */
+export function generateSubscriptionIcsContent(sub: MembershipSubscription): string {
+  const cleanDate = (sub.nextRenewalDate || getLocalTodayIsoDate()).slice(0, 10);
+  const dtStart = cleanDate.replace(/-/g, '');
+  const startMs = Date.parse(`${cleanDate}T00:00:00Z`);
+  const endDate = Number.isFinite(startMs)
+    ? new Date(startMs + 24 * 60 * 60 * 1000).toISOString().slice(0, 10).replace(/-/g, '')
+    : dtStart;
+
+  const dtStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const amountText = `$${(Number.isFinite(sub.amount) ? sub.amount : 0).toFixed(2)}`;
+  const reminderDays = Math.max(0, Math.round(sub.reminderDaysBefore ?? 3));
+  const trigger = reminderDays > 0 ? `-P${reminderDays}D` : '-PT0M';
+  const cycleLabel =
+    sub.billingCycle === 'annual'
+      ? 'Annual'
+      : sub.billingCycle === 'quarterly'
+        ? 'Quarterly'
+        : 'Monthly';
+
+  const summary = escapeIcsText(`Renewal: ${sub.name} (${amountText})`);
+  const description = escapeIcsText(
+    `${cycleLabel} subscription renewal for ${sub.name} (${amountText}). Auto-Renew: ${
+      sub.autoRenew ? 'On' : 'Off'
+    }.${sub.notes ? ` Notes: ${sub.notes}` : ''}`
+  );
+  const alarmDesc = escapeIcsText(`Reminder: ${sub.name} renews for ${amountText}`);
+  const safeUid = (sub.id || 'sub').replace(/[^a-zA-Z0-9_-]/g, '');
 
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//GreenBar Personal Finance//Subscription Reminder//EN',
+    'PRODID:-//GreenBar//Subscription Renewal Reminder//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
-    `UID:${uid}`,
-    `DTSTAMP:${stamp}`,
-    `DTSTART;VALUE=DATE:${dateCompact}`,
-    `DTEND;VALUE=DATE:${dtEndCompact}`,
-    `SUMMARY:${escapeIcs(`Renewal: ${sub.name} ($${sub.amount.toFixed(2)})`)}`,
-    `DESCRIPTION:${escapeIcs(
-      `GreenBar Subscription Renewal — ${sub.name} (${sub.cycle}, $${sub.amount.toFixed(
-        2
-      )}, Auto-Renew: ${sub.autoRenew ? 'ON' : 'OFF'})`
-    )}`,
+    `UID:greenbar-sub-${safeUid}-${dtStart}@greenbar.app`,
+    `DTSTAMP:${dtStamp}`,
+    `DTSTART;VALUE=DATE:${dtStart}`,
+    `DTEND;VALUE=DATE:${endDate}`,
+    `SUMMARY:${summary}`,
+    `DESCRIPTION:${description}`,
     'BEGIN:VALARM',
     'ACTION:DISPLAY',
-    `DESCRIPTION:${escapeIcs(`${sub.name} renews soon ($${sub.amount.toFixed(2)})`)}`,
-    `TRIGGER:-P${remindDays}D`,
+    `DESCRIPTION:${alarmDesc}`,
+    `TRIGGER:${trigger}`,
     'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',
   ];
+
   return `${lines.join('\r\n')}\r\n`;
 }
+
+/**
+ * Formats an ISO "YYYY-MM-DD" date string using local numeric (year, month - 1, day)
+ * components so US timezones never shift the date by -1 day via UTC parsing.
+ */
+export function formatTransactionDateGroupLabel(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec((isoDate || '').trim());
+  if (!match) return isoDate;
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const localDt = new Date(year, monthIdx, day);
+  return localDt.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+/**
+ * Returns the signed balance contribution of a transaction on its linked Account:
+ * - Cash/Investment accounts: income +amount, expense -amount
+ * - Credit card accounts (balance = debt owed): expense +amount, income/refund -amount
+ */
+export function getSignedAccountBalanceEffect(
+  tx: Pick<Transaction, 'type' | 'amount'>,
+  accountType: Account['type']
+): number {
+  const amt = Number.isFinite(tx.amount) ? tx.amount : 0;
+  if (accountType === 'credit') {
+    return tx.type === 'expense' ? amt : -amt;
+  }
+  return tx.type === 'income' ? amt : -amt;
+}
+
+/**
+ * Adjusts account balances when an existing transaction is edited (amount, type, or accountId).
+ * Returns the original `accounts` array reference if none of those fields changed.
+ */
+export function applyAccountBalanceForTransactionUpdate(
+  accounts: Account[],
+  previousTx: Pick<Transaction, 'accountId' | 'type' | 'amount'>,
+  nextTx: Pick<Transaction, 'accountId' | 'type' | 'amount'>
+): Account[] {
+  const prevAmt = Number.isFinite(previousTx.amount) ? previousTx.amount : 0;
+  const nextAmt = Number.isFinite(nextTx.amount) ? nextTx.amount : 0;
+  if (
+    previousTx.accountId === nextTx.accountId &&
+    previousTx.type === nextTx.type &&
+    Math.abs(prevAmt - nextAmt) < 0.001
+  ) {
+    return accounts;
+  }
+
+  return accounts.map((acc) => {
+    let delta = 0;
+    if (acc.id === previousTx.accountId) {
+      delta -= getSignedAccountBalanceEffect(previousTx, acc.type);
+    }
+    if (acc.id === nextTx.accountId) {
+      delta += getSignedAccountBalanceEffect(nextTx, acc.type);
+    }
+    if (Math.abs(delta) < 0.0001) return acc;
+    return {
+      ...acc,
+      balance: Number((acc.balance + delta).toFixed(2)),
+    };
+  });
+}
+
+/**
+ * Reverts a deleted transaction's signed balance effect from its linked Account.
+ */
+export function revertAccountBalanceForDeletedTransaction(
+  accounts: Account[],
+  deletedTx: Pick<Transaction, 'accountId' | 'type' | 'amount'>
+): Account[] {
+  return accounts.map((acc) => {
+    if (acc.id !== deletedTx.accountId) return acc;
+    const effect = getSignedAccountBalanceEffect(deletedTx, acc.type);
+    return {
+      ...acc,
+      balance: Number((acc.balance - effect).toFixed(2)),
+    };
+  });
+}
+
+/**
+ * Applies a newly added manual transaction's signed balance effect to its linked Account.
+ */
+export function applyAccountBalanceForAddedTransaction(
+  accounts: Account[],
+  addedTx: Pick<Transaction, 'accountId' | 'type' | 'amount'>
+): Account[] {
+  return accounts.map((acc) => {
+    if (acc.id !== addedTx.accountId) return acc;
+    const effect = getSignedAccountBalanceEffect(addedTx, acc.type);
+    return {
+      ...acc,
+      balance: Number((acc.balance + effect).toFixed(2)),
+    };
+  });
+}
+
+/**
+ * Removes any canonical (`idA:idB`) or legacy (`idA::idB`) dismissed duplicate pair keys
+ * referencing a deleted transaction ID.
+ */
+export function removeTransactionReferencesFromDismissedPairs(
+  dismissedPairs: string[],
+  deletedTxId: string
+): string[] {
+  if (!deletedTxId) return dismissedPairs;
+  return dismissedPairs.filter((pairKey) => {
+    const parts = pairKey.includes('::') ? pairKey.split('::') : pairKey.split(':');
+    return !parts.includes(deletedTxId);
+  });
+}
+
+/**
+ * Computes monthly Transactions tab summary strip totals:
+ * - Transfers are neutral to Inflow/Outflow
+ * - Reimbursements (`isReimbursement: true`) reduce Outflow rather than inflating earned Inflow.
+ */
+export function computeTransactionsMonthlySummary(transactions: Transaction[]): {
+  count: number;
+  totalInflow: number;
+  grossOutflow: number;
+  reimbursements: number;
+  totalOutflow: number;
+  netChange: number;
+} {
+  let totalInflow = 0;
+  let grossOutflow = 0;
+  let reimbursements = 0;
+
+  for (const tx of transactions) {
+    if (normalizeCategoryKey(tx.category) === 'transfer') continue;
+    const amt = Number.isFinite(tx.amount) ? tx.amount : 0;
+    if (tx.isReimbursement) {
+      reimbursements += amt;
+    } else if (tx.type === 'income') {
+      totalInflow += amt;
+    } else {
+      grossOutflow += amt;
+    }
+  }
+
+  const cleanInflow = Number(totalInflow.toFixed(2));
+  const cleanGrossOutflow = Number(grossOutflow.toFixed(2));
+  const cleanReimbursements = Number(reimbursements.toFixed(2));
+  const totalOutflow = Math.max(0, Number((cleanGrossOutflow - cleanReimbursements).toFixed(2)));
+  const netChange = Number((cleanInflow - totalOutflow).toFixed(2));
+
+  return {
+    count: transactions.length,
+    totalInflow: cleanInflow,
+    grossOutflow: cleanGrossOutflow,
+    reimbursements: cleanReimbursements,
+    totalOutflow,
+    netChange,
+  };
+}
+
+
 

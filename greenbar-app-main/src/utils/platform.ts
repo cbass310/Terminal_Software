@@ -1,147 +1,118 @@
-export type MobileStorePlatform = 'android' | 'ios';
-
-export const MOBILE_STORE_PLATFORM_STORAGE_KEY = 'greenbar_mobile_store_platform_v1';
+export const MOBILE_STORE_PLATFORM_STORAGE_KEY = 'greenbar_mobile_store_platform';
 
 export const MOBILE_STORE_SYNC_MESSAGE =
   'Sign in to sync your GreenBar account and unlocked features.';
 
-export interface PlatformDetectionEnv {
-  search?: string;
+export interface MobileStoreDetectionEnv {
   referrer?: string;
-  capacitorNative?: boolean;
-  hasWebkitMessageHandlers?: boolean;
-  sessionStorage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
-}
-
-function normalizePlatformParam(raw: string | null): MobileStorePlatform | 'web' | null {
-  if (!raw) return null;
-  const val = raw.trim().toLowerCase();
-  if (val === 'android' || val === 'ios') return val;
-  if (val === 'web') return 'web';
-  return null;
+  search?: string;
+  win?: {
+    Capacitor?: {
+      isNativePlatform?: () => boolean;
+    };
+    webkit?: {
+      messageHandlers?: unknown;
+    };
+  };
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
 }
 
 /**
- * Resolves the native mobile store wrapper environment (Google Play Android TWA or
- * Apple App Store iOS wrapper / Capacitor) or explicit QA query override
- * (`?platform=android` or `?platform=ios`, persisted in sessionStorage).
+ * Pure, testable core for `isMobileStoreApp()`.
+ * Returns `true` ONLY when running inside:
+ *  - Android TWA (`document.referrer.startsWith('android-app://')`)
+ *  - iOS App Store wrapper / Capacitor (`window.Capacitor?.isNativePlatform?.()` or `window.webkit?.messageHandlers`)
+ *  - Manual/URL override (`?platform=android` or `?platform=ios`, persisted in `sessionStorage`)
  *
- * Returns `null` for standard desktop/mobile web browsers and Windows/Microsoft Store PWAs.
+ * Returns `false` for regular mobile/desktop browsers (Chrome, Safari, Edge) and Windows/Microsoft Store PWAs.
  */
-export function resolveMobileStorePlatform(env?: PlatformDetectionEnv): MobileStorePlatform | null {
-  const hasBrowserWindow = typeof window !== 'undefined';
-  const hasBrowserDoc = typeof document !== 'undefined';
+export function detectMobileStoreApp(env: MobileStoreDetectionEnv): boolean {
+  const { referrer = '', search = '', win, storage } = env;
 
-  let storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null = null;
-  if (env && 'sessionStorage' in env) {
-    storage = env.sessionStorage ?? null;
-  } else if (hasBrowserWindow) {
-    try {
-      storage = window.sessionStorage;
-    } catch {
-      storage = null;
-    }
-  }
-
-  const search =
-    env && typeof env.search === 'string'
-      ? env.search
-      : hasBrowserWindow
-        ? window.location.search || ''
-        : '';
-
-  // 1. Manual / URL query override (?platform=android or ?platform=ios), persisted in sessionStorage
+  // 1. Check URL override (?platform=android or ?platform=ios) and persist to sessionStorage
   if (search) {
     try {
       const params = new URLSearchParams(search);
-      const paramPlatform = normalizePlatformParam(params.get('platform'));
-      if (paramPlatform === 'android' || paramPlatform === 'ios') {
+      const platformParam = (params.get('platform') || '').trim().toLowerCase();
+      if (platformParam === 'android' || platformParam === 'ios') {
         try {
-          storage?.setItem(MOBILE_STORE_PLATFORM_STORAGE_KEY, paramPlatform);
+          storage?.setItem(MOBILE_STORE_PLATFORM_STORAGE_KEY, platformParam);
         } catch {
-          // ignore storage quota/privacy mode errors
+          // ignore storage quota/privacy errors
         }
-        return paramPlatform;
+        return true;
       }
-      if (paramPlatform === 'web') {
+      if (platformParam === 'web' || platformParam === 'desktop') {
         try {
           storage?.removeItem(MOBILE_STORE_PLATFORM_STORAGE_KEY);
         } catch {
           // ignore storage errors
         }
-        return null;
       }
     } catch {
-      // ignore URLSearchParams errors
+      // ignore invalid query strings
     }
   }
 
-  // 2. Persisted sessionStorage override from earlier in the session
+  // 2. Check persisted sessionStorage override (from initial load or Android TWA launch)
   try {
-    const stored = normalizePlatformParam(
-      storage ? storage.getItem(MOBILE_STORE_PLATFORM_STORAGE_KEY) : null
-    );
-    if (stored === 'android' || stored === 'ios') {
-      return stored;
+    const persisted = (storage?.getItem(MOBILE_STORE_PLATFORM_STORAGE_KEY) || '')
+      .trim()
+      .toLowerCase();
+    if (persisted === 'android' || persisted === 'ios') {
+      return true;
     }
   } catch {
-    // ignore storage errors
+    // ignore storage access errors
   }
 
-  // 3. Android TWA: document.referrer starts with android-app://
-  const referrer =
-    env && typeof env.referrer === 'string'
-      ? env.referrer
-      : hasBrowserDoc
-        ? document.referrer || ''
-        : '';
-  if (referrer.startsWith('android-app://')) {
+  // 3. Android Trusted Web Activity (Google Play TWA)
+  if (typeof referrer === 'string' && referrer.startsWith('android-app://')) {
     try {
       storage?.setItem(MOBILE_STORE_PLATFORM_STORAGE_KEY, 'android');
     } catch {
       // ignore storage errors
     }
-    return 'android';
+    return true;
   }
 
-  // 4. iOS App Store wrapper / Capacitor native shell
-  const winAny = hasBrowserWindow
-    ? (window as unknown as {
-        Capacitor?: { isNativePlatform?: () => boolean };
-        webkit?: { messageHandlers?: Record<string, unknown> };
-      })
-    : undefined;
-
-  const isCapacitorNative =
-    env && typeof env.capacitorNative === 'boolean'
-      ? env.capacitorNative
-      : Boolean(winAny?.Capacitor?.isNativePlatform?.());
-
-  const hasWebkitHandlers =
-    env && typeof env.hasWebkitMessageHandlers === 'boolean'
-      ? env.hasWebkitMessageHandlers
-      : Boolean(winAny?.webkit?.messageHandlers);
-
-  if (isCapacitorNative || hasWebkitHandlers) {
-    return 'ios';
+  // 4. iOS App Store WKWebView wrapper / Capacitor native shell
+  if (
+    Boolean(
+      win?.Capacitor?.isNativePlatform?.() || win?.webkit?.messageHandlers
+    )
+  ) {
+    return true;
   }
 
-  return null;
+  return false;
 }
 
 /**
- * Returns `true` ONLY when GreenBar is running inside a Google Play (Android TWA)
- * or Apple App Store (iOS Capacitor / WKWebView wrapper) container, or when
- * `?platform=android` / `?platform=ios` testing override is active.
+ * Detects whether GreenBar is currently running inside an Apple App Store (iOS)
+ * or Google Play (Android TWA) mobile store wrapper.
  */
-export function isMobileStoreApp(env?: PlatformDetectionEnv): boolean {
-  return resolveMobileStorePlatform(env) !== null;
-}
+export function isMobileStoreApp(): boolean {
+  if (typeof window === 'undefined') {
+    return false;
+  }
 
-/**
- * Call once on startup to capture `?platform=android` / `?platform=ios` or
- * `android-app://` referrer into `sessionStorage` before any history rewrites.
- */
-export function initMobileStorePlatformDetection(): boolean {
-  return isMobileStoreApp();
+  let storage: Storage | null = null;
+  try {
+    storage = window.sessionStorage;
+  } catch {
+    storage = null;
+  }
+
+  const typedWindow = window as unknown as {
+    Capacitor?: { isNativePlatform?: () => boolean };
+    webkit?: { messageHandlers?: unknown };
+  };
+
+  return detectMobileStoreApp({
+    referrer: typeof document !== 'undefined' ? document.referrer : '',
+    search: window.location?.search || '',
+    win: typedWindow,
+    storage,
+  });
 }
