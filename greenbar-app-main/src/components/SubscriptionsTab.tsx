@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Bell,
+  CalendarDays,
   CalendarPlus,
   CheckCircle2,
   Edit3,
@@ -8,14 +10,21 @@ import {
   RefreshCw,
   Repeat,
   Search,
+  Sparkles,
   Trash2,
   X,
   XCircle,
 } from 'lucide-react';
 import {
+  Account,
+  BillReminder,
+  CashFlowSettings,
   MembershipSubscription,
+  PayScheduleItem,
+  PlannedCashFlowItem,
   SubscriptionBillingCycle,
   SubscriptionStatus,
+  Transaction,
 } from '../types/finance';
 import {
   computeMonthlyEquivalentSubscriptionCost,
@@ -24,6 +33,11 @@ import {
   getLocalTodayIsoDate,
   getUpcomingRenewalAlerts,
 } from '../utils/financeEngine';
+import {
+  detectRecurringAndPriceHikes,
+  formatShortLocalDate,
+} from '../utils/v12Engine';
+import { CashFlowCalendarView } from './CashFlowCalendarView';
 import { formatCurrency } from './OverviewTab';
 
 export function downloadSubscriptionIcsFile(sub: MembershipSubscription): void {
@@ -360,6 +374,20 @@ export const SubscriptionFormModal: React.FC<SubscriptionFormModalProps> = ({
 interface SubscriptionsTabProps {
   subscriptions: MembershipSubscription[];
   categories: string[];
+  accounts?: Account[];
+  transactions?: Transaction[];
+  bills?: BillReminder[];
+  paySchedules?: PayScheduleItem[];
+  plannedCashFlowItems?: PlannedCashFlowItem[];
+  cashFlowSettings?: CashFlowSettings;
+  dismissedRecurringKeys?: string[];
+  onSavePaySchedule?: (item: PayScheduleItem) => void;
+  onDeletePaySchedule?: (id: string) => void;
+  onSavePlannedItem?: (item: PlannedCashFlowItem) => void;
+  onDeletePlannedItem?: (id: string) => void;
+  onUpdateCashFlowSettings?: (patch: Partial<CashFlowSettings>) => void;
+  onDismissRecurringMerchant?: (merchantKey: string) => void;
+  onUpdateSubscriptionAmount?: (subId: string, newAmount: number) => void;
   onOpenAddSubscription: (prefill?: SubscriptionModalPrefill) => void;
   onMarkRenewed: (subId: string) => void;
   onCancelSubscription: (subId: string) => void;
@@ -370,6 +398,20 @@ interface SubscriptionsTabProps {
 
 export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
   subscriptions,
+  accounts = [],
+  transactions = [],
+  bills = [],
+  paySchedules = [],
+  plannedCashFlowItems = [],
+  cashFlowSettings = { lowBalanceThreshold: 300, isolatePropertyCashFlow: false },
+  dismissedRecurringKeys = [],
+  onSavePaySchedule = () => {},
+  onDeletePaySchedule = () => {},
+  onSavePlannedItem = () => {},
+  onDeletePlannedItem = () => {},
+  onUpdateCashFlowSettings = () => {},
+  onDismissRecurringMerchant = () => {},
+  onUpdateSubscriptionAmount = () => {},
   onOpenAddSubscription,
   onMarkRenewed,
   onCancelSubscription,
@@ -377,8 +419,19 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
   onDeleteSubscription,
   onDownloadIcs,
 }) => {
+  const [subView, setSubView] = useState<'subscriptions' | 'calendar'>('subscriptions');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'canceled'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const detection = useMemo(
+    () =>
+      detectRecurringAndPriceHikes({
+        transactions,
+        subscriptions,
+        dismissedMerchantKeys: dismissedRecurringKeys,
+      }),
+    [transactions, subscriptions, dismissedRecurringKeys]
+  );
 
   const monthlyEquivalent = useMemo(
     () => computeMonthlyEquivalentSubscriptionCost(subscriptions),
@@ -437,27 +490,178 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
 
   return (
     <div className="tab-fade-slide-enter space-y-6 max-w-full overflow-x-hidden">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold tracking-tight text-[#0F172A] dark:text-slate-100">
-            Subscriptions &amp; Renewal Reminders
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Monitor recurring memberships, catch upcoming annual or monthly renewals early, and export calendar reminders.
-          </p>
+      {/* Top Segmented Switcher: Subscriptions | Cash Flow Calendar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          className="inline-flex rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] p-1 bg-slate-100 dark:bg-[#0B111E]"
+          role="tablist"
+          aria-label="Subscriptions sub-views"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subView === 'subscriptions'}
+            data-testid="subscriptions-subview-btn"
+            onClick={() => setSubView('subscriptions')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              subView === 'subscriptions'
+                ? 'bg-[#00A86B] text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <Repeat className="w-3.5 h-3.5" />
+            <span>Subscriptions</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subView === 'calendar'}
+            data-testid="cashflow-calendar-subview-btn"
+            onClick={() => setSubView('calendar')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              subView === 'calendar'
+                ? 'bg-[#00A86B] text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <CalendarDays className="w-3.5 h-3.5" />
+            <span>Cash Flow Calendar</span>
+          </button>
         </div>
 
-        <button
-          type="button"
-          data-testid="add-subscription-btn"
-          onClick={() => onOpenAddSubscription()}
-          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#00A86B] hover:bg-[#008f5a] text-white shadow-xs transition-all duration-150 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Add Subscription</span>
-        </button>
+        {subView === 'subscriptions' && (
+          <button
+            type="button"
+            data-testid="add-subscription-btn"
+            onClick={() => onOpenAddSubscription()}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#00A86B] hover:bg-[#008f5a] text-white shadow-xs transition-all duration-150 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Subscription</span>
+          </button>
+        )}
       </div>
+
+      {subView === 'calendar' ? (
+        <CashFlowCalendarView
+          accounts={accounts}
+          paySchedules={paySchedules}
+          plannedItems={plannedCashFlowItems}
+          subscriptions={subscriptions}
+          bills={bills}
+          settings={cashFlowSettings}
+          onSavePaySchedule={onSavePaySchedule}
+          onDeletePaySchedule={onDeletePaySchedule}
+          onSavePlannedItem={onSavePlannedItem}
+          onDeletePlannedItem={onDeletePlannedItem}
+          onUpdateSettings={onUpdateCashFlowSettings}
+        />
+      ) : (
+        <>
+      {/* Header */}
+      <div className="min-w-0">
+        <h1 className="text-xl font-bold tracking-tight text-[#0F172A] dark:text-slate-100">
+          Subscriptions &amp; Renewal Reminders
+        </h1>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          Monitor recurring memberships, catch upcoming annual or monthly renewals early, and export calendar reminders.
+        </p>
+      </div>
+
+      {/* UPGRADE 5: Client-Side Detected Recurring & Price-Hike Alerts */}
+      {(detection.priceIncreaseAlerts.length > 0 || detection.untrackedSuggestions.length > 0) && (
+        <section
+          data-testid="detected-recurring-panel"
+          className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-xl p-4 space-y-3"
+        >
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[#00A86B]" />
+            <h2 className="text-sm font-bold text-[#0F172A] dark:text-slate-100">
+              Detected Recurring &amp; Alerts
+            </h2>
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-[#00A86B] dark:text-[#10B981]">
+              {detection.priceIncreaseAlerts.length + detection.untrackedSuggestions.length}
+            </span>
+          </div>
+
+          {detection.priceIncreaseAlerts.map((alert) => (
+            <div
+              key={alert.subscriptionId}
+              data-testid={`price-hike-alert-${alert.subscriptionId}`}
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-amber-50/70 dark:bg-amber-950/25 border border-amber-300/60"
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                    Price Increase Detected ({formatCurrency(alert.savedAmount)} &rarr; {formatCurrency(alert.latestChargeAmount)})
+                  </div>
+                  <div className="text-[11px] text-amber-800/80 dark:text-amber-300/80">
+                    {alert.subscriptionName} · +{formatCurrency(alert.dollarIncrease)} (+{alert.percentIncrease}%) on {formatShortLocalDate(alert.latestChargeDate)}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateSubscriptionAmount(alert.subscriptionId, alert.latestChargeAmount)
+                }
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white shrink-0 cursor-pointer"
+              >
+                Update Subscription Amount
+              </button>
+            </div>
+          ))}
+
+          {detection.untrackedSuggestions.length > 0 && (
+            <div className="space-y-2">
+              {detection.untrackedSuggestions.slice(0, 6).map((s) => (
+                <div
+                  key={s.merchantKey}
+                  data-testid={`recurring-suggestion-${s.merchantKey}`}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B]"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#0F172A] dark:text-slate-100 truncate">
+                      {s.displayName}{' '}
+                      <span className="font-mono font-semibold text-slate-500 dark:text-slate-400">
+                        ~{formatCurrency(s.averageAmount)}/{s.suggestedCycle === 'annual' ? 'yr' : s.suggestedCycle === 'quarterly' ? 'qtr' : 'mo'}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Detected {s.occurrenceCount}x across {s.monthCount} months · Last charged {formatShortLocalDate(s.lastDate)}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenAddSubscription({
+                          name: s.displayName,
+                          amount: s.lastAmount,
+                          billingCycle: s.suggestedCycle,
+                          nextRenewalDate: s.suggestedNextDate,
+                          category: s.category,
+                        })
+                      }
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#00A86B] hover:bg-[#008f5a] text-white cursor-pointer"
+                    >
+                      Track
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDismissRecurringMerchant(s.merchantKey)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#E2E8F0] dark:border-[#1E293B] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Top Monthly Equivalent Cost & Summary Strip */}
       <section
@@ -714,6 +918,8 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
             );
           })}
         </div>
+      )}
+      </>
       )}
     </div>
   );

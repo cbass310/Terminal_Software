@@ -18,6 +18,8 @@ import { formatCurrency } from './OverviewTab';
 interface PropertiesTabProps {
   properties: PropertyAsset[];
   transactions: Transaction[];
+  isolatePropertyCashFlow?: boolean;
+  onToggleIsolatePropertyCashFlow?: (next: boolean) => void;
   onSaveProperty: (property: PropertyAsset) => void;
   onDeleteProperty: (propertyId: string) => void;
   onViewPropertyTransactions?: (propertyId: string) => void;
@@ -27,6 +29,8 @@ interface PropertiesTabProps {
 export const PropertiesTab: React.FC<PropertiesTabProps> = ({
   properties,
   transactions,
+  isolatePropertyCashFlow = false,
+  onToggleIsolatePropertyCashFlow,
   onSaveProperty,
   onDeleteProperty,
   onViewPropertyTransactions,
@@ -155,6 +159,25 @@ export const PropertiesTab: React.FC<PropertiesTabProps> = ({
           <span>Add Property</span>
         </button>
       </div>
+
+      {/* UPGRADE 4: Rental Property P&L Isolation Toggle */}
+      <label className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-xl p-4 flex items-center justify-between gap-4 cursor-pointer">
+        <div className="min-w-0">
+          <div className="text-xs sm:text-sm font-bold text-[#0F172A] dark:text-slate-100">
+            Isolate Property Cash Flow from Personal Household Budgets
+          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+            When enabled, tagged rental income and property expenses stay visible in Transactions, Net Worth, and P&amp;L cards below, while being excluded from personal Monthly Spending, Household Budgets, and Savings Rate.
+          </p>
+        </div>
+        <input
+          type="checkbox"
+          data-testid="isolate-property-cashflow-toggle"
+          checked={isolatePropertyCashFlow}
+          onChange={(e) => onToggleIsolatePropertyCashFlow?.(e.target.checked)}
+          className="w-5 h-5 accent-[#00A86B] shrink-0 cursor-pointer"
+        />
+      </label>
 
       {/* Portfolio Summary KPIs */}
       <section
@@ -360,14 +383,18 @@ export const PropertiesTab: React.FC<PropertiesTabProps> = ({
                   </div>
                 </div>
 
-                {/* Current Month Tagged Income vs Expenses Footer */}
+                {/* Current Month Tagged Income vs Expenses Footer (P&L) */}
                 <div className="pt-3 border-t border-slate-100 dark:border-[#1E293B] flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex flex-wrap items-center gap-3 tabular-nums">
                     <span className="text-[#00A86B] dark:text-[#10B981] font-medium">
-                      Rent: +{formatCurrency(metrics.monthlyRentalIncome)}
+                      Gross Rent: +{formatCurrency(metrics.monthlyRentalIncome)}
                     </span>
                     <span className="text-slate-500 dark:text-slate-400">
                       Expenses: -{formatCurrency(metrics.monthlyPropertyExpenses)}
+                    </span>
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">
+                      Annualized: {metrics.monthlyNetCashFlow >= 0 ? '+' : ''}
+                      {formatCurrency(metrics.monthlyNetCashFlow * 12, false)}/yr
                     </span>
                   </div>
 

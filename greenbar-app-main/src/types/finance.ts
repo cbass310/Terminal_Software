@@ -400,3 +400,118 @@ export interface QALedgerBackupSnapshot {
   properties?: PropertyAsset[];
   subscriptions?: MembershipSubscription[];
 }
+
+// ===== GreenBar v1.2 Types =====
+
+export type PayScheduleFrequency =
+  | 'weekly'
+  | 'biweekly'
+  | 'semimonthly'
+  | 'monthly'
+  | 'last_day_of_month';
+
+export interface PayScheduleItem {
+  id: string;
+  name: string;
+  amount: number;
+  frequency: PayScheduleFrequency;
+  nextPayDate: string; // YYYY-MM-DD
+  accountId?: string;
+  active?: boolean;
+}
+
+export interface PlannedCashFlowItem {
+  id: string;
+  name: string;
+  amount: number; // positive number
+  type: 'income' | 'expense';
+  date: string; // YYYY-MM-DD
+  accountId?: string;
+  category?: string;
+  notes?: string;
+}
+
+export interface CashFlowSettings {
+  lowBalanceThreshold: number; // default 300
+  startingBalanceOverride?: number | null;
+  isolatePropertyCashFlow: boolean;
+}
+
+export type DebtType =
+  | 'Credit Card'
+  | 'Auto Loan'
+  | 'Student Loan'
+  | 'Mortgage'
+  | 'Personal Loan';
+
+export interface DebtItem {
+  id: string;
+  name: string;
+  type: DebtType;
+  currentBalance: number;
+  apr: number; // annual percentage rate, e.g., 21.99
+  minimumPayment: number;
+  linkedAccountId?: string;
+  linkedPropertyId?: string;
+}
+
+export type DebtStrategy = 'avalanche' | 'snowball';
+
+export type BudgetPaceStatus = 'on_track' | 'tight_pace' | 'over_pace';
+
+export interface DebtPayoffTimelineEntry {
+  debtId: string;
+  name: string;
+  type: DebtType;
+  apr: number;
+  startingBalance: number;
+  payoffMonth: number | null; // null if negative amortization or >600 months
+  payoffDate: string | null; // YYYY-MM-DD
+  totalInterestPaid: number;
+  negativeAmortization: boolean;
+}
+
+export interface DebtStrategyResult {
+  strategy: DebtStrategy | 'minimums_only';
+  monthsToPayoff: number;
+  hitCap: boolean;
+  estimatedDebtFreeDate: string | null;
+  totalInterestPaid: number;
+  totalPaid: number;
+  firstWinDebtId: string | null;
+  firstWinDebtName: string | null;
+  firstWinMonth: number | null;
+  firstWinDate: string | null;
+  negativeAmortizationDebtIds: string[];
+  timeline: DebtPayoffTimelineEntry[];
+  trajectory: Array<{
+    month: number;
+    label: string;
+    date: string;
+    remainingBalance: number;
+  }>;
+}
+
+export interface UntrackedRecurringSuggestion {
+  merchantKey: string;
+  displayName: string;
+  averageAmount: number;
+  lastAmount: number;
+  lastDate: string; // YYYY-MM-DD
+  monthCount: number;
+  occurrenceCount: number;
+  category: string;
+  suggestedCycle: SubscriptionBillingCycle;
+  suggestedNextDate: string;
+}
+
+export interface SubscriptionPriceIncreaseAlert {
+  subscriptionId: string;
+  subscriptionName: string;
+  savedAmount: number;
+  latestChargeAmount: number;
+  latestChargeDate: string;
+  dollarIncrease: number;
+  percentIncrease: number;
+}
+

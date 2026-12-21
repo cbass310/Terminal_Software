@@ -27,7 +27,10 @@ import {
   Account,
   BillReminder,
   BudgetComputedStatus,
+  CashFlowSettings,
   MembershipSubscription,
+  PayScheduleItem,
+  PlannedCashFlowItem,
   PropertyAsset,
   Transaction,
 } from '../types/finance';
@@ -41,6 +44,12 @@ import {
   getUpcomingRenewalAlerts,
   normalizeCategoryKey,
 } from '../utils/financeEngine';
+import {
+  buildCashFlowForecast,
+  computeDashboardPacing,
+  formatShortLocalDate,
+  getLocalTodayIso,
+} from '../utils/v12Engine';
 import { CURRENT_MONTH_PREFIX, PREVIOUS_MONTH_PREFIX } from '../utils/demoData';
 
 interface OverviewTabProps {
@@ -50,6 +59,10 @@ interface OverviewTabProps {
   bills: BillReminder[];
   properties?: PropertyAsset[];
   subscriptions?: MembershipSubscription[];
+  paySchedules?: PayScheduleItem[];
+  plannedCashFlowItems?: PlannedCashFlowItem[];
+  cashFlowSettings?: CashFlowSettings;
+  isolatePropertyCashFlow?: boolean;
   onToggleBillPaid: (billId: string) => void;
   onMarkSubscriptionRenewed?: (subId: string) => void;
   onCancelSubscription?: (subId: string) => void;
@@ -146,6 +159,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   bills,
   properties = [],
   subscriptions = [],
+  paySchedules = [],
+  plannedCashFlowItems = [],
+  cashFlowSettings = { lowBalanceThreshold: 300, isolatePropertyCashFlow: false },
+  isolatePropertyCashFlow = false,
   onToggleBillPaid,
   onMarkSubscriptionRenewed,
   onCancelSubscription,
@@ -154,6 +171,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   onOpenBankLink,
   retroDark,
 }) => {
+  const [chartRange, setChartRange] = useState<'month' | 'quarter' | 'year'>('month');
   const [openGroups, setOpenGroups] = useState<{
     cash: boolean;
     credit: boolean;
@@ -184,6 +202,59 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     transactions,
     CURRENT_MONTH_PREFIX,
     PREVIOUS_MONTH_PREFIX
+  );
+
+  const multiPeriodSpending = useMemo(() => {
+    const todayIso = getLocalTodayIso();
+    const curYear = parseInt(CURRENT_MONTH_PREFIX.slice(0, 4), 10);
+    const curMonth = parseInt(CURRENT_MONTH_PREFIX.slice(5, 7), 10);
+    const monthsBack = chartRange === 'quarter' ? 3 : 12;
+    const labels: Array<{ ym: string; label: string }> = [];
+    const shortNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    for (let i = monthsBack - 1; i >= 0; i--) {
+      const total = curYear * 12 + (curMonth - 1) - i;
+      const y = Math.floor(total / 12);
+      const m = ((total % 12) + 12) % 12 + 1;
+      const ym = `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}`;
+      labels.push({ ym, label: `${shortNames[m - 1]} '${String(y).slice(-2)}` });
+    }
+    return labels.map(({ ym, label }) => {
+      const monthTx = transactions.filter(
+        (t) => getEffectiveBudgetMonth(t) === ym && normalizeCategoryKey(t.category) !== 'transfer'
+      );
+      const gross = monthTx.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+      const reimb = monthTx.filter((t) => Boolean(t.isReimbursement)).reduce((s, t) => s + t.amount, 0);
+      return {
+        label,
+        ym,
+        spent: Math.max(0, Number((gross - reimb).toFixed(2))),
+        isTodayMonth: ym === todayIso.slice(0, 7),
+      };
+    });
+  }, [transactions, chartRange]);
+
+  const pacing = useMemo(
+    () =>
+      computeDashboardPacing({
+        budgetStatuses,
+        transactions,
+        yearMonth: CURRENT_MONTH_PREFIX,
+      }),
+    [budgetStatuses, transactions]
+  );
+
+  const cashFlowOutlook = useMemo(
+    () =>
+      buildCashFlowForecast({
+        accounts,
+        paySchedules,
+        plannedItems: plannedCashFlowItems,
+        subscriptions,
+        bills,
+        settings: cashFlowSettings,
+        horizonDays: 60,
+      }),
+    [accounts, paySchedules, plannedCashFlowItems, subscriptions, bills, cashFlowSettings]
   );
 
   const healthMetrics = computeCircularHealthMetrics(
@@ -283,6 +354,116 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           strokeColor={retroDark ? '#10B981' : '#00A86B'}
           retroDark={retroDark}
         />
+      </section>
+
+      {/* UPGRADE 1: Actionable Monthly Pace & Outlook Card */}
+      <section
+        aria-label="Monthly Pace and Outlook"
+        data-testid="dashboard-pacing-card"
+        className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-xl p-4 sm:p-5 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-sm font-bold text-[#0F172A] dark:text-slate-100">
+              Monthly Pace &amp; Outlook
+            </h2>
+            <span
+              data-testid="pacing-status-pill"
+              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                pacing.status === 'over_pace'
+                  ? 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300'
+                  : pacing.status === 'tight_pace'
+                  ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                  : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+              }`}
+            >
+              {pacing.statusLabel}
+            </span>
+            {isolatePropertyCashFlow && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300">
+                Rental P&amp;L Isolated
+              </span>
+            )}
+          </div>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+            Day {pacing.dayOfMonth} of {pacing.daysInMonth} ({pacing.percentMonthElapsed}% elapsed vs {pacing.percentBudgetSpent}% spent)
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] min-w-0">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Remaining Budget
+            </div>
+            <div
+              className={`mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums truncate ${
+                pacing.remainingAllowance < 0
+                  ? 'text-red-600 dark:text-[#EF4444]'
+                  : 'text-[#00A86B] dark:text-[#10B981]'
+              }`}
+            >
+              {formatCurrency(pacing.remainingAllowance, false)}
+            </div>
+          </div>
+
+          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] min-w-0">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Daily Safe Spend
+            </div>
+            <div className="mt-0.5 text-sm sm:text-base font-bold font-mono text-[#0F172A] dark:text-slate-100 tabular-nums truncate">
+              {formatCurrency(pacing.dailySafeSpend)}/day
+            </div>
+          </div>
+
+          <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] min-w-0">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Projected EOM Spend
+            </div>
+            <div
+              className={`mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums truncate ${
+                pacing.hasBudget && pacing.projectedEndOfMonthSpend > pacing.totalEffectiveBudget
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-[#0F172A] dark:text-slate-100'
+              }`}
+            >
+              {formatCurrency(pacing.projectedEndOfMonthSpend, false)}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigateTab('subscriptions')}
+            className="text-left p-2.5 rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#00A86B]/50 transition-colors cursor-pointer min-w-0"
+          >
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Next Payday
+            </div>
+            <div className="mt-0.5 text-sm font-bold text-[#0F172A] dark:text-slate-100 truncate">
+              {cashFlowOutlook.nextPayday
+                ? `${formatShortLocalDate(cashFlowOutlook.nextPayday.date)} (in ${cashFlowOutlook.nextPayday.daysAway}d)`
+                : 'Set in Calendar'}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigateTab('subscriptions')}
+            className="col-span-2 lg:col-span-1 text-left p-2.5 rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#00A86B]/50 transition-colors cursor-pointer min-w-0"
+          >
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              Projected EOM Cash
+            </div>
+            <div
+              className={`mt-0.5 text-sm sm:text-base font-bold font-mono tabular-nums truncate ${
+                cashFlowOutlook.projectedEndOfMonthCash < cashFlowSettings.lowBalanceThreshold
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-[#00A86B] dark:text-[#10B981]'
+              }`}
+            >
+              {formatCurrency(cashFlowOutlook.projectedEndOfMonthCash, false)}
+            </div>
+          </button>
+        </div>
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -586,35 +767,67 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
               <div>
                 <h2 className="text-base font-bold text-[#0F172A] dark:text-slate-100">
-                  Monthly Spending vs. Last Month
+                  {chartRange === 'month'
+                    ? 'Monthly Spending vs. Last Month'
+                    : chartRange === 'quarter'
+                    ? 'Quarterly Spending (Last 3 Months)'
+                    : 'Yearly Spending (Last 12 Months)'}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Cumulative daily spending comparison · December vs. November
+                  {chartRange === 'month'
+                    ? 'Cumulative daily spending comparison · December vs. November'
+                    : 'Net monthly spending totals (excluding transfers)'}
                 </p>
               </div>
-              <div className="flex items-center gap-5 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-0.5 bg-[#00A86B] dark:bg-[#10B981] inline-block" />
-                  <span className="text-slate-600 dark:text-slate-300 font-medium">
-                    This Month ({formatCurrency(currentMonthExpenses, false)})
-                  </span>
+              <div className="flex flex-wrap items-center gap-3 text-xs">
+                <div
+                  className="inline-flex rounded-lg border border-[#E2E8F0] dark:border-[#1E293B] p-0.5 bg-slate-50 dark:bg-[#0B111E]"
+                  role="group"
+                  aria-label="Spending chart range"
+                >
+                  {(['month', 'quarter', 'year'] as const).map((range) => (
+                    <button
+                      key={range}
+                      type="button"
+                      data-testid={`overview-chart-range-${range}`}
+                      onClick={() => setChartRange(range)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold capitalize transition-colors cursor-pointer ${
+                        chartRange === range
+                          ? 'bg-[#00A86B] text-white'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      {range}
+                    </button>
+                  ))}
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-0.5 bg-slate-400 dark:bg-slate-500 inline-block" />
-                  <span className="text-slate-500 dark:text-slate-400">
-                    Last Month (
-                    {formatCurrency(
-                      spendingCurve[spendingCurve.length - 1]?.lastMonth || 0,
-                      false
-                    )}
-                    )
-                  </span>
-                </div>
+                {chartRange === 'month' && (
+                  <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-3 h-0.5 bg-[#00A86B] dark:bg-[#10B981] inline-block" />
+                      <span className="text-slate-600 dark:text-slate-300 font-medium">
+                        This Month ({formatCurrency(currentMonthExpenses, false)})
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-3 h-0.5 bg-slate-400 dark:bg-slate-500 inline-block" />
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Last Month (
+                        {formatCurrency(
+                          spendingCurve[spendingCurve.length - 1]?.lastMonth || 0,
+                          false
+                        )}
+                        )
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
+                {chartRange === 'month' ? (
                 <AreaChart
                   data={spendingCurve}
                   margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
@@ -687,6 +900,70 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                     isAnimationActive={false}
                   />
                 </AreaChart>
+                ) : (
+                <AreaChart
+                  data={multiPeriodSpending}
+                  margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
+                >
+                  <defs>
+                    <linearGradient id="mintPeriodFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop
+                        offset="5%"
+                        stopColor={retroDark ? '#10B981' : '#00A86B'}
+                        stopOpacity={0.25}
+                      />
+                      <stop
+                        offset="95%"
+                        stopColor={retroDark ? '#10B981' : '#00A86B'}
+                        stopOpacity={0.0}
+                      />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke={retroDark ? '#1E293B' : '#E2E8F0'}
+                  />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 11, fill: retroDark ? '#94a3b8' : '#64748b' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    domain={[
+                      0,
+                      (dataMax: number) =>
+                        Math.max(100, Math.ceil((Number.isFinite(dataMax) ? dataMax : 0) * 1.1)),
+                    ]}
+                    tickFormatter={(v) => formatTrendsAxisCurrency(Number(v))}
+                    tick={{ fontSize: 11, fill: retroDark ? '#94a3b8' : '#64748b' }}
+                    axisLine={false}
+                    tickLine={false}
+                    width={60}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: retroDark ? '#0B111E' : '#ffffff',
+                      borderColor: retroDark ? '#1E293B' : '#E2E8F0',
+                      borderRadius: '8px',
+                      fontSize: '12px',
+                    }}
+                    formatter={(value: unknown) => [
+                      formatCurrency(Number(value ?? 0)),
+                      'Net Spending',
+                    ]}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="spent"
+                    stroke={retroDark ? '#10B981' : '#00A86B'}
+                    strokeWidth={2.5}
+                    fill="url(#mintPeriodFill)"
+                    isAnimationActive={false}
+                  />
+                </AreaChart>
+                )}
               </ResponsiveContainer>
             </div>
           </section>

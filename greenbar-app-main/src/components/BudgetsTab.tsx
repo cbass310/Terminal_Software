@@ -312,12 +312,16 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
   const activeMonthOption =
     activeMonthIdx >= 0 ? monthOptions[activeMonthIdx] : monthOptions[0];
 
-  // Today pace marker percentage (current day of month / 31)
+  // Today pace marker percentage using exact local days in the selected month
   const todayPacePercent = useMemo(() => {
     if (selectedMonthPrefix !== CURRENT_MONTH_PREFIX) return 100;
-    const nowDay = new Date().getDate();
-    const clampedDay = Math.min(31, Math.max(1, nowDay || 8));
-    return Math.round((clampedDay / 31) * 100);
+    const now = new Date();
+    const match = /^(\d{4})-(\d{2})$/.exec(selectedMonthPrefix);
+    const dim = match
+      ? new Date(parseInt(match[1], 10), parseInt(match[2], 10), 0).getDate()
+      : new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const clampedDay = Math.min(dim, Math.max(1, now.getDate()));
+    return Math.round((clampedDay / Math.max(1, dim)) * 100);
   }, [selectedMonthPrefix]);
 
   const displayedBudgetStatuses = useMemo(() => {

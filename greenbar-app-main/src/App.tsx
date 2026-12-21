@@ -82,6 +82,13 @@ import {
   DEFAULT_PARTNER_REFERRAL_OFFERS,
   normalizePartnerReferralOffers,
 } from './utils/referralOffers';
+import { filterHouseholdTransactions } from './utils/v12Engine';
+import type {
+  CashFlowSettings,
+  DebtItem,
+  PayScheduleItem,
+  PlannedCashFlowItem,
+} from './types/finance';
 import { generate12MonthMultiPdfStressDataset } from './utils/qaSmokeAuditor';
 import { isMobileStoreApp } from './utils/platform';
 import { useCloudVaultSync } from './hooks/useCloudVaultSync';
@@ -141,6 +148,11 @@ const STORAGE_KEYS = {
   DEMO_HIDE_NUMBERS: 'greenbar_demo_hide_numbers_v1',
   DISMISSED_DUPLICATES: 'greenbar_dismissed_duplicates',
   DISMISSED_DUPLICATE_PAIRS: 'greenbar_dismissed_dup_pairs_v1',
+  PAY_SCHEDULES: 'greenbar_pay_schedules',
+  PLANNED_CASHFLOW: 'greenbar_planned_cashflow',
+  DEBTS: 'greenbar_debts',
+  CASHFLOW_SETTINGS: 'greenbar_cashflow_settings',
+  DISMISSED_RECURRING: 'greenbar_dismissed_recurring',
 };
 
 const DEFAULT_USER_PROFILE: ConsumerUserProfile = {
@@ -241,6 +253,37 @@ export default function App() {
   });
   const [subscriptions, setSubscriptions] = useState<MembershipSubscription[]>(() => {
     const raw = loadFromStorage<MembershipSubscription[]>(STORAGE_KEYS.SUBSCRIPTIONS, []);
+    return Array.isArray(raw) ? raw : [];
+  });
+  const [paySchedules, setPaySchedules] = useState<PayScheduleItem[]>(() => {
+    const raw = loadFromStorage<PayScheduleItem[]>(STORAGE_KEYS.PAY_SCHEDULES, []);
+    return Array.isArray(raw) ? raw : [];
+  });
+  const [plannedCashFlowItems, setPlannedCashFlowItems] = useState<PlannedCashFlowItem[]>(() => {
+    const raw = loadFromStorage<PlannedCashFlowItem[]>(STORAGE_KEYS.PLANNED_CASHFLOW, []);
+    return Array.isArray(raw) ? raw : [];
+  });
+  const [debts, setDebts] = useState<DebtItem[]>(() => {
+    const raw = loadFromStorage<DebtItem[]>(STORAGE_KEYS.DEBTS, []);
+    return Array.isArray(raw) ? raw : [];
+  });
+  const [cashFlowSettings, setCashFlowSettings] = useState<CashFlowSettings>(() => {
+    const raw = loadFromStorage<Partial<CashFlowSettings>>(STORAGE_KEYS.CASHFLOW_SETTINGS, {});
+    return {
+      lowBalanceThreshold:
+        typeof raw?.lowBalanceThreshold === 'number' && Number.isFinite(raw.lowBalanceThreshold)
+          ? raw.lowBalanceThreshold
+          : 300,
+      startingBalanceOverride:
+        typeof raw?.startingBalanceOverride === 'number' &&
+        Number.isFinite(raw.startingBalanceOverride)
+          ? raw.startingBalanceOverride
+          : null,
+      isolatePropertyCashFlow: Boolean(raw?.isolatePropertyCashFlow),
+    };
+  });
+  const [dismissedRecurringKeys, setDismissedRecurringKeys] = useState<string[]>(() => {
+    const raw = loadFromStorage<string[]>(STORAGE_KEYS.DISMISSED_RECURRING, []);
     return Array.isArray(raw) ? raw : [];
   });
   const [transactionPropertyFilter, setTransactionPropertyFilter] = useState<string>('ALL');
@@ -665,6 +708,14 @@ export default function App() {
       localStorage.setItem(STORAGE_KEYS.GOALS, JSON.stringify(goals));
       localStorage.setItem(STORAGE_KEYS.PROPERTIES, JSON.stringify(properties));
       localStorage.setItem(STORAGE_KEYS.SUBSCRIPTIONS, JSON.stringify(subscriptions));
+      localStorage.setItem(STORAGE_KEYS.PAY_SCHEDULES, JSON.stringify(paySchedules));
+      localStorage.setItem(STORAGE_KEYS.PLANNED_CASHFLOW, JSON.stringify(plannedCashFlowItems));
+      localStorage.setItem(STORAGE_KEYS.DEBTS, JSON.stringify(debts));
+      localStorage.setItem(STORAGE_KEYS.CASHFLOW_SETTINGS, JSON.stringify(cashFlowSettings));
+      localStorage.setItem(
+        STORAGE_KEYS.DISMISSED_RECURRING,
+        JSON.stringify(dismissedRecurringKeys)
+      );
       localStorage.setItem(STORAGE_KEYS.REFERRALS, JSON.stringify(referralOffers));
       localStorage.setItem(STORAGE_KEYS.ENTITLEMENT, JSON.stringify(entitlement));
       if (qaBackupSnapshot) {
@@ -685,6 +736,11 @@ export default function App() {
     goals,
     properties,
     subscriptions,
+    paySchedules,
+    plannedCashFlowItems,
+    debts,
+    cashFlowSettings,
+    dismissedRecurringKeys,
     referralOffers,
     entitlement,
     qaBackupSnapshot,
@@ -720,15 +776,26 @@ export default function App() {
     return Array.from(set);
   }, [budgets]);
 
+  // Upgrade 4: Isolate tagged property P&L transactions from personal household budgets/overview when enabled
+  const householdTransactions = useMemo(
+    () =>
+      filterHouseholdTransactions(
+        transactions,
+        cashFlowSettings.isolatePropertyCashFlow,
+        properties
+      ),
+    [transactions, cashFlowSettings.isolatePropertyCashFlow, properties]
+  );
+
   // Computed budget statuses with rollover math & color states
   const budgetStatuses = useMemo(() => {
     return computeBudgetStatuses(
       budgets,
-      transactions,
+      householdTransactions,
       CURRENT_MONTH_PREFIX,
       PREVIOUS_MONTH_PREFIX
     );
-  }, [budgets, transactions]);
+  }, [budgets, householdTransactions]);
 
   // Handlers
   const handleToggleBillPaid = (billId: string) => {
@@ -2298,11 +2365,15 @@ export default function App() {
               {activeTab === 'overview' && (
                 <OverviewTab
                   accounts={accounts}
-                  transactions={transactions}
+                  transactions={householdTransactions}
                   budgetStatuses={budgetStatuses}
                   bills={bills}
                   properties={properties}
                   subscriptions={subscriptions}
+                  paySchedules={paySchedules}
+                  plannedCashFlowItems={plannedCashFlowItems}
+                  cashFlowSettings={cashFlowSettings}
+                  isolatePropertyCashFlow={cashFlowSettings.isolatePropertyCashFlow}
                   onToggleBillPaid={handleToggleBillPaid}
                   onMarkSubscriptionRenewed={handleMarkSubscriptionRenewed}
                   onCancelSubscription={handleCancelSubscription}
@@ -2340,7 +2411,7 @@ export default function App() {
                 <BudgetsTab
                   budgets={budgets}
                   budgetStatuses={budgetStatuses}
-                  transactions={transactions}
+                  transactions={householdTransactions}
                   goals={goals}
                   rules={rules}
                   onToggleRollover={handleToggleRollover}
@@ -2371,6 +2442,15 @@ export default function App() {
                 <PropertiesTab
                   properties={properties}
                   transactions={transactions}
+                  isolatePropertyCashFlow={cashFlowSettings.isolatePropertyCashFlow}
+                  onToggleIsolatePropertyCashFlow={(next) => {
+                    setCashFlowSettings((prev) => ({ ...prev, isolatePropertyCashFlow: next }));
+                    showToast(
+                      next
+                        ? 'Property cash flow isolated from household budgets & monthly spending.'
+                        : 'Property cash flow included in household budgets & monthly spending.'
+                    );
+                  }}
                   onSaveProperty={handleSaveProperty}
                   onDeleteProperty={handleDeleteProperty}
                   onViewPropertyTransactions={(propertyId) => {
@@ -2385,6 +2465,53 @@ export default function App() {
                 <SubscriptionsTab
                   subscriptions={subscriptions}
                   categories={activeCategories}
+                  accounts={accounts}
+                  transactions={transactions}
+                  bills={bills}
+                  paySchedules={paySchedules}
+                  plannedCashFlowItems={plannedCashFlowItems}
+                  cashFlowSettings={cashFlowSettings}
+                  dismissedRecurringKeys={dismissedRecurringKeys}
+                  onSavePaySchedule={(item) =>
+                    setPaySchedules((prev) => {
+                      const idx = prev.findIndex((p) => p.id === item.id);
+                      return idx >= 0
+                        ? prev.map((p) => (p.id === item.id ? item : p))
+                        : [...prev, item];
+                    })
+                  }
+                  onDeletePaySchedule={(id) =>
+                    setPaySchedules((prev) => prev.filter((p) => p.id !== id))
+                  }
+                  onSavePlannedItem={(item) =>
+                    setPlannedCashFlowItems((prev) => {
+                      const idx = prev.findIndex((p) => p.id === item.id);
+                      return idx >= 0
+                        ? prev.map((p) => (p.id === item.id ? item : p))
+                        : [...prev, item];
+                    })
+                  }
+                  onDeletePlannedItem={(id) =>
+                    setPlannedCashFlowItems((prev) => prev.filter((p) => p.id !== id))
+                  }
+                  onUpdateCashFlowSettings={(patch) =>
+                    setCashFlowSettings((prev) => ({ ...prev, ...patch }))
+                  }
+                  onDismissRecurringMerchant={(merchantKey) =>
+                    setDismissedRecurringKeys((prev) =>
+                      prev.includes(merchantKey) ? prev : [...prev, merchantKey]
+                    )
+                  }
+                  onUpdateSubscriptionAmount={(subId, newAmount) => {
+                    setSubscriptions((prev) =>
+                      prev.map((s) =>
+                        s.id === subId
+                          ? { ...s, amount: Number(newAmount.toFixed(2)), updatedAt: new Date().toISOString() }
+                          : s
+                      )
+                    );
+                    showToast('Subscription amount updated to match latest charge.');
+                  }}
                   onOpenAddSubscription={(prefill) => {
                     setSubscriptionModalPrefill(prefill ?? null);
                     setIsSubscriptionModalOpen(true);
@@ -2401,9 +2528,24 @@ export default function App() {
                 <GoalsTab
                   goals={goals}
                   accounts={accounts}
+                  debts={debts}
+                  properties={properties}
                   darkMode={retroDark}
                   onSaveGoal={handleSaveGoal}
                   onDeleteGoal={handleDeleteGoal}
+                  onSaveDebt={(debt) =>
+                    setDebts((prev) => {
+                      const idx = prev.findIndex((d) => d.id === debt.id);
+                      return idx >= 0
+                        ? prev.map((d) => (d.id === debt.id ? debt : d))
+                        : [...prev, debt];
+                    })
+                  }
+                  onDeleteDebt={(id) => setDebts((prev) => prev.filter((d) => d.id !== id))}
+                  onImportDebts={(items) => {
+                    setDebts((prev) => [...prev, ...items]);
+                    showToast(`Imported ${items.length} debt balance${items.length === 1 ? '' : 's'} from GreenBar.`);
+                  }}
                 />
               )}
 

@@ -14,17 +14,25 @@ import {
 } from 'lucide-react';
 import {
   Account,
+  DebtItem,
   FinancialGoal,
   GoalCategoryType,
+  PropertyAsset,
 } from '../types/finance';
 import { computeGoalProgressList } from '../utils/financeEngine';
+import { DebtPayoffCenter } from './DebtPayoffCenter';
 
 interface GoalsTabProps {
   goals: FinancialGoal[];
   accounts: Account[];
+  debts?: DebtItem[];
+  properties?: PropertyAsset[];
   darkMode: boolean;
   onSaveGoal: (goal: FinancialGoal) => void;
   onDeleteGoal: (goalId: string) => void;
+  onSaveDebt?: (debt: DebtItem) => void;
+  onDeleteDebt?: (id: string) => void;
+  onImportDebts?: (items: DebtItem[]) => void;
 }
 
 const GOAL_TYPES: GoalCategoryType[] = [
@@ -38,10 +46,16 @@ const GOAL_TYPES: GoalCategoryType[] = [
 export const GoalsTab: React.FC<GoalsTabProps> = ({
   goals,
   accounts,
+  debts = [],
+  properties = [],
   darkMode,
   onSaveGoal,
   onDeleteGoal,
+  onSaveDebt = () => {},
+  onDeleteDebt = () => {},
+  onImportDebts = () => {},
 }) => {
+  const [subView, setSubView] = useState<'savings' | 'debt'>('savings');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<FinancialGoal | null>(null);
 
@@ -153,6 +167,58 @@ export const GoalsTab: React.FC<GoalsTabProps> = ({
 
   return (
     <div className="tab-fade-slide-enter space-y-6 max-w-full overflow-x-hidden">
+      {/* Top Segmented Switcher: Savings Goals | Debt Payoff */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          className="inline-flex rounded-xl border border-[#E2E8F0] dark:border-[#1E293B] p-1 bg-slate-100 dark:bg-[#0B111E]"
+          role="tablist"
+          aria-label="Goals sub-views"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subView === 'savings'}
+            data-testid="savings-goals-subview-btn"
+            onClick={() => setSubView('savings')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              subView === 'savings'
+                ? 'bg-[#00A86B] text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <Target className="w-3.5 h-3.5" />
+            <span>Savings Goals</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subView === 'debt'}
+            data-testid="debt-payoff-subview-btn"
+            onClick={() => setSubView('debt')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+              subView === 'debt'
+                ? 'bg-[#00A86B] text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <CreditCard className="w-3.5 h-3.5" />
+            <span>Debt Payoff</span>
+          </button>
+        </div>
+      </div>
+
+      {subView === 'debt' ? (
+        <DebtPayoffCenter
+          debts={debts}
+          accounts={accounts}
+          properties={properties}
+          darkMode={darkMode}
+          onSaveDebt={onSaveDebt}
+          onDeleteDebt={onDeleteDebt}
+          onImportDebts={onImportDebts}
+        />
+      ) : (
+        <>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -549,6 +615,8 @@ export const GoalsTab: React.FC<GoalsTabProps> = ({
             </form>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );
