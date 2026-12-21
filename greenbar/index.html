@@ -76,10 +76,60 @@
       if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
         window.__greenbarSwRegistered = true;
         window.addEventListener('load', function () {
+          var hadControllerOnLoad = Boolean(navigator.serviceWorker.controller);
+          var hasHandledControllerChange = false;
+          var APP_VERSION = 'v1.1.2';
+
+          function notifyUpdateReady() {
+            window.__greenbarUpdateReady = APP_VERSION;
+            try {
+              window.dispatchEvent(
+                new CustomEvent('greenbar:sw-update-ready', {
+                  detail: { version: APP_VERSION },
+                })
+              );
+            } catch (_e) {}
+          }
+
+          navigator.serviceWorker.addEventListener('controllerchange', function () {
+            if (!hadControllerOnLoad || hasHandledControllerChange) return;
+            hasHandledControllerChange = true;
+            notifyUpdateReady();
+            try {
+              var reloadKey = 'greenbar_sw_auto_reloaded_' + APP_VERSION;
+              if (!window.sessionStorage.getItem(reloadKey)) {
+                window.sessionStorage.setItem(reloadKey, '1');
+                window.location.reload();
+              }
+            } catch (_e) {}
+          });
+
           navigator.serviceWorker
             .register('/greenbar/sw.js', { scope: '/greenbar/', updateViaCache: 'none' })
             .then(function (reg) {
-              if (reg && typeof reg.update === 'function') {
+              if (!reg) return;
+              if (reg.waiting && navigator.serviceWorker.controller) {
+                notifyUpdateReady();
+                try {
+                  reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                } catch (_e) {}
+              }
+              reg.addEventListener('updatefound', function () {
+                var newWorker = reg.installing;
+                if (!newWorker) return;
+                newWorker.addEventListener('statechange', function () {
+                  if (
+                    newWorker.state === 'installed' &&
+                    navigator.serviceWorker.controller
+                  ) {
+                    notifyUpdateReady();
+                    try {
+                      newWorker.postMessage({ type: 'SKIP_WAITING' });
+                    } catch (_e) {}
+                  }
+                });
+              });
+              if (typeof reg.update === 'function') {
                 reg.update().catch(function () {});
               }
             })
@@ -88,8 +138,8 @@
       }
     </script>
     <script src="/greenbar/pwa-install.js"></script>
-    <script type="module" crossorigin src="/greenbar/assets/index-CnfvKaWp.js"></script>
-    <link rel="stylesheet" crossorigin href="/greenbar/assets/index-DR7EZqpp.css">
+    <script type="module" crossorigin src="/greenbar/assets/index-MoR1xTr4.js"></script>
+    <link rel="stylesheet" crossorigin href="/greenbar/assets/index-D0VKhaLb.css">
   </head>
   <body class="bg-[#F1F5F9] text-[#0F172A] dark:bg-[#0B111E] dark:text-slate-100 antialiased selection:bg-[#00A86B]/20 selection:text-[#00A86B]">
     <div id="root"></div>
