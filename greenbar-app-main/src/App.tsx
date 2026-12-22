@@ -77,6 +77,7 @@ import {
   buildBudgetUpdatePayload,
   buildTransactionUpdatePayload,
   getSupabaseClient,
+  resolveApiUrl,
 } from './lib/supabase';
 import {
   DEFAULT_PARTNER_REFERRAL_OFFERS,
