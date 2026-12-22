@@ -83,6 +83,16 @@ import {
   normalizePartnerReferralOffers,
 } from './utils/referralOffers';
 import { filterHouseholdTransactions } from './utils/v12Engine';
+import {
+  deleteDebtRow,
+  deletePayScheduleRow,
+  fetchV12CloudData,
+  upsertDebtRow,
+  upsertDebtRows,
+  upsertGreenbarSettings,
+  upsertPayScheduleRow,
+  upsertPlannedCashFlowRow,
+} from './lib/supabaseV12Sync';
 import type {
   CashFlowSettings,
   DebtItem,
@@ -280,6 +290,12 @@ export default function App() {
           ? raw.startingBalanceOverride
           : null,
       isolatePropertyCashFlow: Boolean(raw?.isolatePropertyCashFlow),
+      debtStrategy: raw?.debtStrategy === 'snowball' ? 'snowball' : 'avalanche',
+      debtExtraMonthlyPayment:
+        typeof raw?.debtExtraMonthlyPayment === 'number' &&
+        Number.isFinite(raw.debtExtraMonthlyPayment)
+          ? raw.debtExtraMonthlyPayment
+          : 200,
     };
   });
   const [dismissedRecurringKeys, setDismissedRecurringKeys] = useState<string[]>(() => {
@@ -625,6 +641,91 @@ export default function App() {
       setIsCloudVaultModalOpen(false);
     }
   }, [activeCloudUserId]);
+
+  // Live Supabase v1.2 sync: hydrate pay_schedules, debts, and greenbar_settings on sign-in
+  const v12HydratedUserRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeCloudUserId) {
+      v12HydratedUserRef.current = null;
+      return;
+    }
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const remote = await fetchV12CloudData(supabase, activeCloudUserId);
+        if (cancelled) return;
+
+        if (remote.hasAnyPayRows) {
+          setPaySchedules(remote.paySchedules);
+          setPlannedCashFlowItems(remote.plannedItems);
+        } else if (paySchedules.length > 0 || plannedCashFlowItems.length > 0) {
+          // Seed cloud from existing local rows so nothing is lost on first sign-in
+          for (const ps of paySchedules) {
+            void upsertPayScheduleRow(supabase, activeCloudUserId, ps);
+          }
+          for (const pi of plannedCashFlowItems) {
+            void upsertPlannedCashFlowRow(supabase, activeCloudUserId, pi);
+          }
+        }
+
+        if (remote.hasAnyDebtRows) {
+          setDebts(remote.debts);
+        } else if (debts.length > 0) {
+          const seeded = await upsertDebtRows(supabase, activeCloudUserId, debts);
+          if (!cancelled && seeded && seeded.length > 0) {
+            setDebts(seeded);
+          }
+        }
+
+        if (remote.settings) {
+          setCashFlowSettings((prev) => ({
+            ...prev,
+            ...remote.settings,
+          }));
+        } else {
+          void upsertGreenbarSettings(
+            supabase,
+            activeCloudUserId,
+            cashFlowSettings,
+            dismissedRecurringKeys
+          );
+        }
+
+        if (remote.dismissedRecurringKeys) {
+          setDismissedRecurringKeys(remote.dismissedRecurringKeys);
+        }
+
+        v12HydratedUserRef.current = activeCloudUserId;
+      } catch {
+        // Keep local-first state intact if offline or network request fails
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCloudUserId]);
+
+  // Debounced upsert to public.greenbar_settings (onConflict: 'user_id') when preferences change
+  useEffect(() => {
+    if (!activeCloudUserId || v12HydratedUserRef.current !== activeCloudUserId) return;
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    const timer = setTimeout(() => {
+      void upsertGreenbarSettings(
+        supabase,
+        activeCloudUserId,
+        cashFlowSettings,
+        dismissedRecurringKeys
+      );
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [activeCloudUserId, cashFlowSettings, dismissedRecurringKeys]);
 
   // Handle ?plan=pdf_drops or ?plan=pro_annual checkout handoff from marketing website
   useEffect(() => {
@@ -2472,28 +2573,56 @@ export default function App() {
                   plannedCashFlowItems={plannedCashFlowItems}
                   cashFlowSettings={cashFlowSettings}
                   dismissedRecurringKeys={dismissedRecurringKeys}
-                  onSavePaySchedule={(item) =>
+                  onSavePaySchedule={(item) => {
                     setPaySchedules((prev) => {
                       const idx = prev.findIndex((p) => p.id === item.id);
                       return idx >= 0
                         ? prev.map((p) => (p.id === item.id ? item : p))
                         : [...prev, item];
-                    })
-                  }
-                  onDeletePaySchedule={(id) =>
-                    setPaySchedules((prev) => prev.filter((p) => p.id !== id))
-                  }
-                  onSavePlannedItem={(item) =>
+                    });
+                    const sb = activeCloudUserId ? getSupabaseClient() : null;
+                    if (sb && activeCloudUserId) {
+                      void upsertPayScheduleRow(sb, activeCloudUserId, item).then((saved) => {
+                        if (saved && saved.id !== item.id) {
+                          setPaySchedules((prev) =>
+                            prev.map((p) => (p.id === item.id ? saved : p))
+                          );
+                        }
+                      });
+                    }
+                  }}
+                  onDeletePaySchedule={(id) => {
+                    setPaySchedules((prev) => prev.filter((p) => p.id !== id));
+                    const sb = activeCloudUserId ? getSupabaseClient() : null;
+                    if (sb && activeCloudUserId) {
+                      void deletePayScheduleRow(sb, activeCloudUserId, id);
+                    }
+                  }}
+                  onSavePlannedItem={(item) => {
                     setPlannedCashFlowItems((prev) => {
                       const idx = prev.findIndex((p) => p.id === item.id);
                       return idx >= 0
                         ? prev.map((p) => (p.id === item.id ? item : p))
                         : [...prev, item];
-                    })
-                  }
-                  onDeletePlannedItem={(id) =>
-                    setPlannedCashFlowItems((prev) => prev.filter((p) => p.id !== id))
-                  }
+                    });
+                    const sb = activeCloudUserId ? getSupabaseClient() : null;
+                    if (sb && activeCloudUserId) {
+                      void upsertPlannedCashFlowRow(sb, activeCloudUserId, item).then((saved) => {
+                        if (saved && saved.id !== item.id) {
+                          setPlannedCashFlowItems((prev) =>
+                            prev.map((p) => (p.id === item.id ? saved : p))
+                          );
+                        }
+                      });
+                    }
+                  }}
+                  onDeletePlannedItem={(id) => {
+                    setPlannedCashFlowItems((prev) => prev.filter((p) => p.id !== id));
+                    const sb = activeCloudUserId ? getSupabaseClient() : null;
+                    if (sb && activeCloudUserId) {
+                      void deletePayScheduleRow(sb, activeCloudUserId, id);
+                    }
+                  }}
                   onUpdateCashFlowSettings={(patch) =>
                     setCashFlowSettings((prev) => ({ ...prev, ...patch }))
                   }
@@ -2531,20 +2660,56 @@ export default function App() {
                   debts={debts}
                   properties={properties}
                   darkMode={retroDark}
+                  debtStrategy={cashFlowSettings.debtStrategy ?? 'avalanche'}
+                  debtExtraMonthlyPayment={cashFlowSettings.debtExtraMonthlyPayment ?? 200}
+                  onChangeDebtStrategy={(next) =>
+                    setCashFlowSettings((prev) => ({ ...prev, debtStrategy: next }))
+                  }
+                  onChangeDebtExtraPayment={(next) =>
+                    setCashFlowSettings((prev) => ({ ...prev, debtExtraMonthlyPayment: next }))
+                  }
                   onSaveGoal={handleSaveGoal}
                   onDeleteGoal={handleDeleteGoal}
-                  onSaveDebt={(debt) =>
+                  onSaveDebt={(debt) => {
                     setDebts((prev) => {
                       const idx = prev.findIndex((d) => d.id === debt.id);
                       return idx >= 0
                         ? prev.map((d) => (d.id === debt.id ? debt : d))
                         : [...prev, debt];
-                    })
-                  }
-                  onDeleteDebt={(id) => setDebts((prev) => prev.filter((d) => d.id !== id))}
+                    });
+                    const sb = activeCloudUserId ? getSupabaseClient() : null;
+                    if (sb && activeCloudUserId) {
+                      void upsertDebtRow(sb, activeCloudUserId, debt).then((saved) => {
+                        if (saved && saved.id !== debt.id) {
+                          setDebts((prev) =>
+                            prev.map((d) => (d.id === debt.id ? saved : d))
+                          );
+                        }
+                      });
+                    }
+                  }}
+                  onDeleteDebt={(id) => {
+                    setDebts((prev) => prev.filter((d) => d.id !== id));
+                    const sb = activeCloudUserId ? getSupabaseClient() : null;
+                    if (sb && activeCloudUserId) {
+                      void deleteDebtRow(sb, activeCloudUserId, id);
+                    }
+                  }}
                   onImportDebts={(items) => {
                     setDebts((prev) => [...prev, ...items]);
                     showToast(`Imported ${items.length} debt balance${items.length === 1 ? '' : 's'} from GreenBar.`);
+                    const sb = activeCloudUserId ? getSupabaseClient() : null;
+                    if (sb && activeCloudUserId) {
+                      void upsertDebtRows(sb, activeCloudUserId, items).then((savedRows) => {
+                        if (savedRows && savedRows.length === items.length) {
+                          const tempIds = new Set(items.map((it) => it.id));
+                          setDebts((prev) => [
+                            ...prev.filter((d) => !tempIds.has(d.id)),
+                            ...savedRows,
+                          ]);
+                        }
+                      });
+                    }
                   }}
                 />
               )}

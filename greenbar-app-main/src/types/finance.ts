@@ -418,6 +418,7 @@ export interface PayScheduleItem {
   nextPayDate: string; // YYYY-MM-DD
   accountId?: string;
   active?: boolean;
+  notes?: string;
 }
 
 export interface PlannedCashFlowItem {
@@ -435,6 +436,8 @@ export interface CashFlowSettings {
   lowBalanceThreshold: number; // default 300
   startingBalanceOverride?: number | null;
   isolatePropertyCashFlow: boolean;
+  debtStrategy?: DebtStrategy;
+  debtExtraMonthlyPayment?: number;
 }
 
 export type DebtType =
@@ -453,6 +456,7 @@ export interface DebtItem {
   minimumPayment: number;
   linkedAccountId?: string;
   linkedPropertyId?: string;
+  notes?: string;
 }
 
 export type DebtStrategy = 'avalanche' | 'snowball';

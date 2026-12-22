@@ -15,6 +15,7 @@ import {
 import {
   Account,
   DebtItem,
+  DebtStrategy,
   FinancialGoal,
   GoalCategoryType,
   PropertyAsset,
@@ -28,6 +29,10 @@ interface GoalsTabProps {
   debts?: DebtItem[];
   properties?: PropertyAsset[];
   darkMode: boolean;
+  debtStrategy?: DebtStrategy;
+  debtExtraMonthlyPayment?: number;
+  onChangeDebtStrategy?: (next: DebtStrategy) => void;
+  onChangeDebtExtraPayment?: (next: number) => void;
   onSaveGoal: (goal: FinancialGoal) => void;
   onDeleteGoal: (goalId: string) => void;
   onSaveDebt?: (debt: DebtItem) => void;
@@ -49,6 +54,10 @@ export const GoalsTab: React.FC<GoalsTabProps> = ({
   debts = [],
   properties = [],
   darkMode,
+  debtStrategy,
+  debtExtraMonthlyPayment,
+  onChangeDebtStrategy,
+  onChangeDebtExtraPayment,
   onSaveGoal,
   onDeleteGoal,
   onSaveDebt = () => {},
@@ -213,6 +222,10 @@ export const GoalsTab: React.FC<GoalsTabProps> = ({
           accounts={accounts}
           properties={properties}
           darkMode={darkMode}
+          debtStrategy={debtStrategy}
+          debtExtraMonthlyPayment={debtExtraMonthlyPayment}
+          onChangeDebtStrategy={onChangeDebtStrategy}
+          onChangeDebtExtraPayment={onChangeDebtExtraPayment}
           onSaveDebt={onSaveDebt}
           onDeleteDebt={onDeleteDebt}
           onImportDebts={onImportDebts}

@@ -41,6 +41,10 @@ interface DebtPayoffCenterProps {
   accounts: Account[];
   properties: PropertyAsset[];
   darkMode: boolean;
+  debtStrategy?: DebtStrategy;
+  debtExtraMonthlyPayment?: number;
+  onChangeDebtStrategy?: (next: DebtStrategy) => void;
+  onChangeDebtExtraPayment?: (next: number) => void;
   onSaveDebt: (debt: DebtItem) => void;
   onDeleteDebt: (id: string) => void;
   onImportDebts: (items: DebtItem[]) => void;
@@ -59,12 +63,27 @@ export const DebtPayoffCenter: React.FC<DebtPayoffCenterProps> = ({
   accounts,
   properties,
   darkMode,
+  debtStrategy,
+  debtExtraMonthlyPayment,
+  onChangeDebtStrategy,
+  onChangeDebtExtraPayment,
   onSaveDebt,
   onDeleteDebt,
   onImportDebts,
 }) => {
-  const [strategy, setStrategy] = useState<DebtStrategy>('avalanche');
-  const [extraPayment, setExtraPayment] = useState<number>(200);
+  const [localStrategy, setLocalStrategy] = useState<DebtStrategy>('avalanche');
+  const [localExtraPayment, setLocalExtraPayment] = useState<number>(200);
+  const strategy = debtStrategy ?? localStrategy;
+  const extraPayment = debtExtraMonthlyPayment ?? localExtraPayment;
+  const setStrategy = (next: DebtStrategy) => {
+    setLocalStrategy(next);
+    onChangeDebtStrategy?.(next);
+  };
+  const setExtraPayment = (next: number) => {
+    const safe = Math.max(0, Number.isFinite(next) ? next : 0);
+    setLocalExtraPayment(safe);
+    onChangeDebtExtraPayment?.(safe);
+  };
   const [timelineExpanded, setTimelineExpanded] = useState<boolean>(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingDebt, setEditingDebt] = useState<DebtItem | null>(null);
