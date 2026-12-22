@@ -1327,14 +1327,111 @@
                 transition-duration: 0.01ms !important;
             }
         }
+        html[data-theme="light"] {
+            --bg-void: #f1f5f9;
+            --bg-charcoal: #ffffff;
+            --bg-card: #ffffff;
+            --bg-slot: #f8fafc;
+            --bg-slot-hover: #f1f5f9;
+            --border-hairline: #cbd5e1;
+            --border-strong: #94a3b8;
+            --text-primary: #0f172a;
+            --text-secondary: #334155;
+            --text-muted: #475569;
+            --text-dim: #64748b;
+            --brand-amber: #b45309;
+            --brand-amber-bright: #b45309;
+            --brand-amber-soft: #fef3c7;
+            --brand-amber-border: #f59e0b;
+            --neon-green: #047857;
+            --neon-green-soft: #ecfdf5;
+            --neon-green-border: #10b981;
+            --term-cyan: #0369a1;
+            --term-cyan-bright: #0369a1;
+            --term-cyan-soft: #e0f2fe;
+            --term-cyan-border: #0284c7;
+            --grade-red: #dc2626;
+            --grade-red-soft: #fef2f2;
+            --grade-red-border: #f87171;
+            color-scheme: light;
+        }
+        html[data-theme="light"] body {
+            background-image:
+                linear-gradient(to right, rgba(15, 23, 42, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(15, 23, 42, 0.03) 1px, transparent 1px);
+        }
+        html[data-theme="light"] .site-header {
+            background: rgba(255, 255, 255, 0.94);
+            border-bottom-color: #cbd5e1;
+        }
+        html[data-theme="light"] .brand-wordmark,
+        html[data-theme="light"] .header-nav a[aria-current="page"],
+        html[data-theme="light"] .header-nav a:hover {
+            color: #0f172a;
+        }
+        html[data-theme="light"] .match-card {
+            background: #ffffff;
+            border-color: #cbd5e1;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+        }
+        html[data-theme="light"] .event-tab[aria-selected="true"] {
+            background: #e0f2fe;
+            border-color: #0369a1;
+            color: #0f172a;
+            box-shadow: 0 0 0 1px rgba(3, 105, 161, 0.2);
+        }
+        html[data-theme="light"] .active-event-header {
+            background: #ffffff;
+            border-color: #cbd5e1;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+        }
+        html[data-theme="light"] .active-event-name {
+            color: #0f172a;
+        }
+        html[data-theme="light"] .competitor-row.is-ai-pick {
+            background: #f0f9ff;
+        }
+        html[data-theme="light"] .competitor-row.is-winner {
+            background: #ecfdf5;
+        }
+        html[data-theme="light"] .competitor-row.is-ai-miss {
+            background: #fef2f2;
+        }
+        html[data-theme="light"] .competitor-row.is-ai-miss .competitor-name {
+            color: #dc2626;
+        }
+        html[data-theme="light"] .cta-banner {
+            background: #ffffff;
+            border-color: #cbd5e1;
+        }
+        html[data-theme="light"] .disclaimer-strip,
+        html[data-theme="light"] .site-footer {
+            background: #ffffff;
+            border-top-color: #cbd5e1;
+        }
+        html[data-theme="light"] .store-btn-primary,
+        html[data-theme="light"] .get-game-btn {
+            background: #d97706;
+            border-color: #b45309;
+            color: #ffffff;
+        }
     </style>
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('terminal_theme') === 'light') {
+                    document.documentElement.setAttribute('data-theme', 'light');
+                }
+            } catch (e) {}
+        })();
+    </script>
 </head>
 <body>
     <!-- Matching Terminal Software Header -->
     <header class="site-header">
         <div class="site-header-inner">
             <a href="index.html" class="brand-link">
-                <img src="assets/images/teminal-logo.jpg" alt="Terminal Software Logo" class="brand-logo-img" onerror="this.style.display='none'">
+                <img src="favicon.svg" alt="Terminal Software Shield Logo" class="brand-logo-img" style="border:none;" onerror="this.style.display='none'">
                 <span class="brand-wordmark">Terminal<span>Software</span></span>
             </a>
 

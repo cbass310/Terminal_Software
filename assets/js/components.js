@@ -1,7 +1,1165 @@
 /**
  * Terminal Software Global Components
- * Manages Navbar, Unified Compliance Footer, GEO Schema Injection, and Terminal AI Copilot
+ * Manages Navbar, Unified Compliance Footer, GEO Schema Injection, Daylight Theme Toggle, and Terminal AI Copilot
  */
+
+// ----------------------------------------------------------------------
+// DAYLIGHT LIGHT / DARK MODE ENGINE (ZERO-FLASH BOOT)
+// ----------------------------------------------------------------------
+const TERMINAL_THEME_KEY = 'terminal_theme';
+
+const TERMINAL_SUN_SVG = '<svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>';
+const TERMINAL_MOON_SVG = '<svg class="w-4 h-4 text-slate-700" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+
+function normalizeTerminalTheme(raw) {
+    return raw === 'light' ? 'light' : 'dark';
+}
+
+function getSavedTerminalTheme() {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            return normalizeTerminalTheme(localStorage.getItem(TERMINAL_THEME_KEY));
+        }
+    } catch (_e) {}
+    return 'dark';
+}
+
+function getCurrentTerminalTheme() {
+    if (typeof document !== 'undefined' && document.documentElement) {
+        const attr = document.documentElement.getAttribute('data-theme');
+        if (attr === 'light' || attr === 'dark') return attr;
+    }
+    return getSavedTerminalTheme();
+}
+
+function syncThemeToggleButtons(theme) {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+    const isLight = theme === 'light';
+    const iconHtml = isLight ? TERMINAL_MOON_SVG : TERMINAL_SUN_SVG;
+    const label = isLight ? 'Switch to Dark Mode' : 'Switch to Daylight Mode';
+    document.querySelectorAll('[data-theme-toggle="true"], #theme-toggle-btn, #theme-toggle-mobile-btn').forEach((btn) => {
+        btn.innerHTML = iconHtml;
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('title', label);
+        btn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+    });
+}
+
+function injectDaylightThemeStyles() {
+    if (typeof document === 'undefined' || !document.head || typeof document.createElement !== 'function' || typeof document.getElementById !== 'function') return;
+    if (document.getElementById('terminal-daylight-theme')) return;
+
+    const styleEl = document.createElement('style');
+    styleEl.id = 'terminal-daylight-theme';
+    styleEl.textContent = `
+        :root {
+            --ts-bg: #020617;
+            --ts-surface: #0f172a;
+            --ts-surface-subtle: rgba(255, 255, 255, 0.05);
+            --ts-border: rgba(255, 255, 255, 0.10);
+            --ts-text-primary: #ffffff;
+            --ts-text-secondary: #cbd5e1;
+            --ts-text-muted: #94a3b8;
+            --ts-brand: #f59e0b;
+            --ts-brand-hover: #d97706;
+            --ts-neon: #39ff14;
+            --ts-cyan: #06b6d4;
+            --ts-purple: #a855f7;
+            --ts-red: #ef4444;
+        }
+
+        html[data-theme="light"] {
+            --ts-bg: #f1f5f9;
+            --ts-surface: #ffffff;
+            --ts-surface-subtle: #f8fafc;
+            --ts-border: #cbd5e1;
+            --ts-text-primary: #0f172a;
+            --ts-text-secondary: #334155;
+            --ts-text-muted: #475569;
+            --ts-brand: #b45309;
+            --ts-brand-hover: #92400e;
+            --ts-neon: #047857;
+            --ts-cyan: #0369a1;
+            --ts-purple: #7e22ce;
+            --ts-red: #dc2626;
+            color-scheme: light;
+        }
+
+        /* Daylight Base Canvas */
+        html[data-theme="light"],
+        html[data-theme="light"] body {
+            background-color: var(--ts-bg) !important;
+            color: var(--ts-text-secondary) !important;
+        }
+        html[data-theme="light"] .cyber-grid-bg {
+            background-image:
+                linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(15, 23, 42, 0.035) 1px, transparent 1px) !important;
+        }
+        html[data-theme="light"] .scanline {
+            opacity: 0 !important;
+        }
+        html[data-theme="light"] .terminal-panel::before,
+        html[data-theme="light"] .terminal-panel::after {
+            border-color: rgba(3, 105, 161, 0.32) !important;
+        }
+
+        /* Global Navbar, Dropdowns, Mobile Menu & Footer */
+        html[data-theme="light"] #global-nav {
+            background-color: rgba(255, 255, 255, 0.94) !important;
+            border-color: var(--ts-border) !important;
+            box-shadow: 0 2px 14px rgba(15, 23, 42, 0.06);
+        }
+        html[data-theme="light"] #global-nav .ts-wordmark {
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] #global-nav .bg-studio\\/95,
+        html[data-theme="light"] #mobile-menu {
+            background-color: rgba(255, 255, 255, 0.98) !important;
+            border-color: var(--ts-border) !important;
+            box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14) !important;
+        }
+        html[data-theme="light"] #global-footer {
+            background-color: var(--ts-surface) !important;
+            border-color: var(--ts-border) !important;
+            color: var(--ts-text-muted) !important;
+        }
+        html[data-theme="light"] .ts-theme-toggle {
+            background-color: var(--ts-surface-subtle) !important;
+            border-color: var(--ts-border) !important;
+            color: var(--ts-text-primary) !important;
+        }
+        html[data-theme="light"] .ts-theme-toggle:hover {
+            background-color: #e2e8f0 !important;
+            border-color: var(--ts-brand) !important;
+        }
+
+        /* 1. Kill Arbitrary Dark Hex, Void, Black & Dark Slate/Gray/Zinc Backgrounds */
+        html[data-theme="light"] [class^="bg-[#0"]:not([class*="bg-[#00A86B"]):not([class*="bg-[#00FF41"]):not([class*="bg-[#06b6d4"]):not(#arcade-embed-overlay):not(#arcade-embed-bar):not(#arcade-embed-stage):not(#arcade-embed-iframe),
+        html[data-theme="light"] [class*=" bg-[#0"]:not([class*="bg-[#00A86B"]):not([class*="bg-[#00FF41"]):not([class*="bg-[#06b6d4"]):not(#arcade-embed-overlay):not(#arcade-embed-bar):not(#arcade-embed-stage):not(#arcade-embed-iframe),
+        html[data-theme="light"] [class^="bg-[#1"]:not([class*="bg-[#10B981"]):not([class*="bg-[#14b8a6"]):not(#arcade-embed-overlay):not(#arcade-embed-bar):not(#arcade-embed-stage):not(#arcade-embed-iframe),
+        html[data-theme="light"] [class*=" bg-[#1"]:not([class*="bg-[#10B981"]):not([class*="bg-[#14b8a6"]):not(#arcade-embed-overlay):not(#arcade-embed-bar):not(#arcade-embed-stage):not(#arcade-embed-iframe),
+        html[data-theme="light"] .bg-void,
+        html[data-theme="light"] .bg-obsidian,
+        html[data-theme="light"] [class^="bg-obsidian/"],
+        html[data-theme="light"] [class*=" bg-obsidian/"],
+        html[data-theme="light"] .bg-obsidianCard,
+        html[data-theme="light"] [class^="bg-terminal"],
+        html[data-theme="light"] [class*=" bg-terminal"],
+        html[data-theme="light"] .bg-black:not(#arcade-embed-overlay):not(#arcade-embed-bar),
+        html[data-theme="light"] [class^="bg-slate-950"],
+        html[data-theme="light"] [class*=" bg-slate-950"],
+        html[data-theme="light"] [class^="bg-slate-900"],
+        html[data-theme="light"] [class*=" bg-slate-900"],
+        html[data-theme="light"] [class^="bg-gray-900"],
+        html[data-theme="light"] [class*=" bg-gray-900"],
+        html[data-theme="light"] [class^="bg-zinc-900"],
+        html[data-theme="light"] [class*=" bg-zinc-900"],
+        html[data-theme="light"] [class^="bg-studio"],
+        html[data-theme="light"] [class*=" bg-studio"] {
+            background-color: var(--ts-surface) !important;
+            border-color: var(--ts-border) !important;
+        }
+
+        /* Page-level canvas backgrounds stay subtle #F1F5F9 */
+        html[data-theme="light"] .bg-background,
+        html[data-theme="light"] [class^="bg-background/"],
+        html[data-theme="light"] [class*=" bg-background/"],
+        html[data-theme="light"] .bg-obsidian,
+        html[data-theme="light"] .bg-\\[\\#020617\\],
+        html[data-theme="light"] .bg-\\[\\#020604\\],
+        html[data-theme="light"] .bg-\\[\\#030705\\],
+        html[data-theme="light"] .bg-\\[\\#040906\\],
+        html[data-theme="light"] .bg-\\[\\#040A07\\] {
+            background-color: var(--ts-bg) !important;
+        }
+
+        /* Strip Dark Gradients on Containers (Preserve bg-clip-text, Progress Bars & Hero Photo Overlays) */
+        html[data-theme="light"] [class*="bg-gradient-to-"][class*=" from-slate-9"]:not(.bg-clip-text):not([class*="to-transparent"]),
+        html[data-theme="light"] [class*="bg-gradient-to-"][class*=" from-slate-8"]:not(.bg-clip-text):not([class*="to-transparent"]),
+        html[data-theme="light"] [class*="bg-gradient-to-"][class*=" from-black"]:not(.bg-clip-text):not([class*="to-transparent"]),
+        html[data-theme="light"] [class*="bg-gradient-to-"][class*=" from-[#0"]:not(.bg-clip-text):not([class*="to-transparent"]):not([class*="from-[#00A86B"]):not([class*="from-[#06b6d4"]):not([class*="to-[#05080A]"]),
+        html[data-theme="light"] [class*="bg-gradient-to-"][class*=" from-[#1"]:not(.bg-clip-text):not([class*="to-transparent"]),
+        html[data-theme="light"] [class*="bg-gradient-to-"][class*=" from-background"]:not(.bg-clip-text):not([class*="to-transparent"]),
+        html[data-theme="light"] [class*="bg-gradient-to-"][class*=" from-studio"]:not(.bg-clip-text):not([class*="to-transparent"]),
+        html[data-theme="light"] [class*="bg-gradient-to-"][class*=" from-emerald-950"]:not(.bg-clip-text):not([class*="to-transparent"]),
+        html[data-theme="light"] [class*="bg-gradient-to-"][class*=" via-slate-950"]:not(.bg-clip-text):not([class*="to-transparent"]),
+        html[data-theme="light"] [class*="bg-gradient-to-"][class*=" via-studio"]:not(.bg-clip-text):not([class*="to-transparent"]),
+        html[data-theme="light"] [class*="bg-gradient-to-"][class*=" via-background"]:not(.bg-clip-text):not([class*="to-transparent"]),
+        html[data-theme="light"] [class*="bg-gradient-to-"][class*=" to-background"]:not(.bg-clip-text):not([class*="to-transparent"]),
+        html[data-theme="light"] [class*="bg-gradient-to-"][class*=" to-cyan-950"]:not(.bg-clip-text):not([class*="to-transparent"]) {
+            background-image: none !important;
+            background-color: var(--ts-surface) !important;
+            border-color: var(--ts-border) !important;
+        }
+
+        /* Promo Banners */
+        html[data-theme="light"] #winter-sale-banner {
+            background-image: linear-gradient(90deg, #fffbeb 0%, #f8fafc 50%, #ecfdf5 100%) !important;
+            background-color: #ffffff !important;
+            border-color: rgba(180, 83, 9, 0.28) !important;
+        }
+        html[data-theme="light"] #sct-v11-announcement > div > div {
+            background-image: none !important;
+            background-color: var(--ts-surface) !important;
+            border-color: var(--ts-border) !important;
+            box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08) !important;
+        }
+
+        /* 2. Mid-Gray Translucent Cards & Nested Stat Wells */
+        html[data-theme="light"] [class^="bg-black/"],
+        html[data-theme="light"] [class*=" bg-black/"],
+        html[data-theme="light"] [class^="bg-slate-800/"],
+        html[data-theme="light"] [class*=" bg-slate-800/"],
+        html[data-theme="light"] [class^="bg-slate-700/"],
+        html[data-theme="light"] [class*=" bg-slate-700/"],
+        html[data-theme="light"] .bg-white\\/5,
+        html[data-theme="light"] .bg-white\\/\\[0\\.03\\],
+        html[data-theme="light"] .bg-white\\/\\[0\\.04\\],
+        html[data-theme="light"] .bg-white\\/10 {
+            background-color: var(--ts-surface-subtle) !important;
+            border-color: var(--ts-border) !important;
+        }
+
+        /* Ad Bracket Containers */
+        html[data-theme="light"] .ad-terminal-bracket {
+            background-color: var(--ts-surface-subtle) !important;
+            border-color: var(--ts-border) !important;
+        }
+
+        /* Primary Top-Level Cards Stay Crisp #FFFFFF with Subtle Elevation */
+        html[data-theme="light"] #hero-command-deck,
+        html[data-theme="light"] .terminal-panel,
+        html[data-theme="light"] #global-crypto-kpi-strip > div,
+        html[data-theme="light"] #crypto-market-pulse-strip > div,
+        html[data-theme="light"] #crypto-mom-feed-container > div,
+        html[data-theme="light"] #crypto-analysis-feed-container > div,
+        html[data-theme="light"] #crypto-signals-feed-container > div,
+        html[data-theme="light"] #predictions-spotlight-strip > div,
+        html[data-theme="light"] #predictions-feed-container > div,
+        html[data-theme="light"] #live-bridge-grid > div,
+        html[data-theme="light"] #sports-ev-feed-container > div,
+        html[data-theme="light"] #sports-arb-feed-container > div,
+        html[data-theme="light"] #sports-dfs-feed-container > div,
+        html[data-theme="light"] #arcade-spotlight-grid > a,
+        html[data-theme="light"] #arcade-catalog-grid > a,
+        html[data-theme="light"] #arcade-catalog-grid > div {
+            background-color: var(--ts-surface) !important;
+            border-color: var(--ts-border) !important;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06) !important;
+        }
+
+        /* Global Hall of Fame // Live #1 Operators Mini-Cards & Action Pills */
+        html[data-theme="light"] #arcade-hof-grid > a {
+            background-color: #ffffff !important;
+            border: 1px solid #cbd5e1 !important;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05) !important;
+        }
+        html[data-theme="light"] #arcade-hof-grid > a:hover {
+            background-color: #f8fafc !important;
+            border-color: #94a3b8 !important;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.09) !important;
+        }
+        html[data-theme="light"] #arcade-hof-grid > a > div:first-child > span:first-child {
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] #arcade-hof-grid > a > div:first-child > span:last-child {
+            background-color: #f1f5f9 !important;
+            border-color: #cbd5e1 !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] #arcade-hof-grid > a > div:last-child {
+            border-top-color: #e2e8f0 !important;
+        }
+        html[data-theme="light"] #arcade-hof-grid > a .text-white {
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] #arcade-hof-grid > a .text-slate-500,
+        html[data-theme="light"] #arcade-hof-grid > a .text-slate-400,
+        html[data-theme="light"] #arcade-hof-grid > a .text-slate-600 {
+            color: #475569 !important;
+        }
+        html[data-theme="light"] #arcade-hof-grid > a .text-\\[\\#39ff14\\],
+        html[data-theme="light"] #arcade-hof-grid > a .text-emerald-400,
+        html[data-theme="light"] #arcade-hof-grid > a .text-neon {
+            color: #047857 !important;
+        }
+        html[data-theme="light"] #arcade-hof-grid > a .text-sky-400,
+        html[data-theme="light"] #arcade-hof-grid > a .text-cyanAccent {
+            color: #0369a1 !important;
+        }
+        html[data-theme="light"] #arcade-hof-grid > a .text-amber-400,
+        html[data-theme="light"] #arcade-hof-grid > a .text-amberAccent,
+        html[data-theme="light"] #arcade-hof-grid > a .text-orange-400,
+        html[data-theme="light"] #arcade-hof-grid > a .text-brand {
+            color: #b45309 !important;
+        }
+        html[data-theme="light"] #arcade-hof-grid > a .text-red-400,
+        html[data-theme="light"] #arcade-hof-grid > a .text-rose-400 {
+            color: #dc2626 !important;
+        }
+        html[data-theme="light"] #arcade-hof-grid > a .text-purple-400 {
+            color: #7e22ce !important;
+        }
+        html[data-theme="light"] #btn-hof-xp-rankings {
+            background-image: none !important;
+            background-color: #fef3c7 !important;
+            border-color: #f59e0b !important;
+            color: #92400e !important;
+            box-shadow: none !important;
+        }
+        html[data-theme="light"] #btn-hof-xp-rankings:hover {
+            background-color: #d97706 !important;
+            border-color: #b45309 !important;
+            color: #ffffff !important;
+        }
+        html[data-theme="light"] #btn-hof-operator-legacy {
+            background-image: none !important;
+            background-color: #ecfdf5 !important;
+            border-color: #10b981 !important;
+            color: #047857 !important;
+            box-shadow: none !important;
+        }
+        html[data-theme="light"] #btn-hof-operator-legacy:hover {
+            background-color: #047857 !important;
+            border-color: #047857 !important;
+            color: #ffffff !important;
+        }
+
+        /* Arcade Icon Boxes & EVA Phosphor Badges in Daylight */
+        html[data-theme="light"] #arcade-spotlight-grid .bg-background,
+        html[data-theme="light"] #arcade-catalog-grid .bg-background {
+            background-color: #f8fafc !important;
+            border-color: #cbd5e1 !important;
+            box-shadow: none !important;
+        }
+        html[data-theme="light"] #arcade-catalog-grid [class*="bg-[#33FF66]/"],
+        html[data-theme="light"] #arcade-spotlight-grid [class*="bg-[#33FF66]/"],
+        html[data-theme="light"] #arcade-catalog-grid [class*="bg-[#39ff14]/"],
+        html[data-theme="light"] #arcade-spotlight-grid [class*="bg-[#39ff14]/"] {
+            background-color: #ecfdf5 !important;
+            border-color: #10b981 !important;
+            color: #047857 !important;
+            box-shadow: none !important;
+        }
+        html[data-theme="light"] #arcade-catalog-grid [class*="bg-[#FFB000]/"],
+        html[data-theme="light"] #arcade-catalog-grid [class*="bg-[#f59e0b]/"],
+        html[data-theme="light"] #arcade-spotlight-grid [class*="bg-[#f59e0b]/"] {
+            background-color: #fef3c7 !important;
+            border-color: #f59e0b !important;
+            color: #92400e !important;
+            box-shadow: none !important;
+        }
+
+        /* Mobile Sidebar & Desktop Transparent Sidebar Rail */
+        html[data-theme="light"] #mobile-sidebar {
+            background-color: var(--ts-surface) !important;
+            border-color: var(--ts-border) !important;
+        }
+        @media (min-width: 1024px) {
+            html[data-theme="light"] #mobile-sidebar {
+                background-color: transparent !important;
+                box-shadow: none !important;
+            }
+        }
+        html[data-theme="light"] .sidebar-link[class*=" bg-white/10"] {
+            background-color: var(--ts-surface) !important;
+            color: var(--ts-text-primary) !important;
+            border-color: var(--ts-border) !important;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06) !important;
+        }
+        html[data-theme="light"] .sidebar-link[class*="border-l-neon"] {
+            border-left-color: #047857 !important;
+        }
+        html[data-theme="light"] .sidebar-link[class*="border-l-cyanAccent"] {
+            border-left-color: #0369a1 !important;
+        }
+        html[data-theme="light"] .sidebar-link[class*="border-purpleAccent"] {
+            border-left-color: #7e22ce !important;
+        }
+
+        /* Ask Terminal Anything Prompt Bar (Clean White Bar + Solid #0369A1 EXECUTE CTA) */
+        html[data-theme="light"] .prompt-glow-shell,
+        html[data-theme="light"] #terminal-prompt-form {
+            background-image: none !important;
+            background-color: #ffffff !important;
+            border: 1px solid #cbd5e1 !important;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.07) !important;
+        }
+        html[data-theme="light"] .prompt-glow-shell:focus-within,
+        html[data-theme="light"] #terminal-prompt-form:focus-within {
+            border-color: #0369a1 !important;
+            box-shadow: 0 0 0 3px rgba(3, 105, 161, 0.14), 0 6px 20px rgba(15, 23, 42, 0.08) !important;
+        }
+        html[data-theme="light"] #query-input {
+            background-color: transparent !important;
+            border-color: transparent !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] #submit-btn {
+            background-image: none !important;
+            background-color: #0369a1 !important;
+            color: #ffffff !important;
+            box-shadow: 0 4px 12px rgba(3, 105, 161, 0.28) !important;
+        }
+        html[data-theme="light"] #submit-btn:hover {
+            background-color: #075985 !important;
+            color: #ffffff !important;
+        }
+
+        /* Hover Surfaces */
+        html[data-theme="light"] .hover\\:bg-white\\/10:hover,
+        html[data-theme="light"] .hover\\:bg-white\\/5:hover,
+        html[data-theme="light"] [class*="hover:bg-white/"]:hover {
+            background-color: #e2e8f0 !important;
+        }
+
+        /* Preserve Translucent Modal & Drawer Backdrops */
+        html[data-theme="light"] #terminal-auth-modal,
+        html[data-theme="light"] #terminal-ai-modal,
+        html[data-theme="light"] #global-xp-leaderboard-modal,
+        html[data-theme="light"] #arcade-ios-install-modal,
+        html[data-theme="light"] #operator-legacy-modal,
+        html[data-theme="light"] #sidebar-backdrop,
+        html[data-theme="light"] #news-overlay,
+        html[data-theme="light"] #crypto-news-overlay,
+        html[data-theme="light"] #crypto-ai-slate-backdrop,
+        html[data-theme="light"] #predictions-ai-slate-backdrop,
+        html[data-theme="light"] #terminal-ai-slate-backdrop,
+        html[data-theme="light"] #live-intel-overlay,
+        html[data-theme="light"] #settings-modal,
+        html[data-theme="light"] .modal,
+        html[data-theme="light"] .fixed.inset-0[class*=" bg-black/"] {
+            background-color: rgba(15, 23, 42, 0.45) !important;
+            background: rgba(15, 23, 42, 0.45) !important;
+            border-color: transparent !important;
+        }
+        html[data-theme="light"] #terminal-auth-card,
+        html[data-theme="light"] #terminal-ai-card,
+        html[data-theme="light"] #global-xp-leaderboard-panel,
+        html[data-theme="light"] #arcade-ios-install-panel,
+        html[data-theme="light"] #cookie-banner,
+        html[data-theme="light"] #live-intel-modal,
+        html[data-theme="light"] #crypto-ai-slate-panel,
+        html[data-theme="light"] #predictions-ai-slate-panel,
+        html[data-theme="light"] #terminal-ai-slate-panel,
+        html[data-theme="light"] #crypto-news-sidebar,
+        html[data-theme="light"] #news-sidebar,
+        html[data-theme="light"] #news-panel,
+        html[data-theme="light"] .modal-content {
+            background-image: none !important;
+            background-color: var(--ts-surface) !important;
+            border-color: var(--ts-border) !important;
+            color: var(--ts-text-primary) !important;
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18) !important;
+        }
+
+        /* Global XP Leaderboard Modal: Podium Cards, Badges & Ranked Table */
+        html[data-theme="light"] #global-xp-leaderboard-modal button {
+            box-shadow: none !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal div[data-xp-rank] {
+            background-image: none !important;
+            background-color: #ffffff !important;
+            border: 1px solid #cbd5e1 !important;
+            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08) !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal div[data-xp-rank="1"] {
+            border-top: 3px solid #d97706 !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal div[data-xp-rank="2"] {
+            border-top: 3px solid #0369a1 !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal div[data-xp-rank="3"] {
+            border-top: 3px solid #7e22ce !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal div[data-xp-rank] .bg-background,
+        html[data-theme="light"] #global-xp-leaderboard-modal tr[data-xp-rank] .bg-background {
+            background-color: #f1f5f9 !important;
+            border-color: #cbd5e1 !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal div[data-xp-rank] span.absolute {
+            background-color: #f1f5f9 !important;
+            border: 1px solid #cbd5e1 !important;
+            color: #0f172a !important;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12) !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal table {
+            background-color: #ffffff !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal thead {
+            background-color: #f1f5f9 !important;
+            border-bottom: 1px solid #cbd5e1 !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal thead th {
+            background-color: #f1f5f9 !important;
+            color: #475569 !important;
+            border-color: #cbd5e1 !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal tbody tr {
+            background-color: #ffffff !important;
+            border-color: #e2e8f0 !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal tbody tr:hover {
+            background-color: #f8fafc !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal [style*="color:#39FF14"],
+        html[data-theme="light"] #global-xp-leaderboard-modal [style*="color:#10B981"] {
+            color: #047857 !important;
+            background: #ecfdf5 !important;
+            border-color: #a7f3d0 !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal [style*="color:#38BDF8"],
+        html[data-theme="light"] #global-xp-leaderboard-modal [style*="color:#06B6D4"] {
+            color: #0369a1 !important;
+            background: #e0f2fe !important;
+            border-color: #bae6fd !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal [style*="color:#F97316"],
+        html[data-theme="light"] #global-xp-leaderboard-modal [style*="color:#F59E0B"] {
+            color: #b45309 !important;
+            background: #fef3c7 !important;
+            border-color: #fde68a !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal [style*="color:#EF4444"] {
+            color: #dc2626 !important;
+            background: #fef2f2 !important;
+            border-color: #fecaca !important;
+        }
+        html[data-theme="light"] #global-xp-leaderboard-modal [data-xp-empty="true"] {
+            background-color: #f8fafc !important;
+            border-color: #cbd5e1 !important;
+        }
+
+        /* Operator Legacy Pop-Up Modal (#operator-legacy-modal from legacy-profile.js) */
+        html[data-theme="light"] #operator-legacy-modal .legacy-shell {
+            background: #ffffff !important;
+            border: 1px solid #cbd5e1 !important;
+            color: #0f172a !important;
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22) !important;
+        }
+        html[data-theme="light"] #operator-legacy-modal .legacy-shell > div:first-child {
+            background: #f8fafc !important;
+            border-bottom: 1px solid #cbd5e1 !important;
+        }
+        html[data-theme="light"] #operator-legacy-title,
+        html[data-theme="light"] #operator-legacy-modal .legacy-handle-text,
+        html[data-theme="light"] #operator-legacy-modal .legacy-stat-val,
+        html[data-theme="light"] #operator-legacy-body h3,
+        html[data-theme="light"] #operator-legacy-body [style*="color:#ffffff"],
+        html[data-theme="light"] #operator-legacy-body [style*="color: #ffffff"],
+        html[data-theme="light"] #operator-legacy-body [style*="color:#e2e8f0"],
+        html[data-theme="light"] #operator-legacy-body [style*="color:#cbd5e1"] {
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] #operator-legacy-body p,
+        html[data-theme="light"] #operator-legacy-body [style*="color:#94a3b8"],
+        html[data-theme="light"] #operator-legacy-body [style*="color:#64748b"] {
+            color: #475569 !important;
+        }
+        html[data-theme="light"] #operator-legacy-body [style*="color:#39ff14"],
+        html[data-theme="light"] #operator-legacy-body [style*="color:#39FF14"] {
+            color: #047857 !important;
+        }
+        html[data-theme="light"] #operator-legacy-body [style*="color:#06b6d4"] {
+            color: #0369a1 !important;
+        }
+        html[data-theme="light"] #operator-legacy-close {
+            background: #ffffff !important;
+            border: 1px solid #cbd5e1 !important;
+            color: #334155 !important;
+        }
+        html[data-theme="light"] #operator-legacy-close:hover {
+            background: #f1f5f9 !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] #operator-legacy-modal .legacy-stat-card,
+        html[data-theme="light"] #operator-legacy-modal .legacy-run-drawer,
+        html[data-theme="light"] #operator-legacy-body [style*="rgba(15,23,42"],
+        html[data-theme="light"] #operator-legacy-body [style*="rgba(2,6,23"] {
+            background: #f8fafc !important;
+            border-color: #cbd5e1 !important;
+        }
+        html[data-theme="light"] #operator-legacy-modal .legacy-avatar-inner {
+            background: #f1f5f9 !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] #operator-legacy-modal .legacy-xp-track {
+            background: #e2e8f0 !important;
+            border-color: #cbd5e1 !important;
+        }
+        html[data-theme="light"] #operator-legacy-modal .legacy-pill-btn {
+            background: #f8fafc !important;
+            border-color: #cbd5e1 !important;
+            color: #334155 !important;
+        }
+        html[data-theme="light"] #operator-legacy-modal .legacy-pill-btn[aria-selected="true"] {
+            background: #0f172a !important;
+            border-color: #0f172a !important;
+            color: #ffffff !important;
+            box-shadow: none !important;
+        }
+        html[data-theme="light"] #operator-legacy-modal #legacy-guest-signin-btn,
+        html[data-theme="light"] #operator-legacy-modal .legacy-share-header-btn,
+        html[data-theme="light"] #operator-legacy-modal .legacy-share-mobile-btn {
+            background: #047857 !important;
+            border-color: #047857 !important;
+            color: #ffffff !important;
+            box-shadow: none !important;
+        }
+        html[data-theme="light"] #operator-legacy-body a[href*="login"] {
+            background: #f8fafc !important;
+            border-color: #cbd5e1 !important;
+            color: #0f172a !important;
+        }
+
+        /* 3. Terminal AI Command Banners (Sports, Crypto, Predictions) */
+        html[data-theme="light"] .crypto-ai-banner-glow,
+        html[data-theme="light"] .terminal-ai-banner-glow,
+        html[data-theme="light"] .predictions-ai-banner-glow {
+            background: #cbd5e1 !important;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.07) !important;
+            animation: none !important;
+        }
+        html[data-theme="light"] [data-crypto-ai-banner="true"] > div,
+        html[data-theme="light"] [data-terminal-ai-banner="true"] > div,
+        html[data-theme="light"] [data-predictions-ai-banner="true"] > div {
+            background-color: #ffffff !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] [data-open-crypto-ai-slate="true"],
+        html[data-theme="light"] [data-open-ai-slate="true"] {
+            background-image: linear-gradient(90deg, #0369a1, #047857) !important;
+            background-color: #0369a1 !important;
+            color: #ffffff !important;
+            box-shadow: 0 4px 14px rgba(3, 105, 161, 0.25) !important;
+        }
+        html[data-theme="light"] [data-open-predictions-ai-slate="true"] {
+            background-image: linear-gradient(90deg, #7e22ce, #0369a1) !important;
+            background-color: #7e22ce !important;
+            color: #ffffff !important;
+            box-shadow: 0 4px 14px rgba(126, 34, 206, 0.25) !important;
+        }
+
+        /* Filter Toolbars, Pills & Crypto Regime Chips */
+        html[data-theme="light"] .crypto-pill-btn {
+            background-color: #f8fafc !important;
+            border: 1px solid #cbd5e1 !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] .crypto-pill-btn:hover {
+            background-color: #e2e8f0 !important;
+        }
+        html[data-theme="light"] .crypto-pill-btn[data-pill="gainers"] {
+            color: #047857 !important;
+        }
+        html[data-theme="light"] .crypto-pill-btn[data-pill="losers"] {
+            color: #dc2626 !important;
+        }
+        html[data-theme="light"] .crypto-pill-btn[data-pill="watchlist"] {
+            color: #92400e !important;
+        }
+        html[data-theme="light"] .crypto-pill-btn.bg-white {
+            background-color: #0f172a !important;
+            border-color: #0f172a !important;
+            color: #ffffff !important;
+        }
+
+        /* Crypto View Mode Toggle (Cards | Pro Table) */
+        html[data-theme="light"] #btn-view-cards,
+        html[data-theme="light"] #btn-view-table {
+            color: #334155 !important;
+        }
+        html[data-theme="light"] #btn-view-cards[class*=" bg-cyanAccent"],
+        html[data-theme="light"] #btn-view-table[class*=" bg-cyanAccent"] {
+            background-color: #0369a1 !important;
+            border-color: #0369a1 !important;
+            color: #ffffff !important;
+            box-shadow: none !important;
+        }
+
+        /* Sports Matrix Filter Pills (LIVE ONLY, AMERICAN / IMPLIED %) */
+        html[data-theme="light"] #bridge-live-only-btn {
+            background-color: #f8fafc !important;
+            border-color: #cbd5e1 !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] #bridge-live-only-btn[class*=" bg-redAccent"] {
+            background-color: #dc2626 !important;
+            border-color: #dc2626 !important;
+            color: #ffffff !important;
+            box-shadow: none !important;
+        }
+        html[data-theme="light"] #bridge-live-only-btn[class*=" bg-redAccent"] #bridge-live-only-count {
+            background-color: rgba(255, 255, 255, 0.22) !important;
+            color: #ffffff !important;
+        }
+        html[data-theme="light"] #bridge-odds-american,
+        html[data-theme="light"] #bridge-odds-implied {
+            color: #334155 !important;
+        }
+        html[data-theme="light"] #bridge-odds-american.bg-neon,
+        html[data-theme="light"] #bridge-odds-implied.bg-neon {
+            background-color: #047857 !important;
+            color: #ffffff !important;
+            box-shadow: none !important;
+        }
+
+        /* Prediction Market Category Filter Pills */
+        html[data-theme="light"] #pred-pill-container button {
+            background-color: #f8fafc !important;
+            border-color: #cbd5e1 !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] #pred-pill-container button[class*=" bg-purpleAccent"] {
+            background-color: #7e22ce !important;
+            border-color: #7e22ce !important;
+            color: #ffffff !important;
+            box-shadow: none !important;
+        }
+
+        /* Crypto Radar CHOP / NEUTRAL Dark Status Pills */
+        html[data-theme="light"] .bg-slate-800 {
+            background-color: #f1f5f9 !important;
+            color: #475569 !important;
+            border-color: #cbd5e1 !important;
+        }
+        html[data-theme="light"] .bg-slate-800 span {
+            color: #475569 !important;
+        }
+
+        /* Root Page Custom Dark Elements (docs.html, mods.html, gridiron-mogul.html, calculators.html, education.html, 404.html) */
+        @media (min-width: 1024px) {
+            html[data-theme="light"] [class*="lg:bg-studio"] {
+                background-color: var(--ts-surface) !important;
+                border-color: var(--ts-border) !important;
+                box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06) !important;
+            }
+        }
+        html[data-theme="light"] .bg-panelBg,
+        html[data-theme="light"] [class*=" bg-panelBg"] {
+            background-color: #f1f5f9 !important;
+            border-color: #cbd5e1 !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] aside a.bg-panelBg {
+            background-color: #fffbeb !important;
+            border-left-color: #d97706 !important;
+            color: #92400e !important;
+        }
+        html[data-theme="light"] .border-borderGrid {
+            border-color: #cbd5e1 !important;
+        }
+        html[data-theme="light"] .text-primary {
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] .text-secondary {
+            color: #475569 !important;
+        }
+        html[data-theme="light"] .text-accentBlue {
+            color: #0369a1 !important;
+        }
+        html[data-theme="light"] .text-accentGold {
+            color: #b45309 !important;
+        }
+        html[data-theme="light"] code {
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] th {
+            background-color: #f1f5f9 !important;
+            color: #0f172a !important;
+            border-color: #cbd5e1 !important;
+        }
+        html[data-theme="light"] td {
+            color: #334155 !important;
+            border-color: #cbd5e1 !important;
+        }
+        html[data-theme="light"] td:first-child {
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] pre {
+            background-color: #f8fafc !important;
+            border-color: #cbd5e1 !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] .builder-card {
+            background-color: #f8fafc !important;
+            border-color: #cbd5e1 !important;
+        }
+        html[data-theme="light"] .wrestler-entry {
+            background-color: #ffffff !important;
+            border-left-color: #0369a1 !important;
+        }
+        html[data-theme="light"] input[type="file"]::file-selector-button {
+            background-color: #f1f5f9 !important;
+            color: #0f172a !important;
+            border-color: #cbd5e1 !important;
+        }
+        html[data-theme="light"] .mogul-panel {
+            background: #ffffff !important;
+            border-color: #cbd5e1 !important;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06) !important;
+        }
+        html[data-theme="light"] .mogul-grid-bg {
+            background-image:
+                linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(15, 23, 42, 0.035) 1px, transparent 1px) !important;
+        }
+        html[data-theme="light"] header [class*="from-[#05080A]"][class*="to-[#05080A]"] {
+            background-color: transparent !important;
+            background-image: linear-gradient(to right, rgba(241, 245, 249, 0.96) 0%, rgba(241, 245, 249, 0.88) 54%, rgba(241, 245, 249, 0.28) 100%) !important;
+        }
+        html[data-theme="light"] header [class*="bg-gradient-to-t"][class*="from-[#05080A]"] {
+            background-color: transparent !important;
+            background-image: linear-gradient(to top, #f1f5f9 0%, transparent 45%, rgba(241, 245, 249, 0.45) 100%) !important;
+        }
+        html[data-theme="light"] .mogul-headline {
+            text-shadow: none !important;
+            filter: none !important;
+        }
+        html[data-theme="light"] .mogul-panel [class*="bg-gradient-to-t"][class*="to-transparent"] {
+            background-color: transparent !important;
+            background-image: linear-gradient(to top, rgba(2, 6, 23, 0.82) 0%, rgba(2, 6, 23, 0.25) 45%, transparent 100%) !important;
+        }
+        html[data-theme="light"] .mogul-panel .aspect-\\[16\\/10\\] .text-emerald-300,
+        html[data-theme="light"] .mogul-panel #gm-gallery-metrics,
+        html[data-theme="light"] .mogul-panel #gm-gallery-metrics span {
+            color: #6ee7b7 !important;
+        }
+        html[data-theme="light"] .mogul-panel .aspect-\\[16\\/10\\] .text-goldMogul,
+        html[data-theme="light"] .mogul-panel #gm-gallery-eyebrow {
+            color: #fbbf24 !important;
+        }
+        html[data-theme="light"] .scanlines {
+            opacity: 0.06 !important;
+        }
+
+        /* Border Remaps */
+        html[data-theme="light"] .border-white\\/5,
+        html[data-theme="light"] .border-white\\/10,
+        html[data-theme="light"] .border-white\\/15,
+        html[data-theme="light"] .border-white\\/20,
+        html[data-theme="light"] .border-slate-800,
+        html[data-theme="light"] .border-slate-700,
+        html[data-theme="light"] .divide-white\\/10 > :not([hidden]) ~ :not([hidden]) {
+            border-color: var(--ts-border) !important;
+        }
+
+        /* Typography Contrast Remaps */
+        html[data-theme="light"] .text-white {
+            color: var(--ts-text-primary) !important;
+        }
+        html[data-theme="light"] .text-slate-100,
+        html[data-theme="light"] .text-slate-200,
+        html[data-theme="light"] .text-slate-300,
+        html[data-theme="light"] [class^="text-slate-300/"],
+        html[data-theme="light"] [class*=" text-slate-300/"],
+        html[data-theme="light"] [class^="text-slate-200/"],
+        html[data-theme="light"] [class*=" text-slate-200/"] {
+            color: var(--ts-text-secondary) !important;
+        }
+        html[data-theme="light"] .text-slate-400,
+        html[data-theme="light"] .text-slate-500,
+        html[data-theme="light"] .text-slate-600,
+        html[data-theme="light"] .text-slate-600\\/60 {
+            color: var(--ts-text-muted) !important;
+        }
+        html[data-theme="light"] .hover\\:text-white:hover {
+            color: var(--ts-text-primary) !important;
+        }
+
+        /* Brand & Semantic Accent Contrast Remaps */
+        html[data-theme="light"] .text-brand,
+        html[data-theme="light"] .text-amberAccent,
+        html[data-theme="light"] .text-goldMogul,
+        html[data-theme="light"] .text-\\[\\#F59E0B\\],
+        html[data-theme="light"] .text-\\[\\#f59e0b\\],
+        html[data-theme="light"] .text-\\[\\#FFB000\\],
+        html[data-theme="light"] .text-\\[\\#FFB000\\]\\/90,
+        html[data-theme="light"] .text-yellow-300,
+        html[data-theme="light"] .text-yellow-400,
+        html[data-theme="light"] .text-amber-200,
+        html[data-theme="light"] .text-amber-300,
+        html[data-theme="light"] .text-amber-400,
+        html[data-theme="light"] .text-orange-300,
+        html[data-theme="light"] .text-orange-400 {
+            color: #b45309 !important;
+        }
+
+        /* Soft High-Contrast Amber/Yellow/Brand Badges (FREE TIER, HEATMAP, V1.1, FRAUD WATCH) */
+        html[data-theme="light"] #ai-quota-pill,
+        html[data-theme="light"] #ai-modal-quota-pill,
+        html[data-theme="light"] #nba-quota-pill,
+        html[data-theme="light"] [class^="bg-amber-500/"],
+        html[data-theme="light"] [class*=" bg-amber-500/"],
+        html[data-theme="light"] [class^="bg-amber-400/"],
+        html[data-theme="light"] [class*=" bg-amber-400/"],
+        html[data-theme="light"] [class^="bg-amberAccent/"],
+        html[data-theme="light"] [class*=" bg-amberAccent/"],
+        html[data-theme="light"] [class^="bg-yellow-500/"],
+        html[data-theme="light"] [class*=" bg-yellow-500/"],
+        html[data-theme="light"] [class^="bg-yellow-400/"],
+        html[data-theme="light"] [class*=" bg-yellow-400/"],
+        html[data-theme="light"] [class^="bg-brand/"],
+        html[data-theme="light"] [class*=" bg-brand/"] {
+            background-color: #fef3c7 !important;
+            border-color: #f59e0b !important;
+            color: #92400e !important;
+            box-shadow: none !important;
+        }
+
+        html[data-theme="light"] .text-neon,
+        html[data-theme="light"] .text-emeraldMogul,
+        html[data-theme="light"] .text-\\[\\#00FF41\\],
+        html[data-theme="light"] .text-\\[\\#39FF14\\],
+        html[data-theme="light"] .text-\\[\\#39ff14\\],
+        html[data-theme="light"] .text-\\[\\#33FF66\\],
+        html[data-theme="light"] .text-\\[\\#00A86B\\],
+        html[data-theme="light"] .text-\\[\\#10B981\\],
+        html[data-theme="light"] .text-emerald-400,
+        html[data-theme="light"] .text-emerald-300,
+        html[data-theme="light"] .text-green-400,
+        html[data-theme="light"] .text-green-300 {
+            color: var(--ts-neon) !important;
+        }
+        html[data-theme="light"] .text-cyanAccent,
+        html[data-theme="light"] .text-cyan-400,
+        html[data-theme="light"] .text-cyan-300,
+        html[data-theme="light"] .text-sky-400,
+        html[data-theme="light"] .text-sky-200,
+        html[data-theme="light"] .text-blue-400 {
+            color: var(--ts-cyan) !important;
+        }
+        html[data-theme="light"] .text-purpleAccent,
+        html[data-theme="light"] .text-\\[\\#a855f7\\],
+        html[data-theme="light"] .text-purple-400,
+        html[data-theme="light"] .text-purple-300 {
+            color: var(--ts-purple) !important;
+        }
+        html[data-theme="light"] .text-redAccent,
+        html[data-theme="light"] .text-red-400,
+        html[data-theme="light"] .text-rose-400,
+        html[data-theme="light"] .text-rose-300 {
+            color: var(--ts-red) !important;
+        }
+
+        /* High-Contrast Gradient Headlines on Daylight Surfaces */
+        html[data-theme="light"] .bg-clip-text.text-transparent {
+            background-image: linear-gradient(90deg, var(--ts-cyan), var(--ts-neon), var(--ts-brand)) !important;
+        }
+        html[data-theme="light"] #predictions-ai-signals-section .bg-clip-text.text-transparent,
+        html[data-theme="light"] #predictions-ai-modal-title.bg-clip-text.text-transparent {
+            background-image: linear-gradient(90deg, #7e22ce, #0f172a, #0369a1) !important;
+        }
+
+        /* High-Contrast Solid CTA Buttons */
+        html[data-theme="light"] .bg-brand,
+        html[data-theme="light"] .bg-\\[\\#F59E0B\\],
+        html[data-theme="light"] #ai-upgrade-cta-btn,
+        html[data-theme="light"] [data-stripe-operator-cta="true"] {
+            background-image: none !important;
+            background-color: #d97706 !important;
+            color: #ffffff !important;
+            border-color: #b45309 !important;
+        }
+        html[data-theme="light"] .bg-brand:hover,
+        html[data-theme="light"] .bg-\\[\\#F59E0B\\]:hover,
+        html[data-theme="light"] #ai-upgrade-cta-btn:hover,
+        html[data-theme="light"] [data-stripe-operator-cta="true"]:hover {
+            background-color: #b45309 !important;
+            color: #ffffff !important;
+        }
+        html[data-theme="light"] .bg-\\[\\#00FF41\\],
+        html[data-theme="light"] .bg-\\[\\#00A86B\\],
+        html[data-theme="light"] .bg-emeraldMogul,
+        html[data-theme="light"] .bg-neon {
+            background-color: #047857 !important;
+            color: #ffffff !important;
+        }
+        html[data-theme="light"] .bg-\\[\\#00FF41\\]:hover,
+        html[data-theme="light"] .bg-\\[\\#00A86B\\]:hover,
+        html[data-theme="light"] .bg-emeraldMogul:hover,
+        html[data-theme="light"] .bg-neon:hover {
+            background-color: #065f46 !important;
+            color: #ffffff !important;
+        }
+        html[data-theme="light"] .bg-cyanAccent {
+            background-color: #0369a1 !important;
+            color: #ffffff !important;
+        }
+        html[data-theme="light"] #desktop-auth-container button {
+            border: 1px solid var(--ts-border);
+        }
+        html[data-theme="light"] #desktop-auth-container button:hover {
+            background-color: #0f172a !important;
+            color: #ffffff !important;
+            border-color: #0f172a !important;
+        }
+        html[data-theme="light"] #mobile-auth-container button.bg-white {
+            background-color: #0f172a !important;
+            color: #ffffff !important;
+        }
+
+        /* 4. Bottom Scrolling Ticker Tape & Edge-Fade Overlays */
+        html[data-theme="light"] .ticker-track-wrapper,
+        html[data-theme="light"] #global-ticker-wrapper {
+            background-color: #ffffff !important;
+            border-top: 1px solid #cbd5e1 !important;
+            box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.05) !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] .ticker-track-wrapper > div:first-child {
+            background-color: #f8fafc !important;
+            border-right: 1px solid #cbd5e1 !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] #studio-pulse-ticker-track,
+        html[data-theme="light"] #ticker-container {
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] #studio-pulse-ticker-track .text-white,
+        html[data-theme="light"] #ticker-container .text-white {
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] #studio-pulse-ticker-track .text-slate-700,
+        html[data-theme="light"] #ticker-container .text-slate-500,
+        html[data-theme="light"] #ticker-container .text-slate-600 {
+            color: #64748b !important;
+        }
+        html[data-theme="light"] [class*="bg-gradient-to-r"][class*="to-transparent"][class*="from-background"],
+        html[data-theme="light"] [class*="bg-gradient-to-r"][class*="to-transparent"][class*="from-black"],
+        html[data-theme="light"] [class*="bg-gradient-to-r"][class*="to-transparent"][class*="from-[#0A0A0A]"],
+        html[data-theme="light"] [class*="bg-gradient-to-r"][class*="to-transparent"][class*="from-[#0a0a0a]"],
+        html[data-theme="light"] [class*="bg-gradient-to-r"][class*="to-transparent"][class*="from-[#020617]"] {
+            background-color: transparent !important;
+            background-image: linear-gradient(to right, var(--ts-bg), transparent) !important;
+        }
+        html[data-theme="light"] [class*="bg-gradient-to-l"][class*="to-transparent"][class*="from-background"],
+        html[data-theme="light"] [class*="bg-gradient-to-l"][class*="to-transparent"][class*="from-black"],
+        html[data-theme="light"] [class*="bg-gradient-to-l"][class*="to-transparent"][class*="from-[#0A0A0A]"],
+        html[data-theme="light"] [class*="bg-gradient-to-l"][class*="to-transparent"][class*="from-[#0a0a0a]"],
+        html[data-theme="light"] [class*="bg-gradient-to-l"][class*="to-transparent"][class*="from-[#020617]"] {
+            background-color: transparent !important;
+            background-image: linear-gradient(to left, var(--ts-bg), transparent) !important;
+        }
+        html[data-theme="light"] [class*="bg-gradient-to-t"][class*="to-transparent"][class*="from-background"] {
+            background-color: transparent !important;
+            background-image: linear-gradient(to top, var(--ts-bg), transparent) !important;
+        }
+        html[data-theme="light"] .ticker-track-wrapper [class*="bg-gradient-to-r"][class*="to-transparent"],
+        html[data-theme="light"] #global-ticker-wrapper [class*="bg-gradient-to-r"][class*="to-transparent"] {
+            background-color: transparent !important;
+            background-image: linear-gradient(to right, #ffffff, transparent) !important;
+        }
+        html[data-theme="light"] .ticker-track-wrapper [class*="bg-gradient-to-l"][class*="to-transparent"],
+        html[data-theme="light"] #global-ticker-wrapper [class*="bg-gradient-to-l"][class*="to-transparent"] {
+            background-color: transparent !important;
+            background-image: linear-gradient(to left, #ffffff, transparent) !important;
+        }
+
+        /* Form Inputs, Dropdowns & Gauge Tracks */
+        html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+        html[data-theme="light"] select,
+        html[data-theme="light"] textarea {
+            background-color: #ffffff !important;
+            color: var(--ts-text-primary) !important;
+            border-color: var(--ts-border) !important;
+        }
+        html[data-theme="light"] #crypto-mom-filter,
+        html[data-theme="light"] #crypto-analysis-filter,
+        html[data-theme="light"] #crypto-signals-filter {
+            background-color: transparent !important;
+            border-color: transparent !important;
+            color: var(--ts-text-primary) !important;
+        }
+        html[data-theme="light"] select option {
+            background-color: #ffffff !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] input::placeholder,
+        html[data-theme="light"] textarea::placeholder {
+            color: #64748b !important;
+        }
+        html[data-theme="light"] svg path[stroke="rgba(255,255,255,0.1)"] {
+            stroke: #e2e8f0 !important;
+        }
+
+        /* Preserve Embedded Fullscreen Game Player Dark Terminal Chrome */
+        html[data-theme="light"] #arcade-embed-overlay,
+        html[data-theme="light"] #arcade-embed-bar,
+        html[data-theme="light"] #arcade-embed-stage,
+        html[data-theme="light"] #arcade-embed-iframe {
+            background-color: #0A0A0A !important;
+            color: #e2e8f0 !important;
+        }
+        html[data-theme="light"] #arcade-embed-bar {
+            border-bottom-color: rgba(51, 255, 102, 0.35) !important;
+        }
+        html[data-theme="light"] #arcade-embed-bar .text-white,
+        html[data-theme="light"] #arcade-embed-bar #arcade-embed-title {
+            color: #ffffff !important;
+        }
+        html[data-theme="light"] #arcade-embed-bar .text-\\[\\#33FF66\\] {
+            color: #33FF66 !important;
+        }
+        html[data-theme="light"] #arcade-embed-bar .text-\\[\\#FFB000\\] {
+            color: #FFB000 !important;
+        }
+
+        /* Soften Neon Ambient Glow Blobs in Daylight */
+        html[data-theme="light"] [class*="blur-["] {
+            opacity: 0.16;
+        }
+    `;
+    document.head.appendChild(styleEl);
+}
+
+function applyTerminalTheme(theme, persist) {
+    const normalized = normalizeTerminalTheme(theme);
+    if (typeof document !== 'undefined' && document.documentElement) {
+        document.documentElement.setAttribute('data-theme', normalized);
+        const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeColorMeta) {
+            themeColorMeta.setAttribute('content', normalized === 'light' ? '#f1f5f9' : '#020617');
+        }
+    }
+    if (persist) {
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem(TERMINAL_THEME_KEY, normalized);
+            }
+        } catch (_e) {}
+    }
+    syncThemeToggleButtons(normalized);
+    return normalized;
+}
+
+function toggleTerminalTheme() {
+    const next = getCurrentTerminalTheme() === 'light' ? 'dark' : 'light';
+    return applyTerminalTheme(next, true);
+}
+
+// Immediate zero-flash boot before DOMContentLoaded
+injectDaylightThemeStyles();
+applyTerminalTheme(getSavedTerminalTheme(), false);
+
+if (typeof window !== 'undefined') {
+    window.TERMINAL_THEME_KEY = TERMINAL_THEME_KEY;
+    window.getTerminalTheme = getCurrentTerminalTheme;
+    window.applyTerminalTheme = applyTerminalTheme;
+    window.toggleTerminalTheme = toggleTerminalTheme;
+    window.injectDaylightThemeStyles = injectDaylightThemeStyles;
+    if (typeof window.addEventListener === 'function' && !window.__terminalThemeStorageBound) {
+        window.__terminalThemeStorageBound = true;
+        window.addEventListener('storage', (event) => {
+            if (event && event.key === TERMINAL_THEME_KEY) {
+                applyTerminalTheme(event.newValue, false);
+            }
+        });
+    }
+}
 
 const TERMINAL_GAME_SUBDIRS = [
     '/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/',
@@ -406,7 +1564,7 @@ function injectGEOSchema() {
                     "name": "Terminal Software",
                     "legalName": "C.bass Enterprises LLC DBA Terminal Software",
                     "url": "https://terminalsoftware.online",
-                    "logo": "https://terminalsoftware.online/assets/images/teminal-logo.jpg",
+                    "logo": "https://terminalsoftware.online/favicon.svg",
                     "founder": "Charles Bass",
                     "description": "A premier remote software studio specializing in consumer utility applications (GreenBar Personal Finance), sports management simulations, and AI-driven telemetry dashboards."
                 },
@@ -482,6 +1640,11 @@ function renderGlobalComponents() {
                         <span>FOCUS</span>
                     </button>` : '';
 
+    const activeTheme = getCurrentTerminalTheme();
+    const isLightTheme = activeTheme === 'light';
+    const themeIconSvg = isLightTheme ? TERMINAL_MOON_SVG : TERMINAL_SUN_SVG;
+    const themeLabel = isLightTheme ? 'Switch to Dark Mode' : 'Switch to Daylight Mode';
+
     // 1. NAVBAR HTML
     if (navbar) {
         navbar.innerHTML = `
@@ -489,8 +1652,8 @@ function renderGlobalComponents() {
             <div class="flex items-center justify-between h-20 w-full">
                 
                 <a href="${root}index.html" class="flex items-center gap-2.5 lg:gap-3 group shrink-0 pr-2 lg:pr-4">
-                    <img src="${root}assets/images/teminal-logo.jpg" alt="Logo" class="h-9 lg:h-10 w-auto rounded-md shadow-md transform group-hover:scale-105 transition-all duration-300">
-                    <span class="font-heading text-base lg:text-lg xl:text-xl font-black uppercase tracking-tighter text-white hidden sm:block drop-shadow-sm group-hover:opacity-90 transition-opacity duration-300 whitespace-nowrap">
+                    <img src="${root}favicon.svg" alt="Terminal Software" class="h-8 w-8 sm:h-9 sm:w-9 object-contain rounded-lg shadow-md transform group-hover:scale-105 transition-all duration-300" onerror="this.src='${root}assets/icons/icon-192.png'">
+                    <span class="ts-wordmark font-heading text-base lg:text-lg xl:text-xl font-black uppercase tracking-tighter text-white hidden sm:block drop-shadow-sm group-hover:opacity-90 transition-opacity duration-300 whitespace-nowrap">
                         Terminal<span class="text-brand">Software</span>
                     </span>
                 </a>
@@ -557,12 +1720,19 @@ function renderGlobalComponents() {
                         <span>INSTALL APP</span>
                     </button>
 
+                    <button type="button" id="theme-toggle-btn" data-theme-toggle="true" onclick="toggleTerminalTheme()" aria-label="${themeLabel}" title="${themeLabel}" aria-pressed="${isLightTheme ? 'true' : 'false'}" class="ts-theme-toggle p-2 rounded-lg border border-white/10 hover:border-brand/50 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-brand transition cursor-pointer shrink-0 flex items-center justify-center">
+                        ${themeIconSvg}
+                    </button>
+
                     <div id="desktop-auth-container" class="flex items-center gap-2 lg:gap-4 ml-1 lg:ml-2 pl-2.5 lg:pl-4 border-l border-white/10 shrink-0 whitespace-nowrap">
                     </div>
                 </div>
                 
-                <div class="md:hidden flex items-center">
+                <div class="md:hidden flex items-center gap-1">
                     ${mobileFocusBtnHtml}
+                    <button type="button" id="theme-toggle-mobile-btn" data-theme-toggle="true" onclick="toggleTerminalTheme()" aria-label="${themeLabel}" title="${themeLabel}" aria-pressed="${isLightTheme ? 'true' : 'false'}" class="ts-theme-toggle p-2 rounded-lg border border-white/10 hover:border-brand/50 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-brand transition cursor-pointer shrink-0 flex items-center justify-center">
+                        ${themeIconSvg}
+                    </button>
                     <button id="mobile-menu-btn" aria-label="Open Navigation Menu" class="text-slate-400 hover:text-white p-2 transition focus:outline-none">
                         <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
                     </button>
@@ -627,7 +1797,7 @@ function renderGlobalComponents() {
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center text-sm text-slate-500 font-medium gap-8 md:gap-4">
             
             <div class="flex items-center gap-3">
-                <img src="${root}assets/images/teminal-logo.jpg" alt="Icon" class="h-8 w-auto grayscale opacity-50 rounded" onerror="this.src='${root}favicon.svg'">
+                <img src="${root}favicon.svg" alt="Terminal Software" class="h-7 w-7 object-contain rounded-md opacity-85 hover:opacity-100 transition" onerror="this.src='${root}assets/icons/icon-192.png'">
                 &copy; 2026 Terminal Software.
             </div>
             
@@ -1407,8 +2577,8 @@ function injectAuthModal() {
 
                 <!-- Header: Logo + SYSTEM ACCESS + OPERATOR AUTHENTICATION -->
                 <div class="text-center mb-6 relative z-10">
-                    <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-black/50 border border-white/15 shadow-[0_0_25px_rgba(245,158,11,0.2)] mb-3.5 p-2">
-                        <img src="${root}assets/images/favicon.png" alt="Terminal Software" class="w-full h-full object-contain rounded-lg" onerror="this.src='${root}assets/images/teminal-logo.jpg'">
+                    <div class="inline-flex items-center justify-center mb-3.5">
+                        <img src="${root}favicon.svg" alt="Terminal Software" class="h-12 w-12 object-contain rounded-xl mx-auto shadow-[0_0_25px_rgba(245,158,11,0.2)]" onerror="this.src='${root}assets/icons/icon-192.png'">
                     </div>
                     <h2 id="auth-modal-headline" class="font-heading text-2xl sm:text-3xl font-black text-white uppercase tracking-tight leading-none">
                         SYSTEM <span class="text-brand">ACCESS</span>
@@ -2306,7 +3476,7 @@ function injectMobilePWAPolish() {
     styleEl.id = 'terminal-pwa-polish';
     styleEl.textContent = `
         html {
-            background-color: #020617 !important;
+            background-color: var(--ts-bg, #020617) !important;
             color-scheme: dark;
             overflow-x: clip !important;
             overflow-y: auto;
@@ -2315,7 +3485,7 @@ function injectMobilePWAPolish() {
             -webkit-tap-highlight-color: transparent;
         }
         body {
-            background-color: #020617;
+            background-color: var(--ts-bg, #020617);
             overflow-x: clip !important;
             overflow-y: visible;
             min-height: 100svh;
@@ -2775,8 +3945,10 @@ window.closeMobileSidebar = () => toggleMobileSidebar(false);
 
 // Ensure components populate right after load
 function setupSmartNavbar() {
+    injectDaylightThemeStyles();
     injectMobilePWAPolish();
     renderGlobalComponents();
+    applyTerminalTheme(getCurrentTerminalTheme(), false);
     injectAuthModal(); // Inject Global Glassmorphic Sign-In Modal
     updateAuthStatus();
     injectTerminalAICopilot(); // Inject AI Modal globally
