@@ -248,9 +248,6 @@
 
                         <div class="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-1.5 shrink-0">
                             <div class="flex flex-wrap items-center gap-2">
-                                <button type="button" id="btn-front-office-compare" onclick="if(typeof window.openFrontOfficeCompare === 'function') window.openFrontOfficeCompare()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purpleAccent/15 hover:bg-purpleAccent text-purple-300 hover:text-background border border-purpleAccent/50 font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(168,85,247,0.22)] transition-all cursor-pointer">
-                                    <span>&#9876;&#65039; COMPARE TEAMS</span>
-                                </button>
                                 <div id="nba-quota-pill" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(245,158,11,0.18)] transition-all">
                                     <span id="nba-quota-text">⚡ FREE TIER • 3 / 3 QUERIES LEFT</span>
                                 </div>
@@ -284,6 +281,10 @@
                         </button>
                         <button type="button" id="fo-subview-btn-transactions" data-fo-subview="transactions" role="tab" aria-selected="false" class="fo-subview-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-neon/15 border border-white/15 hover:border-neon/50 text-slate-300 hover:text-neon font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">
                             <span>&#128260; TRANSACTIONS</span>
+                        </button>
+                        <span aria-hidden="true" class="hidden sm:inline-block h-5 w-px bg-white/15 mx-0.5 sm:ml-auto"></span>
+                        <button type="button" id="btn-front-office-compare" onclick="if(typeof window.openFrontOfficeCompare === 'function') window.openFrontOfficeCompare()" class="fo-compare-subbar-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-purpleAccent/15 hover:bg-purpleAccent text-purple-300 hover:text-background border border-purpleAccent/50 font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(168,85,247,0.22)] transition-all cursor-pointer">
+                            <span>&#9876;&#65039; COMPARE TEAMS</span>
                         </button>
                     </div>
                 </div>
@@ -633,7 +634,7 @@
     <script src="../assets/js/auth.js"></script>
     <script src="../assets/js/components.js"></script>
     <script src="../assets/js/broadcast-studio.js?v=9"></script>
-    <script src="../assets/js/player-prop-lab.js?v=2"></script>
-    <script src="../assets/js/nba-front-office.js?v=3"></script>
+    <script src="../assets/js/player-prop-lab.js?v=3"></script>
+    <script src="../assets/js/nba-front-office.js?v=4"></script>
 </body>
 </html>

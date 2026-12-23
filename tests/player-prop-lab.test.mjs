@@ -195,8 +195,9 @@ test('dashboard.html, nba/index.html, and nba-front-office.js wire single-line l
         assert.match(html, /id="fo-subview-teams"/);
         assert.match(html, /id="fo-subview-props"/);
         assert.match(html, /id="fo-subview-transactions"/);
-        assert.match(html, /player-prop-lab\.js\?v=2/);
-        assert.match(html, /nba-front-office\.js\?v=3/);
+        assert.match(html, /id="nba-subview-switcher"[\s\S]*id="btn-front-office-compare"/);
+        assert.match(html, /player-prop-lab\.js\?v=3/);
+        assert.match(html, /nba-front-office\.js\?v=4/);
     }
 
     assert.match(foJs, /setFrontOfficeSubView/);
@@ -204,4 +205,136 @@ test('dashboard.html, nba/index.html, and nba-front-office.js wire single-line l
     assert.match(foJs, /leagues\/500\/nba\.png/);
     assert.match(foJs, /leagues\/500\/nfl\.png/);
     assert.match(foJs, /leagues\/500\/nhl\.png/);
+});
+
+test('NFL and NHL player props normalize, rank leaders, compute splits, and render SVG charts cleanly', () => {
+    const burrow = propLab.normalizePlayerRow({
+        athlete_id: '3915511',
+        player_name: 'Joe Burrow',
+        team_abbr: 'CIN',
+        position: 'QB',
+        primary_stat_label: 'PASS YDS',
+        season_primary: '286.9',
+        l5_primary: '244.2',
+        trend_delta: '-42.7',
+        season_tds: 32,
+        secondary_line: '32 PASS TD • 244.2 L5 YDS/G',
+        form_score: 53,
+        opponent_abbr: 'IND',
+        expected_primary: '290.7',
+        benchmark_line: '286.5',
+        over_prob: 48,
+        under_prob: 52,
+        gamelog_json: [
+            { date: '2026-12-20', opp: 'CAR', primary: 257, td: 2, secondary: '22/37', extra: -1 },
+            { date: '2026-12-13', opp: 'IND', primary: 312, td: 3, secondary: '28/39', extra: 0 }
+        ]
+    }, 'nfl');
+    const henry = propLab.normalizePlayerRow({
+        athlete_id: '3043078',
+        player_name: 'Derrick Henry',
+        team_abbr: 'BAL',
+        position: 'RB',
+        primary_stat_label: 'RUSH YDS',
+        season_primary: '112.4',
+        l5_primary: '126.0',
+        trend_delta: '13.6',
+        season_tds: 16,
+        form_score: 82,
+        opponent_abbr: 'PIT',
+        expected_primary: '118.5',
+        benchmark_line: '99.5',
+        over_prob: 67,
+        under_prob: 33,
+        gamelog_json: [{ date: '2026-12-21', opp: 'PIT', primary: 133, td: 2, secondary: '26', extra: 19 }]
+    }, 'nfl');
+    const chase = propLab.normalizePlayerRow({
+        athlete_id: '4362628',
+        player_name: "Ja'Marr Chase",
+        team_abbr: 'CIN',
+        position: 'WR',
+        primary_stat_label: 'REC YDS',
+        season_primary: '104.2',
+        l5_primary: '118.0',
+        trend_delta: '13.8',
+        season_tds: 14,
+        form_score: 86,
+        expected_primary: '110.2',
+        benchmark_line: '96.5',
+        over_prob: 64,
+        under_prob: 36,
+        gamelog_json: []
+    }, 'nfl');
+
+    assert.equal(burrow.league, 'nfl');
+    assert.equal(burrow.pos_bucket, 'QB');
+    assert.equal(burrow.benchmark_line, 286.5);
+
+    const nflLeaders = propLab.computeLeadersStrip([burrow, henry, chase], 'nfl');
+    assert.equal(nflLeaders.pass.athlete_id, '3915511');
+    assert.equal(nflLeaders.rush.athlete_id, '3043078');
+    assert.equal(nflLeaders.rec.athlete_id, '4362628');
+
+    const indSplit = propLab.computeOpponentSplits(burrow.gamelog_json, 'IND', 'nfl');
+    assert.equal(indSplit.gp, 1);
+    assert.equal(indSplit.primaryAvg, 312);
+    assert.equal(indSplit.tdsTotal, 3);
+
+    const nflPrimarySvg = propLab.buildPointsChartSvg(propLab.sortGameLogChronological(burrow.gamelog_json), burrow.benchmark_line, 'nfl', 'YDS');
+    assert.match(nflPrimarySvg, /LINE 286\.5/);
+    assert.match(nflPrimarySvg, /312 YDS/);
+    const nflTdSvg = propLab.buildSecondaryChartSvg(propLab.sortGameLogChronological(burrow.gamelog_json), 'nfl');
+    assert.match(nflTdSvg, /TOUCHDOWNS/);
+    assert.match(nflTdSvg, /3 TD/);
+
+    const mcdavid = propLab.normalizePlayerRow({
+        athlete_id: '8478402',
+        player_name: 'Connor McDavid',
+        team_abbr: 'EDM',
+        position: 'C',
+        primary_stat_label: 'SHOTS ON GOAL',
+        season_sog: '2.9',
+        season_pts: '1.80',
+        season_goals: 18,
+        season_assists: 27,
+        l5_sog: '2.8',
+        l5_pts: '1.80',
+        trend_delta: '-0.1',
+        form_score: 54,
+        opponent_abbr: 'LA',
+        expected_sog: '3.1',
+        expected_pts: '1.85',
+        benchmark_line: '2.5',
+        over_prob: 62,
+        under_prob: 38,
+        gamelog_json: [
+            { date: '2026-12-20', opp: 'ANA', sog: 4, g: 1, a: 1, pts: 2, toi: '25:17', plus_minus: 2 },
+            { date: '2026-12-18', opp: 'LA', sog: 5, g: 2, a: 1, pts: 3, toi: '23:10', plus_minus: 3 }
+        ]
+    }, 'nhl');
+
+    assert.equal(mcdavid.league, 'nhl');
+    assert.equal(mcdavid.opponent_abbr, 'LAK');
+    assert.equal(mcdavid.expected_primary, 3.1);
+
+    const nhlLeaders = propLab.computeLeadersStrip([mcdavid], 'nhl');
+    assert.equal(nhlLeaders.sog.athlete_id, '8478402');
+    assert.equal(nhlLeaders.goals.athlete_id, '8478402');
+    assert.equal(nhlLeaders.pts.athlete_id, '8478402');
+
+    const lakSplit = propLab.computeOpponentSplits(mcdavid.gamelog_json, 'LAK', 'nhl');
+    assert.equal(lakSplit.gp, 1);
+    assert.equal(lakSplit.sogAvg, 5);
+    assert.equal(lakSplit.goalsTotal, 2);
+
+    const nhlSvg = propLab.buildPointsChartSvg(propLab.sortGameLogChronological(mcdavid.gamelog_json), mcdavid.benchmark_line, 'nhl', 'SOG');
+    assert.match(nhlSvg, /LINE 2\.5/);
+    assert.match(nhlSvg, /5 SOG/);
+    const nhlGaSvg = propLab.buildSecondaryChartSvg(propLab.sortGameLogChronological(mcdavid.gamelog_json), 'nhl');
+    assert.match(nhlGaSvg, /GOALS \/ ASSISTS/);
+    assert.match(nhlGaSvg, /2G • 1A/);
+
+    const nhlPrompt = propLab.buildPropContextPrompt(mcdavid, 'Take Over or Under SOG tonight?');
+    assert.match(nhlPrompt, /\[NHL PLAYER PROP & TREND LAB CONTEXT\]/);
+    assert.match(nhlPrompt, /Shots on Goal: 2\.9 SOG\/G/);
 });

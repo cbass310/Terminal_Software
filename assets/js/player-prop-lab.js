@@ -67,9 +67,52 @@
         'STL', 'TBL', 'TOR', 'UTA', 'VAN', 'VGK', 'WPG', 'WSH'
     ];
 
-    let cachedPlayers = null;
-    let playersLoadPromise = null;
-    let playersLoadError = null;
+    let activePropLeague = 'nba';
+    const cachedPlayersByLeague = { nba: null, nfl: null, nhl: null };
+    const playersLoadPromiseByLeague = { nba: null, nfl: null, nhl: null };
+    const playersLoadErrorByLeague = { nba: null, nfl: null, nhl: null };
+
+    const PROP_LEAGUE_CONFIG = {
+        nba: {
+            table: 'nba_player_props',
+            orderCol: 'over_pts_prob',
+            unitShort: 'PTS',
+            positions: ['ALL', 'G', 'F', 'C'],
+            sortOptions: [
+                { value: 'edge', label: 'Model Edge (High → Low)' },
+                { value: 'form', label: 'Form Score (High → Low)' },
+                { value: 'expected_pts', label: 'Expected PTS' },
+                { value: 'season_ppg', label: 'Season PPG' },
+                { value: 'trend_delta', label: 'L5 Trend Delta' }
+            ]
+        },
+        nfl: {
+            table: 'nfl_player_props',
+            orderCol: 'over_prob',
+            unitShort: 'YDS',
+            positions: ['ALL', 'QB', 'RB', 'WR', 'TE'],
+            sortOptions: [
+                { value: 'edge', label: 'Model Edge (High → Low)' },
+                { value: 'form', label: 'Form Score (High → Low)' },
+                { value: 'expected_pts', label: 'Expected YDS' },
+                { value: 'season_ppg', label: 'Season Avg YDS' },
+                { value: 'trend_delta', label: 'L5 Trend Delta' }
+            ]
+        },
+        nhl: {
+            table: 'nhl_player_props',
+            orderCol: 'over_prob',
+            unitShort: 'SOG',
+            positions: ['ALL', 'C', 'L', 'R', 'D'],
+            sortOptions: [
+                { value: 'edge', label: 'Model Edge (High → Low)' },
+                { value: 'form', label: 'Form Score (High → Low)' },
+                { value: 'expected_pts', label: 'Expected SOG' },
+                { value: 'season_ppg', label: 'Season SOG/G' },
+                { value: 'trend_delta', label: 'L5 Trend Delta' }
+            ]
+        }
+    };
 
     let activeTxLeague = 'nba';
     const cachedTransactionsByLeague = { nba: null, nfl: null, nhl: null };
@@ -113,6 +156,17 @@
             html[data-theme="light"] .fo-subview-btn[aria-selected="false"]:hover {
                 background-color: #e2e8f0 !important;
                 color: #0f172a !important;
+            }
+            html[data-theme="light"] .fo-compare-subbar-btn {
+                background-color: #f3e8ff !important;
+                border-color: #9333ea !important;
+                color: #6b21a8 !important;
+                box-shadow: 0 2px 8px rgba(147, 51, 234, 0.14) !important;
+            }
+            html[data-theme="light"] .fo-compare-subbar-btn:hover {
+                background-color: #7e22ce !important;
+                border-color: #7e22ce !important;
+                color: #ffffff !important;
             }
             html[data-theme="light"] .fo-subview-btn[data-fo-subview="teams"][aria-selected="true"],
             html[data-theme="light"] .prop-pos-btn.bg-white,
@@ -312,6 +366,26 @@
         return NBA_TEAM_ABBR_ALIASES[clean] || clean;
     }
 
+    function canonicalizeLeagueAbbr(abbr, league) {
+        const clean = String(abbr || '').trim().toUpperCase();
+        if (!clean) return '';
+        if (league === 'nfl') return NFL_TEAM_ABBR_ALIASES[clean] || clean;
+        if (league === 'nhl') return NHL_TEAM_ABBR_ALIASES[clean] || clean;
+        return NBA_TEAM_ABBR_ALIASES[clean] || clean;
+    }
+
+    function detectPropLeague(raw, explicitLeague) {
+        if (explicitLeague === 'nba' || explicitLeague === 'nfl' || explicitLeague === 'nhl') {
+            return explicitLeague;
+        }
+        if (raw && typeof raw === 'object') {
+            if (raw.league === 'nfl' || raw.league === 'nhl' || raw.league === 'nba') return raw.league;
+            if (raw.season_sog !== undefined || raw.expected_sog !== undefined || raw.season_goals !== undefined) return 'nhl';
+            if (raw.season_primary !== undefined || raw.expected_primary !== undefined || raw.season_tds !== undefined) return 'nfl';
+        }
+        return 'nba';
+    }
+
     function getNbaLogoUrl(abbr) {
         if (typeof window !== 'undefined' && typeof window.getNbaLogoUrl === 'function') {
             return window.getNbaLogoUrl(abbr);
@@ -334,8 +408,19 @@
         return Number.isFinite(n) ? n : fallback;
     }
 
-    function normalizePositionBucket(pos) {
+    function normalizePositionBucket(pos, league) {
         const clean = String(pos || '').trim().toUpperCase();
+        if (league === 'nfl') {
+            if (!clean) return 'WR';
+            if (clean === 'HB' || clean === 'FB') return 'RB';
+            return clean;
+        }
+        if (league === 'nhl') {
+            if (!clean) return 'C';
+            if (clean === 'LW') return 'L';
+            if (clean === 'RW') return 'R';
+            return clean.charAt(0);
+        }
         if (!clean) return 'G';
         if (clean === 'G' || clean === 'PG' || clean === 'SG' || clean.startsWith('G')) return 'G';
         if (clean === 'C' || clean === 'C-F') return 'C';
@@ -343,17 +428,43 @@
         return clean.charAt(0);
     }
 
-    function parseGameLogArray(rawLog) {
+    function parseGameLogArray(rawLog, league) {
         let arr = rawLog;
         if (typeof arr === 'string') {
             try { arr = JSON.parse(arr); } catch (e) { arr = []; }
         }
         if (!Array.isArray(arr)) return [];
+        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
         return arr.map(function (g) {
             if (!g || typeof g !== 'object') return null;
+            const opp = canonicalizeLeagueAbbr(g.opp || g.opponent || '', lg);
+            if (lg === 'nfl') {
+                return {
+                    date: String(g.date || g.game_date || '').trim(),
+                    opp: opp,
+                    primary: toNum(g.primary, 0),
+                    td: toNum(g.td, 0),
+                    secondary: g.secondary !== undefined && g.secondary !== null ? String(g.secondary) : '—',
+                    extra: g.extra !== undefined && g.extra !== null ? String(g.extra) : '—'
+                };
+            }
+            if (lg === 'nhl') {
+                const goals = toNum(g.g, 0);
+                const assists = toNum(g.a, 0);
+                return {
+                    date: String(g.date || g.game_date || '').trim(),
+                    opp: opp,
+                    sog: toNum(g.sog, 0),
+                    g: goals,
+                    a: assists,
+                    pts: toNum(g.pts, goals + assists),
+                    toi: String(g.toi || '—'),
+                    plus_minus: toNum(g.plus_minus, 0)
+                };
+            }
             return {
                 date: String(g.date || g.game_date || '').trim(),
-                opp: canonicalizeNbaAbbr(g.opp || g.opponent || ''),
+                opp: opp,
                 pts: toNum(g.pts, 0),
                 reb: toNum(g.reb, 0),
                 ast: toNum(g.ast, 0),
@@ -368,11 +479,124 @@
         }).filter(Boolean).slice(0, 25);
     }
 
-    function normalizePlayerRow(raw) {
+    function normalizePlayerRow(raw, explicitLeague) {
         if (!raw || typeof raw !== 'object') return null;
+        const lg = detectPropLeague(raw, explicitLeague);
         const athleteId = String(raw.athlete_id || raw.id || '').trim();
         const playerName = String(raw.player_name || raw.name || 'Unknown Player').trim();
-        const teamAbbr = canonicalizeNbaAbbr(raw.team_abbr || 'NBA');
+        const teamAbbr = canonicalizeLeagueAbbr(raw.team_abbr || lg.toUpperCase(), lg);
+        const oppRaw = raw.opponent_abbr ? String(raw.opponent_abbr).trim() : '';
+        const opponentAbbr = oppRaw ? canonicalizeLeagueAbbr(oppRaw, lg) : null;
+        const baseId = athleteId || playerName.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+        if (lg === 'nfl') {
+            const position = String(raw.position || 'WR').trim().toUpperCase();
+            const defaultLabel = position === 'QB' ? 'PASS YDS' : (position === 'RB' ? 'RUSH YDS' : 'REC YDS');
+            const primaryLabel = String(raw.primary_stat_label || defaultLabel).trim().toUpperCase();
+            const seasonPrimary = toNum(raw.season_primary, 0);
+            const expectedPrimary = toNum(raw.expected_primary, seasonPrimary);
+            const benchmark = (raw.benchmark_line !== null && raw.benchmark_line !== undefined && raw.benchmark_line !== '')
+                ? toNum(raw.benchmark_line, Math.floor(expectedPrimary) + 0.5)
+                : Math.floor(expectedPrimary) + 0.5;
+            const overProb = Math.max(0, Math.min(100, Math.round(toNum(raw.over_prob, 50))));
+            const underProb = Number.isFinite(Number(raw.under_prob))
+                ? Math.max(0, Math.min(100, Math.round(Number(raw.under_prob))))
+                : Math.max(0, 100 - overProb);
+            const l5Primary = toNum(raw.l5_primary, seasonPrimary);
+            const trendDelta = toNum(raw.trend_delta, 0);
+
+            return {
+                league: 'nfl',
+                athlete_id: baseId,
+                player_name: playerName,
+                team_abbr: teamAbbr,
+                position: position,
+                pos_bucket: normalizePositionBucket(position, 'nfl'),
+                headshot_url: raw.headshot_url ? String(raw.headshot_url).trim() : '',
+                games_played: Math.max(0, Math.round(toNum(raw.games_played, 0))),
+                primary_stat_label: primaryLabel,
+                unit_short: 'YDS',
+                season_primary: seasonPrimary,
+                l5_primary: l5Primary,
+                trend_delta: trendDelta,
+                season_tds: Math.max(0, Math.round(toNum(raw.season_tds, 0))),
+                secondary_line: String(raw.secondary_line || '').trim(),
+                form_score: Math.max(0, Math.min(100, Math.round(toNum(raw.form_score, 50)))),
+                opponent_abbr: opponentAbbr,
+                expected_primary: expectedPrimary,
+                benchmark_line: benchmark,
+                over_prob: overProb,
+                under_prob: underProb,
+                // Unified aliases for shared filter/sort helpers
+                pts_trend_delta: trendDelta,
+                expected_pts: expectedPrimary,
+                season_ppg: seasonPrimary,
+                benchmark_pts_line: benchmark,
+                over_pts_prob: overProb,
+                under_pts_prob: underProb,
+                gamelog_json: parseGameLogArray(raw.gamelog_json, 'nfl'),
+                updated_at: raw.updated_at || null
+            };
+        }
+
+        if (lg === 'nhl') {
+            const position = String(raw.position || 'C').trim().toUpperCase();
+            const seasonSog = toNum(raw.season_sog, 0);
+            const expectedSog = toNum(raw.expected_sog, seasonSog);
+            const benchmark = (raw.benchmark_line !== null && raw.benchmark_line !== undefined && raw.benchmark_line !== '')
+                ? toNum(raw.benchmark_line, Math.floor(expectedSog) + 0.5)
+                : Math.floor(expectedSog) + 0.5;
+            const overProb = Math.max(0, Math.min(100, Math.round(toNum(raw.over_prob, 50))));
+            const underProb = Number.isFinite(Number(raw.under_prob))
+                ? Math.max(0, Math.min(100, Math.round(Number(raw.under_prob))))
+                : Math.max(0, 100 - overProb);
+            const l5Sog = toNum(raw.l5_sog, seasonSog);
+            const trendDelta = toNum(raw.trend_delta, 0);
+            const seasonPts = toNum(raw.season_pts, 0);
+            const expectedPts = toNum(raw.expected_pts, seasonPts);
+
+            return {
+                league: 'nhl',
+                athlete_id: baseId,
+                player_name: playerName,
+                team_abbr: teamAbbr,
+                position: position,
+                pos_bucket: normalizePositionBucket(position, 'nhl'),
+                headshot_url: raw.headshot_url ? String(raw.headshot_url).trim() : '',
+                games_played: Math.max(0, Math.round(toNum(raw.games_played, 0))),
+                primary_stat_label: 'SOG',
+                raw_primary_stat_label: String(raw.primary_stat_label || 'SHOTS ON GOAL').trim().toUpperCase(),
+                unit_short: 'SOG',
+                season_sog: seasonSog,
+                season_pts: seasonPts,
+                season_goals: Math.max(0, Math.round(toNum(raw.season_goals, 0))),
+                season_assists: Math.max(0, Math.round(toNum(raw.season_assists, 0))),
+                l5_sog: l5Sog,
+                l5_pts: toNum(raw.l5_pts, seasonPts),
+                expected_sog: expectedSog,
+                expected_pts_skater: expectedPts,
+                season_primary: seasonSog,
+                l5_primary: l5Sog,
+                trend_delta: trendDelta,
+                form_score: Math.max(0, Math.min(100, Math.round(toNum(raw.form_score, 50)))),
+                opponent_abbr: opponentAbbr,
+                expected_primary: expectedSog,
+                benchmark_line: benchmark,
+                over_prob: overProb,
+                under_prob: underProb,
+                // Unified aliases for shared filter/sort helpers
+                pts_trend_delta: trendDelta,
+                expected_pts: expectedSog,
+                season_ppg: seasonSog,
+                benchmark_pts_line: benchmark,
+                over_pts_prob: overProb,
+                under_pts_prob: underProb,
+                gamelog_json: parseGameLogArray(raw.gamelog_json, 'nhl'),
+                updated_at: raw.updated_at || null
+            };
+        }
+
+        // NBA (default)
         const position = String(raw.position || 'G').trim().toUpperCase();
         const seasonPpg = toNum(raw.season_ppg, 0);
         const expectedPts = toNum(raw.expected_pts, seasonPpg);
@@ -383,34 +607,46 @@
         const underProb = Number.isFinite(Number(raw.under_pts_prob))
             ? Math.max(0, Math.min(100, Math.round(Number(raw.under_pts_prob))))
             : Math.max(0, 100 - overProb);
-        const oppRaw = raw.opponent_abbr ? String(raw.opponent_abbr).trim() : '';
+        const l5Ppg = toNum(raw.l5_ppg, seasonPpg);
+        const trendDelta = toNum(raw.pts_trend_delta, 0);
 
         return {
-            athlete_id: athleteId || playerName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+            league: 'nba',
+            athlete_id: baseId,
             player_name: playerName,
             team_abbr: teamAbbr,
             position: position,
-            pos_bucket: normalizePositionBucket(position),
+            pos_bucket: normalizePositionBucket(position, 'nba'),
             headshot_url: raw.headshot_url ? String(raw.headshot_url).trim() : '',
             games_played: Math.max(0, Math.round(toNum(raw.games_played, 0))),
+            primary_stat_label: 'PTS',
+            unit_short: 'PTS',
             mpg: toNum(raw.mpg, 0),
             season_ppg: seasonPpg,
             season_rpg: toNum(raw.season_rpg, 0),
             season_apg: toNum(raw.season_apg, 0),
             fg_pct: toNum(raw.fg_pct, 0),
-            l5_ppg: toNum(raw.l5_ppg, seasonPpg),
+            l5_ppg: l5Ppg,
             l5_rpg: toNum(raw.l5_rpg, 0),
             l5_apg: toNum(raw.l5_apg, 0),
-            pts_trend_delta: toNum(raw.pts_trend_delta, 0),
+            pts_trend_delta: trendDelta,
             form_score: Math.max(0, Math.min(100, Math.round(toNum(raw.form_score, 50)))),
-            opponent_abbr: oppRaw ? canonicalizeNbaAbbr(oppRaw) : null,
+            opponent_abbr: opponentAbbr,
             expected_pts: expectedPts,
             expected_reb: toNum(raw.expected_reb, 0),
             expected_ast: toNum(raw.expected_ast, 0),
             benchmark_pts_line: benchmark,
             over_pts_prob: overProb,
             under_pts_prob: underProb,
-            gamelog_json: parseGameLogArray(raw.gamelog_json),
+            // Unified aliases
+            season_primary: seasonPpg,
+            l5_primary: l5Ppg,
+            trend_delta: trendDelta,
+            expected_primary: expectedPts,
+            benchmark_line: benchmark,
+            over_prob: overProb,
+            under_prob: underProb,
+            gamelog_json: parseGameLogArray(raw.gamelog_json, 'nba'),
             updated_at: raw.updated_at || null
         };
     }
@@ -454,13 +690,34 @@
         );
     }
 
-    function computeLeadersStrip(players) {
-        if (!Array.isArray(players) || players.length === 0) {
+    function computeLeadersStrip(players, league) {
+        const list = Array.isArray(players) ? players : [];
+        const lg = league || (list[0] && list[0].league) || 'nba';
+        if (lg === 'nfl') {
+            if (list.length === 0) return { pass: null, rush: null, rec: null };
+            const qbs = list.filter(function (p) { return p.pos_bucket === 'QB' || String(p.primary_stat_label).includes('PASS'); });
+            const rbs = list.filter(function (p) { return p.pos_bucket === 'RB' || String(p.primary_stat_label).includes('RUSH'); });
+            const wrs = list.filter(function (p) { return p.pos_bucket === 'WR' || p.pos_bucket === 'TE' || String(p.primary_stat_label).includes('REC'); });
+            return {
+                pass: qbs.slice().sort(function (a, b) { return b.season_primary - a.season_primary; })[0] || null,
+                rush: rbs.slice().sort(function (a, b) { return b.season_primary - a.season_primary; })[0] || null,
+                rec: wrs.slice().sort(function (a, b) { return b.season_primary - a.season_primary; })[0] || null
+            };
+        }
+        if (lg === 'nhl') {
+            if (list.length === 0) return { sog: null, goals: null, pts: null };
+            return {
+                sog: list.slice().sort(function (a, b) { return b.season_primary - a.season_primary; })[0] || null,
+                goals: list.slice().sort(function (a, b) { return (b.season_goals || 0) - (a.season_goals || 0) || b.season_pts - a.season_pts; })[0] || null,
+                pts: list.slice().sort(function (a, b) { return (b.season_pts || 0) - (a.season_pts || 0) || (b.season_goals || 0) - (a.season_goals || 0); })[0] || null
+            };
+        }
+        if (list.length === 0) {
             return { ppg: null, apg: null, rpg: null };
         }
-        const byPpg = players.slice().sort(function (a, b) { return b.season_ppg - a.season_ppg; })[0];
-        const byApg = players.slice().sort(function (a, b) { return b.season_apg - a.season_apg; })[0];
-        const byRpg = players.slice().sort(function (a, b) { return b.season_rpg - a.season_rpg; })[0];
+        const byPpg = list.slice().sort(function (a, b) { return b.season_ppg - a.season_ppg; })[0];
+        const byApg = list.slice().sort(function (a, b) { return b.season_apg - a.season_apg; })[0];
+        const byRpg = list.slice().sort(function (a, b) { return b.season_rpg - a.season_rpg; })[0];
         return { ppg: byPpg, apg: byApg, rpg: byRpg };
     }
 
@@ -470,34 +727,47 @@
         const q = String(f.search || '').trim().toLowerCase();
 
         const filtered = list.filter(function (p) {
+            const overP = toNum(p.over_prob, toNum(p.over_pts_prob, 50));
+            const underP = toNum(p.under_prob, toNum(p.under_pts_prob, 50));
             if (f.tonightOnly && !p.opponent_abbr) return false;
             if (f.hotFormOnly && p.form_score < 70) return false;
-            if (f.highEdgeOnly && Math.max(p.over_pts_prob, p.under_pts_prob) < 60) return false;
+            if (f.highEdgeOnly && Math.max(overP, underP) < 60) return false;
             if (f.position && f.position !== 'ALL' && p.pos_bucket !== f.position) return false;
             if (q) {
-                const hay = (p.player_name + ' ' + p.team_abbr + ' ' + p.position + ' ' + (p.opponent_abbr || '')).toLowerCase();
+                const hay = (p.player_name + ' ' + p.team_abbr + ' ' + p.position + ' ' + (p.opponent_abbr || '') + ' ' + (p.primary_stat_label || '')).toLowerCase();
                 if (!hay.includes(q)) return false;
             }
             return true;
         });
 
         filtered.sort(function (a, b) {
+            const expA = toNum(a.expected_primary, toNum(a.expected_pts, 0));
+            const expB = toNum(b.expected_primary, toNum(b.expected_pts, 0));
+            const seaA = toNum(a.season_primary, toNum(a.season_ppg, 0));
+            const seaB = toNum(b.season_primary, toNum(b.season_ppg, 0));
+            const trA = toNum(a.trend_delta, toNum(a.pts_trend_delta, 0));
+            const trB = toNum(b.trend_delta, toNum(b.pts_trend_delta, 0));
+            const ovA = toNum(a.over_prob, toNum(a.over_pts_prob, 50));
+            const ovB = toNum(b.over_prob, toNum(b.over_pts_prob, 50));
+            const unA = toNum(a.under_prob, toNum(a.under_pts_prob, 50));
+            const unB = toNum(b.under_prob, toNum(b.under_pts_prob, 50));
+
             if (f.sortBy === 'form') {
-                return b.form_score - a.form_score || b.expected_pts - a.expected_pts;
+                return b.form_score - a.form_score || expB - expA;
             }
-            if (f.sortBy === 'expected_pts') {
-                return b.expected_pts - a.expected_pts || b.season_ppg - a.season_ppg;
+            if (f.sortBy === 'expected_pts' || f.sortBy === 'expected_primary') {
+                return expB - expA || seaB - seaA;
             }
-            if (f.sortBy === 'season_ppg') {
-                return b.season_ppg - a.season_ppg || b.expected_pts - a.expected_pts;
+            if (f.sortBy === 'season_ppg' || f.sortBy === 'season_primary') {
+                return seaB - seaA || expB - expA;
             }
             if (f.sortBy === 'trend_delta') {
-                return b.pts_trend_delta - a.pts_trend_delta || b.form_score - a.form_score;
+                return trB - trA || b.form_score - a.form_score;
             }
-            const edgeA = Math.max(a.over_pts_prob, a.under_pts_prob);
-            const edgeB = Math.max(b.over_pts_prob, b.under_pts_prob);
+            const edgeA = Math.max(ovA, unA);
+            const edgeB = Math.max(ovB, unB);
             if (edgeB !== edgeA) return edgeB - edgeA;
-            if (b.over_pts_prob !== a.over_pts_prob) return b.over_pts_prob - a.over_pts_prob;
+            if (ovB !== ovA) return ovB - ovA;
             return b.form_score - a.form_score;
         });
 
@@ -512,8 +782,9 @@
         const byId = players.find(function (p) { return p.athlete_id === query; });
         if (byId) return byId;
 
+        const league = (players[0] && players[0].league) || 'nba';
         const qLower = query.toLowerCase();
-        const teamCanonical = optionalTeamAbbr ? canonicalizeNbaAbbr(optionalTeamAbbr) : '';
+        const teamCanonical = optionalTeamAbbr ? canonicalizeLeagueAbbr(optionalTeamAbbr, league) : '';
 
         const exactMatches = players.filter(function (p) {
             return p.player_name.toLowerCase() === qLower;
@@ -526,7 +797,7 @@
             return exactMatches[0];
         }
 
-        // Match abbreviated names such as "J. Tatum" or "S. Gilgeous-Alexander"
+        // Match abbreviated names such as "J. Tatum" or "J. Burrow" or "C. McDavid"
         const abbrevMatch = qLower.match(/^([a-z])\.?\s+([a-z0-9'’\-.\s]+)$/);
         if (abbrevMatch) {
             const firstInitial = abbrevMatch[1];
@@ -580,11 +851,52 @@
         });
     }
 
-    function computeOpponentSplits(gamelog, oppAbbr) {
+    function computeOpponentSplits(gamelog, oppAbbr, league) {
         const list = Array.isArray(gamelog) ? gamelog : [];
-        const target = oppAbbr && oppAbbr !== 'ALL' ? canonicalizeNbaAbbr(oppAbbr) : 'ALL';
+        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        const target = oppAbbr && oppAbbr !== 'ALL' ? canonicalizeLeagueAbbr(oppAbbr, lg) : 'ALL';
         const filtered = target === 'ALL' ? list : list.filter(function (g) { return g.opp === target; });
         const count = filtered.length;
+
+        if (lg === 'nfl') {
+            if (count === 0) return { gp: 0, primaryAvg: 0, tdsTotal: 0, tdAvg: 0, games: [] };
+            let sumPrimary = 0;
+            let sumTd = 0;
+            filtered.forEach(function (g) {
+                sumPrimary += toNum(g.primary, 0);
+                sumTd += toNum(g.td, 0);
+            });
+            return {
+                gp: count,
+                primaryAvg: +(sumPrimary / count).toFixed(1),
+                tdsTotal: Math.round(sumTd),
+                tdAvg: +(sumTd / count).toFixed(2),
+                games: sortGameLogRecentFirst(filtered)
+            };
+        }
+
+        if (lg === 'nhl') {
+            if (count === 0) return { gp: 0, sogAvg: 0, ptsAvg: 0, goalsTotal: 0, assistsTotal: 0, games: [] };
+            let sumSog = 0;
+            let sumPts = 0;
+            let sumG = 0;
+            let sumA = 0;
+            filtered.forEach(function (g) {
+                sumSog += toNum(g.sog, 0);
+                sumPts += toNum(g.pts, 0);
+                sumG += toNum(g.g, 0);
+                sumA += toNum(g.a, 0);
+            });
+            return {
+                gp: count,
+                sogAvg: +(sumSog / count).toFixed(1),
+                ptsAvg: +(sumPts / count).toFixed(2),
+                goalsTotal: Math.round(sumG),
+                assistsTotal: Math.round(sumA),
+                games: sortGameLogRecentFirst(filtered)
+            };
+        }
+
         if (count === 0) {
             return { gp: 0, ppg: 0, rpg: 0, apg: 0, fgPct: 0, games: [] };
         }
@@ -626,27 +938,46 @@
         return clean.slice(0, 10);
     }
 
-    function buildPointsChartSvg(chronologicalLog, benchmarkLine) {
+    function buildPointsChartSvg(chronologicalLog, benchmarkLine, league, unitLabel) {
         const games = Array.isArray(chronologicalLog) ? chronologicalLog : [];
         if (games.length === 0) {
             return '<div class="h-44 flex items-center justify-center font-mono text-xs text-slate-500">No recent game log entries available.</div>';
         }
 
+        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        const shortUnit = unitLabel || (lg === 'nfl' ? 'YDS' : (lg === 'nhl' ? 'SOG' : 'PTS'));
+        const getVal = function (g) {
+            if (lg === 'nfl') return toNum(g.primary, 0);
+            if (lg === 'nhl') return toNum(g.sog, 0);
+            return toNum(g.pts, 0);
+        };
+
         const w = 440;
         const h = 190;
-        const padL = 32;
+        const padL = 34;
         const padR = 14;
         const padT = 18;
         const padB = 26;
         const plotW = w - padL - padR;
         const plotH = h - padT - padB;
 
-        const ptsVals = games.map(function (g) { return toNum(g.pts, 0); });
+        const vals = games.map(getVal);
         const lineVal = toNum(benchmarkLine, 0);
-        const minRaw = Math.min.apply(null, ptsVals.concat([lineVal]));
-        const maxRaw = Math.max.apply(null, ptsVals.concat([lineVal]));
-        const yMin = Math.max(0, Math.floor((minRaw - 4) / 5) * 5);
-        const yMax = Math.max(yMin + 10, Math.ceil((maxRaw + 4) / 5) * 5);
+        const minRaw = Math.min.apply(null, vals.concat([lineVal]));
+        const maxRaw = Math.max.apply(null, vals.concat([lineVal]));
+        let yMin;
+        let yMax;
+        if (lg === 'nhl') {
+            yMin = 0;
+            yMax = Math.max(5, Math.ceil(maxRaw + 1));
+        } else if (lg === 'nfl') {
+            const step = maxRaw > 140 ? 25 : 10;
+            yMin = Math.max(0, Math.floor((minRaw - step) / step) * step);
+            yMax = Math.max(yMin + step * 2, Math.ceil((maxRaw + step) / step) * step);
+        } else {
+            yMin = Math.max(0, Math.floor((minRaw - 4) / 5) * 5);
+            yMax = Math.max(yMin + 10, Math.ceil((maxRaw + 4) / 5) * 5);
+        }
 
         function xFor(idx) {
             if (games.length === 1) return padL + plotW / 2;
@@ -659,7 +990,8 @@
         const pointsCoords = games.map(function (g, i) {
             return {
                 x: +xFor(i).toFixed(1),
-                y: +yFor(toNum(g.pts, 0)).toFixed(1),
+                y: +yFor(getVal(g)).toFixed(1),
+                val: getVal(g),
                 g: g
             };
         });
@@ -670,14 +1002,14 @@
             ` L ${pointsCoords[pointsCoords.length - 1].x},${padT + plotH} Z`;
 
         const benchY = +yFor(lineVal).toFixed(1);
-        const midYVal = Math.round((yMin + yMax) / 2);
+        const midYVal = lg === 'nhl' ? +(Math.round(((yMin + yMax) / 2) * 10) / 10).toFixed(1) : Math.round((yMin + yMax) / 2);
         const firstDate = formatShortDate(games[0].date);
         const lastDate = formatShortDate(games[games.length - 1].date);
 
         const circlesHtml = pointsCoords.map(function (c) {
-            const over = toNum(c.g.pts, 0) > lineVal;
+            const over = c.val > lineVal;
             const fill = over ? '#39FF14' : '#06b6d4';
-            const tip = `${formatShortDate(c.g.date)} • vs ${c.g.opp || 'OPP'} • ${c.g.pts} PTS`;
+            const tip = `${formatShortDate(c.g.date)} • vs ${c.g.opp || 'OPP'} • ${c.val} ${shortUnit}`;
             return (
                 '<g class="prop-chart-point group cursor-pointer" data-chart-tip="' + escapeHtml(tip) + '" data-tip-x="' + c.x + '" data-tip-y="' + c.y + '">' +
                     '<circle cx="' + c.x + '" cy="' + c.y + '" r="3.4" fill="' + fill + '" stroke="#020617" stroke-width="1.3"></circle>' +
@@ -689,7 +1021,7 @@
         return (
             '<div class="relative w-full" data-chart-wrap="pts">' +
                 '<div class="prop-chart-tooltip hidden pointer-events-none absolute z-20 px-2.5 py-1 rounded-lg bg-slate-950/95 border border-cyanAccent/60 font-mono text-[10px] font-bold text-white shadow-[0_0_16px_rgba(6,182,212,0.35)] whitespace-nowrap"></div>' +
-                '<svg viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-48 select-none overflow-visible" role="img" aria-label="Points Trend Last 25 Games">' +
+                '<svg viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-48 select-none overflow-visible" role="img" aria-label="Primary Prop Trend">' +
                     '<defs>' +
                         '<linearGradient id="ptsAreaGrad" x1="0" y1="0" x2="0" y2="1">' +
                             '<stop offset="0%" stop-color="#06b6d4" stop-opacity="0.32"></stop>' +
@@ -716,10 +1048,11 @@
         );
     }
 
-    function buildRebAstChartSvg(chronologicalLog) {
+    function buildSecondaryChartSvg(chronologicalLog, league) {
         const games = Array.isArray(chronologicalLog) ? chronologicalLog : [];
+        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
         if (games.length === 0) {
-            return '<div class="h-44 flex items-center justify-center font-mono text-xs text-slate-500">No rebounds or assists data available.</div>';
+            return '<div class="h-44 flex items-center justify-center font-mono text-xs text-slate-500">No secondary stat data available.</div>';
         }
 
         const w = 440;
@@ -730,6 +1063,89 @@
         const padB = 26;
         const plotW = w - padL - padR;
         const plotH = h - padT - padB;
+        const firstDate = formatShortDate(games[0].date);
+        const lastDate = formatShortDate(games[games.length - 1].date);
+
+        if (lg === 'nfl') {
+            const maxTd = Math.max(3, Math.ceil(Math.max.apply(null, games.map(function (g) { return toNum(g.td, 0); }))));
+            const groupW = plotW / games.length;
+            const barW = Math.max(5, Math.min(18, groupW * 0.55));
+            const barsHtml = games.map(function (g, i) {
+                const td = toNum(g.td, 0);
+                const gx = padL + i * groupW + groupW / 2;
+                const tdH = td > 0 ? Math.max(4, (td / maxTd) * plotH) : 2;
+                const tdY = padT + plotH - tdH;
+                const fill = td >= 2 ? '#39FF14' : (td >= 1 ? '#06b6d4' : 'rgba(148,163,184,0.3)');
+                const tip = `${formatShortDate(g.date)} • vs ${g.opp || 'OPP'} • ${td} TD • ${g.primary} YDS`;
+                return (
+                    '<g class="prop-chart-point cursor-pointer" data-chart-tip="' + escapeHtml(tip) + '" data-tip-x="' + gx.toFixed(1) + '" data-tip-y="' + tdY.toFixed(1) + '">' +
+                        '<rect x="' + (gx - barW / 2).toFixed(1) + '" y="' + tdY.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + tdH.toFixed(1) + '" rx="2" fill="' + fill + '"></rect>' +
+                        '<rect x="' + (padL + i * groupW).toFixed(1) + '" y="' + padT + '" width="' + groupW.toFixed(1) + '" height="' + plotH + '" fill="transparent"></rect>' +
+                    '</g>'
+                );
+            }).join('');
+
+            return (
+                '<div class="relative w-full" data-chart-wrap="nfl-td">' +
+                    '<div class="prop-chart-tooltip hidden pointer-events-none absolute z-20 px-2.5 py-1 rounded-lg bg-slate-950/95 border border-neon/60 font-mono text-[10px] font-bold text-white shadow-[0_0_16px_rgba(57,255,20,0.3)] whitespace-nowrap"></div>' +
+                    '<svg viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-48 select-none overflow-visible" role="img" aria-label="Touchdowns Last Games">' +
+                        '<line x1="' + padL + '" y1="' + padT + '" x2="' + (w - padR) + '" y2="' + padT + '" stroke="rgba(255,255,255,0.06)" stroke-width="1"></line>' +
+                        '<line x1="' + padL + '" y1="' + (padT + plotH / 2).toFixed(1) + '" x2="' + (w - padR) + '" y2="' + (padT + plotH / 2).toFixed(1) + '" stroke="rgba(255,255,255,0.06)" stroke-width="1"></line>' +
+                        '<line x1="' + padL + '" y1="' + (padT + plotH) + '" x2="' + (w - padR) + '" y2="' + (padT + plotH) + '" stroke="rgba(255,255,255,0.12)" stroke-width="1"></line>' +
+                        '<text x="' + (padL - 4) + '" y="' + (padT + 3) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">' + maxTd + '</text>' +
+                        '<text x="' + (padL - 4) + '" y="' + (padT + plotH / 2 + 3).toFixed(1) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">' + (maxTd / 2).toFixed(1) + '</text>' +
+                        '<text x="' + (padL - 4) + '" y="' + (padT + plotH + 3) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">0</text>' +
+                        barsHtml +
+                        '<text x="' + padL + '" y="' + (h - 6) + '" text-anchor="start" fill="#64748b" font-family="monospace" font-size="9">' + escapeHtml(firstDate) + '</text>' +
+                        '<text x="' + (padL + plotW / 2) + '" y="' + (h - 6) + '" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="9">' + games.length + 'G TOUCHDOWNS →</text>' +
+                        '<text x="' + (w - padR) + '" y="' + (h - 6) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">' + escapeHtml(lastDate) + '</text>' +
+                    '</svg>' +
+                '</div>'
+            );
+        }
+
+        if (lg === 'nhl') {
+            const maxVal = Math.max(3, Math.ceil(Math.max.apply(null, games.map(function (g) {
+                return Math.max(toNum(g.g, 0), toNum(g.a, 0));
+            }))));
+            const groupW = plotW / games.length;
+            const barW = Math.max(2.2, Math.min(7, (groupW - 2.4) / 2));
+            const barsHtml = games.map(function (g, i) {
+                const goals = toNum(g.g, 0);
+                const assists = toNum(g.a, 0);
+                const gx = padL + i * groupW + groupW / 2;
+                const gH = goals > 0 ? Math.max(3, (goals / maxVal) * plotH) : 1.5;
+                const aH = assists > 0 ? Math.max(3, (assists / maxVal) * plotH) : 1.5;
+                const gY = padT + plotH - gH;
+                const aY = padT + plotH - aH;
+                const tip = `${formatShortDate(g.date)} • vs ${g.opp || 'OPP'} • ${goals}G • ${assists}A (${g.pts} PTS)`;
+                return (
+                    '<g class="prop-chart-point cursor-pointer" data-chart-tip="' + escapeHtml(tip) + '" data-tip-x="' + gx.toFixed(1) + '" data-tip-y="' + Math.min(gY, aY).toFixed(1) + '">' +
+                        '<rect x="' + (gx - barW - 0.6).toFixed(1) + '" y="' + gY.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + gH.toFixed(1) + '" rx="1.2" fill="#39FF14"></rect>' +
+                        '<rect x="' + (gx + 0.6).toFixed(1) + '" y="' + aY.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + aH.toFixed(1) + '" rx="1.2" fill="#06b6d4"></rect>' +
+                        '<rect x="' + (padL + i * groupW).toFixed(1) + '" y="' + padT + '" width="' + groupW.toFixed(1) + '" height="' + plotH + '" fill="transparent"></rect>' +
+                    '</g>'
+                );
+            }).join('');
+
+            return (
+                '<div class="relative w-full" data-chart-wrap="nhl-ga">' +
+                    '<div class="prop-chart-tooltip hidden pointer-events-none absolute z-20 px-2.5 py-1 rounded-lg bg-slate-950/95 border border-cyanAccent/60 font-mono text-[10px] font-bold text-white shadow-[0_0_16px_rgba(6,182,212,0.35)] whitespace-nowrap"></div>' +
+                    '<svg viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-48 select-none overflow-visible" role="img" aria-label="Goals and Assists Last Games">' +
+                        '<line x1="' + padL + '" y1="' + padT + '" x2="' + (w - padR) + '" y2="' + padT + '" stroke="rgba(255,255,255,0.06)" stroke-width="1"></line>' +
+                        '<line x1="' + padL + '" y1="' + (padT + plotH / 2).toFixed(1) + '" x2="' + (w - padR) + '" y2="' + (padT + plotH / 2).toFixed(1) + '" stroke="rgba(255,255,255,0.06)" stroke-width="1"></line>' +
+                        '<line x1="' + padL + '" y1="' + (padT + plotH) + '" x2="' + (w - padR) + '" y2="' + (padT + plotH) + '" stroke="rgba(255,255,255,0.12)" stroke-width="1"></line>' +
+                        '<text x="' + (padL - 4) + '" y="' + (padT + 3) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">' + maxVal + '</text>' +
+                        '<text x="' + (padL - 4) + '" y="' + (padT + plotH / 2 + 3).toFixed(1) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">' + (maxVal / 2).toFixed(1) + '</text>' +
+                        '<text x="' + (padL - 4) + '" y="' + (padT + plotH + 3) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">0</text>' +
+                        barsHtml +
+                        '<text x="' + padL + '" y="' + (h - 6) + '" text-anchor="start" fill="#64748b" font-family="monospace" font-size="9">' + escapeHtml(firstDate) + '</text>' +
+                        '<text x="' + (padL + plotW / 2) + '" y="' + (h - 6) + '" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="9">' + games.length + 'G GOALS / ASSISTS →</text>' +
+                        '<text x="' + (w - padR) + '" y="' + (h - 6) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">' + escapeHtml(lastDate) + '</text>' +
+                    '</svg>' +
+                '</div>'
+            );
+        }
 
         const maxVal = Math.max(8, Math.ceil(Math.max.apply(null, games.map(function (g) {
             return Math.max(toNum(g.reb, 0), toNum(g.ast, 0));
@@ -756,9 +1172,6 @@
             );
         }).join('');
 
-        const firstDate = formatShortDate(games[0].date);
-        const lastDate = formatShortDate(games[games.length - 1].date);
-
         return (
             '<div class="relative w-full" data-chart-wrap="reb-ast">' +
                 '<div class="prop-chart-tooltip hidden pointer-events-none absolute z-20 px-2.5 py-1 rounded-lg bg-slate-950/95 border border-purpleAccent/60 font-mono text-[10px] font-bold text-white shadow-[0_0_16px_rgba(168,85,247,0.35)] whitespace-nowrap"></div>' +
@@ -776,6 +1189,10 @@
                 '</svg>' +
             '</div>'
         );
+    }
+
+    function buildRebAstChartSvg(chronologicalLog) {
+        return buildSecondaryChartSvg(chronologicalLog, 'nba');
     }
 
     function bindChartTooltips(rootEl) {
@@ -814,11 +1231,43 @@
     }
 
     function buildPropContextPrompt(player, question) {
+        const lg = player.league || 'nba';
+        const deltaSign = player.trend_delta >= 0 ? '+' : '';
+        if (lg === 'nfl') {
+            const recent5 = sortGameLogRecentFirst(player.gamelog_json).slice(0, 5).map(function (g) {
+                return `${g.date} vs ${g.opp || 'OPP'}: ${g.primary} ${player.primary_stat_label} / ${g.td} TD (${g.secondary})`;
+            }).join('\n');
+            return (
+                `[NFL PLAYER PROP & TREND LAB CONTEXT]\n` +
+                `Player: ${player.player_name} (${player.team_abbr} • ${player.position}) | GP: ${player.games_played}\n` +
+                `Primary Prop: ${player.primary_stat_label} | Season Avg: ${player.season_primary.toFixed(1)} | L5 Avg: ${player.l5_primary.toFixed(1)} (${deltaSign}${player.trend_delta.toFixed(1)} trend delta)\n` +
+                `Season TDs: ${player.season_tds} | Secondary Profile: ${player.secondary_line || 'N/A'}\n` +
+                `Composite Form Score: ${player.form_score}/100 | Next Opponent: ${player.opponent_abbr || 'Off slate / Bye'}\n` +
+                `Model Projection: ${player.expected_primary.toFixed(1)} ${player.primary_stat_label} | Benchmark Line: ${player.benchmark_line.toFixed(1)} | Over Prob: ${player.over_prob}% | Under Prob: ${player.under_prob}%\n` +
+                `Last 5 Games:\n${recent5 || 'No recent gamelog entries'}\n\n` +
+                `User Question: ${question}`
+            );
+        }
+        if (lg === 'nhl') {
+            const recent5 = sortGameLogRecentFirst(player.gamelog_json).slice(0, 5).map(function (g) {
+                return `${g.date} vs ${g.opp || 'OPP'}: ${g.sog} SOG / ${g.g}G ${g.a}A (${g.pts} PTS, TOI ${g.toi})`;
+            }).join('\n');
+            return (
+                `[NHL PLAYER PROP & TREND LAB CONTEXT]\n` +
+                `Player: ${player.player_name} (${player.team_abbr} • ${player.position}) | GP: ${player.games_played}\n` +
+                `Shots on Goal: ${player.season_sog.toFixed(1)} SOG/G | L5 SOG: ${player.l5_sog.toFixed(1)} (${deltaSign}${player.trend_delta.toFixed(1)} trend delta)\n` +
+                `Scoring Splits: ${player.season_pts.toFixed(2)} PTS/G (${player.season_goals}G, ${player.season_assists}A) | L5 PTS/G: ${player.l5_pts.toFixed(2)}\n` +
+                `Composite Form Score: ${player.form_score}/100 | Next Opponent: ${player.opponent_abbr || 'Not on tonight slate'}\n` +
+                `Model Projections: ${player.expected_sog.toFixed(1)} SOG / ${player.expected_pts_skater.toFixed(2)} PTS | Benchmark SOG Line: ${player.benchmark_line.toFixed(1)} | Over Prob: ${player.over_prob}% | Under Prob: ${player.under_prob}%\n` +
+                `Last 5 Games:\n${recent5 || 'No recent gamelog entries'}\n\n` +
+                `User Question: ${question}`
+            );
+        }
+
         const recent5 = sortGameLogRecentFirst(player.gamelog_json).slice(0, 5).map(function (g) {
             return `${g.date} vs ${g.opp || 'OPP'}: ${g.pts} PTS / ${g.reb} REB / ${g.ast} AST (${g.fg_pct}% FG, ${g.min} MIN)`;
         }).join('\n');
 
-        const deltaSign = player.pts_trend_delta >= 0 ? '+' : '';
         return (
             `[NBA PLAYER PROP & TREND LAB CONTEXT]\n` +
             `Player: ${player.player_name} (${player.team_abbr} • ${player.position}) | GP: ${player.games_played} | MPG: ${player.mpg.toFixed(1)}\n` +
@@ -911,39 +1360,43 @@
     // ============================================================
     // SUPABASE & ESPN DATA LOADERS
     // ============================================================
-    async function fetchPlayerProps(forceReload) {
-        if (!forceReload && Array.isArray(cachedPlayers)) {
-            return cachedPlayers;
+    async function fetchPlayerProps(forceReload, league) {
+        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        if (!forceReload && Array.isArray(cachedPlayersByLeague[lg])) {
+            return cachedPlayersByLeague[lg];
         }
-        if (!forceReload && playersLoadPromise) {
-            return playersLoadPromise;
+        if (!forceReload && playersLoadPromiseByLeague[lg]) {
+            return playersLoadPromiseByLeague[lg];
         }
 
-        playersLoadError = null;
-        playersLoadPromise = (async function () {
+        const cfg = PROP_LEAGUE_CONFIG[lg] || PROP_LEAGUE_CONFIG.nba;
+        playersLoadErrorByLeague[lg] = null;
+        playersLoadPromiseByLeague[lg] = (async function () {
             try {
                 const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
                 if (!activeDb || typeof activeDb.from !== 'function') {
                     throw new Error('Supabase client unavailable');
                 }
                 const { data, error } = await activeDb
-                    .from('nba_player_props')
+                    .from(cfg.table)
                     .select('*')
-                    .order('over_pts_prob', { ascending: false });
+                    .order(cfg.orderCol, { ascending: false });
 
                 if (error) throw error;
-                const normalized = (Array.isArray(data) ? data : []).map(normalizePlayerRow).filter(Boolean);
-                cachedPlayers = normalized;
+                const normalized = (Array.isArray(data) ? data : []).map(function (row) {
+                    return normalizePlayerRow(row, lg);
+                }).filter(Boolean);
+                cachedPlayersByLeague[lg] = normalized;
                 return normalized;
             } catch (err) {
-                playersLoadError = (err && err.message) ? err.message : 'Unable to load NBA player props.';
-                return cachedPlayers || [];
+                playersLoadErrorByLeague[lg] = (err && err.message) ? err.message : `Unable to load ${lg.toUpperCase()} player props.`;
+                return cachedPlayersByLeague[lg] || [];
             } finally {
-                playersLoadPromise = null;
+                playersLoadPromiseByLeague[lg] = null;
             }
         })();
 
-        return playersLoadPromise;
+        return playersLoadPromiseByLeague[lg];
     }
 
     async function fetchNbaTransactions(forceReload, league) {
@@ -987,11 +1440,63 @@
     // ============================================================
     // RENDER PLAYER PROPS SUB-VIEW
     // ============================================================
+    function renderPosButtonsHtml(league) {
+        const cfg = PROP_LEAGUE_CONFIG[league] || PROP_LEAGUE_CONFIG.nba;
+        return '<span class="font-mono text-[9px] uppercase tracking-widest text-slate-500 mr-1 hidden sm:inline">POS</span>' +
+            cfg.positions.map(function (pos) {
+                const active = propFilters.position === pos;
+                const cls = active
+                    ? 'prop-pos-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase bg-white text-background transition-all cursor-pointer'
+                    : 'prop-pos-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase bg-white/5 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer';
+                return '<button type="button" data-prop-pos-filter="' + pos + '" class="' + cls + '">' + pos + '</button>';
+            }).join('');
+    }
+
+    function bindPropPosButtonEvents() {
+        document.querySelectorAll('.prop-pos-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                propFilters.position = btn.getAttribute('data-prop-pos-filter') || 'ALL';
+                syncPropsToolbarStyles();
+                renderPropsGrid();
+            });
+        });
+    }
+
+    function syncPropsLeagueControls(league) {
+        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        const cfg = PROP_LEAGUE_CONFIG[lg] || PROP_LEAGUE_CONFIG.nba;
+        const posGroup = document.getElementById('prop-pos-group');
+        if (posGroup) {
+            if (!cfg.positions.includes(propFilters.position)) {
+                propFilters.position = 'ALL';
+            }
+            posGroup.innerHTML = renderPosButtonsHtml(lg);
+            bindPropPosButtonEvents();
+        }
+        const sortSelect = document.getElementById('prop-sort-select');
+        if (sortSelect) {
+            const currentVal = propFilters.sortBy || 'edge';
+            sortSelect.innerHTML = cfg.sortOptions.map(function (opt) {
+                return '<option value="' + opt.value + '">' + escapeHtml(opt.label) + '</option>';
+            }).join('');
+            const validOpt = cfg.sortOptions.some(function (o) { return o.value === currentVal; });
+            propFilters.sortBy = validOpt ? currentVal : 'edge';
+            sortSelect.value = propFilters.sortBy;
+        }
+        const tonightLabel = document.getElementById('prop-tonight-label');
+        if (tonightLabel) {
+            tonightLabel.textContent = lg === 'nfl' ? 'ON THIS SLATE' : 'PLAYING TONIGHT';
+        }
+    }
+
     function ensurePropsShell() {
         injectPlayerPropThemeStyles();
         const root = document.getElementById('fo-subview-props');
         if (!root) return null;
-        if (propsShellRendered && document.getElementById('props-cards-grid')) return root;
+        if (propsShellRendered && document.getElementById('props-cards-grid')) {
+            syncPropsLeagueControls(activePropLeague);
+            return root;
+        }
 
         root.innerHTML =
             '<!-- Top Leaders Telemetry Strip -->' +
@@ -1003,7 +1508,7 @@
                     '<div class="flex flex-wrap items-center gap-2">' +
                         '<button type="button" id="prop-filter-tonight" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/15 hover:border-neon/50 transition-all cursor-pointer shrink-0">' +
                             '<span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>' +
-                            '<span>PLAYING TONIGHT</span>' +
+                            '<span id="prop-tonight-label">PLAYING TONIGHT</span>' +
                             '<span id="prop-tonight-count" class="px-1.5 py-0.5 rounded bg-white/10 text-[9px] tabular-nums">0</span>' +
                         '</button>' +
                         '<button type="button" id="prop-filter-hot" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/15 hover:border-amber-400/50 transition-all cursor-pointer shrink-0">' +
@@ -1014,12 +1519,8 @@
                         '</button>' +
                     '</div>' +
 
-                    '<div class="flex items-center gap-1.5" role="group" aria-label="Position Filter">' +
-                        '<span class="font-mono text-[9px] uppercase tracking-widest text-slate-500 mr-1 hidden sm:inline">POS</span>' +
-                        '<button type="button" data-prop-pos-filter="ALL" class="prop-pos-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase bg-white text-background transition-all cursor-pointer">ALL</button>' +
-                        '<button type="button" data-prop-pos-filter="G" class="prop-pos-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase bg-white/5 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer">G</button>' +
-                        '<button type="button" data-prop-pos-filter="F" class="prop-pos-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase bg-white/5 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer">F</button>' +
-                        '<button type="button" data-prop-pos-filter="C" class="prop-pos-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase bg-white/5 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer">C</button>' +
+                    '<div id="prop-pos-group" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Position Filter">' +
+                        renderPosButtonsHtml(activePropLeague) +
                     '</div>' +
                 '</div>' +
 
@@ -1031,11 +1532,9 @@
                     '<div class="sm:col-span-4 flex items-center gap-2">' +
                         '<label for="prop-sort-select" class="font-mono text-[10px] uppercase tracking-widest text-slate-400 shrink-0">SORT</label>' +
                         '<select id="prop-sort-select" class="w-full bg-black/60 border border-white/15 focus:border-cyanAccent rounded-xl px-3 py-2 text-xs sm:text-sm font-mono text-white focus:outline-none transition-colors cursor-pointer">' +
-                            '<option value="edge">Model Edge (High → Low)</option>' +
-                            '<option value="form">Form Score (High → Low)</option>' +
-                            '<option value="expected_pts">Expected PTS</option>' +
-                            '<option value="season_ppg">Season PPG</option>' +
-                            '<option value="trend_delta">L5 Trend Delta</option>' +
+                            (PROP_LEAGUE_CONFIG[activePropLeague] || PROP_LEAGUE_CONFIG.nba).sortOptions.map(function (opt) {
+                                return '<option value="' + opt.value + '">' + escapeHtml(opt.label) + '</option>';
+                            }).join('') +
                         '</select>' +
                     '</div>' +
                 '</div>' +
@@ -1049,17 +1548,18 @@
             '<div id="props-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"></div>' +
             '<div id="props-empty-state" class="hidden bg-studio/50 border border-white/10 rounded-2xl p-8 text-center">' +
                 '<div id="props-empty-title" class="font-mono text-xs uppercase tracking-widest text-amber-300 mb-2">NO MATCHING PLAYER PROPS</div>' +
-                '<p id="props-empty-desc" class="font-mono text-xs text-slate-400 mb-4">Adjust position, edge, or search filters to view tracked NBA players.</p>' +
+                '<p id="props-empty-desc" class="font-mono text-xs text-slate-400 mb-4">Adjust position, edge, or search filters to view tracked players.</p>' +
                 '<button type="button" id="props-reset-filters-btn" class="px-4 py-2 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">RESET PROP FILTERS</button>' +
             '</div>';
 
         propsShellRendered = true;
         bindPropsToolbarEvents();
+        syncPropsLeagueControls(activePropLeague);
         return root;
     }
 
     function syncPropsToolbarStyles() {
-        const players = Array.isArray(cachedPlayers) ? cachedPlayers : [];
+        const players = Array.isArray(cachedPlayersByLeague[activePropLeague]) ? cachedPlayersByLeague[activePropLeague] : [];
         const tonightCount = players.filter(function (p) { return Boolean(p.opponent_abbr); }).length;
 
         const tonightCountEl = document.getElementById('prop-tonight-count');
@@ -1126,13 +1626,7 @@
                 renderPropsGrid();
             });
         }
-        document.querySelectorAll('.prop-pos-btn').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                propFilters.position = btn.getAttribute('data-prop-pos-filter') || 'ALL';
-                syncPropsToolbarStyles();
-                renderPropsGrid();
-            });
-        });
+        bindPropPosButtonEvents();
         if (searchInput) {
             searchInput.addEventListener('input', function () {
                 propFilters.search = searchInput.value || '';
@@ -1166,12 +1660,30 @@
     function renderPropsLeadersStrip() {
         const container = document.getElementById('props-leaders-strip');
         if (!container) return;
-        const leaders = computeLeadersStrip(cachedPlayers || []);
-        const slots = [
-            { title: 'SCORING LEADER', badge: 'PPG', accent: 'text-neon', border: 'border-neon/30 hover:border-neon/70', player: leaders.ppg, stat: leaders.ppg ? `${leaders.ppg.season_ppg.toFixed(1)} PPG` : '—' },
-            { title: 'PLAYMAKING LEADER', badge: 'APG', accent: 'text-cyanAccent', border: 'border-cyanAccent/30 hover:border-cyanAccent/70', player: leaders.apg, stat: leaders.apg ? `${leaders.apg.season_apg.toFixed(1)} APG` : '—' },
-            { title: 'GLASS LEADER', badge: 'RPG', accent: 'text-brand', border: 'border-amber-400/30 hover:border-amber-400/70', player: leaders.rpg, stat: leaders.rpg ? `${leaders.rpg.season_rpg.toFixed(1)} RPG` : '—' }
-        ];
+        const lg = activePropLeague;
+        const players = cachedPlayersByLeague[lg] || [];
+        const leaders = computeLeadersStrip(players, lg);
+
+        let slots;
+        if (lg === 'nfl') {
+            slots = [
+                { title: 'PASSING LEADER (QB)', badge: 'YPG', accent: 'text-neon', border: 'border-neon/30 hover:border-neon/70', player: leaders.pass, stat: leaders.pass ? `${leaders.pass.season_primary.toFixed(1)} YPG` : '—' },
+                { title: 'RUSHING LEADER (RB)', badge: 'YPG', accent: 'text-cyanAccent', border: 'border-cyanAccent/30 hover:border-cyanAccent/70', player: leaders.rush, stat: leaders.rush ? `${leaders.rush.season_primary.toFixed(1)} YPG` : '—' },
+                { title: 'RECEIVING LEADER (WR/TE)', badge: 'YPG', accent: 'text-brand', border: 'border-amber-400/30 hover:border-amber-400/70', player: leaders.rec, stat: leaders.rec ? `${leaders.rec.season_primary.toFixed(1)} YPG` : '—' }
+            ];
+        } else if (lg === 'nhl') {
+            slots = [
+                { title: 'SHOTS LEADER (SOG/G)', badge: 'SOG', accent: 'text-cyanAccent', border: 'border-cyanAccent/30 hover:border-cyanAccent/70', player: leaders.sog, stat: leaders.sog ? `${leaders.sog.season_primary.toFixed(1)} SOG` : '—' },
+                { title: 'GOALS LEADER', badge: 'GOALS', accent: 'text-neon', border: 'border-neon/30 hover:border-neon/70', player: leaders.goals, stat: leaders.goals ? `${leaders.goals.season_goals} G` : '—' },
+                { title: 'POINTS LEADER', badge: 'P/G', accent: 'text-brand', border: 'border-amber-400/30 hover:border-amber-400/70', player: leaders.pts, stat: leaders.pts ? `${leaders.pts.season_pts.toFixed(2)} P/G` : '—' }
+            ];
+        } else {
+            slots = [
+                { title: 'SCORING LEADER', badge: 'PPG', accent: 'text-neon', border: 'border-neon/30 hover:border-neon/70', player: leaders.ppg, stat: leaders.ppg ? `${leaders.ppg.season_ppg.toFixed(1)} PPG` : '—' },
+                { title: 'PLAYMAKING LEADER', badge: 'APG', accent: 'text-cyanAccent', border: 'border-cyanAccent/30 hover:border-cyanAccent/70', player: leaders.apg, stat: leaders.apg ? `${leaders.apg.season_apg.toFixed(1)} APG` : '—' },
+                { title: 'GLASS LEADER', badge: 'RPG', accent: 'text-brand', border: 'border-amber-400/30 hover:border-amber-400/70', player: leaders.rpg, stat: leaders.rpg ? `${leaders.rpg.season_rpg.toFixed(1)} RPG` : '—' }
+            ];
+        }
 
         container.innerHTML = slots.map(function (s) {
             if (!s.player) {
@@ -1179,7 +1691,7 @@
             }
             const p = s.player;
             return (
-                '<button type="button" data-open-prop-id="' + escapeHtml(p.athlete_id) + '" class="prop-leader-card text-left bg-studio/70 hover:bg-studio/95 backdrop-blur-xl border ' + s.border + ' rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3 transition-all cursor-pointer shadow-lg">' +
+                '<button type="button" data-open-prop-id="' + escapeHtml(p.athlete_id) + '" data-open-prop-league="' + escapeHtml(lg) + '" class="prop-leader-card text-left bg-studio/70 hover:bg-studio/95 backdrop-blur-xl border ' + s.border + ' rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3 transition-all cursor-pointer shadow-lg">' +
                     '<div class="flex items-center gap-3 min-w-0">' +
                         renderPlayerAvatarHtml(p, 'w-11 h-11') +
                         '<div class="min-w-0">' +
@@ -1199,7 +1711,8 @@
         container.querySelectorAll('[data-open-prop-id]').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 const aid = btn.getAttribute('data-open-prop-id');
-                if (aid) openPlayerPropModal(aid);
+                const propLg = btn.getAttribute('data-open-prop-league');
+                if (aid) openPlayerPropModal(aid, propLg || lg);
             });
         });
     }
@@ -1211,25 +1724,29 @@
         if (skel) skel.classList.add('hidden');
         if (!grid || !emptyEl) return;
 
-        if (playersLoadError && (!cachedPlayers || cachedPlayers.length === 0)) {
+        const lg = activePropLeague;
+        const players = cachedPlayersByLeague[lg];
+        const loadErr = playersLoadErrorByLeague[lg];
+
+        if (loadErr && (!players || players.length === 0)) {
             grid.classList.add('hidden');
             grid.innerHTML = '';
             const t = document.getElementById('props-empty-title');
             const d = document.getElementById('props-empty-desc');
-            if (t) t.textContent = 'PLAYER PROPS SYNC UNAVAILABLE';
-            if (d) d.textContent = playersLoadError;
+            if (t) t.textContent = lg.toUpperCase() + ' PLAYER PROPS SYNC UNAVAILABLE';
+            if (d) d.textContent = loadErr;
             emptyEl.classList.remove('hidden');
             return;
         }
 
-        const list = filterAndSortPlayers(cachedPlayers || [], propFilters);
+        const list = filterAndSortPlayers(players || [], propFilters);
         if (list.length === 0) {
             grid.classList.add('hidden');
             grid.innerHTML = '';
             const t = document.getElementById('props-empty-title');
             const d = document.getElementById('props-empty-desc');
-            if (t) t.textContent = 'NO MATCHING PLAYER PROPS';
-            if (d) d.textContent = 'Adjust position, edge, or search filters to view tracked NBA players.';
+            if (t) t.textContent = 'NO MATCHING ' + lg.toUpperCase() + ' PLAYER PROPS';
+            if (d) d.textContent = 'Adjust position, edge, or search filters to view tracked ' + lg.toUpperCase() + ' players.';
             emptyEl.classList.remove('hidden');
             return;
         }
@@ -1239,8 +1756,8 @@
 
         grid.innerHTML = list.map(function (p) {
             const formMeta = getFormBadgeMeta(p.form_score);
-            const overHot = p.over_pts_prob >= 58;
-            const underHot = p.under_pts_prob >= 58;
+            const overHot = p.over_prob >= 58;
+            const underHot = p.under_prob >= 58;
             const overBoxCls = overHot
                 ? 'prop-stat-box prop-box-over-hot bg-neon/10 border-neon/50 shadow-[0_0_14px_rgba(57,255,20,0.14)]'
                 : 'prop-stat-box bg-black/45 border-white/10';
@@ -1250,17 +1767,44 @@
                 : 'prop-stat-box bg-black/45 border-white/10';
             const underValCls = underHot ? 'prop-prob-val text-amber-300' : 'prop-prob-val prop-prob-neutral text-slate-100';
 
-            const deltaSign = p.pts_trend_delta >= 0 ? '+' : '';
-            const deltaCls = p.pts_trend_delta >= 1.5
+            const deltaThreshold = lg === 'nhl' ? 0.3 : 1.5;
+            const deltaSign = p.trend_delta >= 0 ? '+' : '';
+            const deltaCls = p.trend_delta >= deltaThreshold
                 ? 'text-neon'
-                : (p.pts_trend_delta <= -1.5 ? 'text-rose-400' : 'text-slate-300');
+                : (p.trend_delta <= -deltaThreshold ? 'text-rose-400' : 'text-slate-300');
 
             const oppBadgeHtml = p.opponent_abbr
                 ? '<span class="prop-opp-slate-pill inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyanAccent/15 border border-cyanAccent/45 font-mono text-[9px] font-black uppercase tracking-wider text-cyanAccent">vs. ' + escapeHtml(p.opponent_abbr) + '</span>'
                 : '<span class="inline-flex items-center px-2 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[9px] uppercase tracking-wider text-slate-400">OFF SLATE</span>';
 
+            let expectedMainHtml;
+            let expectedSubHtml;
+            let seasonFooterHtml;
+            let l5FooterHtml;
+            let ctaLabel;
+
+            if (lg === 'nfl') {
+                expectedMainHtml = p.expected_primary.toFixed(1) + ' <span class="text-[10px] font-bold opacity-80">YDS</span>';
+                expectedSubHtml = escapeHtml(p.primary_stat_label);
+                seasonFooterHtml = 'Season: <strong class="text-slate-200">' + p.season_primary.toFixed(1) + ' YPG • ' + p.season_tds + ' TD</strong>';
+                l5FooterHtml = 'L5: ' + deltaSign + p.trend_delta.toFixed(1) + ' YDS';
+                ctaLabel = 'VIEW ' + (p.gamelog_json.length || 15) + 'G TRENDS →';
+            } else if (lg === 'nhl') {
+                expectedMainHtml = p.expected_primary.toFixed(1) + ' <span class="text-[10px] font-bold opacity-80">SOG</span>';
+                expectedSubHtml = p.expected_pts_skater.toFixed(2) + ' PTS/G';
+                seasonFooterHtml = 'Season: <strong class="text-slate-200">' + p.season_sog.toFixed(1) + ' SOG • ' + p.season_goals + 'G ' + p.season_assists + 'A</strong>';
+                l5FooterHtml = 'L5: ' + deltaSign + p.trend_delta.toFixed(1) + ' SOG';
+                ctaLabel = 'VIEW 25G TRENDS →';
+            } else {
+                expectedMainHtml = p.expected_pts.toFixed(1) + ' <span class="text-[10px] font-bold opacity-80">PTS</span>';
+                expectedSubHtml = p.expected_reb.toFixed(1) + 'R • ' + p.expected_ast.toFixed(1) + 'A';
+                seasonFooterHtml = 'Season: <strong class="text-slate-200">' + p.season_ppg.toFixed(1) + ' / ' + p.season_rpg.toFixed(1) + ' / ' + p.season_apg.toFixed(1) + '</strong>';
+                l5FooterHtml = 'L5: ' + deltaSign + p.pts_trend_delta.toFixed(1) + ' PTS';
+                ctaLabel = 'VIEW 25G TRENDS →';
+            }
+
             return (
-                '<article data-prop-athlete-id="' + escapeHtml(p.athlete_id) + '" tabindex="0" role="button" aria-label="Open ' + escapeHtml(p.player_name) + ' 25G Trends" ' +
+                '<article data-prop-athlete-id="' + escapeHtml(p.athlete_id) + '" data-prop-league="' + escapeHtml(lg) + '" tabindex="0" role="button" aria-label="Open ' + escapeHtml(p.player_name) + ' Trends" ' +
                     'class="prop-player-card terminal-panel group bg-studio/65 hover:bg-studio/90 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/55 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 shadow-xl hover:shadow-[0_0_28px_rgba(6,182,212,0.16)] transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyanAccent">' +
                     '<div class="space-y-3">' +
                         '<div class="flex items-start gap-3 min-w-0">' +
@@ -1278,26 +1822,26 @@
                         '<div class="grid grid-cols-3 gap-2 text-center">' +
                             '<div class="prop-stat-box bg-black/50 border border-white/10 rounded-xl px-1.5 py-2.5">' +
                                 '<div class="font-mono text-[8.5px] text-slate-400 uppercase tracking-wider">EXPECTED</div>' +
-                                '<div class="prop-expected-value font-mono font-black text-sm sm:text-base text-white tabular-nums mt-0.5 whitespace-nowrap">' + p.expected_pts.toFixed(1) + ' <span class="text-[10px] font-bold opacity-80">PTS</span></div>' +
-                                '<div class="font-mono text-[9px] text-slate-400 tabular-nums mt-0.5 whitespace-nowrap">' + p.expected_reb.toFixed(1) + 'R • ' + p.expected_ast.toFixed(1) + 'A</div>' +
+                                '<div class="prop-expected-value font-mono font-black text-sm sm:text-base text-white tabular-nums mt-0.5 whitespace-nowrap">' + expectedMainHtml + '</div>' +
+                                '<div class="font-mono text-[9px] text-slate-400 tabular-nums mt-0.5 whitespace-nowrap">' + expectedSubHtml + '</div>' +
                             '</div>' +
                             '<div class="border rounded-xl px-1.5 py-2.5 ' + overBoxCls + '">' +
-                                '<div class="font-mono text-[8.5px] text-slate-400 uppercase tracking-wider">OVER ' + p.benchmark_pts_line.toFixed(1) + '</div>' +
-                                '<div class="font-mono font-black text-sm sm:text-base tabular-nums mt-1 ' + overValCls + '">' + p.over_pts_prob + '%</div>' +
+                                '<div class="font-mono text-[8.5px] text-slate-400 uppercase tracking-wider">OVER ' + p.benchmark_line.toFixed(1) + '</div>' +
+                                '<div class="font-mono font-black text-sm sm:text-base tabular-nums mt-1 ' + overValCls + '">' + p.over_prob + '%</div>' +
                             '</div>' +
                             '<div class="border rounded-xl px-1.5 py-2.5 ' + underBoxCls + '">' +
-                                '<div class="font-mono text-[8.5px] text-slate-400 uppercase tracking-wider">UNDER ' + p.benchmark_pts_line.toFixed(1) + '</div>' +
-                                '<div class="font-mono font-black text-sm sm:text-base tabular-nums mt-1 ' + underValCls + '">' + p.under_pts_prob + '%</div>' +
+                                '<div class="font-mono text-[8.5px] text-slate-400 uppercase tracking-wider">UNDER ' + p.benchmark_line.toFixed(1) + '</div>' +
+                                '<div class="font-mono font-black text-sm sm:text-base tabular-nums mt-1 ' + underValCls + '">' + p.under_prob + '%</div>' +
                             '</div>' +
                         '</div>' +
                     '</div>' +
 
                     '<div class="pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">' +
                         '<div class="flex flex-wrap items-center gap-2">' +
-                            '<span class="text-slate-400">Season: <strong class="text-slate-200">' + p.season_ppg.toFixed(1) + ' / ' + p.season_rpg.toFixed(1) + ' / ' + p.season_apg.toFixed(1) + '</strong></span>' +
-                            '<span class="font-bold ' + deltaCls + '">L5: ' + deltaSign + p.pts_trend_delta.toFixed(1) + ' PTS</span>' +
+                            '<span class="text-slate-400">' + seasonFooterHtml + '</span>' +
+                            '<span class="font-bold ' + deltaCls + '">' + escapeHtml(l5FooterHtml) + '</span>' +
                         '</div>' +
-                        '<span class="font-bold text-cyanAccent group-hover:translate-x-0.5 transition-transform">VIEW 25G TRENDS →</span>' +
+                        '<span class="font-bold text-cyanAccent group-hover:translate-x-0.5 transition-transform">' + ctaLabel + '</span>' +
                     '</div>' +
                 '</article>'
             );
@@ -1306,31 +1850,49 @@
         grid.querySelectorAll('.prop-player-card').forEach(function (card) {
             card.addEventListener('click', function () {
                 const aid = card.getAttribute('data-prop-athlete-id');
-                if (aid) openPlayerPropModal(aid);
+                const propLg = card.getAttribute('data-prop-league');
+                if (aid) openPlayerPropModal(aid, propLg || lg);
             });
             card.addEventListener('keydown', function (e) {
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     const aid = card.getAttribute('data-prop-athlete-id');
-                    if (aid) openPlayerPropModal(aid);
+                    const propLg = card.getAttribute('data-prop-league');
+                    if (aid) openPlayerPropModal(aid, propLg || lg);
                 }
             });
         });
     }
 
-    async function loadPlayerPropsView(forceReload) {
+    async function loadPlayerPropsView(forceReload, league) {
+        const nextLeague = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        if (nextLeague !== activePropLeague) {
+            propFilters = {
+                tonightOnly: false,
+                hotFormOnly: false,
+                highEdgeOnly: false,
+                position: 'ALL',
+                search: '',
+                sortBy: 'edge'
+            };
+            const searchEl = document.getElementById('prop-search-input');
+            if (searchEl) searchEl.value = '';
+        }
+        activePropLeague = nextLeague;
         ensurePropsShell();
+        syncPropsLeagueControls(nextLeague);
+
         const skel = document.getElementById('props-loading-skeleton');
         const grid = document.getElementById('props-cards-grid');
         const emptyEl = document.getElementById('props-empty-state');
 
-        if (!Array.isArray(cachedPlayers) || forceReload) {
+        if (!Array.isArray(cachedPlayersByLeague[nextLeague]) || forceReload) {
             if (skel) skel.classList.remove('hidden');
             if (grid) grid.classList.add('hidden');
             if (emptyEl) emptyEl.classList.add('hidden');
         }
 
-        await fetchPlayerProps(Boolean(forceReload));
+        await fetchPlayerProps(Boolean(forceReload), nextLeague);
         syncPropsToolbarStyles();
         renderPropsLeadersStrip();
         renderPropsGrid();
@@ -1373,40 +1935,40 @@
                 '<div id="prop-modal-scroll-body" class="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-5">' +
                     '<div class="grid grid-cols-3 sm:grid-cols-5 gap-2">' +
                         '<div class="bg-black/50 border border-white/10 rounded-xl p-2.5 text-center">' +
-                            '<div class="font-mono text-[9px] text-slate-400 uppercase">SEASON PPG</div>' +
+                            '<div id="prop-label-1" class="font-mono text-[9px] text-slate-400 uppercase">SEASON PPG</div>' +
                             '<div id="prop-stat-season-ppg" class="font-mono font-bold text-xs sm:text-sm text-white tabular-nums mt-0.5">--</div>' +
                         '</div>' +
                         '<div class="bg-black/50 border border-white/10 rounded-xl p-2.5 text-center">' +
-                            '<div class="font-mono text-[9px] text-slate-400 uppercase">L5 PPG</div>' +
+                            '<div id="prop-label-2" class="font-mono text-[9px] text-slate-400 uppercase">L5 PPG</div>' +
                             '<div id="prop-stat-l5-ppg" class="font-mono font-bold text-xs sm:text-sm text-cyanAccent tabular-nums mt-0.5">--</div>' +
                         '</div>' +
                         '<div class="bg-black/50 border border-white/10 rounded-xl p-2.5 text-center">' +
-                            '<div class="font-mono text-[9px] text-slate-400 uppercase">MPG</div>' +
+                            '<div id="prop-label-3" class="font-mono text-[9px] text-slate-400 uppercase">MPG</div>' +
                             '<div id="prop-stat-mpg" class="font-mono font-bold text-xs sm:text-sm text-slate-200 tabular-nums mt-0.5">--</div>' +
                         '</div>' +
                         '<div class="bg-black/50 border border-white/10 rounded-xl p-2.5 text-center">' +
-                            '<div class="font-mono text-[9px] text-slate-400 uppercase">FG%</div>' +
+                            '<div id="prop-label-4" class="font-mono text-[9px] text-slate-400 uppercase">FG%</div>' +
                             '<div id="prop-stat-fg-pct" class="font-mono font-bold text-xs sm:text-sm text-slate-200 tabular-nums mt-0.5">--</div>' +
                         '</div>' +
                         '<div class="col-span-2 sm:col-span-1 bg-black/50 border border-neon/25 rounded-xl p-2.5 text-center">' +
-                            '<div class="font-mono text-[9px] text-neon/80 uppercase">EXPECTED PTS</div>' +
+                            '<div id="prop-label-5" class="font-mono text-[9px] text-neon/80 uppercase">EXPECTED PTS</div>' +
                             '<div id="prop-stat-expected-pts" class="font-mono font-black text-xs sm:text-sm text-neon tabular-nums mt-0.5">--</div>' +
                         '</div>' +
                     '</div>' +
 
-                    '<!-- 25G Visual Trend Charts -->' +
+                    '<!-- Visual Trend Charts -->' +
                     '<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">' +
                         '<div class="bg-black/45 border border-white/10 rounded-2xl p-4">' +
                             '<div class="flex items-center justify-between gap-2 mb-2">' +
-                                '<span class="font-mono text-[10px] font-bold uppercase tracking-widest text-cyanAccent">POINTS TREND // LAST 25G</span>' +
+                                '<span id="prop-primary-chart-title" class="font-mono text-[10px] font-bold uppercase tracking-widest text-cyanAccent">POINTS TREND // LAST 25G</span>' +
                                 '<span id="prop-pts-chart-legend" class="font-mono text-[9px] text-slate-400 uppercase">Hover dots for game intel</span>' +
                             '</div>' +
                             '<div id="prop-pts-chart-slot"></div>' +
                         '</div>' +
                         '<div class="bg-black/45 border border-white/10 rounded-2xl p-4">' +
                             '<div class="flex items-center justify-between gap-2 mb-2">' +
-                                '<span class="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300">REBOUNDS &amp; ASSISTS // LAST 25G</span>' +
-                                '<div class="flex items-center gap-2 font-mono text-[9px] uppercase">' +
+                                '<span id="prop-secondary-chart-title" class="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300">REBOUNDS &amp; ASSISTS // LAST 25G</span>' +
+                                '<div id="prop-secondary-chart-legend" class="flex items-center gap-2 font-mono text-[9px] uppercase">' +
                                     '<span class="text-cyanAccent">■ REB</span>' +
                                     '<span class="text-purple-400">■ AST</span>' +
                                 '</div>' +
@@ -1452,7 +2014,7 @@
                         '<div id="prop-modal-opp-splits" class="hidden grid grid-cols-2 sm:grid-cols-5 gap-2"></div>' +
                         '<div class="overflow-x-auto max-h-64 overflow-y-auto custom-scrollbar rounded-xl border border-white/10">' +
                             '<table class="w-full text-left font-mono text-[11px] border-collapse">' +
-                                '<thead class="sticky top-0 bg-slate-950/95 text-[9px] text-slate-400 uppercase tracking-wider border-b border-white/10">' +
+                                '<thead id="prop-modal-gamelog-head" class="sticky top-0 bg-slate-950/95 text-[9px] text-slate-400 uppercase tracking-wider border-b border-white/10">' +
                                     '<tr>' +
                                         '<th class="px-2.5 py-2">DATE</th>' +
                                         '<th class="px-2 py-2">OPP</th>' +
@@ -1480,8 +2042,8 @@
                             '</div>' +
                             '<span id="prop-ai-quota-badge" class="font-mono text-[10px] font-bold uppercase text-amber-300">⚡ FREE • 3 / 3 LEFT</span>' +
                         '</div>' +
-                        '<p class="font-mono text-[11px] text-slate-400">Context-loaded with <strong id="prop-ai-player-label" class="text-cyanAccent"></strong> season splits, L5 form &amp; 25G log.</p>' +
-                        '<div class="flex flex-wrap gap-2">' +
+                        '<p id="prop-ai-context-note" class="font-mono text-[11px] text-slate-400">Context-loaded with <strong id="prop-ai-player-label" class="text-cyanAccent"></strong> season splits, L5 form &amp; recent log.</p>' +
+                        '<div id="prop-ai-starters" class="flex flex-wrap gap-2">' +
                             '<button type="button" data-prop-starter="Take Over or Under tonight?" class="prop-starter-btn px-3 py-1.5 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/50 font-mono text-[11px] text-slate-200 hover:text-cyanAccent transition-all cursor-pointer">Take Over or Under tonight?</button>' +
                             '<button type="button" data-prop-starter="Is this L5 trend sustainable?" class="prop-starter-btn px-3 py-1.5 rounded-xl bg-white/5 hover:bg-neon/15 border border-white/15 hover:border-neon/50 font-mono text-[11px] text-slate-200 hover:text-neon transition-all cursor-pointer">Is this L5 trend sustainable?</button>' +
                             '<button type="button" data-prop-starter="Best alt prop angle (REB / AST)?" class="prop-starter-btn px-3 py-1.5 rounded-xl bg-white/5 hover:bg-brand/15 border border-white/15 hover:border-brand/50 font-mono text-[11px] text-slate-200 hover:text-brand transition-all cursor-pointer">Best alt prop angle (REB / AST)?</button>' +
@@ -1522,12 +2084,15 @@
             });
         }
 
-        modal.querySelectorAll('.prop-starter-btn').forEach(function (btn) {
-            btn.addEventListener('click', function () {
+        const startersWrap = document.getElementById('prop-ai-starters');
+        if (startersWrap) {
+            startersWrap.addEventListener('click', function (e) {
+                const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.prop-starter-btn') : null;
+                if (!btn) return;
                 const q = btn.getAttribute('data-prop-starter');
                 if (q) submitPropAiQuery(q);
             });
-        });
+        }
 
         const form = document.getElementById('prop-ai-form');
         if (form) {
@@ -1792,7 +2357,9 @@
     function renderModalOpponentAndLog() {
         if (!modalSelectedPlayer) return;
         const p = modalSelectedPlayer;
+        const lg = p.league || 'nba';
         const splitsEl = document.getElementById('prop-modal-opp-splits');
+        const thead = document.getElementById('prop-modal-gamelog-head');
         const tbody = document.getElementById('prop-modal-gamelog-body');
         const quickBtn = document.getElementById('prop-modal-quick-opp-btn');
 
@@ -1804,55 +2371,169 @@
                 : 'px-2.5 py-1 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/45 font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer';
         }
 
-        const splits = computeOpponentSplits(p.gamelog_json, modalOpponentFilter);
+        const splits = computeOpponentSplits(p.gamelog_json, modalOpponentFilter, lg);
         if (splitsEl) {
             if (modalOpponentFilter !== 'ALL' && splits.gp > 0) {
                 splitsEl.classList.remove('hidden');
-                splitsEl.innerHTML =
-                    '<div class="bg-slate-950/80 border border-cyanAccent/35 rounded-xl p-2 text-center">' +
-                        '<div class="font-mono text-[8.5px] text-cyanAccent uppercase">VS ' + escapeHtml(modalOpponentFilter) + ' GP</div>' +
-                        '<div class="font-mono font-black text-xs text-white mt-0.5">' + splits.gp + '</div>' +
-                    '</div>' +
-                    '<div class="bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
-                        '<div class="font-mono text-[8.5px] text-slate-400 uppercase">PPG</div>' +
-                        '<div class="font-mono font-black text-xs text-neon mt-0.5">' + splits.ppg.toFixed(1) + '</div>' +
-                    '</div>' +
-                    '<div class="bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
-                        '<div class="font-mono text-[8.5px] text-slate-400 uppercase">RPG</div>' +
-                        '<div class="font-mono font-black text-xs text-cyanAccent mt-0.5">' + splits.rpg.toFixed(1) + '</div>' +
-                    '</div>' +
-                    '<div class="bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
-                        '<div class="font-mono text-[8.5px] text-slate-400 uppercase">APG</div>' +
-                        '<div class="font-mono font-black text-xs text-purple-300 mt-0.5">' + splits.apg.toFixed(1) + '</div>' +
-                    '</div>' +
-                    '<div class="col-span-2 sm:col-span-1 bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
-                        '<div class="font-mono text-[8.5px] text-slate-400 uppercase">FG%</div>' +
-                        '<div class="font-mono font-black text-xs text-white mt-0.5">' + splits.fgPct.toFixed(1) + '%</div>' +
-                    '</div>';
+                if (lg === 'nfl') {
+                    splitsEl.innerHTML =
+                        '<div class="bg-slate-950/80 border border-cyanAccent/35 rounded-xl p-2 text-center">' +
+                            '<div class="font-mono text-[8.5px] text-cyanAccent uppercase">VS ' + escapeHtml(modalOpponentFilter) + ' GP</div>' +
+                            '<div class="font-mono font-black text-xs text-white mt-0.5">' + splits.gp + '</div>' +
+                        '</div>' +
+                        '<div class="bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
+                            '<div class="font-mono text-[8.5px] text-slate-400 uppercase">' + escapeHtml(p.primary_stat_label) + '/G</div>' +
+                            '<div class="font-mono font-black text-xs text-neon mt-0.5">' + splits.primaryAvg.toFixed(1) + '</div>' +
+                        '</div>' +
+                        '<div class="bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
+                            '<div class="font-mono text-[8.5px] text-slate-400 uppercase">TOTAL TDs</div>' +
+                            '<div class="font-mono font-black text-xs text-cyanAccent mt-0.5">' + splits.tdsTotal + '</div>' +
+                        '</div>' +
+                        '<div class="col-span-2 bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
+                            '<div class="font-mono text-[8.5px] text-slate-400 uppercase">AVG TDs / GAME</div>' +
+                            '<div class="font-mono font-black text-xs text-purple-300 mt-0.5">' + splits.tdAvg.toFixed(2) + '</div>' +
+                        '</div>';
+                } else if (lg === 'nhl') {
+                    splitsEl.innerHTML =
+                        '<div class="bg-slate-950/80 border border-cyanAccent/35 rounded-xl p-2 text-center">' +
+                            '<div class="font-mono text-[8.5px] text-cyanAccent uppercase">VS ' + escapeHtml(modalOpponentFilter) + ' GP</div>' +
+                            '<div class="font-mono font-black text-xs text-white mt-0.5">' + splits.gp + '</div>' +
+                        '</div>' +
+                        '<div class="bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
+                            '<div class="font-mono text-[8.5px] text-slate-400 uppercase">SOG/G</div>' +
+                            '<div class="font-mono font-black text-xs text-cyanAccent mt-0.5">' + splits.sogAvg.toFixed(1) + '</div>' +
+                        '</div>' +
+                        '<div class="bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
+                            '<div class="font-mono text-[8.5px] text-slate-400 uppercase">PTS/G</div>' +
+                            '<div class="font-mono font-black text-xs text-neon mt-0.5">' + splits.ptsAvg.toFixed(2) + '</div>' +
+                        '</div>' +
+                        '<div class="bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
+                            '<div class="font-mono text-[8.5px] text-slate-400 uppercase">GOALS</div>' +
+                            '<div class="font-mono font-black text-xs text-white mt-0.5">' + splits.goalsTotal + '</div>' +
+                        '</div>' +
+                        '<div class="col-span-2 sm:col-span-1 bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
+                            '<div class="font-mono text-[8.5px] text-slate-400 uppercase">ASSISTS</div>' +
+                            '<div class="font-mono font-black text-xs text-purple-300 mt-0.5">' + splits.assistsTotal + '</div>' +
+                        '</div>';
+                } else {
+                    splitsEl.innerHTML =
+                        '<div class="bg-slate-950/80 border border-cyanAccent/35 rounded-xl p-2 text-center">' +
+                            '<div class="font-mono text-[8.5px] text-cyanAccent uppercase">VS ' + escapeHtml(modalOpponentFilter) + ' GP</div>' +
+                            '<div class="font-mono font-black text-xs text-white mt-0.5">' + splits.gp + '</div>' +
+                        '</div>' +
+                        '<div class="bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
+                            '<div class="font-mono text-[8.5px] text-slate-400 uppercase">PPG</div>' +
+                            '<div class="font-mono font-black text-xs text-neon mt-0.5">' + splits.ppg.toFixed(1) + '</div>' +
+                        '</div>' +
+                        '<div class="bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
+                            '<div class="font-mono text-[8.5px] text-slate-400 uppercase">RPG</div>' +
+                            '<div class="font-mono font-black text-xs text-cyanAccent mt-0.5">' + splits.rpg.toFixed(1) + '</div>' +
+                        '</div>' +
+                        '<div class="bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
+                            '<div class="font-mono text-[8.5px] text-slate-400 uppercase">APG</div>' +
+                            '<div class="font-mono font-black text-xs text-purple-300 mt-0.5">' + splits.apg.toFixed(1) + '</div>' +
+                        '</div>' +
+                        '<div class="col-span-2 sm:col-span-1 bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
+                            '<div class="font-mono text-[8.5px] text-slate-400 uppercase">FG%</div>' +
+                            '<div class="font-mono font-black text-xs text-white mt-0.5">' + splits.fgPct.toFixed(1) + '%</div>' +
+                        '</div>';
+                }
             } else {
                 splitsEl.classList.add('hidden');
                 splitsEl.innerHTML = '';
             }
         }
 
+        if (thead) {
+            if (lg === 'nfl') {
+                const volHead = p.pos_bucket === 'QB' ? 'COMP/ATT' : (p.pos_bucket === 'RB' ? 'CAR' : 'REC');
+                const extHead = p.pos_bucket === 'QB' ? 'INT/DIFF' : (p.pos_bucket === 'RB' ? 'REC YDS' : 'TAR');
+                thead.innerHTML =
+                    '<tr>' +
+                        '<th class="px-2.5 py-2">DATE</th>' +
+                        '<th class="px-2 py-2">OPP</th>' +
+                        '<th class="px-2 py-2 text-right">' + escapeHtml(p.primary_stat_label) + '</th>' +
+                        '<th class="px-2 py-2 text-right">TD</th>' +
+                        '<th class="px-2 py-2 text-right">' + volHead + '</th>' +
+                        '<th class="px-2.5 py-2 text-right">' + extHead + '</th>' +
+                    '</tr>';
+            } else if (lg === 'nhl') {
+                thead.innerHTML =
+                    '<tr>' +
+                        '<th class="px-2.5 py-2">DATE</th>' +
+                        '<th class="px-2 py-2">OPP</th>' +
+                        '<th class="px-2 py-2 text-right">SOG</th>' +
+                        '<th class="px-2 py-2 text-right">G</th>' +
+                        '<th class="px-2 py-2 text-right">A</th>' +
+                        '<th class="px-2 py-2 text-right">PTS</th>' +
+                        '<th class="px-2 py-2 text-right">+/-</th>' +
+                        '<th class="px-2.5 py-2 text-right">TOI</th>' +
+                    '</tr>';
+            } else {
+                thead.innerHTML =
+                    '<tr>' +
+                        '<th class="px-2.5 py-2">DATE</th>' +
+                        '<th class="px-2 py-2">OPP</th>' +
+                        '<th class="px-2 py-2 text-right">PTS</th>' +
+                        '<th class="px-2 py-2 text-right">REB</th>' +
+                        '<th class="px-2 py-2 text-right">AST</th>' +
+                        '<th class="px-2 py-2 text-right">STL</th>' +
+                        '<th class="px-2 py-2 text-right">BLK</th>' +
+                        '<th class="px-2 py-2 text-right">FG%</th>' +
+                        '<th class="px-2 py-2 text-right">3P%</th>' +
+                        '<th class="px-2.5 py-2 text-right">MIN</th>' +
+                    '</tr>';
+            }
+        }
+
         if (!tbody) return;
+        const colSpan = lg === 'nfl' ? 6 : (lg === 'nhl' ? 8 : 10);
         if (splits.games.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="10" class="px-3 py-6 text-center text-slate-500">No games found for this filter.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="' + colSpan + '" class="px-3 py-6 text-center text-slate-500">No games found for this filter.</td></tr>';
             return;
         }
 
         tbody.innerHTML = splits.games.map(function (g) {
-            const cleared = toNum(g.pts, 0) > p.benchmark_pts_line;
+            const val = lg === 'nfl' ? toNum(g.primary, 0) : (lg === 'nhl' ? toNum(g.sog, 0) : toNum(g.pts, 0));
+            const cleared = val > p.benchmark_line;
             const rowAccent = cleared
                 ? 'border-l-2 border-l-neon bg-emerald-500/[0.06] hover:bg-emerald-500/[0.12]'
                 : 'hover:bg-white/[0.04]';
-            const ptsCls = cleared ? 'text-neon font-black' : 'text-white font-bold';
+            const primaryCls = cleared ? 'text-neon font-black' : 'text-white font-bold';
 
+            if (lg === 'nfl') {
+                return (
+                    '<tr class="' + rowAccent + ' transition-colors">' +
+                        '<td class="px-2.5 py-2 whitespace-nowrap text-slate-300">' + escapeHtml(formatShortDate(g.date)) + '</td>' +
+                        '<td class="px-2 py-2 whitespace-nowrap font-bold text-cyanAccent">' + escapeHtml(g.opp || '—') + '</td>' +
+                        '<td class="px-2 py-2 text-right tabular-nums ' + primaryCls + '">' + g.primary + '</td>' +
+                        '<td class="px-2 py-2 text-right tabular-nums font-bold text-amber-300">' + g.td + '</td>' +
+                        '<td class="px-2 py-2 text-right tabular-nums text-slate-300">' + escapeHtml(g.secondary) + '</td>' +
+                        '<td class="px-2.5 py-2 text-right tabular-nums text-slate-400">' + escapeHtml(g.extra) + '</td>' +
+                    '</tr>'
+                );
+            }
+            if (lg === 'nhl') {
+                const pm = toNum(g.plus_minus, 0);
+                const pmTxt = pm > 0 ? `+${pm}` : String(pm);
+                return (
+                    '<tr class="' + rowAccent + ' transition-colors">' +
+                        '<td class="px-2.5 py-2 whitespace-nowrap text-slate-300">' + escapeHtml(formatShortDate(g.date)) + '</td>' +
+                        '<td class="px-2 py-2 whitespace-nowrap font-bold text-cyanAccent">' + escapeHtml(g.opp || '—') + '</td>' +
+                        '<td class="px-2 py-2 text-right tabular-nums ' + primaryCls + '">' + g.sog + '</td>' +
+                        '<td class="px-2 py-2 text-right tabular-nums text-neon">' + g.g + '</td>' +
+                        '<td class="px-2 py-2 text-right tabular-nums text-cyanAccent">' + g.a + '</td>' +
+                        '<td class="px-2 py-2 text-right tabular-nums font-bold text-white">' + g.pts + '</td>' +
+                        '<td class="px-2 py-2 text-right tabular-nums text-slate-300">' + escapeHtml(pmTxt) + '</td>' +
+                        '<td class="px-2.5 py-2 text-right tabular-nums text-slate-400">' + escapeHtml(g.toi) + '</td>' +
+                    '</tr>'
+                );
+            }
             return (
                 '<tr class="' + rowAccent + ' transition-colors">' +
                     '<td class="px-2.5 py-2 whitespace-nowrap text-slate-300">' + escapeHtml(formatShortDate(g.date)) + '</td>' +
                     '<td class="px-2 py-2 whitespace-nowrap font-bold text-cyanAccent">' + escapeHtml(g.opp || '—') + '</td>' +
-                    '<td class="px-2 py-2 text-right tabular-nums ' + ptsCls + '">' + g.pts + '</td>' +
+                    '<td class="px-2 py-2 text-right tabular-nums ' + primaryCls + '">' + g.pts + '</td>' +
                     '<td class="px-2 py-2 text-right tabular-nums">' + g.reb + '</td>' +
                     '<td class="px-2 py-2 text-right tabular-nums">' + g.ast + '</td>' +
                     '<td class="px-2 py-2 text-right tabular-nums text-slate-300">' + g.stl + '</td>' +
@@ -1870,6 +2551,7 @@
         const panel = document.getElementById('player-prop-panel');
         modalSelectedPlayer = player;
         modalOpponentFilter = 'ALL';
+        const lg = player.league || 'nba';
 
         const avatarSlot = document.getElementById('prop-modal-avatar-slot');
         const teamPosEl = document.getElementById('prop-modal-team-pos');
@@ -1878,15 +2560,16 @@
         const nameEl = document.getElementById('prop-modal-player-name');
 
         if (avatarSlot) avatarSlot.innerHTML = renderPlayerAvatarHtml(player, 'w-14 h-14');
-        if (teamPosEl) teamPosEl.textContent = `${player.team_abbr} • ${player.position}`;
+        if (teamPosEl) teamPosEl.textContent = `${lg.toUpperCase()} • ${player.team_abbr} • ${player.position}`;
         if (formPillEl) {
             const fm = getFormBadgeMeta(player.form_score);
             formPillEl.innerHTML = '<span class="px-2 py-0.5 rounded-md border font-mono text-[10px] font-black uppercase tracking-wider ' + fm.cls + '">' + escapeHtml(fm.label) + '</span>';
         }
         if (oppPillEl) {
+            const slateWord = lg === 'nfl' ? 'MATCHUP' : 'TONIGHT';
             oppPillEl.innerHTML = player.opponent_abbr
-                ? '<span class="px-2 py-0.5 rounded-md bg-cyanAccent/15 border border-cyanAccent/45 font-mono text-[10px] font-black uppercase tracking-wider text-cyanAccent">TONIGHT vs. ' + escapeHtml(player.opponent_abbr) + '</span>'
-                : '<span class="px-2 py-0.5 rounded-md bg-white/5 border border-white/10 font-mono text-[10px] uppercase tracking-wider text-slate-400">NO GAME TONIGHT</span>';
+                ? '<span class="px-2 py-0.5 rounded-md bg-cyanAccent/15 border border-cyanAccent/45 font-mono text-[10px] font-black uppercase tracking-wider text-cyanAccent">' + slateWord + ' vs. ' + escapeHtml(player.opponent_abbr) + '</span>'
+                : '<span class="px-2 py-0.5 rounded-md bg-white/5 border border-white/10 font-mono text-[10px] uppercase tracking-wider text-slate-400">OFF SLATE</span>';
         }
         if (nameEl) nameEl.textContent = player.player_name;
 
@@ -1894,48 +2577,139 @@
             const el = document.getElementById(id);
             if (el) el.textContent = val;
         };
-        setTxt('prop-stat-season-ppg', player.season_ppg.toFixed(1));
-        setTxt('prop-stat-l5-ppg', player.l5_ppg.toFixed(1));
-        setTxt('prop-stat-mpg', player.mpg.toFixed(1));
-        setTxt('prop-stat-fg-pct', `${player.fg_pct.toFixed(1)}%`);
-        setTxt('prop-stat-expected-pts', player.expected_pts.toFixed(1));
+
+        if (lg === 'nfl') {
+            setTxt('prop-label-1', 'SEASON ' + player.primary_stat_label);
+            setTxt('prop-stat-season-ppg', player.season_primary.toFixed(1));
+            setTxt('prop-label-2', 'L5 ' + player.primary_stat_label);
+            setTxt('prop-stat-l5-ppg', player.l5_primary.toFixed(1));
+            setTxt('prop-label-3', 'GAMES');
+            setTxt('prop-stat-mpg', String(player.games_played));
+            setTxt('prop-label-4', 'SEASON TDs');
+            setTxt('prop-stat-fg-pct', String(player.season_tds));
+            setTxt('prop-label-5', 'EXPECTED YDS');
+            setTxt('prop-stat-expected-pts', player.expected_primary.toFixed(1));
+        } else if (lg === 'nhl') {
+            setTxt('prop-label-1', 'SEASON SOG/G');
+            setTxt('prop-stat-season-ppg', player.season_sog.toFixed(1));
+            setTxt('prop-label-2', 'L5 SOG/G');
+            setTxt('prop-stat-l5-ppg', player.l5_sog.toFixed(1));
+            setTxt('prop-label-3', 'PTS / G');
+            setTxt('prop-stat-mpg', player.season_pts.toFixed(2));
+            setTxt('prop-label-4', 'G / A');
+            setTxt('prop-stat-fg-pct', `${player.season_goals}G • ${player.season_assists}A`);
+            setTxt('prop-label-5', 'EXPECTED SOG');
+            setTxt('prop-stat-expected-pts', player.expected_sog.toFixed(1));
+        } else {
+            setTxt('prop-label-1', 'SEASON PPG');
+            setTxt('prop-stat-season-ppg', player.season_ppg.toFixed(1));
+            setTxt('prop-label-2', 'L5 PPG');
+            setTxt('prop-stat-l5-ppg', player.l5_ppg.toFixed(1));
+            setTxt('prop-label-3', 'MPG');
+            setTxt('prop-stat-mpg', player.mpg.toFixed(1));
+            setTxt('prop-label-4', 'FG%');
+            setTxt('prop-stat-fg-pct', `${player.fg_pct.toFixed(1)}%`);
+            setTxt('prop-label-5', 'EXPECTED PTS');
+            setTxt('prop-stat-expected-pts', player.expected_pts.toFixed(1));
+        }
         setTxt('prop-ai-player-label', `${player.player_name} (${player.team_abbr})`);
 
         const chronological = sortGameLogChronological(player.gamelog_json);
+        const logCount = chronological.length || (lg === 'nfl' ? 15 : 25);
+        const primaryTitleEl = document.getElementById('prop-primary-chart-title');
+        const secondaryTitleEl = document.getElementById('prop-secondary-chart-title');
+        const secondaryLegendEl = document.getElementById('prop-secondary-chart-legend');
+
+        if (lg === 'nfl') {
+            if (primaryTitleEl) primaryTitleEl.textContent = `${player.primary_stat_label} TREND // LAST ${logCount}G`;
+            if (secondaryTitleEl) secondaryTitleEl.textContent = `TOUCHDOWNS // LAST ${logCount}G`;
+            if (secondaryLegendEl) secondaryLegendEl.innerHTML = '<span class="text-neon">■ 2+ TD</span><span class="text-cyanAccent">■ 1 TD</span>';
+        } else if (lg === 'nhl') {
+            if (primaryTitleEl) primaryTitleEl.textContent = `SHOTS ON GOAL // LAST ${logCount}G`;
+            if (secondaryTitleEl) secondaryTitleEl.textContent = `GOALS & ASSISTS // LAST ${logCount}G`;
+            if (secondaryLegendEl) secondaryLegendEl.innerHTML = '<span class="text-neon">■ G</span><span class="text-cyanAccent">■ A</span>';
+        } else {
+            if (primaryTitleEl) primaryTitleEl.textContent = 'POINTS TREND // LAST 25G';
+            if (secondaryTitleEl) secondaryTitleEl.textContent = 'REBOUNDS & ASSISTS // LAST 25G';
+            if (secondaryLegendEl) secondaryLegendEl.innerHTML = '<span class="text-cyanAccent">■ REB</span><span class="text-purple-400">■ AST</span>';
+        }
+
         const ptsSlot = document.getElementById('prop-pts-chart-slot');
         const rebAstSlot = document.getElementById('prop-reb-ast-chart-slot');
         if (ptsSlot) {
-            ptsSlot.innerHTML = buildPointsChartSvg(chronological, player.benchmark_pts_line);
+            ptsSlot.innerHTML = buildPointsChartSvg(chronological, player.benchmark_line, lg, player.unit_short);
             bindChartTooltips(ptsSlot);
         }
         if (rebAstSlot) {
-            rebAstSlot.innerHTML = buildRebAstChartSvg(chronological);
+            rebAstSlot.innerHTML = buildSecondaryChartSvg(chronological, lg);
             bindChartTooltips(rebAstSlot);
         }
 
         const insightsList = document.getElementById('prop-smart-insights-list');
         if (insightsList) {
-            const deltaSign = player.pts_trend_delta >= 0 ? '+' : '';
-            const trendPhrase = player.pts_trend_delta >= 0 ? 'trending up' : 'cooling off';
-            const bullets = [
-                `Form score ${player.form_score}/100 (${trendPhrase} ${deltaSign}${player.pts_trend_delta.toFixed(1)} PTS vs season)`,
-                `Averaging ${player.season_ppg.toFixed(1)} / ${player.season_rpg.toFixed(1)} / ${player.season_apg.toFixed(1)} on ${player.fg_pct.toFixed(1)}% FG`,
-                `Model projects ${player.expected_pts.toFixed(1)} PTS / ${player.expected_reb.toFixed(1)} REB / ${player.expected_ast.toFixed(1)} AST next game`
-            ];
+            const deltaSign = player.trend_delta >= 0 ? '+' : '';
+            const trendPhrase = player.trend_delta >= 0 ? 'trending up' : 'cooling off';
+            let bullets;
+            if (lg === 'nfl') {
+                bullets = [
+                    `Form score ${player.form_score}/100 (${trendPhrase} ${deltaSign}${player.trend_delta.toFixed(1)} ${player.primary_stat_label} vs season)`,
+                    `Season profile: ${player.season_primary.toFixed(1)} YPG & ${player.season_tds} TDs (${player.secondary_line || 'Active volume'})`,
+                    `Model projects ${player.expected_primary.toFixed(1)} ${player.primary_stat_label} vs benchmark line ${player.benchmark_line.toFixed(1)}`
+                ];
+            } else if (lg === 'nhl') {
+                bullets = [
+                    `Form score ${player.form_score}/100 (${trendPhrase} ${deltaSign}${player.trend_delta.toFixed(1)} SOG/G vs season)`,
+                    `Averaging ${player.season_sog.toFixed(1)} SOG/G and ${player.season_pts.toFixed(2)} PTS/G (${player.season_goals}G, ${player.season_assists}A)`,
+                    `Model projects ${player.expected_sog.toFixed(1)} SOG & ${player.expected_pts_skater.toFixed(2)} PTS next game`
+                ];
+            } else {
+                bullets = [
+                    `Form score ${player.form_score}/100 (${trendPhrase} ${deltaSign}${player.pts_trend_delta.toFixed(1)} PTS vs season)`,
+                    `Averaging ${player.season_ppg.toFixed(1)} / ${player.season_rpg.toFixed(1)} / ${player.season_apg.toFixed(1)} on ${player.fg_pct.toFixed(1)}% FG`,
+                    `Model projects ${player.expected_pts.toFixed(1)} PTS / ${player.expected_reb.toFixed(1)} REB / ${player.expected_ast.toFixed(1)} AST next game`
+                ];
+            }
             insightsList.innerHTML = bullets.map(function (b) {
                 return '<li class="flex items-start gap-2"><span class="text-neon font-bold shrink-0">›</span><span>' + escapeHtml(b) + '</span></li>';
             }).join('');
         }
 
-        setTxt('prop-gauge-expected', `EXPECTED ${player.expected_pts.toFixed(1)} PTS`);
-        setTxt('prop-gauge-over-label', `OVER ${player.benchmark_pts_line.toFixed(1)} (${player.over_pts_prob}%)`);
-        setTxt('prop-gauge-under-label', `UNDER ${player.benchmark_pts_line.toFixed(1)} (${player.under_pts_prob}%)`);
+        const startersEl = document.getElementById('prop-ai-starters');
+        if (startersEl) {
+            const starterPrompts = lg === 'nfl'
+                ? [
+                    { q: 'Take Over or Under yardage this week?', cls: 'hover:bg-cyanAccent/15 hover:border-cyanAccent/50 hover:text-cyanAccent' },
+                    { q: 'Anytime TD or alt yardage angle?', cls: 'hover:bg-neon/15 hover:border-neon/50 hover:text-neon' },
+                    { q: 'How sustainable is this L5 volume?', cls: 'hover:bg-brand/15 hover:border-brand/50 hover:text-brand' }
+                ]
+                : (lg === 'nhl'
+                    ? [
+                        { q: 'Take Over or Under SOG tonight?', cls: 'hover:bg-cyanAccent/15 hover:border-cyanAccent/50 hover:text-cyanAccent' },
+                        { q: 'Anytime Goal or Point prop angle?', cls: 'hover:bg-neon/15 hover:border-neon/50 hover:text-neon' },
+                        { q: 'Is this L5 shot volume sustainable?', cls: 'hover:bg-brand/15 hover:border-brand/50 hover:text-brand' }
+                    ]
+                    : [
+                        { q: 'Take Over or Under tonight?', cls: 'hover:bg-cyanAccent/15 hover:border-cyanAccent/50 hover:text-cyanAccent' },
+                        { q: 'Is this L5 trend sustainable?', cls: 'hover:bg-neon/15 hover:border-neon/50 hover:text-neon' },
+                        { q: 'Best alt prop angle (REB / AST)?', cls: 'hover:bg-brand/15 hover:border-brand/50 hover:text-brand' }
+                    ]);
+            startersEl.innerHTML = starterPrompts.map(function (s) {
+                return '<button type="button" data-prop-starter="' + escapeHtml(s.q) + '" class="prop-starter-btn px-3 py-1.5 rounded-xl bg-white/5 border border-white/15 font-mono text-[11px] text-slate-200 transition-all cursor-pointer ' + s.cls + '">' + escapeHtml(s.q) + '</button>';
+            }).join('');
+        }
+
+        const expectedLabel = lg === 'nfl'
+            ? `EXPECTED ${player.expected_primary.toFixed(1)} YDS`
+            : (lg === 'nhl' ? `EXPECTED ${player.expected_sog.toFixed(1)} SOG` : `EXPECTED ${player.expected_pts.toFixed(1)} PTS`);
+        setTxt('prop-gauge-expected', expectedLabel);
+        setTxt('prop-gauge-over-label', `OVER ${player.benchmark_line.toFixed(1)} (${player.over_prob}%)`);
+        setTxt('prop-gauge-under-label', `UNDER ${player.benchmark_line.toFixed(1)} (${player.under_prob}%)`);
         const overBar = document.getElementById('prop-gauge-over-bar');
         const underBar = document.getElementById('prop-gauge-under-bar');
-        if (overBar) overBar.style.width = `${player.over_pts_prob}%`;
-        if (underBar) underBar.style.width = `${player.under_pts_prob}%`;
+        if (overBar) overBar.style.width = `${player.over_prob}%`;
+        if (underBar) underBar.style.width = `${player.under_prob}%`;
         setTxt('prop-gauge-sub', player.opponent_abbr
-            ? `Opponent-adjusted projection calibrated for tonight's matchup vs. ${player.opponent_abbr}.`
+            ? `Opponent-adjusted projection calibrated for matchup vs. ${player.opponent_abbr}.`
             : 'Baseline model projection from weighted season and L5 efficiency splits.');
 
         // Opponent dropdown & quick opp pill
@@ -1981,13 +2755,23 @@
         });
     }
 
-    async function openPlayerPropModal(athleteIdOrName, optionalTeamAbbr) {
+    async function openPlayerPropModal(athleteIdOrName, leagueOrTeamAbbr, optionalTeamAbbr) {
         if (!athleteIdOrName) return false;
-        let list = cachedPlayers;
-        if (!Array.isArray(list)) {
-            list = await fetchPlayerProps(false);
+        let targetLeague = activePropLeague || 'nba';
+        let teamAbbr = optionalTeamAbbr;
+        const maybeLg = leagueOrTeamAbbr ? String(leagueOrTeamAbbr).trim().toLowerCase() : '';
+        if (maybeLg === 'nba' || maybeLg === 'nfl' || maybeLg === 'nhl') {
+            targetLeague = maybeLg;
+        } else if (leagueOrTeamAbbr && !optionalTeamAbbr) {
+            // Backward compatibility: (playerName, teamAbbr)
+            teamAbbr = leagueOrTeamAbbr;
         }
-        const player = findPlayerByIdentifier(list, athleteIdOrName, optionalTeamAbbr);
+
+        let list = cachedPlayersByLeague[targetLeague];
+        if (!Array.isArray(list)) {
+            list = await fetchPlayerProps(false, targetLeague);
+        }
+        const player = findPlayerByIdentifier(list, athleteIdOrName, teamAbbr);
         if (!player) return false;
         populatePropModal(player);
         return true;
@@ -2235,6 +3019,7 @@
 
     const playerPropHelpers = {
         canonicalizeNbaAbbr: canonicalizeNbaAbbr,
+        canonicalizeLeagueAbbr: canonicalizeLeagueAbbr,
         normalizePositionBucket: normalizePositionBucket,
         normalizePlayerRow: normalizePlayerRow,
         computeLeadersStrip: computeLeadersStrip,
@@ -2244,6 +3029,7 @@
         sortGameLogRecentFirst: sortGameLogRecentFirst,
         computeOpponentSplits: computeOpponentSplits,
         buildPointsChartSvg: buildPointsChartSvg,
+        buildSecondaryChartSvg: buildSecondaryChartSvg,
         buildRebAstChartSvg: buildRebAstChartSvg,
         buildPropContextPrompt: buildPropContextPrompt,
         classifyTransaction: classifyTransaction,
