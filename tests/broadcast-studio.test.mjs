@@ -69,8 +69,8 @@ test('formatStudioTime, getActiveSpeakerAtTime, and getBroadcastDirectorState be
 
 test('dashboard.html and live-bridge.js wire Broadcast Studio and strict 3-col action row properly', () => {
     const dashHtml = fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8');
-    assert.match(dashHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=5"><\/script>/);
-    assert.match(dashHtml, /<script src="assets\/js\/live-bridge\.js\?v=5"><\/script>/);
+    assert.match(dashHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=6"><\/script>/);
+    assert.match(dashHtml, /<script src="assets\/js\/live-bridge\.js\?v=6"><\/script>/);
 
     const bridgeJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'live-bridge.js'), 'utf8');
     assert.match(bridgeJs, /window\.triggerBridgeStudio/);
@@ -81,10 +81,17 @@ test('dashboard.html and live-bridge.js wire Broadcast Studio and strict 3-col a
     assert.match(bridgeJs, /\[ ASK AI \]/);
 });
 
-test('broadcast-studio.js uses direct MP3 audio, crisp scale(1), closeup->speaking fallback, and v4 SW cache', () => {
+test('broadcast-studio.js fetches Supabase/API briefings, binds direct MP3 audio, parks rough video cuts, and bumps v5 SW cache', () => {
     const studioJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'broadcast-studio.js'), 'utf8');
 
-    // Zero blob: / createObjectURL / createMediaElementSource
+    // Supabase studio_briefings cache lookup -> POST https://api.terminalsoftware.online/studio-briefing
+    assert.match(studioJs, /from\('studio_briefings'\)/);
+    assert.match(studioJs, /https:\/\/api\.terminalsoftware\.online\/studio-briefing/);
+    assert.match(studioJs, /dialogue_json/);
+    assert.match(studioJs, /bullets_json/);
+    assert.match(studioJs, /API Error:/);
+
+    // Zero blob: / createObjectURL / createMediaElementSource / crossorigin
     assert.doesNotMatch(studioJs, /createMediaElementSource/);
     assert.doesNotMatch(studioJs, /createObjectURL/);
     assert.doesNotMatch(studioJs, /createSyntheticStudioAudioUrl/);
@@ -92,35 +99,20 @@ test('broadcast-studio.js uses direct MP3 audio, crisp scale(1), closeup->speaki
     assert.match(studioJs, /audio\.removeAttribute\('crossorigin'\)/);
     assert.match(studioJs, /audio\.volume\s*=\s*1\.0/);
     assert.match(studioJs, /Direct MP3 URL:/);
-    assert.match(studioJs, /Audio briefing unavailable/);
 
-    // No CSS zoom transform or abrupt telemetry cutaway
+    // Parked rough CSS zoom/cutaway & video layers; crisp studio-desk.png + ON MIC pills
     assert.doesNotMatch(studioJs, /scale\(1\.38\)/);
     assert.doesNotMatch(studioJs, /bs-telemetry-cutaway/);
-    assert.doesNotMatch(studioJs, /LIVE TELEMETRY GRAPHIC/);
-
-    // Compact ON MIC / SPEAKING pills without doubled lower-third host plates
+    assert.doesNotMatch(studioJs, /<video/);
+    assert.match(studioJs, /id="bs-studio-desk-img"/);
     assert.match(studioJs, /id="bs-pill-marcus"/);
     assert.match(studioJs, /id="bs-pill-tony"/);
     assert.doesNotMatch(studioJs, /id="bs-chyron-marcus"/);
     assert.doesNotMatch(studioJs, /id="bs-chyron-tony"/);
 
-    // Closeup MP4 paths with speaking.mp4 fallback
-    assert.match(studioJs, /assets\/video\/marcus_closeup\.mp4/);
-    assert.match(studioJs, /assets\/video\/tony_closeup\.mp4/);
-    assert.match(studioJs, /assets\/video\/marcus_speaking\.mp4/);
-    assert.match(studioJs, /assets\/video\/tony_speaking\.mp4/);
-
-    // Real speaking & closeup MP4 clips present in assets/video/
-    for (const vidName of ['marcus_speaking.mp4', 'tony_speaking.mp4', 'marcus_closeup.mp4', 'tony_closeup.mp4']) {
-        const vidPath = path.join(ROOT, 'assets', 'video', vidName);
-        assert.equal(fs.existsSync(vidPath), true, `${vidName} should exist`);
-        assert.ok(fs.statSync(vidPath).size > 100000, `${vidName} should be non-empty`);
-    }
-
-    // SW cache version & media bypass
+    // SW cache version & API/media bypass
     const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    assert.match(swJs, /terminal-arcade-cache-v4/);
-    assert.match(swJs, /\.mp4/);
+    assert.match(swJs, /terminal-arcade-cache-v5/);
+    assert.match(swJs, /api\.terminalsoftware\.online/);
     assert.match(swJs, /\.mp3/);
 });

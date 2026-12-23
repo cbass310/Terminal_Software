@@ -8,6 +8,7 @@
     const PREVIEW_LIMIT_SECONDS = 12;
     const DEFAULT_DURATION_SECONDS = 48;
     const QUOTA_API_ENDPOINT = 'https://api.terminalsoftware.online/quota';
+    const STUDIO_API_ENDPOINT = 'https://api.terminalsoftware.online/studio-briefing';
     const FRONT_OFFICE_LEAGUES = new Set(['nba', 'nfl', 'nhl']);
     const STUDIO_SUBDIRS = [
         '/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/',
@@ -55,6 +56,19 @@
         return Number(p.toFixed(1));
     }
 
+    function parseStudioJsonArray(val) {
+        if (Array.isArray(val)) return val;
+        if (typeof val === 'string' && val.trim()) {
+            try {
+                const parsed = JSON.parse(val);
+                return Array.isArray(parsed) ? parsed : null;
+            } catch (_e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
     function normalizeStudioPayload(rawPayload) {
         const p = rawPayload && typeof rawPayload === 'object' ? rawPayload : {};
         const leagueRaw = String(p.leagueId || p.league || p.leagueLabel || '').trim().toLowerCase();
@@ -72,20 +86,20 @@
 
         const awayAbbr = String(away.abbr || p.awayAbbr || 'AWY').toUpperCase();
         const homeAbbr = String(home.abbr || p.homeAbbr || 'HME').toUpperCase();
-        const awayName = away.displayName || away.shortName || p.awayName || awayAbbr;
-        const homeName = home.displayName || home.shortName || p.homeName || homeAbbr;
+        const awayName = away.displayName || away.shortName || p.away_team || p.awayName || awayAbbr;
+        const homeName = home.displayName || home.shortName || p.home_team || p.homeName || homeAbbr;
 
         const stateRaw = String(p.state || p.statusState || (p.isLive ? 'in' : 'pre')).toLowerCase();
         const isLive = Boolean(p.isLive || stateRaw === 'in');
         const statusText = String(p.statusDetail || p.statusShort || p.status || (isLive ? 'LIVE IN-GAME' : 'PRE-GAME SLATE'));
 
         const spreadText = odds.details || p.spread || null;
-        const overUnder = odds.overUnder !== undefined && odds.overUnder !== null ? odds.overUnder : (p.overUnder ?? null);
+        const overUnder = odds.overUnder !== undefined && odds.overUnder !== null ? odds.overUnder : (p.overUnder !== undefined ? p.overUnder : (p.total ?? null));
         const awayML = odds.awayML || away.moneyline || p.awayML || null;
         const homeML = odds.homeML || home.moneyline || p.homeML || null;
 
         const matchTitle = p.title || p.matchName || (awayName && homeName ? `${awayName} @ ${homeName}` : `${awayAbbr} @ ${homeAbbr}`);
-        const durationSec = Math.max(15, Number(p.durationSec || DEFAULT_DURATION_SECONDS) || DEFAULT_DURATION_SECONDS);
+        const durationSec = Math.max(15, Number(p.durationSec || p.duration_sec || p.duration || DEFAULT_DURATION_SECONDS) || DEFAULT_DURATION_SECONDS);
 
         const awayProb = impliedProbPct(awayML);
         const homeProb = impliedProbPct(homeML);
@@ -144,9 +158,12 @@
                 : { label: 'LIVE STATUS', text: `${statusText}${p.broadcast ? ` • ${p.broadcast}` : ''}` }
         ];
 
-        const dialogue = Array.isArray(p.dialogue) && p.dialogue.length > 0 ? p.dialogue : defaultDialogue;
-        const bullets = Array.isArray(p.bullets) && p.bullets.length > 0
-            ? p.bullets.slice(0, 4).map((b, i) => typeof b === 'string'
+        const parsedDialogue = parseStudioJsonArray(p.dialogue) || parseStudioJsonArray(p.dialogue_json);
+        const dialogue = parsedDialogue && parsedDialogue.length > 0 ? parsedDialogue : defaultDialogue;
+
+        const parsedBullets = parseStudioJsonArray(p.bullets) || parseStudioJsonArray(p.bullets_json);
+        const bullets = parsedBullets && parsedBullets.length > 0
+            ? parsedBullets.slice(0, 4).map((b, i) => typeof b === 'string'
                 ? { label: `INTEL ${i + 1}`, text: b }
                 : { label: b.label || `INTEL ${i + 1}`, text: b.text || '' })
             : defaultBullets;
@@ -156,8 +173,13 @@
         return {
             event_id: String(p.event_id || p.id || `${leagueId || 'intel'}_${awayAbbr}_${homeAbbr}`),
             category,
+            league: String(p.league || leagueId || '').toLowerCase(),
             leagueId,
             leagueLabel,
+            home_team: String(p.home_team || homeName),
+            away_team: String(p.away_team || awayName),
+            spread: spreadText || '',
+            total: overUnder !== null && overUnder !== undefined ? String(overUnder) : '',
             title: matchTitle,
             subtitle: p.subtitle || 'LIVE MATCHUP INTEL // STUDIO DESK',
             away: {
@@ -198,7 +220,8 @@
             bullets,
             frontOfficeSupported,
             frontOfficeRoute,
-            aiPrompt: p.aiPrompt || ''
+            aiPrompt: p.aiPrompt || '',
+            _rawPayload: p
         };
     }
 
@@ -254,13 +277,11 @@
         isOperator: false,
         userEmail: '',
         previewGateHit: false,
+        isFetchingBriefing: false,
+        fetchSessionId: 0,
         rafId: null,
         lastTickMs: 0,
-        deskImageFailed: false,
-        marcusVideoFailed: false,
-        tonyVideoFailed: false,
-        marcusVideoMode: 'closeup',
-        tonyVideoMode: 'closeup'
+        deskImageFailed: false
     };
 
     function detectStripeCheckoutUrl(email) {
@@ -486,17 +507,8 @@
         `;
     }
 
-    function renderBroadcastStudioModal(payload) {
-        const container = document.getElementById('broadcast-studio-content');
-        if (!container) return;
-
-        const prefix = resolveStudioAssetPrefix();
-        const deskSrc = `${prefix}assets/img/studio-desk.png`;
-        const marcusCloseupSrc = `${prefix}assets/video/marcus_closeup.mp4`;
-        const tonyCloseupSrc = `${prefix}assets/video/tony_closeup.mp4`;
-        const marcusSpeakingSrc = `${prefix}assets/video/marcus_speaking.mp4`;
-        const tonySpeakingSrc = `${prefix}assets/video/tony_speaking.mp4`;
-        const dialogueHtml = payload.dialogue.map((turn, idx) => {
+    function buildDialogueTurnsHtml(dialogue) {
+        return (Array.isArray(dialogue) ? dialogue : []).map((turn, idx) => {
             const spk = String(turn.speaker || 'TONY').toUpperCase();
             const isMarcus = spk.includes('MARCUS');
             const labelColor = isMarcus ? 'text-cyanAccent' : 'text-neon';
@@ -507,8 +519,10 @@
                 </div>
             `;
         }).join('');
+    }
 
-        const bulletsHtml = payload.bullets.map((b, idx) => `
+    function buildBulletsHtml(bullets) {
+        return (Array.isArray(bullets) ? bullets : []).map((b, idx) => `
             <div class="flex items-start gap-2.5 text-xs font-mono">
                 <span class="text-slate-500 font-bold shrink-0 pt-0.5">${idx + 1}.</span>
                 <div class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10">
@@ -517,6 +531,16 @@
                 </div>
             </div>
         `).join('');
+    }
+
+    function renderBroadcastStudioModal(payload) {
+        const container = document.getElementById('broadcast-studio-content');
+        if (!container) return;
+
+        const prefix = resolveStudioAssetPrefix();
+        const deskSrc = `${prefix}assets/img/studio-desk.png`;
+        const dialogueHtml = buildDialogueTurnsHtml(payload.dialogue);
+        const bulletsHtml = buildBulletsHtml(payload.bullets);
 
         const frontOfficeBtnHtml = payload.frontOfficeSupported
             ? `
@@ -570,9 +594,8 @@
                 </span>
             </div>
 
-            <!-- 16:9 Studio Desk Stage (Crisp scale(1)) -->
+            <!-- 16:9 Studio Desk Stage -->
             <div id="bs-studio-stage" class="relative w-full aspect-video rounded-2xl overflow-hidden border border-cyanAccent/35 bg-gradient-to-br from-[#07111e] via-[#0a0a0a] to-[#06151c] shadow-[0_0_32px_rgba(6,182,212,0.16)]">
-                <!-- Live Camera Layer (crisp scale(1)) -->
                 <div id="bs-studio-camera-layer" class="bs-camera-layer bs-camera-wide relative w-full h-full">
                     <!-- Cybersecurity Fallback Studio Backdrop (visible if studio-desk.png missing) -->
                     <div id="bs-studio-fallback-bg" class="hidden absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(6,182,212,0.22),transparent_55%),linear-gradient(135deg,#040a14_0%,#0a0a0a_50%,#041714_100%)]">
@@ -588,7 +611,7 @@
                         </div>
                     </div>
 
-                    <!-- Studio Desk Image (z-0 base fallback) -->
+                    <!-- Studio Desk Image (crisp z-0 backdrop) -->
                     <img
                         id="bs-studio-desk-img"
                         src="${escapeStudioHtml(deskSrc)}"
@@ -596,28 +619,6 @@
                         class="relative z-0 w-full h-full object-cover select-none"
                         onerror="this.style.display='none'; var fb = document.getElementById('bs-studio-fallback-bg'); if (fb) fb.classList.remove('hidden');"
                     >
-
-                    <!-- Host Speaking Video Loop Layers (z-10; closeup with seamless speaking.mp4 fallback) -->
-                    <video
-                        id="bs-video-marcus"
-                        src="${escapeStudioHtml(marcusCloseupSrc)}"
-                        data-fallback-src="${escapeStudioHtml(marcusSpeakingSrc)}"
-                        loop
-                        muted
-                        playsinline
-                        preload="auto"
-                        class="absolute inset-0 z-10 w-full h-full object-cover opacity-0 pointer-events-none transition-opacity duration-300"
-                    ></video>
-                    <video
-                        id="bs-video-tony"
-                        src="${escapeStudioHtml(tonyCloseupSrc)}"
-                        data-fallback-src="${escapeStudioHtml(tonySpeakingSrc)}"
-                        loop
-                        muted
-                        playsinline
-                        preload="auto"
-                        class="absolute inset-0 z-10 w-full h-full object-cover opacity-0 pointer-events-none transition-opacity duration-300"
-                    ></video>
                 </div>
 
                 <!-- Dynamic Speaker Spotlight / Broadcast Vignette -->
@@ -726,7 +727,7 @@
             </div>
 
             <!-- 4 Quant Takeaways -->
-            <div class="mt-3 space-y-1.5">
+            <div id="bs-bullets-list" class="mt-3 space-y-1.5">
                 ${bulletsHtml}
             </div>
 
@@ -764,15 +765,19 @@
         wireStudioInteractiveControls(payload);
     }
 
-    function setAudioStatusMessage(message) {
+    function setAudioStatusMessage(message, tone) {
         const el = document.getElementById('bs-audio-status-msg');
         if (!el) return;
         if (message) {
             el.textContent = message;
-            el.classList.remove('hidden');
+            if (tone === 'info') {
+                el.className = 'mb-2 px-2.5 py-1.5 rounded-lg bg-cyanAccent/10 border border-cyanAccent/35 font-mono text-[10px] text-cyanAccent';
+            } else {
+                el.className = 'mb-2 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 font-mono text-[10px] text-amber-300';
+            }
         } else {
             el.textContent = '';
-            el.classList.add('hidden');
+            el.className = 'hidden mb-2 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 font-mono text-[10px] text-amber-300';
         }
     }
 
@@ -792,7 +797,9 @@
             console.log('[BroadcastStudio] Direct MP3 URL:', srcUrl);
         } else {
             audio.removeAttribute('src');
-            setAudioStatusMessage('Audio briefing unavailable');
+            if (studioState.isFetchingBriefing) {
+                setAudioStatusMessage('Loading Studio Audio Briefing...', 'info');
+            }
         }
 
         audio.onerror = (err) => {
@@ -804,7 +811,7 @@
                 message,
                 event: err
             });
-            setAudioStatusMessage(`Audio briefing unavailable${code ? ` (error code ${code})` : ''}`);
+            setAudioStatusMessage(`Audio playback error${code ? ` (media code ${code})` : ''}${message ? `: ${message}` : ''}`);
         };
 
         audio.onloadedmetadata = () => {
@@ -831,53 +838,8 @@
         };
     }
 
-    function bindVideoLoopLayers() {
-        const marcusVid = document.getElementById('bs-video-marcus');
-        const tonyVid = document.getElementById('bs-video-tony');
-
-        if (marcusVid) {
-            marcusVid.muted = true;
-            marcusVid.loop = true;
-            marcusVid.playsInline = true;
-            marcusVid.oncanplay = () => {
-                if (studioState.isPlaying) syncPlaybackUI();
-            };
-            marcusVid.onerror = () => {
-                const fallback = marcusVid.getAttribute('data-fallback-src');
-                if (studioState.marcusVideoMode === 'closeup' && fallback) {
-                    studioState.marcusVideoMode = 'wide';
-                    marcusVid.src = fallback;
-                    marcusVid.load();
-                    return;
-                }
-                studioState.marcusVideoFailed = true;
-                marcusVid.classList.add('hidden');
-            };
-        }
-        if (tonyVid) {
-            tonyVid.muted = true;
-            tonyVid.loop = true;
-            tonyVid.playsInline = true;
-            tonyVid.oncanplay = () => {
-                if (studioState.isPlaying) syncPlaybackUI();
-            };
-            tonyVid.onerror = () => {
-                const fallback = tonyVid.getAttribute('data-fallback-src');
-                if (studioState.tonyVideoMode === 'closeup' && fallback) {
-                    studioState.tonyVideoMode = 'wide';
-                    tonyVid.src = fallback;
-                    tonyVid.load();
-                    return;
-                }
-                studioState.tonyVideoFailed = true;
-                tonyVid.classList.add('hidden');
-            };
-        }
-    }
-
     function wireStudioInteractiveControls(payload) {
         bindAudioElement(payload);
-        bindVideoLoopLayers();
 
         const scrub = document.getElementById('bs-scrub-bar');
         if (scrub) {
@@ -997,23 +959,16 @@
         }
         if (monitorIcon) monitorIcon.textContent = studioState.isPlaying ? '❚❚' : '▶';
         if (monitorLabel) {
-            monitorLabel.textContent = studioState.isPlaying
-                ? `LIVE BRIEFING (${curStr})`
-                : `WATCH BRIEFING (${durStr})`;
+            monitorLabel.innerHTML = studioState.isPlaying
+                ? `<span class="sm:hidden">${escapeStudioHtml(curStr)}</span><span class="hidden sm:inline">LIVE BRIEFING (${escapeStudioHtml(curStr)})</span>`
+                : `<span class="sm:hidden">${escapeStudioHtml(durStr)}</span><span class="hidden sm:inline">WATCH BRIEFING (${escapeStudioHtml(durStr)})</span>`;
         }
 
-        // Speaker turn & video crossfade synced strictly to actual audioEl.currentTime
+        // Speaker turn & glowing ON MIC pills synced strictly to actual audioEl.currentTime
         const director = studioState.isPlaying && studioState.payload
             ? getBroadcastDirectorState(syncTimeSec, effectiveDuration, studioState.payload.dialogue)
             : null;
         const activeSpk = director ? director.activeSpeaker : null;
-
-        const marcusVid = document.getElementById('bs-video-marcus');
-        const tonyVid = document.getElementById('bs-video-tony');
-        const showMarcusVid = studioState.isPlaying && activeSpk === 'MARCUS' && !studioState.marcusVideoFailed && Boolean(marcusVid);
-        const showTonyVid = studioState.isPlaying && activeSpk === 'TONY' && !studioState.tonyVideoFailed && Boolean(tonyVid);
-        const isShowingDedicatedCloseup = (showMarcusVid && studioState.marcusVideoMode === 'closeup')
-            || (showTonyVid && studioState.tonyVideoMode === 'closeup');
 
         const marcusPill = document.getElementById('bs-pill-marcus');
         const tonyPill = document.getElementById('bs-pill-tony');
@@ -1023,8 +978,8 @@
         const tonyLabel = document.getElementById('bs-tony-mic-label');
 
         if (marcusPill && tonyPill) {
-            marcusPill.classList.toggle('hidden', isShowingDedicatedCloseup && activeSpk !== 'MARCUS');
-            tonyPill.classList.toggle('hidden', isShowingDedicatedCloseup && activeSpk !== 'TONY');
+            marcusPill.classList.remove('hidden');
+            tonyPill.classList.remove('hidden');
 
             marcusPill.classList.toggle('bs-mic-pill-active-marcus', activeSpk === 'MARCUS');
             marcusPill.classList.toggle('bs-mic-pill-idle', activeSpk !== 'MARCUS');
@@ -1044,16 +999,6 @@
         if (marcusLabel) marcusLabel.textContent = activeSpk === 'MARCUS' ? 'SPEAKING' : 'ON MIC';
         if (tonyLabel) tonyLabel.textContent = activeSpk === 'TONY' ? 'SPEAKING' : 'ON MIC';
 
-        // Hide center monitor only when a dedicated full-frame close-up MP4 is active
-        const centerMonitor = document.getElementById('bs-center-monitor');
-        if (centerMonitor) {
-            const showCenterMonitor = !isShowingDedicatedCloseup;
-            centerMonitor.classList.toggle('opacity-100', showCenterMonitor);
-            centerMonitor.classList.toggle('pointer-events-auto', showCenterMonitor);
-            centerMonitor.classList.toggle('opacity-0', !showCenterMonitor);
-            centerMonitor.classList.toggle('pointer-events-none', !showCenterMonitor);
-        }
-
         const spotlightEl = document.getElementById('bs-studio-spotlight');
         if (spotlightEl) {
             if (!studioState.isPlaying) {
@@ -1062,36 +1007,6 @@
                 spotlightEl.style.background = 'radial-gradient(circle at 32% 45%, rgba(6,182,212,0.12) 0%, transparent 48%, rgba(2,6,23,0.68) 100%)';
             } else {
                 spotlightEl.style.background = 'radial-gradient(circle at 68% 45%, rgba(57,255,20,0.10) 0%, transparent 48%, rgba(2,6,23,0.68) 100%)';
-            }
-        }
-
-        // Smooth video crossfade synced to active speaker
-        if (marcusVid && !studioState.marcusVideoFailed) {
-            marcusVid.classList.toggle('opacity-100', showMarcusVid);
-            marcusVid.classList.toggle('opacity-0', !showMarcusVid);
-            if (showMarcusVid) {
-                if (marcusVid.paused) {
-                    try {
-                        const p = marcusVid.play();
-                        if (p && typeof p.catch === 'function') p.catch(console.warn);
-                    } catch (e) {}
-                }
-            } else if (!marcusVid.paused) {
-                try { marcusVid.pause(); } catch (e) {}
-            }
-        }
-        if (tonyVid && !studioState.tonyVideoFailed) {
-            tonyVid.classList.toggle('opacity-100', showTonyVid);
-            tonyVid.classList.toggle('opacity-0', !showTonyVid);
-            if (showTonyVid) {
-                if (tonyVid.paused) {
-                    try {
-                        const p = tonyVid.play();
-                        if (p && typeof p.catch === 'function') p.catch(console.warn);
-                    } catch (e) {}
-                }
-            } else if (!tonyVid.paused) {
-                try { tonyVid.pause(); } catch (e) {}
             }
         }
 
@@ -1108,6 +1023,130 @@
         });
     }
 
+    function applyBriefingUpdateToModal(sourceData) {
+        if (!studioState.payload || !sourceData) return;
+
+        const mergedRaw = {
+            ...(studioState.payload._rawPayload || {}),
+            audio_url: sourceData.audio_url || sourceData.audioUrl || studioState.payload.audioUrl || '',
+            audioUrl: sourceData.audioUrl || sourceData.audio_url || studioState.payload.audioUrl || '',
+            dialogue_json: sourceData.dialogue_json || sourceData.dialogue || undefined,
+            dialogue: sourceData.dialogue || sourceData.dialogue_json || undefined,
+            bullets_json: sourceData.bullets_json || sourceData.bullets || undefined,
+            bullets: sourceData.bullets || sourceData.bullets_json || undefined,
+            durationSec: sourceData.durationSec || sourceData.duration_sec || sourceData.duration || studioState.payload.durationSec
+        };
+
+        const updated = normalizeStudioPayload(mergedRaw);
+        studioState.payload = updated;
+        studioState.duration = updated.durationSec;
+
+        const turnsEl = document.getElementById('bs-transcript-turns');
+        if (turnsEl) turnsEl.innerHTML = buildDialogueTurnsHtml(updated.dialogue);
+
+        const bulletsEl = document.getElementById('bs-bullets-list');
+        if (bulletsEl) bulletsEl.innerHTML = buildBulletsHtml(updated.bullets);
+
+        const scrub = document.getElementById('bs-scrub-bar');
+        if (scrub) scrub.max = String(updated.durationSec);
+
+        bindAudioElement(updated);
+        syncPlaybackUI();
+    }
+
+    async function loadStudioBriefingData(payload, sessionId) {
+        const isCurrentSession = () => studioState.isOpen && studioState.fetchSessionId === sessionId;
+        const eventIdStr = String(payload.event_id || '').trim();
+
+        if (!eventIdStr) {
+            studioState.isFetchingBriefing = false;
+            setAudioStatusMessage('Missing event_id for Studio briefing');
+            return;
+        }
+
+        studioState.isFetchingBriefing = true;
+        setAudioStatusMessage('Loading Studio Audio Briefing...', 'info');
+
+        // 1. Check Supabase cache first (instant load)
+        try {
+            if (typeof window !== 'undefined' && window.db && typeof window.db.from === 'function') {
+                const { data: sbRow, error: sbErr } = await window.db
+                    .from('studio_briefings')
+                    .select('*')
+                    .eq('event_id', eventIdStr)
+                    .maybeSingle();
+
+                if (!isCurrentSession()) return;
+
+                if (sbErr) {
+                    console.warn('[BroadcastStudio] Supabase studio_briefings lookup warning:', sbErr);
+                } else if (sbRow && String(sbRow.audio_url || '').trim()) {
+                    studioState.isFetchingBriefing = false;
+                    applyBriefingUpdateToModal(sbRow);
+                    return;
+                }
+            }
+        } catch (sbException) {
+            console.warn('[BroadcastStudio] Supabase cache check failed:', sbException);
+        }
+
+        if (!isCurrentSession()) return;
+
+        // 2. Call Production API for uncached games
+        try {
+            const reqBody = {
+                event_id: eventIdStr,
+                league: payload.league || payload.leagueId || '',
+                home_team: payload.home_team || payload.home?.displayName || payload.home?.abbr || '',
+                away_team: payload.away_team || payload.away?.displayName || payload.away?.abbr || '',
+                spread: payload.spread || payload.spreadText || '',
+                total: payload.total || (payload.overUnder !== null && payload.overUnder !== undefined ? String(payload.overUnder) : '')
+            };
+
+            const res = await fetch(STUDIO_API_ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(reqBody)
+            });
+
+            if (!isCurrentSession()) return;
+
+            if (!res.ok) {
+                let errDetail = `HTTP ${res.status}`;
+                try {
+                    const errJson = await res.json();
+                    if (errJson && (errJson.error || errJson.message)) {
+                        errDetail = `HTTP ${res.status}: ${errJson.error || errJson.message}`;
+                    }
+                } catch (_e) {}
+                console.error('[BroadcastStudio] /studio-briefing error:', res.status, errDetail);
+                studioState.isFetchingBriefing = false;
+                setAudioStatusMessage(`API Error: ${errDetail}`);
+                return;
+            }
+
+            const data = await res.json();
+            if (!isCurrentSession()) return;
+
+            const audioUrl = String((data && (data.audio_url || data.audioUrl)) || '').trim();
+            studioState.isFetchingBriefing = false;
+
+            if (!audioUrl) {
+                console.error('[BroadcastStudio] /studio-briefing missing audio_url in response:', data);
+                setAudioStatusMessage('API Error: No audio_url returned by /studio-briefing');
+                return;
+            }
+
+            applyBriefingUpdateToModal(data);
+        } catch (fetchErr) {
+            if (!isCurrentSession()) return;
+            const errMsg = fetchErr && fetchErr.message ? fetchErr.message : String(fetchErr);
+            console.error('[BroadcastStudio] /studio-briefing fetch failed:', fetchErr);
+            studioState.isFetchingBriefing = false;
+            setAudioStatusMessage(`API Error: ${errMsg}`);
+        }
+    }
+
     function drawStudioWaveform() {
         const canvas = document.getElementById('bs-waveform-canvas');
         if (!canvas) return;
@@ -1120,15 +1159,21 @@
 
         const audio = document.getElementById('bs-audio-el');
         const isActivelyPlaying = studioState.isPlaying || Boolean(audio && !audio.paused);
+        const syncTimeSec = (audio && audio.getAttribute('src') && !audio.paused && Number.isFinite(audio.currentTime))
+            ? audio.currentTime
+            : studioState.currentTime;
+        const effectiveDuration = (audio && Number.isFinite(audio.duration) && audio.duration > 0)
+            ? audio.duration
+            : studioState.duration;
         const activeSpk = isActivelyPlaying && studioState.payload
-            ? getActiveSpeakerAtTime(studioState.currentTime, studioState.duration, studioState.payload.dialogue)
+            ? getActiveSpeakerAtTime(syncTimeSec, effectiveDuration, studioState.payload.dialogue)
             : 'TONY';
 
         const barCount = 56;
         const gap = 3;
         const barW = Math.max(2, (w - gap * (barCount - 1)) / barCount);
         const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
-        const progressRatio = studioState.duration > 0 ? (studioState.currentTime / studioState.duration) : 0;
+        const progressRatio = effectiveDuration > 0 ? (syncTimeSec / effectiveDuration) : 0;
 
         // Cadence envelope alternates speech bursts & natural breath pauses per speaker
         const rateA = activeSpk === 'MARCUS' ? 4.4 : 6.1;
@@ -1282,16 +1327,14 @@
             if (!modal) return;
 
             const payload = normalizeStudioPayload(rawPayload);
+            const sessionId = ++studioState.fetchSessionId;
             studioState.payload = payload;
             studioState.isOpen = true;
             studioState.isPlaying = false;
             studioState.currentTime = 0;
             studioState.duration = payload.durationSec;
             studioState.previewGateHit = false;
-            studioState.marcusVideoFailed = false;
-            studioState.tonyVideoFailed = false;
-            studioState.marcusVideoMode = 'closeup';
-            studioState.tonyVideoMode = 'closeup';
+            studioState.isFetchingBriefing = !payload.audioUrl;
 
             renderBroadcastStudioModal(payload);
 
@@ -1305,6 +1348,10 @@
 
             refreshStudioOperatorTier();
 
+            if (!payload.audioUrl) {
+                loadStudioBriefingData(payload, sessionId);
+            }
+
             if (studioState.rafId && typeof cancelAnimationFrame === 'function') {
                 cancelAnimationFrame(studioState.rafId);
             }
@@ -1315,6 +1362,8 @@
 
         window.closeBroadcastStudio = function () {
             studioState.isOpen = false;
+            studioState.fetchSessionId++;
+            studioState.isFetchingBriefing = false;
             pauseStudioPlayback();
             if (studioState.rafId && typeof cancelAnimationFrame === 'function') {
                 cancelAnimationFrame(studioState.rafId);

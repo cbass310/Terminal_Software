@@ -2171,21 +2171,21 @@ const TEMP_BRIDGE_DEFAULT = true;
                         <button
                             type="button"
                             onclick="event.stopPropagation(); openBridgeLogPlayModal('${safeId}');"
-                            class="w-full px-1 py-2 text-[9px] sm:text-[9.5px] font-black uppercase tracking-tight text-center whitespace-nowrap truncate rounded-lg bg-neon/10 hover:bg-neon text-neon hover:text-background border border-neon/40 font-mono transition-all cursor-pointer shadow-[0_0_12px_rgba(57,255,20,0.08)]"
+                            class="w-full px-1 py-2 text-[9px] 2xl:text-[10px] font-black uppercase tracking-tight text-center whitespace-nowrap truncate rounded-lg bg-neon/10 hover:bg-neon text-neon hover:text-background border border-neon/40 transition-all cursor-pointer shadow-[0_0_12px_rgba(57,255,20,0.08)]"
                         >
                             [ + LOG ]
                         </button>
                         <button
                             type="button"
                             onclick="event.stopPropagation(); triggerBridgeStudio('${safeId}');"
-                            class="w-full px-1 py-2 text-[9px] sm:text-[9.5px] font-black uppercase tracking-tight text-center whitespace-nowrap truncate rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/45 font-mono transition-all cursor-pointer shadow-[0_0_12px_rgba(6,182,212,0.12)]"
+                            class="w-full px-1 py-2 text-[9px] 2xl:text-[10px] font-black uppercase tracking-tight text-center whitespace-nowrap truncate rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/45 transition-all cursor-pointer shadow-[0_0_12px_rgba(6,182,212,0.12)]"
                         >
                             [ &#127897;&#65039; STUDIO ]
                         </button>
                         <button
                             type="button"
                             onclick="event.stopPropagation(); triggerBridgeAskAI('${safeId}');"
-                            class="w-full px-1 py-2 text-[9px] sm:text-[9.5px] font-black uppercase tracking-tight text-center whitespace-nowrap truncate rounded-lg bg-sky-500/15 hover:bg-sky-400 text-sky-300 hover:text-background border border-sky-400/45 font-mono transition-all cursor-pointer shadow-[0_0_12px_rgba(56,189,248,0.12)]"
+                            class="w-full px-1 py-2 text-[9px] 2xl:text-[10px] font-black uppercase tracking-tight text-center whitespace-nowrap truncate rounded-lg bg-sky-500/15 hover:bg-sky-400 text-sky-300 hover:text-background border border-sky-400/45 transition-all cursor-pointer shadow-[0_0_12px_rgba(56,189,248,0.12)]"
                         >
                             [ ASK AI ]
                         </button>
@@ -2317,6 +2317,10 @@ const TEMP_BRIDGE_DEFAULT = true;
             league: game.leagueId,
             leagueId: game.leagueId,
             leagueLabel: game.leagueLabel,
+            home_team: game.home.displayName || game.home.shortName || game.home.abbr,
+            away_team: game.away.displayName || game.away.shortName || game.away.abbr,
+            spread: game.odds?.details || '',
+            total: game.odds?.overUnder !== undefined && game.odds?.overUnder !== null ? String(game.odds.overUnder) : '',
             matchName: `${game.away.displayName || game.away.shortName} @ ${game.home.displayName || game.home.shortName}`,
             title: `${game.away.displayName || game.away.shortName} @ ${game.home.displayName || game.home.shortName}`,
             state: stateVal,
