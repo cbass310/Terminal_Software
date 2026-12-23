@@ -111,9 +111,12 @@ test('broadcast-studio.js uses direct MP3 audio, crisp scale(1), closeup->speaki
     assert.match(studioJs, /assets\/video\/marcus_speaking\.mp4/);
     assert.match(studioJs, /assets\/video\/tony_speaking\.mp4/);
 
-    // Real speaking MP4 clips present in assets/video/
-    assert.equal(fs.existsSync(path.join(ROOT, 'assets', 'video', 'marcus_speaking.mp4')), true);
-    assert.equal(fs.existsSync(path.join(ROOT, 'assets', 'video', 'tony_speaking.mp4')), true);
+    // Real speaking & closeup MP4 clips present in assets/video/
+    for (const vidName of ['marcus_speaking.mp4', 'tony_speaking.mp4', 'marcus_closeup.mp4', 'tony_closeup.mp4']) {
+        const vidPath = path.join(ROOT, 'assets', 'video', vidName);
+        assert.equal(fs.existsSync(vidPath), true, `${vidName} should exist`);
+        assert.ok(fs.statSync(vidPath).size > 100000, `${vidName} should be non-empty`);
+    }
 
     // SW cache version & media bypass
     const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
