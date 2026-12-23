@@ -91,11 +91,13 @@
         const homeProb = impliedProbPct(homeML);
 
         let impliedLine;
+        let awayPctNum = null;
+        let homePctNum = null;
         if (awayProb !== null && homeProb !== null) {
             const sum = awayProb + homeProb;
-            const normHome = ((homeProb / sum) * 100).toFixed(1);
-            const normAway = ((awayProb / sum) * 100).toFixed(1);
-            impliedLine = `${homeAbbr} ${normHome}% (${homeML}) | ${awayAbbr} ${normAway}% (${awayML})`;
+            homePctNum = Number(((homeProb / sum) * 100).toFixed(1));
+            awayPctNum = Number(((awayProb / sum) * 100).toFixed(1));
+            impliedLine = `${homeAbbr} ${homePctNum.toFixed(1)}% (${homeML}) | ${awayAbbr} ${awayPctNum.toFixed(1)}% (${awayML})`;
         } else if (spreadText) {
             impliedLine = `Market pricing anchored on ${spreadText}`;
         } else {
@@ -126,6 +128,13 @@
         ];
 
         const frontOfficeSupported = FRONT_OFFICE_LEAGUES.has(leagueId);
+        const verdictBadge = String(
+            p.verdictTag ||
+            p.verdict_tag ||
+            p.verdict ||
+            (frontOfficeSupported ? `${leagueLabel} VALUE CHECK` : `${leagueLabel} QUANT SIGNAL`)
+        ).toUpperCase();
+
         const defaultBullets = [
             { label: 'IMPLIED PROBABILITY', text: impliedLine },
             { label: 'MATCHUP EDGE', text: `${awayAbbr} efficiency split vs ${homeAbbr} home leverage` },
@@ -175,6 +184,12 @@
             statusText,
             spreadText,
             overUnder,
+            impliedProb: {
+                awayPct: awayPctNum,
+                homePct: homePctNum,
+                summary: impliedLine
+            },
+            verdictBadge,
             broadcast: p.broadcast || '',
             venue: p.venue || '',
             audioUrl: p.audioUrl || p.audio_url || '',
@@ -193,13 +208,66 @@
         return `/${clean}/`;
     }
 
-    function getActiveSpeakerAtTime(currentTimeSec, durationSec, dialogue) {
+    function getBroadcastDirectorState(currentTimeSec, durationSec, dialogue) {
         const turns = Array.isArray(dialogue) && dialogue.length > 0 ? dialogue : [{ speaker: 'TONY' }, { speaker: 'MARCUS' }];
         const total = Math.max(1, Number(durationSec) || DEFAULT_DURATION_SECONDS);
         const clamped = Math.max(0, Math.min(total - 0.001, Number(currentTimeSec) || 0));
-        const idx = Math.min(turns.length - 1, Math.floor((clamped / total) * turns.length));
-        const spk = String(turns[idx]?.speaker || 'TONY').toUpperCase();
-        return spk.includes('MARCUS') ? 'MARCUS' : 'TONY';
+        const count = turns.length;
+        const turnDuration = total / count;
+        const turnIndex = Math.min(count - 1, Math.floor(clamped / turnDuration));
+        const turnStart = turnIndex * turnDuration;
+        const turnElapsed = Math.max(0, clamped - turnStart);
+        const spk = String(turns[turnIndex]?.speaker || 'TONY').toUpperCase();
+        const activeSpeaker = spk.includes('MARCUS') ? 'MARCUS' : 'TONY';
+
+        let shot = 'WIDE';
+        if (count >= 3) {
+            if (turnIndex === 0 || turnIndex === count - 1) {
+                shot = 'WIDE';
+            } else {
+                shot = activeSpeaker === 'MARCUS' ? 'MARCUS_CU' : 'TONY_CU';
+            }
+        } else if (count === 2) {
+            if (turnIndex === 0) {
+                shot = turnElapsed < Math.min(3.0, turnDuration * 0.25)
+                    ? 'WIDE'
+                    : (activeSpeaker === 'MARCUS' ? 'MARCUS_CU' : 'TONY_CU');
+            } else {
+                const remainingTotal = total - clamped;
+                shot = (total >= 12 && remainingTotal <= 3.5)
+                    ? 'WIDE'
+                    : (activeSpeaker === 'MARCUS' ? 'MARCUS_CU' : 'TONY_CU');
+            }
+        } else {
+            shot = turnElapsed < Math.min(3.0, turnDuration * 0.25)
+                ? 'WIDE'
+                : (activeSpeaker === 'MARCUS' ? 'MARCUS_CU' : 'TONY_CU');
+        }
+
+        let isCutaway = false;
+        if (turnDuration > 6) {
+            if (turnDuration >= 10) {
+                const cyclePos = turnElapsed % 9;
+                isCutaway = cyclePos >= 6 && (turnDuration - turnElapsed) >= 1.0;
+            } else {
+                const cutStart = Math.max(2.5, turnDuration - 4.0);
+                isCutaway = turnElapsed >= cutStart && turnElapsed < (cutStart + 3.0);
+            }
+        }
+
+        return {
+            turnIndex,
+            turnCount: count,
+            turnDuration,
+            turnElapsed,
+            activeSpeaker,
+            shot,
+            isCutaway
+        };
+    }
+
+    function getActiveSpeakerAtTime(currentTimeSec, durationSec, dialogue) {
+        return getBroadcastDirectorState(currentTimeSec, durationSec, dialogue).activeSpeaker;
     }
 
     function resolveStudioAssetPrefix(pathname) {
@@ -225,7 +293,8 @@
         lastTickMs: 0,
         deskImageFailed: false,
         marcusVideoFailed: false,
-        tonyVideoFailed: false
+        tonyVideoFailed: false,
+        lastDirectorCutKey: null
     };
 
     function detectStripeCheckoutUrl(email) {
@@ -303,15 +372,18 @@
                 50% { transform: scale(1.045) translate3d(0px, -2px, 0); }
             }
             .bs-camera-layer {
-                transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+                transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
                 transform-origin: center center;
                 will-change: transform;
             }
-            .bs-camera-marcus {
-                transform: scale(1.055) translate3d(1.4%, 0.6%, 0);
+            .bs-camera-wide {
+                transform: scale(1) translate3d(0, 0, 0);
             }
             .bs-camera-tony {
-                transform: scale(1.055) translate3d(-1.4%, 0.6%, 0);
+                transform: scale(1.38) translate(-16%, 4%);
+            }
+            .bs-camera-marcus {
+                transform: scale(1.38) translate(16%, 4%);
             }
             .bs-camera-live-ambient {
                 animation: bsCameraBreathe 9s ease-in-out infinite;
@@ -462,6 +534,85 @@
         `;
     }
 
+    function buildTelemetryCutawayHtml(payload) {
+        const awayLogo = payload.away.logo
+            ? `<img src="${escapeStudioHtml(payload.away.logo)}" alt="${escapeStudioHtml(payload.away.abbr)}" class="w-8 h-8 sm:w-12 sm:h-12 object-contain drop-shadow-[0_0_14px_rgba(255,255,255,0.28)]" onerror="this.style.display='none'">`
+            : `<span class="w-8 h-8 sm:w-12 sm:h-12 rounded-full bg-white/10 border border-white/20 flex items-center justify-center font-mono text-xs sm:text-sm font-black text-cyanAccent">${escapeStudioHtml(payload.away.abbr.slice(0, 3))}</span>`;
+        const homeLogo = payload.home.logo
+            ? `<img src="${escapeStudioHtml(payload.home.logo)}" alt="${escapeStudioHtml(payload.home.abbr)}" class="w-8 h-8 sm:w-12 sm:h-12 object-contain drop-shadow-[0_0_14px_rgba(255,255,255,0.28)]" onerror="this.style.display='none'">`
+            : `<span class="w-8 h-8 sm:w-12 sm:h-12 rounded-full bg-white/10 border border-white/20 flex items-center justify-center font-mono text-xs sm:text-sm font-black text-neon">${escapeStudioHtml(payload.home.abbr.slice(0, 3))}</span>`;
+
+        const spreadDisplay = payload.spreadText || 'PK / EVEN';
+        const totalDisplay = payload.overUnder !== null && payload.overUnder !== undefined && payload.overUnder !== ''
+            ? `O/U ${payload.overUnder}`
+            : 'LIVE TOTAL';
+
+        const hasPct = payload.impliedProb && payload.impliedProb.awayPct !== null && payload.impliedProb.homePct !== null;
+        const awayPct = hasPct ? payload.impliedProb.awayPct : 50;
+        const homePct = hasPct ? payload.impliedProb.homePct : 50;
+        const probText = hasPct
+            ? `${payload.away.abbr} ${awayPct.toFixed(1)}% vs ${payload.home.abbr} ${homePct.toFixed(1)}%`
+            : (payload.impliedProb?.summary || `${payload.away.abbr} @ ${payload.home.abbr} MODEL SPLIT`);
+
+        return `
+            <div class="w-full h-full bg-[#040a14]/96 backdrop-blur-xl flex flex-col justify-between p-3 sm:p-5 relative overflow-hidden">
+                <div class="absolute inset-0 opacity-15 pointer-events-none" style="background-image: linear-gradient(rgba(6,182,212,0.35) 1px, transparent 1px), linear-gradient(90deg, rgba(6,182,212,0.35) 1px, transparent 1px); background-size: 24px 24px;"></div>
+
+                <!-- Header Bar -->
+                <div class="relative z-10 flex items-center justify-between gap-2 border-b border-white/10 pb-1.5 sm:pb-2">
+                    <div class="inline-flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-cyanAccent animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.9)]"></span>
+                        <span class="font-mono text-[9px] sm:text-xs font-black text-cyanAccent uppercase tracking-widest">LIVE TELEMETRY GRAPHIC</span>
+                    </div>
+                    <span class="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-neon/15 border border-neon/45 font-mono text-[8px] sm:text-[10px] font-black text-neon uppercase tracking-wider truncate">
+                        ${escapeStudioHtml(payload.verdictBadge)}
+                    </span>
+                </div>
+
+                <!-- Matchup Centerpiece -->
+                <div class="relative z-10 grid grid-cols-3 items-center gap-2 my-auto py-1 sm:py-2">
+                    <div class="flex flex-col items-center text-center gap-1">
+                        ${awayLogo}
+                        <div class="font-heading font-black text-xs sm:text-base text-white tracking-wide">${escapeStudioHtml(payload.away.abbr)}</div>
+                        <div class="font-mono text-[10px] sm:text-sm font-black text-cyanAccent">${escapeStudioHtml(payload.away.score)}</div>
+                    </div>
+
+                    <div class="flex flex-col items-center text-center gap-1 sm:gap-1.5">
+                        <div class="px-2 py-0.5 rounded bg-white/10 border border-white/15 font-mono text-[8px] sm:text-[10px] font-bold text-slate-300 uppercase">
+                            ${escapeStudioHtml(payload.statusShort)}
+                        </div>
+                        <div class="grid grid-cols-1 gap-1 w-full">
+                            <div class="px-2 py-0.5 sm:py-1 rounded-lg bg-black/55 border border-cyanAccent/30 font-mono text-[8px] sm:text-[11px] font-bold text-white truncate">
+                                ${escapeStudioHtml(spreadDisplay)}
+                            </div>
+                            <div class="px-2 py-0.5 sm:py-1 rounded-lg bg-black/55 border border-white/15 font-mono text-[8px] sm:text-[11px] font-bold text-amber-300 truncate">
+                                ${escapeStudioHtml(totalDisplay)}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col items-center text-center gap-1">
+                        ${homeLogo}
+                        <div class="font-heading font-black text-xs sm:text-base text-white tracking-wide">${escapeStudioHtml(payload.home.abbr)}</div>
+                        <div class="font-mono text-[10px] sm:text-sm font-black text-neon">${escapeStudioHtml(payload.home.score)}</div>
+                    </div>
+                </div>
+
+                <!-- Implied Win Probability Bar -->
+                <div class="relative z-10 rounded-xl bg-black/60 border border-white/10 p-2 sm:p-2.5">
+                    <div class="flex items-center justify-between gap-2 font-mono text-[8px] sm:text-[10px] font-bold uppercase tracking-wider mb-1">
+                        <span class="text-slate-400">IMPLIED WIN PROBABILITY</span>
+                        <span class="text-white truncate">${escapeStudioHtml(probText)}</span>
+                    </div>
+                    <div class="w-full h-1.5 sm:h-2 rounded-full bg-white/10 overflow-hidden flex">
+                        <div class="h-full bg-cyanAccent transition-all duration-500" style="width: ${awayPct}%"></div>
+                        <div class="h-full bg-neon transition-all duration-500" style="width: ${homePct}%"></div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
     function renderBroadcastStudioModal(payload) {
         const container = document.getElementById('broadcast-studio-content');
         if (!container) return;
@@ -547,7 +698,7 @@
             <!-- 16:9 Studio Desk Stage -->
             <div id="bs-studio-stage" class="relative w-full aspect-video rounded-2xl overflow-hidden border border-cyanAccent/35 bg-gradient-to-br from-[#07111e] via-[#0a0a0a] to-[#06151c] shadow-[0_0_32px_rgba(6,182,212,0.16)]">
                 <!-- Live Camera Motion Layer -->
-                <div id="bs-studio-camera-layer" class="bs-camera-layer relative w-full h-full">
+                <div id="bs-studio-camera-layer" class="bs-camera-layer bs-camera-wide relative w-full h-full">
                     <!-- Cybersecurity Fallback Studio Backdrop (visible if studio-desk.png missing) -->
                     <div id="bs-studio-fallback-bg" class="hidden absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(6,182,212,0.22),transparent_55%),linear-gradient(135deg,#040a14_0%,#0a0a0a_50%,#041714_100%)]">
                         <div class="absolute inset-0 opacity-20" style="background-image: linear-gradient(rgba(6,182,212,0.25) 1px, transparent 1px), linear-gradient(90deg, rgba(6,182,212,0.25) 1px, transparent 1px); background-size: 28px 28px;"></div>
@@ -579,7 +730,7 @@
                         muted
                         playsinline
                         preload="auto"
-                        class="absolute inset-0 z-10 w-full h-full object-cover opacity-0 pointer-events-none transition-opacity duration-300"
+                        class="absolute inset-0 z-10 w-full h-full object-cover opacity-0 pointer-events-none transition-opacity duration-200"
                     ></video>
                     <video
                         id="bs-video-tony"
@@ -588,27 +739,32 @@
                         muted
                         playsinline
                         preload="auto"
-                        class="absolute inset-0 z-10 w-full h-full object-cover opacity-0 pointer-events-none transition-opacity duration-300"
+                        class="absolute inset-0 z-10 w-full h-full object-cover opacity-0 pointer-events-none transition-opacity duration-200"
                     ></video>
                 </div>
 
                 <!-- Dynamic Speaker Spotlight / Broadcast Vignette -->
-                <div id="bs-studio-spotlight" class="absolute inset-0 pointer-events-none transition-all duration-700 z-[15]" style="background: radial-gradient(circle at 50% 45%, transparent 45%, rgba(2,6,23,0.45) 100%);"></div>
+                <div id="bs-studio-spotlight" class="absolute inset-0 pointer-events-none transition-all duration-300 z-[15]" style="background: radial-gradient(circle at 50% 45%, transparent 45%, rgba(2,6,23,0.45) 100%);"></div>
 
-                <!-- Center Broadcast Monitor Overlay (z-20) -->
-                <div id="bs-center-monitor" class="absolute left-[31%] right-[31%] top-[14%] bottom-[38%] z-20 pointer-events-auto">
+                <!-- Center Broadcast Monitor Overlay (z-20, shown on wide two-shots) -->
+                <div id="bs-center-monitor" class="absolute left-[31%] right-[31%] top-[14%] bottom-[38%] z-20 pointer-events-auto transition-opacity duration-200">
                     ${buildCenterMonitorHtml(payload)}
                 </div>
 
                 <!-- Compact ON MIC / SPEAKING Glow Pills Above Printed Desk Nameplates (z-20) -->
-                <div id="bs-pill-marcus" class="bs-mic-pill-idle absolute left-[9%] sm:left-[14%] bottom-[17%] sm:bottom-[19%] px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#07111e]/90 border border-cyanAccent/45 backdrop-blur-md inline-flex items-center gap-1.5 transition-all duration-300 z-20 pointer-events-none">
+                <div id="bs-pill-marcus" class="bs-mic-pill-idle absolute left-[9%] sm:left-[14%] bottom-[17%] sm:bottom-[19%] px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#07111e]/90 border border-cyanAccent/45 backdrop-blur-md inline-flex items-center gap-1.5 transition-all duration-200 z-20 pointer-events-none">
                     <span id="bs-marcus-live-dot" class="w-1.5 h-1.5 rounded-full bg-slate-500 shrink-0"></span>
                     <span id="bs-marcus-mic-label" class="font-mono text-[7px] sm:text-[9px] font-black text-slate-300 uppercase tracking-widest whitespace-nowrap">ON MIC</span>
                 </div>
 
-                <div id="bs-pill-tony" class="bs-mic-pill-idle absolute right-[9%] sm:right-[14%] bottom-[17%] sm:bottom-[19%] px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#07111e]/90 border border-neon/40 backdrop-blur-md inline-flex items-center gap-1.5 transition-all duration-300 z-20 pointer-events-none">
+                <div id="bs-pill-tony" class="bs-mic-pill-idle absolute right-[9%] sm:right-[14%] bottom-[17%] sm:bottom-[19%] px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#07111e]/90 border border-neon/40 backdrop-blur-md inline-flex items-center gap-1.5 transition-all duration-200 z-20 pointer-events-none">
                     <span id="bs-tony-live-dot" class="w-1.5 h-1.5 rounded-full bg-slate-500 shrink-0"></span>
                     <span id="bs-tony-mic-label" class="font-mono text-[7px] sm:text-[9px] font-black text-slate-300 uppercase tracking-widest whitespace-nowrap">ON MIC</span>
+                </div>
+
+                <!-- Full-Stage LIVE TELEMETRY GRAPHIC Cutaway Overlay (z-30, hides >6s loops) -->
+                <div id="bs-telemetry-cutaway" class="absolute inset-0 z-30 opacity-0 pointer-events-none transition-opacity duration-200">
+                    ${buildTelemetryCutawayHtml(payload)}
                 </div>
             </div>
 
@@ -952,10 +1108,13 @@
                 : `WATCH BRIEFING (${durStr})`;
         }
 
-        // ON MIC glow pills, camera motion, spotlight shift, video loop crossfade & transcript highlight
-        const activeSpk = studioState.isPlaying && studioState.payload
-            ? getActiveSpeakerAtTime(studioState.currentTime, studioState.duration, studioState.payload.dialogue)
+        // Multi-camera director framing, cutaway & transcript highlight
+        const director = studioState.isPlaying && studioState.payload
+            ? getBroadcastDirectorState(studioState.currentTime, studioState.duration, studioState.payload.dialogue)
             : null;
+        const activeSpk = director ? director.activeSpeaker : null;
+        const activeShot = director ? director.shot : 'WIDE';
+        const isCutaway = director ? director.isCutaway : false;
 
         const marcusPill = document.getElementById('bs-pill-marcus');
         const tonyPill = document.getElementById('bs-pill-tony');
@@ -965,6 +1124,11 @@
         const tonyLabel = document.getElementById('bs-tony-mic-label');
 
         if (marcusPill && tonyPill) {
+            const hideMarcusPill = isCutaway || (studioState.isPlaying && activeShot === 'TONY_CU');
+            const hideTonyPill = isCutaway || (studioState.isPlaying && activeShot === 'MARCUS_CU');
+            marcusPill.classList.toggle('hidden', hideMarcusPill);
+            tonyPill.classList.toggle('hidden', hideTonyPill);
+
             marcusPill.classList.toggle('bs-mic-pill-active-marcus', activeSpk === 'MARCUS');
             marcusPill.classList.toggle('bs-mic-pill-idle', activeSpk !== 'MARCUS');
             tonyPill.classList.toggle('bs-mic-pill-active-tony', activeSpk === 'TONY');
@@ -983,34 +1147,64 @@
         if (marcusLabel) marcusLabel.textContent = activeSpk === 'MARCUS' ? 'SPEAKING' : 'ON MIC';
         if (tonyLabel) tonyLabel.textContent = activeSpk === 'TONY' ? 'SPEAKING' : 'ON MIC';
 
-        // Camera zoom/pan & spotlight vignette toward active host
+        // Multi-camera framing & center monitor visibility
         const camLayer = document.getElementById('bs-studio-camera-layer');
         if (camLayer) {
-            camLayer.classList.toggle('bs-camera-marcus', studioState.isPlaying && activeSpk === 'MARCUS');
-            camLayer.classList.toggle('bs-camera-tony', studioState.isPlaying && activeSpk === 'TONY');
-            camLayer.classList.toggle('bs-camera-live-ambient', studioState.isPlaying && !activeSpk);
+            const isTonyCu = studioState.isPlaying && !isCutaway && activeShot === 'TONY_CU';
+            const isMarcusCu = studioState.isPlaying && !isCutaway && activeShot === 'MARCUS_CU';
+            const isWide = !isTonyCu && !isMarcusCu;
+            camLayer.classList.toggle('bs-camera-wide', isWide);
+            camLayer.classList.toggle('bs-camera-tony', isTonyCu);
+            camLayer.classList.toggle('bs-camera-marcus', isMarcusCu);
         }
+
+        const centerMonitor = document.getElementById('bs-center-monitor');
+        if (centerMonitor) {
+            const showCenterMonitor = !isCutaway && (!studioState.isPlaying || activeShot === 'WIDE');
+            centerMonitor.classList.toggle('opacity-100', showCenterMonitor);
+            centerMonitor.classList.toggle('pointer-events-auto', showCenterMonitor);
+            centerMonitor.classList.toggle('opacity-0', !showCenterMonitor);
+            centerMonitor.classList.toggle('pointer-events-none', !showCenterMonitor);
+        }
+
+        const telemetryOverlay = document.getElementById('bs-telemetry-cutaway');
+        if (telemetryOverlay) {
+            telemetryOverlay.classList.toggle('opacity-100', Boolean(studioState.isPlaying && isCutaway));
+            telemetryOverlay.classList.toggle('opacity-0', !Boolean(studioState.isPlaying && isCutaway));
+        }
+
         const spotlightEl = document.getElementById('bs-studio-spotlight');
         if (spotlightEl) {
-            if (!studioState.isPlaying) {
+            if (!studioState.isPlaying || activeShot === 'WIDE' || isCutaway) {
                 spotlightEl.style.background = 'radial-gradient(circle at 50% 45%, transparent 45%, rgba(2,6,23,0.45) 100%)';
             } else if (activeSpk === 'MARCUS') {
-                spotlightEl.style.background = 'radial-gradient(circle at 26% 45%, rgba(6,182,212,0.12) 0%, transparent 42%, rgba(2,6,23,0.68) 100%)';
+                spotlightEl.style.background = 'radial-gradient(circle at 32% 45%, rgba(6,182,212,0.12) 0%, transparent 48%, rgba(2,6,23,0.68) 100%)';
             } else {
-                spotlightEl.style.background = 'radial-gradient(circle at 74% 45%, rgba(57,255,20,0.10) 0%, transparent 42%, rgba(2,6,23,0.68) 100%)';
+                spotlightEl.style.background = 'radial-gradient(circle at 68% 45%, rgba(57,255,20,0.10) 0%, transparent 48%, rgba(2,6,23,0.68) 100%)';
             }
         }
 
-        // Video loop crossfade synced to active speaker
+        // Video loop crossfade + fresh currentTime=0 cut reset
         const marcusVid = document.getElementById('bs-video-marcus');
         const tonyVid = document.getElementById('bs-video-tony');
-        const showMarcusVid = studioState.isPlaying && activeSpk === 'MARCUS' && !studioState.marcusVideoFailed && Boolean(marcusVid);
-        const showTonyVid = studioState.isPlaying && activeSpk === 'TONY' && !studioState.tonyVideoFailed && Boolean(tonyVid);
+        const cutKey = studioState.isPlaying && director
+            ? `${director.turnIndex}:${activeShot}:${isCutaway ? 'cut' : activeSpk}`
+            : null;
+        const didCut = cutKey !== null && cutKey !== studioState.lastDirectorCutKey;
+        if (didCut) {
+            studioState.lastDirectorCutKey = cutKey;
+        }
+
+        const showMarcusVid = studioState.isPlaying && !isCutaway && activeSpk === 'MARCUS' && !studioState.marcusVideoFailed && Boolean(marcusVid);
+        const showTonyVid = studioState.isPlaying && !isCutaway && activeSpk === 'TONY' && !studioState.tonyVideoFailed && Boolean(tonyVid);
 
         if (marcusVid && !studioState.marcusVideoFailed) {
             marcusVid.classList.toggle('opacity-100', showMarcusVid);
             marcusVid.classList.toggle('opacity-0', !showMarcusVid);
             if (showMarcusVid) {
+                if (didCut) {
+                    try { marcusVid.currentTime = 0; } catch (e) {}
+                }
                 if (marcusVid.paused) {
                     try {
                         const p = marcusVid.play();
@@ -1025,6 +1219,9 @@
             tonyVid.classList.toggle('opacity-100', showTonyVid);
             tonyVid.classList.toggle('opacity-0', !showTonyVid);
             if (showTonyVid) {
+                if (didCut) {
+                    try { tonyVid.currentTime = 0; } catch (e) {}
+                }
                 if (tonyVid.paused) {
                     try {
                         const p = tonyVid.play();
@@ -1037,8 +1234,9 @@
         }
 
         document.querySelectorAll('#bs-transcript-turns [data-bs-speaker]').forEach((el) => {
-            const spk = el.getAttribute('data-bs-speaker');
-            if (activeSpk && spk === activeSpk) {
+            const idx = Number(el.getAttribute('data-bs-turn'));
+            const isActiveTurn = director ? idx === director.turnIndex : false;
+            if (isActiveTurn) {
                 el.classList.add('bg-white/10', 'border-cyanAccent/35');
                 el.classList.remove('border-transparent');
             } else {
@@ -1172,6 +1370,7 @@
 
     function pauseStudioPlayback() {
         studioState.isPlaying = false;
+        studioState.lastDirectorCutKey = null;
         const audio = document.getElementById('bs-audio-el');
         if (audio && !audio.paused) {
             try { audio.pause(); } catch (e) {}
@@ -1230,6 +1429,7 @@
             studioState.previewGateHit = false;
             studioState.marcusVideoFailed = false;
             studioState.tonyVideoFailed = false;
+            studioState.lastDirectorCutKey = null;
 
             renderBroadcastStudioModal(payload);
 
@@ -1279,6 +1479,7 @@
         impliedProbPct,
         normalizeStudioPayload,
         getFrontOfficeRoute,
+        getBroadcastDirectorState,
         getActiveSpeakerAtTime,
         resolveStudioAssetPrefix
     };
