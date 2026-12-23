@@ -56,7 +56,7 @@ test('formatStudioTime and getActiveSpeakerAtTime behave deterministically', () 
 
 test('dashboard.html and live-bridge.js wire Broadcast Studio properly', () => {
     const dashHtml = fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8');
-    assert.match(dashHtml, /<script src="assets\/js\/broadcast-studio\.js"><\/script>/);
+    assert.match(dashHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=3"><\/script>/);
 
     const bridgeJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'live-bridge.js'), 'utf8');
     assert.match(bridgeJs, /window\.triggerBridgeStudio/);
@@ -64,13 +64,18 @@ test('dashboard.html and live-bridge.js wire Broadcast Studio properly', () => {
     assert.match(bridgeJs, /\[ &#127897;&#65039; STUDIO \]/);
 });
 
-test('broadcast-studio.js uses native audio, mic pills, and video loop layers without doubled plates', () => {
+test('broadcast-studio.js uses direct MP3 audio, zero blob fallback, mic pills, and z-indexed video loops', () => {
     const studioJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'broadcast-studio.js'), 'utf8');
 
-    // Native audio playback without CORS MediaElementSource muting
+    // Zero blob: / createObjectURL / createMediaElementSource
     assert.doesNotMatch(studioJs, /createMediaElementSource/);
+    assert.doesNotMatch(studioJs, /createObjectURL/);
+    assert.doesNotMatch(studioJs, /createSyntheticStudioAudioUrl/);
     assert.doesNotMatch(studioJs, /<audio[^>]*crossorigin/i);
+    assert.match(studioJs, /audio\.removeAttribute\('crossorigin'\)/);
     assert.match(studioJs, /audio\.volume\s*=\s*1\.0/);
+    assert.match(studioJs, /Direct MP3 URL:/);
+    assert.match(studioJs, /Audio briefing unavailable/);
 
     // Compact ON MIC / SPEAKING pills without doubled lower-third host plates
     assert.match(studioJs, /id="bs-pill-marcus"/);
@@ -78,9 +83,15 @@ test('broadcast-studio.js uses native audio, mic pills, and video loop layers wi
     assert.doesNotMatch(studioJs, /id="bs-chyron-marcus"/);
     assert.doesNotMatch(studioJs, /id="bs-chyron-tony"/);
 
-    // Video loops & studio camera motion
+    // Video loops & z-index stack
     assert.match(studioJs, /assets\/video\/marcus_speaking\.mp4/);
     assert.match(studioJs, /assets\/video\/tony_speaking\.mp4/);
     assert.match(studioJs, /bs-camera-marcus/);
     assert.match(studioJs, /bs-camera-tony/);
+
+    // SW cache version & media bypass
+    const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+    assert.match(swJs, /terminal-arcade-cache-v2/);
+    assert.match(swJs, /\.mp4/);
+    assert.match(swJs, /\.mp3/);
 });

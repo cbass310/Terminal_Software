@@ -177,7 +177,7 @@
             overUnder,
             broadcast: p.broadcast || '',
             venue: p.venue || '',
-            audioUrl: p.audioUrl || '',
+            audioUrl: p.audioUrl || p.audio_url || '',
             durationSec,
             dialogue,
             bullets,
@@ -221,7 +221,6 @@
         isOperator: false,
         userEmail: '',
         previewGateHit: false,
-        synthBlobUrl: null,
         rafId: null,
         lastTickMs: 0,
         deskImageFailed: false,
@@ -292,56 +291,6 @@
             studioState.previewGateHit = false;
         }
         syncStudioTierBanner();
-    }
-
-    /**
-     * Build a silent/subtle studio-pad WAV Blob URL of `durationSec` seconds so
-     * native HTML5 <audio> provides real currentTime, seeking,
-     * and speaker-cadence waveform sync even when no external audioUrl is passed.
-     */
-    function createSyntheticStudioAudioUrl(durationSec) {
-        if (typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
-            return '';
-        }
-        try {
-            const sampleRate = 8000;
-            const secs = Math.max(15, Math.min(90, Math.round(Number(durationSec) || DEFAULT_DURATION_SECONDS)));
-            const numSamples = sampleRate * secs;
-            const buffer = new ArrayBuffer(44 + numSamples * 2);
-            const view = new DataView(buffer);
-
-            const writeStr = (offset, str) => {
-                for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
-            };
-            writeStr(0, 'RIFF');
-            view.setUint32(4, 36 + numSamples * 2, true);
-            writeStr(8, 'WAVE');
-            writeStr(12, 'fmt ');
-            view.setUint32(16, 16, true);
-            view.setUint16(20, 1, true);
-            view.setUint16(22, 1, true);
-            view.setUint32(24, sampleRate, true);
-            view.setUint32(28, sampleRate * 2, true);
-            view.setUint16(32, 2, true);
-            view.setUint16(34, 16, true);
-            writeStr(36, 'data');
-            view.setUint32(40, numSamples * 2, true);
-
-            // Subtle ambient studio room-tone harmonic bed (-34dB)
-            for (let i = 0; i < numSamples; i++) {
-                const t = i / sampleRate;
-                const env = Math.min(1, t * 2) * Math.min(1, (secs - t) * 2);
-                const pulse = 0.55 + 0.45 * Math.sin(2 * Math.PI * 1.4 * t);
-                const wave = Math.sin(2 * Math.PI * 110 * t) * 0.6 + Math.sin(2 * Math.PI * 165 * t) * 0.4;
-                const sample = Math.round(wave * pulse * env * 420);
-                view.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, sample)), true);
-            }
-
-            const blob = new Blob([buffer], { type: 'audio/wav' });
-            return URL.createObjectURL(blob);
-        } catch (e) {
-            return '';
-        }
     }
 
     function ensureStudioStyles() {
@@ -613,16 +562,16 @@
                         </div>
                     </div>
 
-                    <!-- Studio Desk Image -->
+                    <!-- Studio Desk Image (z-0 base fallback) -->
                     <img
                         id="bs-studio-desk-img"
                         src="${escapeStudioHtml(deskSrc)}"
                         alt="Terminal A.I. Broadcast Studio Desk"
-                        class="w-full h-full object-cover select-none"
+                        class="relative z-0 w-full h-full object-cover select-none"
                         onerror="this.style.display='none'; var fb = document.getElementById('bs-studio-fallback-bg'); if (fb) fb.classList.remove('hidden');"
                     >
 
-                    <!-- Host Speaking Video Loop Layers (gracefully hidden on 404) -->
+                    <!-- Host Speaking Video Loop Layers (z-10, gracefully hidden on 404) -->
                     <video
                         id="bs-video-marcus"
                         src="${escapeStudioHtml(marcusVideoSrc)}"
@@ -630,7 +579,7 @@
                         muted
                         playsinline
                         preload="auto"
-                        class="absolute inset-0 w-full h-full object-cover opacity-0 pointer-events-none transition-opacity duration-500"
+                        class="absolute inset-0 z-10 w-full h-full object-cover opacity-0 pointer-events-none transition-opacity duration-300"
                     ></video>
                     <video
                         id="bs-video-tony"
@@ -639,25 +588,25 @@
                         muted
                         playsinline
                         preload="auto"
-                        class="absolute inset-0 w-full h-full object-cover opacity-0 pointer-events-none transition-opacity duration-500"
+                        class="absolute inset-0 z-10 w-full h-full object-cover opacity-0 pointer-events-none transition-opacity duration-300"
                     ></video>
                 </div>
 
                 <!-- Dynamic Speaker Spotlight / Broadcast Vignette -->
-                <div id="bs-studio-spotlight" class="absolute inset-0 pointer-events-none transition-all duration-700 z-[5]" style="background: radial-gradient(circle at 50% 45%, transparent 45%, rgba(2,6,23,0.45) 100%);"></div>
+                <div id="bs-studio-spotlight" class="absolute inset-0 pointer-events-none transition-all duration-700 z-[15]" style="background: radial-gradient(circle at 50% 45%, transparent 45%, rgba(2,6,23,0.45) 100%);"></div>
 
-                <!-- Center Broadcast Monitor Overlay -->
-                <div id="bs-center-monitor" class="absolute left-[31%] right-[31%] top-[14%] bottom-[38%] z-10 pointer-events-auto">
+                <!-- Center Broadcast Monitor Overlay (z-20) -->
+                <div id="bs-center-monitor" class="absolute left-[31%] right-[31%] top-[14%] bottom-[38%] z-20 pointer-events-auto">
                     ${buildCenterMonitorHtml(payload)}
                 </div>
 
-                <!-- Compact ON MIC / SPEAKING Glow Pills Above Printed Desk Nameplates -->
-                <div id="bs-pill-marcus" class="bs-mic-pill-idle absolute left-[9%] sm:left-[14%] bottom-[17%] sm:bottom-[19%] px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#07111e]/90 border border-cyanAccent/45 backdrop-blur-md inline-flex items-center gap-1.5 transition-all duration-300 z-10 pointer-events-none">
+                <!-- Compact ON MIC / SPEAKING Glow Pills Above Printed Desk Nameplates (z-20) -->
+                <div id="bs-pill-marcus" class="bs-mic-pill-idle absolute left-[9%] sm:left-[14%] bottom-[17%] sm:bottom-[19%] px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#07111e]/90 border border-cyanAccent/45 backdrop-blur-md inline-flex items-center gap-1.5 transition-all duration-300 z-20 pointer-events-none">
                     <span id="bs-marcus-live-dot" class="w-1.5 h-1.5 rounded-full bg-slate-500 shrink-0"></span>
                     <span id="bs-marcus-mic-label" class="font-mono text-[7px] sm:text-[9px] font-black text-slate-300 uppercase tracking-widest whitespace-nowrap">ON MIC</span>
                 </div>
 
-                <div id="bs-pill-tony" class="bs-mic-pill-idle absolute right-[9%] sm:right-[14%] bottom-[17%] sm:bottom-[19%] px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#07111e]/90 border border-neon/40 backdrop-blur-md inline-flex items-center gap-1.5 transition-all duration-300 z-10 pointer-events-none">
+                <div id="bs-pill-tony" class="bs-mic-pill-idle absolute right-[9%] sm:right-[14%] bottom-[17%] sm:bottom-[19%] px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#07111e]/90 border border-neon/40 backdrop-blur-md inline-flex items-center gap-1.5 transition-all duration-300 z-20 pointer-events-none">
                     <span id="bs-tony-live-dot" class="w-1.5 h-1.5 rounded-full bg-slate-500 shrink-0"></span>
                     <span id="bs-tony-mic-label" class="font-mono text-[7px] sm:text-[9px] font-black text-slate-300 uppercase tracking-widest whitespace-nowrap">ON MIC</span>
                 </div>
@@ -666,6 +615,7 @@
             <!-- Live Audio-Reactive Waveform & Controls -->
             <div class="mt-3 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 p-3">
                 <audio id="bs-audio-el" preload="metadata" class="hidden"></audio>
+                <div id="bs-audio-status-msg" class="hidden mb-2 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 font-mono text-[10px] text-amber-300"></div>
 
                 <div class="relative w-full h-11 rounded-xl bg-black/60 border border-white/10 overflow-hidden mb-2.5 flex items-center justify-center">
                     <canvas id="bs-waveform-canvas" width="600" height="44" class="w-full h-full block"></canvas>
@@ -786,36 +736,47 @@
         wireStudioInteractiveControls(payload);
     }
 
+    function setAudioStatusMessage(message) {
+        const el = document.getElementById('bs-audio-status-msg');
+        if (!el) return;
+        if (message) {
+            el.textContent = message;
+            el.classList.remove('hidden');
+        } else {
+            el.textContent = '';
+            el.classList.add('hidden');
+        }
+    }
+
     function bindAudioElement(payload) {
         const audio = document.getElementById('bs-audio-el');
         if (!audio) return;
 
-        if (studioState.synthBlobUrl) {
-            try { URL.revokeObjectURL(studioState.synthBlobUrl); } catch (e) {}
-            studioState.synthBlobUrl = null;
-        }
-
-        let srcUrl = payload.audioUrl;
-        if (!srcUrl) {
-            srcUrl = createSyntheticStudioAudioUrl(payload.durationSec);
-            studioState.synthBlobUrl = srcUrl;
-        }
-
+        audio.removeAttribute('crossorigin');
         audio.muted = Boolean(studioState.isMuted);
         audio.volume = 1.0;
 
+        const srcUrl = String(payload.audioUrl || '').trim();
         if (srcUrl) {
+            setAudioStatusMessage('');
             audio.src = srcUrl;
+            audio.load();
+            console.log('[BroadcastStudio] Direct MP3 URL:', srcUrl);
+        } else {
+            audio.removeAttribute('src');
+            setAudioStatusMessage('Audio briefing unavailable');
         }
-        console.error('[BroadcastStudio] Audio source bound:', audio.src || '(none)');
 
         audio.onerror = (err) => {
+            const code = audio.error ? audio.error.code : null;
+            const message = audio.error ? audio.error.message : null;
             console.error('[BroadcastStudio] Audio playback error:', {
                 src: audio.src,
-                code: audio.error ? audio.error.code : null,
-                message: audio.error ? audio.error.message : null,
+                code,
+                message,
                 event: err
             });
+            setAudioStatusMessage(`Audio briefing unavailable${code ? ` (error code ${code})` : ''}`);
         };
 
         audio.onloadedmetadata = () => {
@@ -850,6 +811,9 @@
             marcusVid.muted = true;
             marcusVid.loop = true;
             marcusVid.playsInline = true;
+            marcusVid.oncanplay = () => {
+                if (studioState.isPlaying) syncPlaybackUI();
+            };
             marcusVid.onerror = () => {
                 studioState.marcusVideoFailed = true;
                 marcusVid.classList.add('hidden');
@@ -859,6 +823,9 @@
             tonyVid.muted = true;
             tonyVid.loop = true;
             tonyVid.playsInline = true;
+            tonyVid.oncanplay = () => {
+                if (studioState.isPlaying) syncPlaybackUI();
+            };
             tonyVid.onerror = () => {
                 studioState.tonyVideoFailed = true;
                 tonyVid.classList.add('hidden');
@@ -1037,24 +1004,34 @@
         // Video loop crossfade synced to active speaker
         const marcusVid = document.getElementById('bs-video-marcus');
         const tonyVid = document.getElementById('bs-video-tony');
-        const showMarcusVid = studioState.isPlaying && activeSpk === 'MARCUS' && !studioState.marcusVideoFailed && marcusVid && marcusVid.readyState >= 2;
-        const showTonyVid = studioState.isPlaying && activeSpk === 'TONY' && !studioState.tonyVideoFailed && tonyVid && tonyVid.readyState >= 2;
+        const showMarcusVid = studioState.isPlaying && activeSpk === 'MARCUS' && !studioState.marcusVideoFailed && Boolean(marcusVid);
+        const showTonyVid = studioState.isPlaying && activeSpk === 'TONY' && !studioState.tonyVideoFailed && Boolean(tonyVid);
 
         if (marcusVid && !studioState.marcusVideoFailed) {
-            marcusVid.classList.toggle('opacity-100', Boolean(showMarcusVid));
+            marcusVid.classList.toggle('opacity-100', showMarcusVid);
             marcusVid.classList.toggle('opacity-0', !showMarcusVid);
-            if (showMarcusVid && marcusVid.paused) {
-                try { const p = marcusVid.play(); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch (e) {}
-            } else if (!showMarcusVid && !marcusVid.paused) {
+            if (showMarcusVid) {
+                if (marcusVid.paused) {
+                    try {
+                        const p = marcusVid.play();
+                        if (p && typeof p.catch === 'function') p.catch(console.warn);
+                    } catch (e) {}
+                }
+            } else if (!marcusVid.paused) {
                 try { marcusVid.pause(); } catch (e) {}
             }
         }
         if (tonyVid && !studioState.tonyVideoFailed) {
-            tonyVid.classList.toggle('opacity-100', Boolean(showTonyVid));
+            tonyVid.classList.toggle('opacity-100', showTonyVid);
             tonyVid.classList.toggle('opacity-0', !showTonyVid);
-            if (showTonyVid && tonyVid.paused) {
-                try { const p = tonyVid.play(); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch (e) {}
-            } else if (!showTonyVid && !tonyVid.paused) {
+            if (showTonyVid) {
+                if (tonyVid.paused) {
+                    try {
+                        const p = tonyVid.play();
+                        if (p && typeof p.catch === 'function') p.catch(console.warn);
+                    } catch (e) {}
+                }
+            } else if (!tonyVid.paused) {
                 try { tonyVid.pause(); } catch (e) {}
             }
         }
@@ -1175,7 +1152,7 @@
         studioState.lastTickMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
         const audio = document.getElementById('bs-audio-el');
-        if (audio) {
+        if (audio && audio.getAttribute('src')) {
             try {
                 audio.muted = Boolean(studioState.isMuted);
                 audio.volume = 1.0;
@@ -1280,10 +1257,6 @@
             if (studioState.rafId && typeof cancelAnimationFrame === 'function') {
                 cancelAnimationFrame(studioState.rafId);
                 studioState.rafId = null;
-            }
-            if (studioState.synthBlobUrl) {
-                try { URL.revokeObjectURL(studioState.synthBlobUrl); } catch (e) {}
-                studioState.synthBlobUrl = null;
             }
             const modal = document.getElementById('broadcast-studio-modal');
             const shell = document.getElementById('broadcast-studio-shell');

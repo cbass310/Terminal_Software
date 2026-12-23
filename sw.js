@@ -1,6 +1,6 @@
 // Terminal Software & Terminal Arcade PWA Service Worker
 // Strategy: Network-Only for live APIs/auth, Network-First for HTML/JS/CSS, Instant Stale-While-Revalidate for Icons & Simulator JSON Data
-const CACHE_NAME = 'terminal-arcade-cache-v1';
+const CACHE_NAME = 'terminal-arcade-cache-v2';
 
 const CORE_SHELL_ASSETS = [
     '/favicon.svg',
@@ -36,7 +36,13 @@ function shouldBypassCache(url, request) {
     if (typeof self !== 'undefined' && self.location && url.origin !== self.location.origin) {
         return true;
     }
-    if ((url.pathname || '').startsWith('/api/')) {
+    const pathname = (url.pathname || '').toLowerCase();
+    if (
+        pathname.startsWith('/api/') ||
+        pathname.startsWith('/assets/video/') ||
+        pathname.endsWith('.mp4') ||
+        pathname.endsWith('.mp3')
+    ) {
         return true;
     }
     return false;
