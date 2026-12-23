@@ -674,11 +674,14 @@
     const previewFallbackByLeague = { nba: false, nfl: false, nhl: false };
     const loadPromisesByLeague = { nba: null, nfl: null, nhl: null };
 
+    const FLIP_WINDOW_MS = 72 * 60 * 60 * 1000;
+
     let allTeams = [];
     let isPreviewFallback = false;
     let activeConference = 'ALL';
     let activeVerdict = 'ALL';
     let playingTonightOnly = false;
+    let moversFlipsOnly = false;
     let activeSort = 'seed';
     let searchQuery = '';
     let selectedTeam = null;
@@ -964,6 +967,9 @@
                 ga_per_game: gaPerGame,
                 team_logo: raw.team_logo ? String(raw.team_logo).trim() : '',
                 verdict_tag: normalizeVerdict(raw),
+                prev_verdict_tag: raw.prev_verdict_tag ? normalizeVerdict({ verdict_tag: raw.prev_verdict_tag }) : null,
+                prev_seed: (raw.prev_seed !== null && raw.prev_seed !== undefined && Number.isFinite(Number(raw.prev_seed))) ? Number(raw.prev_seed) : null,
+                verdict_changed_at: raw.verdict_changed_at ? String(raw.verdict_changed_at).trim() : null,
                 trajectory: normalizeTrajectory(raw),
                 baseline_summary: String(raw.baseline_summary || 'Daily quantitative efficiency model active.'),
                 future_outlook: String(raw.future_outlook || 'Full front office Cup and playoff projection available for Operator members.'),
@@ -1014,6 +1020,9 @@
                 ppg: ppg,
                 opp_ppg: oppPpg,
                 verdict_tag: normalizeVerdict(raw),
+                prev_verdict_tag: raw.prev_verdict_tag ? normalizeVerdict({ verdict_tag: raw.prev_verdict_tag }) : null,
+                prev_seed: (raw.prev_seed !== null && raw.prev_seed !== undefined && Number.isFinite(Number(raw.prev_seed))) ? Number(raw.prev_seed) : null,
+                verdict_changed_at: raw.verdict_changed_at ? String(raw.verdict_changed_at).trim() : null,
                 trajectory: normalizeTrajectory(raw),
                 baseline_summary: String(raw.baseline_summary || 'Daily quantitative efficiency model active.'),
                 future_outlook: String(raw.future_outlook || 'Full front office playoff and futures projection available for Operator members.'),
@@ -1052,6 +1061,9 @@
             def_rating: defRating,
             net_rating: netRating,
             verdict_tag: normalizeVerdict(raw),
+            prev_verdict_tag: raw.prev_verdict_tag ? normalizeVerdict({ verdict_tag: raw.prev_verdict_tag }) : null,
+            prev_seed: (raw.prev_seed !== null && raw.prev_seed !== undefined && Number.isFinite(Number(raw.prev_seed))) ? Number(raw.prev_seed) : null,
+            verdict_changed_at: raw.verdict_changed_at ? String(raw.verdict_changed_at).trim() : null,
             trajectory: normalizeTrajectory(raw),
             baseline_summary: String(raw.baseline_summary || 'Daily quantitative efficiency model active.'),
             future_outlook: String(raw.future_outlook || 'Full front office trade and playoff projection available for Operator members.'),
@@ -1116,6 +1128,104 @@
             return '<span class="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-rose-400">▼ SLIDING</span>';
         }
         return '<span class="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400">● STEADY</span>';
+    }
+
+    function getSeedDelta(team) {
+        if (!team || team.prev_seed === null || team.prev_seed === undefined || team.seed === null || team.seed === undefined) {
+            return 0;
+        }
+        const prev = Number(team.prev_seed);
+        const curr = Number(team.seed);
+        if (!Number.isFinite(prev) || !Number.isFinite(curr)) return 0;
+        return Math.trunc(prev - curr);
+    }
+
+    function getSeedDeltaPillHtml(team) {
+        const delta = getSeedDelta(team);
+        if (delta === 0) return '';
+        if (delta > 0) {
+            return '<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 font-mono text-[9px] font-black uppercase tracking-wider shrink-0" title="Climbed ' + delta + ' seed' + (delta === 1 ? '' : 's') + ' from #' + escapeHtml(team.prev_seed) + '">▲ +' + delta + '</span>';
+        }
+        return '<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-400/45 text-rose-300 font-mono text-[9px] font-black uppercase tracking-wider shrink-0" title="Dropped ' + Math.abs(delta) + ' seed' + (Math.abs(delta) === 1 ? '' : 's') + ' from #' + escapeHtml(team.prev_seed) + '">▼ ' + delta + '</span>';
+    }
+
+    function isRecentFlip(team, nowMs) {
+        if (!team || !team.prev_verdict_tag || !team.verdict_tag || !team.verdict_changed_at) return false;
+        const prev = normalizeVerdict({ verdict_tag: team.prev_verdict_tag });
+        const curr = normalizeVerdict({ verdict_tag: team.verdict_tag });
+        if (!prev || !curr || prev === curr) return false;
+        const changedMs = Date.parse(String(team.verdict_changed_at));
+        if (!Number.isFinite(changedMs)) return false;
+        const refNow = Number.isFinite(nowMs) ? nowMs : Date.now();
+        const ageMs = refNow - changedMs;
+        return ageMs >= -300000 && ageMs <= FLIP_WINDOW_MS;
+    }
+
+    function isTeamMoverOrFlip(team, nowMs) {
+        return isRecentFlip(team, nowMs) || getSeedDelta(team) !== 0;
+    }
+
+    function formatRelativeFlipAge(isoTs, nowMs) {
+        if (!isoTs) return '';
+        const changedMs = Date.parse(String(isoTs));
+        if (!Number.isFinite(changedMs)) return '';
+        const refNow = Number.isFinite(nowMs) ? nowMs : Date.now();
+        const diffMs = Math.max(0, refNow - changedMs);
+        const mins = Math.floor(diffMs / 60000);
+        if (mins < 1) return 'Updated just now';
+        if (mins < 60) return `Updated ${mins}m ago`;
+        const hours = Math.floor(mins / 60);
+        if (hours < 24) return `Updated ${hours}h ago`;
+        const days = Math.floor(hours / 24);
+        return `Updated ${days}d ago`;
+    }
+
+    function getVerdictFlipBadgeHtml(team, nowMs) {
+        if (!isRecentFlip(team, nowMs)) return '';
+        const v = normalizeVerdict({ verdict_tag: team.verdict_tag });
+        let label = '⚡ SHIFTED → REBUILDING';
+        let theme = 'bg-slate-500/20 border-slate-400/45 text-slate-200';
+        if (v === 'CONTENDER') {
+            label = '⚡ UPGRADED → CONTENDER';
+            theme = 'bg-neon/15 border-neon/55 text-neon shadow-[0_0_12px_rgba(57,255,20,0.22)]';
+        } else if (v === 'FRAUD WATCH') {
+            label = '⚡ NEW FRAUD WATCH';
+            theme = 'bg-amber-500/15 border-rose-400/50 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.2)]';
+        } else if (v === 'VALUE BUY') {
+            label = '⚡ NEW VALUE BUY';
+            theme = 'bg-cyanAccent/15 border-cyanAccent/55 text-cyanAccent shadow-[0_0_12px_rgba(6,182,212,0.22)]';
+        }
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-md border font-mono text-[9px] font-black uppercase tracking-wider animate-pulse whitespace-nowrap ' + theme + '">' + label + '</span>';
+    }
+
+    function getVerdictFlipCardBorderClass(team, nowMs) {
+        if (!isRecentFlip(team, nowMs)) {
+            return 'border-white/10 hover:border-cyanAccent/50 shadow-xl hover:shadow-[0_0_28px_rgba(6,182,212,0.16)]';
+        }
+        const v = normalizeVerdict({ verdict_tag: team.verdict_tag });
+        if (v === 'CONTENDER') {
+            return 'border-neon/45 hover:border-neon shadow-[0_0_24px_rgba(57,255,20,0.14)] hover:shadow-[0_0_30px_rgba(57,255,20,0.25)]';
+        }
+        if (v === 'FRAUD WATCH') {
+            return 'border-amber-400/45 hover:border-rose-400 shadow-[0_0_24px_rgba(245,158,11,0.14)] hover:shadow-[0_0_30px_rgba(244,63,94,0.22)]';
+        }
+        if (v === 'VALUE BUY') {
+            return 'border-cyanAccent/45 hover:border-cyanAccent shadow-[0_0_24px_rgba(6,182,212,0.16)] hover:shadow-[0_0_30px_rgba(6,182,212,0.28)]';
+        }
+        return 'border-slate-400/45 hover:border-cyanAccent/55 shadow-[0_0_20px_rgba(148,163,184,0.12)]';
+    }
+
+    function getVerdictFlipDossierStripHtml(team, nowMs) {
+        if (!isRecentFlip(team, nowMs)) return '';
+        const prev = escapeHtml(normalizeVerdict({ verdict_tag: team.prev_verdict_tag }));
+        const curr = escapeHtml(normalizeVerdict({ verdict_tag: team.verdict_tag }));
+        const relAge = escapeHtml(formatRelativeFlipAge(team.verdict_changed_at, nowMs));
+        return (
+            '<div class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-400/35">' +
+                '<span class="font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-amber-300">⚡ VERDICT FLIP: ' + prev + ' → ' + curr + '</span>' +
+                (relAge ? '<span class="font-mono text-[10px] text-slate-300 uppercase tracking-wider">' + relAge + '</span>' : '') +
+            '</div>'
+        );
     }
 
     function formatLeaderStatValue(rawVal, unitSuffix) {
@@ -1494,10 +1604,12 @@
 
     function getFilteredSortedTeams() {
         const q = searchQuery.trim().toLowerCase();
+        const nowMs = Date.now();
         const filtered = allTeams.filter(function (t) {
             if (activeConference !== 'ALL' && t.conference !== activeConference) return false;
             if (activeVerdict !== 'ALL' && t.verdict_tag !== activeVerdict) return false;
             if (playingTonightOnly && !getLiveSlateEntry(t.league, t.team_abbr)) return false;
+            if (moversFlipsOnly && !isTeamMoverOrFlip(t, nowMs)) return false;
             if (q) {
                 const haystack = (t.team_name + ' ' + t.team_abbr + ' ' + (t.division || '')).toLowerCase();
                 if (!haystack.includes(q)) return false;
@@ -1506,6 +1618,16 @@
         });
 
         filtered.sort(function (a, b) {
+            if (moversFlipsOnly) {
+                const aFlip = isRecentFlip(a, nowMs) ? 1 : 0;
+                const bFlip = isRecentFlip(b, nowMs) ? 1 : 0;
+                if (bFlip !== aFlip) return bFlip - aFlip;
+                if (aFlip && bFlip) {
+                    const aChanged = Date.parse(String(a.verdict_changed_at || '')) || 0;
+                    const bChanged = Date.parse(String(b.verdict_changed_at || '')) || 0;
+                    if (bChanged !== aChanged) return bChanged - aChanged;
+                }
+            }
             if (activeSort === 'points') {
                 return (Number(b.points) || 0) - (Number(a.points) || 0) || getTeamPowerMetric(b) - getTeamPowerMetric(a);
             }
@@ -1534,6 +1656,16 @@
         if (teams.length === 0) {
             grid.classList.add('hidden');
             grid.innerHTML = '';
+            const emptyTitleEl = document.getElementById('nba-empty-filter-title');
+            const emptyDescEl = document.getElementById('nba-empty-filter-desc');
+            if (moversFlipsOnly) {
+                if (emptyTitleEl) emptyTitleEl.textContent = 'No Recent Flips Or Movers';
+                if (emptyDescEl) emptyDescEl.textContent = 'No verdict flips or seed shifts in the last 72h — updates daily at 8:30 AM EST';
+            } else {
+                const cfg = getActiveLeagueConfig();
+                if (emptyTitleEl) emptyTitleEl.textContent = 'No Teams Match Current Filters';
+                if (emptyDescEl) emptyDescEl.textContent = `Reset conference, verdict, or search filters to view the full ${cfg.teamCount}-team board.`;
+            }
             emptyEl.classList.remove('hidden');
             return;
         }
@@ -1644,16 +1776,24 @@
                     '</button>';
             }
 
+            const seedDeltaHtml = getSeedDeltaPillHtml(t);
+            const flipBadgeHtml = getVerdictFlipBadgeHtml(t);
+            const flipBorderCls = getVerdictFlipCardBorderClass(t);
+
             return (
                 '<article data-team-abbr="' + escapeHtml(t.team_abbr) + '" tabindex="0" role="button" aria-label="Open ' + escapeHtml(t.team_name) + ' Dossier" ' +
-                    'class="nba-team-card terminal-panel group bg-studio/65 hover:bg-studio/90 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/50 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-xl hover:shadow-[0_0_28px_rgba(6,182,212,0.16)] transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyanAccent">' +
+                    'class="nba-team-card terminal-panel group bg-studio/65 hover:bg-studio/90 backdrop-blur-xl border ' + flipBorderCls + ' rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyanAccent">' +
                     '<div class="space-y-3.5">' +
-                        '<div class="flex items-center justify-between gap-2">' +
-                            '<div class="flex items-center gap-2 min-w-0">' +
+                        '<div class="flex items-start justify-between gap-2">' +
+                            '<div class="flex flex-wrap items-center gap-1.5 min-w-0">' +
                                 '<span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[9px] font-bold uppercase tracking-wider text-slate-300 shrink-0">' + escapeHtml(confSeedLabel) + '</span>' +
+                                seedDeltaHtml +
                                 getTrajectoryHtml(t.trajectory) +
                             '</div>' +
-                            '<div class="shrink-0">' + getVerdictBadgeHtml(t.verdict_tag) + '</div>' +
+                            '<div class="flex flex-col items-end gap-1 shrink-0">' +
+                                flipBadgeHtml +
+                                getVerdictBadgeHtml(t.verdict_tag) +
+                            '</div>' +
                         '</div>' +
                         '<div class="flex items-center gap-3 min-w-0">' +
                             renderTeamBadge(t.team_abbr, 'md', t.league, t.team_logo) +
@@ -1823,6 +1963,23 @@
                     ? 'w-1.5 h-1.5 rounded-full bg-background animate-pulse'
                     : 'w-1.5 h-1.5 rounded-full bg-neon animate-pulse';
             }
+        }
+
+        const moversBtn = document.getElementById('btn-movers-flips-filter');
+        const moversCountEl = document.getElementById('movers-flips-count');
+        const nowMs = Date.now();
+        const moversCount = allTeams.filter(function (t) { return isTeamMoverOrFlip(t, nowMs); }).length;
+        if (moversCountEl) {
+            moversCountEl.textContent = String(moversCount);
+            moversCountEl.className = moversFlipsOnly
+                ? 'px-1.5 py-0.2 rounded bg-background/20 text-background font-black text-[9px] tabular-nums'
+                : 'px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-black text-[9px] tabular-nums';
+        }
+        if (moversBtn) {
+            moversBtn.setAttribute('aria-pressed', moversFlipsOnly ? 'true' : 'false');
+            moversBtn.className = moversFlipsOnly
+                ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider bg-amber-400 text-background border border-amber-300 shadow-[0_0_16px_rgba(245,158,11,0.4)] transition-all cursor-pointer shrink-0'
+                : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/15 hover:border-amber-400/50 transition-all cursor-pointer shrink-0';
         }
     }
 
@@ -2061,9 +2218,11 @@
         const panel = document.getElementById('nba-dossier-panel');
         const badgeSlot = document.getElementById('dossier-badge-slot');
         const confSeedEl = document.getElementById('dossier-conf-seed');
+        const seedDeltaEl = document.getElementById('dossier-seed-delta-pill');
         const verdictEl = document.getElementById('dossier-verdict-pill');
         const trajEl = document.getElementById('dossier-trajectory-pill');
         const nameEl = document.getElementById('dossier-team-name');
+        const flipStripEl = document.getElementById('dossier-verdict-flip-strip');
 
         if (badgeSlot) badgeSlot.innerHTML = renderTeamBadge(team.team_abbr, 'lg', team.league, team.team_logo);
         if (confSeedEl) {
@@ -2077,9 +2236,29 @@
                     : `${team.conference} #${team.seed}`;
             }
         }
+        if (seedDeltaEl) {
+            const deltaHtml = getSeedDeltaPillHtml(team);
+            if (deltaHtml) {
+                seedDeltaEl.innerHTML = deltaHtml;
+                seedDeltaEl.classList.remove('hidden');
+            } else {
+                seedDeltaEl.innerHTML = '';
+                seedDeltaEl.classList.add('hidden');
+            }
+        }
         if (verdictEl) verdictEl.innerHTML = getVerdictBadgeHtml(team.verdict_tag);
         if (trajEl) trajEl.innerHTML = getTrajectoryHtml(team.trajectory);
         if (nameEl) nameEl.textContent = team.team_name;
+        if (flipStripEl) {
+            const stripHtml = getVerdictFlipDossierStripHtml(team);
+            if (stripHtml) {
+                flipStripEl.innerHTML = stripHtml;
+                flipStripEl.classList.remove('hidden');
+            } else {
+                flipStripEl.innerHTML = '';
+                flipStripEl.classList.add('hidden');
+            }
+        }
 
         const headerStatsGrid = document.getElementById('dossier-header-stats-grid');
         const boxPoints = document.getElementById('dossier-box-points');
@@ -3397,6 +3576,7 @@
         activeConference = 'ALL';
         activeVerdict = 'ALL';
         playingTonightOnly = false;
+        moversFlipsOnly = false;
         searchQuery = '';
         activeSort = 'seed';
 
@@ -3503,6 +3683,15 @@
             });
         }
 
+        const moversBtn = document.getElementById('btn-movers-flips-filter');
+        if (moversBtn) {
+            moversBtn.addEventListener('click', function () {
+                moversFlipsOnly = !moversFlipsOnly;
+                syncFilterButtonStyles();
+                renderTeamGrid();
+            });
+        }
+
         const searchEl = document.getElementById('nba-search-input');
         if (searchEl) {
             searchEl.addEventListener('input', function () {
@@ -3525,6 +3714,7 @@
                 activeConference = 'ALL';
                 activeVerdict = 'ALL';
                 playingTonightOnly = false;
+                moversFlipsOnly = false;
                 activeSort = 'seed';
                 searchQuery = '';
                 if (searchEl) searchEl.value = '';
@@ -3632,6 +3822,13 @@
         normalizeTeamRow: normalizeTeamRow,
         getNflLogoUrl: getNflLogoUrl,
         getNhlLogoUrl: getNhlLogoUrl,
+        getSeedDelta: getSeedDelta,
+        getSeedDeltaPillHtml: getSeedDeltaPillHtml,
+        isRecentFlip: isRecentFlip,
+        isTeamMoverOrFlip: isTeamMoverOrFlip,
+        formatRelativeFlipAge: formatRelativeFlipAge,
+        getVerdictFlipBadgeHtml: getVerdictFlipBadgeHtml,
+        getVerdictFlipDossierStripHtml: getVerdictFlipDossierStripHtml,
         SAMPLE_FALLBACK_TEAMS: SAMPLE_FALLBACK_TEAMS,
         SAMPLE_NFL_FALLBACK_TEAMS: SAMPLE_NFL_FALLBACK_TEAMS,
         SAMPLE_NHL_FALLBACK_TEAMS: SAMPLE_NHL_FALLBACK_TEAMS

@@ -325,6 +325,10 @@
                                 <span>PLAYING TONIGHT</span>
                                 <span id="playing-tonight-count" class="hidden px-1.5 py-0.5 rounded bg-white/10 text-[9px] tabular-nums">0</span>
                             </button>
+                            <button type="button" id="btn-movers-flips-filter" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/15 hover:border-cyanAccent/50 transition-all cursor-pointer shrink-0">
+                                <span>&#9889; FLIPS &amp; MOVERS</span>
+                                <span id="movers-flips-count" class="px-1.5 py-0.5 rounded bg-white/10 text-[9px] tabular-nums">0</span>
+                            </button>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-1.5 w-full lg:w-auto" role="group" aria-label="Verdict Filter">
@@ -371,8 +375,8 @@
                 </div>
                 <div id="nba-teams-grid" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"></div>
                 <div id="nba-empty-filter-state" class="hidden terminal-panel bg-studio/50 border border-white/10 rounded-2xl p-8 text-center">
-                    <div class="font-mono text-xs uppercase tracking-widest text-amber-300 mb-2">NO MATCHING FRANCHISES</div>
-                    <p class="font-mono text-xs text-slate-400 mb-4">No teams matched the active Conference, Verdict, or Search filter.</p>
+                    <div id="nba-empty-filter-title" class="font-mono text-xs uppercase tracking-widest text-amber-300 mb-2">NO MATCHING FRANCHISES</div>
+                    <p id="nba-empty-filter-desc" class="font-mono text-xs text-slate-400 mb-4">No teams matched the active Conference, Verdict, or Search filter.</p>
                     <button type="button" id="nba-reset-filters-btn" class="px-4 py-2 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
                         RESET ALL FILTERS
                     </button>
@@ -392,6 +396,7 @@
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span id="dossier-conf-seed" class="px-2 py-0.5 rounded-md bg-white/5 border border-white/15 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-300"></span>
+                                <span id="dossier-seed-delta-pill" class="hidden"></span>
                                 <span id="dossier-verdict-pill"></span>
                                 <span id="dossier-trajectory-pill"></span>
                             </div>
@@ -402,6 +407,7 @@
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
                     </button>
                 </div>
+                <div id="dossier-verdict-flip-strip" class="hidden"></div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" id="dossier-studio-btn" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/45 font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider transition-all shadow-[0_0_14px_rgba(6,182,212,0.18)] cursor-pointer whitespace-nowrap">
                         [ &#127897;&#65039; STUDIO BRIEFING ]
