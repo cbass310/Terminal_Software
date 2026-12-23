@@ -2179,25 +2179,25 @@ const TEMP_BRIDGE_DEFAULT = true;
         const foHomeAbbr = hasFrontOfficeLeague ? normalizeSlateTeamAbbr(game.leagueId, game.home.abbr) : '';
         const frontOfficeFooterHtml = hasFrontOfficeLeague
             ? `
-                    <div class="mt-2 pt-2 border-t border-white/10 flex flex-wrap items-center gap-1.5 w-full" data-fo-crosslink-bar="true">
+                    <div class="grid grid-cols-3 gap-1.5 w-full mt-1.5 pt-2 border-t border-white/10" data-fo-crosslink-bar="true">
                         <button
                             type="button"
                             onclick="event.stopPropagation(); if(typeof window.openFrontOfficeCompare === 'function') window.openFrontOfficeCompare('${escapeBridgeHtml(game.leagueId)}', '${escapeBridgeHtml(foAwayAbbr)}', '${escapeBridgeHtml(foHomeAbbr)}');"
-                            class="flex-1 min-w-[128px] px-2 py-1.5 text-[9px] font-black uppercase tracking-wider text-center whitespace-nowrap truncate rounded-lg bg-purpleAccent/15 hover:bg-purpleAccent text-purple-300 hover:text-background border border-purpleAccent/45 transition-all cursor-pointer shadow-[0_0_12px_rgba(168,85,247,0.14)]"
+                            class="w-full whitespace-nowrap truncate text-center text-[10px] font-mono font-bold uppercase tracking-tight py-1.5 px-1 rounded-lg bg-purpleAccent/15 hover:bg-purpleAccent text-purple-300 hover:text-background border border-purpleAccent/45 transition-all cursor-pointer shadow-[0_0_12px_rgba(168,85,247,0.14)]"
                         >
-                            &#9876;&#65039; COMPARE MATCHUP
+                            &#9876; COMPARE
                         </button>
                         <button
                             type="button"
                             onclick="event.stopPropagation(); if(typeof window.openFrontOfficeDossier === 'function') window.openFrontOfficeDossier('${escapeBridgeHtml(game.leagueId)}', '${escapeBridgeHtml(foAwayAbbr)}');"
-                            class="px-2 py-1.5 text-[9px] font-bold uppercase tracking-wider text-center whitespace-nowrap rounded-lg bg-white/5 hover:bg-cyanAccent/20 text-slate-300 hover:text-cyanAccent border border-white/15 hover:border-cyanAccent/50 transition-all cursor-pointer"
+                            class="w-full whitespace-nowrap truncate text-center text-[10px] font-mono font-bold uppercase tracking-tight py-1.5 px-1 rounded-lg bg-white/5 hover:bg-cyanAccent/20 text-slate-300 hover:text-cyanAccent border border-white/15 hover:border-cyanAccent/50 transition-all cursor-pointer"
                         >
                             ${escapeBridgeHtml(foAwayAbbr)} DOSSIER
                         </button>
                         <button
                             type="button"
                             onclick="event.stopPropagation(); if(typeof window.openFrontOfficeDossier === 'function') window.openFrontOfficeDossier('${escapeBridgeHtml(game.leagueId)}', '${escapeBridgeHtml(foHomeAbbr)}');"
-                            class="px-2 py-1.5 text-[9px] font-bold uppercase tracking-wider text-center whitespace-nowrap rounded-lg bg-white/5 hover:bg-cyanAccent/20 text-slate-300 hover:text-cyanAccent border border-white/15 hover:border-cyanAccent/50 transition-all cursor-pointer"
+                            class="w-full whitespace-nowrap truncate text-center text-[10px] font-mono font-bold uppercase tracking-tight py-1.5 px-1 rounded-lg bg-white/5 hover:bg-cyanAccent/20 text-slate-300 hover:text-cyanAccent border border-white/15 hover:border-cyanAccent/50 transition-all cursor-pointer"
                         >
                             ${escapeBridgeHtml(foHomeAbbr)} DOSSIER
                         </button>

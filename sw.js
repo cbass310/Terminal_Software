@@ -1,6 +1,6 @@
 // Terminal Software & Terminal Arcade PWA Service Worker
 // Strategy: Network-Only for live APIs/auth, Network-First for HTML/JS/CSS, Instant Stale-While-Revalidate for Icons & Simulator JSON Data
-const CACHE_NAME = 'terminal-arcade-cache-v8';
+const CACHE_NAME = 'terminal-arcade-cache-v9';
 
 const CORE_SHELL_ASSETS = [
     '/favicon.svg',

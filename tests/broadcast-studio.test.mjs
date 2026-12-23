@@ -147,26 +147,28 @@ test('formatStudioTime, getActiveSpeakerAtTime, and getBroadcastDirectorState be
     }
 });
 
-test('dashboard.html, nba/index.html, crypto-dashboard.html, and predictions-dashboard.html wire broadcast-studio.js?v=7 and Studio triggers', () => {
+test('dashboard.html, nba/index.html, crypto-dashboard.html, and predictions-dashboard.html wire broadcast-studio.js?v=8 and Studio triggers', () => {
     const dashHtml = fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8');
     const nbaHtml = fs.readFileSync(path.join(ROOT, 'nba', 'index.html'), 'utf8');
     const cryptoHtml = fs.readFileSync(path.join(ROOT, 'crypto-dashboard.html'), 'utf8');
     const predHtml = fs.readFileSync(path.join(ROOT, 'predictions-dashboard.html'), 'utf8');
 
-    assert.match(dashHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=7"><\/script>/);
-    assert.match(dashHtml, /<script src="assets\/js\/live-bridge\.js\?v=6"><\/script>/);
+    assert.match(dashHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=8"><\/script>/);
+    assert.match(dashHtml, /<script src="assets\/js\/live-bridge\.js\?v=7"><\/script>/);
     assert.match(dashHtml, /id="dossier-studio-btn"/);
 
-    assert.match(nbaHtml, /<script src="\.\.\/assets\/js\/broadcast-studio\.js\?v=7"><\/script>/);
+    assert.match(nbaHtml, /<script src="\.\.\/assets\/js\/broadcast-studio\.js\?v=8"><\/script>/);
     assert.match(nbaHtml, /id="dossier-studio-btn"/);
 
-    assert.match(cryptoHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=7"><\/script>/);
-    assert.match(predHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=7"><\/script>/);
+    assert.match(cryptoHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=8"><\/script>/);
+    assert.match(predHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=8"><\/script>/);
 
     const bridgeJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'live-bridge.js'), 'utf8');
     assert.match(bridgeJs, /window\.triggerBridgeStudio/);
     assert.match(bridgeJs, /window\.openBroadcastStudio/);
     assert.match(bridgeJs, /grid grid-cols-3 gap-1\.5 w-full mt-3/);
+    assert.match(bridgeJs, /grid grid-cols-3 gap-1\.5 w-full mt-1\.5 pt-2 border-t border-white\/10/);
+    assert.match(bridgeJs, /&#9876; COMPARE/);
     assert.match(bridgeJs, /\[ \+ LOG \]/);
     assert.match(bridgeJs, /\[ &#127897;&#65039; STUDIO \]/);
     assert.match(bridgeJs, /\[ ASK AI \]/);
@@ -186,9 +188,21 @@ test('dashboard.html, nba/index.html, crypto-dashboard.html, and predictions-das
     assert.match(predJs, /grid-cols-2 gap-1\.5/);
 });
 
-test('broadcast-studio.js fetches Supabase/API briefings, binds direct MP3 audio, parks rough video cuts, and bumps v8 SW cache', () => {
+test('broadcast-studio.js fetches Supabase/API briefings, binds direct MP3 audio, runs staged loader, and bumps v9 SW cache', () => {
+    assert.deepEqual(
+        studio.STUDIO_GENERATION_STAGES.map((s) => [s.delayMs, s.text]),
+        [
+            [0, 'Pulling Front Office Dossiers & Live Lines...'],
+            [2500, 'Drafting Marcus & Tony Broadcast Script...'],
+            [6000, 'Mastering Multi-Speaker Studio Audio...'],
+            [10500, 'Finalizing Broadcast Stream...']
+        ]
+    );
+
     const studioJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'broadcast-studio.js'), 'utf8');
 
+    assert.match(studioJs, /clearStudioLoaderTimers/);
+    assert.match(studioJs, /startStagedStudioLoader/);
     assert.match(studioJs, /from\('studio_briefings'\)/);
     assert.match(studioJs, /https:\/\/api\.terminalsoftware\.online\/studio-briefing/);
     assert.match(studioJs, /dialogue_json/);
@@ -213,7 +227,7 @@ test('broadcast-studio.js fetches Supabase/API briefings, binds direct MP3 audio
     assert.doesNotMatch(studioJs, /id="bs-chyron-tony"/);
 
     const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    assert.match(swJs, /terminal-arcade-cache-v8/);
+    assert.match(swJs, /terminal-arcade-cache-v9/);
     assert.match(swJs, /api\.terminalsoftware\.online/);
     assert.match(swJs, /\.mp3/);
 });

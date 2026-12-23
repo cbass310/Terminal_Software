@@ -8,6 +8,12 @@
     const PREVIEW_LIMIT_SECONDS = 12;
     const DEFAULT_DURATION_SECONDS = 48;
     const CACHE_TTL_MS_VOLATILE = 6 * 60 * 60 * 1000;
+    const STUDIO_GENERATION_STAGES = [
+        { delayMs: 0, pct: 22, text: 'Pulling Front Office Dossiers & Live Lines...' },
+        { delayMs: 2500, pct: 48, text: 'Drafting Marcus & Tony Broadcast Script...' },
+        { delayMs: 6000, pct: 76, text: 'Mastering Multi-Speaker Studio Audio...' },
+        { delayMs: 10500, pct: 94, text: 'Finalizing Broadcast Stream...' }
+    ];
     const QUOTA_API_ENDPOINT = 'https://api.terminalsoftware.online/quota';
     const STUDIO_API_ENDPOINT = 'https://api.terminalsoftware.online/studio-briefing';
     const FRONT_OFFICE_LEAGUES = new Set(['nba', 'nfl', 'nhl']);
@@ -576,6 +582,7 @@
         previewGateHit: false,
         isFetchingBriefing: false,
         fetchSessionId: 0,
+        loaderTimers: [],
         rafId: null,
         lastTickMs: 0,
         deskImageFailed: false
@@ -1193,20 +1200,65 @@
         wireStudioInteractiveControls(payload);
     }
 
-    function setAudioStatusMessage(message, tone) {
+    function clearStudioLoaderTimers() {
+        if (Array.isArray(studioState.loaderTimers) && studioState.loaderTimers.length > 0) {
+            studioState.loaderTimers.forEach((timerId) => {
+                try { clearTimeout(timerId); } catch (_e) {}
+            });
+        }
+        studioState.loaderTimers = [];
+    }
+
+    function setAudioStatusMessage(message, tone, progressPct) {
         const el = document.getElementById('bs-audio-status-msg');
         if (!el) return;
         if (message) {
-            el.textContent = message;
             if (tone === 'info') {
-                el.className = 'mb-2 px-2.5 py-1.5 rounded-lg bg-cyanAccent/10 border border-cyanAccent/35 font-mono text-[10px] text-cyanAccent';
+                el.className = 'mb-2 px-2.5 py-2 rounded-lg bg-cyanAccent/10 border border-cyanAccent/35 font-mono text-[10px] text-cyanAccent';
+                if (Number.isFinite(progressPct)) {
+                    const pct = Math.max(5, Math.min(100, Number(progressPct)));
+                    el.innerHTML = `
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="flex items-center gap-1.5 min-w-0">
+                                <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shrink-0 shadow-[0_0_8px_rgba(57,255,20,0.85)]"></span>
+                                <span class="truncate">${escapeStudioHtml(message)}</span>
+                            </span>
+                            <span class="text-neon/90 font-bold tabular-nums shrink-0">${Math.round(pct)}%</span>
+                        </div>
+                        <div class="mt-1.5 w-full h-1 rounded-full bg-white/10 overflow-hidden">
+                            <div class="h-full rounded-full bg-gradient-to-r from-cyanAccent via-emerald-400 to-neon animate-pulse transition-all duration-500 shadow-[0_0_10px_rgba(57,255,20,0.5)]" style="width: ${pct}%"></div>
+                        </div>
+                    `;
+                } else {
+                    el.textContent = message;
+                }
             } else {
                 el.className = 'mb-2 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 font-mono text-[10px] text-amber-300';
+                el.textContent = message;
             }
         } else {
-            el.textContent = '';
+            el.innerHTML = '';
             el.className = 'hidden mb-2 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 font-mono text-[10px] text-amber-300';
         }
+    }
+
+    function startStagedStudioLoader(sessionId) {
+        clearStudioLoaderTimers();
+        const isActiveLoaderSession = () => studioState.isOpen && studioState.fetchSessionId === sessionId && studioState.isFetchingBriefing;
+        STUDIO_GENERATION_STAGES.forEach((stage) => {
+            if (stage.delayMs === 0) {
+                if (isActiveLoaderSession()) {
+                    setAudioStatusMessage(stage.text, 'info', stage.pct);
+                }
+                return;
+            }
+            const timerId = setTimeout(() => {
+                if (isActiveLoaderSession()) {
+                    setAudioStatusMessage(stage.text, 'info', stage.pct);
+                }
+            }, stage.delayMs);
+            studioState.loaderTimers.push(timerId);
+        });
     }
 
     function bindAudioElement(payload) {
@@ -1219,13 +1271,14 @@
 
         const srcUrl = String(payload.audioUrl || '').trim();
         if (srcUrl) {
+            clearStudioLoaderTimers();
             setAudioStatusMessage('');
             audio.src = srcUrl;
             audio.load();
             console.log('[BroadcastStudio] Direct MP3 URL:', srcUrl);
         } else {
             audio.removeAttribute('src');
-            if (studioState.isFetchingBriefing) {
+            if (studioState.isFetchingBriefing && (!studioState.loaderTimers || studioState.loaderTimers.length === 0)) {
                 setAudioStatusMessage('Loading Studio Audio Briefing...', 'info');
             }
         }
@@ -1499,6 +1552,8 @@
         const isCurrentSession = () => studioState.isOpen && studioState.fetchSessionId === sessionId;
         const eventIdStr = String(payload.event_id || '').trim();
 
+        clearStudioLoaderTimers();
+
         if (!eventIdStr) {
             studioState.isFetchingBriefing = false;
             setAudioStatusMessage('Missing event_id for Studio briefing');
@@ -1525,6 +1580,7 @@
                     if (isStudioBriefingStale(sbRow, payload.vertical)) {
                         console.log('[BroadcastStudio] Cached briefing >6h stale for volatile vertical; regenerating via API:', eventIdStr);
                     } else {
+                        clearStudioLoaderTimers();
                         studioState.isFetchingBriefing = false;
                         applyBriefingUpdateToModal(sbRow);
                         return;
@@ -1537,7 +1593,9 @@
 
         if (!isCurrentSession()) return;
 
-        // 2. Call Production API for uncached or stale briefings
+        // 2. Call Production API for uncached or stale briefings (with staged progress ticker)
+        startStagedStudioLoader(sessionId);
+
         try {
             const reqBody = {
                 event_id: eventIdStr,
@@ -1559,7 +1617,10 @@
                 body: JSON.stringify(reqBody)
             });
 
-            if (!isCurrentSession()) return;
+            if (!isCurrentSession()) {
+                clearStudioLoaderTimers();
+                return;
+            }
 
             if (!res.ok) {
                 let errDetail = `HTTP ${res.status}`;
@@ -1570,15 +1631,20 @@
                     }
                 } catch (_e) {}
                 console.error('[BroadcastStudio] /studio-briefing error:', res.status, errDetail);
+                clearStudioLoaderTimers();
                 studioState.isFetchingBriefing = false;
                 setAudioStatusMessage(`API Error: ${errDetail}`);
                 return;
             }
 
             const data = await res.json();
-            if (!isCurrentSession()) return;
+            if (!isCurrentSession()) {
+                clearStudioLoaderTimers();
+                return;
+            }
 
             const audioUrl = String((data && (data.audio_url || data.audioUrl)) || '').trim();
+            clearStudioLoaderTimers();
             studioState.isFetchingBriefing = false;
 
             if (!audioUrl) {
@@ -1589,6 +1655,7 @@
 
             applyBriefingUpdateToModal(data);
         } catch (fetchErr) {
+            clearStudioLoaderTimers();
             if (!isCurrentSession()) return;
             const errMsg = fetchErr && fetchErr.message ? fetchErr.message : String(fetchErr);
             console.error('[BroadcastStudio] /studio-briefing fetch failed:', fetchErr);
@@ -1776,6 +1843,7 @@
             const modal = ensureStudioModalContainer();
             if (!modal) return;
 
+            clearStudioLoaderTimers();
             const payload = normalizeStudioPayload(rawPayload);
             const sessionId = ++studioState.fetchSessionId;
             studioState.payload = payload;
@@ -1814,6 +1882,7 @@
             studioState.isOpen = false;
             studioState.fetchSessionId++;
             studioState.isFetchingBriefing = false;
+            clearStudioLoaderTimers();
             pauseStudioPlayback();
             if (studioState.rafId && typeof cancelAnimationFrame === 'function') {
                 cancelAnimationFrame(studioState.rafId);
@@ -1835,6 +1904,7 @@
         PREVIEW_LIMIT_SECONDS,
         DEFAULT_DURATION_SECONDS,
         CACHE_TTL_MS_VOLATILE,
+        STUDIO_GENERATION_STAGES,
         FRONT_OFFICE_LEAGUES,
         escapeStudioHtml,
         formatStudioTime,
