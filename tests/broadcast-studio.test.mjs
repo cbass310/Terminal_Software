@@ -53,39 +53,35 @@ test('formatStudioTime, getActiveSpeakerAtTime, and getBroadcastDirectorState be
     assert.equal(studio.getActiveSpeakerAtTime(5, 48, turns), 'TONY');
     assert.equal(studio.getActiveSpeakerAtTime(30, 48, turns), 'MARCUS');
 
-    // 4-turn Broadcast Director progression: Wide intro -> Tony CU -> Marcus CU -> Wide outro
+    // Always stays at crisp scale(1) with zero abrupt telemetry cutaway flash
     const fourTurns = [
         { speaker: 'TONY', text: 'Intro' },
         { speaker: 'TONY', text: 'Side lean' },
         { speaker: 'MARCUS', text: 'Quant metrics' },
         { speaker: 'MARCUS', text: 'Outro' }
     ];
-    assert.equal(studio.getBroadcastDirectorState(2, 32, fourTurns).shot, 'WIDE');
-    assert.equal(studio.getBroadcastDirectorState(10, 32, fourTurns).shot, 'TONY_CU');
-    assert.equal(studio.getBroadcastDirectorState(18, 32, fourTurns).shot, 'MARCUS_CU');
-    assert.equal(studio.getBroadcastDirectorState(29, 32, fourTurns).shot, 'WIDE');
-
-    // >6s turn triggers 3s telemetry graphic cutaway then returns cleanly to host
-    const twoLongTurns = [{ speaker: 'TONY', text: 'Long breakdown' }, { speaker: 'MARCUS', text: 'Quant reply' }];
-    assert.equal(studio.getBroadcastDirectorState(1, 48, twoLongTurns).shot, 'WIDE');
-    assert.equal(studio.getBroadcastDirectorState(4, 48, twoLongTurns).shot, 'TONY_CU');
-    assert.equal(studio.getBroadcastDirectorState(4, 48, twoLongTurns).isCutaway, false);
-    assert.equal(studio.getBroadcastDirectorState(7, 48, twoLongTurns).isCutaway, true);
-    assert.equal(studio.getBroadcastDirectorState(10, 48, twoLongTurns).isCutaway, false);
-    assert.equal(studio.getBroadcastDirectorState(46, 48, twoLongTurns).shot, 'WIDE');
+    for (const t of [2, 10, 18, 29]) {
+        const st = studio.getBroadcastDirectorState(t, 32, fourTurns);
+        assert.equal(st.shot, 'WIDE');
+        assert.equal(st.isCutaway, false);
+    }
 });
 
-test('dashboard.html and live-bridge.js wire Broadcast Studio properly', () => {
+test('dashboard.html and live-bridge.js wire Broadcast Studio and strict 3-col action row properly', () => {
     const dashHtml = fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8');
-    assert.match(dashHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=4"><\/script>/);
+    assert.match(dashHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=5"><\/script>/);
+    assert.match(dashHtml, /<script src="assets\/js\/live-bridge\.js\?v=5"><\/script>/);
 
     const bridgeJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'live-bridge.js'), 'utf8');
     assert.match(bridgeJs, /window\.triggerBridgeStudio/);
     assert.match(bridgeJs, /window\.openBroadcastStudio/);
+    assert.match(bridgeJs, /grid grid-cols-3 gap-1\.5 w-full mt-3/);
+    assert.match(bridgeJs, /\[ \+ LOG \]/);
     assert.match(bridgeJs, /\[ &#127897;&#65039; STUDIO \]/);
+    assert.match(bridgeJs, /\[ ASK AI \]/);
 });
 
-test('broadcast-studio.js uses direct MP3 audio, zero blob fallback, multi-cam cuts, and telemetry cutaway', () => {
+test('broadcast-studio.js uses direct MP3 audio, crisp scale(1), closeup->speaking fallback, and v4 SW cache', () => {
     const studioJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'broadcast-studio.js'), 'utf8');
 
     // Zero blob: / createObjectURL / createMediaElementSource
@@ -98,29 +94,30 @@ test('broadcast-studio.js uses direct MP3 audio, zero blob fallback, multi-cam c
     assert.match(studioJs, /Direct MP3 URL:/);
     assert.match(studioJs, /Audio briefing unavailable/);
 
+    // No CSS zoom transform or abrupt telemetry cutaway
+    assert.doesNotMatch(studioJs, /scale\(1\.38\)/);
+    assert.doesNotMatch(studioJs, /bs-telemetry-cutaway/);
+    assert.doesNotMatch(studioJs, /LIVE TELEMETRY GRAPHIC/);
+
     // Compact ON MIC / SPEAKING pills without doubled lower-third host plates
     assert.match(studioJs, /id="bs-pill-marcus"/);
     assert.match(studioJs, /id="bs-pill-tony"/);
     assert.doesNotMatch(studioJs, /id="bs-chyron-marcus"/);
     assert.doesNotMatch(studioJs, /id="bs-chyron-tony"/);
 
-    // Multi-cam cuts, currentTime = 0 cut reset & telemetry graphic cutaway
+    // Closeup MP4 paths with speaking.mp4 fallback
+    assert.match(studioJs, /assets\/video\/marcus_closeup\.mp4/);
+    assert.match(studioJs, /assets\/video\/tony_closeup\.mp4/);
     assert.match(studioJs, /assets\/video\/marcus_speaking\.mp4/);
     assert.match(studioJs, /assets\/video\/tony_speaking\.mp4/);
-    assert.match(studioJs, /scale\(1\.38\) translate\(-16%, 4%\)/);
-    assert.match(studioJs, /scale\(1\.38\) translate\(16%, 4%\)/);
-    assert.match(studioJs, /id="bs-telemetry-cutaway"/);
-    assert.match(studioJs, /LIVE TELEMETRY GRAPHIC/);
-    assert.match(studioJs, /marcusVid\.currentTime = 0/);
-    assert.match(studioJs, /tonyVid\.currentTime = 0/);
 
-    // Real MP4 clips present in assets/video/
+    // Real speaking MP4 clips present in assets/video/
     assert.equal(fs.existsSync(path.join(ROOT, 'assets', 'video', 'marcus_speaking.mp4')), true);
     assert.equal(fs.existsSync(path.join(ROOT, 'assets', 'video', 'tony_speaking.mp4')), true);
 
     // SW cache version & media bypass
     const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    assert.match(swJs, /terminal-arcade-cache-v3/);
+    assert.match(swJs, /terminal-arcade-cache-v4/);
     assert.match(swJs, /\.mp4/);
     assert.match(swJs, /\.mp3/);
 });

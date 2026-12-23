@@ -2160,32 +2160,32 @@ const TEMP_BRIDGE_DEFAULT = true;
                 </div>
 
                 <!-- Footer: Odds Strip + Action Buttons -->
-                <div class="pt-3 border-t border-white/10 space-y-2.5">
+                <div class="pt-3 border-t border-white/10">
                     <div class="flex items-center gap-1.5 flex-wrap">
                         ${spreadPill}
                         ${totalPill}
                         ${providerPill}
                     </div>
 
-                    <div class="flex items-center gap-1.5">
+                    <div class="grid grid-cols-3 gap-1.5 w-full mt-3">
                         <button
                             type="button"
                             onclick="event.stopPropagation(); openBridgeLogPlayModal('${safeId}');"
-                            class="flex-1 py-2 px-1.5 rounded-xl bg-neon/10 hover:bg-neon text-neon hover:text-background border border-neon/40 font-mono text-[9px] sm:text-[10px] font-black uppercase tracking-normal transition-all cursor-pointer text-center shadow-[0_0_12px_rgba(57,255,20,0.08)] whitespace-nowrap"
+                            class="w-full px-1 py-2 text-[9px] sm:text-[9.5px] font-black uppercase tracking-tight text-center whitespace-nowrap truncate rounded-lg bg-neon/10 hover:bg-neon text-neon hover:text-background border border-neon/40 font-mono transition-all cursor-pointer shadow-[0_0_12px_rgba(57,255,20,0.08)]"
                         >
-                            [ + LOG PLAY ]
+                            [ + LOG ]
                         </button>
                         <button
                             type="button"
                             onclick="event.stopPropagation(); triggerBridgeStudio('${safeId}');"
-                            class="flex-1 py-2 px-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-400 text-emerald-300 hover:text-background border border-emerald-400/45 font-mono text-[9px] sm:text-[10px] font-black uppercase tracking-normal transition-all cursor-pointer text-center shadow-[0_0_12px_rgba(16,185,129,0.12)] whitespace-nowrap"
+                            class="w-full px-1 py-2 text-[9px] sm:text-[9.5px] font-black uppercase tracking-tight text-center whitespace-nowrap truncate rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/45 font-mono transition-all cursor-pointer shadow-[0_0_12px_rgba(6,182,212,0.12)]"
                         >
                             [ &#127897;&#65039; STUDIO ]
                         </button>
                         <button
                             type="button"
                             onclick="event.stopPropagation(); triggerBridgeAskAI('${safeId}');"
-                            class="px-2 py-2 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-[9px] sm:text-[10px] font-black uppercase tracking-normal transition-all cursor-pointer text-center shadow-[0_0_12px_rgba(6,182,212,0.1)] whitespace-nowrap shrink-0"
+                            class="w-full px-1 py-2 text-[9px] sm:text-[9.5px] font-black uppercase tracking-tight text-center whitespace-nowrap truncate rounded-lg bg-sky-500/15 hover:bg-sky-400 text-sky-300 hover:text-background border border-sky-400/45 font-mono transition-all cursor-pointer shadow-[0_0_12px_rgba(56,189,248,0.12)]"
                         >
                             [ ASK AI ]
                         </button>
