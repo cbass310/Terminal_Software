@@ -35,6 +35,8 @@ import {
   formatYearMonthLong,
   formatYearMonthShort,
   getBudgetCategoryMeta,
+  isCreditCardAccountLike,
+  isCreditCardPaymentDescription,
   normalizeCategoryKey,
   shiftYearMonth,
   type DuplicateTransactionPair,
@@ -1123,24 +1125,53 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                 <span>Budgeted: {formatYearMonthShort(tx.budgetMonth)}</span>
                               </button>
                             )}
-                            {tx.isReimbursement && (
-                              <button
-                                type="button"
-                                data-testid="reimbursement-pill"
-                                onClick={() => openDetailModal(tx)}
-                                title={
-                                  tx.reimbursementNote
-                                    ? `Reimbursement: ${tx.reimbursementNote}`
-                                    : 'Reimbursement / Payback offsetting expense budget'
-                                }
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-800/60 cursor-pointer"
-                              >
-                                <Receipt className="w-2.5 h-2.5" />
-                                <span>
-                                  Reimbursement{tx.reimbursementNote ? `: ${tx.reimbursementNote}` : ''}
-                                </span>
-                              </button>
-                            )}
+                            {tx.isReimbursement && (() => {
+                              const linkedAcc = accounts.find((a) => a.id === tx.accountId);
+                              const isCcRefund =
+                                isCreditCardAccountLike(linkedAcc) ||
+                                /refund/i.test(tx.reimbursementNote || '');
+                              return (
+                                <button
+                                  type="button"
+                                  data-testid={isCcRefund ? 'refund-credit-pill' : 'reimbursement-pill'}
+                                  onClick={() => openDetailModal(tx)}
+                                  title={
+                                    tx.reimbursementNote
+                                      ? tx.reimbursementNote
+                                      : isCcRefund
+                                      ? 'Credit card refund / credit offsetting category spending'
+                                      : 'Reimbursement / Payback offsetting expense budget'
+                                  }
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border cursor-pointer ${
+                                    isCcRefund
+                                      ? 'bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/60 dark:text-[#10B981] border-emerald-200 dark:border-emerald-800/60'
+                                      : 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border-sky-200 dark:border-sky-800/60'
+                                  }`}
+                                >
+                                  <Receipt className="w-2.5 h-2.5" />
+                                  <span>
+                                    {isCcRefund
+                                      ? 'Refund / Credit'
+                                      : `Reimbursement${tx.reimbursementNote ? `: ${tx.reimbursementNote}` : ''}`}
+                                  </span>
+                                </button>
+                              );
+                            })()}
+                            {normalizeCategoryKey(tx.category) === 'transfer' &&
+                              (() => {
+                                const linkedAcc = accounts.find((a) => a.id === tx.accountId);
+                                const isCcPmt =
+                                  isCreditCardAccountLike(linkedAcc) ||
+                                  isCreditCardPaymentDescription(tx.rawDescription, tx.cleanMerchant);
+                                return isCcPmt ? (
+                                  <span
+                                    data-testid="cc-payment-pill"
+                                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700"
+                                  >
+                                    CC Payment
+                                  </span>
+                                ) : null;
+                              })()}
                           </div>
                         )}
                       </td>
@@ -1189,23 +1220,39 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             className="w-24 px-2 py-1 text-xs text-right bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 rounded"
                           />
                         ) : (
-                          <span
-                            onClick={() => startInlineEdit(tx)}
-                            className={`font-semibold cursor-pointer ${
-                              tx.isReimbursement
-                                ? 'text-sky-700 dark:text-sky-400'
-                                : tx.type === 'income'
-                                ? 'text-[#00A86B] dark:text-[#00FF88]'
-                                : 'text-slate-900 dark:text-zinc-100'
-                            }`}
-                          >
-                            {tx.type === 'income'
+                          (() => {
+                            const isTransferRow = normalizeCategoryKey(tx.category) === 'transfer';
+                            const linkedAcc = accounts.find((a) => a.id === tx.accountId);
+                            const isCcRefund =
+                              Boolean(tx.isReimbursement) &&
+                              (isCreditCardAccountLike(linkedAcc) ||
+                                /refund/i.test(tx.reimbursementNote || ''));
+                            const colorCls = isTransferRow
+                              ? 'text-slate-600 dark:text-zinc-400'
+                              : isCcRefund
+                              ? 'text-[#00A86B] dark:text-[#10B981]'
+                              : tx.isReimbursement
+                              ? 'text-sky-700 dark:text-sky-400'
+                              : tx.type === 'income'
+                              ? 'text-[#00A86B] dark:text-[#00FF88]'
+                              : 'text-rose-600 dark:text-rose-400';
+                            const prefix = isTransferRow
+                              ? tx.type === 'expense'
+                                ? '-'
+                                : ''
+                              : tx.type === 'income'
                               ? '+'
-                              : tx.category === 'Transfer'
-                              ? '-'
-                              : ''}
-                            {formatCurrency(tx.amount)}
-                          </span>
+                              : '-';
+                            return (
+                              <span
+                                onClick={() => startInlineEdit(tx)}
+                                className={`font-semibold cursor-pointer ${colorCls}`}
+                              >
+                                {prefix}
+                                {formatCurrency(tx.amount)}
+                              </span>
+                            );
+                          })()
                         )}
                       </td>
                       <td className="py-2.5 px-3">
@@ -1411,14 +1458,26 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       </div>
                       <div
                         className={`text-sm font-bold tabular-nums shrink-0 ${
-                          tx.type === 'income'
-                            ? tx.isReimbursement
+                          normalizeCategoryKey(tx.category) === 'transfer'
+                            ? 'text-slate-600 dark:text-zinc-400'
+                            : tx.type === 'income'
+                            ? tx.isReimbursement &&
+                              !(
+                                isCreditCardAccountLike(accounts.find((a) => a.id === tx.accountId)) ||
+                                /refund/i.test(tx.reimbursementNote || '')
+                              )
                               ? 'text-sky-600 dark:text-sky-400'
                               : 'text-[#00A86B] dark:text-[#10B981]'
-                            : 'text-slate-900 dark:text-zinc-100'
+                            : 'text-rose-600 dark:text-rose-400'
                         }`}
                       >
-                        {tx.type === 'income' ? '+' : '-'}
+                        {normalizeCategoryKey(tx.category) === 'transfer'
+                          ? tx.type === 'expense'
+                            ? '-'
+                            : ''
+                          : tx.type === 'income'
+                          ? '+'
+                          : '-'}
                         {formatCurrency(tx.amount)}
                       </div>
                     </div>
@@ -1427,11 +1486,31 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 font-medium">
                         {tx.category}
                       </span>
-                      {tx.isReimbursement && (
-                        <span className="px-2 py-0.5 rounded bg-sky-100 dark:bg-sky-950/80 text-sky-800 dark:text-sky-300 font-semibold">
-                          Payback
-                        </span>
-                      )}
+                      {tx.isReimbursement &&
+                        (() => {
+                          const linkedAcc = accounts.find((a) => a.id === tx.accountId);
+                          const isCcRefund =
+                            isCreditCardAccountLike(linkedAcc) ||
+                            /refund/i.test(tx.reimbursementNote || '');
+                          return (
+                            <span
+                              className={`px-2 py-0.5 rounded font-semibold ${
+                                isCcRefund
+                                  ? 'bg-emerald-100 dark:bg-emerald-950/80 text-[#00A86B] dark:text-[#10B981]'
+                                  : 'bg-sky-100 dark:bg-sky-950/80 text-sky-800 dark:text-sky-300'
+                              }`}
+                            >
+                              {isCcRefund ? 'Refund / Credit' : 'Payback'}
+                            </span>
+                          );
+                        })()}
+                      {normalizeCategoryKey(tx.category) === 'transfer' &&
+                        (isCreditCardAccountLike(accounts.find((a) => a.id === tx.accountId)) ||
+                          isCreditCardPaymentDescription(tx.rawDescription, tx.cleanMerchant)) && (
+                          <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 font-semibold">
+                            CC Payment
+                          </span>
+                        )}
                       {hasBudgetOverride && tx.budgetMonth && (
                         <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 font-medium">
                           Budgeted: {formatYearMonthShort(tx.budgetMonth)}

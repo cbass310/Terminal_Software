@@ -914,6 +914,23 @@ function inferBillingCycleFromMonthGap(months: string[]): SubscriptionBillingCyc
   return 'monthly';
 }
 
+export function isCardPaymentOrGenericTransfer(tx: Pick<Transaction, 'type' | 'category' | 'cleanMerchant' | 'rawDescription'>): boolean {
+  const catKey = normalizeCategoryKey(tx.category);
+  if (catKey === 'transfer' || catKey === 'payment' || catKey === 'credit card payment' || catKey === 'cc payment') {
+    return true;
+  }
+  const combined = `${tx.cleanMerchant || ''} ${tx.rawDescription || ''}`.toLowerCase();
+  // Explicit card payment / autopay / generic bank withdrawal/transfer keywords
+  if (
+    /\b(payment|pmt|autopay|auto\s*pay|bill\s*pay|transfer|xfer|credit\s*card|card\s*pmt|mobile\s*pmt|online\s*pmt|withdrawal\s+from|directpay|ach\s+payment|epay|e-pay)\b/i.test(
+      combined
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function detectRecurringAndPriceHikes(args: {
   transactions: Transaction[];
   subscriptions: MembershipSubscription[];
@@ -931,7 +948,7 @@ export function detectRecurringAndPriceHikes(args: {
       t.type === 'expense' &&
       !t.isReimbursement &&
       t.amount > 0 &&
-      normalizeCategoryKey(t.category) !== 'transfer'
+      !isCardPaymentOrGenericTransfer(t)
   );
 
   // Group expense transactions by normalized merchant key

@@ -42,6 +42,9 @@ import {
   Target,
   CheckCircle2,
   SlidersHorizontal,
+  Pencil,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   BudgetCategory,
@@ -57,10 +60,12 @@ import {
   computeBudgetStatuses,
   formatYearMonthLong,
   formatYearMonthShort,
+  getActiveSelectableCategories,
   getBudgetCategoryMeta,
   getEffectiveBudgetMonth,
   getMatchingTransactionsForBudget,
   getUnbudgetedTransactionsForMonth,
+  isBuiltinBudgetCategory,
   normalizeCategoryKey,
   PREINSTALLED_BUDGET_GROUPS,
   shiftYearMonth,
@@ -86,6 +91,25 @@ interface BudgetsTabProps {
   onToggleRollover: (budgetId: string) => void;
   onToggleNegativeRollover?: (budgetId: string) => void;
   onUpdateLimit: (budgetId: string, newLimit: number) => void;
+  onUpdateCategory?: (
+    budgetId: string,
+    nextCategory: string,
+    nextLimit: number,
+    rolloverEnabled: boolean,
+    negativeRolloverEnabled: boolean,
+    nextGroup?: string
+  ) => { ok: boolean; error?: string } | void;
+  onDeleteCategory?: (
+    budgetId: string,
+    optionsOrReassign?:
+      | string
+      | {
+          reassignToCategory?: string;
+          transactionAction?: 'keep' | 'reassign';
+        }
+  ) => void;
+  hiddenBudgetCategories?: string[];
+  onRestoreHiddenCategory?: (categoryKeyOrName: string) => void;
   onAddBudgetCategory: (
     category: string,
     monthlyLimit: number,
@@ -246,6 +270,10 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
   onToggleRollover,
   onToggleNegativeRollover,
   onUpdateLimit,
+  onUpdateCategory,
+  onDeleteCategory,
+  hiddenBudgetCategories = [],
+  onRestoreHiddenCategory,
   onAddBudgetCategory,
   onUpdateTransaction,
   retroDark,
@@ -279,15 +307,28 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
   const [expensesSectionOpen, setExpensesSectionOpen] = useState(true);
   const [goalsSectionOpen, setGoalsSectionOpen] = useState(true);
   const [unbudgetedOpen, setUnbudgetedOpen] = useState(true);
+  const [hiddenSectionOpen, setHiddenSectionOpen] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
   // Inline Planned amount editing state
   const [editingLimitId, setEditingLimitId] = useState<string | null>(null);
   const [editLimitVal, setEditLimitVal] = useState('');
 
-  // Budget category settings / rollover edit modal state
+  // Budget category settings / rename / rollover edit modal state
   const [editSettingsBudgetId, setEditSettingsBudgetId] = useState<string | null>(null);
+  const [editSettingsNameVal, setEditSettingsNameVal] = useState('');
   const [editSettingsLimitVal, setEditSettingsLimitVal] = useState('');
+  const [editSettingsPosRollover, setEditSettingsPosRollover] = useState(true);
+  const [editSettingsNegRollover, setEditSettingsNegRollover] = useState(false);
+  const [editSettingsError, setEditSettingsError] = useState('');
+
+  // Delete Budget Category confirmation modal state
+  const [deleteBudgetTarget, setDeleteBudgetTarget] = useState<{
+    id: string;
+    category: string;
+    affectedCount: number;
+  } | null>(null);
+  const [deleteReassignTo, setDeleteReassignTo] = useState('Uncategorized');
 
   // Add Budget Category Modal state
   const [showAddModal, setShowAddModal] = useState(false);
@@ -303,10 +344,17 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
   const [startingRolloverInput, setStartingRolloverInput] = useState('');
   const [formError, setFormError] = useState('');
 
-  // Drill-down drawer state
+  // Drill-down (Budget Category Detail) drawer & inline Rename/Remove state
   const [drilldownTargetId, setDrilldownTargetId] = useState<string | null>(null);
   const [drilldownUnbudgetedCat, setDrilldownUnbudgetedCat] = useState<string | null>(null);
   const [applyRuleByTxId, setApplyRuleByTxId] = useState<Record<string, boolean>>({});
+  const [detailEditOpen, setDetailEditOpen] = useState(false);
+  const [detailRenameName, setDetailRenameName] = useState('');
+  const [detailRenameGroup, setDetailRenameGroup] = useState('Housing');
+  const [detailRenameLimit, setDetailRenameLimit] = useState('');
+  const [detailRenameError, setDetailRenameError] = useState('');
+  const [detailRemoveConfirmOpen, setDetailRemoveConfirmOpen] = useState(false);
+  const [detailDeleteStrategy, setDetailDeleteStrategy] = useState('__keep__');
 
   const activeMonthIdx = monthOptions.findIndex((m) => m.prefix === selectedMonthPrefix);
   const activeMonthOption =
@@ -355,9 +403,41 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
 
   // Unbudgeted transactions in the selected month
   const unbudgetedSummary = useMemo(
-    () => getUnbudgetedTransactionsForMonth(budgets, transactions, selectedMonthPrefix),
-    [budgets, transactions, selectedMonthPrefix]
+    () =>
+      getUnbudgetedTransactionsForMonth(
+        budgets,
+        transactions,
+        selectedMonthPrefix,
+        hiddenBudgetCategories
+      ),
+    [budgets, transactions, selectedMonthPrefix, hiddenBudgetCategories]
   );
+
+  const hiddenCategoryDisplayItems = useMemo(() => {
+    const activeKeys = new Set(budgets.map((b) => normalizeCategoryKey(b.category)));
+    return hiddenBudgetCategories
+      .map((k) => normalizeCategoryKey(k))
+      .filter((k) => Boolean(k) && !activeKeys.has(k))
+      .map((key) => {
+        const stdMatch = ALL_STANDARD_CATEGORY_NAMES.find(
+          (c) => normalizeCategoryKey(c) === key
+        );
+        const label =
+          stdMatch ||
+          key
+            .split(' ')
+            .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ''))
+            .join(' ');
+        const meta = getBudgetCategoryMeta(label);
+        return {
+          key,
+          label,
+          group: meta.group,
+          icon: meta.icon,
+          isBuiltin: isBuiltinBudgetCategory(label),
+        };
+      });
+  }, [hiddenBudgetCategories, budgets]);
 
   // Group expense budgets by parent group
   const groupedExpenseBudgets = useMemo(() => {
@@ -490,14 +570,11 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
     (effectivePlannedIncome - totalPlannedExpenses).toFixed(2)
   );
 
-  // All available categories for transaction recategorization dropdowns
-  const allSelectableCategories = useMemo(() => {
-    const set = new Set<string>(ALL_STANDARD_CATEGORY_NAMES);
-    for (const b of budgets) {
-      set.add(b.category);
-    }
-    return Array.from(set);
-  }, [budgets]);
+  // All available categories for transaction recategorization dropdowns (excludes hidden defaults)
+  const allSelectableCategories = useMemo(
+    () => getActiveSelectableCategories(budgets, hiddenBudgetCategories, {}),
+    [budgets, hiddenBudgetCategories]
+  );
 
   // Active Drill-Down Target & Matching Transactions
   const activeDrilldown = useMemo((): {
@@ -592,9 +669,107 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
     setSelectedMonthPrefix((prev) => shiftYearMonth(prev, 1));
   };
 
+  const countCategoryTransactionsAllMonths = (categoryName: string): number => {
+    const norm = normalizeCategoryKey(categoryName);
+    let count = 0;
+    for (const tx of transactions) {
+      if (tx.isSplit && tx.splits) {
+        if (tx.splits.some((s) => normalizeCategoryKey(s.category) === norm)) {
+          count++;
+        }
+      } else if (normalizeCategoryKey(tx.category) === norm) {
+        count++;
+      }
+    }
+    return count;
+  };
+
   const openCategorySettingsModal = (status: BudgetComputedStatus) => {
     setEditSettingsBudgetId(status.id);
+    setEditSettingsNameVal(status.category);
     setEditSettingsLimitVal(String(status.baseLimit));
+    setEditSettingsPosRollover(Boolean(status.rolloverEnabled));
+    setEditSettingsNegRollover(
+      Boolean(status.allowNegativeRollover ?? status.negativeRolloverEnabled)
+    );
+    setEditSettingsError('');
+  };
+
+  const openDeleteCategoryConfirm = (status: { id: string; category: string }) => {
+    setDeleteBudgetTarget({
+      id: status.id,
+      category: status.category,
+      affectedCount: countCategoryTransactionsAllMonths(status.category),
+    });
+    setDeleteReassignTo('__keep__');
+  };
+
+  const closeBudgetDrilldown = () => {
+    setDrilldownTargetId(null);
+    setDrilldownUnbudgetedCat(null);
+    setDetailEditOpen(false);
+    setDetailRenameError('');
+    setDetailRemoveConfirmOpen(false);
+  };
+
+  const openBudgetDrilldown = (budgetId: string) => {
+    setDrilldownUnbudgetedCat(null);
+    setDrilldownTargetId(budgetId);
+    setDetailEditOpen(false);
+    setDetailRenameError('');
+    setDetailRemoveConfirmOpen(false);
+  };
+
+  const openUnbudgetedDrilldown = (category: string) => {
+    setDrilldownTargetId(null);
+    setDrilldownUnbudgetedCat(category);
+    setDetailEditOpen(false);
+    setDetailRenameError('');
+    setDetailRemoveConfirmOpen(false);
+  };
+
+  const openDetailRenamePanel = (target: DrilldownTarget) => {
+    setDetailRemoveConfirmOpen(false);
+    setDetailRenameName(target.category);
+    setDetailRenameGroup(target.group || 'Housing');
+    setDetailRenameLimit(String(target.baseLimit ?? target.planned));
+    setDetailRenameError('');
+    setDetailEditOpen(true);
+  };
+
+  const handleSaveDetailRename = (target: DrilldownTarget) => {
+    if (!target.budgetId || !onUpdateCategory) return;
+    const trimmed = detailRenameName.trim();
+    if (!trimmed) {
+      setDetailRenameError('Category name cannot be empty.');
+      return;
+    }
+    const parsedLimit = parseFloat(detailRenameLimit);
+    if (isNaN(parsedLimit) || parsedLimit < 0) {
+      setDetailRenameError('Please enter a valid non-negative monthly limit.');
+      return;
+    }
+    const res = onUpdateCategory(
+      target.budgetId,
+      trimmed,
+      Number(parsedLimit.toFixed(2)),
+      Boolean(target.rolloverEnabled),
+      Boolean(target.negativeRolloverEnabled),
+      detailRenameGroup
+    );
+    if (res && !res.ok) {
+      setDetailRenameError(res.error || 'Could not update category.');
+      return;
+    }
+    setDetailEditOpen(false);
+    setDetailRenameError('');
+  };
+
+  const openDetailRemovePanel = () => {
+    setDetailEditOpen(false);
+    setDetailRenameError('');
+    setDetailDeleteStrategy('__keep__');
+    setDetailRemoveConfirmOpen(true);
   };
 
   const handleSaveInlineLimit = (budgetId: string) => {
@@ -852,8 +1027,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
         data-testid={`budget-row-${normalizeCategoryKey(b.category).replace(/[^a-z0-9]+/g, '-')}`}
         onClick={() => {
           if (editingLimitId !== b.id) {
-            setDrilldownUnbudgetedCat(null);
-            setDrilldownTargetId(b.id);
+            openBudgetDrilldown(b.id);
           }
         }}
         className="hover:bg-slate-50/90 dark:hover:bg-[#1E293B]/40 transition-colors cursor-pointer group"
@@ -892,20 +1066,38 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                     <RotateCcw className="w-2.5 h-2.5" />-{formatCurrency(Math.abs(b.rolloverAmount))}
                   </span>
                 )}
-                <button
-                  type="button"
-                  data-testid={`edit-budget-settings-btn-${normalizeCategoryKey(b.category).replace(/[^a-z0-9]+/g, '-')}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openCategorySettingsModal(b);
-                  }}
-                  title="Edit budget limit & Positive / Negative rollover settings"
-                  aria-label={`Edit rollover settings for ${b.category}`}
-                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium text-slate-400 hover:text-[#00A86B] dark:hover:text-[#10B981] hover:bg-slate-100 dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
-                >
-                  <SlidersHorizontal className="w-3 h-3" />
-                  <span className="hidden xl:inline">Rollover</span>
-                </button>
+                <div className="inline-flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    data-testid={`edit-budget-category-btn-${normalizeCategoryKey(b.category).replace(/[^a-z0-9]+/g, '-')}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openCategorySettingsModal(b);
+                    }}
+                    title="Edit category name, monthly limit & rollover settings"
+                    aria-label={`Edit category ${b.category}`}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100/90 dark:bg-[#0B111E] hover:text-[#00A86B] dark:hover:text-[#10B981] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-slate-200/80 dark:border-[#1E293B] transition-colors cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>Edit</span>
+                  </button>
+                  {onDeleteCategory && (
+                    <button
+                      type="button"
+                      data-testid={`delete-budget-category-btn-${normalizeCategoryKey(b.category).replace(/[^a-z0-9]+/g, '-')}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openDeleteCategoryConfirm(b);
+                      }}
+                      title={`Delete ${b.category} category`}
+                      aria-label={`Delete category ${b.category}`}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium text-red-600 dark:text-[#EF4444] bg-red-50/70 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-950/60 border border-red-200/70 dark:border-red-900/40 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Delete</span>
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-2 flex-wrap">
                 <span>
@@ -1062,17 +1254,6 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
               )}
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openCategorySettingsModal(b);
-                }}
-                aria-label={`Edit rollover settings for ${b.category}`}
-                className="p-1 rounded text-slate-400 hover:text-[#00A86B] dark:hover:text-[#10B981] hover:bg-slate-100 dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-              </button>
               <span
                 className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold tabular-nums whitespace-nowrap shrink-0 ${remainingPillClass}`}
               >
@@ -1164,6 +1345,41 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
               )}
             </div>
           )}
+
+          {/* Row 4: Always-visible mobile Edit / Delete controls */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-[#1E293B]"
+          >
+            <span className="text-[11px] text-slate-400 dark:text-slate-500">
+              {b.matchingTransactionCount || 0}{' '}
+              {(b.matchingTransactionCount || 0) === 1 ? 'transaction' : 'transactions'}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                data-testid={`mobile-edit-budget-category-btn-${normalizeCategoryKey(b.category).replace(/[^a-z0-9]+/g, '-')}`}
+                onClick={() => openCategorySettingsModal(b)}
+                aria-label={`Edit category ${b.category}`}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-[#0B111E] hover:text-[#00A86B] border border-slate-200 dark:border-[#1E293B] cursor-pointer"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>Edit</span>
+              </button>
+              {onDeleteCategory && (
+                <button
+                  type="button"
+                  data-testid={`mobile-delete-budget-category-btn-${normalizeCategoryKey(b.category).replace(/[^a-z0-9]+/g, '-')}`}
+                  onClick={() => openDeleteCategoryConfirm(b)}
+                  aria-label={`Delete category ${b.category}`}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium text-red-600 dark:text-[#EF4444] bg-red-50 dark:bg-red-950/30 border border-red-200/80 dark:border-red-900/40 cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Delete</span>
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -1326,8 +1542,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                       key={b.id}
                       onClick={() => {
                         if (editingLimitId !== b.id) {
-                          setDrilldownUnbudgetedCat(null);
-                          setDrilldownTargetId(b.id);
+                          openBudgetDrilldown(b.id);
                         }
                       }}
                       className="hover:bg-slate-50/90 dark:hover:bg-[#1E293B]/40 transition-colors cursor-pointer group"
@@ -1338,9 +1553,39 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                           <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-[#00A86B]/20 text-[#00A86B] dark:text-[#10B981] flex items-center justify-center shrink-0">
                             <BudgetCategoryIcon iconKey={meta.icon} className="w-4 h-4" />
                           </div>
-                          <div className="min-w-0">
-                            <div className="text-sm font-bold text-[#0F172A] dark:text-slate-100 truncate group-hover:text-[#00A86B] dark:group-hover:text-[#10B981]">
-                              {b.category}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-sm font-bold text-[#0F172A] dark:text-slate-100 truncate group-hover:text-[#00A86B] dark:group-hover:text-[#10B981]">
+                                {b.category}
+                              </span>
+                              <button
+                                type="button"
+                                data-testid={`edit-budget-category-btn-${normalizeCategoryKey(b.category).replace(/[^a-z0-9]+/g, '-')}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openCategorySettingsModal(b);
+                                }}
+                                aria-label={`Edit category ${b.category}`}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium text-slate-600 dark:text-slate-300 bg-slate-100/90 dark:bg-[#0B111E] hover:text-[#00A86B] border border-slate-200/80 dark:border-[#1E293B] cursor-pointer"
+                              >
+                                <Pencil className="w-3 h-3" />
+                                <span>Edit</span>
+                              </button>
+                              {onDeleteCategory && (
+                                <button
+                                  type="button"
+                                  data-testid={`delete-budget-category-btn-${normalizeCategoryKey(b.category).replace(/[^a-z0-9]+/g, '-')}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openDeleteCategoryConfirm(b);
+                                  }}
+                                  aria-label={`Delete category ${b.category}`}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium text-red-600 dark:text-[#EF4444] bg-red-50/70 dark:bg-red-950/30 border border-red-200/70 dark:border-red-900/40 cursor-pointer"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                  <span>Delete</span>
+                                </button>
+                              )}
                             </div>
                             <div className="text-[11px] text-slate-400">
                               {b.matchingTransactionCount || 0}{' '}
@@ -1459,6 +1704,32 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                             </strong>
                           </div>
                         </div>
+
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100 dark:border-[#1E293B]"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => openCategorySettingsModal(b)}
+                            aria-label={`Edit category ${b.category}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-[#0B111E] border border-slate-200 dark:border-[#1E293B] cursor-pointer"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                          {onDeleteCategory && (
+                            <button
+                              type="button"
+                              onClick={() => openDeleteCategoryConfirm(b)}
+                              aria-label={`Delete category ${b.category}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-medium text-red-600 dark:text-[#EF4444] bg-red-50 dark:bg-red-950/30 border border-red-200/80 dark:border-red-900/40 cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                              <span>Delete</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );
@@ -1468,10 +1739,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                 {unbudgetedSummary.unbudgetedIncomeCategories.map((unb) => (
                   <div
                     key={unb.category}
-                    onClick={() => {
-                      setDrilldownTargetId(null);
-                      setDrilldownUnbudgetedCat(unb.category);
-                    }}
+                    onClick={() => openUnbudgetedDrilldown(unb.category)}
                     className="hover:bg-slate-50/90 dark:hover:bg-[#1E293B]/40 transition-colors cursor-pointer group"
                   >
                     {/* Desktop Unbudgeted Income Row */}
@@ -1894,10 +2162,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                           (unb: UnbudgetedCategorySummary) => (
                             <div
                               key={unb.category}
-                              onClick={() => {
-                                setDrilldownTargetId(null);
-                                setDrilldownUnbudgetedCat(unb.category);
-                              }}
+                              onClick={() => openUnbudgetedDrilldown(unb.category)}
                               className="hover:bg-amber-50/50 dark:hover:bg-[#1E293B]/40 transition-colors cursor-pointer"
                             >
                               {/* Desktop Unbudgeted Expense Row */}
@@ -2269,6 +2534,73 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
               </div>
             )}
           </section>
+
+          {/* REMOVED / HIDDEN CATEGORIES SECTION */}
+          {hiddenCategoryDisplayItems.length > 0 && onRestoreHiddenCategory && (
+            <section
+              data-testid="removed-hidden-categories-section"
+              className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-xl overflow-hidden"
+            >
+              <button
+                type="button"
+                data-testid="toggle-hidden-categories-btn"
+                onClick={() => setHiddenSectionOpen((v) => !v)}
+                className="w-full px-4 py-3 flex items-center justify-between gap-3 bg-slate-50/80 dark:bg-[#0B111E]/60 hover:bg-slate-100/70 dark:hover:bg-[#1E293B]/50 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  {hiddenSectionOpen ? (
+                    <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  )}
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 truncate">
+                    Removed / Hidden Categories
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-200/80 dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 tabular-nums shrink-0">
+                    {hiddenCategoryDisplayItems.length}
+                  </span>
+                </div>
+                <span className="text-[11px] font-medium text-slate-400 shrink-0">
+                  {hiddenSectionOpen ? 'Hide' : 'Manage'}
+                </span>
+              </button>
+
+              {hiddenSectionOpen && (
+                <div className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B] border-t border-[#E2E8F0] dark:border-[#1E293B]">
+                  {hiddenCategoryDisplayItems.map((item) => (
+                    <div
+                      key={item.key}
+                      data-testid={`hidden-category-row-${item.key.replace(/[^a-z0-9]+/g, '-')}`}
+                      className="px-4 py-3 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-[#0B111E] border border-slate-200 dark:border-[#1E293B] text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0">
+                          <BudgetCategoryIcon iconKey={item.icon} className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-[#0F172A] dark:text-slate-100 truncate">
+                            {item.label}
+                          </div>
+                          <div className="text-[11px] text-slate-400 truncate">
+                            {item.group} · {item.isBuiltin ? 'Built-in default' : 'Hidden category'}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        data-testid={`restore-hidden-cat-${item.key.replace(/[^a-z0-9]+/g, '-')}`}
+                        onClick={() => onRestoreHiddenCategory(item.key)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#00A86B] dark:text-[#10B981] bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/70 border border-[#00A86B]/25 shrink-0 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Restore</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
         </div>
 
         {/* STICKY RIGHT SUMMARY SIDEBAR (4 Cols) */}
@@ -2458,45 +2790,291 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
           aria-modal="true"
           aria-labelledby="budget-drilldown-title"
           data-testid="budget-category-drilldown-drawer"
-          onClick={() => {
-            setDrilldownTargetId(null);
-            setDrilldownUnbudgetedCat(null);
-          }}
+          onClick={closeBudgetDrilldown}
         >
           <div
             onClick={(e) => e.stopPropagation()}
             className="bg-white dark:bg-[#111A2E] border-l border-[#E2E8F0] dark:border-[#1E293B] w-full max-w-xl h-full flex flex-col shadow-2xl overflow-hidden"
           >
             {/* Drawer Header */}
-            <div className="p-5 border-b border-[#E2E8F0] dark:border-[#1E293B] flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-[#00A86B]/20 text-[#00A86B] dark:text-[#10B981] flex items-center justify-center shrink-0">
-                  <BudgetCategoryIcon iconKey={activeDrilldown.target.icon} className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    {activeDrilldown.target.group} · {activeMonthOption.label}
+            <div className="p-4 sm:p-5 border-b border-[#E2E8F0] dark:border-[#1E293B] space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-[#00A86B]/20 text-[#00A86B] dark:text-[#10B981] flex items-center justify-center shrink-0">
+                    <BudgetCategoryIcon iconKey={activeDrilldown.target.icon} className="w-5 h-5" />
                   </div>
-                  <h3
-                    id="budget-drilldown-title"
-                    className="text-lg font-bold text-[#0F172A] dark:text-slate-100"
-                  >
-                    {activeDrilldown.target.category}
-                  </h3>
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                      {activeDrilldown.target.group} · {activeMonthOption.label}
+                    </div>
+                    <h3
+                      id="budget-drilldown-title"
+                      className="text-lg font-bold text-[#0F172A] dark:text-slate-100 truncate"
+                    >
+                      {activeDrilldown.target.category}
+                    </h3>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  aria-label="Close category transactions drawer"
+                  onClick={closeBudgetDrilldown}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E293B] shrink-0 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <button
-                type="button"
-                aria-label="Close category transactions drawer"
-                onClick={() => {
-                  setDrilldownTargetId(null);
-                  setDrilldownUnbudgetedCat(null);
-                }}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E293B] cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+
+              {activeDrilldown.target.type === 'budgeted' &&
+                activeDrilldown.target.budgetId && (() => {
+                  const targetStatus = displayedBudgetStatuses.find(
+                    (s) => s.id === activeDrilldown.target.budgetId
+                  );
+                  if (!targetStatus) return null;
+                  const isBuiltin = isBuiltinBudgetCategory(targetStatus.category);
+                  return (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {onUpdateCategory && (
+                        <button
+                          type="button"
+                          data-testid="detail-rename-btn"
+                          onClick={() =>
+                            detailEditOpen
+                              ? setDetailEditOpen(false)
+                              : openDetailRenamePanel(activeDrilldown.target)
+                          }
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+                            detailEditOpen
+                              ? 'bg-[#00A86B]/10 text-[#00A86B] dark:text-[#10B981] border-[#00A86B]/40'
+                              : 'text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-[#0B111E] hover:text-[#00A86B] border-slate-200 dark:border-[#1E293B]'
+                          }`}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Rename</span>
+                        </button>
+                      )}
+                      {onDeleteCategory && (
+                        <button
+                          type="button"
+                          data-testid="detail-remove-btn"
+                          onClick={() =>
+                            detailRemoveConfirmOpen
+                              ? setDetailRemoveConfirmOpen(false)
+                              : openDetailRemovePanel()
+                          }
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+                            detailRemoveConfirmOpen
+                              ? 'bg-red-600 text-white border-red-600'
+                              : 'text-red-600 dark:text-[#EF4444] bg-red-50 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-950/50 border-red-200 dark:border-red-900/40'
+                          }`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>{isBuiltin ? 'Remove from Budget' : 'Delete Category'}</span>
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
             </div>
+
+            {/* Inline Rename & Group/Limit Editor inside Detail Modal */}
+            {detailEditOpen &&
+              activeDrilldown.target.type === 'budgeted' &&
+              activeDrilldown.target.budgetId &&
+              onUpdateCategory && (
+                <form
+                  data-testid="detail-rename-panel"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleSaveDetailRename(activeDrilldown.target);
+                  }}
+                  className="px-4 sm:px-5 py-3.5 bg-emerald-50/50 dark:bg-emerald-950/20 border-b border-[#E2E8F0] dark:border-[#1E293B] space-y-3"
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="sm:col-span-1">
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Category Name
+                      </label>
+                      <input
+                        type="text"
+                        data-testid="detail-rename-name-input"
+                        value={detailRenameName}
+                        onChange={(e) => {
+                          setDetailRenameName(e.target.value);
+                          setDetailRenameError('');
+                        }}
+                        className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg text-[#0F172A] dark:text-slate-100"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Group
+                      </label>
+                      <select
+                        data-testid="detail-rename-group-select"
+                        value={detailRenameGroup}
+                        onChange={(e) => setDetailRenameGroup(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg text-[#0F172A] dark:text-slate-100"
+                      >
+                        {Array.from(
+                          new Set([
+                            ...PREINSTALLED_BUDGET_GROUPS.map((g) => g.group),
+                            detailRenameGroup || 'Other',
+                          ])
+                        ).map((grpName) => (
+                          <option key={grpName} value={grpName}>
+                            {grpName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Planned Limit ($)
+                      </label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        data-testid="detail-rename-limit-input"
+                        value={detailRenameLimit}
+                        onChange={(e) => {
+                          setDetailRenameLimit(e.target.value);
+                          setDetailRenameError('');
+                        }}
+                        className="w-full px-2.5 py-1.5 text-xs font-mono bg-white dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg text-[#0F172A] dark:text-slate-100 tabular-nums"
+                        required
+                      />
+                    </div>
+                  </div>
+                  {detailRenameError && (
+                    <div
+                      data-testid="detail-rename-error"
+                      className="text-xs font-medium text-red-600 dark:text-[#EF4444]"
+                    >
+                      {detailRenameError}
+                    </div>
+                  )}
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDetailEditOpen(false);
+                        setDetailRenameError('');
+                      }}
+                      className="px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      data-testid="detail-rename-save-btn"
+                      className="px-3.5 py-1.5 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-lg cursor-pointer"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </form>
+              )}
+
+            {/* Inline Remove / Delete Confirmation inside Detail Modal */}
+            {detailRemoveConfirmOpen &&
+              activeDrilldown.target.type === 'budgeted' &&
+              activeDrilldown.target.budgetId &&
+              onDeleteCategory && (() => {
+                const matchedCountAllMonths = countCategoryTransactionsAllMonths(
+                  activeDrilldown.target.category
+                );
+                const isBuiltin = isBuiltinBudgetCategory(activeDrilldown.target.category);
+                return (
+                  <div
+                    data-testid="detail-remove-confirm-panel"
+                    className="px-4 sm:px-5 py-3.5 bg-red-50/70 dark:bg-red-950/20 border-b border-red-200 dark:border-red-900/40 space-y-3"
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <AlertTriangle className="w-4 h-4 text-red-600 dark:text-[#EF4444] shrink-0 mt-0.5" />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="text-xs font-bold text-[#0F172A] dark:text-slate-100">
+                          {isBuiltin
+                            ? `Remove "${activeDrilldown.target.category}" from Budget?`
+                            : `Delete "${activeDrilldown.target.category}"?`}
+                        </div>
+                        <p className="text-xs text-slate-600 dark:text-slate-300">
+                          {matchedCountAllMonths === 0
+                            ? '0 matching transactions across your ledger.'
+                            : `${matchedCountAllMonths} existing ${
+                                matchedCountAllMonths === 1 ? 'transaction' : 'transactions'
+                              } matched across your ledger.`}
+                        </p>
+                      </div>
+                    </div>
+
+                    {matchedCountAllMonths > 0 && (
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          Existing transactions:
+                        </label>
+                        <select
+                          data-testid="detail-remove-strategy-select"
+                          value={detailDeleteStrategy}
+                          onChange={(e) => setDetailDeleteStrategy(e.target.value)}
+                          className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-[#0B111E] border border-red-200 dark:border-red-900/50 rounded-lg text-[#0F172A] dark:text-slate-100"
+                        >
+                          <option value="__keep__">
+                            Keep existing transactions as-is (hide from budget)
+                          </option>
+                          <option value="Uncategorized">
+                            Reassign existing transactions to: Uncategorized
+                          </option>
+                          {allSelectableCategories
+                            .filter(
+                              (c) =>
+                                normalizeCategoryKey(c) !==
+                                  normalizeCategoryKey(activeDrilldown.target.category) &&
+                                normalizeCategoryKey(c) !== 'uncategorized'
+                            )
+                            .map((c) => (
+                              <option key={c} value={c}>
+                                Reassign existing transactions to: {c}
+                              </option>
+                            ))}
+                        </select>
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setDetailRemoveConfirmOpen(false)}
+                        className="px-3 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="detail-confirm-remove-btn"
+                        onClick={() => {
+                          if (matchedCountAllMonths === 0 || detailDeleteStrategy === '__keep__') {
+                            onDeleteCategory(activeDrilldown.target.budgetId!, {
+                              transactionAction: 'keep',
+                            });
+                          } else {
+                            onDeleteCategory(activeDrilldown.target.budgetId!, {
+                              transactionAction: 'reassign',
+                              reassignToCategory: detailDeleteStrategy,
+                            });
+                          }
+                          closeBudgetDrilldown();
+                        }}
+                        className="px-3.5 py-1.5 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg cursor-pointer"
+                      >
+                        {isBuiltin ? 'Confirm Remove' : 'Confirm Delete'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
 
             {/* Category Metrics & Rollover Toggle Bar */}
             <div className="px-5 py-3.5 bg-slate-50 dark:bg-[#0B111E] border-b border-[#E2E8F0] dark:border-[#1E293B] space-y-3 text-xs">
@@ -2765,6 +3343,40 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
               </button>
             </div>
 
+            {/* Removed / Hidden Categories quick-restore strip */}
+            {hiddenCategoryDisplayItems.length > 0 && onRestoreHiddenCategory && (
+              <div
+                data-testid="add-modal-hidden-categories"
+                className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                    Removed / Hidden Categories ({hiddenCategoryDisplayItems.length})
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {hiddenCategoryDisplayItems.map((item) => (
+                    <div
+                      key={item.key}
+                      className="inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-lg bg-white dark:bg-[#0B111E] border border-amber-200 dark:border-amber-900/50 text-xs"
+                    >
+                      <span className="font-semibold text-[#0F172A] dark:text-slate-100">
+                        {item.label}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid={`add-modal-restore-${item.key.replace(/[^a-z0-9]+/g, '-')}`}
+                        onClick={() => onRestoreHiddenCategory(item.key)}
+                        className="px-2 py-0.5 rounded-md text-[11px] font-bold text-[#00A86B] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
+                      >
+                        Restore
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Mode Switcher Tabs: Pre-Installed vs. Custom Category */}
             <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B]">
               <button
@@ -2999,13 +3611,16 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
         </div>
       )}
 
-      {/* EDIT BUDGET CATEGORY & ROLLOVER SETTINGS MODAL */}
+      {/* EDIT BUDGET CATEGORY MODAL (Rename + Limit + Rollover + Delete Trigger) */}
       {editSettingsBudgetId && (() => {
         const targetStatus = displayedBudgetStatuses.find((s) => s.id === editSettingsBudgetId);
         if (!targetStatus) return null;
-        const negOn = Boolean(
-          targetStatus.allowNegativeRollover ?? targetStatus.negativeRolloverEnabled
-        );
+        const parsedPreviewLimit = parseFloat(editSettingsLimitVal);
+        const liveBaseLimit =
+          !isNaN(parsedPreviewLimit) && parsedPreviewLimit >= 0
+            ? parsedPreviewLimit
+            : targetStatus.baseLimit;
+        const liveAvailable = Number((liveBaseLimit + targetStatus.rolloverAmount).toFixed(2));
         return (
           <div
             data-testid="budget-category-edit-modal"
@@ -3019,9 +3634,40 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
               onClick={(e) => e.stopPropagation()}
               onSubmit={(e) => {
                 e.preventDefault();
-                const parsed = parseFloat(editSettingsLimitVal);
-                if (!isNaN(parsed) && parsed >= 0) {
-                  onUpdateLimit(targetStatus.id, Number(parsed.toFixed(2)));
+                const trimmedName = editSettingsNameVal.trim();
+                if (!trimmedName) {
+                  setEditSettingsError('Category name cannot be empty.');
+                  return;
+                }
+                const dup = budgets.some(
+                  (b) =>
+                    b.id !== targetStatus.id &&
+                    normalizeCategoryKey(b.category) === normalizeCategoryKey(trimmedName)
+                );
+                if (dup) {
+                  setEditSettingsError(`A budget category named "${trimmedName}" already exists.`);
+                  return;
+                }
+                const parsedLimit = parseFloat(editSettingsLimitVal);
+                if (isNaN(parsedLimit) || parsedLimit < 0) {
+                  setEditSettingsError('Enter a valid non-negative monthly limit.');
+                  return;
+                }
+                const cleanLimit = Number(parsedLimit.toFixed(2));
+                if (onUpdateCategory) {
+                  const res = onUpdateCategory(
+                    targetStatus.id,
+                    trimmedName,
+                    cleanLimit,
+                    editSettingsPosRollover,
+                    editSettingsNegRollover
+                  );
+                  if (res && res.ok === false) {
+                    setEditSettingsError(res.error || 'Could not update category.');
+                    return;
+                  }
+                } else {
+                  onUpdateLimit(targetStatus.id, cleanLimit);
                 }
                 setEditSettingsBudgetId(null);
               }}
@@ -3033,10 +3679,10 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                     id="edit-budget-settings-title"
                     className="text-base font-bold text-[#0F172A] dark:text-slate-100"
                   >
-                    {targetStatus.category} — Rollover &amp; Limit
+                    Edit Budget Category
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Changes recalculate {activeMonthOption.label} immediately
+                    Renaming updates all matching transactions &amp; {activeMonthOption.label} immediately
                   </p>
                 </div>
                 <button
@@ -3047,6 +3693,29 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                 >
                   <X className="w-4 h-4" />
                 </button>
+              </div>
+
+              {editSettingsError && (
+                <div className="px-3 py-2 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 text-xs font-medium text-red-700 dark:text-red-300">
+                  {editSettingsError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Category Name
+                </label>
+                <input
+                  type="text"
+                  data-testid="edit-budget-category-name-input"
+                  value={editSettingsNameVal}
+                  onChange={(e) => {
+                    setEditSettingsNameVal(e.target.value);
+                    if (editSettingsError) setEditSettingsError('');
+                  }}
+                  placeholder="e.g., Restaurants & Cafes"
+                  className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg text-[#0F172A] dark:text-slate-100"
+                />
               </div>
 
               <div>
@@ -3064,47 +3733,55 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                 />
               </div>
 
-              <div className="space-y-2.5 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B]">
-                <label className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    data-testid="edit-modal-positive-rollover-toggle"
-                    checked={Boolean(targetStatus.rolloverEnabled)}
-                    onChange={() => onToggleRollover(targetStatus.id)}
-                    className="mt-0.5 rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
-                  />
-                  <span>
-                    <strong className="block font-semibold">Positive Rollover (Carry Surplus)</strong>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Adds unspent money from prior months into next month&apos;s available budget.
-                    </span>
-                  </span>
-                </label>
-
-                {onToggleNegativeRollover && (
-                  <label className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer pt-2 border-t border-slate-200/70 dark:border-[#1E293B]">
+              {targetStatus.kind !== 'income' && (
+                <div className="space-y-2.5 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B]">
+                  <label className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer">
                     <input
                       type="checkbox"
-                      data-testid="edit-modal-negative-rollover-toggle"
-                      checked={negOn}
-                      onChange={() => onToggleNegativeRollover(targetStatus.id)}
+                      data-testid="edit-modal-positive-rollover-toggle"
+                      checked={editSettingsPosRollover}
+                      onChange={(e) => {
+                        setEditSettingsPosRollover(e.target.checked);
+                        if (!onUpdateCategory) onToggleRollover(targetStatus.id);
+                      }}
                       className="mt-0.5 rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
                     />
                     <span>
-                      <strong className="block font-semibold">Negative Rollover (Carry Overspending)</strong>
+                      <strong className="block font-semibold">Positive Rollover (Carry Surplus)</strong>
                       <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Subtracts prior-month overspending deficit from next month&apos;s available budget.
+                        Adds unspent money from prior months into next month&apos;s available budget.
                       </span>
                     </span>
                   </label>
-                )}
-              </div>
+
+                  {onToggleNegativeRollover && (
+                    <label className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200 cursor-pointer pt-2 border-t border-slate-200/70 dark:border-[#1E293B]">
+                      <input
+                        type="checkbox"
+                        data-testid="edit-modal-negative-rollover-toggle"
+                        checked={editSettingsNegRollover}
+                        onChange={(e) => {
+                          setEditSettingsNegRollover(e.target.checked);
+                          if (!onUpdateCategory) onToggleNegativeRollover(targetStatus.id);
+                        }}
+                        className="mt-0.5 rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
+                      />
+                      <span>
+                        <strong className="block font-semibold">Negative Rollover (Carry Overspending)</strong>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Subtracts prior-month overspending deficit from next month&apos;s available budget.
+                        </span>
+                      </span>
+                    </label>
+                  )}
+                </div>
+              )}
 
               {/* Live Rollover Preview */}
               <div className="p-3 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/30 border border-[#00A86B]/25 text-xs space-y-1 tabular-nums">
                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                   <span>Base Monthly Limit</span>
-                  <span className="font-semibold">{formatCurrency(targetStatus.baseLimit)}</span>
+                  <span className="font-semibold">{formatCurrency(liveBaseLimit)}</span>
                 </div>
                 <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                   <span>Prior-Month Carryover</span>
@@ -3124,30 +3801,150 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                 <div className="flex items-center justify-between pt-1 border-t border-[#00A86B]/20 font-bold text-[#0F172A] dark:text-slate-100">
                   <span>{activeMonthOption.label} Available</span>
                   <span>
-                    {targetStatus.effectiveLimit < 0
-                      ? `-${formatCurrency(Math.abs(targetStatus.effectiveLimit))}`
-                      : formatCurrency(targetStatus.effectiveLimit)}
+                    {liveAvailable < 0
+                      ? `-${formatCurrency(Math.abs(liveAvailable))}`
+                      : formatCurrency(liveAvailable)}
                   </span>
                 </div>
               </div>
 
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-[#1E293B]">
+                {onDeleteCategory ? (
+                  <button
+                    type="button"
+                    data-testid="edit-modal-delete-category-btn"
+                    onClick={() => {
+                      setEditSettingsBudgetId(null);
+                      openDeleteCategoryConfirm(targetStatus);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-red-600 dark:text-[#EF4444] hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Category</span>
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditSettingsBudgetId(null)}
+                    className="px-3.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    data-testid="save-budget-settings-btn"
+                    className="px-4 py-2 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-lg cursor-pointer"
+                  >
+                    Save Changes
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        );
+      })()}
+
+      {/* DELETE BUDGET CATEGORY CONFIRMATION MODAL */}
+      {deleteBudgetTarget && onDeleteCategory && (() => {
+        const isBuiltin = isBuiltinBudgetCategory(deleteBudgetTarget.category);
+        return (
+          <div
+            data-testid="delete-budget-category-modal"
+            className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-budget-category-title"
+            onClick={() => setDeleteBudgetTarget(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="modal-scale-fade-enter bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/50 text-red-600 dark:text-[#EF4444] flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3
+                    id="delete-budget-category-title"
+                    className="text-base font-bold text-[#0F172A] dark:text-slate-100"
+                  >
+                    {isBuiltin
+                      ? `Remove "${deleteBudgetTarget.category}" from Budget?`
+                      : `Delete "${deleteBudgetTarget.category}"?`}
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                    <strong>{deleteBudgetTarget.affectedCount}</strong> existing{' '}
+                    {deleteBudgetTarget.affectedCount === 1 ? 'transaction' : 'transactions'} currently use
+                    this category. Your transactions will NOT be deleted.
+                  </p>
+                </div>
+              </div>
+
+              {deleteBudgetTarget.affectedCount > 0 && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    What should happen to existing transactions?
+                  </label>
+                  <select
+                    data-testid="delete-category-reassign-select"
+                    value={deleteReassignTo}
+                    onChange={(e) => setDeleteReassignTo(e.target.value)}
+                    className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded-lg text-[#0F172A] dark:text-slate-100"
+                  >
+                    <option value="__keep__">Keep existing transactions as-is (hide from budget)</option>
+                    <option value="Uncategorized">Reassign existing transactions to: Uncategorized</option>
+                    {allSelectableCategories
+                      .filter(
+                        (c) =>
+                          normalizeCategoryKey(c) !== normalizeCategoryKey(deleteBudgetTarget.category) &&
+                          normalizeCategoryKey(c) !== 'uncategorized'
+                      )
+                      .map((c) => (
+                        <option key={c} value={c}>
+                          Reassign existing transactions to: {c}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-[#1E293B]">
                 <button
                   type="button"
-                  onClick={() => setEditSettingsBudgetId(null)}
+                  onClick={() => setDeleteBudgetTarget(null)}
                   className="px-3.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 cursor-pointer"
                 >
-                  Close
+                  Cancel
                 </button>
                 <button
-                  type="submit"
-                  data-testid="save-budget-settings-btn"
-                  className="px-4 py-2 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-lg cursor-pointer"
+                  type="button"
+                  data-testid="confirm-delete-budget-category-btn"
+                  onClick={() => {
+                    if (deleteBudgetTarget.affectedCount === 0 || deleteReassignTo === '__keep__') {
+                      onDeleteCategory(deleteBudgetTarget.id, { transactionAction: 'keep' });
+                    } else {
+                      onDeleteCategory(deleteBudgetTarget.id, {
+                        transactionAction: 'reassign',
+                        reassignToCategory: deleteReassignTo,
+                      });
+                    }
+                    if (drilldownTargetId === deleteBudgetTarget.id) {
+                      setDrilldownTargetId(null);
+                      setDetailEditOpen(false);
+                      setDetailRemoveConfirmOpen(false);
+                    }
+                    setDeleteBudgetTarget(null);
+                  }}
+                  className="px-4 py-2 text-xs font-semibold text-white bg-red-600 hover:bg-red-700 rounded-lg cursor-pointer"
                 >
-                  Save Limit
+                  {isBuiltin ? 'Remove from Budget' : 'Delete Category'}
                 </button>
               </div>
-            </form>
+            </div>
           </div>
         );
       })()}

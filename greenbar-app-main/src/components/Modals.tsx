@@ -38,6 +38,7 @@ import {
   extractAccountLast4,
   flipParsedImportItemsChargesAndRefunds,
   getPlanTierBadgeLabel,
+  isCreditCardAccountLike,
   isDuplicateTransaction,
   launchStripeCheckout,
   MAX_LIVE_BANK_INSTITUTIONS,
@@ -49,6 +50,7 @@ import {
 import { SAMPLE_BROKERAGE_CSV, SAMPLE_STATEMENT_CSV } from '../utils/demoData';
 import { isMobileStoreApp, MOBILE_STORE_SYNC_MESSAGE } from '../utils/platform';
 import { formatCurrency } from './OverviewTab';
+import { extractPdfStatementWithCoordinates } from '../utils/pdfStatementParser';
 
 declare global {
   interface Window {
@@ -740,6 +742,11 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
   const [statementMetadata, setStatementMetadata] = useState<ParsedStatementMetadata | null>(null);
   const [signsFlipped, setSignsFlipped] = useState(false);
   const [isCreditCardPreview, setIsCreditCardPreview] = useState(false);
+  const [importMode, setImportMode] = useState<'credit_card' | 'checking_savings'>('checking_savings');
+  const [importModeManualOverride, setImportModeManualOverride] = useState(false);
+  const [uploadedPdfFile, setUploadedPdfFile] = useState<File | null>(null);
+  const [extractedPdfLines, setExtractedPdfLines] = useState<string[]>([]);
+  const [showExtractedLines, setShowExtractedLines] = useState(false);
 
   const selectedAccount = accounts.find((a) => a.id === targetAccountId);
 
@@ -755,6 +762,13 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     }
   }, [isOpen, accounts, targetAccountId]);
 
+  useEffect(() => {
+    if (!isOpen || importModeManualOverride) return;
+    if (selectedAccount) {
+      setImportMode(isCreditCardAccountLike(selectedAccount) ? 'credit_card' : 'checking_savings');
+    }
+  }, [isOpen, selectedAccount, importModeManualOverride]);
+
   if (!isOpen) return null;
 
   const handleClearUploadedFile = () => {
@@ -763,6 +777,9 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     setUploadedRowCount(0);
     setFileBase64('');
     setFileMimeType('');
+    setUploadedPdfFile(null);
+    setExtractedPdfLines([]);
+    setShowExtractedLines(false);
     setParseError('');
   };
 
@@ -770,6 +787,8 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     if (!file) return;
     setUploadedFileName(file.name);
     setParseError('');
+    setExtractedPdfLines([]);
+    setShowExtractedLines(false);
 
     const lowerName = file.name.toLowerCase();
     if (
@@ -778,6 +797,7 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       file.type.includes('csv') ||
       file.type.includes('text')
     ) {
+      setUploadedPdfFile(null);
       const reader = new FileReader();
       reader.onload = () => {
         const fileContent = String(reader.result || '');
@@ -791,6 +811,7 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       };
       reader.readAsText(file);
     } else {
+      setUploadedPdfFile(file);
       const reader = new FileReader();
       reader.onload = () => {
         const resultStr = String(reader.result || '');
@@ -876,13 +897,28 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     });
   };
 
+  const resolveEffectiveParseMode = (
+    overrideMode?: 'credit_card' | 'checking_savings',
+    accOverride?: Account | null
+  ): 'auto' | 'credit_card' | 'checking_savings' => {
+    if (overrideMode) return overrideMode;
+    if (importModeManualOverride) return importMode;
+    const acc = accOverride !== undefined ? accOverride : selectedAccount;
+    if (acc) return isCreditCardAccountLike(acc) ? 'credit_card' : 'checking_savings';
+    return 'auto';
+  };
+
   const applyLocalParseResult = (
     sourceText: string,
-    accountTypeOverride?: Account['type']
+    accountOverride?: Account | null,
+    modeOverride?: 'credit_card' | 'checking_savings'
   ): boolean => {
-    const resolvedAccountType = accountTypeOverride ?? selectedAccount?.type;
+    const resolvedAcc = accountOverride !== undefined ? accountOverride : selectedAccount;
+    const resolvedMode = resolveEffectiveParseMode(modeOverride, resolvedAcc);
     const localResult = parseStatementTextDeterministically(sourceText, rules, categories, {
-      accountType: resolvedAccountType,
+      importMode: resolvedMode,
+      accountType: resolvedAcc?.type,
+      accountSubtype: resolvedAcc?.subtype,
       fileName: uploadedFileName || undefined,
     });
     if (localResult.transactions.length > 0 || localResult.holdings.length > 0) {
@@ -897,9 +933,15 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       setPreviewHoldings(localResult.holdings || []);
       setRuleMatchedCount(localResult.ruleMatchedCount);
       setParserEngine('Local Instant Engine (Zero-Latency Fallback)');
-      setIsCreditCardPreview(
-        Boolean(localResult.isCreditCardImport || resolvedAccountType === 'credit')
+      const ccActive = Boolean(
+        localResult.isCreditCardImport ||
+          resolvedMode === 'credit_card' ||
+          isCreditCardAccountLike(resolvedAcc)
       );
+      setIsCreditCardPreview(ccActive);
+      if (!importModeManualOverride && !modeOverride) {
+        setImportMode(ccActive ? 'credit_card' : 'checking_savings');
+      }
       setSignsFlipped(false);
       setStatementMetadata({
         ...localResult.metadata,
@@ -917,6 +959,16 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
         'No recognizable transactions found in statement. Check that your CSV includes Date, Description, and Amount columns.'
     );
     return false;
+  };
+
+  const handleImportModeSwitch = (nextMode: 'credit_card' | 'checking_savings') => {
+    setImportMode(nextMode);
+    setImportModeManualOverride(true);
+    setIsCreditCardPreview(nextMode === 'credit_card');
+    const activeText = uploadedFileText.trim() ? uploadedFileText : rawText;
+    if (previewItems.length > 0 && activeText.trim()) {
+      applyLocalParseResult(activeText, undefined, nextMode);
+    }
   };
 
   const handleRunParse = async () => {
@@ -943,7 +995,57 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       return;
     }
 
-    // 2. Binary PDF parsing via server route (with graceful fallback if offline/static)
+    const effectiveMode = resolveEffectiveParseMode();
+
+    // 2. Coordinate-based local PDF extraction via pdfjs-dist (Amex, Chase, CapOne, BofA, Wells Fargo, etc.)
+    if (isPdfBinary && uploadedPdfFile) {
+      const pdfResult = await extractPdfStatementWithCoordinates(uploadedPdfFile, {
+        accountType: effectiveMode === 'credit_card' ? 'credit' : 'cash',
+        rules,
+        activeCategories: categories,
+      });
+      setExtractedPdfLines(pdfResult.extractedLines);
+
+      if (pdfResult.errorKind === 'password_protected' || pdfResult.errorKind === 'scanned_image') {
+        setPreviewItems([]);
+        setPreviewHoldings([]);
+        setParseError(pdfResult.errorMessage || 'Could not read PDF file.');
+        setIsParsing(false);
+        return;
+      }
+
+      if (pdfResult.transactions.length > 0) {
+        const enriched = enrichParsedRows(pdfResult.transactions);
+        const last4 = extractAccountLast4(undefined, uploadedFileName);
+        setPreviewItems(enriched);
+        setPreviewHoldings([]);
+        setRuleMatchedCount(pdfResult.transactions.filter((t) => t.matchedByRule).length);
+        setParserEngine('Local Instant Engine (Zero-Latency Fallback)');
+        const isCc = pdfResult.detectedAccountType === 'credit' || effectiveMode === 'credit_card';
+        setIsCreditCardPreview(isCc);
+        if (!importModeManualOverride) {
+          setImportMode(isCc ? 'credit_card' : 'checking_savings');
+        }
+        setSignsFlipped(false);
+        setStatementMetadata({ accountLast4: last4 !== '0000' ? last4 : undefined });
+        setParseError('');
+        setIsParsing(false);
+        return;
+      }
+
+      if (pdfResult.extractedLines.length > 0) {
+        setPreviewItems([]);
+        setPreviewHoldings([]);
+        setParseError(
+          pdfResult.errorMessage ||
+            'No transactions were detected in this PDF. Inspect the extracted lines below or try CSV.'
+        );
+        setIsParsing(false);
+        return;
+      }
+    }
+
+    // 3. Fallback: Binary PDF parsing via server route (with graceful fallback if offline/static)
     try {
       const response = await fetch(resolveApiUrl('/api/parse-statement'), {
         method: 'POST',
@@ -954,7 +1056,9 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
           mimeType: fileMimeType || undefined,
           rules,
           activeCategories: categories,
+          importMode: effectiveMode,
           accountType: selectedAccount?.type,
+          accountSubtype: selectedAccount?.subtype,
           fileName: uploadedFileName || undefined,
         }),
       });
@@ -1006,9 +1110,15 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       setPreviewHoldings(holdingsItems);
       setRuleMatchedCount(data.ruleMatchedCount || 0);
       setParserEngine(engineMode);
-      setIsCreditCardPreview(
-        Boolean(data.isCreditCardImport || selectedAccount?.type === 'credit')
+      const ccActive = Boolean(
+        data.isCreditCardImport ||
+          effectiveMode === 'credit_card' ||
+          isCreditCardAccountLike(selectedAccount)
       );
+      setIsCreditCardPreview(ccActive);
+      if (!importModeManualOverride) {
+        setImportMode(ccActive ? 'credit_card' : 'checking_savings');
+      }
       setSignsFlipped(false);
       setStatementMetadata(data.metadata || null);
     } catch {
@@ -1143,12 +1253,22 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                 onChange={(e) => {
                   const nextId = e.target.value;
                   setTargetAccountId(nextId);
-                  const nextAcc = accounts.find((a) => a.id === nextId);
+                  setImportModeManualOverride(false);
+                  const nextAcc =
+                    nextId !== AUTO_CREATE_ACCOUNT_ID
+                      ? accounts.find((a) => a.id === nextId) || null
+                      : null;
+                  const nextMode: 'credit_card' | 'checking_savings' =
+                    nextAcc && isCreditCardAccountLike(nextAcc)
+                      ? 'credit_card'
+                      : 'checking_savings';
+                  if (nextAcc) {
+                    setImportMode(nextMode);
+                    setIsCreditCardPreview(nextMode === 'credit_card');
+                  }
                   const activeText = uploadedFileText.trim() ? uploadedFileText : rawText;
                   if (previewItems.length > 0 && activeText.trim()) {
-                    applyLocalParseResult(activeText, nextAcc?.type);
-                  } else if (nextAcc?.type === 'credit') {
-                    setIsCreditCardPreview(true);
+                    applyLocalParseResult(activeText, nextAcc, nextAcc ? nextMode : undefined);
                   }
                 }}
                 className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
@@ -1162,6 +1282,41 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                   + Auto-Create Account from Imported Statement
                 </option>
               </select>
+            </div>
+
+            <div>
+              <span className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Import Mode
+              </span>
+              <div
+                data-testid="statement-import-mode-selector"
+                className="grid grid-cols-2 gap-1 p-1 rounded-md bg-slate-100 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B]"
+              >
+                <button
+                  type="button"
+                  data-testid="import-mode-credit-card-btn"
+                  onClick={() => handleImportModeSwitch('credit_card')}
+                  className={`py-1.5 px-2 text-xs font-semibold rounded transition-colors cursor-pointer ${
+                    importMode === 'credit_card'
+                      ? 'bg-white dark:bg-[#111A2E] text-[#00A86B] dark:text-[#10B981] shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  Credit Card
+                </button>
+                <button
+                  type="button"
+                  data-testid="import-mode-checking-savings-btn"
+                  onClick={() => handleImportModeSwitch('checking_savings')}
+                  className={`py-1.5 px-2 text-xs font-semibold rounded transition-colors cursor-pointer ${
+                    importMode === 'checking_savings'
+                      ? 'bg-white dark:bg-[#111A2E] text-[#00A86B] dark:text-[#10B981] shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  Checking / Savings
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1222,9 +1377,31 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
         {parseError && (
           <div
             data-testid="statement-parse-error"
-            className="p-3 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-[#EF4444]"
+            className="p-3 rounded-md bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-[#EF4444] space-y-2"
           >
-            {parseError}
+            <div>{parseError}</div>
+            {extractedPdfLines.length > 0 && (
+              <div>
+                <button
+                  type="button"
+                  data-testid="toggle-extracted-pdf-lines-btn"
+                  onClick={() => setShowExtractedLines((prev) => !prev)}
+                  className="font-semibold underline hover:opacity-80 cursor-pointer"
+                >
+                  {showExtractedLines
+                    ? 'Hide Extracted PDF Lines'
+                    : `View Extracted PDF Lines (${Math.min(40, extractedPdfLines.length)} of ${extractedPdfLines.length})`}
+                </button>
+                {showExtractedLines && (
+                  <pre
+                    data-testid="extracted-pdf-lines-preview"
+                    className="mt-2 p-2.5 max-h-48 overflow-auto rounded bg-white/80 dark:bg-[#0B111E] border border-red-200/70 dark:border-red-900/60 text-[10px] font-mono text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-words"
+                  >
+                    {extractedPdfLines.slice(0, 40).join('\n')}
+                  </pre>
+                )}
+              </div>
+            )}
           </div>
         )}
 

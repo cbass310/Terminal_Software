@@ -2027,6 +2027,438 @@ Purchases
   assert.equal(overridden.category, 'Transfer');
 });
 
+test('HOTFIX v1.2.2: supports CR prefix, case-insensitive CC account variants, importMode override, multi-page PDF Payments and Other Credits, and committed refund balance/spending accounting', async () => {
+  const {
+    parseRawStatementAmount,
+    isCreditCardAccountLike,
+    parseStatementTextDeterministically,
+    computeCircularHealthMetrics,
+    getSignedAccountBalanceEffect,
+  } = await import('./financeEngine');
+
+  assert.equal(parseRawStatementAmount('CR 45.00')?.isCrSuffix, true);
+  assert.equal(parseRawStatementAmount('CR $45.00')?.amount, 45);
+  assert.equal(parseRawStatementAmount('($25.00)')?.hasExplicitMinus, true);
+  assert.equal(parseRawStatementAmount('25.00-')?.hasExplicitMinus, true);
+  assert.equal(parseRawStatementAmount('25.00 CR')?.isCrSuffix, true);
+
+  for (const variant of ['credit', 'credit_card', 'Credit Card', 'CC', 'liability', 'card']) {
+    assert.equal(isCreditCardAccountLike({ type: variant }), true, `${variant} should be CC`);
+  }
+  assert.equal(isCreditCardAccountLike({ type: 'cash', subtype: 'checking' }), false);
+
+  const multiPagePdf = [
+    'Purchases',
+    '12/02/2026 NORDSTROM #0421 $80.00',
+    '12/03/2026 TRADER JOES #112 $55.00',
+    'Payments and Other Credits',
+    '12/06/2026 NORDSTROM RETURN ($25.00)',
+    'Page 2 of 3',
+    'Account Summary (continued)',
+    '12/07/2026 AMAZON MARKETPLACE ADJUSTMENT 25.00-',
+    '12/08/2026 REI GEAR RETURN CR $25.00',
+    '12/09/2026 AIRLINE STATEMENT CREDIT 40.00',
+    '12/15/2026 AUTOMATIC PAYMENT THANK YOU 300.00',
+  ].join('\n');
+
+  const parsed = parseStatementTextDeterministically(multiPagePdf, [], undefined, {
+    importMode: 'credit_card',
+  });
+  assert.equal(parsed.isCreditCardImport, true);
+  assert.equal(parsed.transactions.find((t) => t.rawDescription.includes('NORDSTROM #0421'))?.importRole, 'expense');
+  for (const kw of ['NORDSTROM RETURN', 'AMAZON MARKETPLACE', 'REI GEAR RETURN', 'AIRLINE STATEMENT CREDIT']) {
+    const row = parsed.transactions.find((t) => t.rawDescription.includes(kw))!;
+    assert.equal(row.importRole, 'refund', `${kw} should be refund`);
+    assert.equal(row.isReimbursement, true, `${kw} should set isReimbursement=true`);
+  }
+  assert.equal(
+    parsed.transactions.find((t) => t.rawDescription.includes('AUTOMATIC PAYMENT'))?.importRole,
+    'payment'
+  );
+
+  // Explicit checking_savings override respects checking conventions even on card keywords
+  const forcedChecking = parseStatementTextDeterministically(
+    '12/05/2026 DIRECT DEPOSIT WORKADA +1500.00\n12/06/2026 COFFEE SHOP -6.50',
+    [],
+    undefined,
+    { importMode: 'checking_savings', accountType: 'credit' }
+  );
+  assert.equal(forcedChecking.isCreditCardImport, false);
+  assert.equal(forcedChecking.transactions[0].type, 'income');
+  assert.equal(forcedChecking.transactions[1].type, 'expense');
+
+  // Committed refund reduces netSpent & CC balance without inflating Monthly Income
+  const accounts: import('../types/finance.ts').Account[] = [
+    {
+      id: 'acc-cc',
+      name: 'Amex Gold',
+      institution: 'American Express',
+      type: 'credit',
+      subtype: 'credit_card',
+      mask: '1001',
+      balance: 200,
+      lastSynced: '2026-12-20T00:00:00Z',
+    },
+  ];
+  const budgets: import('../types/finance.ts').BudgetCategory[] = [
+    { id: 'b-shop', category: 'Shopping', monthlyLimit: 100, rolloverEnabled: false, allowNegativeRollover: false },
+  ];
+  const txs: import('../types/finance.ts').Transaction[] = [
+    {
+      id: 'tx-pay',
+      date: '2026-12-01',
+      rawDescription: 'PAYROLL',
+      cleanMerchant: 'Payroll',
+      amount: 3000,
+      type: 'income',
+      category: 'Paychecks',
+      accountId: 'acc-chk',
+      accountName: 'Checking',
+    },
+    {
+      id: 'tx-exp',
+      date: '2026-12-02',
+      rawDescription: 'NORDSTROM',
+      cleanMerchant: 'Nordstrom',
+      amount: 50,
+      type: 'expense',
+      category: 'Shopping',
+      accountId: 'acc-cc',
+      accountName: 'Amex Gold',
+    },
+    {
+      id: 'tx-ref',
+      date: '2026-12-05',
+      rawDescription: 'NORDSTROM RETURN',
+      cleanMerchant: 'Nordstrom',
+      amount: 25,
+      type: 'income',
+      category: 'Shopping',
+      accountId: 'acc-cc',
+      accountName: 'Amex Gold',
+      isReimbursement: true,
+      reimbursementNote: 'Credit card refund',
+    },
+  ];
+  const statuses = computeBudgetStatuses(budgets, txs, '2026-12');
+  assert.equal(statuses[0].grossSpent, 50);
+  assert.equal(statuses[0].reimbursedAmount, 25);
+  assert.equal(statuses[0].spent, 25);
+  const health = computeCircularHealthMetrics(accounts, txs, statuses, '2026-12');
+  assert.equal(health.monthlyIncome, 3000);
+  assert.equal(health.monthlyExpenses, 25);
+  assert.equal(getSignedAccountBalanceEffect(txs[1], 'credit'), 50);
+  assert.equal(getSignedAccountBalanceEffect(txs[2], 'credit'), -25);
+});
+
+test('HOTFIX v1.2.2: renameBudgetCategoryCascade updates budgets/transactions/rules/subscriptions and deleteBudgetCategoryCascade reassigns to Uncategorized', async () => {
+  const { renameBudgetCategoryCascade, deleteBudgetCategoryCascade } = await import('./financeEngine');
+
+  const budgets: import('../types/finance.ts').BudgetCategory[] = [
+    { id: 'b-dining', category: 'Dining Out', monthlyLimit: 300, rolloverEnabled: true, allowNegativeRollover: false },
+    { id: 'b-groc', category: 'Groceries', monthlyLimit: 500, rolloverEnabled: false, allowNegativeRollover: false },
+  ];
+  const txs: import('../types/finance.ts').Transaction[] = [
+    {
+      id: 'tx-1',
+      date: '2026-12-03',
+      rawDescription: 'SWEETGREEN',
+      cleanMerchant: 'Sweetgreen',
+      amount: 22,
+      type: 'expense',
+      category: 'Dining Out',
+      accountId: 'acc-1',
+      accountName: 'Card',
+    },
+    {
+      id: 'tx-2',
+      date: '2026-12-04',
+      rawDescription: 'COSTCO SPLIT',
+      cleanMerchant: 'Costco',
+      amount: 60,
+      type: 'expense',
+      category: 'Groceries + 1 split',
+      accountId: 'acc-1',
+      accountName: 'Card',
+      isSplit: true,
+      splits: [
+        { id: 'sp-1', category: 'Groceries', amount: 40 },
+        { id: 'sp-2', category: 'Dining Out', amount: 20 },
+      ],
+    },
+  ];
+  const rules: import('../types/finance.ts').MerchantRule[] = [
+    { id: 'r-1', merchantPattern: 'sweetgreen', cleanMerchant: 'Sweetgreen', category: 'Dining Out', createdAt: '2026-12-01' },
+  ];
+  const subs: import('../types/finance.ts').MembershipSubscription[] = [
+    {
+      id: 's-1',
+      name: 'Coffee Club',
+      amount: 19,
+      billingCycle: 'monthly',
+      nextRenewalDate: '2027-01-01',
+      reminderDaysBefore: 3,
+      autoRenew: true,
+      status: 'active',
+      category: 'Dining Out',
+    },
+  ];
+
+  const renamed = renameBudgetCategoryCascade({
+    budgets,
+    transactions: txs,
+    rules,
+    subscriptions: subs,
+    budgetId: 'b-dining',
+    nextCategory: 'Restaurants',
+    nextMonthlyLimit: 350,
+    rolloverEnabled: true,
+    negativeRolloverEnabled: true,
+  });
+
+  assert.equal(renamed.ok, true);
+  assert.equal(renamed.budgets[0].category, 'Restaurants');
+  assert.equal(renamed.budgets[0].monthlyLimit, 350);
+  assert.equal(renamed.budgets[0].allowNegativeRollover, true);
+  assert.equal(renamed.transactions[0].category, 'Restaurants');
+  assert.equal(renamed.transactions[1].splits?.[1].category, 'Restaurants');
+  assert.equal(renamed.rules[0].category, 'Restaurants');
+  assert.equal(renamed.subscriptions[0].category, 'Restaurants');
+
+  const dup = renameBudgetCategoryCascade({
+    budgets: renamed.budgets,
+    transactions: renamed.transactions,
+    rules: renamed.rules,
+    subscriptions: renamed.subscriptions,
+    budgetId: 'b-dining',
+    nextCategory: 'groceries',
+    nextMonthlyLimit: 350,
+    rolloverEnabled: true,
+    negativeRolloverEnabled: true,
+  });
+  assert.equal(dup.ok, false);
+  assert.ok(dup.error);
+
+  const deleted = deleteBudgetCategoryCascade({
+    budgets: renamed.budgets,
+    transactions: renamed.transactions,
+    rules: renamed.rules,
+    subscriptions: renamed.subscriptions,
+    budgetId: 'b-dining',
+  });
+  assert.equal(deleted.deletedBudget?.id, 'b-dining');
+  assert.equal(deleted.budgets.length, 1);
+  assert.equal(deleted.reassignedCount, 2);
+  assert.equal(deleted.transactions.length, 2);
+  assert.equal(deleted.transactions[0].category, 'Uncategorized');
+  assert.equal(deleted.transactions[1].splits?.[1].category, 'Uncategorized');
+  assert.equal(deleted.rules[0].category, 'Uncategorized');
+  assert.equal(deleted.subscriptions[0].category, 'Uncategorized');
+});
+
+test('Removing or renaming built-in categories (e.g. Rent) persists across simulated reload, supports restore, and keeps Budget Health % NaN-free', async () => {
+  const {
+    isBuiltinBudgetCategory,
+    reconcileBudgetsWithPreferences,
+    getActiveSelectableCategories,
+    getUnbudgetedTransactionsForMonth,
+    renameBudgetCategoryCascade,
+    deleteBudgetCategoryCascade,
+    computeBudgetStatuses,
+    computeCircularHealthMetrics,
+  } = await import('./financeEngine');
+
+  assert.equal(isBuiltinBudgetCategory('Rent'), true);
+  assert.equal(isBuiltinBudgetCategory('Housing'), true);
+  assert.equal(isBuiltinBudgetCategory('My Custom Hobby'), false);
+
+  const initialBudgets = [
+    { id: 'b-rent', category: 'Rent', group: 'Housing', monthlyLimit: 1800, rolloverEnabled: true },
+    { id: 'b-groc', category: 'Groceries', group: 'Food & Dining', monthlyLimit: 600, rolloverEnabled: true },
+  ];
+  const initialTxs = [
+    {
+      id: 'tx-rent-1',
+      date: '2026-12-01',
+      rawDescription: 'OAKWOOD APARTMENTS RENT',
+      cleanMerchant: 'Oakwood Apartments',
+      amount: 1800,
+      type: 'expense' as const,
+      category: 'Rent',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+    {
+      id: 'tx-groc-1',
+      date: '2026-12-05',
+      rawDescription: 'TRADER JOES',
+      cleanMerchant: 'Trader Joes',
+      amount: 150,
+      type: 'expense' as const,
+      category: 'Groceries',
+      accountId: 'acc-1',
+      accountName: 'Checking',
+    },
+  ];
+
+  // 1. Remove built-in Rent while keeping existing Rent transaction as-is
+  const removedRent = deleteBudgetCategoryCascade({
+    budgets: initialBudgets,
+    transactions: initialTxs,
+    rules: [{ id: 'r1', merchantPattern: 'oakwood', cleanMerchant: 'Oakwood', category: 'Rent', createdAt: '2026-12-01' }],
+    subscriptions: [{ id: 's1', name: 'Oakwood', amount: 1800, billingCycle: 'monthly', nextRenewalDate: '2027-01-01', reminderDaysBefore: 3, autoRenew: true, status: 'active', category: 'Rent' }],
+    budgetId: 'b-rent',
+    transactionAction: 'keep',
+  });
+  assert.equal(removedRent.budgets.length, 1);
+  assert.equal(removedRent.matchedCount, 1);
+  assert.equal(removedRent.reassignedCount, 0);
+  assert.equal(removedRent.hiddenCategoryKey, 'rent');
+  // Historical transaction preserved untouched
+  assert.equal(removedRent.transactions[0].category, 'Rent');
+
+  // Hidden category disappears from unbudgeted Budget resurfacing & selectable dropdowns
+  const hiddenList = [removedRent.hiddenCategoryKey!];
+  const unbudgetedAfterHide = getUnbudgetedTransactionsForMonth(
+    removedRent.budgets,
+    removedRent.transactions,
+    '2026-12',
+    hiddenList
+  );
+  assert.equal(
+    unbudgetedAfterHide.unbudgetedExpenseCategories.some((u) => u.category === 'Rent'),
+    false
+  );
+  const selectableAfterHide = getActiveSelectableCategories(removedRent.budgets, hiddenList, {});
+  assert.equal(selectableAfterHide.includes('Rent'), false);
+  assert.equal(selectableAfterHide.includes('Groceries'), true);
+
+  // Simulated reload/hydration never re-injects hidden Rent
+  const reloadedBudgets = reconcileBudgetsWithPreferences(
+    [...removedRent.budgets, { id: 'b-rent-dup', category: 'Rent', monthlyLimit: 1800, rolloverEnabled: true }],
+    hiddenList,
+    {}
+  );
+  assert.equal(reloadedBudgets.some((b) => b.category === 'Rent'), false);
+
+  // Restore clears hidden flag and brings Rent back into selectable categories
+  const selectableAfterRestore = getActiveSelectableCategories(removedRent.budgets, [], {});
+  assert.equal(selectableAfterRestore.includes('Rent'), true);
+
+  // 2. Rename built-in Rent -> Lease (updating group cleanly) and verify no duplicate old default on reload
+  const renamedRent = renameBudgetCategoryCascade({
+    budgets: initialBudgets,
+    transactions: initialTxs,
+    rules: [{ id: 'r1', merchantPattern: 'oakwood', cleanMerchant: 'Oakwood', category: 'Rent', createdAt: '2026-12-01' }],
+    subscriptions: [{ id: 's1', name: 'Oakwood', amount: 1800, billingCycle: 'monthly', nextRenewalDate: '2027-01-01', reminderDaysBefore: 3, autoRenew: true, status: 'active', category: 'Rent' }],
+    budgetId: 'b-rent',
+    nextCategory: 'Lease',
+    nextMonthlyLimit: 1950,
+    rolloverEnabled: true,
+    negativeRolloverEnabled: false,
+    nextGroup: 'Housing',
+  });
+  assert.equal(renamedRent.ok, true);
+  assert.equal(renamedRent.renameEntry?.oldKey, 'rent');
+  assert.equal(renamedRent.renameEntry?.nextCategory, 'Lease');
+  assert.equal(renamedRent.budgets.find((b) => b.id === 'b-rent')?.category, 'Lease');
+  assert.equal(renamedRent.budgets.find((b) => b.id === 'b-rent')?.group, 'Housing');
+  assert.equal(renamedRent.budgets.find((b) => b.id === 'b-rent')?.kind, 'expense');
+  assert.equal(renamedRent.transactions[0].category, 'Lease');
+  assert.equal(renamedRent.rules[0].category, 'Lease');
+  assert.equal(renamedRent.subscriptions[0].category, 'Lease');
+
+  // Verify custom expense category name + explicitKind='expense' never gets misclassified as 'income'
+  const foodMarketBudget = {
+    id: 'b-groc-custom',
+    category: 'Groceries',
+    group: 'Food & Dining',
+    icon: 'shopping-cart',
+    kind: 'expense' as const,
+    monthlyLimit: 600,
+    rolloverEnabled: true,
+  };
+  const renamedFood = renameBudgetCategoryCascade({
+    budgets: [foodMarketBudget],
+    transactions: initialTxs,
+    rules: [],
+    subscriptions: [],
+    budgetId: 'b-groc-custom',
+    nextCategory: 'Food Market',
+    nextMonthlyLimit: 600,
+    rolloverEnabled: true,
+    negativeRolloverEnabled: false,
+    nextGroup: 'Food & Dining',
+  });
+  const foodStatuses = computeBudgetStatuses(
+    renamedFood.budgets,
+    renamedFood.transactions,
+    '2026-12',
+    '2026-11'
+  );
+  assert.equal(foodStatuses[0].category, 'Food Market');
+  assert.equal(foodStatuses[0].kind, 'expense');
+  assert.equal(foodStatuses[0].group, 'Food & Dining');
+  assert.equal(foodStatuses[0].spent, 150);
+
+  const reloadedAfterRename = reconcileBudgetsWithPreferences(
+    [...renamedRent.budgets, { id: 'b-rent-old', category: 'Rent', monthlyLimit: 1800, rolloverEnabled: true }],
+    [],
+    { [renamedRent.renameEntry!.oldKey]: renamedRent.renameEntry!.nextCategory }
+  );
+  assert.equal(reloadedAfterRename.some((b) => b.category === 'Rent'), false);
+  assert.equal(reloadedAfterRename.filter((b) => b.category === 'Lease').length, 1);
+
+  // 3. Removing an over-budget category or zero-transaction category keeps Budget Health % finite (never NaN)
+  const overRentStatuses = computeBudgetStatuses(
+    [
+      { id: 'b-rent', category: 'Rent', group: 'Housing', monthlyLimit: 1500, rolloverEnabled: false },
+      { id: 'b-groc', category: 'Groceries', group: 'Food & Dining', monthlyLimit: 600, rolloverEnabled: false },
+    ],
+    initialTxs,
+    '2026-12',
+    '2026-11'
+  );
+  const healthBefore = computeCircularHealthMetrics([], initialTxs, overRentStatuses, '2026-12');
+  assert.equal(healthBefore.budgetHealthPercent, 50);
+
+  const afterRemoveOver = deleteBudgetCategoryCascade({
+    budgets: [
+      { id: 'b-rent', category: 'Rent', group: 'Housing', monthlyLimit: 1500, rolloverEnabled: false },
+      { id: 'b-groc', category: 'Groceries', group: 'Food & Dining', monthlyLimit: 600, rolloverEnabled: false },
+    ],
+    transactions: initialTxs,
+    rules: [],
+    subscriptions: [],
+    budgetId: 'b-rent',
+    transactionAction: 'keep',
+  });
+  const statusesAfterRemove = computeBudgetStatuses(
+    afterRemoveOver.budgets,
+    afterRemoveOver.transactions,
+    '2026-12',
+    '2026-11'
+  );
+  const healthAfter = computeCircularHealthMetrics([], afterRemoveOver.transactions, statusesAfterRemove, '2026-12');
+  assert.equal(healthAfter.budgetHealthPercent, 100);
+
+  const zeroRemaining = deleteBudgetCategoryCascade({
+    budgets: [{ id: 'b-empty', category: 'Empty Custom', monthlyLimit: 100, rolloverEnabled: false }],
+    transactions: [],
+    rules: [],
+    subscriptions: [],
+    budgetId: 'b-empty',
+    transactionAction: 'keep',
+  });
+  assert.equal(zeroRemaining.budgets.length, 0);
+  const statusesEmpty = computeBudgetStatuses([], [], '2026-12', '2026-11');
+  const healthEmpty = computeCircularHealthMetrics([], [], statusesEmpty, '2026-12');
+  assert.equal(Number.isFinite(healthEmpty.budgetHealthPercent), true);
+  assert.equal(Number.isNaN(healthEmpty.budgetHealthPercent), false);
+});
+
+
+
 
 
 

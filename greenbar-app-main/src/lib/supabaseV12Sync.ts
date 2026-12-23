@@ -108,6 +108,8 @@ export interface DbGreenbarSettingsRow {
   debt_strategy: DebtStrategy;
   debt_extra_monthly_payment: number;
   dismissed_recurring_merchants: string[];
+  hidden_budget_categories?: string[];
+  renamed_categories?: Record<string, string>;
 }
 
 // ===== Pure Row Mappers =====
@@ -216,9 +218,10 @@ export function fromDbDebtRow(row: DbDebtRow): DebtItem {
 export function toDbGreenbarSettingsRow(
   settings: CashFlowSettings,
   dismissedRecurringKeys: string[],
-  userId: string
+  userId: string,
+  includeCategoryPrefs = false
 ): DbGreenbarSettingsRow {
-  return {
+  const row: DbGreenbarSettingsRow = {
     user_id: userId,
     low_balance_threshold: Math.max(
       0,
@@ -232,6 +235,11 @@ export function toDbGreenbarSettingsRow(
     ),
     dismissed_recurring_merchants: Array.from(new Set(dismissedRecurringKeys)),
   };
+  if (includeCategoryPrefs) {
+    row.hidden_budget_categories = Array.from(new Set(settings.hiddenBudgetCategories || []));
+    row.renamed_categories = settings.renamedBudgetCategories || {};
+  }
+  return row;
 }
 
 export function fromDbGreenbarSettingsRow(row: DbGreenbarSettingsRow): {
@@ -244,6 +252,12 @@ export function fromDbGreenbarSettingsRow(row: DbGreenbarSettingsRow): {
       isolatePropertyCashFlow: Boolean(row.isolate_property_cashflow),
       debtStrategy: row.debt_strategy === 'snowball' ? 'snowball' : 'avalanche',
       debtExtraMonthlyPayment: Number(row.debt_extra_monthly_payment ?? 0),
+      ...(Array.isArray(row.hidden_budget_categories)
+        ? { hiddenBudgetCategories: row.hidden_budget_categories }
+        : {}),
+      ...(row.renamed_categories && typeof row.renamed_categories === 'object'
+        ? { renamedBudgetCategories: row.renamed_categories }
+        : {}),
     },
     dismissedRecurringKeys: Array.isArray(row.dismissed_recurring_merchants)
       ? row.dismissed_recurring_merchants
@@ -283,11 +297,27 @@ export async function fetchV12CloudData(
     supabase
       .from('greenbar_settings')
       .select(
-        'user_id, low_balance_threshold, isolate_property_cashflow, debt_strategy, debt_extra_monthly_payment, dismissed_recurring_merchants'
+        'user_id, low_balance_threshold, isolate_property_cashflow, debt_strategy, debt_extra_monthly_payment, dismissed_recurring_merchants, hidden_budget_categories, renamed_categories'
       )
       .eq('user_id', userId)
       .maybeSingle(),
   ]);
+
+  let finalSettingsData: Partial<DbGreenbarSettingsRow> | null =
+    (settingsRes.data as Partial<DbGreenbarSettingsRow> | null) ?? null;
+  if (settingsRes.error && /column|schema\s+cache|42703|PGRST204/i.test(`${settingsRes.error.code || ''} ${settingsRes.error.message || ''}`)) {
+    const fallbackSettingsRes = await supabase
+      .from('greenbar_settings')
+      .select(
+        'user_id, low_balance_threshold, isolate_property_cashflow, debt_strategy, debt_extra_monthly_payment, dismissed_recurring_merchants'
+      )
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (!fallbackSettingsRes.error) {
+      finalSettingsData =
+        (fallbackSettingsRes.data as Partial<DbGreenbarSettingsRow> | null) ?? null;
+    }
+  }
 
   const payRows = (!payRes.error && Array.isArray(payRes.data)
     ? payRes.data
@@ -307,10 +337,9 @@ export async function fetchV12CloudData(
     : []) as DbDebtRow[];
   const debts = debtRows.map(fromDbDebtRow);
 
-  const parsedSettings =
-    !settingsRes.error && settingsRes.data
-      ? fromDbGreenbarSettingsRow(settingsRes.data as DbGreenbarSettingsRow)
-      : null;
+  const parsedSettings = finalSettingsData
+    ? fromDbGreenbarSettingsRow(finalSettingsData as DbGreenbarSettingsRow)
+    : null;
 
   return {
     paySchedules,
@@ -421,9 +450,17 @@ export async function upsertGreenbarSettings(
   settings: CashFlowSettings,
   dismissedRecurringKeys: string[]
 ): Promise<boolean> {
-  const row = toDbGreenbarSettingsRow(settings, dismissedRecurringKeys, userId);
+  const extendedRow = toDbGreenbarSettingsRow(settings, dismissedRecurringKeys, userId, true);
   const { error } = await supabase
     .from('greenbar_settings')
-    .upsert(row, { onConflict: 'user_id' });
-  return !error;
+    .upsert(extendedRow, { onConflict: 'user_id' });
+  if (!error) return true;
+  if (/column|schema\s+cache|42703|PGRST204/i.test(`${error.code || ''} ${error.message || ''}`)) {
+    const coreRow = toDbGreenbarSettingsRow(settings, dismissedRecurringKeys, userId, false);
+    const fallback = await supabase
+      .from('greenbar_settings')
+      .upsert(coreRow, { onConflict: 'user_id' });
+    return !fallback.error;
+  }
+  return false;
 }

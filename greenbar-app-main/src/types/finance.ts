@@ -329,6 +329,8 @@ export interface CloudVaultLedgerPayload {
   properties?: PropertyAsset[];
   subscriptions?: MembershipSubscription[];
   dismissedDuplicatePairs?: string[];
+  hiddenBudgetCategories?: string[];
+  renamedBudgetCategories?: Record<string, string>;
 }
 
 export type BankSyncProvider = 'stripe' | 'plaid';
@@ -438,6 +440,8 @@ export interface CashFlowSettings {
   isolatePropertyCashFlow: boolean;
   debtStrategy?: DebtStrategy;
   debtExtraMonthlyPayment?: number;
+  hiddenBudgetCategories?: string[];
+  renamedBudgetCategories?: Record<string, string>;
 }
 
 export type DebtType =

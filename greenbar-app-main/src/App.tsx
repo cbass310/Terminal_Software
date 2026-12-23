@@ -60,15 +60,22 @@ import {
   computeBudgetStatuses,
   DEFAULT_CATEGORIES,
   DEFAULT_USER_ENTITLEMENT,
+  deleteBudgetCategoryCascade,
   extractAccountLast4,
+  getActiveSelectableCategories,
+  getBudgetCategoryMeta,
   getDefaultReminderDaysForCycle,
   getPlanTierBadgeLabel,
+  getSignedAccountBalanceEffect,
   launchStripeCheckout,
   mergeAllExactDuplicateTransactions,
   mergeDuplicateTransactionPair,
   normalizeBudgetCategory,
+  normalizeCategoryKey,
   normalizeDuplicatePairKey,
+  reconcileBudgetsWithPreferences,
   removeTransactionReferencesFromDismissedPairs,
+  renameBudgetCategoryCascade,
   revertAccountBalanceForDeletedTransaction,
   type StripeCheckoutPlanInput,
 } from './utils/financeEngine';
@@ -164,6 +171,8 @@ const STORAGE_KEYS = {
   DEBTS: 'greenbar_debts',
   CASHFLOW_SETTINGS: 'greenbar_cashflow_settings',
   DISMISSED_RECURRING: 'greenbar_dismissed_recurring',
+  HIDDEN_BUDGET_CATEGORIES: 'greenbar_hidden_budget_categories',
+  RENAMED_CATEGORIES: 'greenbar_renamed_categories',
 };
 
 const DEFAULT_USER_PROFILE: ConsumerUserProfile = {
@@ -205,9 +214,28 @@ export default function App() {
   const [transactions, setTransactions] = useState<Transaction[]>(() =>
     loadFromStorage(STORAGE_KEYS.TRANSACTIONS, INITIAL_TRANSACTIONS)
   );
+  const [hiddenBudgetCategories, setHiddenBudgetCategories] = useState<string[]>(() => {
+    const raw = loadFromStorage<string[]>(STORAGE_KEYS.HIDDEN_BUDGET_CATEGORIES, []);
+    return Array.isArray(raw)
+      ? Array.from(new Set(raw.map((c) => normalizeCategoryKey(c)).filter(Boolean)))
+      : [];
+  });
+  const [renamedBudgetCategories, setRenamedBudgetCategories] = useState<Record<string, string>>(
+    () => {
+      const raw = loadFromStorage<Record<string, string>>(STORAGE_KEYS.RENAMED_CATEGORIES, {});
+      return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    }
+  );
   const [budgets, setBudgets] = useState<BudgetCategory[]>(() => {
+    const initHidden = loadFromStorage<string[]>(STORAGE_KEYS.HIDDEN_BUDGET_CATEGORIES, []);
+    const initRenamed = loadFromStorage<Record<string, string>>(STORAGE_KEYS.RENAMED_CATEGORIES, {});
     const loaded = loadFromStorage(STORAGE_KEYS.BUDGETS, INITIAL_BUDGETS);
-    return Array.isArray(loaded) ? loaded.map(normalizeBudgetCategory) : INITIAL_BUDGETS;
+    const rawList = Array.isArray(loaded) ? loaded : INITIAL_BUDGETS;
+    return reconcileBudgetsWithPreferences(
+      rawList,
+      Array.isArray(initHidden) ? initHidden : [],
+      initRenamed && typeof initRenamed === 'object' && !Array.isArray(initRenamed) ? initRenamed : {}
+    );
   });
   const [rules, setRules] = useState<MerchantRule[]>(() =>
     loadFromStorage(STORAGE_KEYS.RULES, INITIAL_MERCHANT_RULES)
@@ -437,6 +465,27 @@ export default function App() {
   }, []);
 
   const handleHydrateFromCloud = useCallback((payload: CloudVaultLedgerPayload) => {
+    const nextHidden = Array.isArray(payload.hiddenBudgetCategories)
+      ? Array.from(
+          new Set(payload.hiddenBudgetCategories.map((c) => normalizeCategoryKey(c)).filter(Boolean))
+        )
+      : undefined;
+    const nextRenamed =
+      payload.renamedBudgetCategories && typeof payload.renamedBudgetCategories === 'object'
+        ? payload.renamedBudgetCategories
+        : undefined;
+
+    if (nextHidden !== undefined) {
+      setHiddenBudgetCategories((prev) =>
+        JSON.stringify(prev) === JSON.stringify(nextHidden) ? prev : nextHidden
+      );
+    }
+    if (nextRenamed !== undefined) {
+      setRenamedBudgetCategories((prev) =>
+        JSON.stringify(prev) === JSON.stringify(nextRenamed) ? prev : nextRenamed
+      );
+    }
+
     if (Array.isArray(payload.accounts)) {
       setAccounts((prev) =>
         JSON.stringify(prev) === JSON.stringify(payload.accounts) ? prev : payload.accounts
@@ -448,7 +497,11 @@ export default function App() {
       );
     }
     if (Array.isArray(payload.budgets)) {
-      const normalizedBudgets = payload.budgets.map(normalizeBudgetCategory);
+      const normalizedBudgets = reconcileBudgetsWithPreferences(
+        payload.budgets,
+        nextHidden ?? hiddenBudgetCategories,
+        nextRenamed ?? renamedBudgetCategories
+      );
       setBudgets((prev) =>
         JSON.stringify(prev) === JSON.stringify(normalizedBudgets) ? prev : normalizedBudgets
       );
@@ -502,6 +555,7 @@ export default function App() {
       );
     }
     setAuditTriggerVersion((v) => v + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const cloudVault = useCloudVaultSync({
@@ -516,6 +570,8 @@ export default function App() {
     properties,
     subscriptions,
     dismissedDuplicatePairs,
+    hiddenBudgetCategories,
+    renamedBudgetCategories,
     onHydrateFromCloud: handleHydrateFromCloud,
     onNotify: showToast,
   });
@@ -686,11 +742,42 @@ export default function App() {
             ...prev,
             ...remote.settings,
           }));
+          if (Array.isArray(remote.settings.hiddenBudgetCategories)) {
+            const mergedHidden = Array.from(
+              new Set([
+                ...hiddenBudgetCategories,
+                ...remote.settings.hiddenBudgetCategories
+                  .map((c) => normalizeCategoryKey(c))
+                  .filter(Boolean),
+              ])
+            );
+            setHiddenBudgetCategories(mergedHidden);
+            setBudgets((prev) =>
+              reconcileBudgetsWithPreferences(
+                prev,
+                mergedHidden,
+                remote.settings?.renamedBudgetCategories || renamedBudgetCategories
+              )
+            );
+          }
+          if (
+            remote.settings.renamedBudgetCategories &&
+            typeof remote.settings.renamedBudgetCategories === 'object'
+          ) {
+            setRenamedBudgetCategories((prev) => ({
+              ...remote.settings!.renamedBudgetCategories,
+              ...prev,
+            }));
+          }
         } else {
           void upsertGreenbarSettings(
             supabase,
             activeCloudUserId,
-            cashFlowSettings,
+            {
+              ...cashFlowSettings,
+              hiddenBudgetCategories,
+              renamedBudgetCategories,
+            },
             dismissedRecurringKeys
           );
         }
@@ -721,12 +808,22 @@ export default function App() {
       void upsertGreenbarSettings(
         supabase,
         activeCloudUserId,
-        cashFlowSettings,
+        {
+          ...cashFlowSettings,
+          hiddenBudgetCategories,
+          renamedBudgetCategories,
+        },
         dismissedRecurringKeys
       );
     }, 400);
     return () => clearTimeout(timer);
-  }, [activeCloudUserId, cashFlowSettings, dismissedRecurringKeys]);
+  }, [
+    activeCloudUserId,
+    cashFlowSettings,
+    dismissedRecurringKeys,
+    hiddenBudgetCategories,
+    renamedBudgetCategories,
+  ]);
 
   // Handle ?plan=pdf_drops or ?plan=pro_annual checkout handoff from marketing website
   useEffect(() => {
@@ -818,6 +915,14 @@ export default function App() {
         STORAGE_KEYS.DISMISSED_RECURRING,
         JSON.stringify(dismissedRecurringKeys)
       );
+      localStorage.setItem(
+        STORAGE_KEYS.HIDDEN_BUDGET_CATEGORIES,
+        JSON.stringify(hiddenBudgetCategories)
+      );
+      localStorage.setItem(
+        STORAGE_KEYS.RENAMED_CATEGORIES,
+        JSON.stringify(renamedBudgetCategories)
+      );
       localStorage.setItem(STORAGE_KEYS.REFERRALS, JSON.stringify(referralOffers));
       localStorage.setItem(STORAGE_KEYS.ENTITLEMENT, JSON.stringify(entitlement));
       if (qaBackupSnapshot) {
@@ -843,6 +948,8 @@ export default function App() {
     debts,
     cashFlowSettings,
     dismissedRecurringKeys,
+    hiddenBudgetCategories,
+    renamedBudgetCategories,
     referralOffers,
     entitlement,
     qaBackupSnapshot,
@@ -866,17 +973,16 @@ export default function App() {
     );
   };
 
-  // Active categories list combining default + pre-installed categories + custom budget categories
-  const activeCategories = useMemo(() => {
-    const set = new Set<string>([
-      ...DEFAULT_CATEGORIES,
-      ...ALL_STANDARD_CATEGORY_NAMES,
-    ]);
-    for (const b of budgets) {
-      set.add(b.category);
-    }
-    return Array.from(set);
-  }, [budgets]);
+  // Active categories list excluding removed/hidden defaults and stale renamed names
+  const activeCategories = useMemo(
+    () =>
+      getActiveSelectableCategories(
+        budgets,
+        hiddenBudgetCategories,
+        renamedBudgetCategories
+      ),
+    [budgets, hiddenBudgetCategories, renamedBudgetCategories]
+  );
 
   // Upgrade 4: Isolate tagged property P&L transactions from personal household budgets/overview when enabled
   const householdTransactions = useMemo(
@@ -1443,6 +1549,213 @@ export default function App() {
     showToast('Updated monthly budget limit');
   };
 
+  const handleUpdateBudgetCategory = (
+    budgetId: string,
+    nextCategory: string,
+    nextMonthlyLimit: number,
+    rolloverEnabled: boolean,
+    negativeRolloverEnabled: boolean,
+    nextGroup?: string
+  ): { ok: boolean; error?: string } => {
+    const result = renameBudgetCategoryCascade({
+      budgets,
+      transactions,
+      rules,
+      subscriptions,
+      budgetId,
+      nextCategory,
+      nextMonthlyLimit,
+      rolloverEnabled,
+      negativeRolloverEnabled,
+      nextGroup,
+    });
+    if (!result.ok) {
+      return { ok: false, error: result.error };
+    }
+
+    setBudgets(result.budgets);
+    setTransactions(result.transactions);
+    setRules(result.rules);
+    setSubscriptions(result.subscriptions);
+
+    const nextKey = normalizeCategoryKey(nextCategory);
+    setHiddenBudgetCategories((prev) => prev.filter((k) => normalizeCategoryKey(k) !== nextKey));
+    if (result.renameEntry) {
+      const { oldKey, nextCategory: cleanNext } = result.renameEntry;
+      setRenamedBudgetCategories((prev) => ({
+        ...prev,
+        [oldKey]: cleanNext,
+      }));
+    }
+
+    const updatedBudget = result.budgets.find((b) => b.id === budgetId);
+    if (updatedBudget) {
+      syncBudgetRowToSupabase(updatedBudget);
+    }
+
+    if (cloudVault.user && result.transactions !== transactions) {
+      const client = getSupabaseClient();
+      if (client) {
+        const changedTxs = result.transactions.filter(
+          (tx, idx) => tx !== transactions[idx]
+        );
+        void Promise.allSettled(
+          changedTxs.map(async (tx) => {
+            const { data, error } = await client
+              .from('transactions')
+              .update(buildTransactionUpdatePayload(tx))
+              .eq('id', tx.id)
+              .select('id');
+            if (!error && data?.length) return;
+          })
+        );
+      }
+    }
+
+    const oldName = result.oldCategory || '';
+    if (oldName && oldName !== nextCategory.trim()) {
+      showToast(`Renamed category "${oldName}" to "${nextCategory.trim()}"`);
+    } else {
+      showToast(`Updated budget settings for "${nextCategory.trim()}"`);
+    }
+    return { ok: true };
+  };
+
+  const handleDeleteBudgetCategory = (
+    budgetId: string,
+    optionsOrReassign?:
+      | string
+      | {
+          reassignToCategory?: string;
+          transactionAction?: 'keep' | 'reassign';
+        }
+  ) => {
+    const reassignToCategory =
+      typeof optionsOrReassign === 'string'
+        ? optionsOrReassign
+        : optionsOrReassign?.reassignToCategory || 'Uncategorized';
+    const transactionAction: 'keep' | 'reassign' =
+      typeof optionsOrReassign === 'object' && optionsOrReassign?.transactionAction === 'keep'
+        ? 'keep'
+        : 'reassign';
+
+    const result = deleteBudgetCategoryCascade({
+      budgets,
+      transactions,
+      rules,
+      subscriptions,
+      budgetId,
+      reassignToCategory,
+      transactionAction,
+    });
+    if (!result.deletedBudget) return;
+
+    setBudgets(result.budgets);
+    if (result.transactionAction === 'reassign') {
+      setTransactions(result.transactions);
+      setRules(result.rules);
+      setSubscriptions(result.subscriptions);
+    }
+
+    const hiddenKey = result.hiddenCategoryKey || normalizeCategoryKey(result.deletedBudget.category);
+    if (hiddenKey) {
+      setHiddenBudgetCategories((prev) =>
+        prev.some((k) => normalizeCategoryKey(k) === hiddenKey) ? prev : [...prev, hiddenKey]
+      );
+      setRenamedBudgetCategories((prev) => {
+        if (!(hiddenKey in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[hiddenKey];
+        return copy;
+      });
+    }
+
+    if (cloudVault.user) {
+      const client = getSupabaseClient();
+      if (client) {
+        const changedTxs =
+          result.transactionAction === 'reassign'
+            ? result.transactions.filter((tx, idx) => tx !== transactions[idx])
+            : [];
+        void (async () => {
+          try {
+            const { data, error } = await client
+              .from('budgets')
+              .delete()
+              .eq('id', budgetId)
+              .select('id');
+            assertSupabaseMutationRows(data, error, 'Delete budget category blocked or row not found');
+            await Promise.allSettled(
+              changedTxs.map((tx) =>
+                client
+                  .from('transactions')
+                  .update(buildTransactionUpdatePayload(tx))
+                  .eq('id', tx.id)
+                  .select('id')
+              )
+            );
+          } catch (err) {
+            console.warn('[GreenBar Sync] Budget category delete sync error:', err);
+          }
+        })();
+      }
+    }
+
+    if (result.transactionAction === 'keep') {
+      showToast(
+        result.matchedCount > 0
+          ? `Removed "${result.deletedBudget.category}" from Budget (${result.matchedCount} transaction${
+              result.matchedCount === 1 ? '' : 's'
+            } kept as-is)`
+          : `Removed "${result.deletedBudget.category}" from Budget`
+      );
+    } else if (result.reassignedCount > 0) {
+      showToast(
+        `Removed "${result.deletedBudget.category}" and moved ${result.reassignedCount} transaction${
+          result.reassignedCount === 1 ? '' : 's'
+        } to "${result.reassignToCategory}"`
+      );
+    } else {
+      showToast(`Removed "${result.deletedBudget.category}" from Budget`);
+    }
+  };
+
+  const handleRestoreHiddenCategory = (categoryKeyOrName: string, defaultMonthlyLimit = 250) => {
+    const norm = normalizeCategoryKey(categoryKeyOrName);
+    if (!norm) return;
+    const matchedInitial = INITIAL_BUDGETS.find(
+      (b) => normalizeCategoryKey(b.category) === norm
+    );
+    const displayStd =
+      ALL_STANDARD_CATEGORY_NAMES.find((c) => normalizeCategoryKey(c) === norm) ||
+      categoryKeyOrName.trim();
+    const meta = getBudgetCategoryMeta(displayStd);
+    const restoredName = matchedInitial?.category || meta.sub?.name || displayStd;
+    const restoredLimit = matchedInitial?.monthlyLimit ?? defaultMonthlyLimit;
+
+    setHiddenBudgetCategories((prev) => prev.filter((k) => normalizeCategoryKey(k) !== norm));
+    setBudgets((prev) => {
+      if (prev.some((b) => normalizeCategoryKey(b.category) === norm)) return prev;
+      return [
+        ...prev,
+        {
+          id: `b-restored-${Date.now()}`,
+          category: restoredName,
+          monthlyLimit: restoredLimit,
+          rolloverEnabled: matchedInitial?.rolloverEnabled ?? false,
+          allowPositiveRollover: matchedInitial?.rolloverEnabled ?? false,
+          negativeRolloverEnabled: false,
+          allowNegativeRollover: false,
+          group: meta.group,
+          icon: meta.icon,
+          kind: meta.kind,
+          createdAtMonth: CURRENT_MONTH_PREFIX,
+        },
+      ];
+    });
+    showToast(`Restored "${restoredName}" to Budget`);
+  };
+
   const handleAddBudgetCategory = (
     category: string,
     monthlyLimit: number,
@@ -1450,6 +1763,8 @@ export default function App() {
     options?: AddBudgetCategoryOptions
   ) => {
     const negEnabled = Boolean(options?.negativeRolloverEnabled);
+    const norm = normalizeCategoryKey(category);
+    setHiddenBudgetCategories((prev) => prev.filter((k) => normalizeCategoryKey(k) !== norm));
     const explicitCarryover =
       typeof options?.lastMonthCarryover === 'number' &&
       Number.isFinite(options.lastMonthCarryover) &&
@@ -1677,6 +1992,29 @@ export default function App() {
               : a
           )
         );
+      } else if (items.length > 0 && existingTargetAcc.type !== 'investment') {
+        const balanceDelta = items.reduce(
+          (sum, item) =>
+            sum +
+            getSignedAccountBalanceEffect(
+              { type: item.type, amount: item.amount },
+              existingTargetAcc.type
+            ),
+          0
+        );
+        if (Math.abs(balanceDelta) > 0) {
+          setAccounts((prev) =>
+            prev.map((a) =>
+              a.id === existingTargetAcc.id
+                ? {
+                    ...a,
+                    balance: Number((a.balance + balanceDelta).toFixed(2)),
+                    lastSynced: 'Imported just now',
+                  }
+                : a
+            )
+          );
+        }
       }
     } else {
       wasAutoCreated = true;
@@ -1912,6 +2250,8 @@ export default function App() {
     setAccounts(INITIAL_ACCOUNTS);
     setTransactions(INITIAL_TRANSACTIONS);
     setBudgets(INITIAL_BUDGETS);
+    setHiddenBudgetCategories([]);
+    setRenamedBudgetCategories({});
     setRules(INITIAL_MERCHANT_RULES);
     setBills(INITIAL_BILL_REMINDERS);
     setHoldings(INITIAL_HOLDINGS);
@@ -1957,6 +2297,9 @@ export default function App() {
     }
     setAccounts([]);
     setTransactions([]);
+    setBudgets([]);
+    setHiddenBudgetCategories([]);
+    setRenamedBudgetCategories({});
     setRules([]);
     setBills([]);
     setHoldings([]);
@@ -2519,6 +2862,10 @@ export default function App() {
                   onToggleRollover={handleToggleRollover}
                   onToggleNegativeRollover={handleToggleNegativeRollover}
                   onUpdateLimit={handleUpdateBudgetLimit}
+                  onUpdateCategory={handleUpdateBudgetCategory}
+                  onDeleteCategory={handleDeleteBudgetCategory}
+                  hiddenBudgetCategories={hiddenBudgetCategories}
+                  onRestoreHiddenCategory={handleRestoreHiddenCategory}
                   onAddBudgetCategory={handleAddBudgetCategory}
                   onUpdateTransaction={handleUpdateTransaction}
                   retroDark={retroDark}

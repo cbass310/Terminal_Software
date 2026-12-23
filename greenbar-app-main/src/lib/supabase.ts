@@ -135,7 +135,6 @@ export function getSupabaseClient(): SupabaseClient | null {
     return createOrReuseClient(stored.supabaseUrl, stored.supabaseAnonKey, 'ui_quick_connect');
   }
 
-  // 3. Fall back to public production Supabase credentials
   if (isValidSupabaseUrl(DEFAULT_SUPABASE_URL) && isValidAnonKey(DEFAULT_SUPABASE_ANON_KEY)) {
     return createOrReuseClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY, 'env');
   }

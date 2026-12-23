@@ -674,14 +674,14 @@ export function getBudgetCategoryMeta(
   }
 
   const inferredKind: 'income' | 'expense' =
-    explicitKind ||
-    (explicitGroup && normalizeCategoryKey(explicitGroup) === 'income') ||
+    explicitKind ??
+    ((explicitGroup && normalizeCategoryKey(explicitGroup) === 'income') ||
     norm.includes('income') ||
     norm.includes('paycheck') ||
     norm.includes('salary') ||
     norm.includes('payroll')
       ? 'income'
-      : 'expense';
+      : 'expense');
 
   return {
     group: explicitGroup || (inferredKind === 'income' ? 'Income' : 'Other'),
@@ -1459,13 +1459,15 @@ export interface UnbudgetedCategorySummary {
 export function getUnbudgetedTransactionsForMonth(
   budgets: BudgetCategory[],
   transactions: Transaction[],
-  monthPrefix: string
+  monthPrefix: string,
+  hiddenCategories: string[] = []
 ): {
   unbudgetedExpenseCategories: UnbudgetedCategorySummary[];
   unbudgetedIncomeCategories: UnbudgetedCategorySummary[];
   totalUnbudgetedExpenses: number;
   totalUnbudgetedIncome: number;
 } {
+  const hiddenSet = new Set(hiddenCategories.map((c) => normalizeCategoryKey(c)).filter(Boolean));
   const expenseMap = new Map<
     string,
     UnbudgetedCategorySummary & { grossAmount: number; reimbursedAmount: number }
@@ -1499,6 +1501,9 @@ export function getUnbudgetedTransactionsForMonth(
       const meta = getBudgetCategoryMeta(inferredCat, undefined, undefined, entryKind);
       const displayCat = meta.sub ? meta.sub.name : inferredCat;
       const key = normalizeCategoryKey(displayCat);
+      if (hiddenSet.has(key) || hiddenSet.has(normalizeCategoryKey(entry.category))) {
+        continue;
+      }
 
       if (entryKind === 'income') {
         const existing = incomeMap.get(key);
@@ -2584,16 +2589,46 @@ export function isCreditCardPaymentDescription(
 }
 
 /**
+ * Detects credit card accounts case-insensitively across stored type/subtype variants
+ * (`credit`, `credit_card`, `credit card`, `cc`, `liability`, `card`).
+ */
+export function isCreditCardAccountLike(account?: {
+  type?: string | null;
+  subtype?: string | null;
+} | null): boolean {
+  if (!account) return false;
+  const check = (val?: string | null) => {
+    const norm = (val || '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+    return (
+      norm === 'credit' ||
+      norm === 'credit card' ||
+      norm === 'cc' ||
+      norm === 'liability' ||
+      norm === 'card'
+    );
+  };
+  return check(account.type) || check(account.subtype);
+}
+
+/**
  * Determines whether a statement import should use Credit Card sign & refund conventions.
- * Explicit non-credit accountType ('cash' | 'investment') always returns false.
+ * Explicit `importMode` overrides account inference; explicit non-credit accountType ('cash' | 'investment')
+ * otherwise defaults to false.
  */
 export function isCreditCardStatementContext(options?: {
-  accountType?: Account['type'];
+  importMode?: 'auto' | 'credit_card' | 'checking_savings';
+  accountType?: string | null;
+  accountSubtype?: string | null;
   fileName?: string;
   rawText?: string;
 }): boolean {
-  if (options?.accountType === 'credit') return true;
-  if (options?.accountType === 'cash' || options?.accountType === 'investment') {
+  if (options?.importMode === 'credit_card') return true;
+  if (options?.importMode === 'checking_savings') return false;
+  if (isCreditCardAccountLike({ type: options?.accountType, subtype: options?.accountSubtype })) {
+    return true;
+  }
+  const typeLower = (options?.accountType || '').trim().toLowerCase();
+  if (typeLower === 'cash' || typeLower === 'checking' || typeLower === 'savings' || typeLower === 'investment') {
     return false;
   }
   const fileLower = (options?.fileName || '').toLowerCase();
@@ -2617,11 +2652,11 @@ export function isCreditCardStatementContext(options?: {
 
 /**
  * Normalizes a raw CSV or PDF currency string BEFORE stripping symbols:
- * - Parentheses `(45.00)` or `($45.00)` -> negative
+ * - Parentheses `(45.00)` or `($45.00)` or `$(45.00)` -> negative
  * - Trailing minus `45.00-` or `$45.00-` -> negative
  * - Leading minus `-45.00` or `-$45.00` or `$-45.00` -> negative
- * - `CR` / `CREDIT` suffix `45.00 CR` -> `isCrSuffix: true`
- * - `DR` / `DEBIT` suffix `45.00 DR` -> `isDrSuffix: true`
+ * - `CR` / `CREDIT` suffix or prefix (`45.00 CR`, `$45.00CR`, `CR 45.00`) -> `isCrSuffix: true`
+ * - `DR` / `DEBIT` suffix or prefix (`45.00 DR`, `DR 45.00`) -> `isDrSuffix: true`
  * - Leading plus `+45.00` or `+$45.00` -> `hasExplicitPlus: true`
  */
 export function parseRawStatementAmount(rawStr: string): {
@@ -2634,18 +2669,23 @@ export function parseRawStatementAmount(rawStr: string): {
   const trimmed = (rawStr || '').trim();
   if (!trimmed) return null;
 
-  const isCrSuffix = /\b(?:CR|CREDIT)\s*$/i.test(trimmed) || /\d\s*CR$/i.test(trimmed);
-  const isDrSuffix = /\b(?:DR|DEBIT)\s*$/i.test(trimmed) || /\d\s*DR$/i.test(trimmed);
+  const isCrPrefix = /^(?:CR|CREDIT)\s+(?=[$(\d+-])/i.test(trimmed);
+  const isDrPrefix = /^(?:DR|DEBIT)\s+(?=[$(\d+-])/i.test(trimmed);
+  const isCrSuffix = isCrPrefix || /\b(?:CR|CREDIT)\s*$/i.test(trimmed) || /\d\s*CR$/i.test(trimmed);
+  const isDrSuffix = isDrPrefix || /\b(?:DR|DEBIT)\s*$/i.test(trimmed) || /\d\s*DR$/i.test(trimmed);
 
-  const withoutSuffix = trimmed.replace(/\s*(?:CR|CREDIT|DR|DEBIT)\s*$/i, '').trim();
-  const isParenNeg = /^\(?\$?\s*\([^)]+\)\s*\)?$/.test(withoutSuffix) ||
-    (withoutSuffix.startsWith('(') && withoutSuffix.endsWith(')'));
-  const isTrailingMinus = /-\s*$/.test(withoutSuffix);
-  const isLeadingMinus = /^-|^\$-/.test(withoutSuffix);
+  const withoutAffix = trimmed
+    .replace(/^(?:CR|CREDIT|DR|DEBIT)\s+/i, '')
+    .replace(/\s*(?:CR|CREDIT|DR|DEBIT)\s*$/i, '')
+    .trim();
+  const isParenNeg = /^\(?\$?\s*\([^)]+\)\s*\)?$/.test(withoutAffix) ||
+    (withoutAffix.startsWith('(') && withoutAffix.endsWith(')'));
+  const isTrailingMinus = /-\s*$/.test(withoutAffix);
+  const isLeadingMinus = /^-|^\$-/.test(withoutAffix);
   const hasExplicitMinus = isParenNeg || isTrailingMinus || isLeadingMinus;
-  const hasExplicitPlus = !hasExplicitMinus && /^\+|^\$\+/.test(withoutSuffix);
+  const hasExplicitPlus = !hasExplicitMinus && /^\+|^\$\+/.test(withoutAffix);
 
-  const numericStr = withoutSuffix.replace(/[$,\s()+-]/g, '');
+  const numericStr = withoutAffix.replace(/[$,\s()+-]/g, '');
   if (!/^\d+(?:\.\d+)?$/.test(numericStr)) return null;
   const parsed = parseFloat(numericStr);
   if (!Number.isFinite(parsed) || parsed === 0) return null;
@@ -2766,7 +2806,9 @@ export function parseStatementTextDeterministically(
   rules: MerchantRule[],
   activeCategories: string[] = DEFAULT_CATEGORIES,
   options?: {
-    accountType?: Account['type'];
+    importMode?: 'auto' | 'credit_card' | 'checking_savings';
+    accountType?: string | null;
+    accountSubtype?: string | null;
     fileName?: string;
   }
 ): {
@@ -3044,16 +3086,16 @@ export function parseStatementTextDeterministically(
       }
 
       if (
-        /^(date|trans(action)?\s*date|posted|beginning\s+balance|ending\s+balance|statement\s+period|account\s+number|chase\s+|summary|total|ticker\s*,)/i.test(
+        /^(date|trans(action)?\s*date|posted|beginning\s+balance|ending\s+balance|statement\s+period|account\s+number|chase\s+|summary|total|ticker\s*,|page\s+\d+(?:\s+of\s+\d+)?|.*\(continued\)$)/i.test(
           line
         )
       ) {
         continue;
       }
 
-      // Match leading date, description, and trailing amount supporting -$45.00, +$45.00, ($45.00), 45.00-, and 45.00 CR/DR
+      // Match leading date, description, and trailing amount supporting -$45.00, +$45.00, ($45.00), $(45.00), 45.00-, CR 45.00, and 45.00 CR/DR
       const stmtRowMatch = line.match(
-        /^(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s+(.+?)\s+([+-]?\$?\(?[+-]?\$?[0-9,]+(?:\.\d{1,2})?\)?-?(?:\s*(?:CR|DR|CREDIT|DEBIT))?)$/i
+        /^(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s+(.+?)\s+((?:(?:CR|DR)\s+)?[+-]?\$?\(?[+-]?\$?[0-9,]+(?:\.\d{1,2})?\)?-?(?:\s*(?:CR|DR|CREDIT|DEBIT))?)$/i
       );
       if (!stmtRowMatch) continue;
 
@@ -3083,7 +3125,9 @@ export function parseStatementTextDeterministically(
 
   // 4. Determine Credit Card context & auto-detect single-column sign convention
   const isCreditCardImport = isCreditCardStatementContext({
+    importMode: options?.importMode,
     accountType: options?.accountType,
+    accountSubtype: options?.accountSubtype,
     fileName: options?.fileName,
     rawText: text,
   });
@@ -3190,6 +3234,10 @@ export function parseStatementTextDeterministically(
     const isCcPaymentKeyword = isCreditCardPaymentDescription(rawDescription, fallbackClean);
     const isCcPayment =
       isCreditCardImport && (explicitType === 'payment' || isCcPaymentKeyword);
+    const isRefundCue =
+      /\b(merchant\s+credit|statement\s+credit|refund|return|cashback|rebate|reversal|credit\s+adj)\b/i.test(
+        rawDescription
+      );
 
     const hasIncomeKeyword =
       !isInternalTransfer &&
@@ -3234,7 +3282,7 @@ export function parseStatementTextDeterministically(
         isRefund =
           detectedSignConvention === 'positive_charges'
             ? hasExplicitMinus
-            : !hasExplicitMinus && hasExplicitPlus;
+            : !hasExplicitMinus && (hasExplicitPlus || isRefundCue);
       } else if (!fromSplitColumn) {
         if (detectedSignConvention === 'negative_charges') {
           // Chase credit card convention: negative = expense, positive = refund
@@ -4688,6 +4736,377 @@ export function computeTransactionsMonthlySummary(transactions: Transaction[]): 
     netChange,
   };
 }
+
+/**
+ * Atomically renames a budget category (with case-insensitive duplicate validation)
+ * and cascades the rename across transactions (including split items), merchant rules,
+ * and subscriptions so historical & current spend stays attached.
+ */
+export function renameBudgetCategoryCascade(params: {
+  budgets: BudgetCategory[];
+  transactions: Transaction[];
+  rules: MerchantRule[];
+  subscriptions: MembershipSubscription[];
+  budgetId: string;
+  nextCategory: string;
+  nextMonthlyLimit: number;
+  rolloverEnabled: boolean;
+  negativeRolloverEnabled: boolean;
+  nextGroup?: string;
+}): {
+  ok: boolean;
+  error?: string;
+  oldCategory?: string;
+  renameEntry?: { oldKey: string; nextCategory: string };
+  budgets: BudgetCategory[];
+  transactions: Transaction[];
+  rules: MerchantRule[];
+  subscriptions: MembershipSubscription[];
+} {
+  const target = params.budgets.find((b) => b.id === params.budgetId);
+  if (!target) {
+    return {
+      ok: false,
+      error: 'Budget category not found.',
+      budgets: params.budgets,
+      transactions: params.transactions,
+      rules: params.rules,
+      subscriptions: params.subscriptions,
+    };
+  }
+
+  const trimmedName = params.nextCategory.trim();
+  if (!trimmedName) {
+    return {
+      ok: false,
+      error: 'Category name cannot be empty.',
+      budgets: params.budgets,
+      transactions: params.transactions,
+      rules: params.rules,
+      subscriptions: params.subscriptions,
+    };
+  }
+
+  const nextNorm = normalizeCategoryKey(trimmedName);
+  const oldNorm = normalizeCategoryKey(target.category);
+  const hasDuplicate = params.budgets.some(
+    (b) => b.id !== params.budgetId && normalizeCategoryKey(b.category) === nextNorm
+  );
+  if (hasDuplicate) {
+    return {
+      ok: false,
+      error: `A budget category named "${trimmedName}" already exists.`,
+      budgets: params.budgets,
+      transactions: params.transactions,
+      rules: params.rules,
+      subscriptions: params.subscriptions,
+    };
+  }
+
+  const cleanLimit =
+    Number.isFinite(params.nextMonthlyLimit) && params.nextMonthlyLimit >= 0
+      ? Number(params.nextMonthlyLimit.toFixed(2))
+      : target.monthlyLimit;
+  const trimmedGroup = params.nextGroup?.trim();
+  const oldMeta = getBudgetCategoryMeta(target.category, target.group, target.icon, target.kind);
+  const nextKind: 'income' | 'expense' = trimmedGroup
+    ? normalizeCategoryKey(trimmedGroup) === 'income'
+      ? 'income'
+      : 'expense'
+    : target.kind || oldMeta.kind;
+
+  const updatedBudgets = params.budgets.map((b) =>
+    b.id === params.budgetId
+      ? {
+          ...b,
+          category: trimmedName,
+          monthlyLimit: cleanLimit,
+          rolloverEnabled: params.rolloverEnabled,
+          negativeRolloverEnabled: params.negativeRolloverEnabled,
+          allowNegativeRollover: params.negativeRolloverEnabled,
+          icon: b.icon || oldMeta.icon,
+          kind: nextKind,
+          group: trimmedGroup || b.group || oldMeta.group,
+        }
+      : b
+  );
+
+  const nameChanged = target.category !== trimmedName;
+  if (!nameChanged) {
+    return {
+      ok: true,
+      oldCategory: target.category,
+      budgets: updatedBudgets,
+      transactions: params.transactions,
+      rules: params.rules,
+      subscriptions: params.subscriptions,
+    };
+  }
+
+  const matchesOld = (cat: string | undefined) => normalizeCategoryKey(cat || '') === oldNorm;
+
+  const updatedTransactions = params.transactions.map((tx) => {
+    const nextSplits =
+      tx.isSplit && tx.splits
+        ? tx.splits.map((s) => (matchesOld(s.category) ? { ...s, category: trimmedName } : s))
+        : tx.splits;
+    const splitSummaryChanged =
+      tx.isSplit &&
+      nextSplits &&
+      nextSplits.length > 0 &&
+      (matchesOld(tx.category) || nextSplits.some((s, i) => s.category !== tx.splits?.[i]?.category));
+
+    if (!matchesOld(tx.category) && !splitSummaryChanged) {
+      return tx;
+    }
+
+    return {
+      ...tx,
+      category: splitSummaryChanged && nextSplits && nextSplits.length >= 2
+        ? `${nextSplits[0].category} + ${nextSplits.length - 1} split`
+        : matchesOld(tx.category)
+        ? trimmedName
+        : tx.category,
+      splits: nextSplits,
+    };
+  });
+
+  const updatedRules = params.rules.map((r) =>
+    matchesOld(r.category) ? { ...r, category: trimmedName } : r
+  );
+
+  const updatedSubscriptions = params.subscriptions.map((s) =>
+    matchesOld(s.category) ? { ...s, category: trimmedName } : s
+  );
+
+  return {
+    ok: true,
+    oldCategory: target.category,
+    renameEntry: { oldKey: oldNorm, nextCategory: trimmedName },
+    budgets: updatedBudgets,
+    transactions: updatedTransactions,
+    rules: updatedRules,
+    subscriptions: updatedSubscriptions,
+  };
+}
+
+/**
+ * Removes or hides a budget category.
+ * - When `transactionAction` is `'keep'`, removes the category from active budgets while keeping
+ *   all historical transactions tagged with the old category intact.
+ * - When `transactionAction` is `'reassign'` (default), safely reassigns affected transactions
+ *   (including splits), merchant rules, and subscriptions to `reassignToCategory` (defaults to `"Uncategorized"`).
+ * Never deletes user transactions.
+ */
+export function deleteBudgetCategoryCascade(params: {
+  budgets: BudgetCategory[];
+  transactions: Transaction[];
+  rules: MerchantRule[];
+  subscriptions: MembershipSubscription[];
+  budgetId: string;
+  reassignToCategory?: string;
+  transactionAction?: 'keep' | 'reassign';
+}): {
+  deletedBudget?: BudgetCategory;
+  matchedCount: number;
+  reassignedCount: number;
+  reassignToCategory: string;
+  transactionAction: 'keep' | 'reassign';
+  hiddenCategoryKey?: string;
+  budgets: BudgetCategory[];
+  transactions: Transaction[];
+  rules: MerchantRule[];
+  subscriptions: MembershipSubscription[];
+} {
+  const target = params.budgets.find((b) => b.id === params.budgetId);
+  const action: 'keep' | 'reassign' = params.transactionAction === 'keep' ? 'keep' : 'reassign';
+  const replacement = (params.reassignToCategory || '').trim() || 'Uncategorized';
+  if (!target) {
+    return {
+      matchedCount: 0,
+      reassignedCount: 0,
+      reassignToCategory: replacement,
+      transactionAction: action,
+      budgets: params.budgets,
+      transactions: params.transactions,
+      rules: params.rules,
+      subscriptions: params.subscriptions,
+    };
+  }
+
+  const oldNorm = normalizeCategoryKey(target.category);
+  const matchesOld = (cat: string | undefined) => normalizeCategoryKey(cat || '') === oldNorm;
+  const updatedBudgets = params.budgets.filter((b) => b.id !== params.budgetId);
+
+  let matchedCount = 0;
+  for (const tx of params.transactions) {
+    const splitMatch = Boolean(tx.isSplit && tx.splits?.some((s) => matchesOld(s.category)));
+    if (matchesOld(tx.category) || splitMatch) {
+      matchedCount++;
+    }
+  }
+
+  if (action === 'keep') {
+    return {
+      deletedBudget: target,
+      matchedCount,
+      reassignedCount: 0,
+      reassignToCategory: target.category,
+      transactionAction: 'keep',
+      hiddenCategoryKey: oldNorm,
+      budgets: updatedBudgets,
+      transactions: params.transactions,
+      rules: params.rules,
+      subscriptions: params.subscriptions,
+    };
+  }
+
+  let reassignedCount = 0;
+
+  const updatedTransactions = params.transactions.map((tx) => {
+    const nextSplits =
+      tx.isSplit && tx.splits
+        ? tx.splits.map((s) => (matchesOld(s.category) ? { ...s, category: replacement } : s))
+        : tx.splits;
+    const splitTouched =
+      tx.isSplit &&
+      nextSplits &&
+      nextSplits.length > 0 &&
+      nextSplits.some((s, i) => s.category !== tx.splits?.[i]?.category);
+
+    if (!matchesOld(tx.category) && !splitTouched) {
+      return tx;
+    }
+
+    reassignedCount++;
+    return {
+      ...tx,
+      category: splitTouched && nextSplits && nextSplits.length >= 2
+        ? `${nextSplits[0].category} + ${nextSplits.length - 1} split`
+        : matchesOld(tx.category)
+        ? replacement
+        : tx.category,
+      splits: nextSplits,
+    };
+  });
+
+  const updatedRules = params.rules.map((r) =>
+    matchesOld(r.category) ? { ...r, category: replacement } : r
+  );
+
+  const updatedSubscriptions = params.subscriptions.map((s) =>
+    matchesOld(s.category) ? { ...s, category: replacement } : s
+  );
+
+  return {
+    deletedBudget: target,
+    matchedCount,
+    reassignedCount,
+    reassignToCategory: replacement,
+    transactionAction: 'reassign',
+    hiddenCategoryKey: oldNorm,
+    budgets: updatedBudgets,
+    transactions: updatedTransactions,
+    rules: updatedRules,
+    subscriptions: updatedSubscriptions,
+  };
+}
+
+/**
+ * Returns true if the category belongs to GreenBar's built-in defaults or pre-installed catalog.
+ */
+export function isBuiltinBudgetCategory(categoryName: string): boolean {
+  const norm = normalizeCategoryKey(categoryName);
+  if (!norm) return false;
+  return ALL_STANDARD_CATEGORY_NAMES.some((c) => normalizeCategoryKey(c) === norm);
+}
+
+/**
+ * Applies saved `hiddenBudgetCategories` and `renamedBudgetCategories` preferences to a budget list
+ * so explicitly removed or renamed built-in categories (e.g., "Rent") never reappear on reload or cloud sync.
+ */
+export function reconcileBudgetsWithPreferences(
+  budgets: BudgetCategory[],
+  hiddenCategories: string[] = [],
+  renamedCategories: Record<string, string> = {}
+): BudgetCategory[] {
+  const hiddenSet = new Set(hiddenCategories.map((c) => normalizeCategoryKey(c)).filter(Boolean));
+  const renameMap = new Map<string, string>();
+  for (const [oldK, nextName] of Object.entries(renamedCategories || {})) {
+    const cleanOld = normalizeCategoryKey(oldK);
+    const cleanNext = (nextName || '').trim();
+    if (cleanOld && cleanNext) {
+      renameMap.set(cleanOld, cleanNext);
+    }
+  }
+
+  const seenKeys = new Set<string>();
+  const out: BudgetCategory[] = [];
+  for (const raw of budgets) {
+    const normCat = normalizeCategoryKey(raw.category);
+    if (!normCat || hiddenSet.has(normCat)) continue;
+
+    let finalCategory = raw.category;
+    const mappedName = renameMap.get(normCat);
+    if (mappedName && !hiddenSet.has(normalizeCategoryKey(mappedName))) {
+      finalCategory = mappedName;
+    }
+
+    const finalNorm = normalizeCategoryKey(finalCategory);
+    if (seenKeys.has(finalNorm) || hiddenSet.has(finalNorm)) continue;
+    seenKeys.add(finalNorm);
+    out.push(
+      finalCategory === raw.category
+        ? normalizeBudgetCategory(raw)
+        : normalizeBudgetCategory({ ...raw, category: finalCategory })
+    );
+  }
+  return out;
+}
+
+/**
+ * Builds the active selectable category list for dropdowns, excluding removed/hidden default categories
+ * and stale renamed source keys while preserving all active budget categories.
+ */
+export function getActiveSelectableCategories(
+  budgets: BudgetCategory[],
+  hiddenCategories: string[] = [],
+  renamedCategories: Record<string, string> = {}
+): string[] {
+  const hiddenSet = new Set(hiddenCategories.map((c) => normalizeCategoryKey(c)).filter(Boolean));
+  const renamedOldKeys = new Set(
+    Object.keys(renamedCategories || {}).map((k) => normalizeCategoryKey(k)).filter(Boolean)
+  );
+  const activeBudgetKeys = new Set(budgets.map((b) => normalizeCategoryKey(b.category)));
+
+  const result: string[] = [];
+  const addedKeys = new Set<string>();
+
+  const tryAdd = (name: string) => {
+    const trimmed = (name || '').trim();
+    const key = normalizeCategoryKey(trimmed);
+    if (!key || addedKeys.has(key)) return;
+    addedKeys.add(key);
+    result.push(trimmed);
+  };
+
+  for (const b of budgets) {
+    const key = normalizeCategoryKey(b.category);
+    if (!hiddenSet.has(key)) {
+      tryAdd(b.category);
+    }
+  }
+
+  for (const std of ALL_STANDARD_CATEGORY_NAMES) {
+    const key = normalizeCategoryKey(std);
+    if (hiddenSet.has(key)) continue;
+    if (renamedOldKeys.has(key) && !activeBudgetKeys.has(key)) continue;
+    tryAdd(std);
+  }
+
+  return result;
+}
+
 
 
 

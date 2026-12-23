@@ -1856,6 +1856,8 @@ app.post('/api/parse-statement', async (req: Request, res: Response) => {
     activeCategories = DEFAULT_CATEGORIES,
     forceLocalFallback = false,
     accountType,
+    accountSubtype,
+    importMode = 'auto',
     fileName,
   } = (req.body || {}) as {
     rawText?: string;
@@ -1864,7 +1866,9 @@ app.post('/api/parse-statement', async (req: Request, res: Response) => {
     rules?: MerchantRule[];
     activeCategories?: string[];
     forceLocalFallback?: boolean;
-    accountType?: Account['type'];
+    accountType?: string | null;
+    accountSubtype?: string | null;
+    importMode?: 'auto' | 'credit_card' | 'checking_savings';
     fileName?: string;
   };
 
@@ -1890,13 +1894,17 @@ app.post('/api/parse-statement', async (req: Request, res: Response) => {
     statementText,
     rules,
     categories,
-    { accountType, fileName }
+    { importMode, accountType, accountSubtype, fileName }
   );
 
   const isPdfBinary = Boolean(fileBase64 && mimeType === 'application/pdf');
   const isCreditCardContext =
-    Boolean(initialLocalParse.isCreditCardImport) ||
-    isCreditCardStatementContext({ accountType, fileName, rawText: statementText });
+    importMode === 'credit_card'
+      ? true
+      : importMode === 'checking_savings'
+      ? false
+      : Boolean(initialLocalParse.isCreditCardImport) ||
+        isCreditCardStatementContext({ accountType, accountSubtype, fileName, rawText: statementText });
   const knownLocalResults = initialLocalParse.transactions.filter((t) => t.knownMerchant);
   const unmatchedLocalTransactions = initialLocalParse.transactions.filter(
     (t) => !t.knownMerchant
@@ -2135,7 +2143,7 @@ For each transaction:
         pdfExtractedText,
         rules,
         categories,
-        { accountType, fileName }
+        { importMode, accountType, accountSubtype, fileName }
       );
       fallbackTransactions = pdfLocalParse.transactions;
       fallbackHoldings = pdfLocalParse.holdings;
