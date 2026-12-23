@@ -84,20 +84,25 @@ test('opinion-desk.js uses free native audio (no 12s gate, no blob/crossorigin/A
     assert.match(odJs, /DAILY OPINION DESK/);
     assert.match(odJs, /COPY LINK/);
     assert.match(odJs, /ASK TERMINAL AI/);
+    assert.match(odJs, /window\.openOpinionDeskModal\s*=/);
+    assert.match(odJs, /window\.closeOpinionDeskModal\s*=/);
+    assert.match(odJs, /id\s*=\s*'opinion-desk-modal'/);
 
-    // terminal-ai.html full mount & script
+    // terminal-ai.html compact hero pill trigger (no inline tall card) & v=2 script
     const aiHtml = fs.readFileSync(path.join(ROOT, 'terminal-ai.html'), 'utf8');
-    assert.match(aiHtml, /id="daily-opinion-desk-container"\s+data-opinion-mode="full"/);
-    assert.match(aiHtml, /<script src="assets\/js\/opinion-desk\.js\?v=1"><\/script>/);
+    assert.doesNotMatch(aiHtml, /id="daily-opinion-desk-container"/);
+    assert.match(aiHtml, /id="open-opinion-desk-btn"/);
+    assert.match(aiHtml, /window\.openOpinionDeskModal\(\)/);
+    assert.match(aiHtml, /<script src="assets\/js\/opinion-desk\.js\?v=2"><\/script>/);
 
-    // index.html compact mount & script
+    // index.html compact mount & v=2 script
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     assert.match(indexHtml, /id="daily-opinion-desk-container"\s+data-opinion-mode="compact"/);
-    assert.match(indexHtml, /<script src="assets\/js\/opinion-desk\.js\?v=1"><\/script>/);
+    assert.match(indexHtml, /<script src="assets\/js\/opinion-desk\.js\?v=2"><\/script>/);
 
     // sw.js updated & bypasses supabase + .mp3
     const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    assert.match(swJs, /terminal-arcade-cache-v6/);
+    assert.match(swJs, /terminal-arcade-cache-v7/);
     assert.match(swJs, /supabase\.co/);
     assert.match(swJs, /\.mp3/);
 });

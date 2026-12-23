@@ -184,7 +184,9 @@
 
     const opinionState = {
         episode: null,
-        mode: 'full', // 'full' on terminal-ai.html, 'compact' on index.html
+        mode: 'full', // 'full' on terminal-ai.html modal, 'compact' on index.html
+        isModalOpen: false,
+        escBound: false,
         isPlaying: false,
         isMuted: false,
         currentTime: 0,
@@ -436,17 +438,16 @@
         return { bulletsHtml, transcriptSection };
     }
 
-    function renderOpinionDeskWidget(container, episode) {
-        if (!container || !episode) return;
-        ensureOpinionDeskStyles();
+    function buildOpinionDeskCardInnerHtml(episode, options) {
+        const opts = options && typeof options === 'object' ? options : {};
+        const compact = Boolean(opts.compact);
+        const isModal = Boolean(opts.isModal);
 
-        const modeAttr = String(container.getAttribute('data-opinion-mode') || '').toLowerCase();
-        const compact = modeAttr === 'compact';
         opinionState.mode = compact ? 'compact' : 'full';
-        opinionState.transcriptExpanded = false;
+        opinionState.transcriptExpanded = isModal ? true : false;
 
         const catStyle = getOpinionCategoryBadgeStyle(episode.category);
-        const { bulletsHtml, transcriptSection } = buildTranscriptAndBulletsHtml(episode, compact);
+        const { bulletsHtml, transcriptSection } = buildTranscriptAndBulletsHtml(episode, compact || isModal);
         const operatorUrl = getOperatorCheckoutUrl(opinionState.userEmail);
 
         const bodyHtml = compact
@@ -507,10 +508,22 @@
                 </div>
             `;
 
-        container.id = container.id || 'daily-opinion-desk-container';
-        container.setAttribute('data-opinion-event-id', episode.event_id);
-        container.innerHTML = `
-            <article id="daily-opinion-desk" class="bg-white/5 backdrop-blur-md border border-cyanAccent/30 rounded-2xl p-4 sm:p-6 shadow-[0_0_36px_rgba(6,182,212,0.14)] relative overflow-hidden">
+        const closeBtnHtml = isModal
+            ? `
+                <button
+                    type="button"
+                    id="od-modal-close-btn"
+                    onclick="window.closeOpinionDeskModal()"
+                    aria-label="Close Daily Opinion Desk modal"
+                    class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/15 border border-white/15 text-slate-300 hover:text-white font-mono text-sm font-black flex items-center justify-center transition-all cursor-pointer shrink-0"
+                >
+                    ✕
+                </button>
+            `
+            : '';
+
+        return `
+            <article id="daily-opinion-desk" class="${isModal ? 'bg-[#081018]/95 border-cyanAccent/45 shadow-[0_0_50px_rgba(6,182,212,0.25)]' : 'bg-white/5 border-cyanAccent/30 shadow-[0_0_36px_rgba(6,182,212,0.14)]'} backdrop-blur-md border rounded-2xl p-4 sm:p-6 relative overflow-hidden">
                 <div class="absolute top-0 inset-x-0 h-0.5 bg-gradient-to-r from-redAccent via-cyanAccent to-neon opacity-80"></div>
 
                 <!-- Header -->
@@ -524,9 +537,12 @@
                             ${escapeOpinionHtml(catStyle.label)}
                         </span>
                     </div>
-                    <span class="font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                        ${escapeOpinionHtml(episode.dateLabel)}
-                    </span>
+                    <div class="flex items-center gap-2.5 ml-auto">
+                        <span class="font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                            ${escapeOpinionHtml(episode.dateLabel)}
+                        </span>
+                        ${closeBtnHtml}
+                    </div>
                 </div>
 
                 <!-- Bold TV Chyron Headline -->
@@ -552,6 +568,50 @@
                 </div>
             </article>
         `;
+    }
+
+    function ensureOpinionDeskModalContainer() {
+        let modal = document.getElementById('opinion-desk-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'opinion-desk-modal';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.setAttribute('aria-label', 'Daily Opinion Desk');
+            modal.className = 'fixed inset-0 z-[130] hidden items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-4 opacity-0 pointer-events-none transition-opacity duration-200 overflow-y-auto';
+            modal.innerHTML = `
+                <div id="opinion-desk-modal-panel" class="w-full max-w-3xl my-auto max-h-[92vh] overflow-y-auto custom-scrollbar rounded-2xl">
+                    <div id="opinion-desk-modal-content"></div>
+                </div>
+            `;
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal && typeof window !== 'undefined' && typeof window.closeOpinionDeskModal === 'function') {
+                    window.closeOpinionDeskModal();
+                }
+            });
+            document.body.appendChild(modal);
+        }
+        if (!opinionState.escBound && typeof document !== 'undefined') {
+            opinionState.escBound = true;
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && opinionState.isModalOpen && typeof window !== 'undefined' && typeof window.closeOpinionDeskModal === 'function') {
+                    window.closeOpinionDeskModal();
+                }
+            });
+        }
+        return modal;
+    }
+
+    function renderOpinionDeskWidget(container, episode) {
+        if (!container || !episode) return;
+        ensureOpinionDeskStyles();
+
+        const modeAttr = String(container.getAttribute('data-opinion-mode') || '').toLowerCase();
+        const compact = modeAttr === 'compact';
+
+        container.id = container.id || 'daily-opinion-desk-container';
+        container.setAttribute('data-opinion-event-id', episode.event_id);
+        container.innerHTML = buildOpinionDeskCardInnerHtml(episode, { compact, isModal: false });
 
         container.classList.remove('hidden');
         wireOpinionDeskAudio(episode);
@@ -884,15 +944,111 @@
             }
         };
 
+        window.openOpinionDeskModal = async function () {
+            if (typeof document === 'undefined') return;
+            ensureOpinionDeskStyles();
+            const modal = ensureOpinionDeskModalContainer();
+
+            if (!opinionState.episode) {
+                await fetchLatestOpinionEpisode();
+            }
+            const ep = opinionState.episode;
+            if (!ep) return;
+
+            // Pause & clear any inline card on the same page so DOM player IDs stay unique
+            const inlineContainer = document.getElementById('daily-opinion-desk-container');
+            if (inlineContainer && inlineContainer.querySelector('#daily-opinion-desk')) {
+                const inlineAudio = document.getElementById('od-audio-el');
+                if (inlineAudio && !inlineAudio.paused) {
+                    try { inlineAudio.pause(); } catch (_e) {}
+                }
+                opinionState.isPlaying = false;
+                inlineContainer.innerHTML = '';
+            }
+
+            const content = document.getElementById('opinion-desk-modal-content');
+            if (!content) return;
+
+            const needsRender = content.getAttribute('data-opinion-event-id') !== ep.event_id || !content.querySelector('#daily-opinion-desk');
+            if (needsRender) {
+                opinionState.isPlaying = false;
+                opinionState.currentTime = 0;
+                content.setAttribute('data-opinion-event-id', ep.event_id);
+                content.innerHTML = buildOpinionDeskCardInnerHtml(ep, { compact: false, isModal: true });
+                wireOpinionDeskAudio(ep);
+            } else {
+                syncOpinionPlaybackUI();
+                drawOpinionWaveform();
+                if (!opinionState.rafId && typeof requestAnimationFrame === 'function') {
+                    opinionState.rafId = requestAnimationFrame(runOpinionFrameLoop);
+                }
+            }
+
+            modal.classList.remove('hidden', 'pointer-events-none');
+            modal.classList.add('flex');
+            if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(() => modal.classList.remove('opacity-0'));
+            } else {
+                modal.classList.remove('opacity-0');
+            }
+            opinionState.isModalOpen = true;
+            document.body.style.overflow = 'hidden';
+        };
+
+        window.closeOpinionDeskModal = function () {
+            if (typeof document === 'undefined') return;
+            const audio = document.getElementById('od-audio-el');
+            if (audio && !audio.paused) {
+                try { audio.pause(); } catch (_e) {}
+            }
+            opinionState.isPlaying = false;
+            if (opinionState.rafId && typeof cancelAnimationFrame === 'function') {
+                cancelAnimationFrame(opinionState.rafId);
+                opinionState.rafId = null;
+            }
+            syncOpinionPlaybackUI();
+            opinionState.isModalOpen = false;
+            document.body.style.overflow = '';
+
+            const modal = document.getElementById('opinion-desk-modal');
+            if (modal) {
+                modal.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => {
+                    if (!opinionState.isModalOpen) {
+                        modal.classList.add('hidden');
+                        modal.classList.remove('flex');
+                    }
+                }, 200);
+            }
+
+            const inlineContainer = document.getElementById('daily-opinion-desk-container');
+            if (inlineContainer && opinionState.episode && !inlineContainer.querySelector('#daily-opinion-desk')) {
+                const content = document.getElementById('opinion-desk-modal-content');
+                if (content) {
+                    content.innerHTML = '';
+                    content.removeAttribute('data-opinion-event-id');
+                }
+                renderOpinionDeskWidget(inlineContainer, opinionState.episode);
+            }
+        };
+
         window.askOpinionDeskInTerminalAI = function () {
             const ep = opinionState.episode;
             if (!ep) return;
             const prompt = ep.askPrompt;
+            if (opinionState.isModalOpen && typeof window.closeOpinionDeskModal === 'function') {
+                window.closeOpinionDeskModal();
+            }
             const queryInput = document.getElementById('query-input');
             if (queryInput) {
                 queryInput.value = prompt;
                 queryInput.focus();
                 queryInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                const shell = document.querySelector('.prompt-glow-shell');
+                if (shell) {
+                    shell.classList.add('ring-2', 'ring-cyanAccent/60');
+                    setTimeout(() => shell.classList.remove('ring-2', 'ring-cyanAccent/60'), 1400);
+                }
                 return;
             }
             window.location.href = `terminal-ai.html?q=${encodeURIComponent(prompt)}`;
@@ -913,6 +1069,41 @@
         } catch (_e) {}
     }
 
+    async function fetchLatestOpinionEpisode() {
+        await resolveSessionEmail();
+        try {
+            if (!window.db || typeof window.db.from !== 'function') {
+                return null;
+            }
+
+            const { data: row, error } = await window.db
+                .from('studio_briefings')
+                .select('*')
+                .eq('vertical', 'opinion_desk')
+                .order('created_at', { ascending: false })
+                .limit(1)
+                .maybeSingle();
+
+            if (error || !row) {
+                return null;
+            }
+
+            const episode = normalizeOpinionDeskRow(row);
+            if (!episode) {
+                return null;
+            }
+
+            opinionState.episode = episode;
+            opinionState.duration = episode.durationSec;
+            opinionState.currentTime = 0;
+            opinionState.isPlaying = false;
+            return episode;
+        } catch (err) {
+            console.warn('[OpinionDesk] Load failed gracefully:', err);
+            return null;
+        }
+    }
+
     async function fetchAndInitOpinionDesk() {
         if (typeof document === 'undefined') return;
 
@@ -927,45 +1118,26 @@
         } catch (_e) {}
 
         const container = document.getElementById('daily-opinion-desk-container');
-        if (!container) return;
+        const triggerBtn = document.getElementById('open-opinion-desk-btn');
+        if (!container && !triggerBtn) return;
 
-        // Ensure window.db real client has finished mounting if async CDN load is active
-        await resolveSessionEmail();
-
-        try {
-            if (!window.db || typeof window.db.from !== 'function') {
-                container.classList.add('hidden');
-                return;
+        const episode = await fetchLatestOpinionEpisode();
+        if (!episode) {
+            if (container) container.classList.add('hidden');
+            if (triggerBtn) {
+                triggerBtn.classList.add('hidden');
+                triggerBtn.classList.remove('inline-flex');
             }
+            return;
+        }
 
-            const { data: row, error } = await window.db
-                .from('studio_briefings')
-                .select('*')
-                .eq('vertical', 'opinion_desk')
-                .order('created_at', { ascending: false })
-                .limit(1)
-                .maybeSingle();
+        if (triggerBtn) {
+            triggerBtn.classList.remove('hidden');
+            triggerBtn.classList.add('inline-flex');
+        }
 
-            if (error || !row) {
-                container.classList.add('hidden');
-                return;
-            }
-
-            const episode = normalizeOpinionDeskRow(row);
-            if (!episode) {
-                container.classList.add('hidden');
-                return;
-            }
-
-            opinionState.episode = episode;
-            opinionState.duration = episode.durationSec;
-            opinionState.currentTime = 0;
-            opinionState.isPlaying = false;
-
+        if (container) {
             renderOpinionDeskWidget(container, episode);
-        } catch (err) {
-            console.warn('[OpinionDesk] Load failed gracefully:', err);
-            container.classList.add('hidden');
         }
     }
 

@@ -231,12 +231,16 @@
 
                 <!-- Centered Glowing Prompt Bar -->
                 <div class="max-w-3xl mx-auto w-full">
-                    <!-- Live Quota Pill & Upgrade CTA -->
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5 px-1">
-                        <div class="flex flex-wrap items-center gap-2">
+                    <!-- Live Quota Pill, Daily Opinion Desk Pill & Upgrade CTA -->
+                    <div class="flex flex-wrap items-center justify-center gap-2 mb-2.5 px-1">
+                        <div class="flex flex-wrap items-center justify-center gap-2">
                             <div id="ai-quota-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(245,158,11,0.18)] transition-all">
                                 <span id="ai-quota-text">⚡ FREE TIER • 3 / 3 QUERIES LEFT</span>
                             </div>
+                            <button type="button" id="open-opinion-desk-btn" onclick="window.openOpinionDeskModal()" class="hidden items-center gap-1.5 px-3 py-1 rounded-full bg-cyanAccent/15 hover:bg-cyanAccent/25 border border-cyanAccent/40 text-cyanAccent font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(6,182,212,0.22)] transition-all cursor-pointer">
+                                <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.95)] shrink-0"></span>
+                                <span>DAILY OPINION DESK</span>
+                            </button>
                             <a id="ai-upgrade-cta-btn" href="https://buy.stripe.com/eVqbJ21EV5wj29qajg7kc02" target="_blank" rel="noopener noreferrer" data-stripe-operator-cta="true" class="inline-flex items-center px-2.5 py-1 rounded-full bg-gradient-to-r from-brand to-amber-500 hover:from-amber-400 hover:to-brand text-background font-mono text-[10px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(245,158,11,0.35)] transition-all no-underline">
                                 UPGRADE $9.99
                             </a>
@@ -419,9 +423,6 @@
                     </div>
                 </div>
             </div>
-
-            <!-- DAILY OPINION DESK (Full Broadcast Card hydrated by assets/js/opinion-desk.js) -->
-            <div id="daily-opinion-desk-container" data-opinion-mode="full" class="hidden"></div>
 
         </section>
 
@@ -663,7 +664,7 @@
     <script src="assets/js/auth.js"></script>
     <script src="assets/js/components.js"></script>
     <script src="assets/js/ask-terminal-client.js"></script>
-    <script src="assets/js/opinion-desk.js?v=1"></script>
+    <script src="assets/js/opinion-desk.js?v=2"></script>
 
     <!-- ======================================================== -->
     <!-- COMMAND CENTER APPLICATION ENGINE                        -->
