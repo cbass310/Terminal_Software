@@ -255,6 +255,9 @@
 
                     <div class="flex flex-col sm:flex-row xl:flex-col items-start sm:items-center xl:items-end gap-2 shrink-0">
                         <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="btn-front-office-compare" onclick="if(typeof window.openFrontOfficeCompare === 'function') window.openFrontOfficeCompare()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purpleAccent/15 hover:bg-purpleAccent text-purple-300 hover:text-background border border-purpleAccent/50 font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(168,85,247,0.22)] transition-all cursor-pointer">
+                                <span>&#9876;&#65039; COMPARE TEAMS</span>
+                            </button>
                             <div id="nba-quota-pill" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(245,158,11,0.18)] transition-all">
                                 <span id="nba-quota-text">⚡ FREE TIER • 3 / 3 QUERIES LEFT</span>
                             </div>
@@ -310,11 +313,18 @@
             <section class="sticky top-20 z-30 bg-background/90 backdrop-blur-xl border border-white/10 rounded-2xl p-3 sm:p-4 shadow-xl">
                 <div class="flex flex-col gap-3">
                     <div class="flex flex-wrap items-center justify-between gap-2.5">
-                        <div id="front-office-conf-filters" class="flex items-center gap-1.5 overflow-x-auto hide-scrollbar" role="group" aria-label="Conference Filter">
-                            <span class="font-mono text-[9px] uppercase tracking-widest text-slate-500 mr-1 hidden sm:inline">CONF</span>
-                            <button type="button" data-conf-filter="ALL" class="conf-filter-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white text-background transition-all cursor-pointer shrink-0">ALL</button>
-                            <button type="button" id="conf-filter-btn-1" data-conf-filter="EAST" class="conf-filter-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer shrink-0">EAST</button>
-                            <button type="button" id="conf-filter-btn-2" data-conf-filter="WEST" class="conf-filter-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer shrink-0">WEST</button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div id="front-office-conf-filters" class="flex items-center gap-1.5 overflow-x-auto hide-scrollbar" role="group" aria-label="Conference Filter">
+                                <span class="font-mono text-[9px] uppercase tracking-widest text-slate-500 mr-1 hidden sm:inline">CONF</span>
+                                <button type="button" data-conf-filter="ALL" class="conf-filter-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white text-background transition-all cursor-pointer shrink-0">ALL</button>
+                                <button type="button" id="conf-filter-btn-1" data-conf-filter="EAST" class="conf-filter-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer shrink-0">EAST</button>
+                                <button type="button" id="conf-filter-btn-2" data-conf-filter="WEST" class="conf-filter-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer shrink-0">WEST</button>
+                            </div>
+                            <button type="button" id="btn-playing-tonight-filter" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/15 hover:border-neon/50 transition-all cursor-pointer shrink-0">
+                                <span id="playing-tonight-dot" class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>
+                                <span>PLAYING TONIGHT</span>
+                                <span id="playing-tonight-count" class="hidden px-1.5 py-0.5 rounded bg-white/10 text-[9px] tabular-nums">0</span>
+                            </button>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-1.5 w-full lg:w-auto" role="group" aria-label="Verdict Filter">

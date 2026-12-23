@@ -247,6 +247,85 @@ const TEMP_BRIDGE_DEFAULT = true;
         });
     }
 
+    const SLATE_ABBR_ALIASES = {
+        nba: {
+            GS: 'GSW', NO: 'NOP', NY: 'NYK', SA: 'SAS',
+            PHO: 'PHX', BRK: 'BKN', WSH: 'WAS', UTAH: 'UTA'
+        },
+        nfl: {
+            WAS: 'WSH', LA: 'LAR', STL: 'LAR', JAC: 'JAX', OAK: 'LV', SD: 'LAC'
+        },
+        nhl: {
+            LA: 'LAK', NJ: 'NJD', SJ: 'SJS', TB: 'TBL',
+            MON: 'MTL', WAS: 'WSH', CLB: 'CBJ', ARI: 'UTA', UTAH: 'UTA'
+        }
+    };
+
+    function normalizeSlateTeamAbbr(leagueId, rawAbbr) {
+        const lg = String(leagueId || '').trim().toLowerCase();
+        const clean = String(rawAbbr || '').trim().toUpperCase();
+        if (!clean) return '';
+        const aliasMap = SLATE_ABBR_ALIASES[lg];
+        return (aliasMap && aliasMap[clean]) ? aliasMap[clean] : clean;
+    }
+
+    function buildTerminalLiveSlate(games) {
+        const slate = { nba: {}, nfl: {}, nhl: {} };
+        const supported = new Set(['nba', 'nfl', 'nhl']);
+        (Array.isArray(games) ? games : []).forEach(game => {
+            if (!game || !supported.has(game.leagueId)) return;
+            if (game.state === 'post') return;
+
+            const lg = game.leagueId;
+            const awayAbbr = normalizeSlateTeamAbbr(lg, game.away && game.away.abbr);
+            const homeAbbr = normalizeSlateTeamAbbr(lg, game.home && game.home.abbr);
+            if (!awayAbbr || !homeAbbr) return;
+
+            const statusText = game.isLive
+                ? String(game.statusShort || 'LIVE').replace(/^in progress\s*/i, '').trim() || 'LIVE'
+                : (game.statusShort || 'TONIGHT');
+
+            const gameTime = game.isLive ? 'LIVE' : statusText;
+            const spread = (game.odds && game.odds.details) ? String(game.odds.details) : null;
+            const total = (game.odds && game.odds.overUnder !== null && game.odds.overUnder !== undefined)
+                ? game.odds.overUnder
+                : null;
+
+            slate[lg][awayAbbr] = {
+                opponentAbbr: homeAbbr,
+                opponentName: (game.home && (game.home.displayName || game.home.shortName)) || homeAbbr,
+                isHome: false,
+                isLive: Boolean(game.isLive),
+                statusText,
+                spread,
+                total,
+                moneyline: (game.odds && game.odds.awayML) || (game.away && game.away.moneyline) || null,
+                opponentMoneyline: (game.odds && game.odds.homeML) || (game.home && game.home.moneyline) || null,
+                gameTime,
+                awayAbbr,
+                homeAbbr,
+                gameId: game.id || ''
+            };
+
+            slate[lg][homeAbbr] = {
+                opponentAbbr: awayAbbr,
+                opponentName: (game.away && (game.away.displayName || game.away.shortName)) || awayAbbr,
+                isHome: true,
+                isLive: Boolean(game.isLive),
+                statusText,
+                spread,
+                total,
+                moneyline: (game.odds && game.odds.homeML) || (game.home && game.home.moneyline) || null,
+                opponentMoneyline: (game.odds && game.odds.awayML) || (game.away && game.away.moneyline) || null,
+                gameTime,
+                awayAbbr,
+                homeAbbr,
+                gameId: game.id || ''
+            };
+        });
+        return slate;
+    }
+
     function buildBetSidesForGame(game) {
         if (!game) return [];
         const sides = [];
@@ -1814,6 +1893,8 @@ const TEMP_BRIDGE_DEFAULT = true;
         parseScoreboardEvent,
         sortBridgeGames,
         filterBridgeGames,
+        normalizeSlateTeamAbbr,
+        buildTerminalLiveSlate,
         buildBetSidesForGame,
         hasBridgeOddsData,
         computeTelemetryBadgeState,
@@ -1926,6 +2007,13 @@ const TEMP_BRIDGE_DEFAULT = true;
 
         state.isLoading = false;
         state.lastUpdatedMs = nowMs;
+
+        if (typeof window !== 'undefined') {
+            window.terminalLiveSlate = buildTerminalLiveSlate(sorted);
+            try {
+                window.dispatchEvent(new CustomEvent('terminal:slate-updated', { detail: window.terminalLiveSlate }));
+            } catch (_e) {}
+        }
 
         syncLeagueDropdownOptions();
         updateLiveSyncPill();
@@ -2086,6 +2174,37 @@ const TEMP_BRIDGE_DEFAULT = true;
             ? 'border-cyanAccent/55 hover:border-cyanAccent/90 shadow-[0_0_24px_rgba(6,182,212,0.14)]'
             : (game.isLive ? 'border-redAccent/35 hover:border-redAccent/70' : 'border-white/10 hover:border-neon/50');
 
+        const hasFrontOfficeLeague = game.leagueId === 'nba' || game.leagueId === 'nfl' || game.leagueId === 'nhl';
+        const foAwayAbbr = hasFrontOfficeLeague ? normalizeSlateTeamAbbr(game.leagueId, game.away.abbr) : '';
+        const foHomeAbbr = hasFrontOfficeLeague ? normalizeSlateTeamAbbr(game.leagueId, game.home.abbr) : '';
+        const frontOfficeFooterHtml = hasFrontOfficeLeague
+            ? `
+                    <div class="mt-2 pt-2 border-t border-white/10 flex flex-wrap items-center gap-1.5 w-full" data-fo-crosslink-bar="true">
+                        <button
+                            type="button"
+                            onclick="event.stopPropagation(); if(typeof window.openFrontOfficeCompare === 'function') window.openFrontOfficeCompare('${escapeBridgeHtml(game.leagueId)}', '${escapeBridgeHtml(foAwayAbbr)}', '${escapeBridgeHtml(foHomeAbbr)}');"
+                            class="flex-1 min-w-[128px] px-2 py-1.5 text-[9px] font-black uppercase tracking-wider text-center whitespace-nowrap truncate rounded-lg bg-purpleAccent/15 hover:bg-purpleAccent text-purple-300 hover:text-background border border-purpleAccent/45 transition-all cursor-pointer shadow-[0_0_12px_rgba(168,85,247,0.14)]"
+                        >
+                            &#9876;&#65039; COMPARE MATCHUP
+                        </button>
+                        <button
+                            type="button"
+                            onclick="event.stopPropagation(); if(typeof window.openFrontOfficeDossier === 'function') window.openFrontOfficeDossier('${escapeBridgeHtml(game.leagueId)}', '${escapeBridgeHtml(foAwayAbbr)}');"
+                            class="px-2 py-1.5 text-[9px] font-bold uppercase tracking-wider text-center whitespace-nowrap rounded-lg bg-white/5 hover:bg-cyanAccent/20 text-slate-300 hover:text-cyanAccent border border-white/15 hover:border-cyanAccent/50 transition-all cursor-pointer"
+                        >
+                            ${escapeBridgeHtml(foAwayAbbr)} DOSSIER
+                        </button>
+                        <button
+                            type="button"
+                            onclick="event.stopPropagation(); if(typeof window.openFrontOfficeDossier === 'function') window.openFrontOfficeDossier('${escapeBridgeHtml(game.leagueId)}', '${escapeBridgeHtml(foHomeAbbr)}');"
+                            class="px-2 py-1.5 text-[9px] font-bold uppercase tracking-wider text-center whitespace-nowrap rounded-lg bg-white/5 hover:bg-cyanAccent/20 text-slate-300 hover:text-cyanAccent border border-white/15 hover:border-cyanAccent/50 transition-all cursor-pointer"
+                        >
+                            ${escapeBridgeHtml(foHomeAbbr)} DOSSIER
+                        </button>
+                    </div>
+            `
+            : '';
+
         return `
             <article
                 data-bridge-game-id="${safeId}"
@@ -2190,6 +2309,7 @@ const TEMP_BRIDGE_DEFAULT = true;
                             [ ASK AI ]
                         </button>
                     </div>
+                    ${frontOfficeFooterHtml}
                 </div>
             </article>
         `;

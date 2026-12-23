@@ -672,15 +672,20 @@
     let activeLeague = 'nba';
     const teamsByLeague = { nba: null, nfl: null, nhl: null };
     const previewFallbackByLeague = { nba: false, nfl: false, nhl: false };
+    const loadPromisesByLeague = { nba: null, nfl: null, nhl: null };
 
     let allTeams = [];
     let isPreviewFallback = false;
     let activeConference = 'ALL';
     let activeVerdict = 'ALL';
+    let playingTonightOnly = false;
     let activeSort = 'seed';
     let searchQuery = '';
     let selectedTeam = null;
     let isAiInFlight = false;
+    let isCompareAiInFlight = false;
+    let compareAbbrA = '';
+    let compareAbbrB = '';
     let hasInitialized = false;
     let activeQuotaState = getBillingEngine().getGuestQuotaState();
 
@@ -727,7 +732,7 @@
     }
 
     function getBillingEngine() {
-        if (window.TerminalAiBilling) return window.TerminalAiBilling;
+        if (typeof window !== 'undefined' && window.TerminalAiBilling) return window.TerminalAiBilling;
         return {
             STRIPE_OPERATOR_LINK: STRIPE_OPERATOR_LINK,
             FREE_LIMIT: 3,
@@ -1460,6 +1465,26 @@
         if (elSync) elSync.textContent = isPreviewFallback ? 'PREVIEW SAMPLE' : formatSyncTimestamp(latestIso);
     }
 
+    function canonicalizeTeamAbbr(league, rawAbbr) {
+        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        const clean = String(rawAbbr || '').trim().toUpperCase();
+        if (!clean) return '';
+        if (lg === 'nhl') return getNhlCanonicalAbbr(clean);
+        if (lg === 'nfl') return getNflCanonicalAbbr(clean);
+        return NBA_TEAM_ABBR_ALIASES[clean] || clean;
+    }
+
+    function getLiveSlateEntry(league, teamAbbr) {
+        if (typeof window === 'undefined' || !window.terminalLiveSlate) return null;
+        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        const map = window.terminalLiveSlate[lg];
+        if (!map || typeof map !== 'object') return null;
+        const canonical = canonicalizeTeamAbbr(lg, teamAbbr);
+        if (canonical && map[canonical]) return map[canonical];
+        const raw = String(teamAbbr || '').trim().toUpperCase();
+        return raw && map[raw] ? map[raw] : null;
+    }
+
     function getTeamPowerMetric(team) {
         if (!team) return 0;
         if (team.league === 'nhl') return Number(team.goal_diff) || 0;
@@ -1472,6 +1497,7 @@
         const filtered = allTeams.filter(function (t) {
             if (activeConference !== 'ALL' && t.conference !== activeConference) return false;
             if (activeVerdict !== 'ALL' && t.verdict_tag !== activeVerdict) return false;
+            if (playingTonightOnly && !getLiveSlateEntry(t.league, t.team_abbr)) return false;
             if (q) {
                 const haystack = (t.team_name + ' ' + t.team_abbr + ' ' + (t.division || '')).toLowerCase();
                 if (!haystack.includes(q)) return false;
@@ -1596,6 +1622,28 @@
                     '</div>';
             }
 
+            const slateEntry = getLiveSlateEntry(t.league, t.team_abbr);
+            let tonightPillHtml = '';
+            if (slateEntry) {
+                const dir = slateEntry.isHome ? 'vs.' : '@';
+                const spreadPart = slateEntry.spread ? ` • ${slateEntry.spread}` : '';
+                const pillLabel = slateEntry.isLive
+                    ? `LIVE ${dir} ${slateEntry.opponentAbbr}${spreadPart}`
+                    : `TONIGHT ${dir} ${slateEntry.opponentAbbr}${spreadPart}`;
+                const pillTheme = slateEntry.isLive
+                    ? 'bg-neon/15 hover:bg-neon/25 border-neon/55 text-neon shadow-[0_0_12px_rgba(57,255,20,0.22)]'
+                    : 'bg-cyanAccent/15 hover:bg-cyanAccent/25 border-cyanAccent/45 text-cyanAccent shadow-[0_0_10px_rgba(6,182,212,0.16)]';
+                const dotCls = slateEntry.isLive ? 'bg-neon animate-pulse' : 'bg-amber-400 animate-pulse';
+                tonightPillHtml =
+                    '<button type="button" data-tonight-compare="true" data-team-a="' + escapeHtml(t.team_abbr) + '" data-team-b="' + escapeHtml(slateEntry.opponentAbbr) + '" data-team-league="' + escapeHtml(t.league) + '" ' +
+                        'title="Compare ' + escapeHtml(t.team_abbr) + ' vs ' + escapeHtml(slateEntry.opponentAbbr) + '" ' +
+                        'class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer max-w-full truncate ' + pillTheme + '">' +
+                        '<span class="w-1.5 h-1.5 rounded-full shrink-0 ' + dotCls + '"></span>' +
+                        '<span class="truncate">' + escapeHtml(pillLabel) + '</span>' +
+                        '<span class="opacity-75 shrink-0">⚔</span>' +
+                    '</button>';
+            }
+
             return (
                 '<article data-team-abbr="' + escapeHtml(t.team_abbr) + '" tabindex="0" role="button" aria-label="Open ' + escapeHtml(t.team_name) + ' Dossier" ' +
                     'class="nba-team-card terminal-panel group bg-studio/65 hover:bg-studio/90 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/50 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-xl hover:shadow-[0_0_28px_rgba(6,182,212,0.16)] transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyanAccent">' +
@@ -1611,7 +1659,7 @@
                             renderTeamBadge(t.team_abbr, 'md', t.league, t.team_logo) +
                             '<h2 class="font-heading font-black text-sm sm:text-base text-white group-hover:text-cyanAccent transition-colors leading-snug">' + escapeHtml(t.team_name) + '</h2>' +
                         '</div>' +
-
+                        tonightPillHtml +
                         statsBarHtml +
 
                         '<p class="text-xs text-slate-300 leading-relaxed line-clamp-3">' + escapeHtml(t.baseline_summary) + '</p>' +
@@ -1624,6 +1672,18 @@
                 '</article>'
             );
         }).join('');
+
+        grid.querySelectorAll('[data-tonight-compare="true"]').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const lg = btn.getAttribute('data-team-league') || activeLeague;
+                const teamA = btn.getAttribute('data-team-a');
+                const teamB = btn.getAttribute('data-team-b');
+                if (typeof window.openFrontOfficeCompare === 'function') {
+                    window.openFrontOfficeCompare(lg, teamA, teamB);
+                }
+            });
+        });
 
         grid.querySelectorAll('.nba-team-card').forEach(function (card) {
             const abbr = card.getAttribute('data-team-abbr');
@@ -1745,6 +1805,25 @@
                     : 'verdict-filter-btn px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-slate-500/15 text-slate-300 border border-white/15 hover:bg-slate-500/25 transition-all cursor-pointer shrink-0';
             }
         });
+        const tonightBtn = document.getElementById('btn-playing-tonight-filter');
+        const tonightCountEl = document.getElementById('playing-tonight-count');
+        const slateCount = allTeams.filter(function (t) { return Boolean(getLiveSlateEntry(t.league, t.team_abbr)); }).length;
+        if (tonightCountEl) {
+            tonightCountEl.textContent = String(slateCount);
+            tonightCountEl.classList.toggle('hidden', slateCount === 0);
+        }
+        if (tonightBtn) {
+            tonightBtn.setAttribute('aria-pressed', playingTonightOnly ? 'true' : 'false');
+            tonightBtn.className = playingTonightOnly
+                ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider bg-neon text-background border border-neon shadow-[0_0_16px_rgba(57,255,20,0.38)] transition-all cursor-pointer shrink-0'
+                : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/15 hover:border-neon/50 transition-all cursor-pointer shrink-0';
+            const dot = document.getElementById('playing-tonight-dot');
+            if (dot) {
+                dot.className = playingTonightOnly
+                    ? 'w-1.5 h-1.5 rounded-full bg-background animate-pulse'
+                    : 'w-1.5 h-1.5 rounded-full bg-neon animate-pulse';
+            }
+        }
     }
 
     // ============================================================
@@ -1761,15 +1840,22 @@
         const upgradeBtn = document.getElementById('nba-upgrade-cta-btn');
         const authHint = document.getElementById('nba-auth-hint');
         const dossierQuotaBadge = document.getElementById('dossier-ai-quota-badge');
+        const compareQuotaBadge = document.getElementById('compare-ai-quota-badge');
 
         if (textEl) textEl.textContent = pillState.text;
+        const badgeText = activeQuotaState.isOperator
+            ? `⚡ OPERATOR • ${activeQuotaState.remaining} / ${activeQuotaState.limit} LEFT`
+            : `⚡ FREE • ${activeQuotaState.remaining} / ${activeQuotaState.limit} LEFT`;
+        const badgeCls = activeQuotaState.isOperator
+            ? 'font-mono text-[10px] font-bold uppercase text-emerald-300'
+            : (activeQuotaState.remaining === 0 ? 'font-mono text-[10px] font-bold uppercase text-redAccent' : 'font-mono text-[10px] font-bold uppercase text-amber-300');
         if (dossierQuotaBadge) {
-            dossierQuotaBadge.textContent = activeQuotaState.isOperator
-                ? `⚡ OPERATOR • ${activeQuotaState.remaining} / ${activeQuotaState.limit} LEFT`
-                : `⚡ FREE • ${activeQuotaState.remaining} / ${activeQuotaState.limit} LEFT`;
-            dossierQuotaBadge.className = activeQuotaState.isOperator
-                ? 'font-mono text-[10px] font-bold uppercase text-emerald-300'
-                : (activeQuotaState.remaining === 0 ? 'font-mono text-[10px] font-bold uppercase text-redAccent' : 'font-mono text-[10px] font-bold uppercase text-amber-300');
+            dossierQuotaBadge.textContent = badgeText;
+            dossierQuotaBadge.className = badgeCls;
+        }
+        if (compareQuotaBadge) {
+            compareQuotaBadge.textContent = badgeText;
+            compareQuotaBadge.className = badgeCls;
         }
 
         if (pillEl) {
@@ -1905,13 +1991,15 @@
         updateQuotaUI();
     }
 
-    const prevDetectUserQuotaTier = typeof window.detectUserQuotaTier === 'function' ? window.detectUserQuotaTier : null;
-    window.detectUserQuotaTier = function () {
-        if (prevDetectUserQuotaTier) {
-            try { prevDetectUserQuotaTier(); } catch (e) {}
-        }
-        return detectNbaQuotaTier();
-    };
+    if (typeof window !== 'undefined') {
+        const prevDetectUserQuotaTier = typeof window.detectUserQuotaTier === 'function' ? window.detectUserQuotaTier : null;
+        window.detectUserQuotaTier = function () {
+            if (prevDetectUserQuotaTier) {
+                try { prevDetectUserQuotaTier(); } catch (e) {}
+            }
+            return detectNbaQuotaTier();
+        };
+    }
 
     function handlePostCheckoutUpgradeBanner() {
         try {
@@ -2411,6 +2499,803 @@
     }
 
     // ============================================================
+    // HEAD-TO-HEAD MATCHUP COMPARATOR & LIVE SLATE CROSS-LINKING
+    // ============================================================
+    function parseRecordWinPct(recStr) {
+        const parts = String(recStr || '').trim().split('-').map(function (p) { return parseFloat(p); });
+        if (parts.length < 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return null;
+        const w = parts[0];
+        const l = parts[1];
+        const otl = parts.length >= 3 && Number.isFinite(parts[2]) ? parts[2] : 0;
+        const gp = w + l + otl;
+        if (gp <= 0) return null;
+        return (w + 0.5 * otl) / gp;
+    }
+
+    function parseStreakNumeric(str) {
+        const m = String(str || '').trim().toUpperCase().match(/^([WL])(\d+)$/);
+        if (!m) return null;
+        const num = parseInt(m[2], 10);
+        return m[1] === 'W' ? num : -num;
+    }
+
+    function pickStatWinner(numA, numB, higherIsBetter) {
+        if (!Number.isFinite(numA) || !Number.isFinite(numB)) return 'tie';
+        if (Math.abs(numA - numB) < 0.0001) return 'tie';
+        if (higherIsBetter) return numA > numB ? 'A' : 'B';
+        return numA < numB ? 'A' : 'B';
+    }
+
+    function buildComparatorStatRows(teamA, teamB) {
+        if (!teamA || !teamB) return [];
+        const lg = teamA.league || 'nba';
+        const kmA = parseKeyMetricsData(teamA);
+        const kmB = parseKeyMetricsData(teamB);
+
+        if (lg === 'nhl') {
+            return [
+                {
+                    label: 'POINTS',
+                    valA: String(teamA.points ?? '—'),
+                    valB: String(teamB.points ?? '—'),
+                    winner: pickStatWinner(Number(teamA.points), Number(teamB.points), true)
+                },
+                {
+                    label: 'GF/G',
+                    valA: Number.isFinite(teamA.gf_per_game) ? teamA.gf_per_game.toFixed(2) : '—',
+                    valB: Number.isFinite(teamB.gf_per_game) ? teamB.gf_per_game.toFixed(2) : '—',
+                    winner: pickStatWinner(teamA.gf_per_game, teamB.gf_per_game, true)
+                },
+                {
+                    label: 'GA/G',
+                    valA: Number.isFinite(teamA.ga_per_game) ? teamA.ga_per_game.toFixed(2) : '—',
+                    valB: Number.isFinite(teamB.ga_per_game) ? teamB.ga_per_game.toFixed(2) : '—',
+                    winner: pickStatWinner(teamA.ga_per_game, teamB.ga_per_game, false)
+                },
+                {
+                    label: 'GOAL DIFF',
+                    valA: (teamA.goal_diff >= 0 ? '+' : '') + Math.round(teamA.goal_diff || 0),
+                    valB: (teamB.goal_diff >= 0 ? '+' : '') + Math.round(teamB.goal_diff || 0),
+                    winner: pickStatWinner(teamA.goal_diff, teamB.goal_diff, true)
+                },
+                {
+                    label: 'L10',
+                    valA: teamA.last_10 || '—',
+                    valB: teamB.last_10 || '—',
+                    winner: pickStatWinner(parseRecordWinPct(teamA.last_10), parseRecordWinPct(teamB.last_10), true)
+                }
+            ];
+        }
+
+        if (lg === 'nfl') {
+            return [
+                {
+                    label: 'PPG',
+                    valA: Number.isFinite(teamA.ppg) ? teamA.ppg.toFixed(1) : '—',
+                    valB: Number.isFinite(teamB.ppg) ? teamB.ppg.toFixed(1) : '—',
+                    winner: pickStatWinner(teamA.ppg, teamB.ppg, true)
+                },
+                {
+                    label: 'OPP PPG',
+                    valA: Number.isFinite(teamA.opp_ppg) ? teamA.opp_ppg.toFixed(1) : '—',
+                    valB: Number.isFinite(teamB.opp_ppg) ? teamB.opp_ppg.toFixed(1) : '—',
+                    winner: pickStatWinner(teamA.opp_ppg, teamB.opp_ppg, false)
+                },
+                {
+                    label: 'PT DIFF',
+                    valA: (teamA.point_diff >= 0 ? '+' : '') + Math.round(teamA.point_diff || 0),
+                    valB: (teamB.point_diff >= 0 ? '+' : '') + Math.round(teamB.point_diff || 0),
+                    winner: pickStatWinner(teamA.point_diff, teamB.point_diff, true)
+                },
+                {
+                    label: 'DIV REC',
+                    valA: teamA.division_record || '—',
+                    valB: teamB.division_record || '—',
+                    winner: pickStatWinner(parseRecordWinPct(teamA.division_record), parseRecordWinPct(teamB.division_record), true)
+                },
+                {
+                    label: 'STREAK',
+                    valA: teamA.streak || '—',
+                    valB: teamB.streak || '—',
+                    winner: pickStatWinner(parseStreakNumeric(teamA.streak), parseStreakNumeric(teamB.streak), true)
+                }
+            ];
+        }
+
+        const ppgA = parseFloat(kmA.splits.ppg);
+        const ppgB = parseFloat(kmB.splits.ppg);
+        const oppA = parseFloat(kmA.splits.opp_ppg);
+        const oppB = parseFloat(kmB.splits.opp_ppg);
+
+        return [
+            {
+                label: 'OFF RTG',
+                valA: teamA.off_rating.toFixed(1),
+                valB: teamB.off_rating.toFixed(1),
+                winner: pickStatWinner(teamA.off_rating, teamB.off_rating, true)
+            },
+            {
+                label: 'DEF RTG',
+                valA: teamA.def_rating.toFixed(1),
+                valB: teamB.def_rating.toFixed(1),
+                winner: pickStatWinner(teamA.def_rating, teamB.def_rating, false)
+            },
+            {
+                label: 'NET RTG',
+                valA: (teamA.net_rating >= 0 ? '+' : '') + teamA.net_rating.toFixed(1),
+                valB: (teamB.net_rating >= 0 ? '+' : '') + teamB.net_rating.toFixed(1),
+                winner: pickStatWinner(teamA.net_rating, teamB.net_rating, true)
+            },
+            {
+                label: 'PPG',
+                valA: kmA.splits.ppg,
+                valB: kmB.splits.ppg,
+                winner: pickStatWinner(ppgA, ppgB, true)
+            },
+            {
+                label: 'OPP PPG',
+                valA: kmA.splits.opp_ppg,
+                valB: kmB.splits.opp_ppg,
+                winner: pickStatWinner(oppA, oppB, false)
+            },
+            {
+                label: 'L10',
+                valA: teamA.l10 || '—',
+                valB: teamB.l10 || '—',
+                winner: pickStatWinner(parseRecordWinPct(teamA.l10), parseRecordWinPct(teamB.l10), true)
+            }
+        ];
+    }
+
+    function findLiveMatchupForPair(teamA, teamB) {
+        if (!teamA || !teamB) return null;
+        const lg = teamA.league || activeLeague;
+        const sA = getLiveSlateEntry(lg, teamA.team_abbr);
+        if (sA && canonicalizeTeamAbbr(lg, sA.opponentAbbr) === teamB.team_abbr) {
+            return {
+                isLive: Boolean(sA.isLive),
+                statusText: sA.statusText || (sA.isLive ? 'LIVE' : 'TONIGHT'),
+                isTeamAHome: Boolean(sA.isHome),
+                spread: sA.spread || null,
+                total: sA.total !== null && sA.total !== undefined ? sA.total : null,
+                moneylineA: sA.moneyline || null,
+                moneylineB: sA.opponentMoneyline || null
+            };
+        }
+        const sB = getLiveSlateEntry(lg, teamB.team_abbr);
+        if (sB && canonicalizeTeamAbbr(lg, sB.opponentAbbr) === teamA.team_abbr) {
+            return {
+                isLive: Boolean(sB.isLive),
+                statusText: sB.statusText || (sB.isLive ? 'LIVE' : 'TONIGHT'),
+                isTeamAHome: !sB.isHome,
+                spread: sB.spread || null,
+                total: sB.total !== null && sB.total !== undefined ? sB.total : null,
+                moneylineA: sB.opponentMoneyline || null,
+                moneylineB: sB.moneyline || null
+            };
+        }
+        return null;
+    }
+
+    function formatLeadersSummaryForPrompt(team) {
+        const km = parseKeyMetricsData(team);
+        if (team.league === 'nhl') {
+            return `PTS: ${km.leaders.pts.name} (${km.leaders.pts.value}), G: ${km.leaders.goals.name} (${km.leaders.goals.value}), G: ${km.leaders.goalie.name} (${km.leaders.goalie.value})`;
+        }
+        if (team.league === 'nfl') {
+            return `PASS: ${km.leaders.pass.name} (${km.leaders.pass.value}), RUSH: ${km.leaders.rush.name} (${km.leaders.rush.value}), REC: ${km.leaders.rec.name} (${km.leaders.rec.value})`;
+        }
+        return `PTS: ${km.leaders.pts.name} (${km.leaders.pts.value}), REB: ${km.leaders.reb.name} (${km.leaders.reb.value}), AST: ${km.leaders.ast.name} (${km.leaders.ast.value})`;
+    }
+
+    function formatTeamBlockForMatchupPrompt(team, label) {
+        const km = parseKeyMetricsData(team);
+        const injLine = km.injuries.length
+            ? km.injuries.map(function (i) { return `${i.player} [${i.status}]${i.detail ? ' - ' + i.detail : ''}`; }).join('; ')
+            : 'No major rotation injuries reported';
+        const storyLine = km.storylines.length ? km.storylines.join(' | ') : team.baseline_summary;
+
+        let metricLine = '';
+        if (team.league === 'nhl') {
+            const gdStr = (team.goal_diff >= 0 ? '+' : '') + Math.round(team.goal_diff || 0);
+            metricLine = `PTS ${team.points} | GF/G ${team.gf_per_game.toFixed(2)} | GA/G ${team.ga_per_game.toFixed(2)} | GOAL DIFF ${gdStr} | L10 ${team.last_10} | STRK ${team.streak}`;
+        } else if (team.league === 'nfl') {
+            const diffStr = (team.point_diff >= 0 ? '+' : '') + Math.round(team.point_diff || 0);
+            metricLine = `PPG ${team.ppg.toFixed(1)} | OPP PPG ${team.opp_ppg.toFixed(1)} | PT DIFF ${diffStr} | DIV ${team.division_record} | STRK ${team.streak}`;
+        } else {
+            const netStr = (team.net_rating >= 0 ? '+' : '') + team.net_rating.toFixed(1);
+            metricLine = `OFF ${team.off_rating.toFixed(1)} | DEF ${team.def_rating.toFixed(1)} | NET ${netStr} | L10 ${team.l10} | STRK ${team.streak}`;
+        }
+
+        return (
+            `[${label}] ${team.team_name} (${team.team_abbr}) — ${team.conference} #${team.seed} | Record: ${team.record}\n` +
+            `Metrics: ${metricLine}\n` +
+            `Verdict: ${team.verdict_tag} (${team.trajectory}) | Summary: ${team.baseline_summary}\n` +
+            `Leaders: ${formatLeadersSummaryForPrompt(team)}\n` +
+            `Injuries: ${injLine}\n` +
+            `Storylines: ${storyLine}`
+        );
+    }
+
+    function buildMatchupContextPrompt(teamA, teamB, liveMatchup, userQuestion) {
+        const lgLabel = String(teamA.league || 'nba').toUpperCase();
+        const oddsBlock = liveMatchup
+            ? `\n[LIVE MARKET ODDS] Status: ${liveMatchup.statusText} | Matchup: ${liveMatchup.isTeamAHome ? `${teamB.team_abbr} @ ${teamA.team_abbr}` : `${teamA.team_abbr} @ ${teamB.team_abbr}`} | Spread: ${liveMatchup.spread || 'N/A'} | Total O/U: ${liveMatchup.total !== null ? liveMatchup.total : 'N/A'} | ML: ${teamA.team_abbr} ${liveMatchup.moneylineA || 'N/A'} / ${teamB.team_abbr} ${liveMatchup.moneylineB || 'N/A'}\n`
+            : '';
+
+        return (
+            `[${lgLabel} HEAD-TO-HEAD FRONT OFFICE MATCHUP CONTEXT]\n` +
+            formatTeamBlockForMatchupPrompt(teamA, 'TEAM A') + '\n\n' +
+            formatTeamBlockForMatchupPrompt(teamB, 'TEAM B') + '\n' +
+            oddsBlock +
+            `\nUser Question: ${userQuestion}`
+        );
+    }
+
+    function ensureCompareModalContainer() {
+        if (typeof document === 'undefined') return null;
+        let modal = document.getElementById('front-office-compare-modal');
+        if (modal) return modal;
+
+        modal = document.createElement('div');
+        modal.id = 'front-office-compare-modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-label', 'Head-to-Head Matchup Comparator');
+        modal.className = 'hidden fixed inset-0 z-[960] bg-black/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-5 opacity-0 transition-opacity duration-200 overflow-y-auto';
+
+        modal.innerHTML =
+            '<div id="compare-modal-panel" class="w-full max-w-4xl my-auto max-h-[92vh] overflow-y-auto custom-scrollbar rounded-3xl bg-studio/95 border border-purpleAccent/40 shadow-[0_0_65px_rgba(2,6,23,0.95),0_0_38px_rgba(168,85,247,0.22)] flex flex-col">' +
+                '<!-- Modal Header -->' +
+                '<div class="sticky top-0 z-20 bg-black/85 backdrop-blur-xl border-b border-white/10 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">' +
+                    '<div class="flex items-center gap-2.5 min-w-0">' +
+                        '<span class="px-2 py-0.5 rounded-full bg-purpleAccent/20 border border-purpleAccent/50 font-mono text-[10px] font-black uppercase tracking-widest text-purple-300 shrink-0">&#9876;&#65039; H2H</span>' +
+                        '<h2 id="compare-modal-title" class="font-impact text-lg sm:text-2xl font-black uppercase tracking-wide text-white truncate">HEAD-TO-HEAD MATCHUP COMPARATOR</h2>' +
+                    '</div>' +
+                    '<button type="button" id="close-compare-modal-btn" aria-label="Close Matchup Comparator" class="shrink-0 w-8 h-8 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer font-mono text-sm font-bold">&#10005;</button>' +
+                '</div>' +
+
+                '<div class="p-4 sm:p-6 space-y-5">' +
+                    '<!-- 1. Team Selector Header + Swap -->' +
+                    '<div class="bg-black/50 border border-white/10 rounded-2xl p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-11 gap-2.5 items-center">' +
+                        '<div class="sm:col-span-5">' +
+                            '<label for="compare-select-a" class="block font-mono text-[9px] uppercase tracking-widest text-cyanAccent mb-1">TEAM A (AWAY / CHALLENGER)</label>' +
+                            '<select id="compare-select-a" class="w-full bg-studio border border-white/15 focus:border-cyanAccent rounded-xl px-3 py-2 font-mono text-xs sm:text-sm text-white focus:outline-none cursor-pointer"></select>' +
+                        '</div>' +
+                        '<div class="sm:col-span-1 flex justify-center pt-1 sm:pt-4">' +
+                            '<button type="button" id="compare-swap-btn" title="Swap Teams" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-cyanAccent/20 border border-white/15 hover:border-cyanAccent/50 text-slate-200 hover:text-cyanAccent font-mono text-xs font-black transition-all cursor-pointer">&#8644; SWAP</button>' +
+                        '</div>' +
+                        '<div class="sm:col-span-5">' +
+                            '<label for="compare-select-b" class="block font-mono text-[9px] uppercase tracking-widest text-neon mb-1">TEAM B (HOME / BENCHMARK)</label>' +
+                            '<select id="compare-select-b" class="w-full bg-studio border border-white/15 focus:border-neon rounded-xl px-3 py-2 font-mono text-xs sm:text-sm text-white focus:outline-none cursor-pointer"></select>' +
+                        '</div>' +
+                    '</div>' +
+
+                    '<!-- 2. Conditional Live Odds Banner -->' +
+                    '<div id="compare-live-odds-banner" class="hidden rounded-2xl border border-neon/45 bg-gradient-to-r from-neon/10 via-cyanAccent/10 to-purpleAccent/10 px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-[0_0_22px_rgba(57,255,20,0.14)]"></div>' +
+
+                    '<!-- 3. Side-by-Side Quant Tale of the Tape -->' +
+                    '<div id="compare-tale-of-tape" class="space-y-4"></div>' +
+
+                    '<!-- 4. 1-Click Terminal AI Matchup Breakdown -->' +
+                    '<div class="bg-black/60 border border-cyanAccent/35 rounded-2xl p-4 sm:p-5 space-y-3 shadow-[0_0_28px_rgba(6,182,212,0.14)]">' +
+                        '<div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">' +
+                            '<div class="flex items-center gap-2">' +
+                                '<span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>' +
+                                '<h3 class="font-heading font-extrabold text-xs uppercase tracking-widest text-white">TERMINAL AI // MATCHUP SYNTHESIS</h3>' +
+                            '</div>' +
+                            '<span id="compare-ai-quota-badge" class="font-mono text-[10px] font-bold uppercase text-amber-300">⚡ FREE • 3 / 3 LEFT</span>' +
+                        '</div>' +
+
+                        '<button type="button" id="compare-ai-breakdown-btn" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-cyanAccent via-emerald-400 to-neon hover:brightness-110 text-background font-heading font-black text-xs sm:text-sm uppercase tracking-wider shadow-[0_0_24px_rgba(6,182,212,0.35)] transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">' +
+                            '<span>&#9889; BREAK DOWN MATCHUP WITH TERMINAL AI</span>' +
+                        '</button>' +
+
+                        '<div class="flex flex-wrap gap-2">' +
+                            '<button type="button" data-compare-chip="Who has the biggest statistical edge?" class="compare-chip-btn px-3 py-1.5 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/50 font-mono text-[11px] text-slate-200 hover:text-cyanAccent transition-all cursor-pointer">Who has the biggest statistical edge?</button>' +
+                            '<button type="button" data-compare-chip="How do injuries swing this matchup?" class="compare-chip-btn px-3 py-1.5 rounded-xl bg-white/5 hover:bg-neon/15 border border-white/15 hover:border-neon/50 font-mono text-[11px] text-slate-200 hover:text-neon transition-all cursor-pointer">How do injuries swing this matchup?</button>' +
+                            '<button type="button" data-compare-chip="Buy or fade the favorite?" class="compare-chip-btn px-3 py-1.5 rounded-xl bg-white/5 hover:bg-brand/15 border border-white/15 hover:border-brand/50 font-mono text-[11px] text-slate-200 hover:text-brand transition-all cursor-pointer">Buy or fade the favorite?</button>' +
+                        '</div>' +
+
+                        '<div id="compare-ai-stream" class="hidden flex-col gap-3 max-h-80 overflow-y-auto custom-scrollbar pr-1 pt-2 border-t border-white/10"></div>' +
+
+                        '<form id="compare-ai-form" class="flex items-center gap-2 bg-studio/80 border border-white/15 focus-within:border-cyanAccent rounded-xl p-1.5 transition-colors">' +
+                            '<input type="text" id="compare-ai-input" autocomplete="off" placeholder="Ask follow-up about this head-to-head..." class="w-full bg-transparent text-white placeholder-slate-500 font-mono text-xs sm:text-sm px-2.5 py-2 focus:outline-none">' +
+                            '<button type="submit" id="compare-ai-submit-btn" class="shrink-0 px-3.5 py-2 rounded-lg bg-gradient-to-r from-cyanAccent to-cyan-500 hover:from-cyan-400 hover:to-cyanAccent text-background font-heading font-black text-[11px] uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">ASK AI</button>' +
+                        '</form>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+
+        document.body.appendChild(modal);
+
+        modal.addEventListener('click', function (e) {
+            if (e.target === modal) closeMatchupComparator();
+        });
+        const closeBtn = document.getElementById('close-compare-modal-btn');
+        if (closeBtn) closeBtn.addEventListener('click', closeMatchupComparator);
+
+        const selA = document.getElementById('compare-select-a');
+        const selB = document.getElementById('compare-select-b');
+        const swapBtn = document.getElementById('compare-swap-btn');
+        if (selA) {
+            selA.addEventListener('change', function () {
+                compareAbbrA = selA.value;
+                renderComparatorContent();
+            });
+        }
+        if (selB) {
+            selB.addEventListener('change', function () {
+                compareAbbrB = selB.value;
+                renderComparatorContent();
+            });
+        }
+        if (swapBtn) {
+            swapBtn.addEventListener('click', function () {
+                const tmp = compareAbbrA;
+                compareAbbrA = compareAbbrB;
+                compareAbbrB = tmp;
+                if (selA) selA.value = compareAbbrA;
+                if (selB) selB.value = compareAbbrB;
+                renderComparatorContent();
+            });
+        }
+
+        const breakdownBtn = document.getElementById('compare-ai-breakdown-btn');
+        if (breakdownBtn) {
+            breakdownBtn.addEventListener('click', function () {
+                const tA = allTeams.find(function (t) { return t.team_abbr === compareAbbrA; });
+                const tB = allTeams.find(function (t) { return t.team_abbr === compareAbbrB; });
+                if (!tA || !tB) return;
+                submitCompareAiQuery(`Provide a complete quantitative matchup breakdown comparing ${tA.team_name} vs ${tB.team_name}, highlighting the decisive statistical edges, injury impacts, and market value angle.`);
+            });
+        }
+
+        modal.querySelectorAll('.compare-chip-btn').forEach(function (chip) {
+            chip.addEventListener('click', function () {
+                const q = chip.getAttribute('data-compare-chip');
+                if (q) submitCompareAiQuery(q);
+            });
+        });
+
+        const compareForm = document.getElementById('compare-ai-form');
+        if (compareForm) {
+            compareForm.addEventListener('submit', function (e) {
+                e.preventDefault();
+                const input = document.getElementById('compare-ai-input');
+                if (input && input.value.trim()) {
+                    submitCompareAiQuery(input.value.trim());
+                }
+            });
+        }
+
+        return modal;
+    }
+
+    function renderComparatorInjuriesHtml(injuries) {
+        if (!injuries || injuries.length === 0) {
+            return '<div class="px-2.5 py-2 rounded-lg bg-emerald-500/10 border border-emerald-400/35 text-emerald-300 font-mono text-[10px] font-bold uppercase tracking-wider">✓ No major injuries reported</div>';
+        }
+        return injuries.map(function (inj) {
+            const st = inj.status;
+            const isSevere = st === 'OUT' || st === 'DOUBTFUL' || st === 'IR' || st === 'PUP' || st === 'SUSP';
+            const cls = isSevere
+                ? 'bg-rose-500/15 border-rose-400/45 text-rose-300'
+                : 'bg-amber-500/15 border-amber-400/45 text-amber-300';
+            return (
+                '<div class="flex items-center justify-between gap-2 bg-black/45 border border-white/10 rounded-lg px-2.5 py-1.5">' +
+                    '<span class="font-heading font-bold text-[11px] text-white truncate">' + escapeHtml(inj.player) + '</span>' +
+                    '<span class="px-1.5 py-0.5 rounded border font-mono text-[9px] font-black uppercase shrink-0 ' + cls + '">' + escapeHtml(st) + '</span>' +
+                '</div>'
+            );
+        }).join('');
+    }
+
+    function renderComparatorLeadersRowsHtml(kmA, kmB, league) {
+        const rows = league === 'nhl'
+            ? [
+                { label: 'POINTS', a: kmA.leaders.pts, b: kmB.leaders.pts },
+                { label: 'GOALS', a: kmA.leaders.goals, b: kmB.leaders.goals },
+                { label: 'GOALTENDING', a: kmA.leaders.goalie, b: kmB.leaders.goalie }
+            ]
+            : (league === 'nfl'
+                ? [
+                    { label: 'PASSING', a: kmA.leaders.pass, b: kmB.leaders.pass },
+                    { label: 'RUSHING', a: kmA.leaders.rush, b: kmB.leaders.rush },
+                    { label: 'RECEIVING', a: kmA.leaders.rec, b: kmB.leaders.rec }
+                ]
+                : [
+                    { label: 'SCORING', a: kmA.leaders.pts, b: kmB.leaders.pts },
+                    { label: 'REBOUNDS', a: kmA.leaders.reb, b: kmB.leaders.reb },
+                    { label: 'ASSISTS', a: kmA.leaders.ast, b: kmB.leaders.ast }
+                ]);
+
+        return rows.map(function (r) {
+            return (
+                '<div class="grid grid-cols-11 gap-2 items-center bg-black/45 border border-white/10 rounded-xl px-3 py-2">' +
+                    '<div class="col-span-4 min-w-0">' +
+                        '<div class="font-heading font-bold text-[11px] sm:text-xs text-white truncate">' + escapeHtml(r.a.name) + '</div>' +
+                        '<div class="font-mono text-[10px] text-cyanAccent font-bold truncate">' + escapeHtml(r.a.value) + '</div>' +
+                    '</div>' +
+                    '<div class="col-span-3 text-center font-mono text-[9px] font-black uppercase tracking-widest text-slate-400">' + r.label + '</div>' +
+                    '<div class="col-span-4 text-right min-w-0">' +
+                        '<div class="font-heading font-bold text-[11px] sm:text-xs text-white truncate">' + escapeHtml(r.b.name) + '</div>' +
+                        '<div class="font-mono text-[10px] text-neon font-bold truncate">' + escapeHtml(r.b.value) + '</div>' +
+                    '</div>' +
+                '</div>'
+            );
+        }).join('');
+    }
+
+    function renderComparatorContent() {
+        const teamA = allTeams.find(function (t) { return t.team_abbr === compareAbbrA; }) || allTeams[0];
+        const teamB = allTeams.find(function (t) { return t.team_abbr === compareAbbrB; }) || allTeams[1] || allTeams[0];
+        if (!teamA || !teamB) return;
+
+        compareAbbrA = teamA.team_abbr;
+        compareAbbrB = teamB.team_abbr;
+
+        const titleEl = document.getElementById('compare-modal-title');
+        if (titleEl) {
+            titleEl.textContent = `${(teamA.league || activeLeague).toUpperCase()} MATCHUP COMPARATOR`;
+        }
+
+        const bannerEl = document.getElementById('compare-live-odds-banner');
+        const liveMatchup = findLiveMatchupForPair(teamA, teamB);
+        if (bannerEl) {
+            if (liveMatchup) {
+                const statusBadge = liveMatchup.isLive
+                    ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-neon/20 border border-neon/55 text-neon font-mono text-[10px] font-black uppercase tracking-widest animate-pulse"><span class="w-1.5 h-1.5 rounded-full bg-neon"></span>LIVE NOW</span>`
+                    : `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyanAccent/20 border border-cyanAccent/50 text-cyanAccent font-mono text-[10px] font-black uppercase tracking-widest">TONIGHT • ${escapeHtml(liveMatchup.statusText)}</span>`;
+                const spreadHtml = liveMatchup.spread
+                    ? `<span class="px-2.5 py-1 rounded-lg bg-black/70 border border-white/15 font-mono text-xs font-black text-white">SPR: <span class="text-neon">${escapeHtml(liveMatchup.spread)}</span></span>`
+                    : '';
+                const totalHtml = liveMatchup.total !== null
+                    ? `<span class="px-2.5 py-1 rounded-lg bg-black/70 border border-white/15 font-mono text-xs font-black text-white">O/U: <span class="text-cyanAccent">${escapeHtml(String(liveMatchup.total))}</span></span>`
+                    : '';
+                const mlHtml = (liveMatchup.moneylineA || liveMatchup.moneylineB)
+                    ? `<span class="px-2.5 py-1 rounded-lg bg-black/70 border border-white/15 font-mono text-[11px] font-bold text-slate-300">${escapeHtml(teamA.team_abbr)} ${escapeHtml(liveMatchup.moneylineA || '—')} / ${escapeHtml(teamB.team_abbr)} ${escapeHtml(liveMatchup.moneylineB || '—')}</span>`
+                    : '';
+                bannerEl.innerHTML =
+                    '<div class="flex items-center gap-2">' + statusBadge +
+                        '<span class="font-mono text-xs font-bold text-white uppercase tracking-wider">' + escapeHtml(teamA.team_abbr) + ' vs ' + escapeHtml(teamB.team_abbr) + ' ACTIVE MARKET</span>' +
+                    '</div>' +
+                    '<div class="flex flex-wrap items-center gap-2">' + spreadHtml + totalHtml + mlHtml + '</div>';
+                bannerEl.classList.remove('hidden');
+            } else {
+                bannerEl.innerHTML = '';
+                bannerEl.classList.add('hidden');
+            }
+        }
+
+        const container = document.getElementById('compare-tale-of-tape');
+        if (!container) return;
+
+        const statRows = buildComparatorStatRows(teamA, teamB);
+        const kmA = parseKeyMetricsData(teamA);
+        const kmB = parseKeyMetricsData(teamB);
+
+        const statsHtml = statRows.map(function (row) {
+            const clsA = row.winner === 'A'
+                ? 'text-neon font-black drop-shadow-[0_0_8px_rgba(57,255,20,0.45)]'
+                : 'text-slate-300 font-bold';
+            const clsB = row.winner === 'B'
+                ? 'text-neon font-black drop-shadow-[0_0_8px_rgba(57,255,20,0.45)]'
+                : 'text-slate-300 font-bold';
+            const pillA = row.winner === 'A' ? '<span class="ml-1 text-[9px] text-neon">&#9664;</span>' : '';
+            const pillB = row.winner === 'B' ? '<span class="mr-1 text-[9px] text-neon">&#9654;</span>' : '';
+            return (
+                '<div class="grid grid-cols-3 items-center bg-black/50 border border-white/10 rounded-xl px-3 py-2 font-mono text-xs sm:text-sm">' +
+                    '<div class="text-left tabular-nums ' + clsA + '">' + escapeHtml(row.valA) + pillA + '</div>' +
+                    '<div class="text-center text-[10px] font-bold uppercase tracking-widest text-slate-400">' + escapeHtml(row.label) + '</div>' +
+                    '<div class="text-right tabular-nums ' + clsB + '">' + pillB + escapeHtml(row.valB) + '</div>' +
+                '</div>'
+            );
+        }).join('');
+
+        container.innerHTML =
+            '<!-- Side-by-Side Franchise Headers -->' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+                '<div class="bg-black/45 border border-cyanAccent/35 rounded-2xl p-4 flex items-center justify-between gap-3">' +
+                    '<div class="flex items-center gap-3 min-w-0">' +
+                        renderTeamBadge(teamA.team_abbr, 'md', teamA.league, teamA.team_logo) +
+                        '<div class="min-w-0">' +
+                            '<div class="font-heading font-black text-sm sm:text-base text-white truncate">' + escapeHtml(teamA.team_name) + '</div>' +
+                            '<div class="font-mono text-[10px] text-slate-300 mt-0.5">' + escapeHtml(teamA.record) + ' • ' + escapeHtml(teamA.conf_short || teamA.conference) + ' #' + teamA.seed + '</div>' +
+                            '<div class="flex flex-wrap items-center gap-1.5 mt-1.5">' + getVerdictBadgeHtml(teamA.verdict_tag) + getTrajectoryHtml(teamA.trajectory) + '</div>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="bg-black/45 border border-neon/35 rounded-2xl p-4 flex items-center justify-between gap-3">' +
+                    '<div class="flex items-center gap-3 min-w-0">' +
+                        renderTeamBadge(teamB.team_abbr, 'md', teamB.league, teamB.team_logo) +
+                        '<div class="min-w-0">' +
+                            '<div class="font-heading font-black text-sm sm:text-base text-white truncate">' + escapeHtml(teamB.team_name) + '</div>' +
+                            '<div class="font-mono text-[10px] text-slate-300 mt-0.5">' + escapeHtml(teamB.record) + ' • ' + escapeHtml(teamB.conf_short || teamB.conference) + ' #' + teamB.seed + '</div>' +
+                            '<div class="flex flex-wrap items-center gap-1.5 mt-1.5">' + getVerdictBadgeHtml(teamB.verdict_tag) + getTrajectoryHtml(teamB.trajectory) + '</div>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+
+            '<!-- Quant Tale of the Tape Stat Rows -->' +
+            '<div class="bg-black/35 border border-white/10 rounded-2xl p-3.5 sm:p-4 space-y-2">' +
+                '<div class="flex items-center justify-between pb-1.5 border-b border-white/10 font-mono text-[9px] uppercase tracking-widest text-slate-400">' +
+                    '<span class="text-cyanAccent font-bold">' + escapeHtml(teamA.team_abbr) + '</span>' +
+                    '<span>QUANT TALE OF THE TAPE (EDGE IN GREEN)</span>' +
+                    '<span class="text-neon font-bold">' + escapeHtml(teamB.team_abbr) + '</span>' +
+                '</div>' +
+                statsHtml +
+            '</div>' +
+
+            '<!-- Leaders Matchup -->' +
+            '<div class="bg-black/35 border border-white/10 rounded-2xl p-3.5 sm:p-4 space-y-2">' +
+                '<div class="flex items-center justify-between pb-1.5 border-b border-white/10 font-mono text-[9px] uppercase tracking-widest text-slate-400">' +
+                    '<span class="text-cyanAccent font-bold">' + escapeHtml(teamA.team_abbr) + ' LEADERS</span>' +
+                    '<span>STAR LEADERS MATCHUP</span>' +
+                    '<span class="text-neon font-bold">' + escapeHtml(teamB.team_abbr) + ' LEADERS</span>' +
+                '</div>' +
+                renderComparatorLeadersRowsHtml(kmA, kmB, teamA.league) +
+            '</div>' +
+
+            '<!-- Side-by-Side Injury Watch -->' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+                '<div class="bg-black/35 border border-white/10 rounded-2xl p-3.5 space-y-2">' +
+                    '<div class="font-mono text-[10px] font-bold uppercase tracking-widest text-rose-300">' + escapeHtml(teamA.team_abbr) + ' INJURY WATCH</div>' +
+                    '<div class="space-y-1.5">' + renderComparatorInjuriesHtml(kmA.injuries) + '</div>' +
+                '</div>' +
+                '<div class="bg-black/35 border border-white/10 rounded-2xl p-3.5 space-y-2">' +
+                    '<div class="font-mono text-[10px] font-bold uppercase tracking-widest text-rose-300">' + escapeHtml(teamB.team_abbr) + ' INJURY WATCH</div>' +
+                    '<div class="space-y-1.5">' + renderComparatorInjuriesHtml(kmB.injuries) + '</div>' +
+                '</div>' +
+            '</div>';
+    }
+
+    function appendCompareStreamNode(htmlContent) {
+        const stream = document.getElementById('compare-ai-stream');
+        if (!stream) return null;
+        stream.classList.remove('hidden');
+        stream.classList.add('flex');
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = htmlContent;
+        const el = wrapper.firstElementChild;
+        stream.appendChild(el);
+        stream.scrollTop = stream.scrollHeight;
+        return el;
+    }
+
+    function renderComparePaywallResponse(attemptedQuestion) {
+        if (attemptedQuestion) {
+            appendCompareStreamNode(
+                '<div class="self-end max-w-[90%] bg-cyanAccent/15 border border-cyanAccent/40 rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-xs font-mono text-white">' +
+                    '<div class="text-[9px] text-cyanAccent uppercase tracking-widest mb-0.5">OPERATOR_PROMPT //</div>' +
+                    '<div>' + escapeHtml(attemptedQuestion) + '</div>' +
+                '</div>'
+            );
+        }
+
+        const paywall = getBillingEngine().buildPaywallCardData(activeQuotaState);
+        appendCompareStreamNode(
+            '<div class="w-full bg-slate-950/90 border border-amber-400/50 rounded-2xl p-4 shadow-[0_0_24px_rgba(245,158,11,0.18)]" data-ai-paywall-card="true">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2.5 border-b border-white/10">' +
+                    '<div class="flex items-center gap-2">' +
+                        '<span class="text-amber-300 text-sm">⚡</span>' +
+                        '<span class="font-heading font-black text-xs sm:text-sm text-white uppercase tracking-wide">' + escapeHtml(paywall.headline) + '</span>' +
+                    '</div>' +
+                    '<span class="px-2 py-0.5 rounded-full bg-redAccent/20 border border-redAccent/45 font-mono font-bold text-[9px] text-redAccent uppercase">' + escapeHtml(paywall.limitLabel) + '</span>' +
+                '</div>' +
+                '<p class="font-mono text-xs text-slate-300 leading-relaxed mb-3.5">' + escapeHtml(paywall.copy) + '</p>' +
+                '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">' +
+                    '<a href="' + escapeHtml(paywall.checkoutUrl) + '" target="_blank" rel="noopener noreferrer" data-stripe-operator-cta="true" class="flex-1 py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-cyanAccent via-emerald-400 to-neon hover:brightness-110 text-background font-heading font-black text-[11px] uppercase tracking-wider text-center shadow-[0_0_20px_rgba(6,182,212,0.35)] transition-all no-underline">' +
+                        escapeHtml(paywall.ctaLabel) +
+                    '</a>' +
+                    (paywall.showSignInBtn
+                        ? '<button type="button" onclick="if(typeof window.openAuthModal === \'function\'){ window.openAuthModal(\'signin\'); }" class="py-2.5 px-3.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono font-bold text-[11px] uppercase tracking-wider transition-all cursor-pointer">SIGN IN</button>'
+                        : '') +
+                '</div>' +
+            '</div>'
+        );
+    }
+
+    async function submitCompareAiQuery(questionText) {
+        if (isCompareAiInFlight) return;
+        const teamA = allTeams.find(function (t) { return t.team_abbr === compareAbbrA; });
+        const teamB = allTeams.find(function (t) { return t.team_abbr === compareAbbrB; });
+        if (!teamA || !teamB) return;
+
+        const cleanQuestion = String(questionText || '').trim();
+        if (!cleanQuestion) return;
+
+        const billing = getBillingEngine();
+        const input = document.getElementById('compare-ai-input');
+        const submitBtn = document.getElementById('compare-ai-submit-btn');
+        const breakdownBtn = document.getElementById('compare-ai-breakdown-btn');
+
+        if (!activeQuotaState.isSignedIn) {
+            activeQuotaState = billing.getGuestQuotaState();
+            updateQuotaUI();
+            if (activeQuotaState.remaining <= 0) {
+                if (input) input.value = '';
+                renderComparePaywallResponse(cleanQuestion);
+                return;
+            }
+        } else if (activeQuotaState.remaining <= 0) {
+            if (input) input.value = '';
+            renderComparePaywallResponse(cleanQuestion);
+            return;
+        }
+
+        if (input) input.value = '';
+        isCompareAiInFlight = true;
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'THINKING...'; }
+        if (breakdownBtn) breakdownBtn.disabled = true;
+
+        appendCompareStreamNode(
+            '<div class="self-end max-w-[90%] bg-cyanAccent/15 border border-cyanAccent/40 rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-xs font-mono text-white">' +
+                '<div class="text-[9px] text-cyanAccent uppercase tracking-widest mb-0.5">MATCHUP_PROMPT // ' + escapeHtml(teamA.team_abbr) + ' vs ' + escapeHtml(teamB.team_abbr) + '</div>' +
+                '<div>' + escapeHtml(cleanQuestion) + '</div>' +
+            '</div>'
+        );
+
+        const loadingNode = appendCompareStreamNode(
+            '<div class="self-start w-full bg-black/65 border border-white/10 rounded-xl p-3 font-mono text-xs text-cyanAccent">' +
+                '<div class="flex items-center gap-2">' +
+                    '<span class="w-2 h-2 rounded-full bg-cyanAccent animate-ping"></span>' +
+                    '<span>&gt; SYNTHESIZING ' + escapeHtml(teamA.team_abbr) + ' vs ' + escapeHtml(teamB.team_abbr) + ' MATCHUP EDGE<span class="cursor-blink">_</span></span>' +
+                '</div>' +
+            '</div>'
+        );
+
+        const liveMatchup = findLiveMatchupForPair(teamA, teamB);
+        const fullPrompt = buildMatchupContextPrompt(teamA, teamB, liveMatchup, cleanQuestion);
+
+        try {
+            const response = await fetch(QUERY_API_ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    prompt: fullPrompt,
+                    user_email: activeQuotaState.email || null
+                })
+            });
+
+            const data = await response.json().catch(function () { return null; });
+            if (loadingNode) loadingNode.remove();
+
+            const isQuotaExceeded =
+                response.status === 402 ||
+                (data && (data.error === 'QUOTA_EXCEEDED' || data.code === 'QUOTA_EXCEEDED' || data.status === 'blocked'));
+
+            if (isQuotaExceeded) {
+                if (data && data.quota) {
+                    activeQuotaState = billing.parseQuotaSnapshot(data.quota, activeQuotaState);
+                } else {
+                    activeQuotaState = { ...activeQuotaState, remaining: 0 };
+                }
+                updateQuotaUI();
+                renderComparePaywallResponse(null);
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error((data && (data.error || data.message)) || ('HTTP ' + response.status));
+            }
+
+            if (data && data.quota) {
+                activeQuotaState = billing.parseQuotaSnapshot(data.quota, activeQuotaState);
+            } else if (!activeQuotaState.isSignedIn) {
+                billing.incrementGuestQueriesUsed();
+                activeQuotaState = billing.getGuestQuotaState();
+            } else {
+                activeQuotaState = {
+                    ...activeQuotaState,
+                    remaining: Math.max(0, activeQuotaState.remaining - 1)
+                };
+            }
+            updateQuotaUI();
+
+            const replyText = extractReplyFromPayload(data);
+            if (replyText) {
+                appendCompareStreamNode(
+                    '<div class="self-start w-full bg-studio/90 border border-cyanAccent/35 rounded-2xl p-4 shadow-lg">' +
+                        '<div class="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-white/10">' +
+                            '<div class="flex items-center gap-2">' +
+                                '<span class="w-2 h-2 rounded-full bg-neon"></span>' +
+                                '<span class="font-mono text-[10px] font-bold text-cyanAccent uppercase tracking-widest">TERMINAL AI // ' + escapeHtml(teamA.team_abbr) + ' vs ' + escapeHtml(teamB.team_abbr) + '</span>' +
+                            '</div>' +
+                            '<span class="font-mono text-[9px] text-slate-500 uppercase">QUANT VERIFIED</span>' +
+                        '</div>' +
+                        '<div class="font-mono text-xs text-slate-200 leading-relaxed space-y-2">' + formatTerminalText(replyText) + '</div>' +
+                    '</div>'
+                );
+            } else {
+                appendCompareStreamNode(
+                    '<div class="self-start w-full bg-black/70 border border-amber-400/40 rounded-xl p-3 font-mono text-xs text-amber-300">' +
+                        'Terminal AI returned an empty payload. Please try your question again.' +
+                    '</div>'
+                );
+            }
+        } catch (err) {
+            if (loadingNode) loadingNode.remove();
+            appendCompareStreamNode(
+                '<div class="self-start w-full bg-black/70 border border-redAccent/45 rounded-xl p-3 font-mono text-xs text-redAccent">' +
+                    'Unable to reach Terminal AI right now. Query was not deducted from your quota.' +
+                '</div>'
+            );
+        } finally {
+            isCompareAiInFlight = false;
+            if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'ASK AI'; }
+            if (breakdownBtn) breakdownBtn.disabled = false;
+        }
+    }
+
+    function populateCompareSelectors(preferredA, preferredB) {
+        const selA = document.getElementById('compare-select-a');
+        const selB = document.getElementById('compare-select-b');
+        if (!selA || !selB || allTeams.length === 0) return;
+
+        const sortedTeams = allTeams.slice().sort(function (x, y) {
+            return x.team_abbr.localeCompare(y.team_abbr);
+        });
+
+        const optsHtml = sortedTeams.map(function (t) {
+            return '<option value="' + escapeHtml(t.team_abbr) + '">' + escapeHtml(t.team_abbr) + ' — ' + escapeHtml(t.team_name) + ' (' + escapeHtml(t.record) + ')</option>';
+        }).join('');
+
+        selA.innerHTML = optsHtml;
+        selB.innerHTML = optsHtml;
+
+        const canonA = preferredA ? canonicalizeTeamAbbr(activeLeague, preferredA) : '';
+        const canonB = preferredB ? canonicalizeTeamAbbr(activeLeague, preferredB) : '';
+
+        const matchA = sortedTeams.find(function (t) { return t.team_abbr === canonA; });
+        const matchB = sortedTeams.find(function (t) { return t.team_abbr === canonB; });
+
+        compareAbbrA = matchA ? matchA.team_abbr : (allTeams[0] ? allTeams[0].team_abbr : sortedTeams[0].team_abbr);
+        const fallbackB = allTeams.find(function (t) { return t.team_abbr !== compareAbbrA; }) || sortedTeams[0];
+        compareAbbrB = matchB ? matchB.team_abbr : fallbackB.team_abbr;
+
+        selA.value = compareAbbrA;
+        selB.value = compareAbbrB;
+    }
+
+    function openMatchupComparatorModal(preferredA, preferredB) {
+        const modal = ensureCompareModalContainer();
+        if (!modal || allTeams.length === 0) return;
+
+        populateCompareSelectors(preferredA, preferredB);
+        renderComparatorContent();
+        updateQuotaUI();
+
+        const stream = document.getElementById('compare-ai-stream');
+        if (stream) {
+            stream.innerHTML = '';
+            stream.classList.add('hidden');
+            stream.classList.remove('flex');
+        }
+        const input = document.getElementById('compare-ai-input');
+        if (input) input.value = '';
+
+        document.body.style.overflow = 'hidden';
+        modal.classList.remove('hidden');
+        requestAnimationFrame(function () {
+            const panel = document.getElementById('compare-modal-panel');
+            if (panel) panel.scrollTop = 0;
+            modal.classList.remove('opacity-0');
+        });
+    }
+
+    function closeMatchupComparator() {
+        const modal = document.getElementById('front-office-compare-modal');
+        if (!modal) return;
+        modal.classList.add('opacity-0');
+        setTimeout(function () {
+            modal.classList.add('hidden');
+            document.body.style.overflow = '';
+        }, 220);
+    }
+
+    // ============================================================
     // SUPABASE DATA HYDRATION & LEAGUE SWITCHING
     // ============================================================
     function applyLeagueViewFromCache(league) {
@@ -2424,17 +3309,22 @@
         if (previewCount && isPreviewFallback) {
             previewCount.textContent = `Displaying ${allTeams.length} Sample Front Office Dossiers`;
         }
+        syncFilterButtonStyles();
         updateTelemetryStrip();
         renderTeamGrid();
     }
 
-    async function loadLeagueOutlooks(league, forceReload) {
+    function loadLeagueOutlooks(league, forceReload) {
         const targetLeague = (league === 'nfl' || league === 'nhl') ? league : 'nba';
         if (!forceReload && Array.isArray(teamsByLeague[targetLeague])) {
             if (targetLeague === activeLeague) {
                 applyLeagueViewFromCache(targetLeague);
             }
-            return;
+            return Promise.resolve(teamsByLeague[targetLeague]);
+        }
+
+        if (!forceReload && loadPromisesByLeague[targetLeague]) {
+            return loadPromisesByLeague[targetLeague];
         }
 
         const cfg = LEAGUE_CONFIG[targetLeague] || LEAGUE_CONFIG.nba;
@@ -2447,47 +3337,57 @@
             if (emptyEl) emptyEl.classList.add('hidden');
         }
 
-        let loadedTeams = null;
-        let usedFallback = false;
         const fallbackList = targetLeague === 'nhl'
             ? SAMPLE_NHL_FALLBACK_TEAMS
             : (targetLeague === 'nfl' ? SAMPLE_NFL_FALLBACK_TEAMS : SAMPLE_FALLBACK_TEAMS);
 
-        try {
-            const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
-            if (!activeDb || typeof activeDb.from !== 'function') {
-                throw new Error('Supabase client unavailable');
-            }
-            const { data, error } = await activeDb
-                .from(cfg.table)
-                .select('*')
-                .order('conference', { ascending: true })
-                .order('seed', { ascending: true });
+        const promise = (async function () {
+            let loadedTeams = null;
+            let usedFallback = false;
 
-            if (!error && Array.isArray(data) && data.length > 0) {
-                loadedTeams = data.map(function (row) { return normalizeTeamRow(row, targetLeague); });
-                usedFallback = false;
-            } else {
+            try {
+                const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+                if (!activeDb || typeof activeDb.from !== 'function') {
+                    throw new Error('Supabase client unavailable');
+                }
+                const { data, error } = await activeDb
+                    .from(cfg.table)
+                    .select('*')
+                    .order('conference', { ascending: true })
+                    .order('seed', { ascending: true });
+
+                if (!error && Array.isArray(data) && data.length > 0) {
+                    loadedTeams = data.map(function (row) { return normalizeTeamRow(row, targetLeague); });
+                    usedFallback = false;
+                } else {
+                    loadedTeams = fallbackList.map(function (row) { return normalizeTeamRow(row, targetLeague); });
+                    usedFallback = true;
+                }
+            } catch (err) {
                 loadedTeams = fallbackList.map(function (row) { return normalizeTeamRow(row, targetLeague); });
                 usedFallback = true;
             }
-        } catch (err) {
-            loadedTeams = fallbackList.map(function (row) { return normalizeTeamRow(row, targetLeague); });
-            usedFallback = true;
-        }
 
-        teamsByLeague[targetLeague] = loadedTeams;
-        previewFallbackByLeague[targetLeague] = usedFallback;
+            teamsByLeague[targetLeague] = loadedTeams;
+            previewFallbackByLeague[targetLeague] = usedFallback;
+            loadPromisesByLeague[targetLeague] = null;
 
-        if (targetLeague === activeLeague) {
-            applyLeagueViewFromCache(targetLeague);
-        }
+            if (targetLeague === activeLeague) {
+                applyLeagueViewFromCache(targetLeague);
+            }
+            return loadedTeams;
+        })();
+
+        loadPromisesByLeague[targetLeague] = promise;
+        return promise;
     }
 
     function setActiveLeague(league) {
         const requested = String(league || 'nba').toLowerCase();
         const nextLeague = (requested === 'nfl' || requested === 'nhl') ? requested : 'nba';
-        if (nextLeague === activeLeague && Array.isArray(teamsByLeague[nextLeague])) return;
+        if (nextLeague === activeLeague && Array.isArray(teamsByLeague[nextLeague])) {
+            return Promise.resolve(teamsByLeague[nextLeague]);
+        }
 
         if (selectedTeam) {
             closeTeamDossier();
@@ -2496,6 +3396,7 @@
         activeLeague = nextLeague;
         activeConference = 'ALL';
         activeVerdict = 'ALL';
+        playingTonightOnly = false;
         searchQuery = '';
         activeSort = 'seed';
 
@@ -2504,7 +3405,34 @@
 
         syncLeagueChromeUI();
         syncFilterButtonStyles();
-        loadLeagueOutlooks(nextLeague, false);
+        return loadLeagueOutlooks(nextLeague, false);
+    }
+
+    async function openFrontOfficeDossier(league, teamAbbr) {
+        const targetLeague = (league && LEAGUE_CONFIG[String(league).toLowerCase()])
+            ? String(league).toLowerCase()
+            : activeLeague;
+        if (typeof window.switchTab === 'function' && document.getElementById('view-front-office')) {
+            window.switchTab('front-office');
+        }
+        initNbaFrontOffice();
+        await setActiveLeague(targetLeague);
+        const canonical = canonicalizeTeamAbbr(targetLeague, teamAbbr);
+        if (canonical) {
+            openTeamDossier(canonical);
+        }
+    }
+
+    async function openFrontOfficeCompare(league, teamAbbrA, teamAbbrB) {
+        const targetLeague = (league && LEAGUE_CONFIG[String(league).toLowerCase()])
+            ? String(league).toLowerCase()
+            : activeLeague;
+        if (typeof window.switchTab === 'function' && document.getElementById('view-front-office')) {
+            window.switchTab('front-office');
+        }
+        initNbaFrontOffice();
+        await setActiveLeague(targetLeague);
+        openMatchupComparatorModal(teamAbbrA, teamAbbrB);
     }
 
     function bindEvents() {
@@ -2531,6 +3459,15 @@
             });
         });
 
+        const tonightBtn = document.getElementById('btn-playing-tonight-filter');
+        if (tonightBtn) {
+            tonightBtn.addEventListener('click', function () {
+                playingTonightOnly = !playingTonightOnly;
+                syncFilterButtonStyles();
+                renderTeamGrid();
+            });
+        }
+
         const searchEl = document.getElementById('nba-search-input');
         if (searchEl) {
             searchEl.addEventListener('input', function () {
@@ -2552,6 +3489,7 @@
             resetBtn.addEventListener('click', function () {
                 activeConference = 'ALL';
                 activeVerdict = 'ALL';
+                playingTonightOnly = false;
                 activeSort = 'seed';
                 searchQuery = '';
                 if (searchEl) searchEl.value = '';
@@ -2572,10 +3510,26 @@
 
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') {
+                const compareModal = document.getElementById('front-office-compare-modal');
+                if (compareModal && !compareModal.classList.contains('hidden')) {
+                    closeMatchupComparator();
+                    return;
+                }
                 const modal = document.getElementById('nba-dossier-modal');
                 if (modal && !modal.classList.contains('hidden')) {
                     closeTeamDossier();
                 }
+            }
+        });
+
+        window.addEventListener('terminal:slate-updated', function () {
+            syncFilterButtonStyles();
+            if (allTeams.length > 0) {
+                renderTeamGrid();
+            }
+            const compareModal = document.getElementById('front-office-compare-modal');
+            if (compareModal && !compareModal.classList.contains('hidden')) {
+                renderComparatorContent();
             }
         });
 
@@ -2612,6 +3566,7 @@
                     activeLeague = reqLeague;
                 }
             } catch (e) {}
+            ensureCompareModalContainer();
             syncLeagueChromeUI();
             syncFilterButtonStyles();
             bindEvents();
@@ -2621,17 +3576,14 @@
         loadLeagueOutlooks(activeLeague, false);
     }
 
-    window.NBA_TEAM_IDS = NBA_TEAM_IDS;
-    window.getNbaLogoUrl = getNbaLogoUrl;
-    window.getNflLogoUrl = getNflLogoUrl;
-    window.getNhlLogoUrl = getNhlLogoUrl;
-    window.setFrontOfficeLeague = setActiveLeague;
-    window.initNbaFrontOffice = initNbaFrontOffice;
-    window.openNbaTeamDossier = openTeamDossier;
-    window.closeNbaTeamDossier = closeTeamDossier;
-    window.NbaFrontOfficeHelpers = {
+    const frontOfficeHelpers = {
+        canonicalizeTeamAbbr: canonicalizeTeamAbbr,
+        getLiveSlateEntry: getLiveSlateEntry,
         parseKeyMetricsData: parseKeyMetricsData,
         buildTeamContextPrompt: buildTeamContextPrompt,
+        buildComparatorStatRows: buildComparatorStatRows,
+        buildMatchupContextPrompt: buildMatchupContextPrompt,
+        findLiveMatchupForPair: findLiveMatchupForPair,
         normalizeTeamRow: normalizeTeamRow,
         getNflLogoUrl: getNflLogoUrl,
         getNhlLogoUrl: getNhlLogoUrl,
@@ -2639,6 +3591,25 @@
         SAMPLE_NFL_FALLBACK_TEAMS: SAMPLE_NFL_FALLBACK_TEAMS,
         SAMPLE_NHL_FALLBACK_TEAMS: SAMPLE_NHL_FALLBACK_TEAMS
     };
+
+    if (typeof window !== 'undefined') {
+        window.NBA_TEAM_IDS = NBA_TEAM_IDS;
+        window.getNbaLogoUrl = getNbaLogoUrl;
+        window.getNflLogoUrl = getNflLogoUrl;
+        window.getNhlLogoUrl = getNhlLogoUrl;
+        window.setFrontOfficeLeague = setActiveLeague;
+        window.initNbaFrontOffice = initNbaFrontOffice;
+        window.openNbaTeamDossier = openTeamDossier;
+        window.closeNbaTeamDossier = closeTeamDossier;
+        window.openFrontOfficeDossier = openFrontOfficeDossier;
+        window.openFrontOfficeCompare = openFrontOfficeCompare;
+        window.closeFrontOfficeCompare = closeMatchupComparator;
+        window.NbaFrontOfficeHelpers = frontOfficeHelpers;
+    }
+
+    if (typeof module === 'object' && module.exports) {
+        module.exports = frontOfficeHelpers;
+    }
 
     if (typeof document !== 'undefined') {
         document.addEventListener('DOMContentLoaded', function () {
