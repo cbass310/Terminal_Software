@@ -1,0 +1,2044 @@
+// assets/js/player-prop-lab.js
+// NBA Player Prop & Trend Lab + Live NBA Transactions Wire (Front Office Sub-Views)
+
+(function () {
+    'use strict';
+
+    const STRIPE_OPERATOR_LINK = "https://buy.stripe.com/eVqbJ21EV5wj29qajg7kc02";
+    const QUERY_API_ENDPOINT = "https://api.terminalsoftware.online/query";
+    const QUOTA_API_ENDPOINT = "https://api.terminalsoftware.online/quota";
+    const ESPN_TRANSACTIONS_ENDPOINT = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/transactions?limit=50";
+    const TRANSACTIONS_CACHE_TTL_MS = 10 * 60 * 1000;
+
+    const NBA_TEAM_ABBR_ALIASES = {
+        GS: 'GSW',
+        NO: 'NOP',
+        NY: 'NYK',
+        SA: 'SAS',
+        PHO: 'PHX',
+        BRK: 'BKN',
+        WSH: 'WAS',
+        UTAH: 'UTA'
+    };
+
+    const NBA_TEAM_IDS = {
+        ATL: 1610612737, BOS: 1610612738, CLE: 1610612739, NOP: 1610612740, CHI: 1610612741,
+        DAL: 1610612742, DEN: 1610612743, GSW: 1610612744, HOU: 1610612745, LAC: 1610612746,
+        LAL: 1610612747, MIA: 1610612748, MIL: 1610612749, MIN: 1610612750, BKN: 1610612751,
+        NYK: 1610612752, ORL: 1610612753, IND: 1610612754, PHI: 1610612755, PHX: 1610612756,
+        POR: 1610612757, SAC: 1610612758, SAS: 1610612759, OKC: 1610612760, TOR: 1610612761,
+        UTA: 1610612762, MEM: 1610612763, WAS: 1610612764, DET: 1610612765, CHA: 1610612766
+    };
+
+    let cachedPlayers = null;
+    let playersLoadPromise = null;
+    let playersLoadError = null;
+
+    let cachedTransactions = null;
+    let transactionsFetchedAt = 0;
+    let transactionsLoadPromise = null;
+    let transactionsLoadError = null;
+
+    let propFilters = {
+        tonightOnly: false,
+        hotFormOnly: false,
+        highEdgeOnly: false,
+        position: 'ALL',
+        search: '',
+        sortBy: 'edge'
+    };
+
+    let txFilters = {
+        category: 'ALL',
+        team: 'ALL'
+    };
+
+    let propsShellRendered = false;
+    let txShellRendered = false;
+    let modalSelectedPlayer = null;
+    let modalOpponentFilter = 'ALL';
+    let propAiInFlight = false;
+    let propQuotaState = null;
+
+    function escapeHtml(str) {
+        return String(str === null || str === undefined ? '' : str).replace(/[&<"'>]/g, function (m) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
+        });
+    }
+
+    function buildStripeCheckoutUrl(email) {
+        return email
+            ? `${STRIPE_OPERATOR_LINK}?prefilled_email=${encodeURIComponent(email)}&client_reference_id=${encodeURIComponent(email.toLowerCase())}`
+            : STRIPE_OPERATOR_LINK;
+    }
+
+    function getBillingEngine() {
+        if (typeof window !== 'undefined' && window.TerminalAiBilling) return window.TerminalAiBilling;
+        return {
+            STRIPE_OPERATOR_LINK: STRIPE_OPERATOR_LINK,
+            FREE_LIMIT: 3,
+            OPERATOR_LIMIT: 100,
+            buildStripeCheckoutUrl: buildStripeCheckoutUrl,
+            getGuestQueriesUsed: function () {
+                try {
+                    const raw = localStorage.getItem('terminal_guest_queries');
+                    return raw ? Math.max(0, parseInt(raw, 10) || 0) : 0;
+                } catch (e) { return 0; }
+            },
+            incrementGuestQueriesUsed: function () {
+                const next = this.getGuestQueriesUsed() + 1;
+                try { localStorage.setItem('terminal_guest_queries', String(next)); } catch (e) {}
+                return next;
+            },
+            getGuestQuotaState: function () {
+                const used = this.getGuestQueriesUsed();
+                return { isOperator: false, isSignedIn: false, tier: 'free', remaining: Math.max(0, 3 - used), limit: 3, used: Math.min(3, used), email: null };
+            },
+            parseQuotaSnapshot: function (payload, fallback) {
+                const q = (payload && payload.quota) ? payload.quota : (payload || {});
+                const tierStr = String(q.tier || q.plan || q.plan_tier || '').toLowerCase();
+                const limit = Number(q.limit || q.monthly_limit || q.query_limit || (tierStr.includes('operator') || tierStr.includes('pro') ? 100 : 3));
+                const isOperator = Boolean(q.is_operator || q.is_pro || tierStr.includes('operator') || tierStr.includes('pro') || limit >= 100);
+                const remaining = Number.isFinite(Number(q.remaining)) ? Math.max(0, Math.min(limit, Number(q.remaining))) : (fallback ? fallback.remaining : limit);
+                return { isOperator: isOperator, isSignedIn: true, tier: isOperator ? 'operator' : 'free', remaining: remaining, limit: limit, used: Math.max(0, limit - remaining), email: fallback ? fallback.email : null };
+            },
+            buildPaywallCardData: function (state) {
+                const s = state || this.getGuestQuotaState();
+                return {
+                    headline: s.isOperator ? 'MONTHLY QUOTA REACHED' : 'FREE TEASER QUERIES EXHAUSTED',
+                    copy: 'Unlock 100 monthly Ask Terminal Anything queries across Live Sports, Player Props, and Crypto Radar for $9.99/mo.',
+                    ctaLabel: '⚡ UPGRADE TO OPERATOR ($9.99/MO)',
+                    checkoutUrl: buildStripeCheckoutUrl(s.email),
+                    showSignInBtn: !s.isSignedIn,
+                    limitLabel: `0 / ${s.limit || 3} QUERIES LEFT`
+                };
+            }
+        };
+    }
+
+    function formatTerminalText(text) {
+        let safe = escapeHtml(text);
+        safe = safe.replace(/\r\n?/g, '\n');
+        safe = safe.replace(/\*\*(?=\S)([^\n]*?\S)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
+        safe = safe.replace(/(^|[\s(\[—–:\-])\*([^\s*](?:[^\n*]*?[^\s*])?)\*(?=$|[\s.,;:!?)\]}—–])/g, '$1<em class="text-slate-100 italic">$2</em>');
+        const lines = safe.split('\n');
+        const blocks = [];
+        let listItems = [];
+        function flushList() {
+            if (!listItems.length) return;
+            blocks.push('<ul class="space-y-1.5 my-1.5 list-none pl-0">' + listItems.join('') + '</ul>');
+            listItems = [];
+        }
+        lines.forEach(function (line) {
+            const trimmed = line.trim();
+            if (!trimmed) {
+                flushList();
+                return;
+            }
+            const bulletMatch = trimmed.match(/^(?:[-*]|\d+\.)\s+(.+)$/);
+            if (bulletMatch) {
+                listItems.push('<li class="flex items-start gap-2"><span class="text-cyanAccent font-bold shrink-0">›</span><span>' + bulletMatch[1] + '</span></li>');
+            } else {
+                flushList();
+                blocks.push('<p class="leading-relaxed">' + trimmed + '</p>');
+            }
+        });
+        flushList();
+        return blocks.join('') || '<p class="leading-relaxed">' + safe + '</p>';
+    }
+
+    function canonicalizeNbaAbbr(abbr) {
+        const clean = String(abbr || '').trim().toUpperCase();
+        if (!clean) return '';
+        return NBA_TEAM_ABBR_ALIASES[clean] || clean;
+    }
+
+    function getNbaLogoUrl(abbr) {
+        if (typeof window !== 'undefined' && typeof window.getNbaLogoUrl === 'function') {
+            return window.getNbaLogoUrl(abbr);
+        }
+        const canonical = canonicalizeNbaAbbr(abbr);
+        const id = NBA_TEAM_IDS[canonical];
+        return id ? `https://cdn.nba.com/logos/nba/${id}/primary/L/logo.svg` : '';
+    }
+
+    function getInitials(name) {
+        const parts = String(name || 'NB').trim().split(/\s+/).filter(Boolean);
+        if (parts.length === 0) return 'NB';
+        if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function toNum(val, fallback) {
+        if (val === null || val === undefined || val === '') return fallback;
+        const n = Number(val);
+        return Number.isFinite(n) ? n : fallback;
+    }
+
+    function normalizePositionBucket(pos) {
+        const clean = String(pos || '').trim().toUpperCase();
+        if (!clean) return 'G';
+        if (clean === 'G' || clean === 'PG' || clean === 'SG' || clean.startsWith('G')) return 'G';
+        if (clean === 'C' || clean === 'C-F') return 'C';
+        if (clean === 'F' || clean === 'SF' || clean === 'PF' || clean.startsWith('F')) return 'F';
+        return clean.charAt(0);
+    }
+
+    function parseGameLogArray(rawLog) {
+        let arr = rawLog;
+        if (typeof arr === 'string') {
+            try { arr = JSON.parse(arr); } catch (e) { arr = []; }
+        }
+        if (!Array.isArray(arr)) return [];
+        return arr.map(function (g) {
+            if (!g || typeof g !== 'object') return null;
+            return {
+                date: String(g.date || g.game_date || '').trim(),
+                opp: canonicalizeNbaAbbr(g.opp || g.opponent || ''),
+                pts: toNum(g.pts, 0),
+                reb: toNum(g.reb, 0),
+                ast: toNum(g.ast, 0),
+                stl: toNum(g.stl, 0),
+                blk: toNum(g.blk, 0),
+                tov: toNum(g.tov, 0),
+                fg_pct: toNum(g.fg_pct, 0),
+                tp_pct: toNum(g.tp_pct, 0),
+                ft_pct: toNum(g.ft_pct, 0),
+                min: toNum(g.min, 0)
+            };
+        }).filter(Boolean).slice(0, 25);
+    }
+
+    function normalizePlayerRow(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        const athleteId = String(raw.athlete_id || raw.id || '').trim();
+        const playerName = String(raw.player_name || raw.name || 'Unknown Player').trim();
+        const teamAbbr = canonicalizeNbaAbbr(raw.team_abbr || 'NBA');
+        const position = String(raw.position || 'G').trim().toUpperCase();
+        const seasonPpg = toNum(raw.season_ppg, 0);
+        const expectedPts = toNum(raw.expected_pts, seasonPpg);
+        const benchmark = (raw.benchmark_pts_line !== null && raw.benchmark_pts_line !== undefined && raw.benchmark_pts_line !== '')
+            ? toNum(raw.benchmark_pts_line, Math.floor(expectedPts) + 0.5)
+            : Math.floor(expectedPts) + 0.5;
+        const overProb = Math.max(0, Math.min(100, Math.round(toNum(raw.over_pts_prob, 50))));
+        const underProb = Number.isFinite(Number(raw.under_pts_prob))
+            ? Math.max(0, Math.min(100, Math.round(Number(raw.under_pts_prob))))
+            : Math.max(0, 100 - overProb);
+        const oppRaw = raw.opponent_abbr ? String(raw.opponent_abbr).trim() : '';
+
+        return {
+            athlete_id: athleteId || playerName.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+            player_name: playerName,
+            team_abbr: teamAbbr,
+            position: position,
+            pos_bucket: normalizePositionBucket(position),
+            headshot_url: raw.headshot_url ? String(raw.headshot_url).trim() : '',
+            games_played: Math.max(0, Math.round(toNum(raw.games_played, 0))),
+            mpg: toNum(raw.mpg, 0),
+            season_ppg: seasonPpg,
+            season_rpg: toNum(raw.season_rpg, 0),
+            season_apg: toNum(raw.season_apg, 0),
+            fg_pct: toNum(raw.fg_pct, 0),
+            l5_ppg: toNum(raw.l5_ppg, seasonPpg),
+            l5_rpg: toNum(raw.l5_rpg, 0),
+            l5_apg: toNum(raw.l5_apg, 0),
+            pts_trend_delta: toNum(raw.pts_trend_delta, 0),
+            form_score: Math.max(0, Math.min(100, Math.round(toNum(raw.form_score, 50)))),
+            opponent_abbr: oppRaw ? canonicalizeNbaAbbr(oppRaw) : null,
+            expected_pts: expectedPts,
+            expected_reb: toNum(raw.expected_reb, 0),
+            expected_ast: toNum(raw.expected_ast, 0),
+            benchmark_pts_line: benchmark,
+            over_pts_prob: overProb,
+            under_pts_prob: underProb,
+            gamelog_json: parseGameLogArray(raw.gamelog_json),
+            updated_at: raw.updated_at || null
+        };
+    }
+
+    function getFormBadgeMeta(formScore) {
+        if (formScore >= 65) {
+            return {
+                label: `▲ FORM ${formScore}`,
+                cls: 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
+            };
+        }
+        if (formScore >= 45) {
+            return {
+                label: `● FORM ${formScore}`,
+                cls: 'bg-cyanAccent/15 border-cyanAccent/45 text-cyanAccent'
+            };
+        }
+        return {
+            label: `▼ FORM ${formScore}`,
+            cls: 'bg-rose-500/15 border-rose-400/45 text-rose-300'
+        };
+    }
+
+    function renderPlayerAvatarHtml(player, sizeCls) {
+        const cls = sizeCls || 'w-12 h-12';
+        const initials = escapeHtml(getInitials(player.player_name));
+        if (player.headshot_url) {
+            return (
+                '<div class="' + cls + ' rounded-full bg-black/70 border border-white/15 overflow-hidden flex items-center justify-center shrink-0 relative">' +
+                    '<img src="' + escapeHtml(player.headshot_url) + '" alt="' + escapeHtml(player.player_name) + '" loading="lazy" ' +
+                        'class="w-full h-full object-cover object-top" ' +
+                        'onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.style.display=\'flex\';">' +
+                    '<span style="display:none;" class="w-full h-full items-center justify-center font-heading font-black text-xs text-cyanAccent bg-slate-900">' + initials + '</span>' +
+                '</div>'
+            );
+        }
+        return (
+            '<div class="' + cls + ' rounded-full bg-slate-900 border border-cyanAccent/40 flex items-center justify-center font-heading font-black text-xs text-cyanAccent shrink-0">' +
+                initials +
+            '</div>'
+        );
+    }
+
+    function computeLeadersStrip(players) {
+        if (!Array.isArray(players) || players.length === 0) {
+            return { ppg: null, apg: null, rpg: null };
+        }
+        const byPpg = players.slice().sort(function (a, b) { return b.season_ppg - a.season_ppg; })[0];
+        const byApg = players.slice().sort(function (a, b) { return b.season_apg - a.season_apg; })[0];
+        const byRpg = players.slice().sort(function (a, b) { return b.season_rpg - a.season_rpg; })[0];
+        return { ppg: byPpg, apg: byApg, rpg: byRpg };
+    }
+
+    function filterAndSortPlayers(players, filters) {
+        const list = Array.isArray(players) ? players : [];
+        const f = filters || propFilters;
+        const q = String(f.search || '').trim().toLowerCase();
+
+        const filtered = list.filter(function (p) {
+            if (f.tonightOnly && !p.opponent_abbr) return false;
+            if (f.hotFormOnly && p.form_score < 70) return false;
+            if (f.highEdgeOnly && Math.max(p.over_pts_prob, p.under_pts_prob) < 60) return false;
+            if (f.position && f.position !== 'ALL' && p.pos_bucket !== f.position) return false;
+            if (q) {
+                const hay = (p.player_name + ' ' + p.team_abbr + ' ' + p.position + ' ' + (p.opponent_abbr || '')).toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+
+        filtered.sort(function (a, b) {
+            if (f.sortBy === 'form') {
+                return b.form_score - a.form_score || b.expected_pts - a.expected_pts;
+            }
+            if (f.sortBy === 'expected_pts') {
+                return b.expected_pts - a.expected_pts || b.season_ppg - a.season_ppg;
+            }
+            if (f.sortBy === 'season_ppg') {
+                return b.season_ppg - a.season_ppg || b.expected_pts - a.expected_pts;
+            }
+            if (f.sortBy === 'trend_delta') {
+                return b.pts_trend_delta - a.pts_trend_delta || b.form_score - a.form_score;
+            }
+            const edgeA = Math.max(a.over_pts_prob, a.under_pts_prob);
+            const edgeB = Math.max(b.over_pts_prob, b.under_pts_prob);
+            if (edgeB !== edgeA) return edgeB - edgeA;
+            if (b.over_pts_prob !== a.over_pts_prob) return b.over_pts_prob - a.over_pts_prob;
+            return b.form_score - a.form_score;
+        });
+
+        return filtered;
+    }
+
+    function findPlayerByIdentifier(players, athleteIdOrName, optionalTeamAbbr) {
+        if (!Array.isArray(players) || players.length === 0 || !athleteIdOrName) return null;
+        const query = String(athleteIdOrName).trim();
+        if (!query) return null;
+
+        const byId = players.find(function (p) { return p.athlete_id === query; });
+        if (byId) return byId;
+
+        const qLower = query.toLowerCase();
+        const teamCanonical = optionalTeamAbbr ? canonicalizeNbaAbbr(optionalTeamAbbr) : '';
+
+        const exactMatches = players.filter(function (p) {
+            return p.player_name.toLowerCase() === qLower;
+        });
+        if (exactMatches.length > 0) {
+            if (teamCanonical) {
+                const teamHit = exactMatches.find(function (p) { return p.team_abbr === teamCanonical; });
+                if (teamHit) return teamHit;
+            }
+            return exactMatches[0];
+        }
+
+        // Match abbreviated names such as "J. Tatum" or "S. Gilgeous-Alexander"
+        const abbrevMatch = qLower.match(/^([a-z])\.?\s+([a-z0-9'’\-.\s]+)$/);
+        if (abbrevMatch) {
+            const firstInitial = abbrevMatch[1];
+            const lastRest = abbrevMatch[2].trim();
+            const candidates = players.filter(function (p) {
+                const nameLower = p.player_name.toLowerCase();
+                const parts = nameLower.split(/\s+/);
+                if (parts.length < 2) return false;
+                const firstOk = parts[0].startsWith(firstInitial);
+                const remainder = parts.slice(1).join(' ');
+                return firstOk && (remainder === lastRest || remainder.includes(lastRest) || parts[parts.length - 1] === lastRest);
+            });
+            if (candidates.length > 0) {
+                if (teamCanonical) {
+                    const teamHit = candidates.find(function (p) { return p.team_abbr === teamCanonical; });
+                    if (teamHit) return teamHit;
+                }
+                return candidates[0];
+            }
+        }
+
+        // Loose substring fallback
+        const partial = players.filter(function (p) {
+            return p.player_name.toLowerCase().includes(qLower);
+        });
+        if (partial.length > 0) {
+            if (teamCanonical) {
+                const teamHit = partial.find(function (p) { return p.team_abbr === teamCanonical; });
+                if (teamHit) return teamHit;
+            }
+            return partial[0];
+        }
+        return null;
+    }
+
+    function sortGameLogChronological(gamelog) {
+        if (!Array.isArray(gamelog)) return [];
+        return gamelog.slice(0, 25).sort(function (a, b) {
+            const da = Date.parse(a.date || '') || 0;
+            const db = Date.parse(b.date || '') || 0;
+            return da - db;
+        });
+    }
+
+    function sortGameLogRecentFirst(gamelog) {
+        if (!Array.isArray(gamelog)) return [];
+        return gamelog.slice(0, 25).sort(function (a, b) {
+            const da = Date.parse(a.date || '') || 0;
+            const db = Date.parse(b.date || '') || 0;
+            return db - da;
+        });
+    }
+
+    function computeOpponentSplits(gamelog, oppAbbr) {
+        const list = Array.isArray(gamelog) ? gamelog : [];
+        const target = oppAbbr && oppAbbr !== 'ALL' ? canonicalizeNbaAbbr(oppAbbr) : 'ALL';
+        const filtered = target === 'ALL' ? list : list.filter(function (g) { return g.opp === target; });
+        const count = filtered.length;
+        if (count === 0) {
+            return { gp: 0, ppg: 0, rpg: 0, apg: 0, fgPct: 0, games: [] };
+        }
+        let sumPts = 0;
+        let sumReb = 0;
+        let sumAst = 0;
+        let sumFg = 0;
+        let fgCount = 0;
+        filtered.forEach(function (g) {
+            sumPts += toNum(g.pts, 0);
+            sumReb += toNum(g.reb, 0);
+            sumAst += toNum(g.ast, 0);
+            if (Number.isFinite(Number(g.fg_pct)) && Number(g.fg_pct) > 0) {
+                sumFg += Number(g.fg_pct);
+                fgCount += 1;
+            }
+        });
+        return {
+            gp: count,
+            ppg: +(sumPts / count).toFixed(1),
+            rpg: +(sumReb / count).toFixed(1),
+            apg: +(sumAst / count).toFixed(1),
+            fgPct: fgCount > 0 ? +(sumFg / fgCount).toFixed(1) : 0,
+            games: sortGameLogRecentFirst(filtered)
+        };
+    }
+
+    function formatShortDate(dateStr) {
+        if (!dateStr) return '—';
+        const clean = String(dateStr).trim();
+        const match = clean.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (match) {
+            return `${match[2]}/${match[3]}`;
+        }
+        const d = new Date(clean);
+        if (!isNaN(d.getTime())) {
+            return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+        }
+        return clean.slice(0, 10);
+    }
+
+    function buildPointsChartSvg(chronologicalLog, benchmarkLine) {
+        const games = Array.isArray(chronologicalLog) ? chronologicalLog : [];
+        if (games.length === 0) {
+            return '<div class="h-44 flex items-center justify-center font-mono text-xs text-slate-500">No recent game log entries available.</div>';
+        }
+
+        const w = 440;
+        const h = 190;
+        const padL = 32;
+        const padR = 14;
+        const padT = 18;
+        const padB = 26;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        const ptsVals = games.map(function (g) { return toNum(g.pts, 0); });
+        const lineVal = toNum(benchmarkLine, 0);
+        const minRaw = Math.min.apply(null, ptsVals.concat([lineVal]));
+        const maxRaw = Math.max.apply(null, ptsVals.concat([lineVal]));
+        const yMin = Math.max(0, Math.floor((minRaw - 4) / 5) * 5);
+        const yMax = Math.max(yMin + 10, Math.ceil((maxRaw + 4) / 5) * 5);
+
+        function xFor(idx) {
+            if (games.length === 1) return padL + plotW / 2;
+            return padL + (idx / (games.length - 1)) * plotW;
+        }
+        function yFor(val) {
+            return padT + ((yMax - val) / (yMax - yMin)) * plotH;
+        }
+
+        const pointsCoords = games.map(function (g, i) {
+            return {
+                x: +xFor(i).toFixed(1),
+                y: +yFor(toNum(g.pts, 0)).toFixed(1),
+                g: g
+            };
+        });
+
+        const polylinePts = pointsCoords.map(function (c) { return `${c.x},${c.y}`; }).join(' ');
+        const areaPath = `M ${pointsCoords[0].x},${padT + plotH} L ` +
+            pointsCoords.map(function (c) { return `${c.x},${c.y}`; }).join(' L ') +
+            ` L ${pointsCoords[pointsCoords.length - 1].x},${padT + plotH} Z`;
+
+        const benchY = +yFor(lineVal).toFixed(1);
+        const midYVal = Math.round((yMin + yMax) / 2);
+        const firstDate = formatShortDate(games[0].date);
+        const lastDate = formatShortDate(games[games.length - 1].date);
+
+        const circlesHtml = pointsCoords.map(function (c) {
+            const over = toNum(c.g.pts, 0) > lineVal;
+            const fill = over ? '#39FF14' : '#06b6d4';
+            const tip = `${formatShortDate(c.g.date)} • vs ${c.g.opp || 'OPP'} • ${c.g.pts} PTS`;
+            return (
+                '<g class="prop-chart-point group cursor-pointer" data-chart-tip="' + escapeHtml(tip) + '" data-tip-x="' + c.x + '" data-tip-y="' + c.y + '">' +
+                    '<circle cx="' + c.x + '" cy="' + c.y + '" r="3.4" fill="' + fill + '" stroke="#020617" stroke-width="1.3"></circle>' +
+                    '<circle cx="' + c.x + '" cy="' + c.y + '" r="10" fill="transparent"></circle>' +
+                '</g>'
+            );
+        }).join('');
+
+        return (
+            '<div class="relative w-full" data-chart-wrap="pts">' +
+                '<div class="prop-chart-tooltip hidden pointer-events-none absolute z-20 px-2.5 py-1 rounded-lg bg-slate-950/95 border border-cyanAccent/60 font-mono text-[10px] font-bold text-white shadow-[0_0_16px_rgba(6,182,212,0.35)] whitespace-nowrap"></div>' +
+                '<svg viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-48 select-none overflow-visible" role="img" aria-label="Points Trend Last 25 Games">' +
+                    '<defs>' +
+                        '<linearGradient id="ptsAreaGrad" x1="0" y1="0" x2="0" y2="1">' +
+                            '<stop offset="0%" stop-color="#06b6d4" stop-opacity="0.32"></stop>' +
+                            '<stop offset="100%" stop-color="#06b6d4" stop-opacity="0.01"></stop>' +
+                        '</linearGradient>' +
+                    '</defs>' +
+                    '<line x1="' + padL + '" y1="' + padT + '" x2="' + (w - padR) + '" y2="' + padT + '" stroke="rgba(255,255,255,0.06)" stroke-width="1"></line>' +
+                    '<line x1="' + padL + '" y1="' + yFor(midYVal).toFixed(1) + '" x2="' + (w - padR) + '" y2="' + yFor(midYVal).toFixed(1) + '" stroke="rgba(255,255,255,0.06)" stroke-width="1"></line>' +
+                    '<line x1="' + padL + '" y1="' + (padT + plotH) + '" x2="' + (w - padR) + '" y2="' + (padT + plotH) + '" stroke="rgba(255,255,255,0.12)" stroke-width="1"></line>' +
+                    '<text x="' + (padL - 5) + '" y="' + (padT + 3) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">' + yMax + '</text>' +
+                    '<text x="' + (padL - 5) + '" y="' + (yFor(midYVal) + 3).toFixed(1) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">' + midYVal + '</text>' +
+                    '<text x="' + (padL - 5) + '" y="' + (padT + plotH + 3) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">' + yMin + '</text>' +
+                    '<path d="' + areaPath + '" fill="url(#ptsAreaGrad)"></path>' +
+                    '<line x1="' + padL + '" y1="' + benchY + '" x2="' + (w - padR) + '" y2="' + benchY + '" stroke="#f59e0b" stroke-width="1.3" stroke-dasharray="4 3"></line>' +
+                    '<rect x="' + (w - padR - 66) + '" y="' + Math.max(2, benchY - 14) + '" width="64" height="13" rx="3" fill="rgba(2,6,23,0.9)" stroke="rgba(245,158,11,0.5)" stroke-width="0.8"></rect>' +
+                    '<text x="' + (w - padR - 34) + '" y="' + Math.max(11, benchY - 5) + '" text-anchor="middle" fill="#fcd34d" font-family="monospace" font-size="8.5" font-weight="bold">LINE ' + lineVal.toFixed(1) + '</text>' +
+                    '<polyline fill="none" stroke="#06b6d4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="' + polylinePts + '"></polyline>' +
+                    circlesHtml +
+                    '<text x="' + padL + '" y="' + (h - 6) + '" text-anchor="start" fill="#64748b" font-family="monospace" font-size="9">' + escapeHtml(firstDate) + '</text>' +
+                    '<text x="' + (padL + plotW / 2) + '" y="' + (h - 6) + '" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="9">' + games.length + 'G CHRONOLOGICAL →</text>' +
+                    '<text x="' + (w - padR) + '" y="' + (h - 6) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">' + escapeHtml(lastDate) + '</text>' +
+                '</svg>' +
+            '</div>'
+        );
+    }
+
+    function buildRebAstChartSvg(chronologicalLog) {
+        const games = Array.isArray(chronologicalLog) ? chronologicalLog : [];
+        if (games.length === 0) {
+            return '<div class="h-44 flex items-center justify-center font-mono text-xs text-slate-500">No rebounds or assists data available.</div>';
+        }
+
+        const w = 440;
+        const h = 190;
+        const padL = 28;
+        const padR = 12;
+        const padT = 18;
+        const padB = 26;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        const maxVal = Math.max(8, Math.ceil(Math.max.apply(null, games.map(function (g) {
+            return Math.max(toNum(g.reb, 0), toNum(g.ast, 0));
+        })) / 2) * 2 + 2);
+
+        const groupW = plotW / games.length;
+        const barW = Math.max(2.2, Math.min(7, (groupW - 2.4) / 2));
+
+        const barsHtml = games.map(function (g, i) {
+            const reb = toNum(g.reb, 0);
+            const ast = toNum(g.ast, 0);
+            const gx = padL + i * groupW + groupW / 2;
+            const rebH = Math.max(1.5, (reb / maxVal) * plotH);
+            const astH = Math.max(1.5, (ast / maxVal) * plotH);
+            const rebY = padT + plotH - rebH;
+            const astY = padT + plotH - astH;
+            const tip = `${formatShortDate(g.date)} • vs ${g.opp || 'OPP'} • ${reb} REB • ${ast} AST`;
+            return (
+                '<g class="prop-chart-point cursor-pointer" data-chart-tip="' + escapeHtml(tip) + '" data-tip-x="' + gx.toFixed(1) + '" data-tip-y="' + Math.min(rebY, astY).toFixed(1) + '">' +
+                    '<rect x="' + (gx - barW - 0.6).toFixed(1) + '" y="' + rebY.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + rebH.toFixed(1) + '" rx="1.2" fill="#06b6d4"></rect>' +
+                    '<rect x="' + (gx + 0.6).toFixed(1) + '" y="' + astY.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + astH.toFixed(1) + '" rx="1.2" fill="#a855f7"></rect>' +
+                    '<rect x="' + (padL + i * groupW).toFixed(1) + '" y="' + padT + '" width="' + groupW.toFixed(1) + '" height="' + plotH + '" fill="transparent"></rect>' +
+                '</g>'
+            );
+        }).join('');
+
+        const firstDate = formatShortDate(games[0].date);
+        const lastDate = formatShortDate(games[games.length - 1].date);
+
+        return (
+            '<div class="relative w-full" data-chart-wrap="reb-ast">' +
+                '<div class="prop-chart-tooltip hidden pointer-events-none absolute z-20 px-2.5 py-1 rounded-lg bg-slate-950/95 border border-purpleAccent/60 font-mono text-[10px] font-bold text-white shadow-[0_0_16px_rgba(168,85,247,0.35)] whitespace-nowrap"></div>' +
+                '<svg viewBox="0 0 ' + w + ' ' + h + '" class="w-full h-48 select-none overflow-visible" role="img" aria-label="Rebounds and Assists Last 25 Games">' +
+                    '<line x1="' + padL + '" y1="' + padT + '" x2="' + (w - padR) + '" y2="' + padT + '" stroke="rgba(255,255,255,0.06)" stroke-width="1"></line>' +
+                    '<line x1="' + padL + '" y1="' + (padT + plotH / 2).toFixed(1) + '" x2="' + (w - padR) + '" y2="' + (padT + plotH / 2).toFixed(1) + '" stroke="rgba(255,255,255,0.06)" stroke-width="1"></line>' +
+                    '<line x1="' + padL + '" y1="' + (padT + plotH) + '" x2="' + (w - padR) + '" y2="' + (padT + plotH) + '" stroke="rgba(255,255,255,0.12)" stroke-width="1"></line>' +
+                    '<text x="' + (padL - 4) + '" y="' + (padT + 3) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">' + maxVal + '</text>' +
+                    '<text x="' + (padL - 4) + '" y="' + (padT + plotH / 2 + 3).toFixed(1) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">' + Math.round(maxVal / 2) + '</text>' +
+                    '<text x="' + (padL - 4) + '" y="' + (padT + plotH + 3) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">0</text>' +
+                    barsHtml +
+                    '<text x="' + padL + '" y="' + (h - 6) + '" text-anchor="start" fill="#64748b" font-family="monospace" font-size="9">' + escapeHtml(firstDate) + '</text>' +
+                    '<text x="' + (padL + plotW / 2) + '" y="' + (h - 6) + '" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="9">' + games.length + 'G REB / AST →</text>' +
+                    '<text x="' + (w - padR) + '" y="' + (h - 6) + '" text-anchor="end" fill="#64748b" font-family="monospace" font-size="9">' + escapeHtml(lastDate) + '</text>' +
+                '</svg>' +
+            '</div>'
+        );
+    }
+
+    function bindChartTooltips(rootEl) {
+        if (!rootEl) return;
+        rootEl.querySelectorAll('[data-chart-wrap]').forEach(function (wrap) {
+            const tooltip = wrap.querySelector('.prop-chart-tooltip');
+            const svg = wrap.querySelector('svg');
+            if (!tooltip || !svg) return;
+
+            function showTip(ptEl) {
+                const text = ptEl.getAttribute('data-chart-tip');
+                const tx = parseFloat(ptEl.getAttribute('data-tip-x'));
+                const ty = parseFloat(ptEl.getAttribute('data-tip-y'));
+                if (!text || !Number.isFinite(tx) || !Number.isFinite(ty)) return;
+
+                tooltip.textContent = text;
+                tooltip.classList.remove('hidden');
+
+                const pctX = Math.max(12, Math.min(88, (tx / 440) * 100));
+                const topPx = Math.max(2, (ty / 190) * svg.clientHeight - 30);
+                tooltip.style.left = pctX + '%';
+                tooltip.style.top = topPx + 'px';
+                tooltip.style.transform = 'translateX(-50%)';
+            }
+
+            function hideTip() {
+                tooltip.classList.add('hidden');
+            }
+
+            wrap.querySelectorAll('.prop-chart-point').forEach(function (ptEl) {
+                ptEl.addEventListener('mouseenter', function () { showTip(ptEl); });
+                ptEl.addEventListener('click', function () { showTip(ptEl); });
+            });
+            svg.addEventListener('mouseleave', hideTip);
+        });
+    }
+
+    function buildPropContextPrompt(player, question) {
+        const recent5 = sortGameLogRecentFirst(player.gamelog_json).slice(0, 5).map(function (g) {
+            return `${g.date} vs ${g.opp || 'OPP'}: ${g.pts} PTS / ${g.reb} REB / ${g.ast} AST (${g.fg_pct}% FG, ${g.min} MIN)`;
+        }).join('\n');
+
+        const deltaSign = player.pts_trend_delta >= 0 ? '+' : '';
+        return (
+            `[NBA PLAYER PROP & TREND LAB CONTEXT]\n` +
+            `Player: ${player.player_name} (${player.team_abbr} • ${player.position}) | GP: ${player.games_played} | MPG: ${player.mpg.toFixed(1)}\n` +
+            `Season Averages: ${player.season_ppg.toFixed(1)} PPG / ${player.season_rpg.toFixed(1)} RPG / ${player.season_apg.toFixed(1)} APG | FG%: ${player.fg_pct.toFixed(1)}%\n` +
+            `Last 5 Splits: ${player.l5_ppg.toFixed(1)} PPG / ${player.l5_rpg.toFixed(1)} RPG / ${player.l5_apg.toFixed(1)} APG (${deltaSign}${player.pts_trend_delta.toFixed(1)} PTS trend delta)\n` +
+            `Composite Form Score: ${player.form_score}/100\n` +
+            `Next Opponent: ${player.opponent_abbr || 'Not on today slate'}\n` +
+            `Model Projections: ${player.expected_pts.toFixed(1)} PTS / ${player.expected_reb.toFixed(1)} REB / ${player.expected_ast.toFixed(1)} AST\n` +
+            `Benchmark PTS Line: ${player.benchmark_pts_line.toFixed(1)} | Over Prob: ${player.over_pts_prob}% | Under Prob: ${player.under_pts_prob}%\n` +
+            `Last 5 Games:\n${recent5 || 'No recent gamelog entries'}\n\n` +
+            `User Question: ${question}`
+        );
+    }
+
+    // ============================================================
+    // TRANSACTIONS PARSING & CLASSIFICATION
+    // ============================================================
+    function classifyTransaction(tx) {
+        const typeStr = String((tx && tx.type) || '').toLowerCase();
+        const desc = String((tx && tx.description) || '').toLowerCase();
+        const combined = `${typeStr} ${desc}`;
+        if (/\b(trade|traded|acquired|cash considerations|draft rights)\b/.test(combined)) return 'TRADE';
+        if (/\b(waived|waive|released|release|bought out|buyout)\b/.test(combined)) return 'WAIVER';
+        if (/\b(signed|sign|re-signed|two-way|rest-of-season|10-day|contract|claimed)\b/.test(combined)) return 'SIGNING';
+        return 'ROSTER';
+    }
+
+    function normalizeTransaction(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        const teamObj = raw.team && typeof raw.team === 'object' ? raw.team : {};
+        const rawAbbr = String(teamObj.abbreviation || raw.team_abbr || 'NBA').trim().toUpperCase();
+        const teamAbbr = canonicalizeNbaAbbr(rawAbbr);
+        const logos = Array.isArray(teamObj.logos) ? teamObj.logos : [];
+        const espnLogo = logos.length > 0 && logos[0].href ? String(logos[0].href) : '';
+        const desc = String(raw.description || raw.text || '').trim();
+        if (!desc) return null;
+        const category = classifyTransaction({ type: raw.type, description: desc });
+
+        return {
+            id: String(raw.id || `${raw.date || ''}_${teamAbbr}_${desc.slice(0, 24)}`),
+            date: raw.date ? String(raw.date) : '',
+            description: desc,
+            team_abbr: teamAbbr,
+            team_name: String(teamObj.displayName || teamObj.name || teamAbbr),
+            team_logo: getNbaLogoUrl(teamAbbr) || espnLogo,
+            category: category
+        };
+    }
+
+    function filterTransactions(list, filters) {
+        const items = Array.isArray(list) ? list : [];
+        const f = filters || txFilters;
+        return items.filter(function (tx) {
+            if (f.category === 'TRADES' && tx.category !== 'TRADE') return false;
+            if (f.category === 'SIGNINGS' && tx.category !== 'SIGNING') return false;
+            if (f.category === 'WAIVERS' && tx.category !== 'WAIVER') return false;
+            if (f.team && f.team !== 'ALL' && tx.team_abbr !== f.team) return false;
+            return true;
+        });
+    }
+
+    // ============================================================
+    // SUPABASE & ESPN DATA LOADERS
+    // ============================================================
+    async function fetchPlayerProps(forceReload) {
+        if (!forceReload && Array.isArray(cachedPlayers)) {
+            return cachedPlayers;
+        }
+        if (!forceReload && playersLoadPromise) {
+            return playersLoadPromise;
+        }
+
+        playersLoadError = null;
+        playersLoadPromise = (async function () {
+            try {
+                const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+                if (!activeDb || typeof activeDb.from !== 'function') {
+                    throw new Error('Supabase client unavailable');
+                }
+                const { data, error } = await activeDb
+                    .from('nba_player_props')
+                    .select('*')
+                    .order('over_pts_prob', { ascending: false });
+
+                if (error) throw error;
+                const normalized = (Array.isArray(data) ? data : []).map(normalizePlayerRow).filter(Boolean);
+                cachedPlayers = normalized;
+                return normalized;
+            } catch (err) {
+                playersLoadError = (err && err.message) ? err.message : 'Unable to load NBA player props.';
+                return cachedPlayers || [];
+            } finally {
+                playersLoadPromise = null;
+            }
+        })();
+
+        return playersLoadPromise;
+    }
+
+    async function fetchNbaTransactions(forceReload) {
+        const now = Date.now();
+        if (!forceReload && Array.isArray(cachedTransactions) && (now - transactionsFetchedAt) < TRANSACTIONS_CACHE_TTL_MS) {
+            return cachedTransactions;
+        }
+        if (!forceReload && transactionsLoadPromise) {
+            return transactionsLoadPromise;
+        }
+
+        transactionsLoadError = null;
+        transactionsLoadPromise = (async function () {
+            try {
+                const resp = await fetch(ESPN_TRANSACTIONS_ENDPOINT, {
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (!resp.ok) throw new Error(`ESPN HTTP ${resp.status}`);
+                const data = await resp.json();
+                const rawList = Array.isArray(data && data.transactions)
+                    ? data.transactions
+                    : (Array.isArray(data && data.items) ? data.items : []);
+                const normalized = rawList.map(normalizeTransaction).filter(Boolean);
+                cachedTransactions = normalized;
+                transactionsFetchedAt = Date.now();
+                return normalized;
+            } catch (err) {
+                transactionsLoadError = (err && err.message) ? err.message : 'Unable to load live NBA transactions.';
+                return cachedTransactions || [];
+            } finally {
+                transactionsLoadPromise = null;
+            }
+        })();
+
+        return transactionsLoadPromise;
+    }
+
+    // ============================================================
+    // RENDER PLAYER PROPS SUB-VIEW
+    // ============================================================
+    function ensurePropsShell() {
+        const root = document.getElementById('fo-subview-props');
+        if (!root) return null;
+        if (propsShellRendered && document.getElementById('props-cards-grid')) return root;
+
+        root.innerHTML =
+            '<!-- Top Leaders Telemetry Strip -->' +
+            '<section id="props-leaders-strip" class="grid grid-cols-1 md:grid-cols-3 gap-3"></section>' +
+
+            '<!-- Filter & Sort Toolbar -->' +
+            '<section class="sticky top-20 z-30 bg-background/90 backdrop-blur-xl border border-white/10 rounded-2xl p-3 sm:p-4 shadow-xl space-y-3">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2.5">' +
+                    '<div class="flex flex-wrap items-center gap-2">' +
+                        '<button type="button" id="prop-filter-tonight" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/15 hover:border-neon/50 transition-all cursor-pointer shrink-0">' +
+                            '<span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>' +
+                            '<span>PLAYING TONIGHT</span>' +
+                            '<span id="prop-tonight-count" class="px-1.5 py-0.5 rounded bg-white/10 text-[9px] tabular-nums">0</span>' +
+                        '</button>' +
+                        '<button type="button" id="prop-filter-hot" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/15 hover:border-amber-400/50 transition-all cursor-pointer shrink-0">' +
+                            '<span>&#128293; HOT FORM (70+)</span>' +
+                        '</button>' +
+                        '<button type="button" id="prop-filter-high-edge" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/15 hover:border-cyanAccent/50 transition-all cursor-pointer shrink-0">' +
+                            '<span>&#9889; HIGH EDGE (60%+)</span>' +
+                        '</button>' +
+                    '</div>' +
+
+                    '<div class="flex items-center gap-1.5" role="group" aria-label="Position Filter">' +
+                        '<span class="font-mono text-[9px] uppercase tracking-widest text-slate-500 mr-1 hidden sm:inline">POS</span>' +
+                        '<button type="button" data-prop-pos-filter="ALL" class="prop-pos-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase bg-white text-background transition-all cursor-pointer">ALL</button>' +
+                        '<button type="button" data-prop-pos-filter="G" class="prop-pos-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase bg-white/5 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer">G</button>' +
+                        '<button type="button" data-prop-pos-filter="F" class="prop-pos-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase bg-white/5 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer">F</button>' +
+                        '<button type="button" data-prop-pos-filter="C" class="prop-pos-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase bg-white/5 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer">C</button>' +
+                    '</div>' +
+                '</div>' +
+
+                '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">' +
+                    '<div class="sm:col-span-8 relative">' +
+                        '<svg class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>' +
+                        '<input type="text" id="prop-search-input" placeholder="Search player or team..." autocomplete="off" class="w-full bg-black/60 border border-white/15 focus:border-cyanAccent rounded-xl pl-10 pr-4 py-2 text-xs sm:text-sm font-mono text-white placeholder-slate-500 focus:outline-none transition-colors">' +
+                    '</div>' +
+                    '<div class="sm:col-span-4 flex items-center gap-2">' +
+                        '<label for="prop-sort-select" class="font-mono text-[10px] uppercase tracking-widest text-slate-400 shrink-0">SORT</label>' +
+                        '<select id="prop-sort-select" class="w-full bg-black/60 border border-white/15 focus:border-cyanAccent rounded-xl px-3 py-2 text-xs sm:text-sm font-mono text-white focus:outline-none transition-colors cursor-pointer">' +
+                            '<option value="edge">Model Edge (High → Low)</option>' +
+                            '<option value="form">Form Score (High → Low)</option>' +
+                            '<option value="expected_pts">Expected PTS</option>' +
+                            '<option value="season_ppg">Season PPG</option>' +
+                            '<option value="trend_delta">L5 Trend Delta</option>' +
+                        '</select>' +
+                    '</div>' +
+                '</div>' +
+            '</section>' +
+
+            '<div id="props-loading-skeleton" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">' +
+                '<div class="h-56 rounded-2xl bg-studio/50 border border-white/10 animate-pulse"></div>' +
+                '<div class="h-56 rounded-2xl bg-studio/50 border border-white/10 animate-pulse"></div>' +
+                '<div class="h-56 rounded-2xl bg-studio/50 border border-white/10 animate-pulse hidden md:block"></div>' +
+            '</div>' +
+            '<div id="props-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"></div>' +
+            '<div id="props-empty-state" class="hidden bg-studio/50 border border-white/10 rounded-2xl p-8 text-center">' +
+                '<div id="props-empty-title" class="font-mono text-xs uppercase tracking-widest text-amber-300 mb-2">NO MATCHING PLAYER PROPS</div>' +
+                '<p id="props-empty-desc" class="font-mono text-xs text-slate-400 mb-4">Adjust position, edge, or search filters to view tracked NBA players.</p>' +
+                '<button type="button" id="props-reset-filters-btn" class="px-4 py-2 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">RESET PROP FILTERS</button>' +
+            '</div>';
+
+        propsShellRendered = true;
+        bindPropsToolbarEvents();
+        return root;
+    }
+
+    function syncPropsToolbarStyles() {
+        const players = Array.isArray(cachedPlayers) ? cachedPlayers : [];
+        const tonightCount = players.filter(function (p) { return Boolean(p.opponent_abbr); }).length;
+
+        const tonightCountEl = document.getElementById('prop-tonight-count');
+        if (tonightCountEl) tonightCountEl.textContent = String(tonightCount);
+
+        const tonightBtn = document.getElementById('prop-filter-tonight');
+        if (tonightBtn) {
+            tonightBtn.setAttribute('aria-pressed', propFilters.tonightOnly ? 'true' : 'false');
+            tonightBtn.className = propFilters.tonightOnly
+                ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider bg-neon text-background border border-neon shadow-[0_0_16px_rgba(57,255,20,0.38)] transition-all cursor-pointer shrink-0'
+                : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/15 hover:border-neon/50 transition-all cursor-pointer shrink-0';
+        }
+
+        const hotBtn = document.getElementById('prop-filter-hot');
+        if (hotBtn) {
+            hotBtn.setAttribute('aria-pressed', propFilters.hotFormOnly ? 'true' : 'false');
+            hotBtn.className = propFilters.hotFormOnly
+                ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider bg-amber-400 text-background border border-amber-300 shadow-[0_0_16px_rgba(245,158,11,0.38)] transition-all cursor-pointer shrink-0'
+                : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/15 hover:border-amber-400/50 transition-all cursor-pointer shrink-0';
+        }
+
+        const edgeBtn = document.getElementById('prop-filter-high-edge');
+        if (edgeBtn) {
+            edgeBtn.setAttribute('aria-pressed', propFilters.highEdgeOnly ? 'true' : 'false');
+            edgeBtn.className = propFilters.highEdgeOnly
+                ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider bg-cyanAccent text-background border border-cyanAccent shadow-[0_0_16px_rgba(6,182,212,0.38)] transition-all cursor-pointer shrink-0'
+                : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/15 hover:border-cyanAccent/50 transition-all cursor-pointer shrink-0';
+        }
+
+        document.querySelectorAll('.prop-pos-btn').forEach(function (btn) {
+            const pos = btn.getAttribute('data-prop-pos-filter');
+            btn.className = pos === propFilters.position
+                ? 'prop-pos-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase bg-white text-background transition-all cursor-pointer'
+                : 'prop-pos-btn px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase bg-white/5 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer';
+        });
+    }
+
+    function bindPropsToolbarEvents() {
+        const tonightBtn = document.getElementById('prop-filter-tonight');
+        const hotBtn = document.getElementById('prop-filter-hot');
+        const edgeBtn = document.getElementById('prop-filter-high-edge');
+        const searchInput = document.getElementById('prop-search-input');
+        const sortSelect = document.getElementById('prop-sort-select');
+        const resetBtn = document.getElementById('props-reset-filters-btn');
+
+        if (tonightBtn) {
+            tonightBtn.addEventListener('click', function () {
+                propFilters.tonightOnly = !propFilters.tonightOnly;
+                syncPropsToolbarStyles();
+                renderPropsGrid();
+            });
+        }
+        if (hotBtn) {
+            hotBtn.addEventListener('click', function () {
+                propFilters.hotFormOnly = !propFilters.hotFormOnly;
+                syncPropsToolbarStyles();
+                renderPropsGrid();
+            });
+        }
+        if (edgeBtn) {
+            edgeBtn.addEventListener('click', function () {
+                propFilters.highEdgeOnly = !propFilters.highEdgeOnly;
+                syncPropsToolbarStyles();
+                renderPropsGrid();
+            });
+        }
+        document.querySelectorAll('.prop-pos-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                propFilters.position = btn.getAttribute('data-prop-pos-filter') || 'ALL';
+                syncPropsToolbarStyles();
+                renderPropsGrid();
+            });
+        });
+        if (searchInput) {
+            searchInput.addEventListener('input', function () {
+                propFilters.search = searchInput.value || '';
+                renderPropsGrid();
+            });
+        }
+        if (sortSelect) {
+            sortSelect.addEventListener('change', function () {
+                propFilters.sortBy = sortSelect.value || 'edge';
+                renderPropsGrid();
+            });
+        }
+        if (resetBtn) {
+            resetBtn.addEventListener('click', function () {
+                propFilters = {
+                    tonightOnly: false,
+                    hotFormOnly: false,
+                    highEdgeOnly: false,
+                    position: 'ALL',
+                    search: '',
+                    sortBy: 'edge'
+                };
+                if (searchInput) searchInput.value = '';
+                if (sortSelect) sortSelect.value = 'edge';
+                syncPropsToolbarStyles();
+                renderPropsGrid();
+            });
+        }
+    }
+
+    function renderPropsLeadersStrip() {
+        const container = document.getElementById('props-leaders-strip');
+        if (!container) return;
+        const leaders = computeLeadersStrip(cachedPlayers || []);
+        const slots = [
+            { title: 'SCORING LEADER', badge: 'PPG', accent: 'text-neon', border: 'border-neon/30 hover:border-neon/70', player: leaders.ppg, stat: leaders.ppg ? `${leaders.ppg.season_ppg.toFixed(1)} PPG` : '—' },
+            { title: 'PLAYMAKING LEADER', badge: 'APG', accent: 'text-cyanAccent', border: 'border-cyanAccent/30 hover:border-cyanAccent/70', player: leaders.apg, stat: leaders.apg ? `${leaders.apg.season_apg.toFixed(1)} APG` : '—' },
+            { title: 'GLASS LEADER', badge: 'RPG', accent: 'text-brand', border: 'border-amber-400/30 hover:border-amber-400/70', player: leaders.rpg, stat: leaders.rpg ? `${leaders.rpg.season_rpg.toFixed(1)} RPG` : '—' }
+        ];
+
+        container.innerHTML = slots.map(function (s) {
+            if (!s.player) {
+                return '<div class="bg-studio/55 border border-white/10 rounded-2xl p-4 h-24 animate-pulse"></div>';
+            }
+            const p = s.player;
+            return (
+                '<button type="button" data-open-prop-id="' + escapeHtml(p.athlete_id) + '" class="prop-leader-card text-left bg-studio/70 hover:bg-studio/95 backdrop-blur-xl border ' + s.border + ' rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3 transition-all cursor-pointer shadow-lg">' +
+                    '<div class="flex items-center gap-3 min-w-0">' +
+                        renderPlayerAvatarHtml(p, 'w-11 h-11') +
+                        '<div class="min-w-0">' +
+                            '<div class="font-mono text-[9px] uppercase tracking-widest text-slate-400">' + s.title + '</div>' +
+                            '<div class="font-heading font-black text-sm text-white truncate mt-0.5">' + escapeHtml(p.player_name) + '</div>' +
+                            '<div class="font-mono text-[10px] text-slate-400 uppercase">' + escapeHtml(p.team_abbr) + ' • ' + escapeHtml(p.position) + '</div>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="text-right shrink-0">' +
+                        '<div class="font-mono font-black text-lg tabular-nums ' + s.accent + '">' + escapeHtml(s.stat) + '</div>' +
+                        '<div class="font-mono text-[9px] text-slate-400 uppercase">FORM ' + p.form_score + '</div>' +
+                    '</div>' +
+                '</button>'
+            );
+        }).join('');
+
+        container.querySelectorAll('[data-open-prop-id]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const aid = btn.getAttribute('data-open-prop-id');
+                if (aid) openPlayerPropModal(aid);
+            });
+        });
+    }
+
+    function renderPropsGrid() {
+        const grid = document.getElementById('props-cards-grid');
+        const emptyEl = document.getElementById('props-empty-state');
+        const skel = document.getElementById('props-loading-skeleton');
+        if (skel) skel.classList.add('hidden');
+        if (!grid || !emptyEl) return;
+
+        if (playersLoadError && (!cachedPlayers || cachedPlayers.length === 0)) {
+            grid.classList.add('hidden');
+            grid.innerHTML = '';
+            const t = document.getElementById('props-empty-title');
+            const d = document.getElementById('props-empty-desc');
+            if (t) t.textContent = 'PLAYER PROPS SYNC UNAVAILABLE';
+            if (d) d.textContent = playersLoadError;
+            emptyEl.classList.remove('hidden');
+            return;
+        }
+
+        const list = filterAndSortPlayers(cachedPlayers || [], propFilters);
+        if (list.length === 0) {
+            grid.classList.add('hidden');
+            grid.innerHTML = '';
+            const t = document.getElementById('props-empty-title');
+            const d = document.getElementById('props-empty-desc');
+            if (t) t.textContent = 'NO MATCHING PLAYER PROPS';
+            if (d) d.textContent = 'Adjust position, edge, or search filters to view tracked NBA players.';
+            emptyEl.classList.remove('hidden');
+            return;
+        }
+
+        emptyEl.classList.add('hidden');
+        grid.classList.remove('hidden');
+
+        grid.innerHTML = list.map(function (p) {
+            const formMeta = getFormBadgeMeta(p.form_score);
+            const overHot = p.over_pts_prob >= 58;
+            const underHot = p.under_pts_prob >= 58;
+            const overBoxCls = overHot
+                ? 'bg-neon/10 border-neon/50 shadow-[0_0_14px_rgba(57,255,20,0.14)]'
+                : 'bg-black/45 border-white/10';
+            const overValCls = overHot ? 'text-neon' : 'text-slate-200';
+            const underBoxCls = underHot
+                ? 'bg-amber-500/12 border-rose-400/50 shadow-[0_0_14px_rgba(245,158,11,0.14)]'
+                : 'bg-black/45 border-white/10';
+            const underValCls = underHot ? 'text-amber-300' : 'text-slate-200';
+
+            const deltaSign = p.pts_trend_delta >= 0 ? '+' : '';
+            const deltaCls = p.pts_trend_delta >= 1.5
+                ? 'text-neon'
+                : (p.pts_trend_delta <= -1.5 ? 'text-rose-400' : 'text-slate-300');
+
+            const oppBadgeHtml = p.opponent_abbr
+                ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyanAccent/15 border border-cyanAccent/45 font-mono text-[9px] font-black uppercase tracking-wider text-cyanAccent">vs. ' + escapeHtml(p.opponent_abbr) + '</span>'
+                : '<span class="inline-flex items-center px-2 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[9px] uppercase tracking-wider text-slate-400">OFF SLATE</span>';
+
+            return (
+                '<article data-prop-athlete-id="' + escapeHtml(p.athlete_id) + '" tabindex="0" role="button" aria-label="Open ' + escapeHtml(p.player_name) + ' 25G Trends" ' +
+                    'class="prop-player-card terminal-panel group bg-studio/65 hover:bg-studio/90 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/55 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 shadow-xl hover:shadow-[0_0_28px_rgba(6,182,212,0.16)] transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyanAccent">' +
+                    '<div class="space-y-3">' +
+                        '<div class="flex items-start justify-between gap-2">' +
+                            '<div class="flex items-center gap-3 min-w-0">' +
+                                renderPlayerAvatarHtml(p, 'w-12 h-12') +
+                                '<div class="min-w-0">' +
+                                    '<h3 class="font-heading font-black text-sm sm:text-base text-white group-hover:text-cyanAccent transition-colors truncate">' + escapeHtml(p.player_name) + '</h3>' +
+                                    '<div class="flex flex-wrap items-center gap-1.5 mt-1">' +
+                                        '<span class="font-mono text-[10px] font-bold uppercase text-slate-300">' + escapeHtml(p.team_abbr) + ' • ' + escapeHtml(p.position) + '</span>' +
+                                        oppBadgeHtml +
+                                    '</div>' +
+                                '</div>' +
+                            '</div>' +
+                            '<span class="px-2 py-0.5 rounded-md border font-mono text-[9px] font-black uppercase tracking-wider shrink-0 ' + formMeta.cls + '">' + escapeHtml(formMeta.label) + '</span>' +
+                        '</div>' +
+
+                        '<div class="grid grid-cols-3 gap-2 text-center">' +
+                            '<div class="bg-black/50 border border-white/10 rounded-xl px-2 py-2.5">' +
+                                '<div class="font-mono text-[8.5px] text-slate-400 uppercase tracking-wider">EXPECTED</div>' +
+                                '<div class="font-mono font-black text-xs sm:text-sm text-white tabular-nums mt-0.5">' + p.expected_pts.toFixed(1) + ' PTS</div>' +
+                                '<div class="font-mono text-[9px] text-slate-400 tabular-nums mt-0.5">' + p.expected_reb.toFixed(1) + 'R • ' + p.expected_ast.toFixed(1) + 'A</div>' +
+                            '</div>' +
+                            '<div class="border rounded-xl px-2 py-2.5 ' + overBoxCls + '">' +
+                                '<div class="font-mono text-[8.5px] text-slate-400 uppercase tracking-wider">OVER ' + p.benchmark_pts_line.toFixed(1) + '</div>' +
+                                '<div class="font-mono font-black text-sm sm:text-base tabular-nums mt-1 ' + overValCls + '">' + p.over_pts_prob + '%</div>' +
+                            '</div>' +
+                            '<div class="border rounded-xl px-2 py-2.5 ' + underBoxCls + '">' +
+                                '<div class="font-mono text-[8.5px] text-slate-400 uppercase tracking-wider">UNDER ' + p.benchmark_pts_line.toFixed(1) + '</div>' +
+                                '<div class="font-mono font-black text-sm sm:text-base tabular-nums mt-1 ' + underValCls + '">' + p.under_pts_prob + '%</div>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>' +
+
+                    '<div class="pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">' +
+                        '<div class="flex flex-wrap items-center gap-2">' +
+                            '<span class="text-slate-400">Season: <strong class="text-slate-200">' + p.season_ppg.toFixed(1) + ' / ' + p.season_rpg.toFixed(1) + ' / ' + p.season_apg.toFixed(1) + '</strong></span>' +
+                            '<span class="font-bold ' + deltaCls + '">L5: ' + deltaSign + p.pts_trend_delta.toFixed(1) + ' PTS</span>' +
+                        '</div>' +
+                        '<span class="font-bold text-cyanAccent group-hover:translate-x-0.5 transition-transform">VIEW 25G TRENDS →</span>' +
+                    '</div>' +
+                '</article>'
+            );
+        }).join('');
+
+        grid.querySelectorAll('.prop-player-card').forEach(function (card) {
+            card.addEventListener('click', function () {
+                const aid = card.getAttribute('data-prop-athlete-id');
+                if (aid) openPlayerPropModal(aid);
+            });
+            card.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    const aid = card.getAttribute('data-prop-athlete-id');
+                    if (aid) openPlayerPropModal(aid);
+                }
+            });
+        });
+    }
+
+    async function loadPlayerPropsView(forceReload) {
+        ensurePropsShell();
+        const skel = document.getElementById('props-loading-skeleton');
+        const grid = document.getElementById('props-cards-grid');
+        const emptyEl = document.getElementById('props-empty-state');
+
+        if (!Array.isArray(cachedPlayers) || forceReload) {
+            if (skel) skel.classList.remove('hidden');
+            if (grid) grid.classList.add('hidden');
+            if (emptyEl) emptyEl.classList.add('hidden');
+        }
+
+        await fetchPlayerProps(Boolean(forceReload));
+        syncPropsToolbarStyles();
+        renderPropsLeadersStrip();
+        renderPropsGrid();
+    }
+
+    // ============================================================
+    // RENDER PLAYER TREND MODAL (#player-prop-modal)
+    // ============================================================
+    function ensurePropModalMounted() {
+        let modal = document.getElementById('player-prop-modal');
+        if (modal) return modal;
+
+        modal = document.createElement('div');
+        modal.id = 'player-prop-modal';
+        modal.className = 'hidden fixed inset-0 z-[960] bg-background/85 backdrop-blur-md flex justify-end opacity-0 transition-opacity duration-250';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-labelledby', 'prop-modal-player-name');
+
+        modal.innerHTML =
+            '<div id="player-prop-panel" class="w-full max-w-3xl h-full bg-studio/95 backdrop-blur-2xl border-l border-white/15 shadow-[0_0_65px_rgba(2,6,23,0.95)] flex flex-col transform translate-x-full transition-transform duration-300 overflow-hidden">' +
+                '<div class="shrink-0 bg-black/55 border-b border-white/10 px-4 sm:px-6 py-4 flex items-start justify-between gap-3">' +
+                    '<div class="flex items-center gap-3.5 min-w-0">' +
+                        '<div id="prop-modal-avatar-slot" class="shrink-0"></div>' +
+                        '<div class="min-w-0">' +
+                            '<div class="flex flex-wrap items-center gap-2">' +
+                                '<span id="prop-modal-team-pos" class="px-2 py-0.5 rounded-md bg-white/5 border border-white/15 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-300"></span>' +
+                                '<span id="prop-modal-form-pill"></span>' +
+                                '<span id="prop-modal-opp-pill"></span>' +
+                            '</div>' +
+                            '<h2 id="prop-modal-player-name" class="font-impact text-xl sm:text-2xl font-black uppercase tracking-wide text-white truncate mt-1"></h2>' +
+                        '</div>' +
+                    '</div>' +
+                    '<button type="button" id="close-prop-modal-btn" class="shrink-0 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl p-2 transition-colors cursor-pointer" aria-label="Close Player Prop Modal">' +
+                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>' +
+                    '</button>' +
+                '</div>' +
+
+                '<div id="prop-modal-scroll-body" class="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-5">' +
+                    '<div class="grid grid-cols-3 sm:grid-cols-5 gap-2">' +
+                        '<div class="bg-black/50 border border-white/10 rounded-xl p-2.5 text-center">' +
+                            '<div class="font-mono text-[9px] text-slate-400 uppercase">SEASON PPG</div>' +
+                            '<div id="prop-stat-season-ppg" class="font-mono font-bold text-xs sm:text-sm text-white tabular-nums mt-0.5">--</div>' +
+                        '</div>' +
+                        '<div class="bg-black/50 border border-white/10 rounded-xl p-2.5 text-center">' +
+                            '<div class="font-mono text-[9px] text-slate-400 uppercase">L5 PPG</div>' +
+                            '<div id="prop-stat-l5-ppg" class="font-mono font-bold text-xs sm:text-sm text-cyanAccent tabular-nums mt-0.5">--</div>' +
+                        '</div>' +
+                        '<div class="bg-black/50 border border-white/10 rounded-xl p-2.5 text-center">' +
+                            '<div class="font-mono text-[9px] text-slate-400 uppercase">MPG</div>' +
+                            '<div id="prop-stat-mpg" class="font-mono font-bold text-xs sm:text-sm text-slate-200 tabular-nums mt-0.5">--</div>' +
+                        '</div>' +
+                        '<div class="bg-black/50 border border-white/10 rounded-xl p-2.5 text-center">' +
+                            '<div class="font-mono text-[9px] text-slate-400 uppercase">FG%</div>' +
+                            '<div id="prop-stat-fg-pct" class="font-mono font-bold text-xs sm:text-sm text-slate-200 tabular-nums mt-0.5">--</div>' +
+                        '</div>' +
+                        '<div class="col-span-2 sm:col-span-1 bg-black/50 border border-neon/25 rounded-xl p-2.5 text-center">' +
+                            '<div class="font-mono text-[9px] text-neon/80 uppercase">EXPECTED PTS</div>' +
+                            '<div id="prop-stat-expected-pts" class="font-mono font-black text-xs sm:text-sm text-neon tabular-nums mt-0.5">--</div>' +
+                        '</div>' +
+                    '</div>' +
+
+                    '<!-- 25G Visual Trend Charts -->' +
+                    '<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">' +
+                        '<div class="bg-black/45 border border-white/10 rounded-2xl p-4">' +
+                            '<div class="flex items-center justify-between gap-2 mb-2">' +
+                                '<span class="font-mono text-[10px] font-bold uppercase tracking-widest text-cyanAccent">POINTS TREND // LAST 25G</span>' +
+                                '<span id="prop-pts-chart-legend" class="font-mono text-[9px] text-slate-400 uppercase">Hover dots for game intel</span>' +
+                            '</div>' +
+                            '<div id="prop-pts-chart-slot"></div>' +
+                        '</div>' +
+                        '<div class="bg-black/45 border border-white/10 rounded-2xl p-4">' +
+                            '<div class="flex items-center justify-between gap-2 mb-2">' +
+                                '<span class="font-mono text-[10px] font-bold uppercase tracking-widest text-purple-300">REBOUNDS &amp; ASSISTS // LAST 25G</span>' +
+                                '<div class="flex items-center gap-2 font-mono text-[9px] uppercase">' +
+                                    '<span class="text-cyanAccent">■ REB</span>' +
+                                    '<span class="text-purple-400">■ AST</span>' +
+                                '</div>' +
+                            '</div>' +
+                            '<div id="prop-reb-ast-chart-slot"></div>' +
+                        '</div>' +
+                    '</div>' +
+
+                    '<!-- Smart Insights & Prediction Gauge Strip -->' +
+                    '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">' +
+                        '<div class="bg-black/45 border border-white/10 rounded-2xl p-4 space-y-2">' +
+                            '<div class="font-mono text-[10px] font-bold uppercase tracking-widest text-cyanAccent">SMART INSIGHTS //</div>' +
+                            '<ul id="prop-smart-insights-list" class="space-y-2 text-xs text-slate-200 font-mono"></ul>' +
+                        '</div>' +
+                        '<div class="bg-black/45 border border-white/10 rounded-2xl p-4 space-y-3 flex flex-col justify-between">' +
+                            '<div class="flex items-center justify-between gap-2">' +
+                                '<span class="font-mono text-[10px] font-bold uppercase tracking-widest text-neon">MODEL PREDICTION GAUGE</span>' +
+                                '<span id="prop-gauge-expected" class="font-mono text-xs font-black text-white"></span>' +
+                            '</div>' +
+                            '<div class="space-y-2">' +
+                                '<div class="flex items-center justify-between font-mono text-xs font-bold">' +
+                                    '<span id="prop-gauge-over-label" class="text-neon"></span>' +
+                                    '<span id="prop-gauge-under-label" class="text-amber-300"></span>' +
+                                '</div>' +
+                                '<div class="w-full h-3 rounded-full bg-slate-900 border border-white/10 overflow-hidden flex">' +
+                                    '<div id="prop-gauge-over-bar" class="h-full bg-gradient-to-r from-emerald-500 to-neon transition-all duration-300"></div>' +
+                                    '<div id="prop-gauge-under-bar" class="h-full bg-gradient-to-r from-amber-500 to-rose-500 transition-all duration-300"></div>' +
+                                '</div>' +
+                            '</div>' +
+                            '<div id="prop-gauge-sub" class="font-mono text-[10px] text-slate-400"></div>' +
+                        '</div>' +
+                    '</div>' +
+
+                    '<!-- Performance vs Opponent Filter & Recent Game Log Table -->' +
+                    '<div class="bg-black/45 border border-white/10 rounded-2xl p-4 space-y-3">' +
+                        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                            '<div class="font-mono text-[10px] font-bold uppercase tracking-widest text-white">RECENT GAME LOG &amp; OPPONENT SPLITS</div>' +
+                            '<div class="flex flex-wrap items-center gap-2">' +
+                                '<button type="button" id="prop-modal-quick-opp-btn" class="hidden px-2.5 py-1 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/45 font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer"></button>' +
+                                '<select id="prop-modal-opp-select" class="bg-slate-950 border border-white/15 focus:border-cyanAccent rounded-lg px-2.5 py-1 font-mono text-[11px] text-white focus:outline-none cursor-pointer"></select>' +
+                            '</div>' +
+                        '</div>' +
+                        '<div id="prop-modal-opp-splits" class="hidden grid grid-cols-2 sm:grid-cols-5 gap-2"></div>' +
+                        '<div class="overflow-x-auto max-h-64 overflow-y-auto custom-scrollbar rounded-xl border border-white/10">' +
+                            '<table class="w-full text-left font-mono text-[11px] border-collapse">' +
+                                '<thead class="sticky top-0 bg-slate-950/95 text-[9px] text-slate-400 uppercase tracking-wider border-b border-white/10">' +
+                                    '<tr>' +
+                                        '<th class="px-2.5 py-2">DATE</th>' +
+                                        '<th class="px-2 py-2">OPP</th>' +
+                                        '<th class="px-2 py-2 text-right">PTS</th>' +
+                                        '<th class="px-2 py-2 text-right">REB</th>' +
+                                        '<th class="px-2 py-2 text-right">AST</th>' +
+                                        '<th class="px-2 py-2 text-right">STL</th>' +
+                                        '<th class="px-2 py-2 text-right">BLK</th>' +
+                                        '<th class="px-2 py-2 text-right">FG%</th>' +
+                                        '<th class="px-2 py-2 text-right">3P%</th>' +
+                                        '<th class="px-2.5 py-2 text-right">MIN</th>' +
+                                    '</tr>' +
+                                '</thead>' +
+                                '<tbody id="prop-modal-gamelog-body" class="divide-y divide-white/5 text-slate-200"></tbody>' +
+                            '</table>' +
+                        '</div>' +
+                    '</div>' +
+
+                    '<!-- Context-Loaded Ask Terminal AI Prop Co-Pilot -->' +
+                    '<div class="bg-black/55 border border-cyanAccent/30 rounded-2xl p-4 sm:p-5 space-y-3 shadow-[0_0_24px_rgba(6,182,212,0.1)]">' +
+                        '<div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">' +
+                            '<div class="flex items-center gap-2">' +
+                                '<span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>' +
+                                '<h3 class="font-heading font-extrabold text-xs uppercase tracking-widest text-white">ASK TERMINAL AI // PROP CO-PILOT</h3>' +
+                            '</div>' +
+                            '<span id="prop-ai-quota-badge" class="font-mono text-[10px] font-bold uppercase text-amber-300">⚡ FREE • 3 / 3 LEFT</span>' +
+                        '</div>' +
+                        '<p class="font-mono text-[11px] text-slate-400">Context-loaded with <strong id="prop-ai-player-label" class="text-cyanAccent"></strong> season splits, L5 form &amp; 25G log.</p>' +
+                        '<div class="flex flex-wrap gap-2">' +
+                            '<button type="button" data-prop-starter="Take Over or Under tonight?" class="prop-starter-btn px-3 py-1.5 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/50 font-mono text-[11px] text-slate-200 hover:text-cyanAccent transition-all cursor-pointer">Take Over or Under tonight?</button>' +
+                            '<button type="button" data-prop-starter="Is this L5 trend sustainable?" class="prop-starter-btn px-3 py-1.5 rounded-xl bg-white/5 hover:bg-neon/15 border border-white/15 hover:border-neon/50 font-mono text-[11px] text-slate-200 hover:text-neon transition-all cursor-pointer">Is this L5 trend sustainable?</button>' +
+                            '<button type="button" data-prop-starter="Best alt prop angle (REB / AST)?" class="prop-starter-btn px-3 py-1.5 rounded-xl bg-white/5 hover:bg-brand/15 border border-white/15 hover:border-brand/50 font-mono text-[11px] text-slate-200 hover:text-brand transition-all cursor-pointer">Best alt prop angle (REB / AST)?</button>' +
+                        '</div>' +
+                        '<div id="prop-ai-stream" class="hidden flex-col gap-3 max-h-80 overflow-y-auto custom-scrollbar pr-1 pt-2 border-t border-white/10"></div>' +
+                        '<form id="prop-ai-form" class="flex items-center gap-2 bg-studio/80 border border-white/15 focus-within:border-cyanAccent rounded-xl p-1.5 transition-colors">' +
+                            '<input type="text" id="prop-ai-input" autocomplete="off" placeholder="Ask AI about this player prop..." class="w-full bg-transparent text-white placeholder-slate-500 font-mono text-xs sm:text-sm px-2.5 py-2 focus:outline-none">' +
+                            '<button type="submit" id="prop-ai-submit-btn" class="shrink-0 px-3.5 py-2 rounded-lg bg-gradient-to-r from-cyanAccent to-cyan-500 hover:from-cyan-400 hover:to-cyanAccent text-background font-heading font-black text-[11px] uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">ASK AI</button>' +
+                        '</form>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+
+        document.body.appendChild(modal);
+
+        modal.addEventListener('click', function (e) {
+            if (e.target === modal) closePlayerPropModal();
+        });
+        const closeBtn = document.getElementById('close-prop-modal-btn');
+        if (closeBtn) closeBtn.addEventListener('click', closePlayerPropModal);
+
+        const oppSelect = document.getElementById('prop-modal-opp-select');
+        if (oppSelect) {
+            oppSelect.addEventListener('change', function () {
+                modalOpponentFilter = oppSelect.value || 'ALL';
+                renderModalOpponentAndLog();
+            });
+        }
+
+        const quickOppBtn = document.getElementById('prop-modal-quick-opp-btn');
+        if (quickOppBtn) {
+            quickOppBtn.addEventListener('click', function () {
+                const target = quickOppBtn.getAttribute('data-opp-abbr');
+                if (!target) return;
+                modalOpponentFilter = (modalOpponentFilter === target) ? 'ALL' : target;
+                if (oppSelect) oppSelect.value = modalOpponentFilter;
+                renderModalOpponentAndLog();
+            });
+        }
+
+        modal.querySelectorAll('.prop-starter-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const q = btn.getAttribute('data-prop-starter');
+                if (q) submitPropAiQuery(q);
+            });
+        });
+
+        const form = document.getElementById('prop-ai-form');
+        if (form) {
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                const input = document.getElementById('prop-ai-input');
+                if (input && input.value.trim()) {
+                    submitPropAiQuery(input.value.trim());
+                }
+            });
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && modalSelectedPlayer) {
+                closePlayerPropModal();
+            }
+        });
+
+        return modal;
+    }
+
+    async function refreshPropQuotaState() {
+        const billing = getBillingEngine();
+        let state = billing.getGuestQuotaState();
+        try {
+            const activeDb = window.db || (typeof db !== 'undefined' ? db : null);
+            if (activeDb && activeDb.auth) {
+                const { data: { session } } = await activeDb.auth.getSession();
+                if (session && session.user && session.user.email) {
+                    const userEmail = String(session.user.email).trim();
+                    state = {
+                        isOperator: false,
+                        isSignedIn: true,
+                        tier: 'free',
+                        remaining: billing.FREE_LIMIT,
+                        limit: billing.FREE_LIMIT,
+                        used: 0,
+                        email: userEmail
+                    };
+                    try {
+                        const resp = await fetch(`${QUOTA_API_ENDPOINT}?email=${encodeURIComponent(userEmail)}`, {
+                            method: 'GET',
+                            headers: { 'Accept': 'application/json' }
+                        });
+                        if (resp.ok) {
+                            const data = await resp.json();
+                            state = billing.parseQuotaSnapshot(data, state);
+                        }
+                    } catch (e) {}
+                    if (!state.isOperator) {
+                        try {
+                            const { data: subRow } = await activeDb
+                                .from('ai_subscriptions')
+                                .select('plan_tier, status, query_limit, queries_used')
+                                .eq('user_email', userEmail.toLowerCase())
+                                .maybeSingle();
+                            if (subRow && String(subRow.plan_tier || '').toLowerCase() === 'operator' && String(subRow.status || 'active').toLowerCase() !== 'canceled') {
+                                const limit = Number(subRow.query_limit || billing.OPERATOR_LIMIT);
+                                const used = Number(subRow.queries_used || 0);
+                                state = {
+                                    ...state,
+                                    isOperator: true,
+                                    tier: 'operator',
+                                    limit: limit,
+                                    used: used,
+                                    remaining: Math.max(0, limit - used)
+                                };
+                            }
+                        } catch (e) {}
+                    }
+                }
+            }
+        } catch (e) {}
+        propQuotaState = state;
+        updatePropQuotaBadge();
+        return state;
+    }
+
+    function updatePropQuotaBadge() {
+        const state = propQuotaState || getBillingEngine().getGuestQuotaState();
+        const badge = document.getElementById('prop-ai-quota-badge');
+        if (!badge) return;
+        badge.textContent = state.isOperator
+            ? `⚡ OPERATOR • ${state.remaining} / ${state.limit} LEFT`
+            : `⚡ FREE • ${state.remaining} / ${state.limit} LEFT`;
+        badge.className = state.isOperator
+            ? 'font-mono text-[10px] font-bold uppercase text-emerald-300'
+            : (state.remaining === 0 ? 'font-mono text-[10px] font-bold uppercase text-redAccent' : 'font-mono text-[10px] font-bold uppercase text-amber-300');
+    }
+
+    function appendPropAiStreamNode(htmlContent) {
+        const stream = document.getElementById('prop-ai-stream');
+        if (!stream) return null;
+        stream.classList.remove('hidden');
+        stream.classList.add('flex');
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = htmlContent;
+        const el = wrapper.firstElementChild;
+        stream.appendChild(el);
+        stream.scrollTop = stream.scrollHeight;
+        return el;
+    }
+
+    function renderPropPaywallResponse(attemptedQuestion) {
+        const state = propQuotaState || getBillingEngine().getGuestQuotaState();
+        if (attemptedQuestion) {
+            appendPropAiStreamNode(
+                '<div class="self-end max-w-[90%] bg-cyanAccent/15 border border-cyanAccent/40 rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-xs font-mono text-white">' +
+                    '<div class="text-[9px] text-cyanAccent uppercase tracking-widest mb-0.5">OPERATOR_PROMPT //</div>' +
+                    '<div>' + escapeHtml(attemptedQuestion) + '</div>' +
+                '</div>'
+            );
+        }
+        const paywall = getBillingEngine().buildPaywallCardData(state);
+        appendPropAiStreamNode(
+            '<div class="w-full bg-slate-950/90 border border-amber-400/50 rounded-2xl p-4 shadow-[0_0_24px_rgba(245,158,11,0.18)]" data-ai-paywall-card="true">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2.5 border-b border-white/10">' +
+                    '<div class="flex items-center gap-2">' +
+                        '<span class="text-amber-300 text-sm">⚡</span>' +
+                        '<span class="font-heading font-black text-xs sm:text-sm text-white uppercase tracking-wide">' + escapeHtml(paywall.headline) + '</span>' +
+                    '</div>' +
+                    '<span class="px-2 py-0.5 rounded-full bg-redAccent/20 border border-redAccent/45 font-mono font-bold text-[9px] text-redAccent uppercase">' + escapeHtml(paywall.limitLabel) + '</span>' +
+                '</div>' +
+                '<p class="font-mono text-xs text-slate-300 leading-relaxed mb-3.5">' + escapeHtml(paywall.copy) + '</p>' +
+                '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">' +
+                    '<a href="' + escapeHtml(paywall.checkoutUrl) + '" target="_blank" rel="noopener noreferrer" data-stripe-operator-cta="true" class="flex-1 py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-cyanAccent via-emerald-400 to-neon hover:brightness-110 text-background font-heading font-black text-[11px] uppercase tracking-wider text-center shadow-[0_0_20px_rgba(6,182,212,0.35)] transition-all no-underline">' +
+                        escapeHtml(paywall.ctaLabel) +
+                    '</a>' +
+                    (paywall.showSignInBtn
+                        ? '<button type="button" onclick="if(typeof window.openAuthModal === \'function\'){ window.openAuthModal(\'signin\'); }" class="py-2.5 px-3.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono font-bold text-[11px] uppercase tracking-wider transition-all cursor-pointer">SIGN IN</button>'
+                        : '') +
+                '</div>' +
+            '</div>'
+        );
+    }
+
+    async function submitPropAiQuery(questionText) {
+        if (propAiInFlight || !modalSelectedPlayer) return;
+        const cleanQuestion = String(questionText || '').trim();
+        if (!cleanQuestion) return;
+
+        const billing = getBillingEngine();
+        if (!propQuotaState) await refreshPropQuotaState();
+        if (!propQuotaState.isSignedIn) {
+            propQuotaState = billing.getGuestQuotaState();
+            updatePropQuotaBadge();
+        }
+
+        const input = document.getElementById('prop-ai-input');
+        const submitBtn = document.getElementById('prop-ai-submit-btn');
+
+        if (propQuotaState.remaining <= 0) {
+            if (input) input.value = '';
+            renderPropPaywallResponse(cleanQuestion);
+            return;
+        }
+
+        if (input) input.value = '';
+        propAiInFlight = true;
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'THINKING...';
+        }
+
+        appendPropAiStreamNode(
+            '<div class="self-end max-w-[90%] bg-cyanAccent/15 border border-cyanAccent/40 rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-xs font-mono text-white animate-fade-in">' +
+                '<div class="text-[9px] text-cyanAccent uppercase tracking-widest mb-0.5">PROP_PROMPT // ' + escapeHtml(modalSelectedPlayer.team_abbr) + '</div>' +
+                '<div>' + escapeHtml(cleanQuestion) + '</div>' +
+            '</div>'
+        );
+
+        const loadingNode = appendPropAiStreamNode(
+            '<div class="self-start w-full bg-black/65 border border-white/10 rounded-xl p-3 font-mono text-xs text-cyanAccent">' +
+                '<div class="flex items-center gap-2">' +
+                    '<span class="w-2 h-2 rounded-full bg-cyanAccent animate-ping"></span>' +
+                    '<span>&gt; SYNTHESIZING ' + escapeHtml(modalSelectedPlayer.player_name.toUpperCase()) + ' PROP ANGLE<span class="cursor-blink">_</span></span>' +
+                '</div>' +
+            '</div>'
+        );
+
+        const fullContextPrompt = buildPropContextPrompt(modalSelectedPlayer, cleanQuestion);
+
+        try {
+            const response = await fetch(QUERY_API_ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    prompt: fullContextPrompt,
+                    user_email: propQuotaState.email || null
+                })
+            });
+
+            const data = await response.json().catch(function () { return null; });
+            if (loadingNode) loadingNode.remove();
+
+            const isQuotaExceeded =
+                response.status === 402 ||
+                (data && (data.error === 'QUOTA_EXCEEDED' || data.code === 'QUOTA_EXCEEDED' || data.status === 'blocked'));
+
+            if (isQuotaExceeded) {
+                propQuotaState = (data && data.quota)
+                    ? billing.parseQuotaSnapshot(data.quota, propQuotaState)
+                    : { ...propQuotaState, remaining: 0 };
+                updatePropQuotaBadge();
+                if (typeof window.detectUserQuotaTier === 'function') window.detectUserQuotaTier();
+                renderPropPaywallResponse(null);
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error((data && (data.error || data.message)) || ('HTTP ' + response.status));
+            }
+
+            if (data && data.quota) {
+                propQuotaState = billing.parseQuotaSnapshot(data.quota, propQuotaState);
+            } else if (!propQuotaState.isSignedIn) {
+                billing.incrementGuestQueriesUsed();
+                propQuotaState = billing.getGuestQuotaState();
+            } else {
+                propQuotaState = { ...propQuotaState, remaining: Math.max(0, propQuotaState.remaining - 1) };
+            }
+            updatePropQuotaBadge();
+            if (typeof window.detectUserQuotaTier === 'function') window.detectUserQuotaTier();
+
+            const replyText = (data && (data.reply || data.response || (data.node_response && (data.node_response.response || data.node_response.insights)))) || null;
+            if (replyText) {
+                appendPropAiStreamNode(
+                    '<div class="self-start w-full bg-studio/90 border border-cyanAccent/35 rounded-2xl p-4 shadow-lg">' +
+                        '<div class="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-white/10">' +
+                            '<div class="flex items-center gap-2">' +
+                                '<span class="w-2 h-2 rounded-full bg-neon"></span>' +
+                                '<span class="font-mono text-[10px] font-bold text-cyanAccent uppercase tracking-widest">TERMINAL AI // PROP BRIEFING</span>' +
+                            '</div>' +
+                            '<span class="font-mono text-[9px] text-slate-500 uppercase">25G VERIFIED</span>' +
+                        '</div>' +
+                        '<div class="font-mono text-xs text-slate-200 leading-relaxed space-y-2">' + formatTerminalText(replyText) + '</div>' +
+                    '</div>'
+                );
+            } else {
+                appendPropAiStreamNode(
+                    '<div class="self-start w-full bg-black/70 border border-amber-400/40 rounded-xl p-3 font-mono text-xs text-amber-300">' +
+                        'Terminal AI returned an empty payload. Please try your question again.' +
+                    '</div>'
+                );
+            }
+        } catch (err) {
+            if (loadingNode) loadingNode.remove();
+            appendPropAiStreamNode(
+                '<div class="self-start w-full bg-black/70 border border-redAccent/45 rounded-xl p-3 font-mono text-xs text-redAccent">' +
+                    'Unable to reach Terminal AI right now. Query was not deducted from your quota.' +
+                '</div>'
+            );
+        } finally {
+            propAiInFlight = false;
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'ASK AI';
+            }
+        }
+    }
+
+    function renderModalOpponentAndLog() {
+        if (!modalSelectedPlayer) return;
+        const p = modalSelectedPlayer;
+        const splitsEl = document.getElementById('prop-modal-opp-splits');
+        const tbody = document.getElementById('prop-modal-gamelog-body');
+        const quickBtn = document.getElementById('prop-modal-quick-opp-btn');
+
+        if (quickBtn && !quickBtn.classList.contains('hidden')) {
+            const targetOpp = quickBtn.getAttribute('data-opp-abbr');
+            const isQuickActive = targetOpp && modalOpponentFilter === targetOpp;
+            quickBtn.className = isQuickActive
+                ? 'px-2.5 py-1 rounded-lg bg-cyanAccent text-background border border-cyanAccent font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer'
+                : 'px-2.5 py-1 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/45 font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer';
+        }
+
+        const splits = computeOpponentSplits(p.gamelog_json, modalOpponentFilter);
+        if (splitsEl) {
+            if (modalOpponentFilter !== 'ALL' && splits.gp > 0) {
+                splitsEl.classList.remove('hidden');
+                splitsEl.innerHTML =
+                    '<div class="bg-slate-950/80 border border-cyanAccent/35 rounded-xl p-2 text-center">' +
+                        '<div class="font-mono text-[8.5px] text-cyanAccent uppercase">VS ' + escapeHtml(modalOpponentFilter) + ' GP</div>' +
+                        '<div class="font-mono font-black text-xs text-white mt-0.5">' + splits.gp + '</div>' +
+                    '</div>' +
+                    '<div class="bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
+                        '<div class="font-mono text-[8.5px] text-slate-400 uppercase">PPG</div>' +
+                        '<div class="font-mono font-black text-xs text-neon mt-0.5">' + splits.ppg.toFixed(1) + '</div>' +
+                    '</div>' +
+                    '<div class="bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
+                        '<div class="font-mono text-[8.5px] text-slate-400 uppercase">RPG</div>' +
+                        '<div class="font-mono font-black text-xs text-cyanAccent mt-0.5">' + splits.rpg.toFixed(1) + '</div>' +
+                    '</div>' +
+                    '<div class="bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
+                        '<div class="font-mono text-[8.5px] text-slate-400 uppercase">APG</div>' +
+                        '<div class="font-mono font-black text-xs text-purple-300 mt-0.5">' + splits.apg.toFixed(1) + '</div>' +
+                    '</div>' +
+                    '<div class="col-span-2 sm:col-span-1 bg-slate-950/80 border border-white/10 rounded-xl p-2 text-center">' +
+                        '<div class="font-mono text-[8.5px] text-slate-400 uppercase">FG%</div>' +
+                        '<div class="font-mono font-black text-xs text-white mt-0.5">' + splits.fgPct.toFixed(1) + '%</div>' +
+                    '</div>';
+            } else {
+                splitsEl.classList.add('hidden');
+                splitsEl.innerHTML = '';
+            }
+        }
+
+        if (!tbody) return;
+        if (splits.games.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="10" class="px-3 py-6 text-center text-slate-500">No games found for this filter.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = splits.games.map(function (g) {
+            const cleared = toNum(g.pts, 0) > p.benchmark_pts_line;
+            const rowAccent = cleared
+                ? 'border-l-2 border-l-neon bg-emerald-500/[0.06] hover:bg-emerald-500/[0.12]'
+                : 'hover:bg-white/[0.04]';
+            const ptsCls = cleared ? 'text-neon font-black' : 'text-white font-bold';
+
+            return (
+                '<tr class="' + rowAccent + ' transition-colors">' +
+                    '<td class="px-2.5 py-2 whitespace-nowrap text-slate-300">' + escapeHtml(formatShortDate(g.date)) + '</td>' +
+                    '<td class="px-2 py-2 whitespace-nowrap font-bold text-cyanAccent">' + escapeHtml(g.opp || '—') + '</td>' +
+                    '<td class="px-2 py-2 text-right tabular-nums ' + ptsCls + '">' + g.pts + '</td>' +
+                    '<td class="px-2 py-2 text-right tabular-nums">' + g.reb + '</td>' +
+                    '<td class="px-2 py-2 text-right tabular-nums">' + g.ast + '</td>' +
+                    '<td class="px-2 py-2 text-right tabular-nums text-slate-300">' + g.stl + '</td>' +
+                    '<td class="px-2 py-2 text-right tabular-nums text-slate-300">' + g.blk + '</td>' +
+                    '<td class="px-2 py-2 text-right tabular-nums text-slate-300">' + toNum(g.fg_pct, 0).toFixed(1) + '%</td>' +
+                    '<td class="px-2 py-2 text-right tabular-nums text-slate-300">' + toNum(g.tp_pct, 0).toFixed(1) + '%</td>' +
+                    '<td class="px-2.5 py-2 text-right tabular-nums text-slate-400">' + g.min + '</td>' +
+                '</tr>'
+            );
+        }).join('');
+    }
+
+    function populatePropModal(player) {
+        const modal = ensurePropModalMounted();
+        const panel = document.getElementById('player-prop-panel');
+        modalSelectedPlayer = player;
+        modalOpponentFilter = 'ALL';
+
+        const avatarSlot = document.getElementById('prop-modal-avatar-slot');
+        const teamPosEl = document.getElementById('prop-modal-team-pos');
+        const formPillEl = document.getElementById('prop-modal-form-pill');
+        const oppPillEl = document.getElementById('prop-modal-opp-pill');
+        const nameEl = document.getElementById('prop-modal-player-name');
+
+        if (avatarSlot) avatarSlot.innerHTML = renderPlayerAvatarHtml(player, 'w-14 h-14');
+        if (teamPosEl) teamPosEl.textContent = `${player.team_abbr} • ${player.position}`;
+        if (formPillEl) {
+            const fm = getFormBadgeMeta(player.form_score);
+            formPillEl.innerHTML = '<span class="px-2 py-0.5 rounded-md border font-mono text-[10px] font-black uppercase tracking-wider ' + fm.cls + '">' + escapeHtml(fm.label) + '</span>';
+        }
+        if (oppPillEl) {
+            oppPillEl.innerHTML = player.opponent_abbr
+                ? '<span class="px-2 py-0.5 rounded-md bg-cyanAccent/15 border border-cyanAccent/45 font-mono text-[10px] font-black uppercase tracking-wider text-cyanAccent">TONIGHT vs. ' + escapeHtml(player.opponent_abbr) + '</span>'
+                : '<span class="px-2 py-0.5 rounded-md bg-white/5 border border-white/10 font-mono text-[10px] uppercase tracking-wider text-slate-400">NO GAME TONIGHT</span>';
+        }
+        if (nameEl) nameEl.textContent = player.player_name;
+
+        const setTxt = function (id, val) {
+            const el = document.getElementById(id);
+            if (el) el.textContent = val;
+        };
+        setTxt('prop-stat-season-ppg', player.season_ppg.toFixed(1));
+        setTxt('prop-stat-l5-ppg', player.l5_ppg.toFixed(1));
+        setTxt('prop-stat-mpg', player.mpg.toFixed(1));
+        setTxt('prop-stat-fg-pct', `${player.fg_pct.toFixed(1)}%`);
+        setTxt('prop-stat-expected-pts', player.expected_pts.toFixed(1));
+        setTxt('prop-ai-player-label', `${player.player_name} (${player.team_abbr})`);
+
+        const chronological = sortGameLogChronological(player.gamelog_json);
+        const ptsSlot = document.getElementById('prop-pts-chart-slot');
+        const rebAstSlot = document.getElementById('prop-reb-ast-chart-slot');
+        if (ptsSlot) {
+            ptsSlot.innerHTML = buildPointsChartSvg(chronological, player.benchmark_pts_line);
+            bindChartTooltips(ptsSlot);
+        }
+        if (rebAstSlot) {
+            rebAstSlot.innerHTML = buildRebAstChartSvg(chronological);
+            bindChartTooltips(rebAstSlot);
+        }
+
+        const insightsList = document.getElementById('prop-smart-insights-list');
+        if (insightsList) {
+            const deltaSign = player.pts_trend_delta >= 0 ? '+' : '';
+            const trendPhrase = player.pts_trend_delta >= 0 ? 'trending up' : 'cooling off';
+            const bullets = [
+                `Form score ${player.form_score}/100 (${trendPhrase} ${deltaSign}${player.pts_trend_delta.toFixed(1)} PTS vs season)`,
+                `Averaging ${player.season_ppg.toFixed(1)} / ${player.season_rpg.toFixed(1)} / ${player.season_apg.toFixed(1)} on ${player.fg_pct.toFixed(1)}% FG`,
+                `Model projects ${player.expected_pts.toFixed(1)} PTS / ${player.expected_reb.toFixed(1)} REB / ${player.expected_ast.toFixed(1)} AST next game`
+            ];
+            insightsList.innerHTML = bullets.map(function (b) {
+                return '<li class="flex items-start gap-2"><span class="text-neon font-bold shrink-0">›</span><span>' + escapeHtml(b) + '</span></li>';
+            }).join('');
+        }
+
+        setTxt('prop-gauge-expected', `EXPECTED ${player.expected_pts.toFixed(1)} PTS`);
+        setTxt('prop-gauge-over-label', `OVER ${player.benchmark_pts_line.toFixed(1)} (${player.over_pts_prob}%)`);
+        setTxt('prop-gauge-under-label', `UNDER ${player.benchmark_pts_line.toFixed(1)} (${player.under_pts_prob}%)`);
+        const overBar = document.getElementById('prop-gauge-over-bar');
+        const underBar = document.getElementById('prop-gauge-under-bar');
+        if (overBar) overBar.style.width = `${player.over_pts_prob}%`;
+        if (underBar) underBar.style.width = `${player.under_pts_prob}%`;
+        setTxt('prop-gauge-sub', player.opponent_abbr
+            ? `Opponent-adjusted projection calibrated for tonight's matchup vs. ${player.opponent_abbr}.`
+            : 'Baseline model projection from weighted season and L5 efficiency splits.');
+
+        // Opponent dropdown & quick opp pill
+        const oppSelect = document.getElementById('prop-modal-opp-select');
+        const quickOppBtn = document.getElementById('prop-modal-quick-opp-btn');
+        const uniqueOpps = Array.from(new Set(player.gamelog_json.map(function (g) { return g.opp; }).filter(Boolean))).sort();
+        if (oppSelect) {
+            oppSelect.innerHTML = '<option value="ALL">All Recent Games (' + player.gamelog_json.length + ')</option>' +
+                uniqueOpps.map(function (opp) {
+                    return '<option value="' + escapeHtml(opp) + '">vs. ' + escapeHtml(opp) + '</option>';
+                }).join('');
+            oppSelect.value = 'ALL';
+        }
+        if (quickOppBtn) {
+            if (player.opponent_abbr && uniqueOpps.includes(player.opponent_abbr)) {
+                quickOppBtn.setAttribute('data-opp-abbr', player.opponent_abbr);
+                quickOppBtn.textContent = `Filter vs. ${player.opponent_abbr}`;
+                quickOppBtn.classList.remove('hidden');
+            } else {
+                quickOppBtn.removeAttribute('data-opp-abbr');
+                quickOppBtn.classList.add('hidden');
+            }
+        }
+
+        renderModalOpponentAndLog();
+
+        const stream = document.getElementById('prop-ai-stream');
+        if (stream) {
+            stream.innerHTML = '';
+            stream.classList.add('hidden');
+            stream.classList.remove('flex');
+        }
+        const scrollBody = document.getElementById('prop-modal-scroll-body');
+        if (scrollBody) scrollBody.scrollTop = 0;
+
+        refreshPropQuotaState();
+
+        modal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        requestAnimationFrame(function () {
+            modal.classList.remove('opacity-0');
+            if (panel) panel.classList.remove('translate-x-full');
+        });
+    }
+
+    async function openPlayerPropModal(athleteIdOrName, optionalTeamAbbr) {
+        if (!athleteIdOrName) return false;
+        let list = cachedPlayers;
+        if (!Array.isArray(list)) {
+            list = await fetchPlayerProps(false);
+        }
+        const player = findPlayerByIdentifier(list, athleteIdOrName, optionalTeamAbbr);
+        if (!player) return false;
+        populatePropModal(player);
+        return true;
+    }
+
+    function closePlayerPropModal() {
+        const modal = document.getElementById('player-prop-modal');
+        const panel = document.getElementById('player-prop-panel');
+        if (!modal) return;
+        modalSelectedPlayer = null;
+        modal.classList.add('opacity-0');
+        if (panel) panel.classList.add('translate-x-full');
+        setTimeout(function () {
+            modal.classList.add('hidden');
+            document.body.style.overflow = '';
+        }, 240);
+    }
+
+    // ============================================================
+    // RENDER LIVE NBA TRANSACTIONS WIRE SUB-VIEW
+    // ============================================================
+    function ensureTransactionsShell() {
+        const root = document.getElementById('fo-subview-transactions');
+        if (!root) return null;
+        if (txShellRendered && document.getElementById('tx-cards-grid')) return root;
+
+        const allTeamOptions = Object.keys(NBA_TEAM_IDS).sort().map(function (abbr) {
+            return '<option value="' + abbr + '">' + abbr + '</option>';
+        }).join('');
+
+        root.innerHTML =
+            '<section class="sticky top-20 z-30 bg-background/90 backdrop-blur-xl border border-white/10 rounded-2xl p-3 sm:p-4 shadow-xl">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2.5">' +
+                    '<div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Transactions Category Filter">' +
+                        '<button type="button" data-tx-cat="ALL" class="tx-cat-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white text-background transition-all cursor-pointer">ALL</button>' +
+                        '<button type="button" data-tx-cat="TRADES" class="tx-cat-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-cyanAccent/10 text-cyanAccent border border-cyanAccent/30 hover:bg-cyanAccent/20 transition-all cursor-pointer">TRADES</button>' +
+                        '<button type="button" data-tx-cat="SIGNINGS" class="tx-cat-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-300 border border-emerald-400/30 hover:bg-emerald-500/20 transition-all cursor-pointer">SIGNINGS</button>' +
+                        '<button type="button" data-tx-cat="WAIVERS" class="tx-cat-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-rose-500/10 text-rose-300 border border-rose-400/30 hover:bg-rose-500/20 transition-all cursor-pointer">WAIVERS</button>' +
+                    '</div>' +
+                    '<div class="flex items-center gap-2 w-full sm:w-auto">' +
+                        '<label for="tx-team-select" class="font-mono text-[10px] uppercase tracking-widest text-slate-400 shrink-0">TEAM</label>' +
+                        '<select id="tx-team-select" class="w-full sm:w-44 bg-black/60 border border-white/15 focus:border-cyanAccent rounded-xl px-3 py-1.5 font-mono text-xs text-white focus:outline-none cursor-pointer">' +
+                            '<option value="ALL">All Teams</option>' +
+                            allTeamOptions +
+                        '</select>' +
+                    '</div>' +
+                '</div>' +
+            '</section>' +
+            '<div id="tx-loading-skeleton" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">' +
+                '<div class="h-28 rounded-2xl bg-studio/50 border border-white/10 animate-pulse"></div>' +
+                '<div class="h-28 rounded-2xl bg-studio/50 border border-white/10 animate-pulse"></div>' +
+            '</div>' +
+            '<div id="tx-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>' +
+            '<div id="tx-empty-state" class="hidden bg-studio/50 border border-white/10 rounded-2xl p-8 text-center">' +
+                '<div id="tx-empty-title" class="font-mono text-xs uppercase tracking-widest text-amber-300 mb-2">NO MATCHING TRANSACTIONS</div>' +
+                '<p id="tx-empty-desc" class="font-mono text-xs text-slate-400 mb-4">Adjust category or team filter to view recent NBA transactions.</p>' +
+                '<button type="button" id="tx-reset-btn" class="px-4 py-2 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">RESET FILTERS</button>' +
+            '</div>';
+
+        txShellRendered = true;
+        bindTransactionsEvents();
+        return root;
+    }
+
+    function syncTransactionsToolbarStyles() {
+        document.querySelectorAll('.tx-cat-btn').forEach(function (btn) {
+            const cat = btn.getAttribute('data-tx-cat');
+            const isActive = cat === txFilters.category;
+            if (cat === 'ALL') {
+                btn.className = isActive
+                    ? 'tx-cat-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white text-background transition-all cursor-pointer'
+                    : 'tx-cat-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-white/5 text-slate-300 hover:text-white border border-white/10 transition-all cursor-pointer';
+            } else if (cat === 'TRADES') {
+                btn.className = isActive
+                    ? 'tx-cat-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-cyanAccent text-background shadow-[0_0_12px_rgba(6,182,212,0.35)] transition-all cursor-pointer'
+                    : 'tx-cat-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-cyanAccent/10 text-cyanAccent border border-cyanAccent/30 hover:bg-cyanAccent/20 transition-all cursor-pointer';
+            } else if (cat === 'SIGNINGS') {
+                btn.className = isActive
+                    ? 'tx-cat-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-neon text-background shadow-[0_0_12px_rgba(57,255,20,0.35)] transition-all cursor-pointer'
+                    : 'tx-cat-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-300 border border-emerald-400/30 hover:bg-emerald-500/20 transition-all cursor-pointer';
+            } else {
+                btn.className = isActive
+                    ? 'tx-cat-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-rose-400 text-background shadow-[0_0_12px_rgba(244,63,94,0.35)] transition-all cursor-pointer'
+                    : 'tx-cat-btn px-3 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider bg-rose-500/10 text-rose-300 border border-rose-400/30 hover:bg-rose-500/20 transition-all cursor-pointer';
+            }
+        });
+    }
+
+    function bindTransactionsEvents() {
+        document.querySelectorAll('.tx-cat-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                txFilters.category = btn.getAttribute('data-tx-cat') || 'ALL';
+                syncTransactionsToolbarStyles();
+                renderTransactionsGrid();
+            });
+        });
+        const teamSel = document.getElementById('tx-team-select');
+        if (teamSel) {
+            teamSel.addEventListener('change', function () {
+                txFilters.team = teamSel.value || 'ALL';
+                renderTransactionsGrid();
+            });
+        }
+        const resetBtn = document.getElementById('tx-reset-btn');
+        if (resetBtn) {
+            resetBtn.addEventListener('click', function () {
+                if (transactionsLoadError) {
+                    loadNbaTransactionsView(true);
+                    return;
+                }
+                txFilters = { category: 'ALL', team: 'ALL' };
+                if (teamSel) teamSel.value = 'ALL';
+                syncTransactionsToolbarStyles();
+                renderTransactionsGrid();
+            });
+        }
+    }
+
+    function renderTransactionsGrid() {
+        const grid = document.getElementById('tx-cards-grid');
+        const emptyEl = document.getElementById('tx-empty-state');
+        const skel = document.getElementById('tx-loading-skeleton');
+        if (skel) skel.classList.add('hidden');
+        if (!grid || !emptyEl) return;
+
+        if (transactionsLoadError && (!cachedTransactions || cachedTransactions.length === 0)) {
+            grid.classList.add('hidden');
+            grid.innerHTML = '';
+            const t = document.getElementById('tx-empty-title');
+            const d = document.getElementById('tx-empty-desc');
+            const btn = document.getElementById('tx-reset-btn');
+            if (t) t.textContent = 'LIVE TRANSACTIONS FEED UNAVAILABLE';
+            if (d) d.textContent = `${transactionsLoadError} — try refreshing shortly.`;
+            if (btn) btn.textContent = 'RETRY FEED';
+            emptyEl.classList.remove('hidden');
+            return;
+        }
+
+        const list = filterTransactions(cachedTransactions || [], txFilters);
+        if (list.length === 0) {
+            grid.classList.add('hidden');
+            grid.innerHTML = '';
+            const t = document.getElementById('tx-empty-title');
+            const d = document.getElementById('tx-empty-desc');
+            const btn = document.getElementById('tx-reset-btn');
+            if (t) t.textContent = 'NO MATCHING TRANSACTIONS';
+            if (d) d.textContent = 'Adjust category or team filter to view recent NBA transactions.';
+            if (btn) btn.textContent = 'RESET FILTERS';
+            emptyEl.classList.remove('hidden');
+            return;
+        }
+
+        emptyEl.classList.add('hidden');
+        grid.classList.remove('hidden');
+
+        grid.innerHTML = list.map(function (tx) {
+            let badgeCls = 'bg-slate-500/15 border-slate-400/35 text-slate-300';
+            if (tx.category === 'TRADE') {
+                badgeCls = 'bg-cyanAccent/15 border-cyanAccent/45 text-cyanAccent';
+            } else if (tx.category === 'SIGNING') {
+                badgeCls = 'bg-neon/15 border-neon/45 text-neon';
+            } else if (tx.category === 'WAIVER') {
+                badgeCls = 'bg-rose-500/15 border-rose-400/45 text-rose-300';
+            }
+
+            let dateDisplay = 'RECENT';
+            if (tx.date) {
+                const d = new Date(tx.date);
+                if (!isNaN(d.getTime())) {
+                    dateDisplay = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                }
+            }
+
+            return (
+                '<article class="bg-studio/65 backdrop-blur-xl border border-white/10 hover:border-white/20 rounded-2xl p-4 flex items-start gap-3.5 shadow-lg transition-all">' +
+                    '<div class="w-11 h-11 rounded-xl bg-black/60 border border-white/15 flex items-center justify-center shrink-0 overflow-hidden">' +
+                        (tx.team_logo
+                            ? '<img src="' + escapeHtml(tx.team_logo) + '" alt="' + escapeHtml(tx.team_abbr) + '" loading="lazy" class="w-8 h-8 object-contain" onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.style.display=\'block\';"><span style="display:none;" class="font-heading font-black text-xs text-slate-200">' + escapeHtml(tx.team_abbr) + '</span>'
+                            : '<span class="font-heading font-black text-xs text-slate-200">' + escapeHtml(tx.team_abbr) + '</span>') +
+                    '</div>' +
+                    '<div class="min-w-0 flex-1 space-y-1.5">' +
+                        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                            '<div class="flex items-center gap-2 min-w-0">' +
+                                '<span class="font-heading font-bold text-xs text-white truncate">' + escapeHtml(tx.team_name) + '</span>' +
+                                '<span class="font-mono text-[10px] text-slate-400 uppercase">' + escapeHtml(dateDisplay) + '</span>' +
+                            '</div>' +
+                            '<span class="px-2 py-0.5 rounded-md border font-mono text-[9px] font-black uppercase tracking-wider shrink-0 ' + badgeCls + '">' + escapeHtml(tx.category) + '</span>' +
+                        '</div>' +
+                        '<p class="text-xs sm:text-sm text-slate-200 leading-relaxed">' + escapeHtml(tx.description) + '</p>' +
+                    '</div>' +
+                '</article>'
+            );
+        }).join('');
+    }
+
+    async function loadNbaTransactionsView(forceReload) {
+        ensureTransactionsShell();
+        const skel = document.getElementById('tx-loading-skeleton');
+        const grid = document.getElementById('tx-cards-grid');
+        const emptyEl = document.getElementById('tx-empty-state');
+
+        const isExpired = !Array.isArray(cachedTransactions) || (Date.now() - transactionsFetchedAt) >= TRANSACTIONS_CACHE_TTL_MS;
+        if (isExpired || forceReload) {
+            if (skel) skel.classList.remove('hidden');
+            if (grid) grid.classList.add('hidden');
+            if (emptyEl) emptyEl.classList.add('hidden');
+        }
+
+        await fetchNbaTransactions(Boolean(forceReload));
+        syncTransactionsToolbarStyles();
+        renderTransactionsGrid();
+    }
+
+    const playerPropHelpers = {
+        canonicalizeNbaAbbr: canonicalizeNbaAbbr,
+        normalizePositionBucket: normalizePositionBucket,
+        normalizePlayerRow: normalizePlayerRow,
+        computeLeadersStrip: computeLeadersStrip,
+        filterAndSortPlayers: filterAndSortPlayers,
+        findPlayerByIdentifier: findPlayerByIdentifier,
+        sortGameLogChronological: sortGameLogChronological,
+        sortGameLogRecentFirst: sortGameLogRecentFirst,
+        computeOpponentSplits: computeOpponentSplits,
+        buildPointsChartSvg: buildPointsChartSvg,
+        buildRebAstChartSvg: buildRebAstChartSvg,
+        buildPropContextPrompt: buildPropContextPrompt,
+        classifyTransaction: classifyTransaction,
+        normalizeTransaction: normalizeTransaction,
+        filterTransactions: filterTransactions
+    };
+
+    if (typeof window !== 'undefined') {
+        window.loadPlayerPropsView = loadPlayerPropsView;
+        window.loadNbaTransactionsView = loadNbaTransactionsView;
+        window.openPlayerPropModal = openPlayerPropModal;
+        window.closePlayerPropModal = closePlayerPropModal;
+        window.PlayerPropLabHelpers = playerPropHelpers;
+    }
+
+    if (typeof module === 'object' && module.exports) {
+        module.exports = playerPropHelpers;
+    }
+})();

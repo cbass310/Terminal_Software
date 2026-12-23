@@ -245,6 +245,17 @@
                             </button>
                             <span aria-disabled="true" class="px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/10 font-mono text-[10px] uppercase tracking-widest text-slate-500 select-none cursor-not-allowed">MLB • SOON</span>
                         </div>
+                        <div id="nba-subview-switcher" class="flex flex-wrap items-center gap-1.5 mb-3" role="tablist" aria-label="NBA Front Office Sub-Views">
+                            <button type="button" id="fo-subview-btn-teams" data-fo-subview="teams" role="tab" aria-selected="true" class="fo-subview-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-background font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_0_12px_rgba(255,255,255,0.2)] transition-all cursor-pointer">
+                                <span>TEAMS (30)</span>
+                            </button>
+                            <button type="button" id="fo-subview-btn-props" data-fo-subview="props" role="tab" aria-selected="false" class="fo-subview-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/50 text-slate-300 hover:text-cyanAccent font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">
+                                <span>&#128202; PLAYER PROPS</span>
+                            </button>
+                            <button type="button" id="fo-subview-btn-transactions" data-fo-subview="transactions" role="tab" aria-selected="false" class="fo-subview-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-neon/15 border border-white/15 hover:border-neon/50 text-slate-300 hover:text-neon font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">
+                                <span>&#128260; TRANSACTIONS</span>
+                            </button>
+                        </div>
                         <h1 id="front-office-title" class="font-impact text-3xl sm:text-4xl font-black tracking-wide uppercase text-white leading-none">
                             NBA QUANT <span class="bg-gradient-to-r from-cyanAccent via-brand to-neon bg-clip-text text-transparent">FRONT OFFICE</span>
                         </h1>
@@ -272,7 +283,7 @@
                 </div>
 
                 <!-- Quick League Telemetry Strip -->
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-4">
+                <div id="fo-teams-telemetry-strip" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-4">
                     <div class="bg-black/45 border border-white/10 rounded-xl px-3.5 py-2.5">
                         <div class="font-mono text-[9px] uppercase tracking-widest text-slate-400">TEAMS TRACKED</div>
                         <div id="stat-teams-tracked" class="font-mono font-black text-lg sm:text-xl text-white tabular-nums mt-0.5">--</div>
@@ -295,6 +306,8 @@
                     </div>
                 </div>
             </section>
+
+            <div id="fo-subview-teams" class="space-y-5">
 
             <!-- PREVIEW FALLBACK STATUS BANNER -->
             <div id="preview-mode-banner" class="hidden rounded-2xl border border-amber-400/45 bg-amber-500/10 backdrop-blur-md px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-[0_0_20px_rgba(245,158,11,0.12)]">
@@ -382,6 +395,13 @@
                     </button>
                 </div>
             </section>
+            </div>
+
+            <!-- NBA Player Prop & Trend Lab Sub-View -->
+            <div id="fo-subview-props" class="hidden space-y-5 pb-8"></div>
+
+            <!-- Live NBA Transactions Wire Sub-View -->
+            <div id="fo-subview-transactions" class="hidden space-y-5 pb-8"></div>
         </div>
     </main>
 
@@ -607,6 +627,7 @@
     <script src="../assets/js/auth.js"></script>
     <script src="../assets/js/components.js"></script>
     <script src="../assets/js/broadcast-studio.js?v=9"></script>
-    <script src="../assets/js/nba-front-office.js"></script>
+    <script src="../assets/js/player-prop-lab.js?v=1"></script>
+    <script src="../assets/js/nba-front-office.js?v=2"></script>
 </body>
 </html>

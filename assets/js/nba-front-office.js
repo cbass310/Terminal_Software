@@ -670,6 +670,7 @@
     ];
 
     let activeLeague = 'nba';
+    let activeFrontOfficeSubView = 'teams';
     const teamsByLeague = { nba: null, nfl: null, nhl: null };
     const previewFallbackByLeague = { nba: false, nfl: false, nhl: false };
     const loadPromisesByLeague = { nba: null, nfl: null, nhl: null };
@@ -1387,7 +1388,7 @@
         return { leaders, splits, injuries, storylines };
     }
 
-    function renderDossierLeaders(leaders, league) {
+    function renderDossierLeaders(leaders, league, teamAbbr) {
         const container = document.getElementById('dossier-leaders-grid');
         if (!container) return;
 
@@ -1412,15 +1413,42 @@
             ];
         }
 
+        const isNba = !league || league === 'nba';
         container.innerHTML = cards.map(function (card) {
+            const pName = card.data && card.data.name ? String(card.data.name).trim() : '—';
+            const clickable = isNba && pName && pName !== '—';
+            if (clickable) {
+                return (
+                    '<button type="button" data-open-prop-player="' + escapeHtml(pName) + '" data-open-prop-team="' + escapeHtml(teamAbbr || '') + '" ' +
+                        'title="View 25G Props & Trends for ' + escapeHtml(pName) + '" ' +
+                        'class="dossier-leader-prop-btn text-left bg-black/50 hover:bg-cyanAccent/10 border border-white/10 hover:border-cyanAccent/50 rounded-xl p-3 min-w-0 transition-all cursor-pointer group">' +
+                        '<div class="flex items-center justify-between gap-1">' +
+                            '<span class="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400">' + card.label + '</span>' +
+                            '<span class="font-mono text-[8.5px] font-bold text-cyanAccent/80 group-hover:text-cyanAccent uppercase">25G →</span>' +
+                        '</div>' +
+                        '<div class="font-heading font-bold text-xs sm:text-sm text-white group-hover:text-cyanAccent truncate mt-1 transition-colors">' + escapeHtml(pName) + '</div>' +
+                        '<div class="font-mono font-black text-xs tabular-nums mt-0.5 ' + card.accent + '">' + escapeHtml(card.data.value) + '</div>' +
+                    '</button>'
+                );
+            }
             return (
                 '<div class="bg-black/50 border border-white/10 rounded-xl p-3 min-w-0">' +
                     '<div class="font-mono text-[9px] font-bold uppercase tracking-widest text-slate-400">' + card.label + '</div>' +
-                    '<div class="font-heading font-bold text-xs sm:text-sm text-white truncate mt-1">' + escapeHtml(card.data.name) + '</div>' +
+                    '<div class="font-heading font-bold text-xs sm:text-sm text-white truncate mt-1">' + escapeHtml(pName) + '</div>' +
                     '<div class="font-mono font-black text-xs tabular-nums mt-0.5 ' + card.accent + '">' + escapeHtml(card.data.value) + '</div>' +
                 '</div>'
             );
         }).join('');
+
+        container.querySelectorAll('.dossier-leader-prop-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const name = btn.getAttribute('data-open-prop-player');
+                const team = btn.getAttribute('data-open-prop-team');
+                if (name && typeof window.openPlayerPropModal === 'function') {
+                    window.openPlayerPropModal(name, team || undefined);
+                }
+            });
+        });
     }
 
     function renderDossierSplits(splits, league) {
@@ -1908,6 +1936,60 @@
                 btn.textContent = promptText;
             }
         });
+
+        syncSubViewChromeUI();
+    }
+
+    function syncSubViewChromeUI() {
+        const switcher = document.getElementById('nba-subview-switcher');
+        const isNba = activeLeague === 'nba';
+        if (!isNba) {
+            activeFrontOfficeSubView = 'teams';
+        }
+        if (switcher) {
+            switcher.classList.toggle('hidden', !isNba);
+        }
+
+        const effectiveView = isNba ? activeFrontOfficeSubView : 'teams';
+        const teamsTelemetry = document.getElementById('fo-teams-telemetry-strip');
+        const teamsView = document.getElementById('fo-subview-teams');
+        const propsView = document.getElementById('fo-subview-props');
+        const txView = document.getElementById('fo-subview-transactions');
+
+        if (teamsTelemetry) teamsTelemetry.classList.toggle('hidden', effectiveView !== 'teams');
+        if (teamsView) teamsView.classList.toggle('hidden', effectiveView !== 'teams');
+        if (propsView) propsView.classList.toggle('hidden', effectiveView !== 'props');
+        if (txView) txView.classList.toggle('hidden', effectiveView !== 'transactions');
+
+        document.querySelectorAll('.fo-subview-btn').forEach(function (btn) {
+            const viewKey = btn.getAttribute('data-fo-subview');
+            const isActive = viewKey === effectiveView;
+            btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+            if (viewKey === 'teams') {
+                btn.className = isActive
+                    ? 'fo-subview-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-background font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_0_12px_rgba(255,255,255,0.2)] transition-all cursor-pointer'
+                    : 'fo-subview-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-300 hover:text-white font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer';
+            } else if (viewKey === 'props') {
+                btn.className = isActive
+                    ? 'fo-subview-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyanAccent text-background border border-cyanAccent font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(6,182,212,0.35)] transition-all cursor-pointer'
+                    : 'fo-subview-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/50 text-slate-300 hover:text-cyanAccent font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer';
+            } else {
+                btn.className = isActive
+                    ? 'fo-subview-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neon text-background border border-neon font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(57,255,20,0.35)] transition-all cursor-pointer'
+                    : 'fo-subview-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-neon/15 border border-white/15 hover:border-neon/50 text-slate-300 hover:text-neon font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer';
+            }
+        });
+    }
+
+    function setFrontOfficeSubView(nextView) {
+        const clean = (nextView === 'props' || nextView === 'transactions') ? nextView : 'teams';
+        activeFrontOfficeSubView = activeLeague === 'nba' ? clean : 'teams';
+        syncSubViewChromeUI();
+        if (activeFrontOfficeSubView === 'props' && typeof window.loadPlayerPropsView === 'function') {
+            window.loadPlayerPropsView(false);
+        } else if (activeFrontOfficeSubView === 'transactions' && typeof window.loadNbaTransactionsView === 'function') {
+            window.loadNbaTransactionsView(false);
+        }
     }
 
     function syncFilterButtonStyles() {
@@ -2358,7 +2440,7 @@
         if (paywallCopyEl) paywallCopyEl.textContent = cfg.paywallCopy;
 
         const parsedKm = parseKeyMetricsData(team);
-        renderDossierLeaders(parsedKm.leaders, team.league);
+        renderDossierLeaders(parsedKm.leaders, team.league, team.team_abbr);
         renderDossierSplits(parsedKm.splits, team.league);
         renderDossierInjuries(parsedKm.injuries);
         renderDossierStorylines(parsedKm.storylines);
@@ -3070,7 +3152,7 @@
         }).join('');
     }
 
-    function renderComparatorLeadersRowsHtml(kmA, kmB, league) {
+    function renderComparatorLeadersRowsHtml(kmA, kmB, league, abbrA, abbrB) {
         const rows = league === 'nhl'
             ? [
                 { label: 'POINTS', a: kmA.leaders.pts, b: kmB.leaders.pts },
@@ -3089,16 +3171,26 @@
                     { label: 'ASSISTS', a: kmA.leaders.ast, b: kmB.leaders.ast }
                 ]);
 
+        const isNba = !league || league === 'nba';
         return rows.map(function (r) {
+            const nameA = r.a && r.a.name ? String(r.a.name).trim() : '—';
+            const nameB = r.b && r.b.name ? String(r.b.name).trim() : '—';
+            const cellA = (isNba && nameA && nameA !== '—')
+                ? '<button type="button" data-open-prop-player="' + escapeHtml(nameA) + '" data-open-prop-team="' + escapeHtml(abbrA || '') + '" class="compare-leader-prop-btn text-left font-heading font-bold text-[11px] sm:text-xs text-white hover:text-cyanAccent underline decoration-cyanAccent/40 hover:decoration-cyanAccent underline-offset-2 truncate max-w-full cursor-pointer transition-colors">' + escapeHtml(nameA) + '</button>'
+                : '<div class="font-heading font-bold text-[11px] sm:text-xs text-white truncate">' + escapeHtml(nameA) + '</div>';
+            const cellB = (isNba && nameB && nameB !== '—')
+                ? '<button type="button" data-open-prop-player="' + escapeHtml(nameB) + '" data-open-prop-team="' + escapeHtml(abbrB || '') + '" class="compare-leader-prop-btn text-right font-heading font-bold text-[11px] sm:text-xs text-white hover:text-neon underline decoration-neon/40 hover:decoration-neon underline-offset-2 truncate max-w-full cursor-pointer transition-colors ml-auto block">' + escapeHtml(nameB) + '</button>'
+                : '<div class="font-heading font-bold text-[11px] sm:text-xs text-white truncate">' + escapeHtml(nameB) + '</div>';
+
             return (
                 '<div class="grid grid-cols-11 gap-2 items-center bg-black/45 border border-white/10 rounded-xl px-3 py-2">' +
                     '<div class="col-span-4 min-w-0">' +
-                        '<div class="font-heading font-bold text-[11px] sm:text-xs text-white truncate">' + escapeHtml(r.a.name) + '</div>' +
+                        cellA +
                         '<div class="font-mono text-[10px] text-cyanAccent font-bold truncate">' + escapeHtml(r.a.value) + '</div>' +
                     '</div>' +
                     '<div class="col-span-3 text-center font-mono text-[9px] font-black uppercase tracking-widest text-slate-400">' + r.label + '</div>' +
                     '<div class="col-span-4 text-right min-w-0">' +
-                        '<div class="font-heading font-bold text-[11px] sm:text-xs text-white truncate">' + escapeHtml(r.b.name) + '</div>' +
+                        cellB +
                         '<div class="font-mono text-[10px] text-neon font-bold truncate">' + escapeHtml(r.b.value) + '</div>' +
                     '</div>' +
                 '</div>'
@@ -3214,7 +3306,7 @@
                     '<span>STAR LEADERS MATCHUP</span>' +
                     '<span class="text-neon font-bold">' + escapeHtml(teamB.team_abbr) + ' LEADERS</span>' +
                 '</div>' +
-                renderComparatorLeadersRowsHtml(kmA, kmB, teamA.league) +
+                renderComparatorLeadersRowsHtml(kmA, kmB, teamA.league, teamA.team_abbr, teamB.team_abbr) +
             '</div>' +
 
             '<!-- Side-by-Side Injury Watch -->' +
@@ -3228,6 +3320,16 @@
                     '<div class="space-y-1.5">' + renderComparatorInjuriesHtml(kmB.injuries) + '</div>' +
                 '</div>' +
             '</div>';
+
+        container.querySelectorAll('.compare-leader-prop-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const name = btn.getAttribute('data-open-prop-player');
+                const team = btn.getAttribute('data-open-prop-team');
+                if (name && typeof window.openPlayerPropModal === 'function') {
+                    window.openPlayerPropModal(name, team || undefined);
+                }
+            });
+        });
     }
 
     function appendCompareStreamNode(htmlContent) {
@@ -3573,6 +3675,7 @@
         }
 
         activeLeague = nextLeague;
+        activeFrontOfficeSubView = 'teams';
         activeConference = 'ALL';
         activeVerdict = 'ALL';
         playingTonightOnly = false;
@@ -3597,6 +3700,7 @@
         }
         initNbaFrontOffice();
         await setActiveLeague(targetLeague);
+        setFrontOfficeSubView('teams');
         const canonical = canonicalizeTeamAbbr(targetLeague, teamAbbr);
         if (canonical) {
             openTeamDossier(canonical);
@@ -3612,6 +3716,7 @@
         }
         initNbaFrontOffice();
         await setActiveLeague(targetLeague);
+        setFrontOfficeSubView('teams');
         openMatchupComparatorModal(teamAbbrA, teamAbbrB);
     }
 
@@ -3655,6 +3760,13 @@
             btn.addEventListener('click', function () {
                 const targetLeague = btn.getAttribute('data-league-tab');
                 if (targetLeague) setActiveLeague(targetLeague);
+            });
+        });
+
+        document.querySelectorAll('.fo-subview-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const nextView = btn.getAttribute('data-fo-subview');
+                if (nextView) setFrontOfficeSubView(nextView);
             });
         });
 
@@ -3840,6 +3952,7 @@
         window.getNflLogoUrl = getNflLogoUrl;
         window.getNhlLogoUrl = getNhlLogoUrl;
         window.setFrontOfficeLeague = setActiveLeague;
+        window.setFrontOfficeSubView = setFrontOfficeSubView;
         window.initNbaFrontOffice = initNbaFrontOffice;
         window.openNbaTeamDossier = openTeamDossier;
         window.closeNbaTeamDossier = closeTeamDossier;
