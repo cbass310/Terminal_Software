@@ -63,3 +63,24 @@ test('dashboard.html and live-bridge.js wire Broadcast Studio properly', () => {
     assert.match(bridgeJs, /window\.openBroadcastStudio/);
     assert.match(bridgeJs, /\[ &#127897;&#65039; STUDIO \]/);
 });
+
+test('broadcast-studio.js uses native audio, mic pills, and video loop layers without doubled plates', () => {
+    const studioJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'broadcast-studio.js'), 'utf8');
+
+    // Native audio playback without CORS MediaElementSource muting
+    assert.doesNotMatch(studioJs, /createMediaElementSource/);
+    assert.doesNotMatch(studioJs, /<audio[^>]*crossorigin/i);
+    assert.match(studioJs, /audio\.volume\s*=\s*1\.0/);
+
+    // Compact ON MIC / SPEAKING pills without doubled lower-third host plates
+    assert.match(studioJs, /id="bs-pill-marcus"/);
+    assert.match(studioJs, /id="bs-pill-tony"/);
+    assert.doesNotMatch(studioJs, /id="bs-chyron-marcus"/);
+    assert.doesNotMatch(studioJs, /id="bs-chyron-tony"/);
+
+    // Video loops & studio camera motion
+    assert.match(studioJs, /assets\/video\/marcus_speaking\.mp4/);
+    assert.match(studioJs, /assets\/video\/tony_speaking\.mp4/);
+    assert.match(studioJs, /bs-camera-marcus/);
+    assert.match(studioJs, /bs-camera-tony/);
+});

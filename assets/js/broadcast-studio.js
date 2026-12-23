@@ -221,13 +221,12 @@
         isOperator: false,
         userEmail: '',
         previewGateHit: false,
-        analyser: null,
-        audioCtx: null,
-        audioSourceBound: false,
         synthBlobUrl: null,
         rafId: null,
         lastTickMs: 0,
-        deskImageFailed: false
+        deskImageFailed: false,
+        marcusVideoFailed: false,
+        tonyVideoFailed: false
     };
 
     function detectStripeCheckoutUrl(email) {
@@ -297,8 +296,8 @@
 
     /**
      * Build a silent/subtle studio-pad WAV Blob URL of `durationSec` seconds so
-     * HTML5 <audio crossorigin="anonymous"> provides real currentTime, seeking,
-     * and Web Audio analyser integration even when no external audioUrl is passed.
+     * native HTML5 <audio> provides real currentTime, seeking,
+     * and speaker-cadence waveform sync even when no external audioUrl is passed.
      */
     function createSyntheticStudioAudioUrl(durationSec) {
         if (typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
@@ -350,17 +349,43 @@
         const style = document.createElement('style');
         style.id = 'broadcast-studio-styles';
         style.textContent = `
-            @keyframes bsWaveIdle {
-                0%, 100% { transform: scaleY(0.28); opacity: 0.45; }
-                50% { transform: scaleY(0.95); opacity: 0.95; }
+            @keyframes bsCameraBreathe {
+                0%, 100% { transform: scale(1.02) translate3d(0px, 0px, 0); }
+                50% { transform: scale(1.045) translate3d(0px, -2px, 0); }
             }
-            .bs-speaker-active {
-                border-color: rgba(57, 255, 20, 0.85) !important;
-                box-shadow: 0 0 18px rgba(57, 255, 20, 0.38), inset 0 0 12px rgba(6, 182, 212, 0.22);
+            .bs-camera-layer {
+                transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
+                transform-origin: center center;
+                will-change: transform;
+            }
+            .bs-camera-marcus {
+                transform: scale(1.055) translate3d(1.4%, 0.6%, 0);
+            }
+            .bs-camera-tony {
+                transform: scale(1.055) translate3d(-1.4%, 0.6%, 0);
+            }
+            .bs-camera-live-ambient {
+                animation: bsCameraBreathe 9s ease-in-out infinite;
+            }
+            .bs-mic-pill-active-marcus {
+                border-color: rgba(6, 182, 212, 0.9) !important;
+                background: rgba(6, 182, 212, 0.24) !important;
+                color: #ecfeff !important;
+                box-shadow: 0 0 18px rgba(6, 182, 212, 0.55), 0 0 8px rgba(57, 255, 20, 0.35);
                 opacity: 1 !important;
+                transform: scale(1.04);
             }
-            .bs-speaker-dim {
-                opacity: 0.72;
+            .bs-mic-pill-active-tony {
+                border-color: rgba(57, 255, 20, 0.9) !important;
+                background: rgba(57, 255, 20, 0.2) !important;
+                color: #f0fdf4 !important;
+                box-shadow: 0 0 18px rgba(57, 255, 20, 0.5), 0 0 8px rgba(6, 182, 212, 0.3);
+                opacity: 1 !important;
+                transform: scale(1.04);
+            }
+            .bs-mic-pill-idle {
+                opacity: 0.55;
+                transform: scale(1);
             }
             .bs-range {
                 -webkit-appearance: none;
@@ -494,6 +519,8 @@
 
         const prefix = resolveStudioAssetPrefix();
         const deskSrc = `${prefix}assets/img/studio-desk.png`;
+        const marcusVideoSrc = `${prefix}assets/video/marcus_speaking.mp4`;
+        const tonyVideoSrc = `${prefix}assets/video/tony_speaking.mp4`;
         const dialogueHtml = payload.dialogue.map((turn, idx) => {
             const spk = String(turn.speaker || 'TONY').toUpperCase();
             const isMarcus = spk.includes('MARCUS');
@@ -570,47 +597,75 @@
 
             <!-- 16:9 Studio Desk Stage -->
             <div id="bs-studio-stage" class="relative w-full aspect-video rounded-2xl overflow-hidden border border-cyanAccent/35 bg-gradient-to-br from-[#07111e] via-[#0a0a0a] to-[#06151c] shadow-[0_0_32px_rgba(6,182,212,0.16)]">
-                <!-- Cybersecurity Fallback Studio Backdrop (visible if studio-desk.png missing) -->
-                <div id="bs-studio-fallback-bg" class="hidden absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(6,182,212,0.22),transparent_55%),linear-gradient(135deg,#040a14_0%,#0a0a0a_50%,#041714_100%)]">
-                    <div class="absolute inset-0 opacity-20" style="background-image: linear-gradient(rgba(6,182,212,0.25) 1px, transparent 1px), linear-gradient(90deg, rgba(6,182,212,0.25) 1px, transparent 1px); background-size: 28px 28px;"></div>
-                    <div class="absolute bottom-0 inset-x-0 h-[28%] bg-gradient-to-t from-black via-slate-900/90 to-transparent border-t border-cyanAccent/30"></div>
+                <!-- Live Camera Motion Layer -->
+                <div id="bs-studio-camera-layer" class="bs-camera-layer relative w-full h-full">
+                    <!-- Cybersecurity Fallback Studio Backdrop (visible if studio-desk.png missing) -->
+                    <div id="bs-studio-fallback-bg" class="hidden absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(6,182,212,0.22),transparent_55%),linear-gradient(135deg,#040a14_0%,#0a0a0a_50%,#041714_100%)]">
+                        <div class="absolute inset-0 opacity-20" style="background-image: linear-gradient(rgba(6,182,212,0.25) 1px, transparent 1px), linear-gradient(90deg, rgba(6,182,212,0.25) 1px, transparent 1px); background-size: 28px 28px;"></div>
+                        <div class="absolute bottom-0 inset-x-0 h-[26%] bg-gradient-to-t from-black via-slate-900/90 to-transparent border-t border-cyanAccent/30"></div>
+                        <div class="absolute left-[8%] bottom-[4%] w-[36%] px-2.5 py-1 rounded-lg bg-[#07111e]/90 border border-cyanAccent/40">
+                            <div class="font-heading font-black text-[8px] sm:text-[11px] text-white uppercase tracking-wide truncate">MARCUS VANCE</div>
+                            <div class="font-mono text-[6px] sm:text-[8px] text-cyanAccent uppercase tracking-widest truncate">QUANTITATIVE ANALYST</div>
+                        </div>
+                        <div class="absolute right-[8%] bottom-[4%] w-[36%] px-2.5 py-1 rounded-lg bg-[#07111e]/90 border border-brand/40">
+                            <div class="font-heading font-black text-[8px] sm:text-[11px] text-white uppercase tracking-wide truncate">TONY STERLING</div>
+                            <div class="font-mono text-[6px] sm:text-[8px] text-amber-300 uppercase tracking-widest truncate">PRO SPORTS ANALYST</div>
+                        </div>
+                    </div>
+
+                    <!-- Studio Desk Image -->
+                    <img
+                        id="bs-studio-desk-img"
+                        src="${escapeStudioHtml(deskSrc)}"
+                        alt="Terminal A.I. Broadcast Studio Desk"
+                        class="w-full h-full object-cover select-none"
+                        onerror="this.style.display='none'; var fb = document.getElementById('bs-studio-fallback-bg'); if (fb) fb.classList.remove('hidden');"
+                    >
+
+                    <!-- Host Speaking Video Loop Layers (gracefully hidden on 404) -->
+                    <video
+                        id="bs-video-marcus"
+                        src="${escapeStudioHtml(marcusVideoSrc)}"
+                        loop
+                        muted
+                        playsinline
+                        preload="auto"
+                        class="absolute inset-0 w-full h-full object-cover opacity-0 pointer-events-none transition-opacity duration-500"
+                    ></video>
+                    <video
+                        id="bs-video-tony"
+                        src="${escapeStudioHtml(tonyVideoSrc)}"
+                        loop
+                        muted
+                        playsinline
+                        preload="auto"
+                        class="absolute inset-0 w-full h-full object-cover opacity-0 pointer-events-none transition-opacity duration-500"
+                    ></video>
                 </div>
 
-                <!-- Studio Desk Image -->
-                <img
-                    id="bs-studio-desk-img"
-                    src="${escapeStudioHtml(deskSrc)}"
-                    alt="Terminal A.I. Broadcast Studio Desk"
-                    class="w-full h-full object-cover select-none"
-                    onerror="this.style.display='none'; var fb = document.getElementById('bs-studio-fallback-bg'); if (fb) fb.classList.remove('hidden');"
-                >
+                <!-- Dynamic Speaker Spotlight / Broadcast Vignette -->
+                <div id="bs-studio-spotlight" class="absolute inset-0 pointer-events-none transition-all duration-700 z-[5]" style="background: radial-gradient(circle at 50% 45%, transparent 45%, rgba(2,6,23,0.45) 100%);"></div>
 
                 <!-- Center Broadcast Monitor Overlay -->
                 <div id="bs-center-monitor" class="absolute left-[31%] right-[31%] top-[14%] bottom-[38%] z-10 pointer-events-auto">
                     ${buildCenterMonitorHtml(payload)}
                 </div>
 
-                <!-- Lower-Third Chyrons -->
-                <div id="bs-chyron-marcus" class="bs-speaker-dim absolute left-[6%] sm:left-[9%] bottom-[4%] w-[41%] sm:w-[34%] px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg bg-[#07111e]/92 border border-cyanAccent/50 backdrop-blur-md transition-all duration-200 z-10">
-                    <div class="flex items-center justify-between gap-1">
-                        <span class="font-heading font-black text-[8px] sm:text-xs text-white uppercase tracking-wide truncate">MARCUS VANCE</span>
-                        <span id="bs-marcus-live-dot" class="hidden w-1.5 h-1.5 rounded-full bg-neon animate-pulse shrink-0"></span>
-                    </div>
-                    <div class="font-mono text-[6px] sm:text-[8px] text-cyanAccent uppercase tracking-widest truncate">QUANTITATIVE ANALYST</div>
+                <!-- Compact ON MIC / SPEAKING Glow Pills Above Printed Desk Nameplates -->
+                <div id="bs-pill-marcus" class="bs-mic-pill-idle absolute left-[9%] sm:left-[14%] bottom-[17%] sm:bottom-[19%] px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#07111e]/90 border border-cyanAccent/45 backdrop-blur-md inline-flex items-center gap-1.5 transition-all duration-300 z-10 pointer-events-none">
+                    <span id="bs-marcus-live-dot" class="w-1.5 h-1.5 rounded-full bg-slate-500 shrink-0"></span>
+                    <span id="bs-marcus-mic-label" class="font-mono text-[7px] sm:text-[9px] font-black text-slate-300 uppercase tracking-widest whitespace-nowrap">ON MIC</span>
                 </div>
 
-                <div id="bs-chyron-tony" class="bs-speaker-dim absolute right-[6%] sm:right-[9%] bottom-[4%] w-[41%] sm:w-[34%] px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg bg-[#07111e]/92 border border-brand/50 backdrop-blur-md transition-all duration-200 z-10">
-                    <div class="flex items-center justify-between gap-1">
-                        <span class="font-heading font-black text-[8px] sm:text-xs text-white uppercase tracking-wide truncate">TONY STERLING</span>
-                        <span id="bs-tony-live-dot" class="hidden w-1.5 h-1.5 rounded-full bg-neon animate-pulse shrink-0"></span>
-                    </div>
-                    <div class="font-mono text-[6px] sm:text-[8px] text-amber-300 uppercase tracking-widest truncate">PRO SPORTS ANALYST</div>
+                <div id="bs-pill-tony" class="bs-mic-pill-idle absolute right-[9%] sm:right-[14%] bottom-[17%] sm:bottom-[19%] px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-[#07111e]/90 border border-neon/40 backdrop-blur-md inline-flex items-center gap-1.5 transition-all duration-300 z-10 pointer-events-none">
+                    <span id="bs-tony-live-dot" class="w-1.5 h-1.5 rounded-full bg-slate-500 shrink-0"></span>
+                    <span id="bs-tony-mic-label" class="font-mono text-[7px] sm:text-[9px] font-black text-slate-300 uppercase tracking-widest whitespace-nowrap">ON MIC</span>
                 </div>
             </div>
 
             <!-- Live Audio-Reactive Waveform & Controls -->
             <div class="mt-3 rounded-2xl bg-white/5 backdrop-blur-md border border-white/10 p-3">
-                <audio id="bs-audio-el" crossorigin="anonymous" preload="metadata" class="hidden"></audio>
+                <audio id="bs-audio-el" preload="metadata" class="hidden"></audio>
 
                 <div class="relative w-full h-11 rounded-xl bg-black/60 border border-white/10 overflow-hidden mb-2.5 flex items-center justify-center">
                     <canvas id="bs-waveform-canvas" width="600" height="44" class="w-full h-full block"></canvas>
@@ -731,7 +786,7 @@
         wireStudioInteractiveControls(payload);
     }
 
-    function bindAudioElementAndAnalyser(payload) {
+    function bindAudioElement(payload) {
         const audio = document.getElementById('bs-audio-el');
         if (!audio) return;
 
@@ -746,10 +801,22 @@
             studioState.synthBlobUrl = srcUrl;
         }
 
+        audio.muted = Boolean(studioState.isMuted);
+        audio.volume = 1.0;
+
         if (srcUrl) {
             audio.src = srcUrl;
         }
-        audio.muted = studioState.isMuted;
+        console.error('[BroadcastStudio] Audio source bound:', audio.src || '(none)');
+
+        audio.onerror = (err) => {
+            console.error('[BroadcastStudio] Audio playback error:', {
+                src: audio.src,
+                code: audio.error ? audio.error.code : null,
+                message: audio.error ? audio.error.message : null,
+                event: err
+            });
+        };
 
         audio.onloadedmetadata = () => {
             if (Number.isFinite(audio.duration) && audio.duration > 0) {
@@ -773,30 +840,35 @@
             studioState.currentTime = 0;
             syncPlaybackUI();
         };
+    }
 
-        // Wire Web Audio AnalyserNode safely (fallback to animated canvas if CORS blocks)
-        if (!studioState.audioSourceBound && typeof window !== 'undefined') {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (AudioCtx) {
-                try {
-                    const ctx = studioState.audioCtx || new AudioCtx();
-                    const source = ctx.createMediaElementSource(audio);
-                    const analyser = ctx.createAnalyser();
-                    analyser.fftSize = 64;
-                    source.connect(analyser);
-                    analyser.connect(ctx.destination);
-                    studioState.audioCtx = ctx;
-                    studioState.analyser = analyser;
-                    studioState.audioSourceBound = true;
-                } catch (e) {
-                    studioState.analyser = null;
-                }
-            }
+    function bindVideoLoopLayers() {
+        const marcusVid = document.getElementById('bs-video-marcus');
+        const tonyVid = document.getElementById('bs-video-tony');
+
+        if (marcusVid) {
+            marcusVid.muted = true;
+            marcusVid.loop = true;
+            marcusVid.playsInline = true;
+            marcusVid.onerror = () => {
+                studioState.marcusVideoFailed = true;
+                marcusVid.classList.add('hidden');
+            };
+        }
+        if (tonyVid) {
+            tonyVid.muted = true;
+            tonyVid.loop = true;
+            tonyVid.playsInline = true;
+            tonyVid.onerror = () => {
+                studioState.tonyVideoFailed = true;
+                tonyVid.classList.add('hidden');
+            };
         }
     }
 
     function wireStudioInteractiveControls(payload) {
-        bindAudioElementAndAnalyser(payload);
+        bindAudioElement(payload);
+        bindVideoLoopLayers();
 
         const scrub = document.getElementById('bs-scrub-bar');
         if (scrub) {
@@ -913,24 +985,79 @@
                 : `WATCH BRIEFING (${durStr})`;
         }
 
-        // Speaker chyron + transcript highlight
+        // ON MIC glow pills, camera motion, spotlight shift, video loop crossfade & transcript highlight
         const activeSpk = studioState.isPlaying && studioState.payload
             ? getActiveSpeakerAtTime(studioState.currentTime, studioState.duration, studioState.payload.dialogue)
             : null;
 
-        const marcusEl = document.getElementById('bs-chyron-marcus');
-        const tonyEl = document.getElementById('bs-chyron-tony');
+        const marcusPill = document.getElementById('bs-pill-marcus');
+        const tonyPill = document.getElementById('bs-pill-tony');
         const marcusDot = document.getElementById('bs-marcus-live-dot');
         const tonyDot = document.getElementById('bs-tony-live-dot');
+        const marcusLabel = document.getElementById('bs-marcus-mic-label');
+        const tonyLabel = document.getElementById('bs-tony-mic-label');
 
-        if (marcusEl && tonyEl) {
-            marcusEl.classList.toggle('bs-speaker-active', activeSpk === 'MARCUS');
-            marcusEl.classList.toggle('bs-speaker-dim', activeSpk !== 'MARCUS');
-            tonyEl.classList.toggle('bs-speaker-active', activeSpk === 'TONY');
-            tonyEl.classList.toggle('bs-speaker-dim', activeSpk !== 'TONY');
+        if (marcusPill && tonyPill) {
+            marcusPill.classList.toggle('bs-mic-pill-active-marcus', activeSpk === 'MARCUS');
+            marcusPill.classList.toggle('bs-mic-pill-idle', activeSpk !== 'MARCUS');
+            tonyPill.classList.toggle('bs-mic-pill-active-tony', activeSpk === 'TONY');
+            tonyPill.classList.toggle('bs-mic-pill-idle', activeSpk !== 'TONY');
         }
-        if (marcusDot) marcusDot.classList.toggle('hidden', activeSpk !== 'MARCUS');
-        if (tonyDot) tonyDot.classList.toggle('hidden', activeSpk !== 'TONY');
+        if (marcusDot) {
+            marcusDot.className = activeSpk === 'MARCUS'
+                ? 'w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.95)] shrink-0'
+                : 'w-1.5 h-1.5 rounded-full bg-slate-500 shrink-0';
+        }
+        if (tonyDot) {
+            tonyDot.className = activeSpk === 'TONY'
+                ? 'w-1.5 h-1.5 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.95)] shrink-0'
+                : 'w-1.5 h-1.5 rounded-full bg-slate-500 shrink-0';
+        }
+        if (marcusLabel) marcusLabel.textContent = activeSpk === 'MARCUS' ? 'SPEAKING' : 'ON MIC';
+        if (tonyLabel) tonyLabel.textContent = activeSpk === 'TONY' ? 'SPEAKING' : 'ON MIC';
+
+        // Camera zoom/pan & spotlight vignette toward active host
+        const camLayer = document.getElementById('bs-studio-camera-layer');
+        if (camLayer) {
+            camLayer.classList.toggle('bs-camera-marcus', studioState.isPlaying && activeSpk === 'MARCUS');
+            camLayer.classList.toggle('bs-camera-tony', studioState.isPlaying && activeSpk === 'TONY');
+            camLayer.classList.toggle('bs-camera-live-ambient', studioState.isPlaying && !activeSpk);
+        }
+        const spotlightEl = document.getElementById('bs-studio-spotlight');
+        if (spotlightEl) {
+            if (!studioState.isPlaying) {
+                spotlightEl.style.background = 'radial-gradient(circle at 50% 45%, transparent 45%, rgba(2,6,23,0.45) 100%)';
+            } else if (activeSpk === 'MARCUS') {
+                spotlightEl.style.background = 'radial-gradient(circle at 26% 45%, rgba(6,182,212,0.12) 0%, transparent 42%, rgba(2,6,23,0.68) 100%)';
+            } else {
+                spotlightEl.style.background = 'radial-gradient(circle at 74% 45%, rgba(57,255,20,0.10) 0%, transparent 42%, rgba(2,6,23,0.68) 100%)';
+            }
+        }
+
+        // Video loop crossfade synced to active speaker
+        const marcusVid = document.getElementById('bs-video-marcus');
+        const tonyVid = document.getElementById('bs-video-tony');
+        const showMarcusVid = studioState.isPlaying && activeSpk === 'MARCUS' && !studioState.marcusVideoFailed && marcusVid && marcusVid.readyState >= 2;
+        const showTonyVid = studioState.isPlaying && activeSpk === 'TONY' && !studioState.tonyVideoFailed && tonyVid && tonyVid.readyState >= 2;
+
+        if (marcusVid && !studioState.marcusVideoFailed) {
+            marcusVid.classList.toggle('opacity-100', Boolean(showMarcusVid));
+            marcusVid.classList.toggle('opacity-0', !showMarcusVid);
+            if (showMarcusVid && marcusVid.paused) {
+                try { const p = marcusVid.play(); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch (e) {}
+            } else if (!showMarcusVid && !marcusVid.paused) {
+                try { marcusVid.pause(); } catch (e) {}
+            }
+        }
+        if (tonyVid && !studioState.tonyVideoFailed) {
+            tonyVid.classList.toggle('opacity-100', Boolean(showTonyVid));
+            tonyVid.classList.toggle('opacity-0', !showTonyVid);
+            if (showTonyVid && tonyVid.paused) {
+                try { const p = tonyVid.play(); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch (e) {}
+            } else if (!showTonyVid && !tonyVid.paused) {
+                try { tonyVid.pause(); } catch (e) {}
+            }
+        }
 
         document.querySelectorAll('#bs-transcript-turns [data-bs-speaker]').forEach((el) => {
             const spk = el.getAttribute('data-bs-speaker');
@@ -954,34 +1081,36 @@
         const h = canvas.height;
         ctx.clearRect(0, 0, w, h);
 
+        const audio = document.getElementById('bs-audio-el');
+        const isActivelyPlaying = studioState.isPlaying || Boolean(audio && !audio.paused);
+        const activeSpk = isActivelyPlaying && studioState.payload
+            ? getActiveSpeakerAtTime(studioState.currentTime, studioState.duration, studioState.payload.dialogue)
+            : 'TONY';
+
         const barCount = 56;
         const gap = 3;
         const barW = Math.max(2, (w - gap * (barCount - 1)) / barCount);
         const now = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
-
-        let freqData = null;
-        if (studioState.isPlaying && studioState.analyser) {
-            try {
-                freqData = new Uint8Array(studioState.analyser.frequencyBinCount);
-                studioState.analyser.getByteFrequencyData(freqData);
-            } catch (e) {
-                freqData = null;
-            }
-        }
-
-        const hasNonZeroAudio = freqData && freqData.some((v) => v > 4);
         const progressRatio = studioState.duration > 0 ? (studioState.currentTime / studioState.duration) : 0;
 
+        // Cadence envelope alternates speech bursts & natural breath pauses per speaker
+        const rateA = activeSpk === 'MARCUS' ? 4.4 : 6.1;
+        const rateB = activeSpk === 'MARCUS' ? 2.7 : 3.5;
+        const syllableBurst = isActivelyPlaying
+            ? Math.max(0.28, Math.pow(Math.abs(Math.sin(now * 2.9 + (activeSpk === 'MARCUS' ? 1.1 : 0))), 0.6))
+            : 0;
+
         for (let i = 0; i < barCount; i++) {
+            const centerFalloff = 1 - 0.35 * Math.abs((i / (barCount - 1)) * 2 - 1);
             let amp;
-            if (!studioState.isPlaying) {
-                amp = 0.14 + 0.08 * Math.sin(i * 0.45);
-            } else if (hasNonZeroAudio) {
-                const bin = freqData[i % freqData.length] / 255;
-                amp = Math.max(0.18, Math.min(0.95, bin * 1.15 + 0.15 * Math.abs(Math.sin(now * 6 + i * 0.5))));
+            if (!isActivelyPlaying) {
+                amp = 0.14 + 0.07 * Math.sin(i * 0.45);
             } else {
-                // Smooth animated fallback visualizer when CORS blocks analyser or audio bed is quiet
-                amp = 0.25 + 0.62 * Math.abs(Math.sin(now * 5.2 + i * 0.37) * Math.cos(now * 2.3 + i * 0.19));
+                const harmonic = Math.abs(
+                    Math.sin(now * rateA + i * 0.41) * 0.58 +
+                    Math.cos(now * rateB - i * 0.27) * 0.42
+                );
+                amp = Math.max(0.18, Math.min(0.96, (0.22 + 0.74 * harmonic) * syllableBurst * centerFalloff));
             }
 
             const barH = Math.max(4, Math.round(amp * (h - 8)));
@@ -989,8 +1118,8 @@
             const y = Math.round((h - barH) / 2);
             const passed = (i / barCount) <= progressRatio;
 
-            ctx.fillStyle = studioState.isPlaying
-                ? (passed ? '#39FF14' : '#06b6d4')
+            ctx.fillStyle = isActivelyPlaying
+                ? (passed ? '#39FF14' : (activeSpk === 'MARCUS' ? '#06b6d4' : '#38bdf8'))
                 : 'rgba(6, 182, 212, 0.38)';
             ctx.beginPath();
             if (typeof ctx.roundRect === 'function') {
@@ -1045,17 +1174,21 @@
         studioState.isPlaying = true;
         studioState.lastTickMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
-        if (studioState.audioCtx && studioState.audioCtx.state === 'suspended') {
-            try { studioState.audioCtx.resume(); } catch (e) {}
-        }
-
         const audio = document.getElementById('bs-audio-el');
         if (audio) {
             try {
+                audio.muted = Boolean(studioState.isMuted);
+                audio.volume = 1.0;
                 audio.currentTime = studioState.currentTime;
                 const p = audio.play();
-                if (p && typeof p.catch === 'function') p.catch(() => {});
-            } catch (e) {}
+                if (p && typeof p.catch === 'function') {
+                    p.catch((err) => {
+                        console.error('[BroadcastStudio] audio.play() error:', audio.src, err);
+                    });
+                }
+            } catch (e) {
+                console.error('[BroadcastStudio] Audio play exception:', audio.src, e);
+            }
         }
         syncPlaybackUI();
     }
@@ -1081,7 +1214,10 @@
         window.toggleBroadcastStudioMute = function () {
             studioState.isMuted = !studioState.isMuted;
             const audio = document.getElementById('bs-audio-el');
-            if (audio) audio.muted = studioState.isMuted;
+            if (audio) {
+                audio.muted = studioState.isMuted;
+                if (!studioState.isMuted) audio.volume = 1.0;
+            }
             const btn = document.getElementById('bs-mute-btn');
             if (btn) btn.textContent = studioState.isMuted ? '🔇' : '🔊';
         };
@@ -1115,6 +1251,8 @@
             studioState.currentTime = 0;
             studioState.duration = payload.durationSec;
             studioState.previewGateHit = false;
+            studioState.marcusVideoFailed = false;
+            studioState.tonyVideoFailed = false;
 
             renderBroadcastStudioModal(payload);
 
