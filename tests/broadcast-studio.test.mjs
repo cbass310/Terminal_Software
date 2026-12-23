@@ -112,7 +112,7 @@ test('broadcast-studio.js fetches Supabase/API briefings, binds direct MP3 audio
 
     // SW cache version & API/media bypass
     const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    assert.match(swJs, /terminal-arcade-cache-v5/);
+    assert.match(swJs, /terminal-arcade-cache-v6/);
     assert.match(swJs, /api\.terminalsoftware\.online/);
     assert.match(swJs, /\.mp3/);
 });
