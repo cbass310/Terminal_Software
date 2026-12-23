@@ -2167,18 +2167,25 @@ const TEMP_BRIDGE_DEFAULT = true;
                         ${providerPill}
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="flex items-center gap-1.5">
                         <button
                             type="button"
                             onclick="event.stopPropagation(); openBridgeLogPlayModal('${safeId}');"
-                            class="py-2 px-2.5 rounded-xl bg-neon/10 hover:bg-neon text-neon hover:text-background border border-neon/40 font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer text-center shadow-[0_0_12px_rgba(57,255,20,0.08)]"
+                            class="flex-1 py-2 px-1.5 rounded-xl bg-neon/10 hover:bg-neon text-neon hover:text-background border border-neon/40 font-mono text-[9px] sm:text-[10px] font-black uppercase tracking-normal transition-all cursor-pointer text-center shadow-[0_0_12px_rgba(57,255,20,0.08)] whitespace-nowrap"
                         >
                             [ + LOG PLAY ]
                         </button>
                         <button
                             type="button"
+                            onclick="event.stopPropagation(); triggerBridgeStudio('${safeId}');"
+                            class="flex-1 py-2 px-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-400 text-emerald-300 hover:text-background border border-emerald-400/45 font-mono text-[9px] sm:text-[10px] font-black uppercase tracking-normal transition-all cursor-pointer text-center shadow-[0_0_12px_rgba(16,185,129,0.12)] whitespace-nowrap"
+                        >
+                            [ &#127897;&#65039; STUDIO ]
+                        </button>
+                        <button
+                            type="button"
                             onclick="event.stopPropagation(); triggerBridgeAskAI('${safeId}');"
-                            class="py-2 px-2.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer text-center shadow-[0_0_12px_rgba(6,182,212,0.1)]"
+                            class="px-2 py-2 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-[9px] sm:text-[10px] font-black uppercase tracking-normal transition-all cursor-pointer text-center shadow-[0_0_12px_rgba(6,182,212,0.1)] whitespace-nowrap shrink-0"
                         >
                             [ ASK AI ]
                         </button>
@@ -2294,6 +2301,59 @@ const TEMP_BRIDGE_DEFAULT = true;
             window.openTerminalAIWithPrompt(prompt);
         } else {
             window.location.href = `terminal-ai.html?q=${encodeURIComponent(prompt)}`;
+        }
+    };
+
+    function buildBroadcastStudioPayloadForGame(game) {
+        if (!game) return null;
+        const snap = game._latestIntelSnapshot || null;
+        const stateVal = snap?.statusState || game.state || (game.isLive ? 'in' : 'pre');
+        const awayScore = snap?.awayScore !== undefined ? snap.awayScore : game.away.score;
+        const homeScore = snap?.homeScore !== undefined ? snap.homeScore : game.home.score;
+        return {
+            event_id: String(game.id),
+            id: String(game.id),
+            category: 'sports',
+            league: game.leagueId,
+            leagueId: game.leagueId,
+            leagueLabel: game.leagueLabel,
+            matchName: `${game.away.displayName || game.away.shortName} @ ${game.home.displayName || game.home.shortName}`,
+            title: `${game.away.displayName || game.away.shortName} @ ${game.home.displayName || game.home.shortName}`,
+            state: stateVal,
+            isLive: stateVal === 'in',
+            statusShort: game.statusShort,
+            statusDetail: snap?.statusDetail || game.statusDetail || game.statusShort,
+            venue: snap?.venueName || game.venue || '',
+            broadcast: snap?.broadcast || game.broadcast || '',
+            away: {
+                abbr: game.away.abbr,
+                shortName: game.away.shortName,
+                displayName: game.away.displayName,
+                logo: game.away.logo,
+                record: game.away.record,
+                score: awayScore,
+                moneyline: game.away.moneyline
+            },
+            home: {
+                abbr: game.home.abbr,
+                shortName: game.home.shortName,
+                displayName: game.home.displayName,
+                logo: game.home.logo,
+                record: game.home.record,
+                score: homeScore,
+                moneyline: game.home.moneyline
+            },
+            odds: game.odds ? { ...game.odds } : {},
+            aiPrompt: buildAskAIPromptForGame(game)
+        };
+    }
+
+    window.triggerBridgeStudio = function (gameId) {
+        const game = state.gamesById.get(String(gameId));
+        if (!game) return;
+        const payload = buildBroadcastStudioPayloadForGame(game);
+        if (typeof window.openBroadcastStudio === 'function') {
+            window.openBroadcastStudio(payload);
         }
     };
 
@@ -2503,6 +2563,14 @@ const TEMP_BRIDGE_DEFAULT = true;
         if (window._gameModalSessionToken !== sessionToken) return;
 
         const initial = buildBridgeGamecastSections(summaryData);
+        game._latestIntelSnapshot = {
+            awayScore: initial.awayScore,
+            homeScore: initial.homeScore,
+            statusDetail: initial.statusDetail,
+            statusState: initial.statusState,
+            venueName: initial.venueName,
+            broadcast: initial.broadcast
+        };
 
         const awayMLStr = formatMoneylineDisplay(game.away.moneyline, state.oddsFormat);
         const homeMLStr = formatMoneylineDisplay(game.home.moneyline, state.oddsFormat);
@@ -2611,23 +2679,30 @@ const TEMP_BRIDGE_DEFAULT = true;
                     </div>
                 </div>
 
-                <!-- Action Footer: + Log Play, Ask AI, Close -->
-                <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-white/10 relative z-10">
+                <!-- Action Footer: + Log Play, Studio, Ask AI, Close -->
+                <div class="flex flex-col sm:flex-row sm:flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-white/10 relative z-10">
                     <button
                         type="button"
                         onclick="closeESPNGameModal(); setTimeout(() => openBridgeLogPlayModal('${safeId}'), 260);"
-                        class="w-full sm:w-auto px-5 py-3 rounded-xl bg-neon/15 hover:bg-neon text-neon hover:text-background border border-neon/50 font-heading font-black text-xs uppercase tracking-widest shadow-[0_0_20px_rgba(57,255,20,0.18)] transition-all cursor-pointer text-center"
+                        class="w-full sm:w-auto px-4 py-3 rounded-xl bg-neon/15 hover:bg-neon text-neon hover:text-background border border-neon/50 font-heading font-black text-xs uppercase tracking-widest shadow-[0_0_20px_rgba(57,255,20,0.18)] transition-all cursor-pointer text-center"
                     >
                         [ + LOG PLAY ]
                     </button>
                     <button
                         type="button"
+                        onclick="closeESPNGameModal(); setTimeout(() => triggerBridgeStudio('${safeId}'), 260);"
+                        class="w-full sm:w-auto px-4 py-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-400 text-emerald-300 hover:text-background border border-emerald-400/50 font-heading font-black text-xs uppercase tracking-widest shadow-[0_0_20px_rgba(16,185,129,0.18)] transition-all cursor-pointer text-center"
+                    >
+                        [ &#127897;&#65039; STUDIO ]
+                    </button>
+                    <button
+                        type="button"
                         onclick="closeESPNGameModal(); triggerBridgeAskAI('${safeId}');"
-                        class="w-full sm:w-auto flex-1 py-3 px-5 rounded-xl bg-gradient-to-r from-cyanAccent/20 via-neon/15 to-brand/20 hover:from-cyanAccent/35 hover:to-neon/30 border border-cyanAccent/50 text-white font-heading font-black text-xs uppercase tracking-widest shadow-[0_0_20px_rgba(6,182,212,0.2)] transition-all cursor-pointer text-center"
+                        class="w-full sm:w-auto flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-cyanAccent/20 via-neon/15 to-brand/20 hover:from-cyanAccent/35 hover:to-neon/30 border border-cyanAccent/50 text-white font-heading font-black text-xs uppercase tracking-widest shadow-[0_0_20px_rgba(6,182,212,0.2)] transition-all cursor-pointer text-center"
                     >
                         [ ⚡ Ask AI to Analyze Matchup ]
                     </button>
-                    <button type="button" onclick="closeESPNGameModal()" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 font-mono text-xs font-bold uppercase tracking-widest transition-all cursor-pointer">
+                    <button type="button" onclick="closeESPNGameModal()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 font-mono text-xs font-bold uppercase tracking-widest transition-all cursor-pointer">
                         Close
                     </button>
                 </div>
