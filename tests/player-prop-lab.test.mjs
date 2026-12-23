@@ -151,24 +151,43 @@ test('classifyTransaction, normalizeTransaction, and filterTransactions classify
         { date: '2026-12-18T15:00Z', description: 'Waived G Shake Milton.', team: { abbreviation: 'GS', displayName: 'Golden State Warriors' } }
     ];
 
-    const normalized = rawItems.map(propLab.normalizeTransaction);
+    const normalized = rawItems.map((item) => propLab.normalizeTransaction(item, 'nba'));
     assert.equal(normalized[0].category, 'SIGNING');
     assert.equal(normalized[1].category, 'TRADE');
     assert.equal(normalized[1].team_abbr, 'NYK');
     assert.equal(normalized[2].category, 'WAIVER');
     assert.equal(normalized[2].team_abbr, 'GSW');
 
+    const nflTx = propLab.normalizeTransaction({
+        date: '2026-12-22T08:00Z',
+        description: 'Signed OL Jacob Rizy to the practice squad.',
+        team: { abbreviation: 'WAS', displayName: 'Washington Commanders' }
+    }, 'nfl');
+    assert.equal(nflTx.league, 'nfl');
+    assert.equal(nflTx.team_abbr, 'WSH');
+    assert.equal(nflTx.category, 'SIGNING');
+
+    const nhlTx = propLab.normalizeTransaction({
+        date: '2026-12-22T08:00Z',
+        description: 'Acquired F in trade from Tampa Bay.',
+        team: { abbreviation: 'LA', displayName: 'Los Angeles Kings' }
+    }, 'nhl');
+    assert.equal(nhlTx.league, 'nhl');
+    assert.equal(nhlTx.team_abbr, 'LAK');
+    assert.equal(nhlTx.category, 'TRADE');
+
     assert.equal(propLab.filterTransactions(normalized, { category: 'TRADES', team: 'ALL' }).length, 1);
     assert.equal(propLab.filterTransactions(normalized, { category: 'SIGNINGS', team: 'IND' }).length, 1);
     assert.equal(propLab.filterTransactions(normalized, { category: 'WAIVERS', team: 'GSW' }).length, 1);
 });
 
-test('dashboard.html, nba/index.html, and nba-front-office.js wire all 3 sub-views and player-prop-lab.js', () => {
+test('dashboard.html, nba/index.html, and nba-front-office.js wire single-line league logo header, sub-views, and prop lab', () => {
     const dashboardHtml = fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8');
     const nbaHtml = fs.readFileSync(path.join(ROOT, 'nba', 'index.html'), 'utf8');
     const foJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'nba-front-office.js'), 'utf8');
 
     for (const html of [dashboardHtml, nbaHtml]) {
+        assert.match(html, /id="front-office-league-logo"/);
         assert.match(html, /id="nba-subview-switcher"/);
         assert.match(html, /id="fo-subview-btn-teams"/);
         assert.match(html, /id="fo-subview-btn-props"/);
@@ -176,10 +195,13 @@ test('dashboard.html, nba/index.html, and nba-front-office.js wire all 3 sub-vie
         assert.match(html, /id="fo-subview-teams"/);
         assert.match(html, /id="fo-subview-props"/);
         assert.match(html, /id="fo-subview-transactions"/);
-        assert.match(html, /player-prop-lab\.js\?v=1/);
-        assert.match(html, /nba-front-office\.js\?v=2/);
+        assert.match(html, /player-prop-lab\.js\?v=2/);
+        assert.match(html, /nba-front-office\.js\?v=3/);
     }
 
     assert.match(foJs, /setFrontOfficeSubView/);
     assert.match(foJs, /openPlayerPropModal/);
+    assert.match(foJs, /leagues\/500\/nba\.png/);
+    assert.match(foJs, /leagues\/500\/nfl\.png/);
+    assert.match(foJs, /leagues\/500\/nhl\.png/);
 });

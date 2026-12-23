@@ -228,9 +228,9 @@
 
             <!-- TOP HEADER & LIVE TELEMETRY BAR -->
             <section class="terminal-panel bg-studio/65 backdrop-blur-xl border border-white/10 rounded-2xl p-4 sm:p-6 shadow-2xl">
-                <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 pb-5 border-b border-white/10">
-                    <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-1.5 mb-2.5" role="tablist" aria-label="Front Office League Switcher">
+                <div class="pb-5 border-b border-white/10">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
+                        <div class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Front Office League Switcher">
                             <button type="button" id="league-tab-nba" data-league-tab="nba" role="tab" aria-selected="true" class="league-switch-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyanAccent/15 border border-cyanAccent/55 font-mono text-[10px] font-black uppercase tracking-widest text-cyanAccent shadow-[0_0_12px_rgba(6,182,212,0.22)] transition-all cursor-pointer">
                                 <span data-league-dot="nba" class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>
                                 <span data-league-label="nba">NBA LIVE</span>
@@ -245,40 +245,46 @@
                             </button>
                             <span aria-disabled="true" class="px-2.5 py-1 rounded-full bg-white/[0.03] border border-white/10 font-mono text-[10px] uppercase tracking-widest text-slate-500 select-none cursor-not-allowed">MLB • SOON</span>
                         </div>
-                        <div id="nba-subview-switcher" class="flex flex-wrap items-center gap-1.5 mb-3" role="tablist" aria-label="NBA Front Office Sub-Views">
-                            <button type="button" id="fo-subview-btn-teams" data-fo-subview="teams" role="tab" aria-selected="true" class="fo-subview-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-background font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_0_12px_rgba(255,255,255,0.2)] transition-all cursor-pointer">
-                                <span>TEAMS (30)</span>
-                            </button>
-                            <button type="button" id="fo-subview-btn-props" data-fo-subview="props" role="tab" aria-selected="false" class="fo-subview-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/50 text-slate-300 hover:text-cyanAccent font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">
-                                <span>&#128202; PLAYER PROPS</span>
-                            </button>
-                            <button type="button" id="fo-subview-btn-transactions" data-fo-subview="transactions" role="tab" aria-selected="false" class="fo-subview-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-neon/15 border border-white/15 hover:border-neon/50 text-slate-300 hover:text-neon font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">
-                                <span>&#128260; TRANSACTIONS</span>
-                            </button>
+
+                        <div class="flex flex-col sm:flex-row lg:flex-col items-start sm:items-center lg:items-end gap-1.5 shrink-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" id="btn-front-office-compare" onclick="if(typeof window.openFrontOfficeCompare === 'function') window.openFrontOfficeCompare()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purpleAccent/15 hover:bg-purpleAccent text-purple-300 hover:text-background border border-purpleAccent/50 font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(168,85,247,0.22)] transition-all cursor-pointer">
+                                    <span>&#9876;&#65039; COMPARE TEAMS</span>
+                                </button>
+                                <div id="nba-quota-pill" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(245,158,11,0.18)] transition-all">
+                                    <span id="nba-quota-text">⚡ FREE TIER • 3 / 3 QUERIES LEFT</span>
+                                </div>
+                                <a id="nba-upgrade-cta-btn" href="https://buy.stripe.com/eVqbJ21EV5wj29qajg7kc02" target="_blank" rel="noopener noreferrer" data-stripe-operator-cta="true" class="inline-flex items-center px-3 py-1.5 rounded-full bg-gradient-to-r from-brand to-amber-500 hover:from-amber-400 hover:to-brand text-background font-mono text-[10px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(245,158,11,0.35)] transition-all no-underline">
+                                    UPGRADE $9.99
+                                </a>
+                            </div>
+                            <div id="nba-auth-hint" class="font-mono text-[10px] text-slate-500 uppercase tracking-wider">
+                                Sign in to sync Operator Pro unlocks
+                            </div>
                         </div>
-                        <h1 id="front-office-title" class="font-impact text-3xl sm:text-4xl font-black tracking-wide uppercase text-white leading-none">
-                            NBA QUANT <span class="bg-gradient-to-r from-cyanAccent via-brand to-neon bg-clip-text text-transparent">FRONT OFFICE</span>
+                    </div>
+
+                    <div class="min-w-0">
+                        <h1 id="front-office-title" class="flex items-center gap-2.5 sm:gap-3 font-impact text-xl sm:text-3xl lg:text-4xl font-black tracking-wide uppercase text-white leading-none">
+                            <img id="front-office-league-logo" src="https://a.espncdn.com/i/teamlogos/leagues/500/nba.png" alt="NBA" class="h-8 sm:h-10 w-auto object-contain shrink-0" onerror="this.classList.add('hidden');if(this.nextElementSibling)this.nextElementSibling.classList.remove('hidden');">
+                            <span id="front-office-league-logo-fallback" class="hidden px-2.5 py-1 rounded-lg bg-cyanAccent/15 border border-cyanAccent/45 font-mono text-xs sm:text-sm font-black text-cyanAccent shrink-0">NBA</span>
+                            <span class="whitespace-nowrap">QUANT <span class="bg-gradient-to-r from-cyanAccent via-brand to-neon bg-clip-text text-transparent">FRONT OFFICE</span></span>
                         </h1>
                         <p id="front-office-subtitle" class="font-mono text-xs sm:text-sm text-slate-400 mt-2">
                             Daily AI-Synthesized Team Outlooks, Net Ratings &amp; Market Verdicts
                         </p>
                     </div>
 
-                    <div class="flex flex-col sm:flex-row xl:flex-col items-start sm:items-center xl:items-end gap-2 shrink-0">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" id="btn-front-office-compare" onclick="if(typeof window.openFrontOfficeCompare === 'function') window.openFrontOfficeCompare()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-purpleAccent/15 hover:bg-purpleAccent text-purple-300 hover:text-background border border-purpleAccent/50 font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(168,85,247,0.22)] transition-all cursor-pointer">
-                                <span>&#9876;&#65039; COMPARE TEAMS</span>
-                            </button>
-                            <div id="nba-quota-pill" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(245,158,11,0.18)] transition-all">
-                                <span id="nba-quota-text">⚡ FREE TIER • 3 / 3 QUERIES LEFT</span>
-                            </div>
-                            <a id="nba-upgrade-cta-btn" href="https://buy.stripe.com/eVqbJ21EV5wj29qajg7kc02" target="_blank" rel="noopener noreferrer" data-stripe-operator-cta="true" class="inline-flex items-center px-3 py-1.5 rounded-full bg-gradient-to-r from-brand to-amber-500 hover:from-amber-400 hover:to-brand text-background font-mono text-[10px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(245,158,11,0.35)] transition-all no-underline">
-                                UPGRADE $9.99
-                            </a>
-                        </div>
-                        <div id="nba-auth-hint" class="font-mono text-[10px] text-slate-500 uppercase tracking-wider">
-                            Sign in to sync Operator Pro unlocks
-                        </div>
+                    <div id="nba-subview-switcher" class="flex flex-wrap items-center gap-2 mt-4 pt-4 border-t border-white/10" role="tablist" aria-label="Front Office Sub-Views">
+                        <button type="button" id="fo-subview-btn-teams" data-fo-subview="teams" role="tab" aria-selected="true" class="fo-subview-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white text-background font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_0_12px_rgba(255,255,255,0.2)] transition-all cursor-pointer">
+                            <span id="fo-subview-teams-label">TEAMS (30)</span>
+                        </button>
+                        <button type="button" id="fo-subview-btn-props" data-fo-subview="props" role="tab" aria-selected="false" class="fo-subview-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/50 text-slate-300 hover:text-cyanAccent font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">
+                            <span id="fo-subview-props-label">&#128202; PLAYER PROPS</span>
+                        </button>
+                        <button type="button" id="fo-subview-btn-transactions" data-fo-subview="transactions" role="tab" aria-selected="false" class="fo-subview-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-neon/15 border border-white/15 hover:border-neon/50 text-slate-300 hover:text-neon font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer">
+                            <span>&#128260; TRANSACTIONS</span>
+                        </button>
                     </div>
                 </div>
 
@@ -627,7 +633,7 @@
     <script src="../assets/js/auth.js"></script>
     <script src="../assets/js/components.js"></script>
     <script src="../assets/js/broadcast-studio.js?v=9"></script>
-    <script src="../assets/js/player-prop-lab.js?v=1"></script>
-    <script src="../assets/js/nba-front-office.js?v=2"></script>
+    <script src="../assets/js/player-prop-lab.js?v=2"></script>
+    <script src="../assets/js/nba-front-office.js?v=3"></script>
 </body>
 </html>

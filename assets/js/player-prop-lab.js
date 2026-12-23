@@ -7,7 +7,11 @@
     const STRIPE_OPERATOR_LINK = "https://buy.stripe.com/eVqbJ21EV5wj29qajg7kc02";
     const QUERY_API_ENDPOINT = "https://api.terminalsoftware.online/query";
     const QUOTA_API_ENDPOINT = "https://api.terminalsoftware.online/quota";
-    const ESPN_TRANSACTIONS_ENDPOINT = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/transactions?limit=50";
+    const ESPN_TRANSACTIONS_ENDPOINTS = {
+        nba: "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/transactions?limit=50",
+        nfl: "https://site.api.espn.com/apis/site/v2/sports/football/nfl/transactions?limit=50",
+        nhl: "https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/transactions?limit=50"
+    };
     const TRANSACTIONS_CACHE_TTL_MS = 10 * 60 * 1000;
 
     const NBA_TEAM_ABBR_ALIASES = {
@@ -21,6 +25,25 @@
         UTAH: 'UTA'
     };
 
+    const NFL_TEAM_ABBR_ALIASES = {
+        WAS: 'WSH',
+        LA: 'LAR',
+        STL: 'LAR',
+        JAC: 'JAX',
+        OAK: 'LV',
+        SD: 'LAC'
+    };
+
+    const NHL_TEAM_ABBR_ALIASES = {
+        LA: 'LAK',
+        NJ: 'NJD',
+        SJ: 'SJS',
+        TB: 'TBL',
+        MON: 'MTL',
+        WAS: 'WSH',
+        UTAH: 'UTA'
+    };
+
     const NBA_TEAM_IDS = {
         ATL: 1610612737, BOS: 1610612738, CLE: 1610612739, NOP: 1610612740, CHI: 1610612741,
         DAL: 1610612742, DEN: 1610612743, GSW: 1610612744, HOU: 1610612745, LAC: 1610612746,
@@ -30,14 +53,29 @@
         UTA: 1610612762, MEM: 1610612763, WAS: 1610612764, DET: 1610612765, CHA: 1610612766
     };
 
+    const NFL_TEAM_ABBRS = [
+        'ARI', 'ATL', 'BAL', 'BUF', 'CAR', 'CHI', 'CIN', 'CLE',
+        'DAL', 'DEN', 'DET', 'GB', 'HOU', 'IND', 'JAX', 'KC',
+        'LAC', 'LAR', 'LV', 'MIA', 'MIN', 'NE', 'NO', 'NYG',
+        'NYJ', 'PHI', 'PIT', 'SEA', 'SF', 'TB', 'TEN', 'WSH'
+    ];
+
+    const NHL_TEAM_ABBRS = [
+        'ANA', 'BOS', 'BUF', 'CAR', 'CBJ', 'CGY', 'CHI', 'COL',
+        'DAL', 'DET', 'EDM', 'FLA', 'LAK', 'MIN', 'MTL', 'NJD',
+        'NSH', 'NYI', 'NYR', 'OTT', 'PHI', 'PIT', 'SEA', 'SJS',
+        'STL', 'TBL', 'TOR', 'UTA', 'VAN', 'VGK', 'WPG', 'WSH'
+    ];
+
     let cachedPlayers = null;
     let playersLoadPromise = null;
     let playersLoadError = null;
 
-    let cachedTransactions = null;
-    let transactionsFetchedAt = 0;
-    let transactionsLoadPromise = null;
-    let transactionsLoadError = null;
+    let activeTxLeague = 'nba';
+    const cachedTransactionsByLeague = { nba: null, nfl: null, nhl: null };
+    const transactionsFetchedAtByLeague = { nba: 0, nfl: 0, nhl: 0 };
+    const transactionsLoadPromiseByLeague = { nba: null, nfl: null, nhl: null };
+    const transactionsLoadErrorByLeague = { nba: null, nfl: null, nhl: null };
 
     let propFilters = {
         tonightOnly: false,
@@ -59,6 +97,127 @@
     let modalOpponentFilter = 'ALL';
     let propAiInFlight = false;
     let propQuotaState = null;
+
+    function injectPlayerPropThemeStyles() {
+        if (typeof document === 'undefined') return;
+        if (document.getElementById('player-prop-lab-theme-css')) return;
+        const styleEl = document.createElement('style');
+        styleEl.id = 'player-prop-lab-theme-css';
+        styleEl.textContent = `
+            /* Front Office Sub-View Bar & Player Prop Lab High-Contrast Light Mode */
+            html[data-theme="light"] .fo-subview-btn[aria-selected="false"] {
+                background-color: #f8fafc !important;
+                border-color: #cbd5e1 !important;
+                color: #334155 !important;
+            }
+            html[data-theme="light"] .fo-subview-btn[aria-selected="false"]:hover {
+                background-color: #e2e8f0 !important;
+                color: #0f172a !important;
+            }
+            html[data-theme="light"] .fo-subview-btn[data-fo-subview="teams"][aria-selected="true"],
+            html[data-theme="light"] .prop-pos-btn.bg-white,
+            html[data-theme="light"] .tx-cat-btn.bg-white,
+            html[data-theme="light"] .conf-filter-btn.bg-white,
+            html[data-theme="light"] .verdict-filter-btn.bg-white {
+                background-color: #0f172a !important;
+                border-color: #0f172a !important;
+                color: #ffffff !important;
+                box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16) !important;
+            }
+            html[data-theme="light"] .fo-subview-btn[data-fo-subview="props"][aria-selected="true"],
+            html[data-theme="light"] #prop-filter-high-edge[aria-pressed="true"],
+            html[data-theme="light"] .tx-cat-btn[data-tx-cat="TRADES"].bg-cyanAccent {
+                background-color: #0369a1 !important;
+                border-color: #0369a1 !important;
+                color: #ffffff !important;
+                box-shadow: 0 2px 10px rgba(3, 105, 161, 0.25) !important;
+            }
+            html[data-theme="light"] .fo-subview-btn[data-fo-subview="transactions"][aria-selected="true"],
+            html[data-theme="light"] #prop-filter-tonight[aria-pressed="true"],
+            html[data-theme="light"] .tx-cat-btn[data-tx-cat="SIGNINGS"].bg-neon {
+                background-color: #047857 !important;
+                border-color: #047857 !important;
+                color: #ffffff !important;
+                box-shadow: 0 2px 10px rgba(4, 120, 87, 0.25) !important;
+            }
+            html[data-theme="light"] #prop-filter-tonight[aria-pressed="true"] #prop-tonight-count {
+                background-color: rgba(255, 255, 255, 0.24) !important;
+                color: #ffffff !important;
+            }
+            html[data-theme="light"] #prop-filter-hot[aria-pressed="true"] {
+                background-color: #d97706 !important;
+                border-color: #b45309 !important;
+                color: #ffffff !important;
+                box-shadow: 0 2px 10px rgba(180, 83, 9, 0.25) !important;
+            }
+            html[data-theme="light"] .tx-cat-btn[data-tx-cat="WAIVERS"].bg-rose-400 {
+                background-color: #be123c !important;
+                border-color: #be123c !important;
+                color: #ffffff !important;
+            }
+            html[data-theme="light"] #prop-filter-tonight[aria-pressed="false"],
+            html[data-theme="light"] #prop-filter-hot[aria-pressed="false"],
+            html[data-theme="light"] #prop-filter-high-edge[aria-pressed="false"],
+            html[data-theme="light"] .prop-pos-btn:not(.bg-white) {
+                background-color: #f8fafc !important;
+                border-color: #cbd5e1 !important;
+                color: #1e293b !important;
+            }
+            html[data-theme="light"] .prop-player-card,
+            html[data-theme="light"] .prop-leader-card,
+            html[data-theme="light"] .tx-wire-card {
+                background-color: #ffffff !important;
+                border-color: #cbd5e1 !important;
+                box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06) !important;
+            }
+            html[data-theme="light"] .prop-player-card .prop-stat-box {
+                background-color: #f8fafc !important;
+                border-color: #cbd5e1 !important;
+            }
+            html[data-theme="light"] .prop-player-card .prop-expected-value,
+            html[data-theme="light"] .prop-player-card .prop-stat-box .prop-prob-neutral {
+                color: #0f172a !important;
+            }
+            html[data-theme="light"] .prop-player-card .prop-box-over-hot {
+                background-color: #ecfdf5 !important;
+                border-color: #10b981 !important;
+                box-shadow: none !important;
+            }
+            html[data-theme="light"] .prop-player-card .prop-box-over-hot .prop-prob-val {
+                color: #047857 !important;
+            }
+            html[data-theme="light"] .prop-player-card .prop-box-under-hot {
+                background-color: #fff1f2 !important;
+                border-color: #f43f5e !important;
+                box-shadow: none !important;
+            }
+            html[data-theme="light"] .prop-player-card .prop-box-under-hot .prop-prob-val {
+                color: #be123c !important;
+            }
+            html[data-theme="light"] .prop-form-hot {
+                background-color: #ecfdf5 !important;
+                border-color: #10b981 !important;
+                color: #047857 !important;
+                box-shadow: none !important;
+            }
+            html[data-theme="light"] .prop-form-steady {
+                background-color: #e0f2fe !important;
+                border-color: #0284c7 !important;
+                color: #0369a1 !important;
+            }
+            html[data-theme="light"] .prop-form-cold {
+                background-color: #ffe4e6 !important;
+                border-color: #f43f5e !important;
+                color: #be123c !important;
+            }
+            html[data-theme="light"] .prop-opp-slate-pill {
+                background-color: #e0f2fe !important;
+                border-color: #7dd3fc !important;
+                color: #0369a1 !important;
+            }
+        `;
+        document.head.appendChild(styleEl);
+    }
 
     function escapeHtml(str) {
         return String(str === null || str === undefined ? '' : str).replace(/[&<"'>]/g, function (m) {
@@ -260,18 +419,18 @@
         if (formScore >= 65) {
             return {
                 label: `▲ FORM ${formScore}`,
-                cls: 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
+                cls: 'prop-form-badge prop-form-hot bg-emerald-500/15 border-emerald-400/50 text-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.2)]'
             };
         }
         if (formScore >= 45) {
             return {
                 label: `● FORM ${formScore}`,
-                cls: 'bg-cyanAccent/15 border-cyanAccent/45 text-cyanAccent'
+                cls: 'prop-form-badge prop-form-steady bg-cyanAccent/15 border-cyanAccent/45 text-cyanAccent'
             };
         }
         return {
             label: `▼ FORM ${formScore}`,
-            cls: 'bg-rose-500/15 border-rose-400/45 text-rose-300'
+            cls: 'prop-form-badge prop-form-cold bg-rose-500/15 border-rose-400/45 text-rose-300'
         };
     }
 
@@ -677,21 +836,48 @@
     // ============================================================
     // TRANSACTIONS PARSING & CLASSIFICATION
     // ============================================================
+    function canonicalizeLeagueTxAbbr(league, rawAbbr) {
+        const clean = String(rawAbbr || '').trim().toUpperCase();
+        if (!clean) return '';
+        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        if (lg === 'nfl') return NFL_TEAM_ABBR_ALIASES[clean] || clean;
+        if (lg === 'nhl') return NHL_TEAM_ABBR_ALIASES[clean] || clean;
+        return NBA_TEAM_ABBR_ALIASES[clean] || clean;
+    }
+
+    function getLeagueTxLogoUrl(league, canonicalAbbr, espnLogo) {
+        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        if (lg === 'nfl') {
+            if (typeof window !== 'undefined' && typeof window.getNflLogoUrl === 'function') {
+                return window.getNflLogoUrl(canonicalAbbr) || espnLogo;
+            }
+            return espnLogo || `https://a.espncdn.com/i/teamlogos/nfl/500/${canonicalAbbr.toLowerCase()}.png`;
+        }
+        if (lg === 'nhl') {
+            if (typeof window !== 'undefined' && typeof window.getNhlLogoUrl === 'function') {
+                return window.getNhlLogoUrl(canonicalAbbr) || espnLogo;
+            }
+            return espnLogo || `https://assets.nhle.com/logos/nhl/svg/${canonicalAbbr}_dark.svg`;
+        }
+        return getNbaLogoUrl(canonicalAbbr) || espnLogo;
+    }
+
     function classifyTransaction(tx) {
         const typeStr = String((tx && tx.type) || '').toLowerCase();
         const desc = String((tx && tx.description) || '').toLowerCase();
         const combined = `${typeStr} ${desc}`;
         if (/\b(trade|traded|acquired|cash considerations|draft rights)\b/.test(combined)) return 'TRADE';
-        if (/\b(waived|waive|released|release|bought out|buyout)\b/.test(combined)) return 'WAIVER';
-        if (/\b(signed|sign|re-signed|two-way|rest-of-season|10-day|contract|claimed)\b/.test(combined)) return 'SIGNING';
+        if (/\b(waived|waive|released|release|bought out|buyout|cut|terminated)\b/.test(combined)) return 'WAIVER';
+        if (/\b(signed|sign|re-signed|two-way|rest-of-season|10-day|contract|claimed|extension)\b/.test(combined)) return 'SIGNING';
         return 'ROSTER';
     }
 
-    function normalizeTransaction(raw) {
+    function normalizeTransaction(raw, league) {
         if (!raw || typeof raw !== 'object') return null;
+        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
         const teamObj = raw.team && typeof raw.team === 'object' ? raw.team : {};
-        const rawAbbr = String(teamObj.abbreviation || raw.team_abbr || 'NBA').trim().toUpperCase();
-        const teamAbbr = canonicalizeNbaAbbr(rawAbbr);
+        const rawAbbr = String(teamObj.abbreviation || raw.team_abbr || lg.toUpperCase()).trim().toUpperCase();
+        const teamAbbr = canonicalizeLeagueTxAbbr(lg, rawAbbr);
         const logos = Array.isArray(teamObj.logos) ? teamObj.logos : [];
         const espnLogo = logos.length > 0 && logos[0].href ? String(logos[0].href) : '';
         const desc = String(raw.description || raw.text || '').trim();
@@ -699,12 +885,13 @@
         const category = classifyTransaction({ type: raw.type, description: desc });
 
         return {
-            id: String(raw.id || `${raw.date || ''}_${teamAbbr}_${desc.slice(0, 24)}`),
+            id: String(raw.id || `${lg}_${raw.date || ''}_${teamAbbr}_${desc.slice(0, 24)}`),
+            league: lg,
             date: raw.date ? String(raw.date) : '',
             description: desc,
             team_abbr: teamAbbr,
             team_name: String(teamObj.displayName || teamObj.name || teamAbbr),
-            team_logo: getNbaLogoUrl(teamAbbr) || espnLogo,
+            team_logo: getLeagueTxLogoUrl(lg, teamAbbr, espnLogo),
             category: category
         };
     }
@@ -759,19 +946,21 @@
         return playersLoadPromise;
     }
 
-    async function fetchNbaTransactions(forceReload) {
+    async function fetchNbaTransactions(forceReload, league) {
+        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
         const now = Date.now();
-        if (!forceReload && Array.isArray(cachedTransactions) && (now - transactionsFetchedAt) < TRANSACTIONS_CACHE_TTL_MS) {
-            return cachedTransactions;
+        if (!forceReload && Array.isArray(cachedTransactionsByLeague[lg]) && (now - transactionsFetchedAtByLeague[lg]) < TRANSACTIONS_CACHE_TTL_MS) {
+            return cachedTransactionsByLeague[lg];
         }
-        if (!forceReload && transactionsLoadPromise) {
-            return transactionsLoadPromise;
+        if (!forceReload && transactionsLoadPromiseByLeague[lg]) {
+            return transactionsLoadPromiseByLeague[lg];
         }
 
-        transactionsLoadError = null;
-        transactionsLoadPromise = (async function () {
+        transactionsLoadErrorByLeague[lg] = null;
+        const endpoint = ESPN_TRANSACTIONS_ENDPOINTS[lg] || ESPN_TRANSACTIONS_ENDPOINTS.nba;
+        transactionsLoadPromiseByLeague[lg] = (async function () {
             try {
-                const resp = await fetch(ESPN_TRANSACTIONS_ENDPOINT, {
+                const resp = await fetch(endpoint, {
                     method: 'GET',
                     headers: { 'Accept': 'application/json' }
                 });
@@ -780,25 +969,26 @@
                 const rawList = Array.isArray(data && data.transactions)
                     ? data.transactions
                     : (Array.isArray(data && data.items) ? data.items : []);
-                const normalized = rawList.map(normalizeTransaction).filter(Boolean);
-                cachedTransactions = normalized;
-                transactionsFetchedAt = Date.now();
+                const normalized = rawList.map(function (row) { return normalizeTransaction(row, lg); }).filter(Boolean);
+                cachedTransactionsByLeague[lg] = normalized;
+                transactionsFetchedAtByLeague[lg] = Date.now();
                 return normalized;
             } catch (err) {
-                transactionsLoadError = (err && err.message) ? err.message : 'Unable to load live NBA transactions.';
-                return cachedTransactions || [];
+                transactionsLoadErrorByLeague[lg] = (err && err.message) ? err.message : `Unable to load live ${lg.toUpperCase()} transactions.`;
+                return cachedTransactionsByLeague[lg] || [];
             } finally {
-                transactionsLoadPromise = null;
+                transactionsLoadPromiseByLeague[lg] = null;
             }
         })();
 
-        return transactionsLoadPromise;
+        return transactionsLoadPromiseByLeague[lg];
     }
 
     // ============================================================
     // RENDER PLAYER PROPS SUB-VIEW
     // ============================================================
     function ensurePropsShell() {
+        injectPlayerPropThemeStyles();
         const root = document.getElementById('fo-subview-props');
         if (!root) return null;
         if (propsShellRendered && document.getElementById('props-cards-grid')) return root;
@@ -1052,13 +1242,13 @@
             const overHot = p.over_pts_prob >= 58;
             const underHot = p.under_pts_prob >= 58;
             const overBoxCls = overHot
-                ? 'bg-neon/10 border-neon/50 shadow-[0_0_14px_rgba(57,255,20,0.14)]'
-                : 'bg-black/45 border-white/10';
-            const overValCls = overHot ? 'text-neon' : 'text-slate-200';
+                ? 'prop-stat-box prop-box-over-hot bg-neon/10 border-neon/50 shadow-[0_0_14px_rgba(57,255,20,0.14)]'
+                : 'prop-stat-box bg-black/45 border-white/10';
+            const overValCls = overHot ? 'prop-prob-val text-neon' : 'prop-prob-val prop-prob-neutral text-slate-100';
             const underBoxCls = underHot
-                ? 'bg-amber-500/12 border-rose-400/50 shadow-[0_0_14px_rgba(245,158,11,0.14)]'
-                : 'bg-black/45 border-white/10';
-            const underValCls = underHot ? 'text-amber-300' : 'text-slate-200';
+                ? 'prop-stat-box prop-box-under-hot bg-amber-500/12 border-rose-400/50 shadow-[0_0_14px_rgba(245,158,11,0.14)]'
+                : 'prop-stat-box bg-black/45 border-white/10';
+            const underValCls = underHot ? 'prop-prob-val text-amber-300' : 'prop-prob-val prop-prob-neutral text-slate-100';
 
             const deltaSign = p.pts_trend_delta >= 0 ? '+' : '';
             const deltaCls = p.pts_trend_delta >= 1.5
@@ -1066,38 +1256,36 @@
                 : (p.pts_trend_delta <= -1.5 ? 'text-rose-400' : 'text-slate-300');
 
             const oppBadgeHtml = p.opponent_abbr
-                ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyanAccent/15 border border-cyanAccent/45 font-mono text-[9px] font-black uppercase tracking-wider text-cyanAccent">vs. ' + escapeHtml(p.opponent_abbr) + '</span>'
+                ? '<span class="prop-opp-slate-pill inline-flex items-center gap-1 px-2 py-0.5 rounded bg-cyanAccent/15 border border-cyanAccent/45 font-mono text-[9px] font-black uppercase tracking-wider text-cyanAccent">vs. ' + escapeHtml(p.opponent_abbr) + '</span>'
                 : '<span class="inline-flex items-center px-2 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[9px] uppercase tracking-wider text-slate-400">OFF SLATE</span>';
 
             return (
                 '<article data-prop-athlete-id="' + escapeHtml(p.athlete_id) + '" tabindex="0" role="button" aria-label="Open ' + escapeHtml(p.player_name) + ' 25G Trends" ' +
                     'class="prop-player-card terminal-panel group bg-studio/65 hover:bg-studio/90 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/55 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 shadow-xl hover:shadow-[0_0_28px_rgba(6,182,212,0.16)] transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyanAccent">' +
                     '<div class="space-y-3">' +
-                        '<div class="flex items-start justify-between gap-2">' +
-                            '<div class="flex items-center gap-3 min-w-0">' +
-                                renderPlayerAvatarHtml(p, 'w-12 h-12') +
-                                '<div class="min-w-0">' +
-                                    '<h3 class="font-heading font-black text-sm sm:text-base text-white group-hover:text-cyanAccent transition-colors truncate">' + escapeHtml(p.player_name) + '</h3>' +
-                                    '<div class="flex flex-wrap items-center gap-1.5 mt-1">' +
-                                        '<span class="font-mono text-[10px] font-bold uppercase text-slate-300">' + escapeHtml(p.team_abbr) + ' • ' + escapeHtml(p.position) + '</span>' +
-                                        oppBadgeHtml +
-                                    '</div>' +
+                        '<div class="flex items-start gap-3 min-w-0">' +
+                            renderPlayerAvatarHtml(p, 'w-12 h-12') +
+                            '<div class="min-w-0 flex-1">' +
+                                '<h3 class="font-heading font-black text-sm sm:text-base text-white group-hover:text-cyanAccent transition-colors leading-snug break-words">' + escapeHtml(p.player_name) + '</h3>' +
+                                '<div class="flex flex-wrap items-center gap-1.5 mt-1.5">' +
+                                    '<span class="font-mono text-[10px] font-bold uppercase text-slate-300">' + escapeHtml(p.team_abbr) + ' • ' + escapeHtml(p.position) + '</span>' +
+                                    oppBadgeHtml +
+                                    '<span class="px-2 py-0.5 rounded-md border font-mono text-[9px] font-black uppercase tracking-wider shrink-0 ' + formMeta.cls + '">' + escapeHtml(formMeta.label) + '</span>' +
                                 '</div>' +
                             '</div>' +
-                            '<span class="px-2 py-0.5 rounded-md border font-mono text-[9px] font-black uppercase tracking-wider shrink-0 ' + formMeta.cls + '">' + escapeHtml(formMeta.label) + '</span>' +
                         '</div>' +
 
                         '<div class="grid grid-cols-3 gap-2 text-center">' +
-                            '<div class="bg-black/50 border border-white/10 rounded-xl px-2 py-2.5">' +
+                            '<div class="prop-stat-box bg-black/50 border border-white/10 rounded-xl px-1.5 py-2.5">' +
                                 '<div class="font-mono text-[8.5px] text-slate-400 uppercase tracking-wider">EXPECTED</div>' +
-                                '<div class="font-mono font-black text-xs sm:text-sm text-white tabular-nums mt-0.5">' + p.expected_pts.toFixed(1) + ' PTS</div>' +
-                                '<div class="font-mono text-[9px] text-slate-400 tabular-nums mt-0.5">' + p.expected_reb.toFixed(1) + 'R • ' + p.expected_ast.toFixed(1) + 'A</div>' +
+                                '<div class="prop-expected-value font-mono font-black text-sm sm:text-base text-white tabular-nums mt-0.5 whitespace-nowrap">' + p.expected_pts.toFixed(1) + ' <span class="text-[10px] font-bold opacity-80">PTS</span></div>' +
+                                '<div class="font-mono text-[9px] text-slate-400 tabular-nums mt-0.5 whitespace-nowrap">' + p.expected_reb.toFixed(1) + 'R • ' + p.expected_ast.toFixed(1) + 'A</div>' +
                             '</div>' +
-                            '<div class="border rounded-xl px-2 py-2.5 ' + overBoxCls + '">' +
+                            '<div class="border rounded-xl px-1.5 py-2.5 ' + overBoxCls + '">' +
                                 '<div class="font-mono text-[8.5px] text-slate-400 uppercase tracking-wider">OVER ' + p.benchmark_pts_line.toFixed(1) + '</div>' +
                                 '<div class="font-mono font-black text-sm sm:text-base tabular-nums mt-1 ' + overValCls + '">' + p.over_pts_prob + '%</div>' +
                             '</div>' +
-                            '<div class="border rounded-xl px-2 py-2.5 ' + underBoxCls + '">' +
+                            '<div class="border rounded-xl px-1.5 py-2.5 ' + underBoxCls + '">' +
                                 '<div class="font-mono text-[8.5px] text-slate-400 uppercase tracking-wider">UNDER ' + p.benchmark_pts_line.toFixed(1) + '</div>' +
                                 '<div class="font-mono font-black text-sm sm:text-base tabular-nums mt-1 ' + underValCls + '">' + p.under_pts_prob + '%</div>' +
                             '</div>' +
@@ -1152,6 +1340,7 @@
     // RENDER PLAYER TREND MODAL (#player-prop-modal)
     // ============================================================
     function ensurePropModalMounted() {
+        injectPlayerPropThemeStyles();
         let modal = document.getElementById('player-prop-modal');
         if (modal) return modal;
 
@@ -1818,14 +2007,37 @@
     }
 
     // ============================================================
-    // RENDER LIVE NBA TRANSACTIONS WIRE SUB-VIEW
+    // RENDER LIVE TRANSACTIONS WIRE SUB-VIEW (NBA, NFL & NHL)
     // ============================================================
+    function getLeagueTeamOptionList(league) {
+        if (league === 'nfl') return NFL_TEAM_ABBRS;
+        if (league === 'nhl') return NHL_TEAM_ABBRS;
+        return Object.keys(NBA_TEAM_IDS).sort();
+    }
+
+    function syncTxTeamSelectOptions(league) {
+        const teamSel = document.getElementById('tx-team-select');
+        if (!teamSel) return;
+        const list = getLeagueTeamOptionList(league);
+        teamSel.innerHTML = '<option value="ALL">All Teams</option>' + list.map(function (abbr) {
+            return '<option value="' + abbr + '">' + abbr + '</option>';
+        }).join('');
+        if (txFilters.team !== 'ALL' && !list.includes(txFilters.team)) {
+            txFilters.team = 'ALL';
+        }
+        teamSel.value = txFilters.team;
+    }
+
     function ensureTransactionsShell() {
+        injectPlayerPropThemeStyles();
         const root = document.getElementById('fo-subview-transactions');
         if (!root) return null;
-        if (txShellRendered && document.getElementById('tx-cards-grid')) return root;
+        if (txShellRendered && document.getElementById('tx-cards-grid')) {
+            syncTxTeamSelectOptions(activeTxLeague);
+            return root;
+        }
 
-        const allTeamOptions = Object.keys(NBA_TEAM_IDS).sort().map(function (abbr) {
+        const allTeamOptions = getLeagueTeamOptionList(activeTxLeague).map(function (abbr) {
             return '<option value="' + abbr + '">' + abbr + '</option>';
         }).join('');
 
@@ -1854,7 +2066,7 @@
             '<div id="tx-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>' +
             '<div id="tx-empty-state" class="hidden bg-studio/50 border border-white/10 rounded-2xl p-8 text-center">' +
                 '<div id="tx-empty-title" class="font-mono text-xs uppercase tracking-widest text-amber-300 mb-2">NO MATCHING TRANSACTIONS</div>' +
-                '<p id="tx-empty-desc" class="font-mono text-xs text-slate-400 mb-4">Adjust category or team filter to view recent NBA transactions.</p>' +
+                '<p id="tx-empty-desc" class="font-mono text-xs text-slate-400 mb-4">Adjust category or team filter to view recent transactions.</p>' +
                 '<button type="button" id="tx-reset-btn" class="px-4 py-2 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/40 font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">RESET FILTERS</button>' +
             '</div>';
 
@@ -1905,8 +2117,8 @@
         const resetBtn = document.getElementById('tx-reset-btn');
         if (resetBtn) {
             resetBtn.addEventListener('click', function () {
-                if (transactionsLoadError) {
-                    loadNbaTransactionsView(true);
+                if (transactionsLoadErrorByLeague[activeTxLeague]) {
+                    loadNbaTransactionsView(true, activeTxLeague);
                     return;
                 }
                 txFilters = { category: 'ALL', team: 'ALL' };
@@ -1924,28 +2136,32 @@
         if (skel) skel.classList.add('hidden');
         if (!grid || !emptyEl) return;
 
-        if (transactionsLoadError && (!cachedTransactions || cachedTransactions.length === 0)) {
+        const leagueLabel = activeTxLeague.toUpperCase();
+        const cachedList = cachedTransactionsByLeague[activeTxLeague];
+        const loadErr = transactionsLoadErrorByLeague[activeTxLeague];
+
+        if (loadErr && (!cachedList || cachedList.length === 0)) {
             grid.classList.add('hidden');
             grid.innerHTML = '';
             const t = document.getElementById('tx-empty-title');
             const d = document.getElementById('tx-empty-desc');
             const btn = document.getElementById('tx-reset-btn');
-            if (t) t.textContent = 'LIVE TRANSACTIONS FEED UNAVAILABLE';
-            if (d) d.textContent = `${transactionsLoadError} — try refreshing shortly.`;
+            if (t) t.textContent = `LIVE ${leagueLabel} TRANSACTIONS FEED UNAVAILABLE`;
+            if (d) d.textContent = `${loadErr} — try refreshing shortly.`;
             if (btn) btn.textContent = 'RETRY FEED';
             emptyEl.classList.remove('hidden');
             return;
         }
 
-        const list = filterTransactions(cachedTransactions || [], txFilters);
+        const list = filterTransactions(cachedList || [], txFilters);
         if (list.length === 0) {
             grid.classList.add('hidden');
             grid.innerHTML = '';
             const t = document.getElementById('tx-empty-title');
             const d = document.getElementById('tx-empty-desc');
             const btn = document.getElementById('tx-reset-btn');
-            if (t) t.textContent = 'NO MATCHING TRANSACTIONS';
-            if (d) d.textContent = 'Adjust category or team filter to view recent NBA transactions.';
+            if (t) t.textContent = `NO MATCHING ${leagueLabel} TRANSACTIONS`;
+            if (d) d.textContent = `Adjust category or team filter to view recent ${leagueLabel} transactions.`;
             if (btn) btn.textContent = 'RESET FILTERS';
             emptyEl.classList.remove('hidden');
             return;
@@ -1973,7 +2189,7 @@
             }
 
             return (
-                '<article class="bg-studio/65 backdrop-blur-xl border border-white/10 hover:border-white/20 rounded-2xl p-4 flex items-start gap-3.5 shadow-lg transition-all">' +
+                '<article class="tx-wire-card bg-studio/65 backdrop-blur-xl border border-white/10 hover:border-white/20 rounded-2xl p-4 flex items-start gap-3.5 shadow-lg transition-all">' +
                     '<div class="w-11 h-11 rounded-xl bg-black/60 border border-white/15 flex items-center justify-center shrink-0 overflow-hidden">' +
                         (tx.team_logo
                             ? '<img src="' + escapeHtml(tx.team_logo) + '" alt="' + escapeHtml(tx.team_abbr) + '" loading="lazy" class="w-8 h-8 object-contain" onerror="this.style.display=\'none\';if(this.nextElementSibling)this.nextElementSibling.style.display=\'block\';"><span style="display:none;" class="font-heading font-black text-xs text-slate-200">' + escapeHtml(tx.team_abbr) + '</span>'
@@ -1994,20 +2210,25 @@
         }).join('');
     }
 
-    async function loadNbaTransactionsView(forceReload) {
+    async function loadNbaTransactionsView(forceReload, league) {
+        const nextLeague = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        if (nextLeague !== activeTxLeague) {
+            txFilters = { category: 'ALL', team: 'ALL' };
+        }
+        activeTxLeague = nextLeague;
         ensureTransactionsShell();
         const skel = document.getElementById('tx-loading-skeleton');
         const grid = document.getElementById('tx-cards-grid');
         const emptyEl = document.getElementById('tx-empty-state');
 
-        const isExpired = !Array.isArray(cachedTransactions) || (Date.now() - transactionsFetchedAt) >= TRANSACTIONS_CACHE_TTL_MS;
+        const isExpired = !Array.isArray(cachedTransactionsByLeague[nextLeague]) || (Date.now() - transactionsFetchedAtByLeague[nextLeague]) >= TRANSACTIONS_CACHE_TTL_MS;
         if (isExpired || forceReload) {
             if (skel) skel.classList.remove('hidden');
             if (grid) grid.classList.add('hidden');
             if (emptyEl) emptyEl.classList.add('hidden');
         }
 
-        await fetchNbaTransactions(Boolean(forceReload));
+        await fetchNbaTransactions(Boolean(forceReload), nextLeague);
         syncTransactionsToolbarStyles();
         renderTransactionsGrid();
     }
@@ -2036,6 +2257,14 @@
         window.openPlayerPropModal = openPlayerPropModal;
         window.closePlayerPropModal = closePlayerPropModal;
         window.PlayerPropLabHelpers = playerPropHelpers;
+    }
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', injectPlayerPropThemeStyles);
+        } else {
+            injectPlayerPropThemeStyles();
+        }
     }
 
     if (typeof module === 'object' && module.exports) {
