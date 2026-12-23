@@ -1,5 +1,5 @@
 // GreenBar Scoped Service Worker — Network-First Strategy (/greenbar/)
-const CACHE_NAME = 'greenbar-v1.2.3';
+const CACHE_NAME = 'greenbar-v1.2.3b';
 
 const CORE_ASSETS = [
     '/greenbar/',

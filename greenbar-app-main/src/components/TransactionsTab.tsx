@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Search,
   Filter,
@@ -20,6 +21,8 @@ import {
   ChevronRight,
   Trash2,
   Calendar,
+  MoreHorizontal,
+  CheckCircle2,
 } from 'lucide-react';
 import {
   Account,
@@ -185,6 +188,100 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [newTxIsReimbursement, setNewTxIsReimbursement] = useState(false);
   const [newTxReimbursementNote, setNewTxReimbursementNote] = useState('');
   const [newTxError, setNewTxError] = useState('');
+
+  // Compact row action popover menu (portalized to body so never clipped by table overflow)
+  const [openActionMenu, setOpenActionMenu] = useState<{
+    tx: Transaction;
+    top?: number;
+    bottom?: number;
+    right: number;
+    flipUp: boolean;
+  } | null>(null);
+  const actionMenuRef = useRef<HTMLDivElement | null>(null);
+  const [recentRulePrompt, setRecentRulePrompt] = useState<{
+    txId: string;
+    category: string;
+  } | null>(null);
+  const rulePromptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const openRowActionMenu = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>, tx: Transaction) => {
+      e.stopPropagation();
+      if (openActionMenu?.tx.id === tx.id) {
+        setOpenActionMenu(null);
+        return;
+      }
+      const rect = e.currentTarget.getBoundingClientRect();
+      const estimatedMenuHeight = 250;
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const flipUp = spaceBelow < estimatedMenuHeight && rect.top > estimatedMenuHeight;
+      setOpenActionMenu({
+        tx,
+        top: flipUp ? undefined : Math.round(rect.bottom + 4),
+        bottom: flipUp ? Math.round(window.innerHeight - rect.top + 4) : undefined,
+        right: Math.max(8, Math.round(window.innerWidth - rect.right)),
+        flipUp,
+      });
+    },
+    [openActionMenu]
+  );
+
+  useEffect(() => {
+    if (!openActionMenu) return;
+    const handlePointerDown = (ev: MouseEvent) => {
+      const target = ev.target as HTMLElement | null;
+      if (
+        actionMenuRef.current &&
+        target &&
+        actionMenuRef.current.contains(target)
+      ) {
+        return;
+      }
+      if (target?.closest('[data-tx-action-menu-trigger="true"]')) {
+        return;
+      }
+      setOpenActionMenu(null);
+    };
+    const handleKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setOpenActionMenu(null);
+    };
+    const handleScrollOrResize = () => setOpenActionMenu(null);
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
+  }, [openActionMenu]);
+
+  useEffect(() => {
+    return () => {
+      if (rulePromptTimerRef.current) clearTimeout(rulePromptTimerRef.current);
+    };
+  }, []);
+
+  const triggerRulePrompt = useCallback((txId: string, category: string) => {
+    if (rulePromptTimerRef.current) clearTimeout(rulePromptTimerRef.current);
+    setRecentRulePrompt({ txId, category });
+    rulePromptTimerRef.current = setTimeout(() => {
+      setRecentRulePrompt((prev) => (prev?.txId === txId ? null : prev));
+    }, 6000);
+  }, []);
+
+  const formatCompactShortDate = (isoDate: string): string => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec((isoDate || '').trim());
+    if (!match) return isoDate;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const m = parseInt(match[2], 10);
+    const d = parseInt(match[3], 10);
+    if (m < 1 || m > 12 || d < 1 || d > 31) return isoDate;
+    return `${months[m - 1]} ${d}`;
+  };
 
   const expenseCategories = useMemo(
     () =>
@@ -952,10 +1049,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       {/* Transactions Table (Desktop >= 768px) */}
       <div className="hidden md:block bg-white dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full table-fixed text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 dark:border-zinc-800 bg-slate-50/80 dark:bg-zinc-900/60 text-xs font-semibold text-slate-600 dark:text-zinc-400">
-                <th className="py-3 px-3 w-10">
+                <th className="py-3 px-2.5 w-9">
                   <input
                     type="checkbox"
                     aria-label="Select all visible transactions"
@@ -967,12 +1064,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     className="rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
                   />
                 </th>
-                <th className="py-3 px-3 w-28">Date</th>
-                <th className="py-3 px-3">Merchant</th>
-                <th className="py-3 px-3 w-48">Category</th>
-                <th className="py-3 px-3 w-48">Account</th>
-                <th className="py-3 px-3 w-32 text-right">Amount</th>
-                <th className="py-3 px-3 w-56">Create Rule &amp; Actions</th>
+                <th className="py-3 px-2.5 w-20">Date</th>
+                <th className="py-3 px-2.5">Merchant</th>
+                <th className="py-3 px-2.5 w-[160px]">Category</th>
+                <th className="py-3 px-2.5 w-[152px]">Account</th>
+                <th className="py-3 px-2.5 w-[104px] text-right">Amount</th>
+                <th className="py-3 px-2.5 w-[88px] text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/80 text-sm">
@@ -1029,7 +1126,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           : 'hover:bg-slate-50/80 dark:hover:bg-zinc-900/40 transition-colors group'
                       }
                     >
-                      <td className="py-2.5 px-3">
+                      <td className="py-2.5 px-2.5">
                         <input
                           type="checkbox"
                           aria-label={`Select transaction ${tx.cleanMerchant} on ${tx.date}`}
@@ -1038,51 +1135,56 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           className="rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
                         />
                       </td>
-                      <td className="py-2.5 px-3 text-xs text-slate-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
-                        {tx.date}
+                      <td
+                        className="py-2.5 px-2.5 text-xs text-slate-500 dark:text-zinc-400 tabular-nums whitespace-nowrap"
+                        title={tx.date}
+                      >
+                        {formatCompactShortDate(tx.date)}
                       </td>
-                      <td className="py-2.5 px-3">
+                      <td className="py-2.5 px-2.5 min-w-0 overflow-hidden">
                         {isEditing ? (
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
                             <input
                               type="text"
                               value={editMerchant}
                               onChange={(e) => setEditMerchant(e.target.value)}
                               aria-label="Edit merchant name"
-                              className="px-2 py-1 text-xs bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 rounded text-slate-900 dark:text-zinc-100"
+                              className="min-w-0 flex-1 px-2 py-1 text-xs bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 rounded text-slate-900 dark:text-zinc-100"
                             />
                             <button
                               type="button"
                               onClick={() => saveInlineEdit(tx)}
-                              className="px-2 py-1 text-xs font-semibold text-white bg-[#00A86B] rounded"
+                              className="px-2 py-1 text-xs font-semibold text-white bg-[#00A86B] rounded shrink-0"
                             >
                               Save
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingId(null)}
-                              className="px-2 py-1 text-xs text-slate-500 hover:text-slate-700"
+                              className="px-1.5 py-1 text-xs text-slate-500 hover:text-slate-700 shrink-0"
                             >
                               Cancel
                             </button>
                           </div>
                         ) : (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <div className="relative group/tooltip">
-                              <button
-                                type="button"
-                                onClick={() => startInlineEdit(tx)}
-                                title={`Raw Bank String: ${tx.rawDescription} (Click to edit)`}
-                                className="font-medium text-slate-900 dark:text-zinc-100 hover:text-[#00A86B] dark:hover:text-[#00FF88] text-left flex items-center gap-1.5"
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => startInlineEdit(tx)}
+                              title={`Raw Bank String: ${tx.rawDescription} (Click to edit)`}
+                              className="font-medium text-slate-900 dark:text-zinc-100 hover:text-[#00A86B] dark:hover:text-[#00FF88] text-left flex items-center gap-1 min-w-0 max-w-full cursor-pointer"
+                            >
+                              <span className="truncate">{tx.cleanMerchant}</span>
+                              <Info className="w-3 h-3 text-slate-400 shrink-0" />
+                            </button>
+                            {ruleActive && (
+                              <span
+                                title="Auto-categorization rule active for this merchant"
+                                className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/60 dark:text-[#10B981] shrink-0"
                               >
-                                <span>{tx.cleanMerchant}</span>
-                                <Info className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                              </button>
-                              {/* Hover tooltip showing raw bank string */}
-                              <div className="invisible group-hover/tooltip:visible opacity-0 group-hover/tooltip:opacity-100 transition-opacity absolute left-0 bottom-full mb-1.5 z-20 px-2.5 py-1.5 text-xs font-mono bg-slate-900 text-white dark:bg-zinc-800 dark:text-[#00FF88] rounded shadow-md whitespace-nowrap pointer-events-none">
-                                Raw: {tx.rawDescription}
-                              </div>
-                            </div>
+                                Rule
+                              </span>
+                            )}
                             {dupPair && (
                               <button
                                 type="button"
@@ -1092,14 +1194,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                   setShowDuplicateReviewModal(true);
                                 }}
                                 title="Potential duplicate transaction — click to review & merge"
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/90 dark:text-[#F59E0B] border border-amber-300 dark:border-amber-700/70 hover:bg-amber-200 dark:hover:bg-amber-900 transition-colors cursor-pointer"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/90 dark:text-[#F59E0B] border border-amber-300 dark:border-amber-700/70 hover:bg-amber-200 dark:hover:bg-amber-900 transition-colors cursor-pointer shrink-0"
                               >
                                 <AlertTriangle className="w-2.5 h-2.5" />
                                 <span>Duplicate?</span>
                               </button>
                             )}
                             {tx.isSplit && tx.splits && (
-                              <span className="text-xs text-[#00A86B] dark:text-[#00FF88] font-medium">
+                              <span className="text-[11px] text-[#00A86B] dark:text-[#00FF88] font-medium shrink-0">
                                 · Split ({tx.splits.length})
                               </span>
                             )}
@@ -1108,10 +1210,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                 type="button"
                                 onClick={() => openDetailModal(tx)}
                                 title="Tagged property — click to edit transaction details"
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/60 dark:text-[#10B981] border border-emerald-200 dark:border-emerald-800/60 cursor-pointer"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/60 dark:text-[#10B981] border border-emerald-200 dark:border-emerald-800/60 cursor-pointer max-w-[140px] shrink-0"
                               >
-                                <Home className="w-2.5 h-2.5" />
-                                <span>{propertyById.get(tx.propertyId)!.name}</span>
+                                <Home className="w-2.5 h-2.5 shrink-0" />
+                                <span className="truncate">{propertyById.get(tx.propertyId)!.name}</span>
                               </button>
                             )}
                             {tx.budgetMonth && tx.budgetMonth !== (tx.date || '').slice(0, 7) && (
@@ -1120,7 +1222,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                 data-testid="budgeted-month-pill"
                                 onClick={() => openDetailModal(tx)}
                                 title="Budgeted in a different month — click to edit"
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 cursor-pointer"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 cursor-pointer shrink-0"
                               >
                                 <span>Budgeted: {formatYearMonthShort(tx.budgetMonth)}</span>
                               </button>
@@ -1142,14 +1244,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                       ? 'Credit card refund / credit offsetting category spending'
                                       : 'Reimbursement / Payback offsetting expense budget'
                                   }
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border cursor-pointer ${
+                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold border cursor-pointer shrink-0 max-w-[160px] ${
                                     isCcRefund
                                       ? 'bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/60 dark:text-[#10B981] border-emerald-200 dark:border-emerald-800/60'
                                       : 'bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border-sky-200 dark:border-sky-800/60'
                                   }`}
                                 >
-                                  <Receipt className="w-2.5 h-2.5" />
-                                  <span>
+                                  <Receipt className="w-2.5 h-2.5 shrink-0" />
+                                  <span className="truncate">
                                     {isCcRefund
                                       ? 'Refund / Credit'
                                       : `Reimbursement${tx.reimbursementNote ? `: ${tx.reimbursementNote}` : ''}`}
@@ -1166,7 +1268,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                 return isCcPmt ? (
                                   <span
                                     data-testid="cc-payment-pill"
-                                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700"
+                                    className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700 shrink-0"
                                   >
                                     CC Payment
                                   </span>
@@ -1175,41 +1277,71 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           </div>
                         )}
                       </td>
-                      <td className="py-2.5 px-3">
-                        <select
-                          aria-label={`Category for ${tx.cleanMerchant}`}
-                          value={
-                            categories.find(
+                      <td className="py-2.5 px-2.5 min-w-0">
+                        <div className="space-y-1">
+                          <select
+                            aria-label={`Category for ${tx.cleanMerchant}`}
+                            value={
+                              categories.find(
+                                (c) => c.trim().toLowerCase() === tx.category.trim().toLowerCase()
+                              ) || tx.category
+                            }
+                            onChange={(e) => {
+                              const nextCat = e.target.value;
+                              const nextRuleActive = hasRuleForMerchant(tx.cleanMerchant, nextCat);
+                              onUpdateTransaction(
+                                {
+                                  ...tx,
+                                  category: nextCat,
+                                  isSplit: false,
+                                  splits: undefined,
+                                },
+                                nextRuleActive
+                              );
+                              if (!nextRuleActive) {
+                                triggerRulePrompt(tx.id, nextCat);
+                              } else {
+                                setRecentRulePrompt((prev) => (prev?.txId === tx.id ? null : prev));
+                              }
+                            }}
+                            className="w-full px-2 py-1.5 text-xs font-medium bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-800 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-[#00A86B] truncate"
+                          >
+                            {!categories.some(
                               (c) => c.trim().toLowerCase() === tx.category.trim().toLowerCase()
-                            ) || tx.category
-                          }
-                          onChange={(e) =>
-                            onUpdateTransaction(
-                              {
-                                ...tx,
-                                category: e.target.value,
-                                isSplit: false,
-                                splits: undefined,
-                              },
-                              ruleActive
-                            )
-                          }
-                          className="w-full px-2.5 py-1.5 text-xs font-medium bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-800 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-[#00A86B]"
-                        >
-                          {!categories.some(
-                            (c) => c.trim().toLowerCase() === tx.category.trim().toLowerCase()
-                          ) && <option value={tx.category}>{tx.category}</option>}
-                          {categories.map((cat) => (
-                            <option key={cat} value={cat}>
-                              {cat}
-                            </option>
-                          ))}
-                        </select>
+                            ) && <option value={tx.category}>{tx.category}</option>}
+                            {categories.map((cat) => (
+                              <option key={cat} value={cat}>
+                                {cat}
+                              </option>
+                            ))}
+                          </select>
+                          {recentRulePrompt?.txId === tx.id && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onUpdateTransaction(
+                                  {
+                                    ...tx,
+                                    category: recentRulePrompt.category,
+                                  },
+                                  true
+                                );
+                                setRecentRulePrompt(null);
+                              }}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold text-[#00A86B] dark:text-[#00FF88] bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 rounded hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer"
+                            >
+                              <span>Apply to future?</span>
+                            </button>
+                          )}
+                        </div>
                       </td>
-                      <td className="py-2.5 px-3 text-xs text-slate-600 dark:text-zinc-400 whitespace-nowrap">
+                      <td
+                        className="py-2.5 px-2.5 text-xs text-slate-600 dark:text-zinc-400 truncate"
+                        title={tx.accountName}
+                      >
                         {tx.accountName}
                       </td>
-                      <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">
+                      <td className="py-2.5 px-2.5 text-right tabular-nums whitespace-nowrap">
                         {isEditing ? (
                           <input
                             type="number"
@@ -1217,7 +1349,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             value={editAmount}
                             onChange={(e) => setEditAmount(e.target.value)}
                             aria-label="Edit amount"
-                            className="w-24 px-2 py-1 text-xs text-right bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 rounded"
+                            className="w-20 px-1.5 py-1 text-xs text-right bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 rounded"
                           />
                         ) : (
                           (() => {
@@ -1255,133 +1387,34 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           })()
                         )}
                       </td>
-                      <td className="py-2.5 px-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <label
-                            className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-zinc-400 cursor-pointer"
-                            title={`Apply to all future transactions from ${tx.cleanMerchant} (${tx.category})`}
+                      <td className="py-2.5 px-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openDetailModal(tx)}
+                            title="Edit transaction"
+                            aria-label={`Edit transaction ${tx.cleanMerchant}`}
+                            className="inline-flex items-center justify-center w-7 h-7 text-slate-500 dark:text-zinc-400 hover:text-[#00A86B] dark:hover:text-[#00FF88] hover:bg-slate-100 dark:hover:bg-zinc-900 rounded-md transition-colors cursor-pointer"
                           >
-                            <input
-                              type="checkbox"
-                              checked={ruleActive}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  onUpdateTransaction(tx, true);
-                                }
-                              }}
-                              className="rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
-                            />
-                            <span className="truncate max-w-[125px]">
-                              {ruleActive ? 'Rule active' : 'Apply to all future'}
-                            </span>
-                          </label>
-
-                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => openDetailModal(tx)}
-                              title="Edit transaction details, property tag, & budget month"
-                              aria-label={`Edit details for ${tx.cleanMerchant}`}
-                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-[#00A86B] dark:hover:text-[#00FF88] bg-slate-100 dark:bg-zinc-900 rounded transition-colors shrink-0 cursor-pointer"
-                            >
-                              <Edit3 className="w-3 h-3" />
-                              <span>Edit</span>
-                            </button>
-
-                            {tx.type === 'expense' &&
-                              normalizeCategoryKey(tx.category) !== 'transfer' && (
-                                tx.budgetMonth && tx.budgetMonth !== (tx.date || '').slice(0, 7) ? (
-                                  <button
-                                    type="button"
-                                    data-testid="reset-budget-month-btn"
-                                    onClick={() =>
-                                      onUpdateTransaction({
-                                        ...tx,
-                                        budgetMonth: undefined,
-                                      })
-                                    }
-                                    title="Reset budget month to actual transaction month"
-                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 rounded transition-colors shrink-0 cursor-pointer"
-                                  >
-                                    <RotateCcw className="w-3 h-3" />
-                                    <span>Reset to Transaction Month</span>
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    data-testid="roll-next-month-btn"
-                                    onClick={() =>
-                                      onUpdateTransaction({
-                                        ...tx,
-                                        budgetMonth: shiftYearMonth((tx.date || '').slice(0, 7), 1),
-                                      })
-                                    }
-                                    title="Roll this expense into next month's budget"
-                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-[#00A86B] dark:hover:text-[#00FF88] bg-slate-100 dark:bg-zinc-900 rounded transition-colors shrink-0 cursor-pointer"
-                                  >
-                                    <ArrowRight className="w-3 h-3" />
-                                    <span>Roll to Next Month</span>
-                                  </button>
-                                )
-                              )}
-
-                            {tx.type === 'income' &&
-                              normalizeCategoryKey(tx.category) !== 'transfer' && (
-                                <button
-                                  type="button"
-                                  data-testid="mark-reimbursement-btn"
-                                  onClick={() => openDetailModal(tx, { presetReimbursement: true })}
-                                  title="Mark as Friend/Family Reimbursement or Payback to roll back an expense budget"
-                                  className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded transition-colors shrink-0 cursor-pointer ${
-                                    tx.isReimbursement
-                                      ? 'text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 dark:hover:bg-sky-900/60'
-                                      : 'text-slate-600 dark:text-zinc-300 hover:text-sky-700 dark:hover:text-sky-300 bg-slate-100 dark:bg-zinc-900'
-                                  }`}
-                                >
-                                  <Receipt className="w-3 h-3" />
-                                  <span>{tx.isReimbursement ? 'Edit Payback' : 'Mark Payback'}</span>
-                                </button>
-                              )}
-
-                            {tx.type === 'expense' &&
-                              tx.category !== 'Transfer' &&
-                              onTrackAsSubscription && (
-                                <button
-                                  type="button"
-                                  data-testid="track-subscription-btn"
-                                  onClick={() => onTrackAsSubscription(tx)}
-                                  title="Track as Subscription"
-                                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-[#00A86B] dark:hover:text-[#00FF88] bg-slate-100 dark:bg-zinc-900 rounded transition-colors shrink-0 cursor-pointer"
-                                >
-                                  <Repeat className="w-3 h-3" />
-                                  <span>Track as Subscription</span>
-                                </button>
-                              )}
-
-                            <button
-                              type="button"
-                              onClick={() => openSplitModal(tx)}
-                              title="Split transaction across multiple categories"
-                              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-[#00A86B] dark:hover:text-[#00FF88] bg-slate-100 dark:bg-zinc-900 rounded transition-colors shrink-0 cursor-pointer"
-                            >
-                              <Split className="w-3 h-3" />
-                              Split
-                            </button>
-
-                            {onDeleteTransaction && (
-                              <button
-                                type="button"
-                                data-testid="delete-transaction-btn"
-                                onClick={() => setDeleteConfirmTarget(tx)}
-                                title="Delete transaction"
-                                aria-label={`Delete ${tx.cleanMerchant}`}
-                                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 bg-slate-100 dark:bg-zinc-900 rounded transition-colors shrink-0 cursor-pointer"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                                <span>Delete</span>
-                              </button>
-                            )}
-                          </div>
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            data-tx-action-menu-trigger="true"
+                            data-testid="tx-more-actions-btn"
+                            aria-label={`More actions for ${tx.cleanMerchant}`}
+                            aria-haspopup="menu"
+                            aria-expanded={openActionMenu?.tx.id === tx.id}
+                            title="More actions"
+                            onClick={(e) => openRowActionMenu(e, tx)}
+                            className={`inline-flex items-center justify-center w-7 h-7 rounded-md transition-colors cursor-pointer ${
+                              openActionMenu?.tx.id === tx.id
+                                ? 'bg-slate-200 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100'
+                                : 'text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 hover:bg-slate-100 dark:hover:bg-zinc-900'
+                            }`}
+                          >
+                            <MoreHorizontal className="w-4 h-4" />
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1523,74 +1556,35 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-zinc-800/80">
+                    <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100 dark:border-zinc-800/80">
                       <button
                         type="button"
                         data-testid="mobile-edit-transaction-btn"
                         onClick={() => openDetailModal(tx)}
-                        aria-label={`Edit ${tx.cleanMerchant}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-zinc-200 bg-slate-100 dark:bg-zinc-900 hover:text-[#00A86B] rounded transition-colors cursor-pointer"
+                        title="Edit transaction"
+                        aria-label={`Edit transaction ${tx.cleanMerchant}`}
+                        className="inline-flex items-center justify-center gap-1 px-2.5 h-8 text-xs font-medium text-slate-700 dark:text-zinc-200 bg-slate-100 dark:bg-zinc-900 hover:text-[#00A86B] rounded-md transition-colors cursor-pointer"
                       >
-                        <Edit3 className="w-3 h-3" />
+                        <Edit3 className="w-3.5 h-3.5" />
                         <span>Edit</span>
                       </button>
-
-                      {onDeleteTransaction && (
-                        <button
-                          type="button"
-                          data-testid="mobile-delete-transaction-btn"
-                          onClick={() => setDeleteConfirmTarget(tx)}
-                          aria-label={`Delete ${tx.cleanMerchant}`}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 rounded transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          <span>Delete</span>
-                        </button>
-                      )}
-
-                      {tx.type === 'expense' &&
-                        normalizeCategoryKey(tx.category) !== 'transfer' &&
-                        (hasBudgetOverride ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onUpdateTransaction({
-                                ...tx,
-                                budgetMonth: undefined,
-                              })
-                            }
-                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 rounded cursor-pointer"
-                          >
-                            <RotateCcw className="w-3 h-3" />
-                            <span>Reset Month</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onUpdateTransaction({
-                                ...tx,
-                                budgetMonth: shiftYearMonth(txDateMonth, 1),
-                              })
-                            }
-                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-600 dark:text-zinc-300 bg-slate-100 dark:bg-zinc-900 rounded cursor-pointer"
-                          >
-                            <ArrowRight className="w-3 h-3" />
-                            <span>Roll Next</span>
-                          </button>
-                        ))}
-
-                      {tx.type === 'income' &&
-                        normalizeCategoryKey(tx.category) !== 'transfer' && (
-                          <button
-                            type="button"
-                            onClick={() => openDetailModal(tx, { presetReimbursement: true })}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/60 rounded cursor-pointer"
-                          >
-                            <Receipt className="w-3 h-3" />
-                            <span>{tx.isReimbursement ? 'Edit Payback' : 'Payback'}</span>
-                          </button>
-                        )}
+                      <button
+                        type="button"
+                        data-tx-action-menu-trigger="true"
+                        data-testid="mobile-more-actions-btn"
+                        aria-label={`More actions for ${tx.cleanMerchant}`}
+                        aria-haspopup="menu"
+                        aria-expanded={openActionMenu?.tx.id === tx.id}
+                        title="More actions"
+                        onClick={(e) => openRowActionMenu(e, tx)}
+                        className={`inline-flex items-center justify-center w-8 h-8 rounded-md transition-colors cursor-pointer ${
+                          openActionMenu?.tx.id === tx.id
+                            ? 'bg-slate-200 dark:bg-zinc-800 text-slate-900 dark:text-zinc-100'
+                            : 'bg-slate-100 dark:bg-zinc-900 text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-zinc-100'
+                        }`}
+                      >
+                        <MoreHorizontal className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
                 );
@@ -2676,6 +2670,167 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           </div>
         </div>
       )}
+      {openActionMenu &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          (() => {
+            const tx = openActionMenu.tx;
+            const isTransfer = normalizeCategoryKey(tx.category) === 'transfer';
+            const txDateMonth = (tx.date || '').slice(0, 7);
+            const hasBudgetOverride = Boolean(tx.budgetMonth && tx.budgetMonth !== txDateMonth);
+            const ruleActive = hasRuleForMerchant(tx.cleanMerchant, tx.category);
+
+            return (
+              <div
+                ref={actionMenuRef}
+                role="menu"
+                aria-label={`Actions for ${tx.cleanMerchant}`}
+                data-testid="tx-actions-popover"
+                style={{
+                  position: 'fixed',
+                  top: openActionMenu.top,
+                  bottom: openActionMenu.bottom,
+                  right: openActionMenu.right,
+                  zIndex: 80,
+                }}
+                className="w-60 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xl py-1.5 text-xs"
+              >
+                {tx.type === 'expense' && !isTransfer && (
+                  <>
+                    {hasBudgetOverride ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="reset-budget-month-btn"
+                        onClick={() => {
+                          onUpdateTransaction({ ...tx, budgetMonth: undefined });
+                          setOpenActionMenu(null);
+                        }}
+                        className="w-full px-3 py-2 text-left flex items-center gap-2.5 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/50 transition-colors cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                        <span>Reset to Transaction Month</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="roll-next-month-btn"
+                        onClick={() => {
+                          onUpdateTransaction({
+                            ...tx,
+                            budgetMonth: shiftYearMonth(txDateMonth, 1),
+                          });
+                          setOpenActionMenu(null);
+                        }}
+                        className="w-full px-3 py-2 text-left flex items-center gap-2.5 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                      >
+                        <ArrowRight className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                        <span>Roll to Next Month</span>
+                      </button>
+                    )}
+
+                    {onTrackAsSubscription && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="track-subscription-btn"
+                        onClick={() => {
+                          onTrackAsSubscription(tx);
+                          setOpenActionMenu(null);
+                        }}
+                        className="w-full px-3 py-2 text-left flex items-center gap-2.5 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                      >
+                        <Repeat className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                        <span>Track as Subscription</span>
+                      </button>
+                    )}
+                  </>
+                )}
+
+                {tx.type === 'income' && !isTransfer && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="mark-reimbursement-btn"
+                    onClick={() => {
+                      if (tx.isReimbursement) {
+                        onUpdateTransaction({
+                          ...tx,
+                          isReimbursement: false,
+                          reimbursementNote: undefined,
+                        });
+                      } else {
+                        openDetailModal(tx, { presetReimbursement: true });
+                      }
+                      setOpenActionMenu(null);
+                    }}
+                    className="w-full px-3 py-2 text-left flex items-center gap-2.5 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/50 transition-colors cursor-pointer"
+                  >
+                    <Receipt className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {tx.isReimbursement ? 'Unmark Payback' : 'Mark as Payback / Reimbursement'}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    openSplitModal(tx);
+                    setOpenActionMenu(null);
+                  }}
+                  className="w-full px-3 py-2 text-left flex items-center gap-2.5 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                >
+                  <Split className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                  <span>Split Transaction</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onUpdateTransaction(tx, true);
+                    setOpenActionMenu(null);
+                  }}
+                  className="w-full px-3 py-2 text-left flex items-center gap-2.5 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                >
+                  <CheckCircle2
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      ruleActive ? 'text-[#00A86B]' : 'text-slate-400'
+                    }`}
+                  />
+                  <span>
+                    {ruleActive
+                      ? 'Update Future Rule'
+                      : 'Apply Category to All Future'}
+                  </span>
+                </button>
+
+                {onDeleteTransaction && (
+                  <>
+                    <div className="my-1.5 border-t border-slate-200 dark:border-zinc-800" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="delete-transaction-btn"
+                      onClick={() => {
+                        setDeleteConfirmTarget(tx);
+                        setOpenActionMenu(null);
+                      }}
+                      className="w-full px-3 py-2 text-left flex items-center gap-2.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer font-medium"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Delete Transaction</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            );
+          })(),
+          document.body
+        )}
     </div>
   );
 };
