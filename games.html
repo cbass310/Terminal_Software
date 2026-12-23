@@ -789,6 +789,29 @@
                 </svg>`
             },
             {
+                id: 'terminal-trace',
+                title: 'Terminal Trace',
+                subtitle: 'Hamiltonian Path // Daily & Practice',
+                category: 'puzzles',
+                categoryLabel: 'DAILY PUZZLES',
+                sportId: null,
+                bestStorageKey: 'terminal_best_trace',
+                bestFormat: 'traceTime',
+                href: 'trace/index.html',
+                status: 'live',
+                featured: false,
+                ctaLabel: 'Trace Path',
+                accent: 'cyan',
+                tags: ['trace', 'terminal trace', 'hamiltonian', 'path', 'puzzle', 'logic', 'daily', 'grid', 'streak'],
+                description: 'Draw one continuous line from node 1 to N without crossing walls while filling 100% of the grid.',
+                svgIcon: `<svg viewBox="0 0 24 24" class="w-7 h-7 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 18V7h7v6h7v5"/>
+                    <circle cx="5" cy="18" r="2.2" fill="#06b6d4" stroke="none"/>
+                    <circle cx="12" cy="13" r="2.2" fill="#39FF14" stroke="none"/>
+                    <circle cx="19" cy="18" r="2.2" fill="#f59e0b" stroke="none"/>
+                </svg>`
+            },
+            {
                 id: 'neon-blocks',
                 title: 'Neon Blocks',
                 subtitle: 'Falling Matrix // 7-Bag & Daily Seed',
@@ -1049,6 +1072,18 @@
                         }
                         return null;
                     }
+                    if (game.bestFormat === 'traceTime') {
+                        const trimmed = raw.trim();
+                        const sec = trimmed.startsWith('{')
+                            ? Number(JSON.parse(trimmed).time_seconds)
+                            : Number(trimmed);
+                        if (Number.isFinite(sec) && sec >= 0) {
+                            const m = Math.floor(sec / 60);
+                            const s = String(Math.floor(sec % 60)).padStart(2, '0');
+                            return `${m}:${s}`;
+                        }
+                        return null;
+                    }
                     let val = 0;
                     if (raw.trim().startsWith('{')) {
                         const parsed = JSON.parse(raw);
@@ -1276,6 +1311,20 @@
                 type: 'lowScore',
                 accentText: 'text-emerald-400',
                 borderHover: 'hover:border-emerald-400/50'
+            },
+            {
+                gameTitle: 'Terminal Trace',
+                href: 'trace/index.html',
+                table: 'trace_leaderboard',
+                filterCol: 'mode',
+                filterVal: 'daily',
+                orderCol: 'clean_solve',
+                orderAsc: false,
+                secondaryOrderCol: 'time_seconds',
+                secondaryOrderAsc: true,
+                type: 'traceTime',
+                accentText: 'text-cyanAccent',
+                borderHover: 'hover:border-cyanAccent/50'
             }
         ];
 
@@ -1345,6 +1394,13 @@
                 if (!Number.isFinite(pts)) return 'ACTIVE';
                 return pts === 0 ? '0 (SHUT)' : `${pts.toLocaleString()} PTS`;
             }
+            if (cfg.type === 'traceTime') {
+                const sec = Number(row.time_seconds ?? 0);
+                if (!Number.isFinite(sec) || sec < 0) return 'ACTIVE';
+                const mins = Math.floor(sec / 60);
+                const rem = String(Math.floor(sec % 60)).padStart(2, '0');
+                return `${mins}:${rem}`;
+            }
             return 'ACTIVE';
         }
 
@@ -1374,10 +1430,13 @@
                 }
                 let q = dbClient
                     .from(cfg.table)
-                    .select('*')
-                    .order(cfg.orderCol, { ascending: Boolean(cfg.orderAsc) });
+                    .select('*');
+                if (cfg.filterCol && cfg.filterVal !== undefined) {
+                    q = q.eq(cfg.filterCol, cfg.filterVal);
+                }
+                q = q.order(cfg.orderCol, { ascending: Boolean(cfg.orderAsc) });
                 if (cfg.secondaryOrderCol) {
-                    q = q.order(cfg.secondaryOrderCol, { ascending: false });
+                    q = q.order(cfg.secondaryOrderCol, { ascending: Boolean(cfg.secondaryOrderAsc) });
                 }
                 return q.limit(1);
             });
@@ -1401,6 +1460,12 @@
                 const hasLeader = Boolean(topRow);
                 const handleStr = hasLeader ? formatHofOperatorHandle(topRow) : 'UNCLAIMED';
                 const metricStr = hasLeader ? formatHofTopMetric(cfg, topRow) : 'BE FIRST →';
+                const leftText = hasLeader && cfg.type === 'traceTime'
+                    ? `${escapeHofHtml(handleStr)} • ${escapeHofHtml(metricStr)}`
+                    : escapeHofHtml(handleStr);
+                const rightText = hasLeader && cfg.type === 'traceTime'
+                    ? (topRow.clean_solve !== false ? 'CLEAN' : 'TIME')
+                    : escapeHofHtml(metricStr);
 
                 return `
                     <a href="${cfg.href}" class="group bg-background/85 hover:bg-white/[0.04] border border-white/10 ${cfg.borderHover} rounded-xl p-3 flex flex-col justify-between gap-1.5 transition-all no-underline shadow-md">
@@ -1409,8 +1474,8 @@
                             <span class="font-mono text-[9px] font-black px-1.5 py-0.5 rounded bg-white/5 border border-white/10 ${cfg.accentText}">👑 #1</span>
                         </div>
                         <div class="flex items-center justify-between gap-2 pt-1 border-t border-white/5">
-                            <span class="font-mono text-xs font-black ${hasLeader ? 'text-white' : 'text-slate-500'} truncate">${escapeHofHtml(handleStr)}</span>
-                            <span class="font-mono text-[11px] font-black ${hasLeader ? cfg.accentText : 'text-slate-400 group-hover:text-white'} whitespace-nowrap">${escapeHofHtml(metricStr)}</span>
+                            <span class="font-mono text-xs font-black ${hasLeader ? 'text-white' : 'text-slate-500'} truncate">${leftText}</span>
+                            <span class="font-mono text-[11px] font-black ${hasLeader ? cfg.accentText : 'text-slate-400 group-hover:text-white'} whitespace-nowrap">${rightText}</span>
                         </div>
                     </a>
                 `;

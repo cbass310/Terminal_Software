@@ -1164,7 +1164,7 @@ if (typeof window !== 'undefined') {
 const TERMINAL_GAME_SUBDIRS = [
     '/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/',
     '/poker/', '/blackjack/', '/solitaire/', '/freecell/', '/lastcard/', '/sudoku/',
-    '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/', '/shut-the-box/'
+    '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/', '/shut-the-box/', '/trace/'
 ];
 
 // Guard against noisy third-party browser extension errors (e.g., MetaMask inpage.js
@@ -1484,7 +1484,7 @@ function injectGEOSchema() {
         };
     } 
     // 3. GEO Video Game Schema for SCT & Games Hub
-    else if (path.includes('squared-circle-tycoon.html') || path.includes('games.html') || ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/freecell/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/', '/shut-the-box/'].some(dir => path.includes(dir))) {
+    else if (path.includes('squared-circle-tycoon.html') || path.includes('games.html') || ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/freecell/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/', '/shut-the-box/', '/trace/'].some(dir => path.includes(dir))) {
         schema = {
             "@context": "https://schema.org",
             "@graph": [
@@ -1594,7 +1594,7 @@ function updateAuthStatus() {
     const mobileAuth = document.getElementById('mobile-auth-container');
     
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/freecell/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/', '/shut-the-box/', '/tutorials/', '/nba/'].some(dir => window.location.pathname.includes(dir));
+    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/freecell/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/', '/shut-the-box/', '/trace/', '/tutorials/', '/nba/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     // Check if user is logged in by scanning for Supabase auth token
@@ -1855,7 +1855,7 @@ function injectTerminalAICopilot() {
     if (document.getElementById('terminal-ai-modal')) return;
 
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/freecell/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/', '/shut-the-box/', '/tutorials/', '/nba/'].some(dir => window.location.pathname.includes(dir));
+    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/freecell/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/', '/shut-the-box/', '/trace/', '/tutorials/', '/nba/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     const FIREHOSE_ENDPOINT = `${TERMINAL_AI_API_BASE}/query`;
@@ -2559,7 +2559,7 @@ function injectTerminalAICopilot() {
 function injectAuthModal() {
     if (document.getElementById('terminal-auth-modal')) return;
 
-    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/freecell/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/', '/shut-the-box/', '/tutorials/', '/nba/'].some(dir => window.location.pathname.includes(dir));
+    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/freecell/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/', '/shut-the-box/', '/trace/', '/tutorials/', '/nba/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     const authModalHTML = `

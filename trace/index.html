@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#020617">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Terminal Arcade">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='1' y2='0'%3E%3Cstop offset='0%25' stop-color='%2306b6d4'/%3E%3Cstop offset='55%25' stop-color='%2339FF14'/%3E%3Cstop offset='100%25' stop-color='%23f59e0b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%23020617'/%3E%3Cpath d='M16 48 V18 H34 V32 H48 V48' fill='none' stroke='url(%23g)' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='48' r='6' fill='%2306b6d4'/%3E%3Ccircle cx='34' cy='32' r='6' fill='%2339FF14'/%3E%3Ccircle cx='48' cy='48' r='6' fill='%23f59e0b'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/png" href="/assets/icons/arcade-icon.png">
+    <link rel="apple-touch-icon" href="/assets/icons/arcade-icon.png">
+    <link rel="manifest" href="/arcade-manifest.json">
+    <title>Terminal Trace // Daily Hamiltonian Path Logic | Terminal Arcade</title>
+    <meta name="description" content="Terminal Trace: Daily seeded Hamiltonian path puzzle. Connect numbered nodes 1 to N in ascending order while filling 100% of the grid.">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Oswald:wght@700;900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        background: '#020617',
+                        studio: '#0f172a',
+                        terminal: '#0f172a',
+                        neon: '#39FF14',
+                        cyanAccent: '#06b6d4',
+                        purpleAccent: '#a855f7',
+                        amberAccent: '#f59e0b',
+                        redAccent: '#ef4444',
+                        brand: { DEFAULT: '#f59e0b', hover: '#d97706' }
+                    },
+                    fontFamily: {
+                        heading: ['Montserrat', 'sans-serif'],
+                        mono: ['"Space Mono"', 'monospace'],
+                        sans: ['"Inter"', 'sans-serif'],
+                        impact: ['Oswald', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        html {
+            overflow-x: clip;
+        }
+        body {
+            background-color: #020617;
+            color: #e2e8f0;
+            overflow-x: clip;
+            min-height: 100dvh;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        #trace-board-stage {
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        .trace-board-clamp {
+            width: min(92vw, calc(100dvh - 300px), 460px);
+            aspect-ratio: 1 / 1;
+        }
+        .trace-dock-width {
+            width: min(92vw, calc(100dvh - 300px), 460px);
+        }
+        body.terminal-focus-mode .trace-board-clamp,
+        body.terminal-focus-mode .trace-dock-width {
+            width: min(94vw, calc(100dvh - 205px), 540px);
+        }
+        @media (max-width: 767px) {
+            html body.terminal-game-page .trace-board-clamp {
+                width: min(92vw, calc(100dvh - 255px), 368px) !important;
+                aspect-ratio: 1 / 1 !important;
+            }
+            html body.terminal-game-page .trace-dock-width {
+                width: min(92vw, calc(100dvh - 255px), 368px) !important;
+            }
+            html body.terminal-game-page main {
+                padding-top: 0.45rem !important;
+                padding-bottom: 0.5rem !important;
+                gap: 0.45rem !important;
+            }
+            html body.terminal-game-page header {
+                padding: 0.45rem 0.65rem !important;
+            }
+        }
+        @media (max-height: 780px) and (min-width: 768px) {
+            .trace-board-clamp,
+            .trace-dock-width {
+                width: min(90vw, calc(100dvh - 275px), 420px);
+            }
+        }
+
+        @keyframes traceShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-5px); }
+            45% { transform: translateX(5px); }
+            70% { transform: translateX(-3px); }
+            85% { transform: translateX(3px); }
+        }
+        .trace-board-shake {
+            animation: traceShake 280ms ease-in-out;
+        }
+        @keyframes traceNodePulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(57, 255, 20, 0.7), 0 0 14px rgba(6, 182, 212, 0.45); transform: scale(1); }
+            50% { box-shadow: 0 0 0 6px rgba(57, 255, 20, 0), 0 0 22px rgba(57, 255, 20, 0.85); transform: scale(1.08); }
+        }
+        .trace-node-pulse {
+            animation: traceNodePulse 1.3s ease-in-out infinite;
+        }
+        @keyframes traceHintFlash {
+            0%, 100% { box-shadow: inset 0 0 0 2px rgba(245, 158, 11, 0.9), 0 0 18px rgba(245, 158, 11, 0.65); }
+            50% { box-shadow: inset 0 0 0 3px rgba(57, 255, 20, 0.95), 0 0 26px rgba(57, 255, 20, 0.85); }
+        }
+        .trace-cell-hint-flash {
+            animation: traceHintFlash 600ms ease-in-out 2;
+        }
+
+        /* Theme skins */
+        .trace-skin-neon {
+            background: radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.14), rgba(2, 6, 23, 0.98) 72%);
+            border-color: rgba(6, 182, 212, 0.45);
+            box-shadow: 0 0 38px rgba(6, 182, 212, 0.15), inset 0 0 24px rgba(2, 6, 23, 0.9);
+        }
+        .trace-skin-classic {
+            background: linear-gradient(160deg, #0b1630 0%, #091226 100%);
+            border-color: rgba(96, 165, 250, 0.5);
+            box-shadow: 0 0 32px rgba(37, 99, 235, 0.2), inset 0 0 20px rgba(2, 6, 23, 0.7);
+        }
+    </style>
+</head>
+<body class="terminal-game-page bg-background text-slate-200 font-sans antialiased flex flex-col min-h-screen selection:bg-neon selection:text-background">
+
+    <!-- Global Navbar -->
+    <nav id="global-nav" class="bg-background/90 backdrop-blur-md border-b border-white/10 sticky top-0 z-50"></nav>
+
+    <!-- Ambient Glows -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden -z-10">
+        <div class="absolute -top-32 left-1/4 w-96 h-96 rounded-full bg-cyanAccent/10 blur-[140px]"></div>
+        <div class="absolute bottom-0 right-1/5 w-96 h-96 rounded-full bg-neon/10 blur-[140px]"></div>
+    </div>
+
+    <!-- Single-Screen Workspace -->
+    <main class="flex-grow max-w-4xl w-full mx-auto px-3 sm:px-6 py-2.5 sm:py-4 flex flex-col items-center justify-between gap-2.5 sm:gap-3 relative z-10 min-h-[calc(100dvh-5rem)]">
+
+        <!-- COMPACT TOP HEADER & MODE SWITCHER -->
+        <header class="w-full bg-studio/90 backdrop-blur-xl border border-white/10 rounded-2xl px-3 sm:px-4 py-2 sm:py-2.5 shadow-xl flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                <a href="../games.html" class="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-cyanAccent/50 font-mono text-[10px] font-bold text-slate-300 hover:text-white uppercase tracking-wider transition-all flex items-center gap-1 no-underline shrink-0">
+                    <span>←</span>
+                    <span class="hidden sm:inline">ARCADE</span>
+                </a>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-neon animate-pulse shadow-[0_0_8px_#39FF14] shrink-0"></span>
+                        <h1 class="font-impact text-base sm:text-xl font-black text-white uppercase tracking-wider leading-none truncate">
+                            TERMINAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent via-neon to-brand">TRACE</span>
+                        </h1>
+                    </div>
+                    <p class="hidden sm:block font-mono text-[9px] text-slate-400 uppercase tracking-widest mt-0.5 truncate">
+                        Trace 1 → N in order • Fill 100% of grid cells
+                    </p>
+                </div>
+            </div>
+
+            <!-- Mode + Practice Size + Leaderboard -->
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <div class="inline-flex rounded-xl bg-background/90 p-0.5 border border-white/10 font-mono">
+                    <button
+                        type="button"
+                        id="btn-mode-daily"
+                        onclick="setTraceMode('daily')"
+                        class="px-2 sm:px-2.5 py-1 rounded-lg text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer bg-neon/20 text-neon border border-neon/45"
+                    >
+                        DAILY
+                    </button>
+                    <button
+                        type="button"
+                        id="btn-mode-practice"
+                        onclick="setTraceMode('practice')"
+                        class="px-2 sm:px-2.5 py-1 rounded-lg text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white border border-transparent"
+                    >
+                        PRACTICE
+                    </button>
+                </div>
+
+                <!-- Practice Grid Size Switcher -->
+                <div id="practice-size-bar" class="hidden inline-flex rounded-xl bg-background/90 p-0.5 border border-white/10 font-mono">
+                    <button type="button" data-size-btn="5" onclick="setPracticeGridSize(5)" class="px-2 py-1 rounded-lg text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white">5×5 QUICK</button>
+                    <button type="button" data-size-btn="6" onclick="setPracticeGridSize(6)" class="px-2 py-1 rounded-lg text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/45">6×6 STD</button>
+                    <button type="button" data-size-btn="7" onclick="setPracticeGridSize(7)" class="px-2 py-1 rounded-lg text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white">7×7 PRO</button>
+                </div>
+
+                <button
+                    type="button"
+                    id="btn-open-leaderboard"
+                    onclick="openTraceLeaderboardModal()"
+                    class="px-2.5 py-1.5 rounded-xl bg-brand/15 hover:bg-brand text-brand hover:text-background border border-brand/40 font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1 shrink-0"
+                >
+                    <span>🏆</span>
+                    <span class="hidden sm:inline">RANKS</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- BOARD ARENA + CONTROLS STACK -->
+        <section class="w-full flex-1 flex flex-col items-center justify-center gap-2 sm:gap-2.5">
+
+            <!-- Seed / Streak / Best Mini Strip -->
+            <div class="trace-dock-width flex items-center justify-between gap-2 px-1 font-mono text-[10px] sm:text-[11px]">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="trace-slate-tag" class="font-black text-cyanAccent uppercase tracking-wider truncate">
+                        TRACE #1 • 6×6
+                    </span>
+                    <span id="trace-feedback-pill" class="hidden sm:inline-block px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[9px] font-bold text-slate-300 uppercase tracking-wider truncate max-w-[230px]">
+                        DRAG OR SWIPE FROM NODE 1
+                    </span>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                    <span class="text-amberAccent font-bold" title="Daily Streak">🔥 <span id="hud-streak">0</span></span>
+                    <span class="text-neon font-bold" title="Personal Best">BEST <span id="hud-best">--</span></span>
+                </div>
+            </div>
+
+            <!-- Interactive Board Stage -->
+            <div
+                id="trace-board-stage"
+                class="trace-board-clamp trace-skin-neon relative rounded-2xl border-2 p-2 sm:p-2.5 transition-all"
+                role="application"
+                aria-label="Terminal Trace Grid"
+            >
+                <div id="trace-board-inner" class="relative w-full h-full">
+                    <!-- CSS Grid Cells Layer -->
+                    <div id="trace-grid-cells" class="w-full h-full grid relative z-0"></div>
+
+                    <!-- SVG Ribbon + Walls Overlay Layer -->
+                    <svg
+                        id="trace-svg-layer"
+                        class="absolute inset-0 w-full h-full pointer-events-none z-10 overflow-visible"
+                        preserveAspectRatio="none"
+                    ></svg>
+
+                    <!-- Waypoint Nodes Layer -->
+                    <div id="trace-nodes-layer" class="w-full h-full grid absolute inset-0 pointer-events-none z-20"></div>
+                </div>
+            </div>
+
+            <!-- Mobile Status Micro-Toast (keeps screen strictly single-height) -->
+            <div id="trace-status-banner" class="trace-dock-width px-3 py-1 rounded-xl bg-studio/85 border border-white/10 font-mono text-[10px] sm:text-[11px] font-bold text-slate-300 text-center truncate">
+                Start at node 1 and fill every cell to the final node.
+            </div>
+
+            <!-- Controls Dock Directly Below Board -->
+            <div class="trace-dock-width bg-studio/90 backdrop-blur-xl border border-white/10 rounded-2xl p-2 sm:p-2.5 shadow-xl flex flex-col gap-2">
+                <!-- Telemetry Readout Strip -->
+                <div class="grid grid-cols-3 gap-1.5 font-mono">
+                    <div class="rounded-xl bg-background/80 border border-white/10 px-2.5 py-1.5 flex items-center justify-between">
+                        <span class="text-[9px] text-slate-400 uppercase tracking-wider">TIME</span>
+                        <span id="hud-timer" class="text-xs sm:text-sm font-black text-white tabular-nums">0:00</span>
+                    </div>
+                    <div class="rounded-xl bg-background/80 border border-white/10 px-2.5 py-1.5 flex items-center justify-between">
+                        <span class="text-[9px] text-slate-400 uppercase tracking-wider">CELLS</span>
+                        <span id="hud-fill" class="text-xs sm:text-sm font-black text-neon tabular-nums">1 / 36</span>
+                    </div>
+                    <div class="rounded-xl bg-background/80 border border-white/10 px-2.5 py-1.5 flex items-center justify-between">
+                        <span class="text-[9px] text-slate-400 uppercase tracking-wider">HINTS</span>
+                        <span id="hud-hints" class="text-xs sm:text-sm font-black text-cyanAccent tabular-nums">0</span>
+                    </div>
+                </div>
+
+                <!-- 4-Button Dock -->
+                <div class="grid grid-cols-4 gap-1.5 font-mono text-[10px] sm:text-[11px] font-black">
+                    <button
+                        type="button"
+                        id="btn-undo"
+                        onclick="undoTraceStep()"
+                        class="py-2 px-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-slate-200 hover:text-white uppercase tracking-wider transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
+                    >
+                        UNDO
+                    </button>
+                    <button
+                        type="button"
+                        id="btn-hint"
+                        onclick="triggerSmartHint()"
+                        class="py-2 px-1.5 rounded-xl bg-amberAccent/15 hover:bg-amberAccent text-amberAccent hover:text-background border border-amberAccent/45 uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap"
+                    >
+                        HINT
+                    </button>
+                    <button
+                        type="button"
+                        id="btn-reset"
+                        onclick="resetTraceBoard()"
+                        class="py-2 px-1.5 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/15 hover:border-rose-500/50 text-slate-200 hover:text-rose-300 uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap"
+                    >
+                        RESET
+                    </button>
+                    <button
+                        type="button"
+                        id="btn-theme"
+                        onclick="toggleTraceTheme()"
+                        class="py-2 px-1.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/45 uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap truncate"
+                    >
+                        🎨 THEME
+                    </button>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- WIN OVERLAY MODAL -->
+    <div id="trace-win-modal" role="dialog" aria-modal="true" aria-labelledby="win-modal-title" class="hidden fixed inset-0 z-[120] items-center justify-center p-3 sm:p-5 bg-background/85 backdrop-blur-xl">
+        <div class="w-full max-w-md rounded-3xl bg-gradient-to-br from-studio via-background to-background border border-neon/45 shadow-[0_30px_90px_rgba(0,0,0,0.85),0_0_45px_rgba(57,255,20,0.22)] p-5 sm:p-6">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <p id="win-mode-tag" class="font-mono text-[10px] font-bold uppercase tracking-widest text-cyanAccent">DAILY TRACE #1 COMPLETE</p>
+                    <h2 id="win-modal-title" class="font-impact text-2xl sm:text-3xl font-black text-white uppercase tracking-wider mt-0.5">
+                        CIRCUIT COMPLETE
+                    </h2>
+                </div>
+                <button type="button" onclick="closeWinModal()" aria-label="Close Win Modal" class="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-slate-300 hover:text-white flex items-center justify-center text-xs font-bold cursor-pointer">
+                    ✕
+                </button>
+            </div>
+
+            <div id="win-clean-badge" class="mt-3 px-3.5 py-2 rounded-xl bg-neon/15 border border-neon/50 text-neon font-mono text-xs font-black uppercase tracking-widest text-center shadow-[0_0_20px_rgba(57,255,20,0.2)]">
+                ⚡ CLEAN SOLVE — NO HINTS
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 mt-3.5 font-mono">
+                <div class="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-center">
+                    <span class="block text-[9px] text-slate-400 uppercase tracking-wider">FINAL TIME</span>
+                    <span id="win-final-time" class="block text-xl font-black text-white tabular-nums mt-0.5">0:00</span>
+                </div>
+                <div class="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-center">
+                    <span class="block text-[9px] text-slate-400 uppercase tracking-wider">GRID</span>
+                    <span id="win-grid-label" class="block text-lg font-black text-cyanAccent tabular-nums mt-1">6×6</span>
+                </div>
+                <div class="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-center">
+                    <span class="block text-[9px] text-slate-400 uppercase tracking-wider">STREAK</span>
+                    <span id="win-streak" class="block text-xl font-black text-amberAccent tabular-nums mt-0.5">1 🔥</span>
+                </div>
+            </div>
+
+            <!-- Score Submission / Guest Auth Prompt -->
+            <div id="win-sync-box" class="mt-3.5 rounded-xl bg-background/80 border border-white/10 p-3 font-mono text-[11px]">
+                <div id="win-sync-status" class="text-slate-300">Checking session status...</div>
+                <button
+                    type="button"
+                    id="btn-win-signin"
+                    onclick="if (typeof openAuthModal === 'function') openAuthModal('signin');"
+                    class="hidden mt-2 w-full py-2 px-3 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/45 font-bold text-[10px] uppercase tracking-wider transition-all cursor-pointer"
+                >
+                    SIGN IN TO POST GLOBAL SCORE
+                </button>
+            </div>
+
+            <!-- Share Preview -->
+            <div id="win-share-preview" class="mt-3 rounded-xl bg-black/50 border border-white/10 px-3 py-2 font-mono text-[10px] text-slate-300 break-words"></div>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-2 gap-2.5 mt-4 font-mono">
+                <button
+                    type="button"
+                    id="btn-copy-result"
+                    onclick="copyTraceResult()"
+                    class="py-2.5 px-3 rounded-xl bg-gradient-to-r from-cyanAccent to-neon text-background font-black text-xs uppercase tracking-wider hover:brightness-110 transition-all cursor-pointer shadow-[0_0_20px_rgba(6,182,212,0.28)]"
+                >
+                    COPY RESULT
+                </button>
+                <button
+                    type="button"
+                    id="btn-play-practice"
+                    onclick="playPracticeFromWin()"
+                    class="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-black text-xs uppercase tracking-wider transition-all cursor-pointer"
+                >
+                    PLAY PRACTICE
+                </button>
+            </div>
+            <button
+                type="button"
+                onclick="closeWinModal(); openTraceLeaderboardModal();"
+                class="w-full mt-2.5 py-2 rounded-xl bg-brand/15 hover:bg-brand/25 border border-brand/40 text-brand font-mono text-[10px] font-black uppercase tracking-widest transition-all cursor-pointer"
+            >
+                🏆 VIEW GLOBAL LEADERBOARD
+            </button>
+        </div>
+    </div>
+
+    <!-- INLINE LEADERBOARD MODAL -->
+    <div id="trace-leaderboard-modal" role="dialog" aria-modal="true" aria-labelledby="lb-modal-title" class="hidden fixed inset-0 z-[125] items-center justify-center p-3 sm:p-5 bg-background/85 backdrop-blur-xl">
+        <div class="w-full max-w-lg rounded-3xl bg-studio border border-brand/40 shadow-[0_0_50px_rgba(245,158,11,0.22)] p-5 sm:p-6">
+            <div class="flex items-center justify-between pb-3 mb-3.5 border-b border-white/10">
+                <div class="flex items-center gap-2">
+                    <span>🏆</span>
+                    <h2 id="lb-modal-title" class="font-impact text-lg sm:text-xl font-black text-white uppercase tracking-wider">
+                        TERMINAL TRACE // LEADERBOARD
+                    </h2>
+                </div>
+                <button type="button" onclick="closeTraceLeaderboardModal()" aria-label="Close Leaderboard" class="w-8 h-8 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-slate-300 hover:text-white flex items-center justify-center text-xs font-bold cursor-pointer">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Tabs: DAILY FASTEST vs ALL-TIME FASTEST -->
+            <div class="grid grid-cols-2 gap-2 mb-3 font-mono">
+                <button
+                    type="button"
+                    id="lb-tab-daily"
+                    onclick="setLeaderboardTab('daily')"
+                    class="py-2 px-3 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer bg-neon/20 text-neon border border-neon/45"
+                >
+                    DAILY FASTEST
+                </button>
+                <button
+                    type="button"
+                    id="lb-tab-alltime"
+                    onclick="setLeaderboardTab('alltime')"
+                    class="py-2 px-3 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer bg-white/5 text-slate-400 hover:text-white border border-white/10"
+                >
+                    ALL-TIME FASTEST
+                </button>
+            </div>
+
+            <div class="overflow-x-auto max-h-80 overflow-y-auto rounded-xl border border-white/10 bg-background/70">
+                <table class="w-full text-left border-collapse font-mono text-xs">
+                    <thead class="bg-white/5 text-[10px] text-slate-400 uppercase tracking-wider sticky top-0">
+                        <tr>
+                            <th class="py-2.5 px-2.5">Rank</th>
+                            <th class="py-2.5 px-2.5">Operator</th>
+                            <th class="py-2.5 px-2.5">Grid</th>
+                            <th class="py-2.5 px-2.5 text-center">Clean</th>
+                            <th class="py-2.5 px-2.5 text-right">Time</th>
+                        </tr>
+                    </thead>
+                    <tbody id="trace-leaderboard-tbody" class="divide-y divide-white/5">
+                        <tr><td colspan="5" class="py-8 text-center text-slate-400">Querying trace_leaderboard...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Global Footer -->
+    <footer id="global-footer" class="bg-background py-10 border-t border-white/10 mt-auto relative z-20"></footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../assets/js/auth.js"></script>
+    <script src="../assets/js/components.js"></script>
+    <script src="../assets/js/legacy-profile.js"></script>
+    <script src="./trace-engine.js"></script>
+
+    <script>
+        (function () {
+            'use strict';
+
+            const TTE = window.TerminalTraceEngine;
+            const BEST_STORAGE_KEY = 'terminal_best_trace';
+            const STREAK_STORAGE_KEY = 'terminal_trace_streak';
+            const LAST_DAILY_KEY = 'terminal_trace_last_daily';
+            const THEME_STORAGE_KEY = 'terminal_trace_theme';
+
+            const state = {
+                mode: 'daily',         // 'daily' | 'practice'
+                practiceGridSize: 6,   // 5 | 6 | 7
+                practiceNonce: 1,
+                theme: 'neon',         // 'neon' | 'classic'
+                puzzle: null,
+                playerPath: [],
+                hintsUsed: 0,
+                elapsedSeconds: 0,
+                startedAtMs: null,
+                timerId: null,
+                won: false,
+                isDragging: false,
+                activePointerId: null,
+                flashCell: null,
+                pulseRequiredNode: null,
+                leaderboardTab: 'daily',
+                lastWinResult: null,
+                currentUserEmail: '',
+                currentHandle: ''
+            };
+
+            function getSupabaseClient() {
+                if (typeof window.db !== 'undefined' && window.db) return window.db;
+                if (typeof window.supabase !== 'undefined') {
+                    window.db = window.supabase.createClient(
+                        'https://pkyvpckvpnfksykhuqew.supabase.co',
+                        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBreXZwY2t2cG5ma3N5a2h1cWV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NzY2MzUsImV4cCI6MjA5MjE1MjYzNX0.k1dOad6WRSmTnuc1__cWDEtZCHN89vDQvOyyH5OWUHo'
+                    );
+                    return window.db;
+                }
+                return null;
+            }
+
+            function escapeHtml(val) {
+                return String(val ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function loadPrefs() {
+                try {
+                    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+                    if (savedTheme === 'classic' || savedTheme === 'neon') {
+                        state.theme = savedTheme;
+                    }
+                } catch (_e) {}
+            }
+
+            function stopTimer() {
+                if (state.timerId) {
+                    clearInterval(state.timerId);
+                    state.timerId = null;
+                }
+            }
+
+            function ensureTimerRunning() {
+                if (state.won || state.timerId) return;
+                state.startedAtMs = Date.now() - state.elapsedSeconds * 1000;
+                state.timerId = setInterval(() => {
+                    if (state.won) {
+                        stopTimer();
+                        return;
+                    }
+                    state.elapsedSeconds = Math.floor((Date.now() - state.startedAtMs) / 1000);
+                    const timerEl = document.getElementById('hud-timer');
+                    if (timerEl) timerEl.textContent = TTE.formatTraceTime(state.elapsedSeconds);
+                }, 250);
+            }
+
+            function startNewPuzzle() {
+                stopTimer();
+                state.won = false;
+                state.isDragging = false;
+                state.activePointerId = null;
+                state.hintsUsed = 0;
+                state.elapsedSeconds = 0;
+                state.startedAtMs = null;
+                state.flashCell = null;
+                state.pulseRequiredNode = null;
+                state.lastWinResult = null;
+
+                const slateDate = TTE.getUtcDateStr();
+                const puzzle = TTE.generateTracePuzzle({
+                    mode: state.mode,
+                    gridSize: state.mode === 'daily' ? 6 : state.practiceGridSize,
+                    slateDate,
+                    practiceNonce: state.mode === 'practice'
+                        ? `${Date.now()}-${state.practiceNonce++}-${Math.random().toString(36).slice(2, 7)}`
+                        : undefined
+                });
+
+                state.puzzle = puzzle;
+                state.playerPath = [puzzle.startCell];
+
+                setStatusText(`Start at node 1 — hit 1 → ${puzzle.nodeCount} and fill all ${puzzle.totalCells} cells.`);
+                renderAll();
+            }
+
+            function setStatusText(msg, tone) {
+                const el = document.getElementById('trace-status-banner');
+                const pill = document.getElementById('trace-feedback-pill');
+                if (el) {
+                    el.textContent = msg;
+                    el.className = `trace-dock-width px-3 py-1 rounded-xl bg-studio/85 border font-mono text-[10px] sm:text-[11px] font-bold text-center truncate ${
+                        tone === 'warn'
+                            ? 'border-amberAccent/60 text-amberAccent'
+                            : tone === 'win'
+                                ? 'border-neon/60 text-neon'
+                                : 'border-white/10 text-slate-300'
+                    }`;
+                }
+                if (pill) {
+                    pill.textContent = tone === 'warn' ? msg : (state.mode === 'daily' ? 'DAILY SEEDED BOARD' : `${state.puzzle ? state.puzzle.difficultyLabel : 'PRACTICE'} MODE`);
+                }
+            }
+
+            function triggerBoardShake(requiredWpNum) {
+                const stage = document.getElementById('trace-board-stage');
+                if (stage) {
+                    stage.classList.remove('trace-board-shake');
+                    void stage.offsetWidth;
+                    stage.classList.add('trace-board-shake');
+                }
+                if (requiredWpNum) {
+                    state.pulseRequiredNode = requiredWpNum;
+                    renderNodesLayer();
+                    setTimeout(() => {
+                        if (state.pulseRequiredNode === requiredWpNum) {
+                            state.pulseRequiredNode = null;
+                            renderNodesLayer();
+                        }
+                    }, 900);
+                }
+            }
+
+            function stepToCell(targetCell, allowAnyBacktrack) {
+                if (!state.puzzle || state.won) return false;
+
+                // On explicit tap/click of an earlier cell on our path, backtrack smoothly to it
+                if (allowAnyBacktrack) {
+                    const existingIdx = state.playerPath.indexOf(targetCell);
+                    if (existingIdx !== -1 && existingIdx < state.playerPath.length - 1) {
+                        state.playerPath = state.playerPath.slice(0, existingIdx + 1);
+                        renderDynamicBoardState();
+                        return true;
+                    }
+                }
+
+                const evalRes = TTE.evaluateStep(state.puzzle, state.playerPath, targetCell);
+                if (evalRes.action === 'backtrack') {
+                    state.playerPath = state.playerPath.slice(0, evalRes.toIndex + 1);
+                    renderDynamicBoardState();
+                    return true;
+                }
+
+                if (evalRes.action === 'extend') {
+                    ensureTimerRunning();
+                    state.playerPath.push(targetCell);
+                    state.flashCell = null;
+                    renderDynamicBoardState();
+
+                    if (TTE.isPuzzleWon(state.puzzle, state.playerPath)) {
+                        handleWin();
+                    }
+                    return true;
+                }
+
+                if (evalRes.action === 'blocked_order') {
+                    setStatusText(`Hit node #${evalRes.requiredNum} before #${evalRes.attemptedNum}!`, 'warn');
+                    triggerBoardShake(evalRes.requiredNum);
+                } else if (evalRes.action === 'blocked_incomplete') {
+                    setStatusText(`Fill ${evalRes.remainingCells} remaining cell${evalRes.remainingCells === 1 ? '' : 's'} before node #${state.puzzle.nodeCount}!`, 'warn');
+                    triggerBoardShake(state.puzzle.nodeCount);
+                } else if (evalRes.action === 'blocked_wall') {
+                    setStatusText('Blocked by barrier wall — route around it.', 'warn');
+                    triggerBoardShake(null);
+                }
+
+                return false;
+            }
+
+            // Smooth straight-line interpolation during rapid thumb swipe / mouse drag
+            function advancePointerToCell(targetCell) {
+                if (!state.puzzle || state.won || state.playerPath.length === 0) return;
+                const N = state.puzzle.gridSize;
+                const tip = state.playerPath[state.playerPath.length - 1];
+                if (targetCell === tip) return;
+
+                // Direct orthogonal move or backtrack one cell
+                if (TTE.areAdjacentCells(tip, targetCell, N)) {
+                    stepToCell(targetCell, false);
+                    return;
+                }
+
+                // Interpolate straight horizontal or vertical fast swipe (up to 3 intermediate cells)
+                const r1 = Math.floor(tip / N);
+                const c1 = tip % N;
+                const r2 = Math.floor(targetCell / N);
+                const c2 = targetCell % N;
+
+                if (r1 === r2 && Math.abs(c2 - c1) <= 3) {
+                    const dir = c2 > c1 ? 1 : -1;
+                    for (let c = c1 + dir; dir > 0 ? c <= c2 : c >= c2; c += dir) {
+                        if (!stepToCell(r1 * N + c, false)) break;
+                        if (state.won) break;
+                    }
+                } else if (c1 === c2 && Math.abs(r2 - r1) <= 3) {
+                    const dir = r2 > r1 ? 1 : -1;
+                    for (let r = r1 + dir; dir > 0 ? r <= r2 : r >= r2; r += dir) {
+                        if (!stepToCell(r * N + c1, false)) break;
+                        if (state.won) break;
+                    }
+                }
+            }
+
+            function getCellFromPointerEvent(e) {
+                const inner = document.getElementById('trace-board-inner');
+                if (!inner || !state.puzzle) return -1;
+                const rect = inner.getBoundingClientRect();
+                if (rect.width <= 0 || rect.height <= 0) return -1;
+                const N = state.puzzle.gridSize;
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) return -1;
+                const col = Math.min(N - 1, Math.max(0, Math.floor((x / rect.width) * N)));
+                const row = Math.min(N - 1, Math.max(0, Math.floor((y / rect.height) * N)));
+                return row * N + col;
+            }
+
+            function bindBoardPointerEvents() {
+                const stage = document.getElementById('trace-board-stage');
+                if (!stage || stage.dataset.pointerBound === '1') return;
+                stage.dataset.pointerBound = '1';
+
+                stage.addEventListener('pointerdown', (e) => {
+                    if (state.won || !state.puzzle) return;
+                    const cell = getCellFromPointerEvent(e);
+                    if (cell < 0) return;
+
+                    state.isDragging = true;
+                    state.activePointerId = e.pointerId;
+                    try { stage.setPointerCapture(e.pointerId); } catch (_err) {}
+
+                    const tip = state.playerPath[state.playerPath.length - 1];
+                    if (cell === tip) {
+                        return;
+                    }
+                    if (state.playerPath.includes(cell)) {
+                        stepToCell(cell, true);
+                        return;
+                    }
+                    stepToCell(cell, false);
+                });
+
+                stage.addEventListener('pointermove', (e) => {
+                    if (!state.isDragging || state.won || !state.puzzle) return;
+                    if (state.activePointerId !== null && e.pointerId !== state.activePointerId) return;
+                    const cell = getCellFromPointerEvent(e);
+                    if (cell < 0) return;
+                    advancePointerToCell(cell);
+                });
+
+                const endDrag = (e) => {
+                    if (state.activePointerId !== null && e.pointerId !== state.activePointerId) return;
+                    state.isDragging = false;
+                    state.activePointerId = null;
+                    try { stage.releasePointerCapture(e.pointerId); } catch (_err) {}
+                };
+                stage.addEventListener('pointerup', endDrag);
+                stage.addEventListener('pointercancel', endDrag);
+            }
+
+            // =========================================================================
+            // CONTROLS & ACTIONS
+            // =========================================================================
+            window.setTraceMode = function (mode) {
+                state.mode = mode === 'practice' ? 'practice' : 'daily';
+                startNewPuzzle();
+            };
+
+            window.setPracticeGridSize = function (size) {
+                const n = Number(size);
+                if (!TTE.DIFFICULTY_MODES[n]) return;
+                state.practiceGridSize = n;
+                if (state.mode !== 'practice') {
+                    state.mode = 'practice';
+                }
+                startNewPuzzle();
+            };
+
+            window.undoTraceStep = function () {
+                if (state.won || state.playerPath.length <= 1) return;
+                state.playerPath.pop();
+                setStatusText('Reverted last step.');
+                renderDynamicBoardState();
+            };
+
+            window.resetTraceBoard = function () {
+                if (!state.puzzle) return;
+                stopTimer();
+                state.won = false;
+                state.elapsedSeconds = 0;
+                state.startedAtMs = null;
+                state.flashCell = null;
+                state.pulseRequiredNode = null;
+                state.playerPath = [state.puzzle.startCell];
+                closeWinModal();
+                setStatusText(`Board reset — start at node 1.`);
+                renderAll();
+            };
+
+            window.triggerSmartHint = function () {
+                if (!state.puzzle || state.won) return;
+                const hint = TTE.computeSmartHint(state.puzzle, state.playerPath);
+                if (!hint || hint.type === 'already_won') return;
+
+                ensureTimerRunning();
+                state.hintsUsed += 1;
+                state.playerPath = hint.nextPath;
+                state.flashCell = hint.flashCell;
+
+                if (hint.type === 'trimmed_to_solution') {
+                    setStatusText(`Trimmed off-path divergence — follow highlighted cell next.`, 'warn');
+                } else {
+                    setStatusText(`Advanced +${hint.stepsAdded} step${hint.stepsAdded === 1 ? '' : 's'} along optimal trace.`, 'win');
+                }
+
+                renderDynamicBoardState();
+                setTimeout(() => {
+                    if (state.flashCell === hint.flashCell) {
+                        state.flashCell = null;
+                        renderGridCells();
+                    }
+                }, 1250);
+
+                if (TTE.isPuzzleWon(state.puzzle, state.playerPath)) {
+                    handleWin();
+                }
+            };
+
+            window.toggleTraceTheme = function () {
+                state.theme = state.theme === 'neon' ? 'classic' : 'neon';
+                try {
+                    localStorage.setItem(THEME_STORAGE_KEY, state.theme);
+                } catch (_e) {}
+                applyThemeStyles();
+                renderSvgLayer();
+                renderNodesLayer();
+            };
+
+            function applyThemeStyles() {
+                const stage = document.getElementById('trace-board-stage');
+                const btn = document.getElementById('btn-theme');
+                if (stage) {
+                    stage.classList.toggle('trace-skin-neon', state.theme === 'neon');
+                    stage.classList.toggle('trace-skin-classic', state.theme === 'classic');
+                }
+                if (btn) {
+                    btn.textContent = state.theme === 'neon' ? '🎨 NEON' : '🎨 CLASSIC';
+                }
+            }
+
+            // =========================================================================
+            // RENDERING ENGINE
+            // =========================================================================
+            function renderAll() {
+                renderModeButtons();
+                applyThemeStyles();
+                renderGridCells();
+                renderSvgLayer();
+                renderNodesLayer();
+                renderTelemetryHud();
+            }
+
+            function renderDynamicBoardState() {
+                renderGridCells();
+                renderSvgLayer();
+                renderNodesLayer();
+                renderTelemetryHud();
+            }
+
+            function renderModeButtons() {
+                const dailyBtn = document.getElementById('btn-mode-daily');
+                const pracBtn = document.getElementById('btn-mode-practice');
+                const sizeBar = document.getElementById('practice-size-bar');
+
+                if (dailyBtn && pracBtn) {
+                    if (state.mode === 'daily') {
+                        dailyBtn.className = 'px-2 sm:px-2.5 py-1 rounded-lg text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer bg-neon/20 text-neon border border-neon/45';
+                        pracBtn.className = 'px-2 sm:px-2.5 py-1 rounded-lg text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white border border-transparent';
+                    } else {
+                        dailyBtn.className = 'px-2 sm:px-2.5 py-1 rounded-lg text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white border border-transparent';
+                        pracBtn.className = 'px-2 sm:px-2.5 py-1 rounded-lg text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/45';
+                    }
+                }
+
+                if (sizeBar) {
+                    sizeBar.classList.toggle('hidden', state.mode !== 'practice');
+                    sizeBar.classList.toggle('inline-flex', state.mode === 'practice');
+                }
+
+                document.querySelectorAll('[data-size-btn]').forEach((el) => {
+                    const s = Number(el.getAttribute('data-size-btn'));
+                    if (s === state.practiceGridSize) {
+                        el.className = 'px-2 py-1 rounded-lg text-[9px] sm:text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/45';
+                    } else {
+                        el.className = 'px-2 py-1 rounded-lg text-[9px] sm:text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer text-slate-400 hover:text-white border border-transparent';
+                    }
+                });
+
+                const slateTag = document.getElementById('trace-slate-tag');
+                if (slateTag && state.puzzle) {
+                    slateTag.textContent = state.mode === 'daily'
+                        ? `TRACE #${state.puzzle.traceNumber} • ${state.puzzle.slateDate} • 6×6`
+                        : `PRACTICE • ${state.puzzle.difficultyLabel}`;
+                }
+            }
+
+            function renderGridCells() {
+                const gridEl = document.getElementById('trace-grid-cells');
+                if (!gridEl || !state.puzzle) return;
+
+                const N = state.puzzle.gridSize;
+                gridEl.style.gridTemplateColumns = `repeat(${N}, minmax(0, 1fr))`;
+                gridEl.style.gridTemplateRows = `repeat(${N}, minmax(0, 1fr))`;
+
+                const visitedSet = new Set(state.playerPath);
+                const tipCell = state.playerPath[state.playerPath.length - 1];
+                const isNeon = state.theme === 'neon';
+
+                const cells = [];
+                for (let idx = 0; idx < N * N; idx++) {
+                    const isVisited = visitedSet.has(idx);
+                    const isTip = idx === tipCell;
+                    const isFlash = state.flashCell === idx;
+
+                    const baseCellBg = isNeon
+                        ? (isTip ? 'bg-neon/15' : isVisited ? 'bg-cyanAccent/10' : 'bg-[#050d1d]/85')
+                        : (isTip ? 'bg-indigo-500/25' : isVisited ? 'bg-blue-500/15' : 'bg-slate-900/75');
+                    const borderCls = isNeon ? 'border-white/[0.08]' : 'border-blue-300/15';
+                    const flashCls = isFlash ? 'trace-cell-hint-flash z-10' : '';
+
+                    cells.push(`<div data-cell="${idx}" class="w-full h-full border ${borderCls} ${baseCellBg} ${flashCls} transition-colors duration-100 rounded-[4px]"></div>`);
+                }
+                gridEl.innerHTML = cells.join('');
+            }
+
+            function renderSvgLayer() {
+                const svg = document.getElementById('trace-svg-layer');
+                if (!svg || !state.puzzle) return;
+
+                const N = state.puzzle.gridSize;
+                const vbSize = N * 100;
+                svg.setAttribute('viewBox', `0 0 ${vbSize} ${vbSize}`);
+
+                const isNeon = state.theme === 'neon';
+                const gradStart = isNeon ? '#06b6d4' : '#3b82f6';
+                const gradEnd = isNeon ? '#39FF14' : '#a855f7';
+                const glowColor = isNeon ? 'rgba(57, 255, 20, 0.38)' : 'rgba(99, 102, 241, 0.42)';
+                const wallColor = isNeon ? '#f59e0b' : '#f8fafc';
+                const wallGlow = isNeon ? 'rgba(245, 158, 11, 0.55)' : 'rgba(248, 250, 252, 0.45)';
+
+                const pts = state.playerPath.map((cell) => {
+                    const r = Math.floor(cell / N);
+                    const c = cell % N;
+                    return `${c * 100 + 50},${r * 100 + 50}`;
+                });
+
+                let ribbonMarkup = '';
+                if (pts.length >= 2) {
+                    const pointsAttr = pts.join(' ');
+                    ribbonMarkup = `
+                        <polyline
+                            points="${pointsAttr}"
+                            fill="none"
+                            stroke="${glowColor}"
+                            stroke-width="34"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        />
+                        <polyline
+                            points="${pointsAttr}"
+                            fill="none"
+                            stroke="url(#traceRibbonGrad)"
+                            stroke-width="20"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        />
+                    `;
+                }
+
+                // Active tip halo
+                const tipCell = state.playerPath[state.playerPath.length - 1];
+                const tr = Math.floor(tipCell / N);
+                const tc = tipCell % N;
+                const tipMarkup = `
+                    <circle
+                        cx="${tc * 100 + 50}"
+                        cy="${tr * 100 + 50}"
+                        r="${pts.length >= 2 ? 16 : 22}"
+                        fill="${gradEnd}"
+                        fill-opacity="0.28"
+                        stroke="${gradEnd}"
+                        stroke-width="3"
+                    />
+                `;
+
+                // Crisp internal barrier walls (on edges the solution never crosses)
+                const wallsMarkup = (state.puzzle.walls || []).map((w) => {
+                    const ar = Math.floor(w.a / N);
+                    const ac = w.a % N;
+                    const br = Math.floor(w.b / N);
+                    const bc = w.b % N;
+
+                    let x1, y1, x2, y2;
+                    if (ar === br) {
+                        // Vertical wall between horizontal neighbors
+                        const boundaryX = Math.max(ac, bc) * 100;
+                        x1 = boundaryX;
+                        x2 = boundaryX;
+                        y1 = ar * 100 + 8;
+                        y2 = ar * 100 + 92;
+                    } else {
+                        // Horizontal wall between vertical neighbors
+                        const boundaryY = Math.max(ar, br) * 100;
+                        x1 = ac * 100 + 8;
+                        x2 = ac * 100 + 92;
+                        y1 = boundaryY;
+                        y2 = boundaryY;
+                    }
+
+                    return `
+                        <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${wallGlow}" stroke-width="14" stroke-linecap="round" />
+                        <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${wallColor}" stroke-width="7.5" stroke-linecap="round" />
+                    `;
+                }).join('');
+
+                svg.innerHTML = `
+                    <defs>
+                        <linearGradient id="traceRibbonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="${gradStart}" />
+                            <stop offset="100%" stop-color="${gradEnd}" />
+                        </linearGradient>
+                    </defs>
+                    ${ribbonMarkup}
+                    ${tipMarkup}
+                    ${wallsMarkup}
+                `;
+            }
+
+            function renderNodesLayer() {
+                const layer = document.getElementById('trace-nodes-layer');
+                if (!layer || !state.puzzle) return;
+
+                const N = state.puzzle.gridSize;
+                layer.style.gridTemplateColumns = `repeat(${N}, minmax(0, 1fr))`;
+                layer.style.gridTemplateRows = `repeat(${N}, minmax(0, 1fr))`;
+
+                const visitedSet = new Set(state.playerPath);
+                const tipCell = state.playerPath[state.playerPath.length - 1];
+                const nextReq = TTE.getNextRequiredWaypoint(state.puzzle, state.playerPath);
+                const isNeon = state.theme === 'neon';
+
+                const sizeClass = N === 7
+                    ? 'w-[66%] h-[66%] text-[11px] sm:text-xs'
+                    : N === 6
+                        ? 'w-[62%] h-[62%] text-xs sm:text-sm'
+                        : 'w-[58%] h-[58%] text-sm sm:text-base';
+
+                const html = [];
+                for (let idx = 0; idx < N * N; idx++) {
+                    const wp = state.puzzle.waypoints[idx];
+                    if (!wp) {
+                        html.push('<div></div>');
+                        continue;
+                    }
+
+                    const isReached = visitedSet.has(idx);
+                    const isTip = idx === tipCell;
+                    const isNextTarget = wp === nextReq && !state.won;
+                    const isPulsingError = state.pulseRequiredNode === wp;
+
+                    let nodeCls;
+                    if (isReached) {
+                        nodeCls = isNeon
+                            ? 'bg-neon text-background border-white/80 shadow-[0_0_16px_rgba(57,255,20,0.65)]'
+                            : 'bg-indigo-400 text-slate-950 border-white shadow-[0_0_16px_rgba(99,102,241,0.65)]';
+                    } else if (isNextTarget) {
+                        nodeCls = isNeon
+                            ? 'bg-[#041524] text-cyanAccent border-cyanAccent shadow-[0_0_14px_rgba(6,182,212,0.5)]'
+                            : 'bg-slate-900 text-blue-300 border-blue-400 shadow-[0_0_14px_rgba(96,165,250,0.5)]';
+                    } else {
+                        nodeCls = 'bg-[#070d1c]/95 text-white border-white/45';
+                    }
+
+                    const tipScale = isTip ? 'scale-110 ring-2 ring-white/80' : '';
+                    const pulseCls = isPulsingError ? 'trace-node-pulse' : '';
+
+                    html.push(`
+                        <div class="flex items-center justify-center">
+                            <span class="${sizeClass} ${nodeCls} ${tipScale} ${pulseCls} rounded-full border-2 font-mono font-black flex items-center justify-center leading-none transition-all duration-150 tabular-nums">
+                                ${wp}
+                            </span>
+                        </div>
+                    `);
+                }
+                layer.innerHTML = html.join('');
+            }
+
+            function updatePersonalBestStorage(res) {
+                try {
+                    const prevRaw = localStorage.getItem(BEST_STORAGE_KEY);
+                    let prev = null;
+                    if (prevRaw && prevRaw.trim().startsWith('{')) {
+                        prev = JSON.parse(prevRaw);
+                    }
+                    const isBetter = !prev
+                        || (Boolean(res.cleanSolve) && !prev.clean_solve)
+                        || (Boolean(res.cleanSolve) === Boolean(prev.clean_solve) && res.timeSeconds < Number(prev.time_seconds ?? 999999));
+
+                    if (isBetter) {
+                        localStorage.setItem(BEST_STORAGE_KEY, JSON.stringify({
+                            time_seconds: res.timeSeconds,
+                            grid_size: res.gridSize,
+                            clean_solve: res.cleanSolve,
+                            mode: res.mode,
+                            date: res.slateDate
+                        }));
+                    }
+                } catch (_e) {}
+            }
+
+            function getSavedPersonalBest() {
+                try {
+                    const raw = localStorage.getItem(BEST_STORAGE_KEY);
+                    if (!raw) return null;
+                    if (raw.trim().startsWith('{')) {
+                        const parsed = JSON.parse(raw);
+                        if (parsed && Number.isFinite(Number(parsed.time_seconds))) {
+                            return Number(parsed.time_seconds);
+                        }
+                    }
+                } catch (_e) {}
+                return null;
+            }
+
+            function updateDailyStreak(slateDate) {
+                try {
+                    const lastDate = localStorage.getItem(LAST_DAILY_KEY);
+                    let streak = Number(localStorage.getItem(STREAK_STORAGE_KEY) || 0);
+                    if (lastDate === slateDate) {
+                        return streak || 1;
+                    }
+                    if (lastDate) {
+                        const prevMs = Date.parse(`${lastDate}T00:00:00Z`);
+                        const currMs = Date.parse(`${slateDate}T00:00:00Z`);
+                        const diffDays = Math.round((currMs - prevMs) / 86400000);
+                        streak = diffDays === 1 ? streak + 1 : 1;
+                    } else {
+                        streak = 1;
+                    }
+                    localStorage.setItem(STREAK_STORAGE_KEY, String(streak));
+                    localStorage.setItem(LAST_DAILY_KEY, slateDate);
+                    return streak;
+                } catch (_e) {
+                    return 1;
+                }
+            }
+
+            function renderTelemetryHud() {
+                const timerEl = document.getElementById('hud-timer');
+                const fillEl = document.getElementById('hud-fill');
+                const hintsEl = document.getElementById('hud-hints');
+                const undoBtn = document.getElementById('btn-undo');
+                const streakEl = document.getElementById('hud-streak');
+                const bestEl = document.getElementById('hud-best');
+
+                if (timerEl) timerEl.textContent = TTE.formatTraceTime(state.elapsedSeconds);
+                if (fillEl && state.puzzle) fillEl.textContent = `${state.playerPath.length} / ${state.puzzle.totalCells}`;
+                if (hintsEl) hintsEl.textContent = String(state.hintsUsed);
+                if (undoBtn) undoBtn.disabled = state.won || state.playerPath.length <= 1;
+
+                let streak = 0;
+                try { streak = Number(localStorage.getItem(STREAK_STORAGE_KEY) || 0); } catch (_e) {}
+                if (streakEl) streakEl.textContent = String(streak);
+
+                const bestSec = getSavedPersonalBest();
+                if (bestEl) bestEl.textContent = bestSec !== null ? TTE.formatTraceTime(bestSec) : '--';
+            }
+
+            // =========================================================================
+            // WIN FLOW & SUPABASE LEADERBOARD
+            // =========================================================================
+            function handleWin() {
+                if (state.won || !state.puzzle) return;
+                state.won = true;
+                state.isDragging = false;
+                stopTimer();
+
+                const cleanSolve = state.hintsUsed === 0;
+                const timeSeconds = Math.max(1, state.elapsedSeconds);
+
+                let streak = 0;
+                try { streak = Number(localStorage.getItem(STREAK_STORAGE_KEY) || 0); } catch (_e) {}
+                if (state.mode === 'daily') {
+                    streak = updateDailyStreak(state.puzzle.slateDate);
+                }
+
+                const result = {
+                    mode: state.mode,
+                    gridSize: state.puzzle.gridSize,
+                    shortSizeLabel: state.puzzle.shortSizeLabel,
+                    slateDate: state.puzzle.slateDate,
+                    traceNumber: state.puzzle.traceNumber,
+                    timeSeconds,
+                    hintsUsed: state.hintsUsed,
+                    cleanSolve,
+                    streak
+                };
+                state.lastWinResult = result;
+
+                updatePersonalBestStorage(result);
+                renderTelemetryHud();
+                setStatusText(`✓ Circuit complete in ${TTE.formatTraceTime(timeSeconds)}!`, 'win');
+                openWinModal(result);
+                submitTraceScoreToSupabase(result);
+            }
+
+            function openWinModal(res) {
+                const modal = document.getElementById('trace-win-modal');
+                if (!modal) return;
+
+                const modeTag = document.getElementById('win-mode-tag');
+                const cleanBadge = document.getElementById('win-clean-badge');
+                const finalTime = document.getElementById('win-final-time');
+                const gridLbl = document.getElementById('win-grid-label');
+                const streakLbl = document.getElementById('win-streak');
+                const sharePreview = document.getElementById('win-share-preview');
+
+                if (modeTag) {
+                    modeTag.textContent = res.mode === 'daily'
+                        ? `DAILY TRACE #${res.traceNumber} COMPLETE`
+                        : `${res.shortSizeLabel} PRACTICE COMPLETE`;
+                }
+                if (cleanBadge) {
+                    if (res.cleanSolve) {
+                        cleanBadge.textContent = '⚡ CLEAN SOLVE (NO HINTS)';
+                        cleanBadge.className = 'mt-3 px-3.5 py-2 rounded-xl bg-neon/15 border border-neon/50 text-neon font-mono text-xs font-black uppercase tracking-widest text-center shadow-[0_0_20px_rgba(57,255,20,0.2)]';
+                    } else {
+                        cleanBadge.textContent = `ASSISTED SOLVE • ${res.hintsUsed} HINT${res.hintsUsed === 1 ? '' : 'S'} USED`;
+                        cleanBadge.className = 'mt-3 px-3.5 py-2 rounded-xl bg-amberAccent/15 border border-amberAccent/45 text-amberAccent font-mono text-xs font-black uppercase tracking-widest text-center';
+                    }
+                }
+                if (finalTime) finalTime.textContent = TTE.formatTraceTime(res.timeSeconds);
+                if (gridLbl) gridLbl.textContent = res.shortSizeLabel;
+                if (streakLbl) streakLbl.textContent = `${res.streak} 🔥`;
+                if (sharePreview) sharePreview.textContent = TTE.buildTraceShareText(res);
+
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            window.closeWinModal = function () {
+                const modal = document.getElementById('trace-win-modal');
+                if (!modal) return;
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            window.playPracticeFromWin = function () {
+                window.closeWinModal();
+                state.mode = 'practice';
+                startNewPuzzle();
+            };
+
+            window.copyTraceResult = function () {
+                if (!state.lastWinResult) return;
+                const text = TTE.buildTraceShareText(state.lastWinResult);
+                const btn = document.getElementById('btn-copy-result');
+                const markCopied = () => {
+                    if (!btn) return;
+                    const orig = btn.textContent;
+                    btn.textContent = '✓ COPIED!';
+                    setTimeout(() => { btn.textContent = orig || 'COPY RESULT'; }, 1800);
+                };
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    navigator.clipboard.writeText(text).then(markCopied).catch(markCopied);
+                } else {
+                    markCopied();
+                }
+            };
+
+            async function submitTraceScoreToSupabase(res) {
+                const statusEl = document.getElementById('win-sync-status');
+                const signInBtn = document.getElementById('btn-win-signin');
+                if (statusEl) statusEl.textContent = 'Syncing time to trace_leaderboard...';
+                if (signInBtn) signInBtn.classList.add('hidden');
+
+                try {
+                    const db = getSupabaseClient();
+                    if (!db || !db.auth) throw new Error('Supabase unavailable');
+
+                    const { data: { session } } = await db.auth.getSession();
+                    if (!session || !session.user || !session.user.email) {
+                        if (statusEl) statusEl.textContent = 'Guest run saved locally. Sign in to post to the global leaderboard.';
+                        if (signInBtn) signInBtn.classList.remove('hidden');
+                        return;
+                    }
+
+                    const userEmail = String(session.user.email).trim();
+                    const handle = (session.user.user_metadata && session.user.user_metadata.operator_handle)
+                        || userEmail.split('@')[0].toUpperCase();
+                    state.currentUserEmail = userEmail.toLowerCase();
+                    state.currentHandle = String(handle).trim().toUpperCase();
+
+                    const payload = {
+                        user_email: userEmail,
+                        operator_handle: state.currentHandle,
+                        mode: res.mode,
+                        grid_size: res.gridSize,
+                        slate_date: res.mode === 'daily' ? res.slateDate : null,
+                        time_seconds: res.timeSeconds,
+                        hints_used: res.hintsUsed,
+                        clean_solve: res.cleanSolve
+                    };
+
+                    const { error } = await db.from('trace_leaderboard').insert([payload]);
+                    if (error) throw error;
+
+                    if (statusEl) {
+                        statusEl.className = 'text-neon font-bold';
+                        statusEl.textContent = `✓ Submitted ${TTE.formatTraceTime(res.timeSeconds)} as ${state.currentHandle}`;
+                    }
+                } catch (_err) {
+                    if (statusEl) {
+                        statusEl.className = 'text-amberAccent';
+                        statusEl.textContent = 'Saved locally (global sync unavailable right now).';
+                    }
+                }
+            }
+
+            window.openTraceLeaderboardModal = function () {
+                const modal = document.getElementById('trace-leaderboard-modal');
+                if (!modal) return;
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                fetchTraceLeaderboard();
+            };
+
+            window.closeTraceLeaderboardModal = function () {
+                const modal = document.getElementById('trace-leaderboard-modal');
+                if (!modal) return;
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            };
+
+            window.setLeaderboardTab = function (tab) {
+                state.leaderboardTab = tab === 'alltime' ? 'alltime' : 'daily';
+                const dailyBtn = document.getElementById('lb-tab-daily');
+                const allBtn = document.getElementById('lb-tab-alltime');
+                if (dailyBtn && allBtn) {
+                    if (state.leaderboardTab === 'daily') {
+                        dailyBtn.className = 'py-2 px-3 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer bg-neon/20 text-neon border border-neon/45';
+                        allBtn.className = 'py-2 px-3 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer bg-white/5 text-slate-400 hover:text-white border border-white/10';
+                    } else {
+                        dailyBtn.className = 'py-2 px-3 rounded-xl text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer bg-white/5 text-slate-400 hover:text-white border border-white/10';
+                        allBtn.className = 'py-2 px-3 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/45';
+                    }
+                }
+                fetchTraceLeaderboard();
+            };
+
+            async function resolveActiveUserIdentity() {
+                try {
+                    const db = getSupabaseClient();
+                    if (db && db.auth) {
+                        const { data: { session } } = await db.auth.getSession();
+                        if (session && session.user && session.user.email) {
+                            state.currentUserEmail = String(session.user.email).trim().toLowerCase();
+                            state.currentHandle = String(
+                                (session.user.user_metadata && session.user.user_metadata.operator_handle)
+                                || session.user.email.split('@')[0]
+                            ).trim().toUpperCase();
+                        }
+                    }
+                } catch (_e) {}
+            }
+
+            async function fetchTraceLeaderboard() {
+                const tbody = document.getElementById('trace-leaderboard-tbody');
+                if (!tbody) return;
+                tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">Querying trace_leaderboard...</td></tr>`;
+
+                await resolveActiveUserIdentity();
+
+                try {
+                    const db = getSupabaseClient();
+                    if (!db) throw new Error('Supabase offline');
+
+                    let query = db
+                        .from('trace_leaderboard')
+                        .select('*');
+
+                    if (state.leaderboardTab === 'daily') {
+                        query = query.eq('mode', 'daily');
+                    }
+
+                    const { data, error } = await query
+                        .order('clean_solve', { ascending: false })
+                        .order('time_seconds', { ascending: true })
+                        .limit(25);
+
+                    if (error) throw error;
+                    if (!data || data.length === 0) {
+                        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">No verified runs yet — solve today's trace to claim #1!</td></tr>`;
+                        return;
+                    }
+
+                    tbody.innerHTML = data.map((row, idx) => {
+                        const handle = (row.operator_handle || (row.user_email ? row.user_email.split('@')[0] : 'OPERATOR')).toUpperCase();
+                        const isSelf = (state.currentUserEmail && row.user_email && row.user_email.toLowerCase() === state.currentUserEmail)
+                            || (state.currentHandle && handle === state.currentHandle);
+                        const rankBadge = idx === 0 ? '👑 #1' : `#${idx + 1}`;
+                        const rankCls = idx === 0 ? 'text-amberAccent font-black' : idx < 3 ? 'text-cyanAccent font-bold' : 'text-slate-400';
+                        const rowCls = isSelf ? 'bg-neon/10 border-l-2 border-l-neon' : 'hover:bg-white/[0.04]';
+                        const cleanBadge = row.clean_solve
+                            ? '<span class="px-1.5 py-0.5 rounded bg-neon/15 border border-neon/40 text-neon text-[9px] font-black">CLEAN</span>'
+                            : `<span class="px-1.5 py-0.5 rounded bg-amberAccent/15 border border-amberAccent/35 text-amberAccent text-[9px]">${Number(row.hints_used || 1)}H</span>`;
+                        const sizeBadge = `${Number(row.grid_size || 6)}×${Number(row.grid_size || 6)}`;
+
+                        return `
+                            <tr class="${rowCls}">
+                                <td class="py-2 px-2.5 ${rankCls}">${rankBadge}</td>
+                                <td class="py-2 px-2.5 text-white font-bold truncate max-w-[140px]">${escapeHtml(handle)}${isSelf ? ' <span class="text-neon text-[9px]">(YOU)</span>' : ''}</td>
+                                <td class="py-2 px-2.5 text-slate-300 text-[10px]">${sizeBadge}</td>
+                                <td class="py-2 px-2.5 text-center">${cleanBadge}</td>
+                                <td class="py-2 px-2.5 text-right font-black text-cyanAccent tabular-nums">${TTE.formatTraceTime(row.time_seconds)}</td>
+                            </tr>
+                        `;
+                    }).join('');
+                } catch (_err) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">Leaderboard unavailable — finish a solve locally!</td></tr>`;
+                }
+            }
+
+            // Keyboard Navigation & Shortcuts
+            document.addEventListener('keydown', (e) => {
+                const tag = document.activeElement ? document.activeElement.tagName : '';
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+                if (e.key === 'Escape') {
+                    window.closeWinModal();
+                    window.closeTraceLeaderboardModal();
+                    return;
+                }
+                if (state.won || !state.puzzle) return;
+
+                const N = state.puzzle.gridSize;
+                const tip = state.playerPath[state.playerPath.length - 1];
+                const r = Math.floor(tip / N);
+                const c = tip % N;
+
+                if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+                    e.preventDefault();
+                    if (r > 0) stepToCell((r - 1) * N + c, false);
+                } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+                    e.preventDefault();
+                    if (r < N - 1) stepToCell((r + 1) * N + c, false);
+                } else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                    e.preventDefault();
+                    if (c > 0) stepToCell(r * N + (c - 1), false);
+                } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                    e.preventDefault();
+                    if (c < N - 1) stepToCell(r * N + (c + 1), false);
+                } else if (e.key === 'Backspace' || e.key === 'z' || e.key === 'Z') {
+                    e.preventDefault();
+                    window.undoTraceStep();
+                } else if (e.key === 'h' || e.key === 'H') {
+                    e.preventDefault();
+                    window.triggerSmartHint();
+                } else if (e.key === 'r' || e.key === 'R') {
+                    e.preventDefault();
+                    window.resetTraceBoard();
+                }
+            });
+
+            // Expose state getter for debugging & Playwright tests
+            window.getTerminalTraceState = () => ({
+                ...state,
+                playerPath: state.playerPath.slice(),
+                solutionPath: state.puzzle ? state.puzzle.solutionPath.slice() : []
+            });
+
+            document.addEventListener('DOMContentLoaded', () => {
+                if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
+                if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+
+                const lbModal = document.getElementById('trace-leaderboard-modal');
+                if (lbModal) {
+                    lbModal.addEventListener('click', (e) => {
+                        if (e.target === lbModal) window.closeTraceLeaderboardModal();
+                    });
+                }
+                const winModal = document.getElementById('trace-win-modal');
+                if (winModal) {
+                    winModal.addEventListener('click', (e) => {
+                        if (e.target === winModal) window.closeWinModal();
+                    });
+                }
+
+                // Re-submit score if a guest signs in right from the win modal
+                const db = getSupabaseClient();
+                if (db && db.auth && typeof db.auth.onAuthStateChange === 'function') {
+                    db.auth.onAuthStateChange((event) => {
+                        if (event === 'SIGNED_IN' && state.won && state.lastWinResult) {
+                            submitTraceScoreToSupabase(state.lastWinResult);
+                        }
+                    });
+                }
+
+                loadPrefs();
+                bindBoardPointerEvents();
+                startNewPuzzle();
+            });
+        })();
+    </script>
+</body>
+</html>
