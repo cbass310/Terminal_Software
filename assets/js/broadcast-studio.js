@@ -665,6 +665,22 @@
             .bs-camera-wide {
                 transform: scale(1) translate3d(0, 0, 0);
             }
+            @keyframes bsLivePhotoSettle {
+                0% { transform: scale(1.03) translate3d(0, 0, 0); }
+                100% { transform: scale(1) translate3d(0, 0, 0); }
+            }
+            @keyframes bsVignetteLivePulse {
+                0% { opacity: 0.45; box-shadow: inset 0 0 34px rgba(6, 182, 212, 0.14); }
+                40% { opacity: 1; box-shadow: inset 0 0 64px rgba(6, 182, 212, 0.4); }
+                100% { opacity: 0.85; box-shadow: inset 0 0 26px rgba(6, 182, 212, 0.1); }
+            }
+            .bs-live-photo-settle {
+                animation: bsLivePhotoSettle 2.5s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+                will-change: transform;
+            }
+            .bs-vignette-live-pulse {
+                animation: bsVignetteLivePulse 2.5s ease-out 1 forwards;
+            }
             .bs-mic-pill-active-marcus {
                 border-color: rgba(6, 182, 212, 0.9) !important;
                 background: rgba(6, 182, 212, 0.24) !important;
@@ -1762,6 +1778,28 @@
         }
     }
 
+    function triggerStudioLivePhotoSettle() {
+        const cam = document.getElementById('bs-studio-camera-layer');
+        const vig = document.getElementById('bs-studio-spotlight');
+        if (cam) {
+            cam.classList.remove('bs-live-photo-settle');
+            void cam.offsetWidth;
+            cam.classList.add('bs-live-photo-settle');
+        }
+        if (vig) {
+            vig.classList.remove('bs-vignette-live-pulse');
+            void vig.offsetWidth;
+            vig.classList.add('bs-vignette-live-pulse');
+        }
+    }
+
+    function clearStudioLivePhotoSettle() {
+        const cam = document.getElementById('bs-studio-camera-layer');
+        const vig = document.getElementById('bs-studio-spotlight');
+        if (cam) cam.classList.remove('bs-live-photo-settle');
+        if (vig) vig.classList.remove('bs-vignette-live-pulse');
+    }
+
     function startStudioPlayback() {
         if (!studioState.isOperator && studioState.currentTime >= PREVIEW_LIMIT_SECONDS) {
             studioState.previewGateHit = true;
@@ -1772,6 +1810,7 @@
         syncStudioTierBanner();
         studioState.isPlaying = true;
         studioState.lastTickMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        triggerStudioLivePhotoSettle();
 
         const audio = document.getElementById('bs-audio-el');
         if (audio && audio.getAttribute('src')) {
@@ -1794,6 +1833,7 @@
 
     function pauseStudioPlayback() {
         studioState.isPlaying = false;
+        clearStudioLivePhotoSettle();
         const audio = document.getElementById('bs-audio-el');
         if (audio && !audio.paused) {
             try { audio.pause(); } catch (e) {}

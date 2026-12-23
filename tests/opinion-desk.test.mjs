@@ -87,22 +87,29 @@ test('opinion-desk.js uses free native audio (no 12s gate, no blob/crossorigin/A
     assert.match(odJs, /window\.openOpinionDeskModal\s*=/);
     assert.match(odJs, /window\.closeOpinionDeskModal\s*=/);
     assert.match(odJs, /id\s*=\s*'opinion-desk-modal'/);
+    assert.match(odJs, /odLivePhotoSettle/);
+    assert.match(odJs, /odVignetteLivePulse/);
+    assert.match(odJs, /scale\(1\.03\)/);
+    assert.match(odJs, /2\.5s/);
+    assert.doesNotMatch(odJs, /<video/);
 
-    // terminal-ai.html compact hero pill trigger (no inline tall card) & v=2 script
+    // terminal-ai.html compact hero pill trigger (no inline tall card) & v=3 script
     const aiHtml = fs.readFileSync(path.join(ROOT, 'terminal-ai.html'), 'utf8');
     assert.doesNotMatch(aiHtml, /id="daily-opinion-desk-container"/);
     assert.match(aiHtml, /id="open-opinion-desk-btn"/);
     assert.match(aiHtml, /window\.openOpinionDeskModal\(\)/);
-    assert.match(aiHtml, /<script src="assets\/js\/opinion-desk\.js\?v=2"><\/script>/);
+    assert.match(aiHtml, /<script src="assets\/js\/opinion-desk\.js\?v=3"><\/script>/);
 
-    // index.html compact mount & v=2 script
+    // index.html hero row button trigger (no inline tall card) & v=3 script
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    assert.match(indexHtml, /id="daily-opinion-desk-container"\s+data-opinion-mode="compact"/);
-    assert.match(indexHtml, /<script src="assets\/js\/opinion-desk\.js\?v=2"><\/script>/);
+    assert.doesNotMatch(indexHtml, /id="daily-opinion-desk-container"/);
+    assert.match(indexHtml, /id="open-opinion-desk-btn"/);
+    assert.match(indexHtml, /window\.openOpinionDeskModal\(\)/);
+    assert.match(indexHtml, /<script src="assets\/js\/opinion-desk\.js\?v=3"><\/script>/);
 
     // sw.js updated & bypasses supabase + .mp3
     const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    assert.match(swJs, /terminal-arcade-cache-v7/);
+    assert.match(swJs, /terminal-arcade-cache-v10/);
     assert.match(swJs, /supabase\.co/);
     assert.match(swJs, /\.mp3/);
 });

@@ -147,21 +147,21 @@ test('formatStudioTime, getActiveSpeakerAtTime, and getBroadcastDirectorState be
     }
 });
 
-test('dashboard.html, nba/index.html, crypto-dashboard.html, and predictions-dashboard.html wire broadcast-studio.js?v=8 and Studio triggers', () => {
+test('dashboard.html, nba/index.html, crypto-dashboard.html, and predictions-dashboard.html wire broadcast-studio.js?v=9 and Studio triggers', () => {
     const dashHtml = fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8');
     const nbaHtml = fs.readFileSync(path.join(ROOT, 'nba', 'index.html'), 'utf8');
     const cryptoHtml = fs.readFileSync(path.join(ROOT, 'crypto-dashboard.html'), 'utf8');
     const predHtml = fs.readFileSync(path.join(ROOT, 'predictions-dashboard.html'), 'utf8');
 
-    assert.match(dashHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=8"><\/script>/);
+    assert.match(dashHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=9"><\/script>/);
     assert.match(dashHtml, /<script src="assets\/js\/live-bridge\.js\?v=7"><\/script>/);
     assert.match(dashHtml, /id="dossier-studio-btn"/);
 
-    assert.match(nbaHtml, /<script src="\.\.\/assets\/js\/broadcast-studio\.js\?v=8"><\/script>/);
+    assert.match(nbaHtml, /<script src="\.\.\/assets\/js\/broadcast-studio\.js\?v=9"><\/script>/);
     assert.match(nbaHtml, /id="dossier-studio-btn"/);
 
-    assert.match(cryptoHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=8"><\/script>/);
-    assert.match(predHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=8"><\/script>/);
+    assert.match(cryptoHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=9"><\/script>/);
+    assert.match(predHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=9"><\/script>/);
 
     const bridgeJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'live-bridge.js'), 'utf8');
     assert.match(bridgeJs, /window\.triggerBridgeStudio/);
@@ -188,7 +188,7 @@ test('dashboard.html, nba/index.html, crypto-dashboard.html, and predictions-das
     assert.match(predJs, /grid-cols-2 gap-1\.5/);
 });
 
-test('broadcast-studio.js fetches Supabase/API briefings, binds direct MP3 audio, runs staged loader, and bumps v9 SW cache', () => {
+test('broadcast-studio.js fetches Supabase/API briefings, binds direct MP3 audio, runs staged loader & Live Photo motion, and bumps v10 SW cache', () => {
     assert.deepEqual(
         studio.STUDIO_GENERATION_STAGES.map((s) => [s.delayMs, s.text]),
         [
@@ -203,6 +203,10 @@ test('broadcast-studio.js fetches Supabase/API briefings, binds direct MP3 audio
 
     assert.match(studioJs, /clearStudioLoaderTimers/);
     assert.match(studioJs, /startStagedStudioLoader/);
+    assert.match(studioJs, /bsLivePhotoSettle/);
+    assert.match(studioJs, /bsVignetteLivePulse/);
+    assert.match(studioJs, /scale\(1\.03\)/);
+    assert.match(studioJs, /2\.5s/);
     assert.match(studioJs, /from\('studio_briefings'\)/);
     assert.match(studioJs, /https:\/\/api\.terminalsoftware\.online\/studio-briefing/);
     assert.match(studioJs, /dialogue_json/);
@@ -227,7 +231,7 @@ test('broadcast-studio.js fetches Supabase/API briefings, binds direct MP3 audio
     assert.doesNotMatch(studioJs, /id="bs-chyron-tony"/);
 
     const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    assert.match(swJs, /terminal-arcade-cache-v9/);
+    assert.match(swJs, /terminal-arcade-cache-v10/);
     assert.match(swJs, /api\.terminalsoftware\.online/);
     assert.match(swJs, /\.mp3/);
 });

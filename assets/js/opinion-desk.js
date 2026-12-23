@@ -212,6 +212,26 @@
         const style = document.createElement('style');
         style.id = 'opinion-desk-styles';
         style.textContent = `
+            .od-camera-layer {
+                transform: scale(1) translate3d(0, 0, 0);
+                transform-origin: center center;
+            }
+            @keyframes odLivePhotoSettle {
+                0% { transform: scale(1.03) translate3d(0, 0, 0); }
+                100% { transform: scale(1) translate3d(0, 0, 0); }
+            }
+            @keyframes odVignetteLivePulse {
+                0% { opacity: 0.45; box-shadow: inset 0 0 34px rgba(6, 182, 212, 0.14); }
+                40% { opacity: 1; box-shadow: inset 0 0 64px rgba(6, 182, 212, 0.4); }
+                100% { opacity: 0.85; box-shadow: inset 0 0 26px rgba(6, 182, 212, 0.1); }
+            }
+            .od-live-photo-settle {
+                animation: odLivePhotoSettle 2.5s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+                will-change: transform;
+            }
+            .od-vignette-live-pulse {
+                animation: odVignetteLivePulse 2.5s ease-out 1 forwards;
+            }
             .od-pill-active-marcus {
                 border-color: rgba(6, 182, 212, 0.9) !important;
                 background: rgba(6, 182, 212, 0.24) !important;
@@ -270,28 +290,30 @@
 
         return `
             <div id="od-studio-stage" class="relative w-full aspect-video rounded-xl overflow-hidden border border-cyanAccent/35 bg-gradient-to-br from-[#07111e] via-[#0a0a0a] to-[#06151c] shadow-[0_0_26px_rgba(6,182,212,0.16)]">
-                <!-- Fallback Backdrop if image unavailable -->
-                <div id="od-studio-fallback-bg" class="hidden absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(6,182,212,0.22),transparent_55%),linear-gradient(135deg,#040a14_0%,#0a0a0a_50%,#041714_100%)]">
-                    <div class="absolute inset-0 opacity-20" style="background-image: linear-gradient(rgba(6,182,212,0.25) 1px, transparent 1px), linear-gradient(90deg, rgba(6,182,212,0.25) 1px, transparent 1px); background-size: 26px 26px;"></div>
-                    <div class="absolute bottom-0 inset-x-0 h-[26%] bg-gradient-to-t from-black via-slate-900/90 to-transparent border-t border-cyanAccent/30"></div>
-                    <div class="absolute left-[8%] bottom-[4%] w-[36%] px-2.5 py-1 rounded-lg bg-[#07111e]/90 border border-cyanAccent/40">
-                        <div class="font-heading font-black text-[8px] sm:text-[11px] text-white uppercase tracking-wide truncate">MARCUS VANCE</div>
-                        <div class="font-mono text-[6px] sm:text-[8px] text-cyanAccent uppercase tracking-widest truncate">QUANTITATIVE ANALYST</div>
+                <div id="od-studio-camera-layer" class="od-camera-layer relative w-full h-full">
+                    <!-- Fallback Backdrop if image unavailable -->
+                    <div id="od-studio-fallback-bg" class="hidden absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(6,182,212,0.22),transparent_55%),linear-gradient(135deg,#040a14_0%,#0a0a0a_50%,#041714_100%)]">
+                        <div class="absolute inset-0 opacity-20" style="background-image: linear-gradient(rgba(6,182,212,0.25) 1px, transparent 1px), linear-gradient(90deg, rgba(6,182,212,0.25) 1px, transparent 1px); background-size: 26px 26px;"></div>
+                        <div class="absolute bottom-0 inset-x-0 h-[26%] bg-gradient-to-t from-black via-slate-900/90 to-transparent border-t border-cyanAccent/30"></div>
+                        <div class="absolute left-[8%] bottom-[4%] w-[36%] px-2.5 py-1 rounded-lg bg-[#07111e]/90 border border-cyanAccent/40">
+                            <div class="font-heading font-black text-[8px] sm:text-[11px] text-white uppercase tracking-wide truncate">MARCUS VANCE</div>
+                            <div class="font-mono text-[6px] sm:text-[8px] text-cyanAccent uppercase tracking-widest truncate">QUANTITATIVE ANALYST</div>
+                        </div>
+                        <div class="absolute right-[8%] bottom-[4%] w-[36%] px-2.5 py-1 rounded-lg bg-[#07111e]/90 border border-brand/40">
+                            <div class="font-heading font-black text-[8px] sm:text-[11px] text-white uppercase tracking-wide truncate">TONY STERLING</div>
+                            <div class="font-mono text-[6px] sm:text-[8px] text-amber-300 uppercase tracking-widest truncate">PRO SPORTS ANALYST</div>
+                        </div>
                     </div>
-                    <div class="absolute right-[8%] bottom-[4%] w-[36%] px-2.5 py-1 rounded-lg bg-[#07111e]/90 border border-brand/40">
-                        <div class="font-heading font-black text-[8px] sm:text-[11px] text-white uppercase tracking-wide truncate">TONY STERLING</div>
-                        <div class="font-mono text-[6px] sm:text-[8px] text-amber-300 uppercase tracking-widest truncate">PRO SPORTS ANALYST</div>
-                    </div>
-                </div>
 
-                <!-- Desk Backdrop -->
-                <img
-                    id="od-studio-desk-img"
-                    src="assets/img/studio-desk.png"
-                    alt="Terminal A.I. Daily Opinion Desk"
-                    class="relative z-0 w-full h-full object-cover select-none"
-                    onerror="this.style.display='none'; var fb = document.getElementById('od-studio-fallback-bg'); if (fb) fb.classList.remove('hidden');"
-                >
+                    <!-- Desk Backdrop -->
+                    <img
+                        id="od-studio-desk-img"
+                        src="assets/img/studio-desk.png"
+                        alt="Terminal A.I. Daily Opinion Desk"
+                        class="relative z-0 w-full h-full object-cover select-none"
+                        onerror="this.style.display='none'; var fb = document.getElementById('od-studio-fallback-bg'); if (fb) fb.classList.remove('hidden');"
+                    >
+                </div>
 
                 <!-- Dynamic Speaker Vignette -->
                 <div id="od-studio-spotlight" class="absolute inset-0 pointer-events-none transition-all duration-300 z-[10]" style="background: radial-gradient(circle at 50% 45%, transparent 45%, rgba(2,6,23,0.45) 100%);"></div>
@@ -666,6 +688,7 @@
         audio.onended = () => {
             opinionState.isPlaying = false;
             opinionState.currentTime = 0;
+            clearOpinionLivePhotoSettle();
             syncOpinionPlaybackUI();
         };
 
@@ -860,6 +883,7 @@
             if (opinionState.currentTime >= opinionState.duration) {
                 opinionState.currentTime = 0;
                 opinionState.isPlaying = false;
+                clearOpinionLivePhotoSettle();
                 if (audio && !audio.paused) {
                     try { audio.pause(); } catch (_e) {}
                 }
@@ -875,11 +899,34 @@
         }
     }
 
+    function triggerOpinionLivePhotoSettle() {
+        const cam = document.getElementById('od-studio-camera-layer');
+        const vig = document.getElementById('od-studio-spotlight');
+        if (cam) {
+            cam.classList.remove('od-live-photo-settle');
+            void cam.offsetWidth;
+            cam.classList.add('od-live-photo-settle');
+        }
+        if (vig) {
+            vig.classList.remove('od-vignette-live-pulse');
+            void vig.offsetWidth;
+            vig.classList.add('od-vignette-live-pulse');
+        }
+    }
+
+    function clearOpinionLivePhotoSettle() {
+        const cam = document.getElementById('od-studio-camera-layer');
+        const vig = document.getElementById('od-studio-spotlight');
+        if (cam) cam.classList.remove('od-live-photo-settle');
+        if (vig) vig.classList.remove('od-vignette-live-pulse');
+    }
+
     if (typeof window !== 'undefined') {
         window.toggleOpinionDeskPlayback = function () {
             const audio = document.getElementById('od-audio-el');
             if (opinionState.isPlaying) {
                 opinionState.isPlaying = false;
+                clearOpinionLivePhotoSettle();
                 if (audio && !audio.paused) {
                     try { audio.pause(); } catch (_e) {}
                 }
@@ -889,6 +936,7 @@
 
             opinionState.isPlaying = true;
             opinionState.lastTickMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            triggerOpinionLivePhotoSettle();
             if (audio && audio.getAttribute('src')) {
                 try {
                     audio.muted = Boolean(opinionState.isMuted);
