@@ -321,6 +321,46 @@ window.triggerCryptoAskAI = function(ticker, price, adx, status, extraContext = 
     }
 };
 
+const cryptoStudioRegistry = Object.create(null);
+
+window.buildCryptoStudioPayload = function(coin, fallbackTicker) {
+    const c = coin && typeof coin === 'object' ? coin : {};
+    const symbol = String(c.clean_asset || c.symbol || c.ticker || fallbackTicker || 'BTC').trim().toUpperCase();
+    const rawName = String(c.full_name || c.name || symbol).trim();
+    const title = rawName.toUpperCase().includes(`(${symbol})`) ? rawName : `${rawName} (${symbol})`;
+    const price = c.price !== undefined && c.price !== null ? String(c.price).replace(/^\$/, '') : '0.00';
+    const change24h = parseFloat(c.change_24h);
+    const adx = parseFloat(c.adx);
+    const volume24h = parseFloat(c.volume_24h);
+
+    return {
+        vertical: 'crypto',
+        event_id: 'crypto_' + symbol.toLowerCase(),
+        title: title,
+        league: 'CRYPTO',
+        context: {
+            symbol: symbol,
+            price: price,
+            change_24h: Number.isFinite(change24h) ? change24h : 0,
+            adx: Number.isFinite(adx) ? adx : 0,
+            volume_24h: Number.isFinite(volume24h) ? volume24h : 0
+        }
+    };
+};
+
+window.triggerCryptoStudio = function(ticker, event = null) {
+    if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+    const key = String(ticker || '').trim().toUpperCase();
+    const coin = cryptoStudioRegistry[key]
+        || (Array.isArray(lastFetchedCryptoMomData) ? lastFetchedCryptoMomData.find(d => String(d.clean_asset || '').toUpperCase() === key) : null)
+        || (Array.isArray(lastFetchedCryptoAnalysis) ? lastFetchedCryptoAnalysis.find(d => String(d.clean_asset || '').toUpperCase() === key) : null)
+        || { clean_asset: key };
+    const payload = window.buildCryptoStudioPayload(coin, key);
+    if (typeof window.openBroadcastStudio === 'function') {
+        window.openBroadcastStudio(payload);
+    }
+};
+
 // --- UPGRADE A: 5-CARD GLOBAL CRYPTO KPI STRIP (COINGECKO + ALTERNATIVE.ME) ---
 async function fetchGlobalCryptoKpiStrip() {
     // 1. CoinGecko Global Market Data
@@ -779,6 +819,7 @@ function renderCryptoMomentumFeed(sourceData) {
         let rowsHtml = "";
         filteredData.forEach((coin, idx) => {
             const ticker = coin.clean_asset || "COIN";
+            cryptoStudioRegistry[String(ticker).toUpperCase()] = coin;
             const fullName = coin.full_name || ticker;
             const starred = isTickerInWatchlist(ticker);
             const adxVal = parseFloat(coin.adx) || 0;
@@ -811,10 +852,18 @@ function renderCryptoMomentumFeed(sourceData) {
                         </div>
                     </td>
                     <td class="px-2 py-2.5 whitespace-nowrap">
-                        <button
-                            onclick="triggerCryptoAskAI('${escapeHtml(ticker)}', '${escapeHtml(String(coin.price || '0.00'))}', '${adxVal.toFixed(2)}', '${escapeHtml(rawRegime)}', '24H change: ${coin.change_24h || 0}%', event)"
-                            class="px-2 py-1 rounded-full bg-white/5 hover:bg-cyanAccent/20 border border-white/15 hover:border-cyanAccent/50 text-[10px] font-mono font-bold text-slate-200 hover:text-cyanAccent transition-all whitespace-nowrap shadow-sm cursor-pointer"
-                        >Ask AI</button>
+                        <div class="inline-grid grid-cols-2 gap-1">
+                            <button
+                                type="button"
+                                onclick="triggerCryptoStudio('${escapeHtml(ticker)}', event)"
+                                class="px-2 py-1 rounded-full bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 text-[10px] font-mono font-bold uppercase transition-all whitespace-nowrap shadow-sm cursor-pointer"
+                            >[ &#127897;&#65039; STUDIO ]</button>
+                            <button
+                                type="button"
+                                onclick="triggerCryptoAskAI('${escapeHtml(ticker)}', '${escapeHtml(String(coin.price || '0.00'))}', '${adxVal.toFixed(2)}', '${escapeHtml(rawRegime)}', '24H change: ${coin.change_24h || 0}%', event)"
+                                class="px-2 py-1 rounded-full bg-white/5 hover:bg-cyanAccent/20 border border-white/15 hover:border-cyanAccent/50 text-[10px] font-mono font-bold text-slate-200 hover:text-cyanAccent transition-all whitespace-nowrap shadow-sm cursor-pointer"
+                            >[ ASK AI ]</button>
+                        </div>
                     </td>
                     <td class="px-2 py-2.5 text-right font-mono font-bold text-xs text-white whitespace-nowrap tabular-nums">$${escapeHtml(String(coin.price || '0.00'))}</td>
                     <td class="px-2 py-2.5 text-right font-mono text-xs whitespace-nowrap tabular-nums">${formatPercent(coin.change_1h)}</td>
@@ -864,6 +913,7 @@ function renderCryptoMomentumFeed(sourceData) {
     let feedHtml = '';
     filteredData.forEach((coin, index) => {
         const ticker = coin.clean_asset || "COIN";
+        cryptoStudioRegistry[String(ticker).toUpperCase()] = coin;
         const starred = isTickerInWatchlist(ticker);
         const isHot = coin.regime_status && coin.regime_status.toUpperCase().includes('HOT');
         const borderGlow = isHot ? 'border-neon/40 shadow-[0_0_20px_rgba(57,255,20,0.1)]' : 'border-white/10';
@@ -960,14 +1010,24 @@ function renderCryptoMomentumFeed(sourceData) {
                         <span class="text-slate-300 font-mono font-bold text-[10px] sm:text-xs">${formatSupply}</span>
                     </div>
                 </div>
-                <div class="flex items-center gap-2 ml-auto">
+                <div class="flex flex-wrap items-center justify-between gap-2 w-full sm:w-auto sm:ml-auto">
                     ${regimeBadgeHtml}
-                    <button
-                        onclick="triggerCryptoAskAI('${escapeHtml(ticker)}', '${escapeHtml(String(coin.price || '0.00'))}', '${adxVal.toFixed(2)}', '${escapeHtml(rawRegime)}', '80H Floor $${floor80h}, 80H Ceiling $${ceiling80h}', event)"
-                        class="px-3 py-1 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[10px] uppercase tracking-wider transition-all shadow-[0_0_12px_rgba(6,182,212,0.15)] whitespace-nowrap"
-                    >
-                        [ Ask AI ]
-                    </button>
+                    <div class="grid grid-cols-2 gap-1.5 flex-1 sm:flex-initial">
+                        <button
+                            type="button"
+                            onclick="triggerCryptoStudio('${escapeHtml(ticker)}', event)"
+                            class="px-2.5 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[10px] uppercase tracking-wider transition-all shadow-[0_0_12px_rgba(6,182,212,0.15)] whitespace-nowrap text-center cursor-pointer"
+                        >
+                            [ &#127897;&#65039; STUDIO ]
+                        </button>
+                        <button
+                            type="button"
+                            onclick="triggerCryptoAskAI('${escapeHtml(ticker)}', '${escapeHtml(String(coin.price || '0.00'))}', '${adxVal.toFixed(2)}', '${escapeHtml(rawRegime)}', '80H Floor $${floor80h}, 80H Ceiling $${ceiling80h}', event)"
+                            class="px-2.5 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[10px] uppercase tracking-wider transition-all shadow-[0_0_12px_rgba(6,182,212,0.15)] whitespace-nowrap text-center cursor-pointer"
+                        >
+                            [ Ask AI ]
+                        </button>
+                    </div>
                 </div>
             </div>
         `;
@@ -1122,6 +1182,7 @@ async function loadCryptoAnalysis(isInitialLoad = false) {
         let feedHtml = '';
         lastFetchedCryptoAnalysis.forEach((item, index) => {
             const coin = item.coin || "UNKNOWN";
+            cryptoStudioRegistry[String(item.clean_asset || coin).toUpperCase()] = item;
             const status = item.status || "NEUTRAL";
             const action = item.action || "WAIT";
             const price = item.mark_price || "0.00";
@@ -1167,12 +1228,22 @@ async function loadCryptoAnalysis(isInitialLoad = false) {
                             ${escapeHtml(action)}
                         </div>
 
-                        <button
-                            onclick="triggerCryptoAskAI('${escapeHtml(item.clean_asset)}', '${escapeHtml(String(price))}', '${adxVal.toFixed(2)}', '${escapeHtml(status)}', 'System Action: ${escapeHtml(action)}', event)"
-                            class="shrink-0 px-3 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[10px] sm:text-xs uppercase tracking-wider transition-all shadow-[0_0_12px_rgba(6,182,212,0.15)] whitespace-nowrap"
-                        >
-                            [ Ask AI ]
-                        </button>
+                        <div class="grid grid-cols-2 gap-1.5 shrink-0 w-full sm:w-auto">
+                            <button
+                                type="button"
+                                onclick="triggerCryptoStudio('${escapeHtml(item.clean_asset)}', event)"
+                                class="px-2.5 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[10px] sm:text-xs uppercase tracking-wider transition-all shadow-[0_0_12px_rgba(6,182,212,0.15)] whitespace-nowrap text-center cursor-pointer"
+                            >
+                                [ &#127897;&#65039; STUDIO ]
+                            </button>
+                            <button
+                                type="button"
+                                onclick="triggerCryptoAskAI('${escapeHtml(item.clean_asset)}', '${escapeHtml(String(price))}', '${adxVal.toFixed(2)}', '${escapeHtml(status)}', 'System Action: ${escapeHtml(action)}', event)"
+                                class="px-2.5 py-1.5 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 font-mono font-bold text-[10px] sm:text-xs uppercase tracking-wider transition-all shadow-[0_0_12px_rgba(6,182,212,0.15)] whitespace-nowrap text-center cursor-pointer"
+                            >
+                                [ Ask AI ]
+                            </button>
+                        </div>
                     </div>
 
                     ${adxGaugeHtml}

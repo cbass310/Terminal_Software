@@ -299,6 +299,7 @@ function parseGammaEvent(event, idx) {
         volume_formatted: formatCompactUsd(volume24h),
         liquidity: liquidity,
         liquidity_formatted: formatCompactUsd(liquidity),
+        whale_flow: volume24h >= 500000 ? 'HEAVY WHALE FLOW' : (volume24h >= 100000 ? 'WHALE ACCUMULATION' : 'ACTIVE ORDERBOOK'),
         end_date: endDateRaw,
         countdown_label: formatClosingCountdown(endDateRaw),
         trade_url: KALSHI_AFFILIATE_URL,
@@ -344,6 +345,7 @@ function normalizeSupabaseRow(row, idx) {
         volume_formatted: row.volume_formatted || formatCompactUsd(vol24),
         liquidity: liq,
         liquidity_formatted: row.liquidity_formatted || formatCompactUsd(liq),
+        whale_flow: row.whale_flow || (vol24 >= 500000 ? 'HEAVY WHALE FLOW' : (vol24 >= 100000 ? 'WHALE ACCUMULATION' : 'ACTIVE ORDERBOOK')),
         end_date: row.end_date || 'TBD',
         countdown_label: formatClosingCountdown(row.end_date),
         trade_url: KALSHI_AFFILIATE_URL
@@ -539,6 +541,44 @@ window.scrollToPredictionCard = function(cardDomId, fallbackTitle, yesPct, volFo
     }
 };
 
+const predictionsStudioRegistry = Object.create(null);
+
+window.buildPredictionStudioPayload = function(market, fallbackId) {
+    const m = market && typeof market === 'object' ? market : {};
+    const marketId = String(m.id || fallbackId || m.ticker || 'market').trim().replace(/[^a-zA-Z0-9_-]/g, '');
+    const question = String(m.event_title || m.question || 'Polymarket Event Contract').trim();
+    const yesProb = Number.isFinite(Number(m.yes_prob_pct)) ? Number(m.yes_prob_pct) : 50;
+    const noProb = Number.isFinite(Number(m.no_prob_pct)) ? Number(m.no_prob_pct) : Math.max(0, 100 - yesProb);
+    const volume24h = Number.isFinite(Number(m.volume_24h)) ? Number(m.volume_24h) : 0;
+    const whaleFlow = String(m.whale_flow || (volume24h >= 500000 ? 'HEAVY WHALE FLOW' : 'ACTIVE ORDERBOOK')).trim();
+
+    return {
+        vertical: 'predictions',
+        event_id: 'pred_' + marketId,
+        title: question,
+        league: 'POLYMARKET',
+        context: {
+            question: question,
+            yes_prob: yesProb,
+            no_prob: noProb,
+            volume_24h: volume24h,
+            whale_flow: whaleFlow
+        }
+    };
+};
+
+window.triggerPredictionStudio = function(marketId, event = null) {
+    if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+    const key = String(marketId || '').trim();
+    const market = predictionsStudioRegistry[key]
+        || (Array.isArray(predictionMarketsData) ? predictionMarketsData.find(m => String(m.id) === key) : null)
+        || { id: key };
+    const payload = window.buildPredictionStudioPayload(market, key);
+    if (typeof window.openBroadcastStudio === 'function') {
+        window.openBroadcastStudio(payload);
+    }
+};
+
 // --- 7. TOP 3-COLUMN "TRENDING & HIGHEST VOLUME" SPOTLIGHT STRIP ---
 function renderSpotlightStrip() {
     const stripEl = document.getElementById('predictions-spotlight-strip');
@@ -704,6 +744,7 @@ function renderActiveFeed() {
 
         let feedHtml = '';
         filteredMarkets.forEach((market, index) => {
+            predictionsStudioRegistry[String(market.id)] = market;
             const sector = escapeHtml(market.target_sector || "MACRO");
             const title = market.event_title || "Pending Event Context";
             const leadingOutcome = market.leading_outcome_label ? String(market.leading_outcome_label).trim() : '';
@@ -804,17 +845,20 @@ function renderActiveFeed() {
                         </div>
                     </div>
 
-                    <!-- Action Row: [ LOG EDGE ] | [ ASK AI ] | [ TRADE ↗ ] -->
-                    <div class="mt-auto pt-3 border-t border-white/5 relative z-10 grid grid-cols-3 gap-1.5">
-                        <button onclick="logPredictionEdge(this, '${safeString(ticker)}', '${safeString(title)}', '${safeString(sector)}', '${safeString(odds)}', '${safeString(endDate)}')" class="bg-[#a855f7]/10 hover:bg-[#a855f7] text-[#a855f7] hover:text-void border border-[#a855f7]/30 hover:border-transparent rounded-xl px-1.5 py-1.5 transition-all duration-300 text-[10px] font-mono font-bold uppercase tracking-tight cursor-pointer whitespace-nowrap flex items-center justify-center">
+                    <!-- Action Row: 2x2 tight grid ([ LOG EDGE ] / TRADE ↗ + [ 🎙️ STUDIO ] / [ ASK AI ]) -->
+                    <div class="mt-auto pt-3 border-t border-white/5 relative z-10 grid grid-cols-2 gap-1.5">
+                        <button type="button" onclick="logPredictionEdge(this, '${safeString(ticker)}', '${safeString(title)}', '${safeString(sector)}', '${safeString(odds)}', '${safeString(endDate)}')" class="w-full bg-[#a855f7]/10 hover:bg-[#a855f7] text-[#a855f7] hover:text-void border border-[#a855f7]/30 hover:border-transparent rounded-xl px-1.5 py-1.5 transition-all duration-300 text-[10px] font-mono font-bold uppercase tracking-tight cursor-pointer whitespace-nowrap flex items-center justify-center">
                             [ LOG EDGE ]
                         </button>
-                        <button onclick="if(window.openTerminalAIWithPrompt) window.openTerminalAIWithPrompt('${safeString(aiPrompt)}');" class="bg-cyanAccent/10 hover:bg-cyanAccent/25 text-cyanAccent border border-cyanAccent/30 hover:border-cyanAccent rounded-xl px-1.5 py-1.5 transition-all duration-300 text-[10px] font-mono font-bold uppercase tracking-tight cursor-pointer whitespace-nowrap flex items-center justify-center shadow-[0_0_10px_rgba(6,182,212,0.1)]">
-                            [ ASK AI ]
-                        </button>
-                        <a href="${KALSHI_AFFILIATE_URL}" target="_blank" rel="noopener noreferrer" class="bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white border border-white/10 hover:border-white/30 rounded-xl px-1.5 py-1.5 transition-all duration-300 text-[10px] font-mono font-bold uppercase tracking-tight whitespace-nowrap flex items-center justify-center no-underline">
+                        <a href="${KALSHI_AFFILIATE_URL}" target="_blank" rel="noopener noreferrer" class="w-full bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white border border-white/10 hover:border-white/30 rounded-xl px-1.5 py-1.5 transition-all duration-300 text-[10px] font-mono font-bold uppercase tracking-tight whitespace-nowrap flex items-center justify-center no-underline">
                             TRADE ↗
                         </a>
+                        <button type="button" onclick="triggerPredictionStudio('${safeString(String(market.id))}', event)" class="w-full bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-slate-950 border border-cyanAccent/40 rounded-xl px-1.5 py-1.5 transition-all duration-300 text-[10px] font-mono font-bold uppercase tracking-tight cursor-pointer whitespace-nowrap flex items-center justify-center shadow-[0_0_12px_rgba(6,182,212,0.14)]">
+                            [ &#127897;&#65039; STUDIO ]
+                        </button>
+                        <button type="button" onclick="if(window.openTerminalAIWithPrompt) window.openTerminalAIWithPrompt('${safeString(aiPrompt)}');" class="w-full bg-cyanAccent/10 hover:bg-cyanAccent/25 text-cyanAccent border border-cyanAccent/30 hover:border-cyanAccent rounded-xl px-1.5 py-1.5 transition-all duration-300 text-[10px] font-mono font-bold uppercase tracking-tight cursor-pointer whitespace-nowrap flex items-center justify-center shadow-[0_0_10px_rgba(6,182,212,0.1)]">
+                            [ ASK AI ]
+                        </button>
                     </div>
                 </div>
             `;

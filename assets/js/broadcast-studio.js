@@ -1,12 +1,13 @@
 // assets/js/broadcast-studio.js
 // Terminal Software — Reusable Terminal A.I. Broadcast Studio Modal
-// Supports Sports Matchups (NBA, NFL, NHL, College, MLB, etc.) and future Crypto / Prediction / Arcade briefings.
+// Supports Live Sports, Front Office Team Dossiers, Crypto Radar, and Prediction Markets (Polymarket).
 
 (function (globalScope) {
     'use strict';
 
     const PREVIEW_LIMIT_SECONDS = 12;
     const DEFAULT_DURATION_SECONDS = 48;
+    const CACHE_TTL_MS_VOLATILE = 6 * 60 * 60 * 1000;
     const QUOTA_API_ENDPOINT = 'https://api.terminalsoftware.online/quota';
     const STUDIO_API_ENDPOINT = 'https://api.terminalsoftware.online/studio-briefing';
     const FRONT_OFFICE_LEAGUES = new Set(['nba', 'nfl', 'nhl']);
@@ -36,6 +37,17 @@
         const mins = Math.floor(total / 60);
         const secs = total % 60;
         return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function formatCompactMetricUsd(val) {
+        if (val === null || val === undefined || val === '') return 'N/A';
+        if (typeof val === 'string' && /^\$/.test(val.trim())) return val.trim();
+        const num = Number(String(val).replace(/[^0-9.-]/g, ''));
+        if (!Number.isFinite(num)) return String(val);
+        if (num >= 1e9) return `$${(num / 1e9).toFixed(2)}B`;
+        if (num >= 1e6) return `$${(num / 1e6).toFixed(2)}M`;
+        if (num >= 1e3) return `$${(num / 1e3).toFixed(1)}K`;
+        return `$${num.toFixed(2)}`;
     }
 
     function parseAmericanOddsNum(raw) {
@@ -69,16 +81,303 @@
         return null;
     }
 
+    function normalizeVertical(rawVertical, leagueId, category) {
+        const v = String(rawVertical || '').trim().toLowerCase();
+        if (v === 'front_office' || v === 'front-office' || v === 'frontoffice') return 'front_office';
+        if (v === 'crypto' || v === 'crypto_radar') return 'crypto';
+        if (v === 'predictions' || v === 'prediction' || v === 'polymarket' || v === 'prediction_markets') return 'predictions';
+        if (v === 'sports') return 'sports';
+
+        const lg = String(leagueId || '').trim().toLowerCase();
+        const cat = String(category || '').trim().toLowerCase();
+        if (lg === 'crypto' || cat === 'crypto') return 'crypto';
+        if (lg === 'polymarket' || lg === 'predictions' || lg === 'prediction' || cat === 'predictions' || cat === 'prediction') return 'predictions';
+        if (cat === 'front_office' || cat === 'front-office') return 'front_office';
+        return 'sports';
+    }
+
+    function isStudioBriefingStale(sbRow, vertical, nowMs) {
+        const normV = normalizeVertical(vertical);
+        if (normV !== 'crypto' && normV !== 'predictions') return false;
+        const tsRaw = sbRow && (sbRow.updated_at || sbRow.created_at);
+        if (!tsRaw) return false;
+        const tsMs = Date.parse(tsRaw);
+        if (!Number.isFinite(tsMs)) return false;
+        const currentMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+        return (currentMs - tsMs) > CACHE_TTL_MS_VOLATILE;
+    }
+
     function normalizeStudioPayload(rawPayload) {
         const p = rawPayload && typeof rawPayload === 'object' ? rawPayload : {};
+        const context = (p.context && typeof p.context === 'object' && !Array.isArray(p.context)) ? { ...p.context } : {};
         const leagueRaw = String(p.leagueId || p.league || p.leagueLabel || '').trim().toLowerCase();
         let leagueId = leagueRaw;
         if (leagueRaw === 'basketball/nba') leagueId = 'nba';
         if (leagueRaw === 'football/nfl') leagueId = 'nfl';
         if (leagueRaw === 'hockey/nhl') leagueId = 'nhl';
 
-        const leagueLabel = String(p.leagueLabel || (leagueId ? leagueId.toUpperCase() : 'INTEL')).toUpperCase();
-        const category = String(p.category || (leagueId === 'crypto' || leagueId === 'prediction' || leagueId === 'arcade' ? leagueId : 'sports')).toLowerCase();
+        const vertical = normalizeVertical(p.vertical, leagueId, p.category);
+        const leagueLabel = String(
+            p.leagueLabel ||
+            (vertical === 'crypto' ? 'CRYPTO' : (vertical === 'predictions' ? 'POLYMARKET' : (leagueId ? leagueId.toUpperCase() : 'INTEL')))
+        ).toUpperCase();
+        const category = vertical;
+        const durationSec = Math.max(15, Number(p.durationSec || p.duration_sec || p.duration || DEFAULT_DURATION_SECONDS) || DEFAULT_DURATION_SECONDS);
+
+        const parsedDialogue = parseStudioJsonArray(p.dialogue) || parseStudioJsonArray(p.dialogue_json);
+        const parsedBullets = parseStudioJsonArray(p.bullets) || parseStudioJsonArray(p.bullets_json);
+
+        if (vertical === 'front_office') {
+            const teamAbbr = String(context.team_abbr || p.team_abbr || 'TEAM').trim().toUpperCase();
+            const teamName = String(p.title || context.team_name || teamAbbr);
+            const record = String(context.record || p.record || '—');
+            const verdict = String(context.verdict || context.verdict_tag || p.verdict || 'FRONT OFFICE').toUpperCase();
+            const diffNumRaw = context.point_diff !== undefined && context.point_diff !== null ? Number(context.point_diff) : null;
+            const pointDiffStr = diffNumRaw !== null && Number.isFinite(diffNumRaw)
+                ? `${diffNumRaw >= 0 ? '+' : ''}${leagueId === 'nba' ? diffNumRaw.toFixed(1) : Math.round(diffNumRaw)}`
+                : String(context.point_diff ?? '—');
+            const diffUnit = leagueId === 'nba' ? 'NET RTG' : (leagueId === 'nhl' ? 'GOAL DIFF' : 'PT DIFF');
+            const pythagVal = context.pythag_wins !== undefined && context.pythag_wins !== null && context.pythag_wins !== ''
+                ? String(context.pythag_wins)
+                : null;
+
+            const defaultFoDialogue = [
+                {
+                    speaker: 'TONY',
+                    text: `"Front Office file open on ${teamName} (${record}). Carrying a ${verdict} stamp with ${pointDiffStr} ${diffUnit}, here is how the roster profiles against market pricing."`
+                },
+                {
+                    speaker: 'MARCUS',
+                    text: `"Confirmed — our underlying ${leagueLabel} efficiency model tracks ${teamName}'s sustainability, injury leverage, and futures mispricing${pythagVal ? ` against ${pythagVal} Pythagorean wins` : ''}."`
+                }
+            ];
+
+            const defaultFoBullets = [
+                { label: 'VERDICT TAG', text: `${verdict} • Current Profile` },
+                { label: 'TEAM RECORD', text: `${teamName} (${record})` },
+                { label: diffUnit, text: `${pointDiffStr}${pythagVal ? ` • Pythag Wins: ${pythagVal}` : ''}` },
+                { label: 'FRONT OFFICE', text: `${leagueLabel} Quantitative Roster & Futures Check` }
+            ];
+
+            const dialogue = parsedDialogue && parsedDialogue.length > 0 ? parsedDialogue : defaultFoDialogue;
+            const bullets = parsedBullets && parsedBullets.length > 0
+                ? parsedBullets.slice(0, 4).map((b, i) => typeof b === 'string'
+                    ? { label: `INTEL ${i + 1}`, text: b }
+                    : { label: b.label || `INTEL ${i + 1}`, text: b.text || '' })
+                : defaultFoBullets;
+
+            return {
+                event_id: String(p.event_id || p.id || `fo_${leagueId || 'nba'}_${teamAbbr.toLowerCase()}`),
+                vertical: 'front_office',
+                category: 'front_office',
+                league: String(p.league || leagueId || '').toUpperCase(),
+                leagueId,
+                leagueLabel,
+                context: {
+                    ...context,
+                    team_abbr: teamAbbr,
+                    team_name: teamName,
+                    logo: context.logo || p.logo || '',
+                    record,
+                    verdict,
+                    point_diff: context.point_diff ?? pointDiffStr,
+                    point_diff_formatted: pointDiffStr,
+                    diff_unit: diffUnit,
+                    pythag_wins: pythagVal
+                },
+                title: teamName,
+                subtitle: p.subtitle || `${leagueLabel} FRONT OFFICE INTEL // STUDIO DESK`,
+                home_team: teamName,
+                away_team: '',
+                spread: '',
+                total: '',
+                away: { abbr: teamAbbr, shortName: teamName, displayName: teamName, logo: context.logo || p.logo || '', score: record, record, moneyline: null },
+                home: { abbr: teamAbbr, shortName: teamName, displayName: teamName, logo: context.logo || p.logo || '', score: record, record, moneyline: null },
+                isLive: false,
+                state: 'pre',
+                statusShort: verdict,
+                statusText: `${record} • ${verdict}`,
+                spreadText: `${diffUnit}: ${pointDiffStr}`,
+                overUnder: null,
+                impliedProb: { awayPct: null, homePct: null, summary: `${teamName} (${record}) • ${pointDiffStr} ${diffUnit}` },
+                verdictBadge: verdict,
+                broadcast: '',
+                venue: '',
+                audioUrl: p.audioUrl || p.audio_url || '',
+                durationSec,
+                dialogue,
+                bullets,
+                frontOfficeSupported: false,
+                frontOfficeRoute: null,
+                aiPrompt: p.aiPrompt || '',
+                _rawPayload: p
+            };
+        }
+
+        if (vertical === 'crypto') {
+            const symbol = String(context.symbol || p.symbol || 'CRYPTO').trim().toUpperCase();
+            const title = String(p.title || `${symbol} (${symbol})`);
+            const priceStr = context.price !== undefined && context.price !== null ? String(context.price).replace(/^\$/, '') : '0.00';
+            const chgNum = context.change_24h !== undefined && context.change_24h !== null && !isNaN(Number(context.change_24h))
+                ? Number(context.change_24h)
+                : null;
+            const chgText = chgNum !== null ? `${chgNum >= 0 ? '+' : ''}${chgNum.toFixed(2)}%` : '0.00%';
+            const adxNum = context.adx !== undefined && context.adx !== null && !isNaN(Number(context.adx))
+                ? Number(context.adx)
+                : null;
+            const adxText = adxNum !== null ? adxNum.toFixed(1) : 'N/A';
+            const volFormatted = formatCompactMetricUsd(context.volume_24h);
+
+            const defaultCryptoDialogue = [
+                {
+                    speaker: 'TONY',
+                    text: `"Checking Crypto Radar on ${title} trading at $${priceStr} (${chgText} over 24H). Momentum traders are watching key liquidity shelves around this level."`
+                },
+                {
+                    speaker: 'MARCUS',
+                    text: `"Our ADX trend gauge currently prints ${adxText} with 24H turnover at ${volFormatted}. Wait for confirmed volume expansion before sizing directional leverage."`
+                }
+            ];
+
+            const defaultCryptoBullets = [
+                { label: 'MARK PRICE', text: `$${priceStr} (${chgText} 24H)` },
+                { label: 'ADX TREND', text: `ADX ${adxText}${adxNum !== null ? (adxNum >= 25 ? ' • Active Trend Regime' : ' • Consolidation / Chop') : ''}` },
+                { label: '24H VOLUME', text: `${volFormatted} liquidity turnover` },
+                { label: 'RADAR VERDICT', text: chgNum !== null && chgNum >= 0 ? `${symbol} Positive 24H Momentum Flow` : `${symbol} Defensive Support Watch` }
+            ];
+
+            const dialogue = parsedDialogue && parsedDialogue.length > 0 ? parsedDialogue : defaultCryptoDialogue;
+            const bullets = parsedBullets && parsedBullets.length > 0
+                ? parsedBullets.slice(0, 4).map((b, i) => typeof b === 'string'
+                    ? { label: `INTEL ${i + 1}`, text: b }
+                    : { label: b.label || `INTEL ${i + 1}`, text: b.text || '' })
+                : defaultCryptoBullets;
+
+            return {
+                event_id: String(p.event_id || p.id || `crypto_${symbol.toLowerCase()}`),
+                vertical: 'crypto',
+                category: 'crypto',
+                league: 'CRYPTO',
+                leagueId: 'crypto',
+                leagueLabel: 'CRYPTO',
+                context: {
+                    ...context,
+                    symbol,
+                    price: priceStr,
+                    change_24h: chgNum,
+                    change_24h_text: chgText,
+                    adx: adxNum,
+                    adx_text: adxText,
+                    volume_24h: context.volume_24h ?? null,
+                    volume_formatted: volFormatted
+                },
+                title,
+                subtitle: p.subtitle || 'CRYPTO RADAR BRIEFING // STUDIO DESK',
+                home_team: title,
+                away_team: symbol,
+                spread: `${chgText} (24H)`,
+                total: `ADX ${adxText}`,
+                away: { abbr: symbol, shortName: symbol, displayName: title, logo: '', score: `$${priceStr}`, record: chgText, moneyline: null },
+                home: { abbr: symbol, shortName: symbol, displayName: title, logo: '', score: `$${priceStr}`, record: chgText, moneyline: null },
+                isLive: true,
+                state: 'in',
+                statusShort: `ADX ${adxText}`,
+                statusText: `$${priceStr} • ${chgText} 24H • ADX ${adxText}`,
+                spreadText: `24H ${chgText}`,
+                overUnder: null,
+                impliedProb: { awayPct: null, homePct: null, summary: `${symbol} $${priceStr} • ADX ${adxText}` },
+                verdictBadge: adxNum !== null && adxNum >= 25 ? 'TREND ACTIVE' : 'CONSOLIDATION',
+                broadcast: '',
+                venue: '',
+                audioUrl: p.audioUrl || p.audio_url || '',
+                durationSec,
+                dialogue,
+                bullets,
+                frontOfficeSupported: false,
+                frontOfficeRoute: null,
+                aiPrompt: p.aiPrompt || '',
+                _rawPayload: p
+            };
+        }
+
+        if (vertical === 'predictions') {
+            const question = String(context.question || p.title || 'Polymarket Event Contract');
+            const yesRaw = context.yes_prob !== undefined && context.yes_prob !== null ? Number(context.yes_prob) : 50;
+            const yesProb = Math.max(0, Math.min(100, Math.round(Number.isFinite(yesRaw) ? yesRaw : 50)));
+            const noRaw = context.no_prob !== undefined && context.no_prob !== null ? Number(context.no_prob) : (100 - yesProb);
+            const noProb = Math.max(0, Math.min(100, Math.round(Number.isFinite(noRaw) ? noRaw : (100 - yesProb))));
+            const volFormatted = formatCompactMetricUsd(context.volume_24h);
+            const whaleFlow = String(context.whale_flow || (Number(context.volume_24h) >= 250000 ? 'HEAVY WHALE FLOW' : 'ACTIVE ORDERBOOK')).trim();
+
+            const defaultPredDialogue = [
+                {
+                    speaker: 'TONY',
+                    text: `"Polymarket board check on '${question}'. Pricing sits at ${yesProb}% YES vs ${noProb}% NO with ${volFormatted} in 24H volume."`
+                },
+                {
+                    speaker: 'MARCUS',
+                    text: `"Orderbook telemetry signals ${whaleFlow}. Watch implied probability drift around headline catalysts before entering either side."`
+                }
+            ];
+
+            const defaultPredBullets = [
+                { label: 'MARKET SPLIT', text: `YES ${yesProb}% vs NO ${noProb}%` },
+                { label: '24H VOLUME', text: `${volFormatted} traded across contract orderbooks` },
+                { label: 'WHALE FLOW', text: whaleFlow },
+                { label: 'CONTRACT EDGE', text: `Polymarket implied fair-value calibration` }
+            ];
+
+            const dialogue = parsedDialogue && parsedDialogue.length > 0 ? parsedDialogue : defaultPredDialogue;
+            const bullets = parsedBullets && parsedBullets.length > 0
+                ? parsedBullets.slice(0, 4).map((b, i) => typeof b === 'string'
+                    ? { label: `INTEL ${i + 1}`, text: b }
+                    : { label: b.label || `INTEL ${i + 1}`, text: b.text || '' })
+                : defaultPredBullets;
+
+            return {
+                event_id: String(p.event_id || p.id || 'pred_market'),
+                vertical: 'predictions',
+                category: 'predictions',
+                league: 'POLYMARKET',
+                leagueId: 'polymarket',
+                leagueLabel: 'POLYMARKET',
+                context: {
+                    ...context,
+                    question,
+                    yes_prob: yesProb,
+                    no_prob: noProb,
+                    volume_24h: context.volume_24h ?? null,
+                    volume_formatted: volFormatted,
+                    whale_flow: whaleFlow
+                },
+                title: question,
+                subtitle: p.subtitle || 'POLYMARKET INTEL // STUDIO DESK',
+                home_team: question,
+                away_team: `YES ${yesProb}%`,
+                spread: `YES ${yesProb}% / NO ${noProb}%`,
+                total: volFormatted,
+                away: { abbr: 'YES', shortName: 'YES', displayName: 'YES', logo: '', score: `${yesProb}%`, record: '', moneyline: null },
+                home: { abbr: 'NO', shortName: 'NO', displayName: 'NO', logo: '', score: `${noProb}%`, record: '', moneyline: null },
+                isLive: true,
+                state: 'in',
+                statusShort: `YES ${yesProb}% • NO ${noProb}%`,
+                statusText: `YES ${yesProb}% / NO ${noProb}% • ${volFormatted} 24H VOL`,
+                spreadText: `YES ${yesProb}% • NO ${noProb}%`,
+                overUnder: null,
+                impliedProb: { awayPct: yesProb, homePct: noProb, summary: `YES ${yesProb}% / NO ${noProb}% (${volFormatted})` },
+                verdictBadge: whaleFlow,
+                broadcast: '',
+                venue: '',
+                audioUrl: p.audioUrl || p.audio_url || '',
+                durationSec,
+                dialogue,
+                bullets,
+                frontOfficeSupported: false,
+                frontOfficeRoute: null,
+                aiPrompt: p.aiPrompt || '',
+                _rawPayload: p
+            };
+        }
 
         const away = p.away && typeof p.away === 'object' ? p.away : {};
         const home = p.home && typeof p.home === 'object' ? p.home : {};
@@ -99,7 +398,6 @@
         const homeML = odds.homeML || home.moneyline || p.homeML || null;
 
         const matchTitle = p.title || p.matchName || (awayName && homeName ? `${awayName} @ ${homeName}` : `${awayAbbr} @ ${homeAbbr}`);
-        const durationSec = Math.max(15, Number(p.durationSec || p.duration_sec || p.duration || DEFAULT_DURATION_SECONDS) || DEFAULT_DURATION_SECONDS);
 
         const awayProb = impliedProbPct(awayML);
         const homeProb = impliedProbPct(homeML);
@@ -158,10 +456,7 @@
                 : { label: 'LIVE STATUS', text: `${statusText}${p.broadcast ? ` • ${p.broadcast}` : ''}` }
         ];
 
-        const parsedDialogue = parseStudioJsonArray(p.dialogue) || parseStudioJsonArray(p.dialogue_json);
         const dialogue = parsedDialogue && parsedDialogue.length > 0 ? parsedDialogue : defaultDialogue;
-
-        const parsedBullets = parseStudioJsonArray(p.bullets) || parseStudioJsonArray(p.bullets_json);
         const bullets = parsedBullets && parsedBullets.length > 0
             ? parsedBullets.slice(0, 4).map((b, i) => typeof b === 'string'
                 ? { label: `INTEL ${i + 1}`, text: b }
@@ -172,10 +467,12 @@
 
         return {
             event_id: String(p.event_id || p.id || `${leagueId || 'intel'}_${awayAbbr}_${homeAbbr}`),
-            category,
+            vertical: 'sports',
+            category: 'sports',
             league: String(p.league || leagueId || '').toLowerCase(),
             leagueId,
             leagueLabel,
+            context,
             home_team: String(p.home_team || homeName),
             away_team: String(p.away_team || awayName),
             spread: spreadText || '',
@@ -424,7 +721,7 @@
         modal.setAttribute('role', 'dialog');
         modal.setAttribute('aria-modal', 'true');
         modal.setAttribute('aria-labelledby', 'bs-modal-heading');
-        modal.className = 'fixed inset-0 z-[130] hidden items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4 opacity-0 pointer-events-none transition-opacity duration-200 overflow-y-auto';
+        modal.className = 'fixed inset-0 z-[1050] hidden items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4 opacity-0 pointer-events-none transition-opacity duration-200 overflow-y-auto';
 
         modal.innerHTML = `
             <div id="broadcast-studio-shell" class="w-full max-w-2xl my-auto bg-[#0a0a0a]/95 border border-cyanAccent/35 rounded-3xl shadow-[0_0_80px_rgba(6,182,212,0.22)] overflow-hidden relative transform scale-95 transition-all duration-200">
@@ -447,7 +744,146 @@
         return modal;
     }
 
+    function buildMonitorPlayButtonHtml(durationSec) {
+        const durStr = escapeStudioHtml(formatStudioTime(durationSec));
+        return `
+            <button
+                type="button"
+                id="bs-monitor-play-btn"
+                onclick="window.toggleBroadcastStudioPlayback()"
+                class="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md bg-black/75 hover:bg-neon/20 border border-white/25 hover:border-neon/60 text-white font-mono text-[7px] sm:text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer shadow-lg whitespace-nowrap"
+            >
+                <span id="bs-monitor-play-icon">▶</span>
+                <span id="bs-monitor-play-label"><span class="sm:hidden">${durStr}</span><span class="hidden sm:inline">WATCH BRIEFING (${durStr})</span></span>
+            </button>
+        `;
+    }
+
+    function getFrontOfficeMonitorVerdictClass(verdict) {
+        const v = String(verdict || '').toUpperCase();
+        if (v.includes('CONTENDER')) return 'bg-emerald-500/20 border-emerald-400/60 text-emerald-300';
+        if (v.includes('VALUE')) return 'bg-cyanAccent/20 border-cyanAccent/60 text-cyanAccent';
+        if (v.includes('FRAUD')) return 'bg-rose-500/20 border-rose-400/60 text-rose-300';
+        return 'bg-slate-700/60 border-slate-500/50 text-slate-200';
+    }
+
     function buildCenterMonitorHtml(payload) {
+        const playBtnHtml = buildMonitorPlayButtonHtml(payload.durationSec);
+        const ctx = payload.context || {};
+
+        if (payload.vertical === 'front_office') {
+            const abbr = String(ctx.team_abbr || 'TEAM').toUpperCase();
+            const logoUrl = ctx.logo || '';
+            const logoHtml = logoUrl
+                ? `<img src="${escapeStudioHtml(logoUrl)}" alt="${escapeStudioHtml(abbr)}" class="w-5 h-5 sm:w-9 sm:h-9 object-contain drop-shadow-[0_0_10px_rgba(255,255,255,0.25)] shrink-0" onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');"><span class="hidden w-5 h-5 sm:w-9 sm:h-9 rounded-lg bg-white/10 border border-cyanAccent/40 flex items-center justify-center font-mono text-[8px] sm:text-xs font-black text-cyanAccent shrink-0">${escapeStudioHtml(abbr.slice(0, 3))}</span>`
+                : `<span class="w-5 h-5 sm:w-9 sm:h-9 rounded-lg bg-white/10 border border-cyanAccent/40 flex items-center justify-center font-mono text-[8px] sm:text-xs font-black text-cyanAccent shrink-0">${escapeStudioHtml(abbr.slice(0, 3))}</span>`;
+            const verdict = String(ctx.verdict || payload.verdictBadge || 'FRONT OFFICE').toUpperCase();
+            const verdictCls = getFrontOfficeMonitorVerdictClass(verdict);
+            const diffNum = Number(ctx.point_diff);
+            const diffCls = Number.isFinite(diffNum)
+                ? (diffNum >= 0 ? 'text-neon' : 'text-rose-400')
+                : 'text-cyanAccent';
+            const diffStr = ctx.point_diff_formatted || String(ctx.point_diff ?? '—');
+            const diffUnit = ctx.diff_unit || 'DIFF';
+
+            return `
+                <div data-bs-monitor-vertical="front_office" class="w-full h-full flex flex-col justify-between items-center text-center px-1.5 py-1 sm:px-3 sm:py-2 bg-gradient-to-b from-[#040d18]/92 via-[#071525]/88 to-[#030912]/94 rounded-lg border border-cyanAccent/30 shadow-[inset_0_0_24px_rgba(6,182,212,0.18)] backdrop-blur-sm overflow-hidden">
+                    <div class="w-full flex items-center justify-between gap-1 border-b border-white/10 pb-0.5 sm:pb-1">
+                        <span class="font-mono text-[6px] sm:text-[8px] font-black text-cyanAccent uppercase tracking-wider truncate">${escapeStudioHtml(payload.leagueLabel)} FRONT OFFICE</span>
+                        <span class="px-1 sm:px-1.5 py-0.2 rounded border ${verdictCls} font-mono text-[6px] sm:text-[8px] font-black uppercase tracking-wider whitespace-nowrap shrink-0">${escapeStudioHtml(verdict)}</span>
+                    </div>
+
+                    <div class="flex items-center justify-center gap-1.5 sm:gap-2.5 w-full my-auto min-w-0">
+                        ${logoHtml}
+                        <div class="flex flex-col items-start min-w-0 text-left">
+                            <span class="font-heading font-black text-[8px] sm:text-xs text-white uppercase tracking-wide truncate max-w-full">${escapeStudioHtml(payload.title)}</span>
+                            <span class="font-mono text-[7px] sm:text-[10px] font-bold text-slate-300 tabular-nums">${escapeStudioHtml(String(ctx.record || '—'))}</span>
+                        </div>
+                    </div>
+
+                    <div class="w-full flex flex-col items-center gap-0.5 sm:gap-1 min-w-0">
+                        <div class="flex items-center justify-center gap-1.5 font-mono text-[7px] sm:text-[9px] font-black uppercase tracking-wider max-w-full truncate">
+                            <span class="${diffCls} tabular-nums">${escapeStudioHtml(diffStr)} ${escapeStudioHtml(diffUnit)}</span>
+                            ${ctx.pythag_wins ? `<span class="hidden sm:inline text-slate-400">• PYTH ${escapeStudioHtml(String(ctx.pythag_wins))}W</span>` : ''}
+                        </div>
+                        ${playBtnHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        if (payload.vertical === 'crypto') {
+            const symbol = String(ctx.symbol || 'BTC').toUpperCase();
+            const priceStr = String(ctx.price || '0.00').replace(/^\$/, '');
+            const chgNum = ctx.change_24h !== null && ctx.change_24h !== undefined ? Number(ctx.change_24h) : null;
+            const chgText = ctx.change_24h_text || (chgNum !== null && Number.isFinite(chgNum) ? `${chgNum >= 0 ? '+' : ''}${chgNum.toFixed(2)}%` : '0.00%');
+            const isPos = chgNum === null ? true : chgNum >= 0;
+            const chgBadgeCls = isPos
+                ? 'bg-emerald-500/20 border-emerald-400/55 text-emerald-300'
+                : 'bg-rose-500/20 border-rose-400/55 text-rose-300';
+            const adxVal = ctx.adx !== null && ctx.adx !== undefined ? Number(ctx.adx) : null;
+            const adxText = ctx.adx_text || (adxVal !== null && Number.isFinite(adxVal) ? adxVal.toFixed(1) : 'N/A');
+            const adxCls = adxVal !== null && adxVal >= 25 ? 'text-neon' : 'text-cyanAccent';
+
+            return `
+                <div data-bs-monitor-vertical="crypto" class="w-full h-full flex flex-col justify-between items-center text-center px-1.5 py-1 sm:px-3 sm:py-2 bg-gradient-to-b from-[#040d18]/92 via-[#071525]/88 to-[#030912]/94 rounded-lg border border-cyanAccent/30 shadow-[inset_0_0_24px_rgba(6,182,212,0.18)] backdrop-blur-sm overflow-hidden">
+                    <div class="w-full flex items-center justify-between gap-1 border-b border-white/10 pb-0.5 sm:pb-1">
+                        <span class="font-mono text-[6px] sm:text-[9px] font-black text-amber-300 uppercase tracking-wider truncate">
+                            <span class="sm:hidden">${escapeStudioHtml(symbol)}</span>
+                            <span class="hidden sm:inline">${escapeStudioHtml(payload.title)}</span>
+                        </span>
+                        <span class="px-1 sm:px-1.5 py-0.2 rounded border ${chgBadgeCls} font-mono text-[6px] sm:text-[8px] font-black tabular-nums whitespace-nowrap shrink-0">${escapeStudioHtml(chgText)}</span>
+                    </div>
+
+                    <div class="flex flex-col items-center justify-center w-full my-auto min-w-0">
+                        <div class="font-impact text-xs sm:text-xl font-black text-white tabular-nums tracking-wide truncate max-w-full">$${escapeStudioHtml(priceStr)}</div>
+                        <div class="font-mono text-[7px] sm:text-[9px] font-black ${adxCls} uppercase tracking-wider mt-0.5">ADX TREND ${escapeStudioHtml(adxText)}</div>
+                    </div>
+
+                    <div class="w-full flex flex-col items-center gap-0.5 sm:gap-1 min-w-0">
+                        ${ctx.volume_formatted && ctx.volume_formatted !== 'N/A' ? `<div class="hidden sm:block font-mono text-[8px] text-slate-300 uppercase tracking-wider truncate max-w-full">24H VOL ${escapeStudioHtml(ctx.volume_formatted)}</div>` : ''}
+                        ${playBtnHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        if (payload.vertical === 'predictions') {
+            const question = String(ctx.question || payload.title || 'Polymarket Event');
+            const yesProb = Math.max(0, Math.min(100, Math.round(Number(ctx.yes_prob ?? 50) || 0)));
+            const noProb = Math.max(0, Math.min(100, Math.round(Number(ctx.no_prob ?? (100 - yesProb)) || 0)));
+            const volStr = ctx.volume_formatted || 'ACTIVE';
+            const whaleStr = ctx.whale_flow ? String(ctx.whale_flow) : 'POLYMARKET';
+
+            return `
+                <div data-bs-monitor-vertical="predictions" class="w-full h-full flex flex-col justify-between items-center text-center px-1.5 py-1 sm:px-3 sm:py-2 bg-gradient-to-b from-[#040d18]/92 via-[#071525]/88 to-[#030912]/94 rounded-lg border border-purpleAccent/40 shadow-[inset_0_0_24px_rgba(168,85,247,0.18)] backdrop-blur-sm overflow-hidden">
+                    <div class="w-full flex items-center justify-between gap-1 border-b border-white/10 pb-0.5 sm:pb-1">
+                        <span class="font-mono text-[6px] sm:text-[8px] font-black text-purple-300 uppercase tracking-wider truncate">POLYMARKET</span>
+                        <span class="hidden sm:inline font-mono text-[7px] font-bold text-cyanAccent uppercase tracking-wider truncate max-w-[60%]">${escapeStudioHtml(whaleStr)}</span>
+                    </div>
+
+                    <div class="w-full flex flex-col items-center justify-center gap-1 my-auto min-w-0">
+                        <div class="font-heading font-bold text-[7px] sm:text-[10px] text-white leading-tight line-clamp-2 w-full">${escapeStudioHtml(question)}</div>
+                        <div class="w-full space-y-0.5">
+                            <div class="flex items-center justify-between font-mono text-[6px] sm:text-[8px] font-black tabular-nums">
+                                <span class="text-neon">YES ${yesProb}%</span>
+                                <span class="text-rose-400">NO ${noProb}%</span>
+                            </div>
+                            <div class="w-full h-1.5 sm:h-2 rounded-full bg-rose-500/35 overflow-hidden flex border border-white/15">
+                                <div class="h-full bg-gradient-to-r from-emerald-500 to-neon" style="width: ${yesProb}%"></div>
+                                <div class="h-full bg-gradient-to-r from-purpleAccent to-rose-500" style="width: ${noProb}%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="w-full flex flex-col items-center gap-0.5 sm:gap-1 min-w-0">
+                        <div class="hidden sm:block font-mono text-[8px] text-slate-300 uppercase tracking-wider truncate max-w-full">24H VOL ${escapeStudioHtml(volStr)}</div>
+                        ${playBtnHtml}
+                    </div>
+                </div>
+            `;
+        }
+
         const awayLogoHtml = payload.away.logo
             ? `<img src="${escapeStudioHtml(payload.away.logo)}" alt="${escapeStudioHtml(payload.away.abbr)}" class="w-5 h-5 sm:w-9 sm:h-9 object-contain drop-shadow-[0_0_10px_rgba(255,255,255,0.25)] shrink-0" onerror="this.style.display='none'">`
             : `<span class="w-5 h-5 sm:w-9 sm:h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center font-mono text-[8px] sm:text-xs font-black text-cyanAccent shrink-0">${escapeStudioHtml(payload.away.abbr.slice(0, 3))}</span>`;
@@ -468,7 +904,7 @@
         ].filter(Boolean).join(' • ');
 
         return `
-            <div class="w-full h-full flex flex-col justify-between items-center text-center px-1.5 py-1 sm:px-3 sm:py-2 bg-gradient-to-b from-[#040d18]/92 via-[#071525]/88 to-[#030912]/94 rounded-lg border border-cyanAccent/30 shadow-[inset_0_0_24px_rgba(6,182,212,0.18)] backdrop-blur-sm overflow-hidden">
+            <div data-bs-monitor-vertical="sports" class="w-full h-full flex flex-col justify-between items-center text-center px-1.5 py-1 sm:px-3 sm:py-2 bg-gradient-to-b from-[#040d18]/92 via-[#071525]/88 to-[#030912]/94 rounded-lg border border-cyanAccent/30 shadow-[inset_0_0_24px_rgba(6,182,212,0.18)] backdrop-blur-sm overflow-hidden">
                 <div class="w-full flex items-center justify-center gap-1 border-b border-white/10 pb-0.5 sm:pb-1">
                     <span class="font-mono text-[7px] sm:text-[9px] font-black text-amber-300 uppercase tracking-wider truncate">
                         <span class="sm:hidden">${escapeStudioHtml(shortTitle)}</span>
@@ -493,15 +929,7 @@
                 <div class="w-full flex flex-col items-center gap-0.5 sm:gap-1 min-w-0">
                     <div class="font-mono text-[6px] sm:text-[8px] ${payload.isLive ? 'text-redAccent animate-pulse' : 'text-slate-300'} uppercase tracking-wider truncate max-w-full">${escapeStudioHtml(compactStatus)}</div>
                     ${linesSummary ? `<div class="hidden sm:block font-mono text-[8px] font-bold text-neon/95 uppercase tracking-wider truncate max-w-full">${linesSummary}</div>` : ''}
-                    <button
-                        type="button"
-                        id="bs-monitor-play-btn"
-                        onclick="window.toggleBroadcastStudioPlayback()"
-                        class="inline-flex items-center gap-1 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md bg-black/75 hover:bg-neon/20 border border-white/25 hover:border-neon/60 text-white font-mono text-[7px] sm:text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer shadow-lg whitespace-nowrap"
-                    >
-                        <span id="bs-monitor-play-icon">▶</span>
-                        <span id="bs-monitor-play-label"><span class="sm:hidden">${escapeStudioHtml(formatStudioTime(payload.durationSec))}</span><span class="hidden sm:inline">WATCH BRIEFING (${escapeStudioHtml(formatStudioTime(payload.durationSec))})</span></span>
-                    </button>
+                    ${playBtnHtml}
                 </div>
             </div>
         `;
@@ -749,7 +1177,7 @@
                     <input
                         id="bs-ask-ai-input"
                         type="text"
-                        placeholder="> Ask Terminal AI about this game..."
+                        placeholder="${escapeStudioHtml(payload.vertical === 'crypto' ? '> Ask Terminal AI about this token...' : (payload.vertical === 'predictions' ? '> Ask Terminal AI about this contract...' : (payload.vertical === 'front_office' ? '> Ask Terminal AI about this team...' : '> Ask Terminal AI about this game...')))}"
                         class="flex-1 min-w-0 bg-transparent text-white placeholder-slate-400 font-mono text-xs focus:outline-none"
                     >
                     <button
@@ -876,16 +1304,29 @@
                 const p = studioState.payload;
                 if (!p) return;
 
-                const contextPrefix = `[${p.leagueLabel}] ${p.title} (${p.statusText}${p.spreadText ? `, Line: ${p.spreadText}` : ''}${p.overUnder !== null && p.overUnder !== '' ? `, Total: ${p.overUnder}` : ''}).`;
+                let contextPrefix = `[${p.leagueLabel}] ${p.title} (${p.statusText}${p.spreadText ? `, Line: ${p.spreadText}` : ''}${p.overUnder !== null && p.overUnder !== '' ? `, Total: ${p.overUnder}` : ''}).`;
+                let defaultAsk = `Give me a sharp quant breakdown, betting edge, and injury/situational check for ${p.title} (${p.leagueLabel}).`;
+
+                if (p.vertical === 'front_office') {
+                    contextPrefix = `[${p.leagueLabel} FRONT OFFICE] ${p.title} (${p.statusText}${p.spreadText ? `, ${p.spreadText}` : ''}).`;
+                    defaultAsk = `Give me an institutional Front Office roster & futures breakdown for ${p.title} (${p.leagueLabel}).`;
+                } else if (p.vertical === 'crypto') {
+                    contextPrefix = `[CRYPTO RADAR] ${p.title} (${p.statusText}).`;
+                    defaultAsk = `Analyze ${p.title} price action, ADX trend conviction, support/resistance levels, and breakout probability.`;
+                } else if (p.vertical === 'predictions') {
+                    contextPrefix = `[POLYMARKET] "${p.title}" (${p.statusText}).`;
+                    defaultAsk = `Evaluate key catalysts and expected value for the Polymarket contract "${p.title}" (${p.statusText}).`;
+                }
+
                 const finalPrompt = userQ
                     ? `${contextPrefix} ${userQ}`
-                    : (p.aiPrompt || `Give me a sharp quant breakdown, betting edge, and injury/situational check for ${p.title} (${p.leagueLabel}).`);
+                    : (p.aiPrompt || defaultAsk);
 
                 window.closeBroadcastStudio();
                 if (typeof window.openTerminalAIWithPrompt === 'function') {
                     window.openTerminalAIWithPrompt(finalPrompt);
                 } else {
-                    window.location.href = `terminal-ai.html?q=${encodeURIComponent(finalPrompt)}`;
+                    window.location.href = `${resolveStudioAssetPrefix()}terminal-ai.html?q=${encodeURIComponent(finalPrompt)}`;
                 }
             });
         }
@@ -1067,7 +1508,7 @@
         studioState.isFetchingBriefing = true;
         setAudioStatusMessage('Loading Studio Audio Briefing...', 'info');
 
-        // 1. Check Supabase cache first (instant load)
+        // 1. Check Supabase cache first (instant load; refresh if stale >6h for crypto/predictions)
         try {
             if (typeof window !== 'undefined' && window.db && typeof window.db.from === 'function') {
                 const { data: sbRow, error: sbErr } = await window.db
@@ -1081,9 +1522,13 @@
                 if (sbErr) {
                     console.warn('[BroadcastStudio] Supabase studio_briefings lookup warning:', sbErr);
                 } else if (sbRow && String(sbRow.audio_url || '').trim()) {
-                    studioState.isFetchingBriefing = false;
-                    applyBriefingUpdateToModal(sbRow);
-                    return;
+                    if (isStudioBriefingStale(sbRow, payload.vertical)) {
+                        console.log('[BroadcastStudio] Cached briefing >6h stale for volatile vertical; regenerating via API:', eventIdStr);
+                    } else {
+                        studioState.isFetchingBriefing = false;
+                        applyBriefingUpdateToModal(sbRow);
+                        return;
+                    }
                 }
             }
         } catch (sbException) {
@@ -1092,16 +1537,21 @@
 
         if (!isCurrentSession()) return;
 
-        // 2. Call Production API for uncached games
+        // 2. Call Production API for uncached or stale briefings
         try {
             const reqBody = {
                 event_id: eventIdStr,
+                vertical: payload.vertical || 'sports',
+                title: payload.title || '',
                 league: payload.league || payload.leagueId || '',
-                home_team: payload.home_team || payload.home?.displayName || payload.home?.abbr || '',
-                away_team: payload.away_team || payload.away?.displayName || payload.away?.abbr || '',
-                spread: payload.spread || payload.spreadText || '',
-                total: payload.total || (payload.overUnder !== null && payload.overUnder !== undefined ? String(payload.overUnder) : '')
+                context: payload.context || {}
             };
+            if (reqBody.vertical === 'sports') {
+                reqBody.home_team = payload.home_team || payload.home?.displayName || payload.home?.abbr || '';
+                reqBody.away_team = payload.away_team || payload.away?.displayName || payload.away?.abbr || '';
+                reqBody.spread = payload.spread || payload.spreadText || '';
+                reqBody.total = payload.total || (payload.overUnder !== null && payload.overUnder !== undefined ? String(payload.overUnder) : '');
+            }
 
             const res = await fetch(STUDIO_API_ENDPOINT, {
                 method: 'POST',
@@ -1384,11 +1834,15 @@
     const helpers = {
         PREVIEW_LIMIT_SECONDS,
         DEFAULT_DURATION_SECONDS,
+        CACHE_TTL_MS_VOLATILE,
         FRONT_OFFICE_LEAGUES,
         escapeStudioHtml,
         formatStudioTime,
         impliedProbPct,
+        normalizeVertical,
+        isStudioBriefingStale,
         normalizeStudioPayload,
+        buildCenterMonitorHtml,
         getFrontOfficeRoute,
         getBroadcastDirectorState,
         getActiveSpeakerAtTime,

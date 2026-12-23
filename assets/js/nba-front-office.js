@@ -3435,6 +3435,41 @@
         openMatchupComparatorModal(teamAbbrA, teamAbbrB);
     }
 
+    function buildFrontOfficeStudioPayload(team) {
+        if (!team) return null;
+        const league = String(team.league || activeLeague || 'nba').toLowerCase();
+        const teamSlug = String(team.team_abbr || team.team_name || 'team')
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-|-$/g, '');
+        const kmObj = parseJsonObjectMaybe(team.key_metrics) || {};
+        const kmSplits = (kmObj.splits && typeof kmObj.splits === 'object') ? kmObj.splits : {};
+        const pointDiff = league === 'nba'
+            ? Number((team.net_rating ?? 0).toFixed(1))
+            : (league === 'nhl' ? Math.round(team.goal_diff || 0) : Math.round(team.point_diff || 0));
+        const logoUrl = league === 'nhl'
+            ? getNhlLogoUrl(team.team_abbr, team.team_logo)
+            : (league === 'nfl' ? getNflLogoUrl(team.team_abbr) : getNbaLogoUrl(team.team_abbr));
+        const pythagRaw = kmObj.pythag_wins ?? kmSplits.pythag_wins ?? team.pythag_wins ?? null;
+
+        return {
+            vertical: 'front_office',
+            event_id: 'fo_' + league + '_' + teamSlug,
+            title: team.team_name || team.team_abbr,
+            league: league.toUpperCase(),
+            context: {
+                team_abbr: team.team_abbr,
+                team_name: team.team_name || team.team_abbr,
+                logo: logoUrl,
+                record: team.record || '—',
+                verdict: team.verdict_tag || 'FRONT OFFICE',
+                point_diff: pointDiff,
+                pythag_wins: pythagRaw
+            }
+        };
+    }
+
     function bindEvents() {
         document.querySelectorAll('.league-switch-btn').forEach(function (btn) {
             btn.addEventListener('click', function () {
@@ -3496,6 +3531,15 @@
                 if (sortEl) sortEl.value = 'seed';
                 syncFilterButtonStyles();
                 renderTeamGrid();
+            });
+        }
+
+        const dossierStudioBtn = document.getElementById('dossier-studio-btn');
+        if (dossierStudioBtn) {
+            dossierStudioBtn.addEventListener('click', function () {
+                if (!selectedTeam || typeof window.openBroadcastStudio !== 'function') return;
+                const studioPayload = buildFrontOfficeStudioPayload(selectedTeam);
+                if (studioPayload) window.openBroadcastStudio(studioPayload);
             });
         }
 
@@ -3584,6 +3628,7 @@
         buildComparatorStatRows: buildComparatorStatRows,
         buildMatchupContextPrompt: buildMatchupContextPrompt,
         findLiveMatchupForPair: findLiveMatchupForPair,
+        buildFrontOfficeStudioPayload: buildFrontOfficeStudioPayload,
         normalizeTeamRow: normalizeTeamRow,
         getNflLogoUrl: getNflLogoUrl,
         getNhlLogoUrl: getNhlLogoUrl,

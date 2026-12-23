@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const studio = require('../assets/js/broadcast-studio.js');
+const frontOffice = require('../assets/js/nba-front-office.js');
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -24,6 +25,7 @@ test('normalizeStudioPayload handles NFL/NBA/NHL Front Office routing and hides 
         odds: { details: 'PIT -2.5', overUnder: 40.5 },
         isLive: true
     });
+    assert.equal(nfl.vertical, 'sports');
     assert.equal(nfl.frontOfficeSupported, true);
     assert.equal(nfl.frontOfficeRoute, '/nfl/');
     assert.equal(nfl.bullets.length, 4);
@@ -44,6 +46,85 @@ test('normalizeStudioPayload handles NFL/NBA/NHL Front Office routing and hides 
     assert.equal(ncaaf.frontOfficeRoute, null);
 });
 
+test('normalizeStudioPayload & buildCenterMonitorHtml render multi-vertical overlays for front_office, crypto, and predictions', () => {
+    // 1. Front Office
+    const bosTeam = frontOffice.SAMPLE_FALLBACK_TEAMS.find((t) => t.team_abbr === 'BOS');
+    const foRaw = frontOffice.buildFrontOfficeStudioPayload({ ...bosTeam, league: 'nba' });
+    assert.equal(foRaw.vertical, 'front_office');
+    assert.equal(foRaw.event_id, 'fo_nba_bos');
+    assert.equal(foRaw.context.record, bosTeam.record);
+    assert.equal(foRaw.context.verdict, bosTeam.verdict_tag);
+
+    const foNorm = studio.normalizeStudioPayload(foRaw);
+    assert.equal(foNorm.vertical, 'front_office');
+    const foMonitor = studio.buildCenterMonitorHtml(foNorm);
+    assert.match(foMonitor, /data-bs-monitor-vertical="front_office"/);
+    assert.match(foMonitor, /Boston Celtics/);
+    assert.match(foMonitor, /CONTENDER/);
+    assert.match(foMonitor, /NET RTG/);
+    assert.match(foMonitor, /id="bs-monitor-play-btn"/);
+
+    // 2. Crypto
+    const cryptoNorm = studio.normalizeStudioPayload({
+        vertical: 'crypto',
+        event_id: 'crypto_btc',
+        title: 'Bitcoin (BTC)',
+        league: 'CRYPTO',
+        context: {
+            symbol: 'BTC',
+            price: '98420.00',
+            change_24h: -2.45,
+            adx: 34.8,
+            volume_24h: 42500000000
+        }
+    });
+    assert.equal(cryptoNorm.vertical, 'crypto');
+    const cryptoMonitor = studio.buildCenterMonitorHtml(cryptoNorm);
+    assert.match(cryptoMonitor, /data-bs-monitor-vertical="crypto"/);
+    assert.match(cryptoMonitor, /Bitcoin \(BTC\)/);
+    assert.match(cryptoMonitor, /\$98420\.00/);
+    assert.match(cryptoMonitor, /-2\.45%/);
+    assert.match(cryptoMonitor, /text-rose-300/);
+    assert.match(cryptoMonitor, /ADX TREND 34\.8/);
+
+    // 3. Predictions (Polymarket)
+    const predNorm = studio.normalizeStudioPayload({
+        vertical: 'predictions',
+        event_id: 'pred_98765',
+        title: 'Will the Fed cut rates in Q1 2027?',
+        league: 'POLYMARKET',
+        context: {
+            question: 'Will the Fed cut rates in Q1 2027?',
+            yes_prob: 64,
+            no_prob: 36,
+            volume_24h: 1850000,
+            whale_flow: 'HEAVY WHALE FLOW'
+        }
+    });
+    assert.equal(predNorm.vertical, 'predictions');
+    const predMonitor = studio.buildCenterMonitorHtml(predNorm);
+    assert.match(predMonitor, /data-bs-monitor-vertical="predictions"/);
+    assert.match(predMonitor, /line-clamp-2/);
+    assert.match(predMonitor, /YES 64%/);
+    assert.match(predMonitor, /NO 36%/);
+    assert.match(predMonitor, /HEAVY WHALE FLOW/);
+    assert.match(predMonitor, /24H VOL \$1\.85M/);
+});
+
+test('isStudioBriefingStale enforces 6h TTL only for volatile verticals (crypto & predictions)', () => {
+    const now = Date.UTC(2026, 11, 23, 18, 0, 0);
+    const fiveHoursAgo = new Date(now - 5 * 60 * 60 * 1000).toISOString();
+    const sevenHoursAgo = new Date(now - 7 * 60 * 60 * 1000).toISOString();
+
+    assert.equal(studio.isStudioBriefingStale({ created_at: fiveHoursAgo }, 'crypto', now), false);
+    assert.equal(studio.isStudioBriefingStale({ created_at: sevenHoursAgo }, 'crypto', now), true);
+    assert.equal(studio.isStudioBriefingStale({ updated_at: sevenHoursAgo }, 'predictions', now), true);
+
+    // Sports & Front Office do not expire on the 6h volatile clock
+    assert.equal(studio.isStudioBriefingStale({ created_at: sevenHoursAgo }, 'sports', now), false);
+    assert.equal(studio.isStudioBriefingStale({ created_at: sevenHoursAgo }, 'front_office', now), false);
+});
+
 test('formatStudioTime, getActiveSpeakerAtTime, and getBroadcastDirectorState behave deterministically', () => {
     assert.equal(studio.formatStudioTime(0), '00:00');
     assert.equal(studio.formatStudioTime(12.8), '00:12');
@@ -53,7 +134,6 @@ test('formatStudioTime, getActiveSpeakerAtTime, and getBroadcastDirectorState be
     assert.equal(studio.getActiveSpeakerAtTime(5, 48, turns), 'TONY');
     assert.equal(studio.getActiveSpeakerAtTime(30, 48, turns), 'MARCUS');
 
-    // Always stays at crisp scale(1) with zero abrupt telemetry cutaway flash
     const fourTurns = [
         { speaker: 'TONY', text: 'Intro' },
         { speaker: 'TONY', text: 'Side lean' },
@@ -67,10 +147,21 @@ test('formatStudioTime, getActiveSpeakerAtTime, and getBroadcastDirectorState be
     }
 });
 
-test('dashboard.html and live-bridge.js wire Broadcast Studio and strict 3-col action row properly', () => {
+test('dashboard.html, nba/index.html, crypto-dashboard.html, and predictions-dashboard.html wire broadcast-studio.js?v=7 and Studio triggers', () => {
     const dashHtml = fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8');
-    assert.match(dashHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=6"><\/script>/);
+    const nbaHtml = fs.readFileSync(path.join(ROOT, 'nba', 'index.html'), 'utf8');
+    const cryptoHtml = fs.readFileSync(path.join(ROOT, 'crypto-dashboard.html'), 'utf8');
+    const predHtml = fs.readFileSync(path.join(ROOT, 'predictions-dashboard.html'), 'utf8');
+
+    assert.match(dashHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=7"><\/script>/);
     assert.match(dashHtml, /<script src="assets\/js\/live-bridge\.js\?v=6"><\/script>/);
+    assert.match(dashHtml, /id="dossier-studio-btn"/);
+
+    assert.match(nbaHtml, /<script src="\.\.\/assets\/js\/broadcast-studio\.js\?v=7"><\/script>/);
+    assert.match(nbaHtml, /id="dossier-studio-btn"/);
+
+    assert.match(cryptoHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=7"><\/script>/);
+    assert.match(predHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=7"><\/script>/);
 
     const bridgeJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'live-bridge.js'), 'utf8');
     assert.match(bridgeJs, /window\.triggerBridgeStudio/);
@@ -79,19 +170,31 @@ test('dashboard.html and live-bridge.js wire Broadcast Studio and strict 3-col a
     assert.match(bridgeJs, /\[ \+ LOG \]/);
     assert.match(bridgeJs, /\[ &#127897;&#65039; STUDIO \]/);
     assert.match(bridgeJs, /\[ ASK AI \]/);
+
+    const foJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'nba-front-office.js'), 'utf8');
+    assert.match(foJs, /getElementById\('dossier-studio-btn'\)/);
+    assert.match(foJs, /window\.openBroadcastStudio/);
+
+    const cryptoJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'crypto.js'), 'utf8');
+    assert.match(cryptoJs, /triggerCryptoStudio/);
+    assert.match(cryptoJs, /window\.openBroadcastStudio/);
+    assert.match(cryptoJs, /grid-cols-2 gap-1\.5/);
+
+    const predJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'predictions.js'), 'utf8');
+    assert.match(predJs, /triggerPredictionStudio/);
+    assert.match(predJs, /window\.openBroadcastStudio/);
+    assert.match(predJs, /grid-cols-2 gap-1\.5/);
 });
 
-test('broadcast-studio.js fetches Supabase/API briefings, binds direct MP3 audio, parks rough video cuts, and bumps v5 SW cache', () => {
+test('broadcast-studio.js fetches Supabase/API briefings, binds direct MP3 audio, parks rough video cuts, and bumps v8 SW cache', () => {
     const studioJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'broadcast-studio.js'), 'utf8');
 
-    // Supabase studio_briefings cache lookup -> POST https://api.terminalsoftware.online/studio-briefing
     assert.match(studioJs, /from\('studio_briefings'\)/);
     assert.match(studioJs, /https:\/\/api\.terminalsoftware\.online\/studio-briefing/);
     assert.match(studioJs, /dialogue_json/);
     assert.match(studioJs, /bullets_json/);
     assert.match(studioJs, /API Error:/);
 
-    // Zero blob: / createObjectURL / createMediaElementSource / crossorigin
     assert.doesNotMatch(studioJs, /createMediaElementSource/);
     assert.doesNotMatch(studioJs, /createObjectURL/);
     assert.doesNotMatch(studioJs, /createSyntheticStudioAudioUrl/);
@@ -100,7 +203,6 @@ test('broadcast-studio.js fetches Supabase/API briefings, binds direct MP3 audio
     assert.match(studioJs, /audio\.volume\s*=\s*1\.0/);
     assert.match(studioJs, /Direct MP3 URL:/);
 
-    // Parked rough CSS zoom/cutaway & video layers; crisp studio-desk.png + ON MIC pills
     assert.doesNotMatch(studioJs, /scale\(1\.38\)/);
     assert.doesNotMatch(studioJs, /bs-telemetry-cutaway/);
     assert.doesNotMatch(studioJs, /<video/);
@@ -110,9 +212,8 @@ test('broadcast-studio.js fetches Supabase/API briefings, binds direct MP3 audio
     assert.doesNotMatch(studioJs, /id="bs-chyron-marcus"/);
     assert.doesNotMatch(studioJs, /id="bs-chyron-tony"/);
 
-    // SW cache version & API/media bypass
     const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    assert.match(swJs, /terminal-arcade-cache-v7/);
+    assert.match(swJs, /terminal-arcade-cache-v8/);
     assert.match(swJs, /api\.terminalsoftware\.online/);
     assert.match(swJs, /\.mp3/);
 });
