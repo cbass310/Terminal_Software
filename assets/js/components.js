@@ -1545,7 +1545,7 @@ function injectGEOSchema() {
             "name": "GreenBar Personal Finance",
             "applicationCategory": "FinanceApplication",
             "operatingSystem": "Web, Android, iOS",
-            "softwareVersion": "1.1",
+            "softwareVersion": "1.2",
             "publisher": {
                 "@type": "Organization",
                 "name": "C.bass Enterprises LLC DBA Terminal Software",
@@ -1675,7 +1675,7 @@ function renderGlobalComponents() {
                             <a href="${root}predictions-dashboard.html" class="block px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 hover:text-[#a855f7] uppercase tracking-widest border-b border-white/5">Prediction Markets</a>
                             <a href="${root}greenbar.html" class="px-5 py-3 text-[10px] font-bold text-[#00FF41] hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between gap-2">
                                 <span>GreenBar Personal Finance</span>
-                                <span class="font-mono text-[9px] px-1.5 py-0.5 rounded bg-[#00FF41]/15 border border-[#00FF41]/40 text-[#00FF41] shrink-0">v1.1</span>
+                                <span class="font-mono text-[9px] px-1.5 py-0.5 rounded bg-[#00FF41]/15 border border-[#00FF41]/40 text-[#00FF41] shrink-0">v1.2</span>
                             </a>
                             <a href="${root}games.html" class="px-5 py-3 text-[10px] font-bold text-white hover:bg-white/10 uppercase tracking-widest border-b border-white/5 flex items-center justify-between gap-2">
                                 <span><span class="text-white font-bold">TERMINAL</span> <span class="bg-gradient-to-r from-cyan-400 via-[#39FF14] to-amber-400 bg-clip-text text-transparent font-black">ARCADE</span></span>
@@ -1743,7 +1743,7 @@ function renderGlobalComponents() {
         <div id="mobile-menu" class="hidden md:hidden absolute w-full bg-studio/95 backdrop-blur-xl border-b border-white/10 transition-all shadow-2xl z-50">
             <div class="px-4 pt-4 pb-6 space-y-4 font-heading font-black uppercase tracking-wide">
                 <a href="${root}index.html" class="block px-4 py-2 text-white hover:text-brand">Home</a>
-                <a href="${root}greenbar.html" class="block px-4 py-2 text-[#00FF41] hover:text-white">Utilities (GreenBar v1.1)</a>
+                <a href="${root}greenbar.html" class="block px-4 py-2 text-[#00FF41] hover:text-white">Utilities (GreenBar v1.2)</a>
                 
                 <div class="pt-2 pb-2 border-y border-white/5 my-2">
                     <span class="block px-4 py-2 text-[10px] font-bold text-slate-500 tracking-widest">RESOURCES</span>
@@ -1754,7 +1754,7 @@ function renderGlobalComponents() {
                     <a href="${root}dashboard.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-neon transition">- Sports Matrix</a>
                     <a href="${root}crypto-dashboard.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-cyanAccent transition">- Crypto Radar</a>
                     <a href="${root}predictions-dashboard.html" class="block px-6 py-2 text-sm text-slate-300 hover:text-[#a855f7] transition">- Prediction Markets</a>
-                    <a href="${root}greenbar.html" class="block px-6 py-2 text-sm text-[#00FF41] hover:text-white transition">- GreenBar Personal Finance v1.1</a>
+                    <a href="${root}greenbar.html" class="block px-6 py-2 text-sm text-[#00FF41] hover:text-white transition">- GreenBar Personal Finance v1.2</a>
                     <a href="${root}games.html" class="px-6 py-2 text-sm text-white hover:bg-white/5 flex items-center justify-between gap-2 transition">
                         <span><span class="text-white font-bold">TERMINAL</span> <span class="bg-gradient-to-r from-cyan-400 via-[#39FF14] to-amber-400 bg-clip-text text-transparent font-black">ARCADE</span></span>
                         <span class="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b] shrink-0"></span>
@@ -1803,7 +1803,7 @@ function renderGlobalComponents() {
             
             <div class="flex flex-wrap justify-center gap-6">
                 <a href="${root}index.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs">Home</a>
-                <a href="${root}greenbar.html" class="hover:text-[#00FF41] transition uppercase tracking-wide text-[10px] md:text-xs font-bold text-[#00A86B]">Utilities (GreenBar v1.1)</a>
+                <a href="${root}greenbar.html" class="hover:text-[#00FF41] transition uppercase tracking-wide text-[10px] md:text-xs font-bold text-[#00A86B]">Utilities (GreenBar v1.2)</a>
                 <a href="${root}games.html" class="hover:text-brand transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Terminal Arcade</a>
                 <a href="${root}operator.html" class="hover:text-cyanAccent transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Telemetry &amp; DaaS</a>
                 <a href="${root}education.html" class="hover:text-white transition uppercase tracking-wide text-[10px] md:text-xs text-slate-400">Education</a>
