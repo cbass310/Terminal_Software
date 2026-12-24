@@ -154,7 +154,8 @@ test('dashboard.html, nba/index.html, crypto-dashboard.html, and predictions-das
     const predHtml = fs.readFileSync(path.join(ROOT, 'predictions-dashboard.html'), 'utf8');
 
     assert.match(dashHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=9"><\/script>/);
-    assert.match(dashHtml, /<script src="assets\/js\/live-bridge\.js\?v=7"><\/script>/);
+    assert.match(dashHtml, /<script src="assets\/js\/live-bridge\.js\?v=ticker-icons"><\/script>/);
+    assert.match(dashHtml, /<script src="assets\/js\/sports\.js\?v=ticker-icons"><\/script>/);
     assert.match(dashHtml, /id="dossier-studio-btn"/);
 
     assert.match(nbaHtml, /<script src="\.\.\/assets\/js\/broadcast-studio\.js\?v=9"><\/script>/);
@@ -231,7 +232,7 @@ test('broadcast-studio.js fetches Supabase/API briefings, binds direct MP3 audio
     assert.doesNotMatch(studioJs, /id="bs-chyron-tony"/);
 
     const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    assert.match(swJs, /terminal-arcade-cache-v10/);
+    assert.match(swJs, /terminal-arcade-cache-v12/);
     assert.match(swJs, /api\.terminalsoftware\.online/);
     assert.match(swJs, /\.mp3/);
 });

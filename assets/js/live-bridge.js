@@ -1916,7 +1916,9 @@ const TEMP_BRIDGE_DEFAULT = true;
         extractSoccerGamecastTelemetry,
         renderSoccerGamecastVisualizer,
         renderLiveGamecastVisualizer,
-        combinePlayByPlayWithGamecast
+        combinePlayByPlayWithGamecast,
+        renderBridgeTickerSportIcon,
+        buildBridgeTickerItemHtml
     };
 
     if (typeof module === 'object' && module.exports) {
@@ -2053,6 +2055,72 @@ const TEMP_BRIDGE_DEFAULT = true;
         }
     }
 
+    function renderBridgeTickerSportIcon(sportOrLeague) {
+        const iconClasses = 'w-3.5 h-3.5 shrink-0';
+        if (typeof window !== 'undefined' && typeof window.getSportIcon === 'function') {
+            return window.getSportIcon(sportOrLeague, iconClasses);
+        }
+        const s = String(sportOrLeague || '').toLowerCase();
+        if (s.includes('baseball') || s.includes('mlb')) {
+            return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-width="2" d="M5.5 5.5c2 2 2 5.5 0 8.5M18.5 5.5c-2 2-2 5.5 0 8.5"/></svg>`;
+        }
+        if (s.includes('soccer') || s.includes('epl') || s.includes('mls') || s.includes('uefa')) {
+            return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-width="1.5" d="M12 7l3 4-1.5 5h-3L9 11zM12 7V2M15 11l4.5-2.5M13.5 16l3 4.5M10.5 16l-3 4.5M9 11L4.5 8.5"/></svg>`;
+        }
+        if (s.includes('basketball') || s.includes('nba') || s.includes('wnba') || s.includes('ncaab')) {
+            return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-width="2" d="M12 2v20M2 12h20M5 5c3 4 3 10 0 14M19 5c-3 4-3 10 0 14"/></svg>`;
+        }
+        if (s.includes('football') || s.includes('nfl') || s.includes('ufl') || s.includes('ncaaf')) {
+            return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14.5 4.5l5 5a7.07 7.07 0 010 10l-5-5M9.5 19.5l-5-5a7.07 7.07 0 010-10l5 5M12 8l4 4M9 11l2 2M11 15l2-2"/></svg>`;
+        }
+        if (s.includes('hockey') || s.includes('nhl')) {
+            return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 20h6l8-14M14 6l4 4"/></svg>`;
+        }
+        if (s.includes('tennis')) {
+            return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke-width="2"/><path stroke-width="2" d="M12 2C8 6 8 18 12 22"/></svg>`;
+        }
+        if (s.includes('mma') || s.includes('ufc')) {
+            return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M10 3h4a4 4 0 014 4v10a4 4 0 01-4 4h-4a4 4 0 01-4-4V7a4 4 0 014-4zM6 11h12"/></svg>`;
+        }
+        if (s.includes('golf') || s.includes('pga')) {
+            return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M5 21V5a2 2 0 012-2h10l-5 7 5 7H7"/></svg>`;
+        }
+        return `<svg class="${iconClasses}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle></svg>`;
+    }
+
+    function buildBridgeTickerItemHtml(game) {
+        const sportSvg = renderBridgeTickerSportIcon(game.sportSlug || game.leagueLabel || game.leagueId);
+        const awayLogo = game.away && game.away.logo
+            ? `<img src="${escapeBridgeHtml(game.away.logo)}" alt="${escapeBridgeHtml(game.away.abbr || 'AWY')}" class="w-4 h-4 object-contain shrink-0" onerror="this.style.display='none'">`
+            : '';
+        const homeLogo = game.home && game.home.logo
+            ? `<img src="${escapeBridgeHtml(game.home.logo)}" alt="${escapeBridgeHtml(game.home.abbr || 'HME')}" class="w-4 h-4 object-contain shrink-0" onerror="this.style.display='none'">`
+            : '';
+        const showScores = Boolean(game.isLive || game.state === 'post');
+        const awayLabel = showScores
+            ? `${escapeBridgeHtml(game.away.abbr)} ${escapeBridgeHtml(game.away.score)}`
+            : `${escapeBridgeHtml(game.away.abbr)}`;
+        const homeLabel = showScores
+            ? `${escapeBridgeHtml(game.home.abbr)} ${escapeBridgeHtml(game.home.score)}`
+            : `${escapeBridgeHtml(game.home.abbr)}`;
+        const statusChip = game.isLive
+            ? `<span class="text-redAccent font-black">LIVE</span>`
+            : `<span class="text-cyanAccent">${escapeBridgeHtml(game.state === 'post' ? 'FINAL' : formatPreGameTime(game.startTimeMs, game.statusShort))}</span>`;
+        const spreadPart = game.odds?.details ? `<span class="text-slate-500">|</span> <span class="text-neon">${escapeBridgeHtml(game.odds.details)}</span>` : '';
+        const totalPart = (game.odds?.overUnder !== null && game.odds?.overUnder !== undefined)
+            ? `<span class="text-slate-500">|</span> <span class="text-slate-300">O/U ${escapeBridgeHtml(String(game.odds.overUnder))}</span>`
+            : '';
+
+        return `<div class="inline-flex items-center gap-2 px-6 font-mono text-xs uppercase tracking-widest whitespace-nowrap shrink-0">
+                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/10 text-neon text-[9px] font-black shrink-0">${sportSvg}<span>${escapeBridgeHtml(game.leagueLabel)}</span></span>
+                <span class="inline-flex items-center gap-1.5 text-white font-bold">${awayLogo}<span>${awayLabel}</span><span class="text-slate-500 font-normal">@</span>${homeLogo}<span>${homeLabel}</span></span>
+                <span class="text-slate-500">|</span>
+                ${statusChip}
+                ${spreadPart}
+                ${totalPart}
+            </div>`;
+    }
+
     function updateBridgeBottomTicker() {
         if (typeof window.currentActiveTab !== 'undefined' && window.currentActiveTab && window.currentActiveTab !== 'live-bridge') {
             return;
@@ -2062,21 +2130,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         if (!wrapper || !container || state.games.length === 0) return;
 
         wrapper.classList.remove('hidden');
-        const items = state.games.slice(0, 14).map(game => {
-            const statusChip = game.isLive
-                ? `<span class="text-redAccent font-black">LIVE</span>`
-                : `<span class="text-cyanAccent">${escapeBridgeHtml(game.state === 'post' ? 'FINAL' : formatPreGameTime(game.startTimeMs, game.statusShort))}</span>`;
-            const spreadPart = game.odds?.details ? `<span class="text-slate-500">|</span> <span class="text-neon">${escapeBridgeHtml(game.odds.details)}</span>` : '';
-            const totalPart = game.odds?.overUnder !== null ? `<span class="text-slate-500">|</span> <span class="text-slate-300">O/U ${escapeBridgeHtml(String(game.odds.overUnder))}</span>` : '';
-            return `<div class="inline-flex items-center gap-2.5 px-6 font-mono text-xs uppercase tracking-widest whitespace-nowrap shrink-0">
-                <span class="px-1.5 py-0.5 rounded bg-white/10 text-neon text-[9px] font-black">${escapeBridgeHtml(game.leagueLabel)}</span>
-                <span class="text-white font-bold">${escapeBridgeHtml(game.away.abbr)} ${escapeBridgeHtml(game.away.score)} @ ${escapeBridgeHtml(game.home.abbr)} ${escapeBridgeHtml(game.home.score)}</span>
-                <span class="text-slate-500">|</span>
-                ${statusChip}
-                ${spreadPart}
-                ${totalPart}
-            </div>`;
-        });
+        const items = state.games.slice(0, 14).map(buildBridgeTickerItemHtml);
         const rowHtml = items.join(`<span class="text-slate-600 font-bold px-2 shrink-0">•</span>`);
         container.innerHTML = `<div class="flex items-center shrink-0 w-max">${rowHtml}<span class="text-slate-600 font-bold px-8 shrink-0">•</span>${rowHtml}</div>`;
     }

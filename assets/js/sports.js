@@ -346,6 +346,7 @@ function getSportIcon(sportStr, iconClasses = "w-5 h-5 text-neon opacity-80") {
     if (s.includes('golf') || s.includes('pga')) return `<svg class="${iconClasses}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M5 21V5a2 2 0 012-2h10l-5 7 5 7H7"/></svg>`;
     return `<svg class="${iconClasses}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle></svg>`;
 }
+window.getSportIcon = getSportIcon;
 
 // --- UPGRADED ESPN TEAM LOGO RESOLVER (SUPPORTS PAIRED AWAY/HOME LOGOS + SPORT SVG FALLBACK) ---
 function generateTeamLogosHtml(edgeOrSport, detectedSportArg, isTickerArg = false) {
@@ -1825,6 +1826,12 @@ function updateTicker(data, type) {
         data.slice(0, 12).forEach(edge => {
             let textBlock = "";
             const detectedSport = detectSport(edge);
+            const rawLeague = getLeague(edge);
+            const safeLeague = (rawLeague && rawLeague !== 'UNKNOWN')
+                ? rawLeague
+                : (detectedSport && detectedSport !== 'unknown' ? detectedSport.toUpperCase() : 'LIVE');
+            const sportSvg = getSportIcon(detectedSport !== 'unknown' ? detectedSport : safeLeague, "w-3.5 h-3.5 shrink-0");
+            const leaguePill = `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/10 text-neon text-[9px] font-black shrink-0">${sportSvg}<span>${escapeHtml(safeLeague)}</span></span>`;
             const tickerLogos = generateTeamLogosHtml(edge, detectedSport, true);
             
             if (type === 'sports-ev') {
@@ -1834,7 +1841,7 @@ function updateTicker(data, type) {
                 const bookName = String(edge.sportsbook || edge.book || edge.platform || "BOOK");
                 const bookBadge = getTickerBookBadge(bookName);
                 const targetName = edge.target || "LINE";
-                textBlock = `${tickerLogos} <span class="text-white font-bold">${escapeHtml(matchName)} / ${escapeHtml(targetName)}</span> <span class="text-slate-500">|</span> ${bookBadge} <span class="text-slate-500">|</span> <span class="text-neon font-bold">${ev}</span>`;
+                textBlock = `${leaguePill} ${tickerLogos} <span class="text-white font-bold">${escapeHtml(matchName)} / ${escapeHtml(targetName)}</span> <span class="text-slate-500">|</span> ${bookBadge} <span class="text-slate-500">|</span> <span class="text-neon font-bold">${ev}</span>`;
             } else if (type === 'sports-arb') {
                 const isMiddle = String(edge.market || '').toUpperCase().includes('MIDDLE');
                 const arbVal = parseFloat(edge.arb_pct || edge.arb_percentage || edge.arb_percent || edge.arb || edge.edge || edge.value || edge.profit || edge.roi || 0);
@@ -1846,16 +1853,16 @@ function updateTicker(data, type) {
                 const book2Badge = getTickerBookBadge(book2);
                 const marketLabel = formatSportMarketLabel(edge.market || edge.bet_type || "MARKET", detectedSport);
                 const highlightColor = isMiddle ? 'text-purple-400' : 'text-neon';
-                textBlock = `${tickerLogos} <span class="text-white font-bold">${escapeHtml(matchName)} / ${escapeHtml(marketLabel)}</span> <span class="text-slate-500">|</span> <span class="inline-flex items-center gap-1">${book1Badge} <span class="text-slate-500 text-[9px]">VS</span> ${book2Badge}</span> <span class="text-slate-500">|</span> <span class="${highlightColor} font-bold">${arbString}</span>`;
+                textBlock = `${leaguePill} ${tickerLogos} <span class="text-white font-bold">${escapeHtml(matchName)} / ${escapeHtml(marketLabel)}</span> <span class="text-slate-500">|</span> <span class="inline-flex items-center gap-1">${book1Badge} <span class="text-slate-500 text-[9px]">VS</span> ${book2Badge}</span> <span class="text-slate-500">|</span> <span class="${highlightColor} font-bold">${arbString}</span>`;
             } else if (type === 'sports-dfs') {
                 const ev = parseFloat(edge.ev_pct || edge.edge_percent || edge.ev || edge.edge || edge.value || 0).toFixed(2);
                 const platformName = String(edge.book || edge.platform || edge.bookmaker || edge.sportsbook || "DFS");
                 const bookBadge = getTickerBookBadge(platformName);
                 const propString = edge.target || edge.prop || edge.play || edge.selection || edge.player_name || "PROP";
-                textBlock = `${tickerLogos} <span class="text-white font-bold">${escapeHtml(propString)}</span> <span class="text-slate-500">|</span> ${bookBadge} <span class="text-slate-500">|</span> <span class="text-neon font-bold">+${ev}% EV</span>`;
+                textBlock = `${leaguePill} ${tickerLogos} <span class="text-white font-bold">${escapeHtml(propString)}</span> <span class="text-slate-500">|</span> ${bookBadge} <span class="text-slate-500">|</span> <span class="text-neon font-bold">+${ev}% EV</span>`;
             }
 
-            items.push(`<div class="inline-flex items-center gap-2.5 px-6 font-mono text-xs uppercase tracking-widest whitespace-nowrap shrink-0">${textBlock}</div>`);
+            items.push(`<div class="inline-flex items-center gap-2 px-6 font-mono text-xs uppercase tracking-widest whitespace-nowrap shrink-0">${textBlock}</div>`);
         });
     }
 

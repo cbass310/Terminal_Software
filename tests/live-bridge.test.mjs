@@ -595,6 +595,50 @@ test('Soccer Gamecast Visualizer: MLS pitch SVG, possession/shots telemetry, and
     assert.doesNotMatch(html, /espn/i);
 });
 
+test('Bottom Sports Ticker renders sport SVG icon inside league pill and away/home team logos with fallback', () => {
+    const preGame = {
+        id: '401700001',
+        leagueId: 'nhl',
+        leagueLabel: 'NHL',
+        sportSlug: 'hockey',
+        state: 'pre',
+        isLive: false,
+        startTimeMs: new Date('2026-12-24T22:00:00Z').getTime(),
+        statusShort: '5:00 PM',
+        away: { abbr: 'MTL', logo: 'https://a.espncdn.com/i/teamlogos/nhl/500/mtl.png', score: '' },
+        home: { abbr: 'CBJ', logo: 'https://a.espncdn.com/i/teamlogos/nhl/500/cbj.png', score: '' },
+        odds: { details: 'MTL -162', overUnder: 6.5 }
+    };
 
+    const html = bridge.buildBridgeTickerItemHtml(preGame);
+    assert.match(html, /inline-flex items-center gap-2 px-6 font-mono text-xs uppercase tracking-widest whitespace-nowrap shrink-0/);
+    assert.match(html, /<svg class="w-3\.5 h-3\.5 shrink-0"[^>]*stroke="currentColor"[^>]*>.*<span>NHL<\/span>/s);
+    assert.match(html, /<img src="https:\/\/a\.espncdn\.com\/i\/teamlogos\/nhl\/500\/mtl\.png" alt="MTL" class="w-4 h-4 object-contain shrink-0" onerror="this\.style\.display='none'">/);
+    assert.match(html, /<img src="https:\/\/a\.espncdn\.com\/i\/teamlogos\/nhl\/500\/cbj\.png" alt="CBJ" class="w-4 h-4 object-contain shrink-0" onerror="this\.style\.display='none'">/);
+    assert.match(html, /<span>MTL<\/span><span class="text-slate-500 font-normal">@<\/span>/);
+    assert.match(html, /MTL -162/);
+    assert.match(html, /O\/U 6\.5/);
 
+    const liveGame = {
+        ...preGame,
+        leagueId: 'nba',
+        leagueLabel: 'NBA',
+        sportSlug: 'basketball',
+        state: 'in',
+        isLive: true,
+        away: { abbr: 'BOS', logo: 'https://a.espncdn.com/i/teamlogos/nba/500/bos.png', score: '98' },
+        home: { abbr: 'LAL', logo: '', score: '94' }
+    };
+    const liveHtml = bridge.buildBridgeTickerItemHtml(liveGame);
+    assert.match(liveHtml, /<svg class="w-3\.5 h-3\.5 shrink-0"[^>]*stroke="currentColor"/);
+    assert.match(liveHtml, /<span>NBA<\/span>/);
+    assert.match(liveHtml, /BOS 98/);
+    assert.match(liveHtml, /LAL 94/);
+    assert.match(liveHtml, /LIVE/);
 
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const sportsSrc = fs.readFileSync(path.resolve('assets/js/sports.js'), 'utf8');
+    assert.match(sportsSrc, /window\.getSportIcon\s*=\s*getSportIcon;/);
+    assert.match(sportsSrc, /getSportIcon\(detectedSport\s*!==\s*'unknown'\s*\?\s*detectedSport\s*:\s*safeLeague,\s*"w-3\.5 h-3\.5 shrink-0"\)/);
+});
