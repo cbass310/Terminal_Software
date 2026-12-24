@@ -1,0 +1,38 @@
+{
+  "id": "/gridiron/",
+  "name": "Gridiron 17-0 Simulator",
+  "short_name": "Gridiron",
+  "description": "Draft an untouchable football dynasty using historical Approximate Value (AV), battle the AI GM, and chase a 17-0 perfection run.",
+  "start_url": "/gridiron/index.html?source=pwa",
+  "scope": "/gridiron/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

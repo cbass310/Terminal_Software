@@ -1,0 +1,38 @@
+{
+  "id": "/nascar/",
+  "name": "Apex 36-0 Simulator",
+  "short_name": "Apex 36-0",
+  "description": "Build a 4-bay stock car racing syndicate with a Flagship Driver, wingmen, and Hall of Fame Crew Chief across a 36-race slate.",
+  "start_url": "/nascar/index.html?source=pwa",
+  "scope": "/nascar/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "id": "/hardwood/",
+  "name": "Hardwood 82-0 Simulator",
+  "short_name": "Hardwood",
+  "description": "Assemble a 5-man starting lineup using historical Win Shares (WS). Link franchise eras and run the gauntlet for an 82-0 season.",
+  "start_url": "/hardwood/index.html?source=pwa",
+  "scope": "/hardwood/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

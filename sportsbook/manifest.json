@@ -1,0 +1,38 @@
+{
+  "id": "/sportsbook/",
+  "name": "Offshore Tycoon",
+  "short_name": "Offshore",
+  "description": "Run an offshore sportsbook. Set real-world lines, balance book liabilities, and survive targeted +EV syndicate attacks.",
+  "start_url": "/sportsbook/index.html?source=pwa",
+  "scope": "/sportsbook/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

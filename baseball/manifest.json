@@ -1,0 +1,38 @@
+{
+  "id": "/baseball/",
+  "name": "Diamond 162-0 Simulator",
+  "short_name": "Diamond",
+  "description": "Draft a 6-slot diamond rotation and lineup using historical Wins Above Replacement (WAR) and chase a 162-0 Cooperstown run.",
+  "start_url": "/baseball/index.html?source=pwa",
+  "scope": "/baseball/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

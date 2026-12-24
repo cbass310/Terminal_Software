@@ -1,0 +1,38 @@
+{
+  "id": "/checkers/",
+  "name": "Neon Checkers",
+  "short_name": "Checkers",
+  "description": "Fast 8x8 American Checkers with glowing 3D neon discs, mandatory captures, multi-jump chains, and 3 AI tiers.",
+  "start_url": "/checkers/index.html?source=pwa",
+  "scope": "/checkers/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": [
+    {
+      "src": "/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
