@@ -261,7 +261,35 @@
                 'Buy or fade their Cup odds?',
                 'Biggest trade deadline need?'
             ]
+        },
+        ncaab: {
+            table: 'ncaab_team_outlooks',
+            label: 'NCAAB',
+            teamCount: 40,
+            leagueLogoUrl: 'https://a.espncdn.com/i/teamlogos/ncaa/500/ncaa.png',
+            titleHtml: 'NCAAB QUANT <span class="bg-gradient-to-r from-cyanAccent via-brand to-neon bg-clip-text text-transparent">FRONT OFFICE</span>',
+            subtitle: 'Daily AI-Synthesized Top 25 & Bubble Outlooks, Efficiency Margins & Tournament Verdicts',
+            confs: ['AP TOP 25', 'BUBBLE / RV'],
+            sortOptions: [
+                { value: 'seed', label: 'AP Rank / Seed' },
+                { value: 'net_rating', label: 'Scoring Margin (High → Low)' },
+                { value: 'win_pct', label: 'Win %' }
+            ],
+            paywallCopy: 'Unlock full Top 25 & Bubble future outlooks, March Madness ceiling angles, and 100 monthly Terminal AI queries.',
+            aiMetricsLabel: 'AP rank, scoring margins, verdict & tournament key metrics.',
+            leadersSubtitle: 'PER GAME',
+            starters: [
+                'Final Four ceiling?',
+                'Overrated or undervalued by AP poll?',
+                'Biggest tournament weakness?'
+            ]
         }
+    };
+
+    const NCAAB_TEAM_ABBR_ALIASES = {
+        CONN: 'UCONN',
+        KAN: 'KU',
+        ALA: 'BAMA'
     };
 
     const SAMPLE_FALLBACK_TEAMS = [
@@ -675,11 +703,148 @@
         }
     ];
 
+    const SAMPLE_NCAAB_FALLBACK_TEAMS = [
+        {
+            team_abbr: 'DUKE',
+            espn_id: '150',
+            logo_url: 'https://a.espncdn.com/i/teamlogos/ncaa/500/150.png',
+            team_name: 'Duke Blue Devils',
+            conference: 'ACC',
+            division: 'AP TOP 25',
+            seed: 1,
+            wins: 11,
+            losses: 1,
+            win_pct: 0.917,
+            last_10: '9-1',
+            streak: 'W7',
+            off_rating: 83.4,
+            def_rating: 62.8,
+            net_rating: 20.6,
+            verdict_tag: 'CONTENDER',
+            trajectory: 'RISING',
+            baseline_summary: 'Elite two-way length and top-3 defensive efficiency anchor the AP #1 resume across non-conference tests.',
+            future_outlook: 'Final Four favorite profile with rim protection and switchable perimeter defenders built for March half-court battles.',
+            key_metrics: {
+                leaders: {
+                    pts: { name: 'C. Boozer', value: '19.8 PPG' },
+                    reb: { name: 'C. Boozer', value: '9.4 RPG' },
+                    ast: { name: 'T. Proctor', value: '4.6 APG' }
+                },
+                splits: { ppg: 83.4, opp_ppg: 62.8, ap_points: 1520, home_record: '7-0', away_record: '4-1' },
+                injuries: [],
+                storylines: ['No. 1 overall defensive rating among power-conference contenders.', 'Undefeated in Cameron Indoor Stadium through December.']
+            },
+            updated_at: new Date().toISOString()
+        },
+        {
+            team_abbr: 'AUB',
+            espn_id: '2',
+            logo_url: 'https://a.espncdn.com/i/teamlogos/ncaa/500/2.png',
+            team_name: 'Auburn Tigers',
+            conference: 'SEC',
+            division: 'AP TOP 25',
+            seed: 2,
+            wins: 11,
+            losses: 1,
+            win_pct: 0.917,
+            last_10: '9-1',
+            streak: 'W4',
+            off_rating: 87.2,
+            def_rating: 66.5,
+            net_rating: 20.7,
+            verdict_tag: 'CONTENDER',
+            trajectory: 'RISING',
+            baseline_summary: 'Physical frontcourt scoring and relentless transition tempo keep Auburn among the nation’s toughest covers.',
+            future_outlook: 'SEC gauntlet battle-tested roster holds immense 1-seed equity and balanced interior scoring depth.',
+            key_metrics: {
+                leaders: {
+                    pts: { name: 'J. Broome', value: '18.6 PPG' },
+                    reb: { name: 'J. Broome', value: '10.8 RPG' },
+                    ast: { name: 'C. Jones', value: '4.9 APG' }
+                },
+                splits: { ppg: 87.2, opp_ppg: 66.5, ap_points: 1478, home_record: '6-0', away_record: '5-1' },
+                injuries: [],
+                storylines: ['Top-5 offensive rebound rate fuels extra possessions every half.', 'SEC net efficiency leader heading into conference play.']
+            },
+            updated_at: new Date().toISOString()
+        },
+        {
+            team_abbr: 'HOU',
+            espn_id: '248',
+            logo_url: 'https://a.espncdn.com/i/teamlogos/ncaa/500/248.png',
+            team_name: 'Houston Cougars',
+            conference: 'Big 12',
+            division: 'AP TOP 25',
+            seed: 6,
+            wins: 9,
+            losses: 3,
+            win_pct: 0.750,
+            last_10: '7-3',
+            streak: 'W3',
+            off_rating: 76.8,
+            def_rating: 57.9,
+            net_rating: 18.9,
+            verdict_tag: 'VALUE BUY',
+            trajectory: 'STEADY',
+            baseline_summary: 'Suppressive perimeter blitzes and sub-58 PPG allowed keep Houston’s floor higher than any Big 12 squad.',
+            future_outlook: 'Slow-tempo defensive squeeze creates natural futures buy-low windows after early neutral-site losses.',
+            key_metrics: {
+                leaders: {
+                    pts: { name: 'L. Cryer', value: '15.4 PPG' },
+                    reb: { name: 'J. Roberts', value: '7.1 RPG' },
+                    ast: { name: 'M. Uzan', value: '4.8 APG' }
+                },
+                splits: { ppg: 76.8, opp_ppg: 57.9, ap_points: 1184, home_record: '6-0', away_record: '3-3' },
+                injuries: [],
+                storylines: ['Holding opponents under 38% from the floor.', 'Turnover differential ranks Top 3 nationally.']
+            },
+            updated_at: new Date().toISOString()
+        },
+        {
+            team_abbr: 'UNC',
+            espn_id: '153',
+            logo_url: 'https://a.espncdn.com/i/teamlogos/ncaa/500/153.png',
+            team_name: 'North Carolina Tar Heels',
+            conference: 'ACC',
+            division: 'BUBBLE / RV',
+            seed: 28,
+            wins: 8,
+            losses: 5,
+            win_pct: 0.615,
+            last_10: '6-4',
+            streak: 'W1',
+            off_rating: 81.9,
+            def_rating: 76.4,
+            net_rating: 5.5,
+            verdict_tag: 'BUBBLE WATCH',
+            trajectory: 'SLIDING',
+            baseline_summary: 'High-pace backcourt scoring still pops, yet paint defense gaps leave slim Quad 1 margin for error.',
+            future_outlook: 'Must stack ACC road wins in January and February to climb safely inside the NCAA Tournament cutline.',
+            key_metrics: {
+                leaders: {
+                    pts: { name: 'R. Davis', value: '17.9 PPG' },
+                    reb: { name: 'J. Withers', value: '5.8 RPG' },
+                    ast: { name: 'E. Cadeau', value: '6.1 APG' }
+                },
+                splits: { ppg: 81.9, opp_ppg: 76.4, ap_points: 42, home_record: '6-1', away_record: '2-4' },
+                injuries: [],
+                storylines: ['Fast-break efficiency remains top-15 nationally.', 'Defensive rebounding consistency drives bubble volatility.']
+            },
+            updated_at: new Date().toISOString()
+        }
+    ];
+
     let activeLeague = 'nba';
     let activeFrontOfficeSubView = 'teams';
-    const teamsByLeague = { nba: null, nfl: null, nhl: null };
-    const previewFallbackByLeague = { nba: false, nfl: false, nhl: false };
-    const loadPromisesByLeague = { nba: null, nfl: null, nhl: null };
+    const teamsByLeague = { nba: null, nfl: null, nhl: null, ncaab: null };
+    const previewFallbackByLeague = { nba: false, nfl: false, nhl: false, ncaab: false };
+    const loadPromisesByLeague = { nba: null, nfl: null, nhl: null, ncaab: null };
+
+    const NCAAB_ESPN_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard?groups=50&limit=100';
+    let ncaabSlateByEspnId = {};
+    let ncaabSlateByAbbr = {};
+    let ncaabSlateFetchTs = 0;
+    let ncaabSlatePromise = null;
 
     const FLIP_WINDOW_MS = 72 * 60 * 60 * 1000;
 
@@ -739,6 +904,113 @@
         const canonical = getNhlCanonicalAbbr(abbr);
         if (!canonical) return '';
         return `https://assets.nhle.com/logos/nhl/svg/${canonical}_dark.svg`;
+    }
+
+    function getNcaabCanonicalAbbr(abbr) {
+        const clean = String(abbr || 'NCAA').trim().toUpperCase();
+        return NCAAB_TEAM_ABBR_ALIASES[clean] || clean;
+    }
+
+    function getNcaabLogoUrl(abbr, rawLogoUrl, espnId) {
+        const explicitUrl = String(rawLogoUrl || '').trim();
+        if (explicitUrl) return explicitUrl;
+        const cleanId = String(espnId || '').trim();
+        if (cleanId) return `https://a.espncdn.com/i/teamlogos/ncaa/500/${cleanId}.png`;
+        return '';
+    }
+
+    function parseNcaabScoreboardEvents(events) {
+        const byId = {};
+        const byAbbr = {};
+        (Array.isArray(events) ? events : []).forEach(function (ev) {
+            const comp = ev && ev.competitions && ev.competitions[0];
+            if (!comp || !Array.isArray(comp.competitors)) return;
+            const st = comp.status && comp.status.type ? comp.status.type : {};
+            const state = String(st.state || 'pre').toLowerCase();
+            if (state === 'post') return;
+
+            const isLive = state === 'in';
+            const away = comp.competitors.find(function (c) { return c.homeAway === 'away'; });
+            const home = comp.competitors.find(function (c) { return c.homeAway === 'home'; });
+            if (!away || !home || !away.team || !home.team) return;
+
+            const awayAbbr = getNcaabCanonicalAbbr(away.team.abbreviation || '');
+            const homeAbbr = getNcaabCanonicalAbbr(home.team.abbreviation || '');
+            const awayId = String(away.team.id || '').trim();
+            const homeId = String(home.team.id || '').trim();
+            const odds = comp.odds && comp.odds[0] ? comp.odds[0] : null;
+            const spread = odds && odds.details ? String(odds.details) : null;
+            const total = odds && odds.overUnder !== null && odds.overUnder !== undefined ? odds.overUnder : null;
+            const awayML = odds && odds.awayTeamOdds && odds.awayTeamOdds.moneyLine !== undefined ? String(odds.awayTeamOdds.moneyLine) : null;
+            const homeML = odds && odds.homeTeamOdds && odds.homeTeamOdds.moneyLine !== undefined ? String(odds.homeTeamOdds.moneyLine) : null;
+            const statusText = isLive
+                ? (String(st.shortDetail || 'LIVE').replace(/^in progress\s*/i, '').trim() || 'LIVE')
+                : (String(st.shortDetail || 'TONIGHT'));
+
+            const awayEntry = {
+                opponentAbbr: homeAbbr,
+                opponentEspnId: homeId,
+                opponentName: home.team.displayName || home.team.shortDisplayName || homeAbbr,
+                isHome: false,
+                isLive: isLive,
+                statusText: statusText,
+                spread: spread,
+                total: total,
+                moneyline: awayML,
+                opponentMoneyline: homeML,
+                awayAbbr: awayAbbr,
+                homeAbbr: homeAbbr
+            };
+            const homeEntry = {
+                opponentAbbr: awayAbbr,
+                opponentEspnId: awayId,
+                opponentName: away.team.displayName || away.team.shortDisplayName || awayAbbr,
+                isHome: true,
+                isLive: isLive,
+                statusText: statusText,
+                spread: spread,
+                total: total,
+                moneyline: homeML,
+                opponentMoneyline: awayML,
+                awayAbbr: awayAbbr,
+                homeAbbr: homeAbbr
+            };
+
+            if (awayId) byId[awayId] = awayEntry;
+            if (homeId) byId[homeId] = homeEntry;
+            if (awayAbbr) byAbbr[awayAbbr] = awayEntry;
+            if (homeAbbr) byAbbr[homeAbbr] = homeEntry;
+        });
+        return { byId: byId, byAbbr: byAbbr };
+    }
+
+    async function fetchNcaabLiveSlate(force) {
+        if (typeof fetch !== 'function') return { byId: ncaabSlateByEspnId, byAbbr: ncaabSlateByAbbr };
+        const now = Date.now();
+        if (!force && ncaabSlateFetchTs && (now - ncaabSlateFetchTs) < 60000) {
+            return { byId: ncaabSlateByEspnId, byAbbr: ncaabSlateByAbbr };
+        }
+        if (!force && ncaabSlatePromise) return ncaabSlatePromise;
+
+        ncaabSlatePromise = (async function () {
+            try {
+                const resp = await fetch(NCAAB_ESPN_SCOREBOARD_URL, { method: 'GET' });
+                if (resp.ok) {
+                    const data = await resp.json();
+                    const parsed = parseNcaabScoreboardEvents(data && data.events);
+                    ncaabSlateByEspnId = parsed.byId;
+                    ncaabSlateByAbbr = parsed.byAbbr;
+                    ncaabSlateFetchTs = Date.now();
+                    if (activeLeague === 'ncaab' && Array.isArray(teamsByLeague.ncaab)) {
+                        syncFilterButtonStyles();
+                        renderTeamGrid();
+                    }
+                }
+            } catch (e) {}
+            ncaabSlatePromise = null;
+            return { byId: ncaabSlateByEspnId, byAbbr: ncaabSlateByAbbr };
+        })();
+        return ncaabSlatePromise;
     }
 
     function getBillingEngine() {
@@ -865,6 +1137,7 @@
         const verdictRaw = String(raw.verdict_tag || raw.verdict || 'VALUE BUY').trim().toUpperCase();
         if (verdictRaw.includes('CONTEND')) return 'CONTENDER';
         if (verdictRaw.includes('FRAUD')) return 'FRAUD WATCH';
+        if (verdictRaw.includes('BUBBLE')) return 'BUBBLE WATCH';
         if (verdictRaw.includes('REBUILD')) return 'REBUILDING';
         if (verdictRaw.includes('VALUE')) return 'VALUE BUY';
         return 'VALUE BUY';
@@ -886,7 +1159,7 @@
     }
 
     function normalizeTeamRow(raw, league) {
-        const targetLeague = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        const targetLeague = (league === 'nfl' || league === 'nhl' || league === 'ncaab') ? league : 'nba';
         if (targetLeague === 'nhl') {
             const rawAbbr = String(raw.team_abbr || raw.abbr || raw.abbreviation || 'NHL').trim().toUpperCase();
             const abbr = getNhlCanonicalAbbr(rawAbbr);
@@ -1038,6 +1311,64 @@
             };
         }
 
+        if (targetLeague === 'ncaab') {
+            const rawAbbr = String(raw.team_abbr || raw.abbr || raw.abbreviation || 'NCAA').trim().toUpperCase();
+            const abbr = getNcaabCanonicalAbbr(rawAbbr);
+            const kmObj = parseJsonObjectMaybe(raw.key_metrics) || {};
+            const kmSplits = (kmObj.splits && typeof kmObj.splits === 'object') ? kmObj.splits : {};
+            const espnId = String(raw.espn_id || kmObj.espn_id || '').trim();
+            const logoUrl = getNcaabLogoUrl(abbr, raw.logo_url || raw.team_logo, espnId);
+
+            const wins = Number.isFinite(Number(raw.wins)) ? Number(raw.wins) : parseInt(String(raw.record || '0-0').split('-')[0], 10) || 0;
+            const losses = Number.isFinite(Number(raw.losses)) ? Number(raw.losses) : parseInt(String(raw.record || '0-0').split('-')[1], 10) || 0;
+            const record = raw.record ? String(raw.record) : `${wins}-${losses}`;
+            const totalGames = wins + losses;
+            const winPct = Number.isFinite(Number(raw.win_pct)) ? Number(raw.win_pct) : (totalGames > 0 ? wins / totalGames : 0);
+
+            const offNum = Number(raw.off_rating ?? kmSplits.ppg ?? kmSplits.off_rtg ?? 75.0);
+            const defNum = Number(raw.def_rating ?? kmSplits.opp_ppg ?? kmSplits.def_rtg ?? 70.0);
+            const netRaw = Number(raw.net_rating ?? kmSplits.margin ?? kmSplits.net_rtg);
+            const netRating = Number.isFinite(netRaw) ? netRaw : (offNum - defNum);
+
+            const seedRaw = Number(raw.seed);
+            const seed = Number.isFinite(seedRaw) && seedRaw > 0 ? Math.round(seedRaw) : 99;
+            const conf = String(raw.conference || 'NCAA D1').trim();
+            const divStr = String(raw.division || (seed <= 25 ? 'AP TOP 25' : 'BUBBLE / RV')).trim();
+            const tierBucket = (divStr.toUpperCase().includes('TOP 25') || seed <= 25) ? 'AP TOP 25' : 'BUBBLE / RV';
+
+            return {
+                league: 'ncaab',
+                id: raw.id || abbr,
+                team_abbr: abbr,
+                espn_id: espnId,
+                team_logo: logoUrl,
+                logo_url: logoUrl,
+                team_name: String(raw.team_name || raw.team || abbr),
+                conference: conf,
+                division: divStr,
+                tier_bucket: tierBucket,
+                seed: seed,
+                wins: wins,
+                losses: losses,
+                record: record,
+                win_pct: winPct,
+                l10: String(raw.last_10 || raw.l10 || '7-3'),
+                streak: String(raw.streak || 'W1'),
+                off_rating: Number.isFinite(offNum) ? offNum : 75.0,
+                def_rating: Number.isFinite(defNum) ? defNum : 70.0,
+                net_rating: Number.isFinite(netRating) ? netRating : 5.0,
+                verdict_tag: normalizeVerdict(raw),
+                prev_verdict_tag: raw.prev_verdict_tag ? normalizeVerdict({ verdict_tag: raw.prev_verdict_tag }) : null,
+                prev_seed: (raw.prev_seed !== null && raw.prev_seed !== undefined && Number.isFinite(Number(raw.prev_seed))) ? Number(raw.prev_seed) : null,
+                verdict_changed_at: raw.verdict_changed_at ? String(raw.verdict_changed_at).trim() : null,
+                trajectory: normalizeTrajectory(raw),
+                baseline_summary: String(raw.baseline_summary || 'Daily tournament efficiency model active.'),
+                future_outlook: String(raw.future_outlook || 'Full Top 25 & Bubble March Madness outlook available for Operator members.'),
+                key_metrics: raw.key_metrics || null,
+                updated_at: raw.updated_at || raw.synced_at || raw.created_at || null
+            };
+        }
+
         const rawAbbr = String(raw.team_abbr || raw.abbr || raw.abbreviation || 'NBA').trim().toUpperCase();
         const abbr = NBA_TEAM_ABBR_ALIASES[rawAbbr] || rawAbbr;
         const wins = Number.isFinite(Number(raw.wins)) ? Number(raw.wins) : parseInt(String(raw.record || '0-0').split('-')[0], 10) || 0;
@@ -1079,21 +1410,27 @@
         };
     }
 
-    function renderTeamBadge(abbr, size, league, teamLogoOverride) {
-        const targetLeague = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+    function renderTeamBadge(abbr, size, league, teamLogoOverride, espnIdOverride) {
+        const targetLeague = (league === 'nfl' || league === 'nhl' || league === 'ncaab') ? league : 'nba';
         const cleanAbbr = String(abbr || targetLeague.toUpperCase()).trim().toUpperCase();
         const canonical = targetLeague === 'nhl'
             ? getNhlCanonicalAbbr(cleanAbbr)
             : (targetLeague === 'nfl'
                 ? getNflCanonicalAbbr(cleanAbbr)
-                : (NBA_TEAM_ABBR_ALIASES[cleanAbbr] || cleanAbbr));
+                : (targetLeague === 'ncaab'
+                    ? getNcaabCanonicalAbbr(cleanAbbr)
+                    : (NBA_TEAM_ABBR_ALIASES[cleanAbbr] || cleanAbbr)));
         const palette = targetLeague === 'nhl'
             ? NHL_TEAM_COLORS
-            : (targetLeague === 'nfl' ? NFL_TEAM_COLORS : NBA_TEAM_COLORS);
+            : (targetLeague === 'nfl' ? NFL_TEAM_COLORS : (targetLeague === 'nba' ? NBA_TEAM_COLORS : {}));
         const colors = palette[canonical] || { primary: '#06b6d4', secondary: '#f59e0b' };
         const logoUrl = targetLeague === 'nhl'
             ? getNhlLogoUrl(canonical, teamLogoOverride)
-            : (targetLeague === 'nfl' ? getNflLogoUrl(canonical) : getNbaLogoUrl(canonical));
+            : (targetLeague === 'nfl'
+                ? getNflLogoUrl(canonical)
+                : (targetLeague === 'ncaab'
+                    ? getNcaabLogoUrl(canonical, teamLogoOverride, espnIdOverride)
+                    : getNbaLogoUrl(canonical)));
         const boxCls = size === 'lg' ? 'w-14 h-14 rounded-2xl text-sm p-1.5' : 'w-12 h-12 rounded-xl text-xs p-1.5';
 
         const imgHtml = logoUrl
@@ -1109,7 +1446,7 @@
                 'style="background: linear-gradient(145deg, ' + colors.primary + '2e, rgba(2,6,23,0.96)); border: 1.5px solid ' + colors.primary + '88; box-shadow: 0 0 18px ' + colors.primary + '26;">' +
                 '<span class="absolute top-0 inset-x-0 h-[2px]" style="background: linear-gradient(90deg, ' + colors.primary + ', ' + colors.secondary + ');"></span>' +
                 imgHtml +
-                '<span data-logo-fallback="true" class="' + fallbackClass + 'relative z-10">' + escapeHtml(canonical) + '</span>' +
+                '<span data-logo-fallback="true" class="' + fallbackClass + 'relative z-10 text-[10px]">' + escapeHtml(canonical.slice(0, 4)) + '</span>' +
             '</div>'
         );
     }
@@ -1123,6 +1460,9 @@
         }
         if (verdict === 'FRAUD WATCH') {
             return '<span class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-rose-400/45 text-amber-300 font-mono text-[10px] font-bold uppercase tracking-wider">FRAUD WATCH</span>';
+        }
+        if (verdict === 'BUBBLE WATCH') {
+            return '<span class="px-2 py-0.5 rounded-md bg-purpleAccent/15 border border-purpleAccent/45 text-purple-300 font-mono text-[10px] font-bold uppercase tracking-wider">BUBBLE WATCH</span>';
         }
         return '<span class="px-2 py-0.5 rounded-md bg-slate-500/15 border border-slate-400/35 text-slate-300 font-mono text-[10px] font-bold uppercase tracking-wider">REBUILDING</span>';
     }
@@ -1201,6 +1541,9 @@
         } else if (v === 'VALUE BUY') {
             label = '⚡ NEW VALUE BUY';
             theme = 'bg-cyanAccent/15 border-cyanAccent/55 text-cyanAccent shadow-[0_0_12px_rgba(6,182,212,0.22)]';
+        } else if (v === 'BUBBLE WATCH') {
+            label = '⚡ SHIFTED → BUBBLE WATCH';
+            theme = 'bg-purpleAccent/15 border-purpleAccent/50 text-purple-300 shadow-[0_0_12px_rgba(168,85,247,0.2)]';
         }
         return '<span class="inline-flex items-center px-2 py-0.5 rounded-md border font-mono text-[9px] font-black uppercase tracking-wider animate-pulse whitespace-nowrap ' + theme + '">' + label + '</span>';
     }
@@ -1218,6 +1561,9 @@
         }
         if (v === 'VALUE BUY') {
             return 'border-cyanAccent/45 hover:border-cyanAccent shadow-[0_0_24px_rgba(6,182,212,0.16)] hover:shadow-[0_0_30px_rgba(6,182,212,0.28)]';
+        }
+        if (v === 'BUBBLE WATCH') {
+            return 'border-purpleAccent/45 hover:border-purpleAccent shadow-[0_0_24px_rgba(168,85,247,0.16)] hover:shadow-[0_0_30px_rgba(168,85,247,0.28)]';
         }
         return 'border-slate-400/45 hover:border-cyanAccent/55 shadow-[0_0_20px_rgba(148,163,184,0.12)]';
     }
@@ -1244,7 +1590,7 @@
     }
 
     function parseKeyMetricsData(team) {
-        const targetLeague = (team && (team.league === 'nfl' || team.league === 'nhl')) ? team.league : 'nba';
+        const targetLeague = (team && (team.league === 'nfl' || team.league === 'nhl' || team.league === 'ncaab')) ? team.league : 'nba';
         const rawKm = team && team.key_metrics;
         let km = rawKm;
         if (typeof km === 'string') {
@@ -1372,6 +1718,27 @@
             }
         };
 
+        if (targetLeague === 'ncaab') {
+            const ppgNum = Number(rawSplits.ppg ?? (team && team.off_rating));
+            const oppNum = Number(rawSplits.opp_ppg ?? (team && team.def_rating));
+            const marginNum = Number(rawSplits.margin ?? rawSplits.net_rtg ?? (team && team.net_rating));
+            const apPtsRaw = Number(isObj ? (km.ap_points ?? rawSplits.ap_points) : NaN);
+
+            const splits = {
+                ppg: Number.isFinite(ppgNum) && ppgNum > 0 ? ppgNum.toFixed(1) : '—',
+                opp_ppg: Number.isFinite(oppNum) && oppNum > 0 ? oppNum.toFixed(1) : '—',
+                margin_num: Number.isFinite(marginNum) ? marginNum : null,
+                margin: Number.isFinite(marginNum) ? ((marginNum >= 0 ? '+' : '') + marginNum.toFixed(1)) : '—',
+                ap_points: Number.isFinite(apPtsRaw) && apPtsRaw > 0 ? String(Math.round(apPtsRaw)) : '—',
+                conference: team && team.conference ? String(team.conference) : '—',
+                win_pct: team && Number.isFinite(team.win_pct) ? `${(team.win_pct * 100).toFixed(1)}%` : '—',
+                home_record: rawSplits.home_record ? String(rawSplits.home_record) : '—',
+                away_record: rawSplits.away_record ? String(rawSplits.away_record) : '—'
+            };
+
+            return { leaders, splits, injuries, storylines };
+        }
+
         const offNum = Number(rawSplits.off_rtg ?? (team && team.off_rating));
         const defNum = Number(rawSplits.def_rtg ?? (team && team.def_rating));
         const netNum = Number(rawSplits.net_rtg ?? (team && team.net_rating));
@@ -1422,7 +1789,7 @@
         const lg = league || 'nba';
         container.innerHTML = cards.map(function (card) {
             const pName = card.data && card.data.name ? String(card.data.name).trim() : '—';
-            const clickable = card.label !== 'GOALTENDING' && pName && pName !== '—';
+            const clickable = lg !== 'ncaab' && card.label !== 'GOALTENDING' && pName && pName !== '—';
             if (clickable) {
                 return (
                     '<button type="button" data-open-prop-player="' + escapeHtml(pName) + '" data-open-prop-league="' + escapeHtml(lg) + '" data-open-prop-team="' + escapeHtml(teamAbbr || '') + '" ' +
@@ -1490,6 +1857,21 @@
                 { label: 'DIV REC', val: splits.div_record, cls: 'text-slate-200' },
                 { label: 'PTS FOR', val: splits.points_for, cls: 'text-white' },
                 { label: 'PTS AGN', val: splits.points_against, cls: 'text-slate-300' },
+                { label: 'HOME', val: splits.home_record, cls: 'text-emerald-300' },
+                { label: 'AWAY', val: splits.away_record, cls: 'text-amber-300' }
+            ];
+        } else if (league === 'ncaab') {
+            const marginColor = splits.margin_num === null
+                ? 'text-slate-300'
+                : (splits.margin_num >= 12 ? 'text-neon' : (splits.margin_num >= 0 ? 'text-emerald-300' : 'text-rose-400'));
+
+            cells = [
+                { label: 'PPG', val: splits.ppg, cls: 'text-cyanAccent' },
+                { label: 'OPP PPG', val: splits.opp_ppg, cls: 'text-slate-200' },
+                { label: 'MARGIN', val: splits.margin, cls: marginColor },
+                { label: 'WIN %', val: splits.win_pct, cls: 'text-white' },
+                { label: 'CONF', val: splits.conference, cls: 'text-slate-200' },
+                { label: 'AP PTS', val: splits.ap_points, cls: 'text-brand' },
                 { label: 'HOME', val: splits.home_record, cls: 'text-emerald-300' },
                 { label: 'AWAY', val: splits.away_record, cls: 'text-amber-300' }
             ];
@@ -1611,22 +1993,31 @@
     }
 
     function canonicalizeTeamAbbr(league, rawAbbr) {
-        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        const lg = (league === 'nfl' || league === 'nhl' || league === 'ncaab') ? league : 'nba';
         const clean = String(rawAbbr || '').trim().toUpperCase();
         if (!clean) return '';
         if (lg === 'nhl') return getNhlCanonicalAbbr(clean);
         if (lg === 'nfl') return getNflCanonicalAbbr(clean);
+        if (lg === 'ncaab') return getNcaabCanonicalAbbr(clean);
         return NBA_TEAM_ABBR_ALIASES[clean] || clean;
     }
 
-    function getLiveSlateEntry(league, teamAbbr) {
+    function getLiveSlateEntry(league, teamAbbr, espnId) {
+        const lg = (league === 'nfl' || league === 'nhl' || league === 'ncaab') ? league : 'nba';
+        const canonical = canonicalizeTeamAbbr(lg, teamAbbr);
+        const raw = String(teamAbbr || '').trim().toUpperCase();
+
+        if (lg === 'ncaab') {
+            const cleanId = espnId ? String(espnId).trim() : '';
+            if (cleanId && ncaabSlateByEspnId[cleanId]) return ncaabSlateByEspnId[cleanId];
+            if (canonical && ncaabSlateByAbbr[canonical]) return ncaabSlateByAbbr[canonical];
+            if (raw && ncaabSlateByAbbr[raw]) return ncaabSlateByAbbr[raw];
+        }
+
         if (typeof window === 'undefined' || !window.terminalLiveSlate) return null;
-        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
         const map = window.terminalLiveSlate[lg];
         if (!map || typeof map !== 'object') return null;
-        const canonical = canonicalizeTeamAbbr(lg, teamAbbr);
         if (canonical && map[canonical]) return map[canonical];
-        const raw = String(teamAbbr || '').trim().toUpperCase();
         return raw && map[raw] ? map[raw] : null;
     }
 
@@ -1641,12 +2032,18 @@
         const q = searchQuery.trim().toLowerCase();
         const nowMs = Date.now();
         const filtered = allTeams.filter(function (t) {
-            if (activeConference !== 'ALL' && t.conference !== activeConference) return false;
+            if (activeConference !== 'ALL') {
+                if (t.league === 'ncaab') {
+                    if (t.tier_bucket !== activeConference && t.division !== activeConference) return false;
+                } else if (t.conference !== activeConference) {
+                    return false;
+                }
+            }
             if (activeVerdict !== 'ALL' && t.verdict_tag !== activeVerdict) return false;
-            if (playingTonightOnly && !getLiveSlateEntry(t.league, t.team_abbr)) return false;
+            if (playingTonightOnly && !getLiveSlateEntry(t.league, t.team_abbr, t.espn_id)) return false;
             if (moversFlipsOnly && !isTeamMoverOrFlip(t, nowMs)) return false;
             if (q) {
-                const haystack = (t.team_name + ' ' + t.team_abbr + ' ' + (t.division || '')).toLowerCase();
+                const haystack = (t.team_name + ' ' + t.team_abbr + ' ' + (t.conference || '') + ' ' + (t.division || '')).toLowerCase();
                 if (!haystack.includes(q)) return false;
             }
             return true;
@@ -1711,6 +2108,7 @@
         grid.innerHTML = teams.map(function (t) {
             let statsBarHtml;
             let confSeedLabel = `${t.conference} #${t.seed}`;
+            let extraConfPillHtml = '';
             let telemetryFooterLabel = 'QUANT TELEMETRY';
 
             if (t.league === 'nhl') {
@@ -1764,6 +2162,32 @@
                             '<div class="font-mono font-black text-xs tabular-nums mt-0.5 ' + diffColor + '">' + escapeHtml(diffStr) + '</div>' +
                         '</div>' +
                     '</div>';
+            } else if (t.league === 'ncaab') {
+                confSeedLabel = t.seed <= 25 ? `#${t.seed} AP` : (t.seed < 99 ? `BUBBLE #${t.seed}` : 'RV');
+                extraConfPillHtml = '<span class="px-2 py-0.5 rounded bg-cyanAccent/10 border border-cyanAccent/30 font-mono text-[9px] font-bold uppercase tracking-wider text-cyanAccent shrink-0">' + escapeHtml(t.conference) + '</span>';
+                telemetryFooterLabel = 'NCAAB QUANT TELEMETRY';
+                const marginStr = (t.net_rating >= 0 ? '+' : '') + t.net_rating.toFixed(1);
+                const marginColor = t.net_rating >= 12 ? 'text-neon' : (t.net_rating >= 0 ? 'text-emerald-300' : 'text-rose-400');
+
+                statsBarHtml =
+                    '<div class="grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-2.5 sm:gap-2 bg-black/50 border border-white/10 rounded-xl px-3 py-2.5 text-center">' +
+                        '<div class="shrink-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">RECORD</div>' +
+                            '<div class="font-mono font-bold text-xs text-white tabular-nums mt-0.5">' + escapeHtml(t.record) + '</div>' +
+                        '</div>' +
+                        '<div class="shrink-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">L10 / STRK</div>' +
+                            '<div class="font-mono font-bold text-[10px] sm:text-[11px] text-slate-200 tabular-nums mt-0.5">' + escapeHtml(t.l10) + ' • ' + escapeHtml(t.streak) + '</div>' +
+                        '</div>' +
+                        '<div class="shrink-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">PPG / OPP</div>' +
+                            '<div class="font-mono font-bold text-[10px] sm:text-[11px] text-slate-300 tabular-nums mt-0.5">' + t.off_rating.toFixed(1) + '/' + t.def_rating.toFixed(1) + '</div>' +
+                        '</div>' +
+                        '<div class="shrink-0">' +
+                            '<div class="font-mono text-[9px] text-slate-500 uppercase">MARGIN</div>' +
+                            '<div class="font-mono font-black text-xs tabular-nums mt-0.5 ' + marginColor + '">' + escapeHtml(marginStr) + '</div>' +
+                        '</div>' +
+                    '</div>';
             } else {
                 const netStr = (t.net_rating >= 0 ? '+' : '') + t.net_rating.toFixed(1);
                 const netColor = t.net_rating >= 4 ? 'text-neon' : (t.net_rating >= 0 ? 'text-emerald-300' : 'text-rose-400');
@@ -1789,7 +2213,7 @@
                     '</div>';
             }
 
-            const slateEntry = getLiveSlateEntry(t.league, t.team_abbr);
+            const slateEntry = getLiveSlateEntry(t.league, t.team_abbr, t.espn_id);
             let tonightPillHtml = '';
             if (slateEntry) {
                 const dir = slateEntry.isHome ? 'vs.' : '@';
@@ -1822,6 +2246,7 @@
                         '<div class="flex items-start justify-between gap-2">' +
                             '<div class="flex flex-wrap items-center gap-1.5 min-w-0">' +
                                 '<span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[9px] font-bold uppercase tracking-wider text-slate-300 shrink-0">' + escapeHtml(confSeedLabel) + '</span>' +
+                                extraConfPillHtml +
                                 seedDeltaHtml +
                                 getTrajectoryHtml(t.trajectory) +
                             '</div>' +
@@ -1831,7 +2256,7 @@
                             '</div>' +
                         '</div>' +
                         '<div class="flex items-center gap-3 min-w-0">' +
-                            renderTeamBadge(t.team_abbr, 'md', t.league, t.team_logo) +
+                            renderTeamBadge(t.team_abbr, 'md', t.league, t.logo_url || t.team_logo, t.espn_id) +
                             '<h2 class="font-heading font-black text-sm sm:text-base text-white group-hover:text-cyanAccent transition-colors leading-snug">' + escapeHtml(t.team_name) + '</h2>' +
                         '</div>' +
                         tonightPillHtml +
@@ -1893,7 +2318,7 @@
             }
             const lblEl = btn.querySelector('[data-league-label]');
             if (lblEl) {
-                const baseName = lg === 'nhl' ? 'NHL' : (lg === 'nfl' ? 'NFL' : 'NBA');
+                const baseName = lg === 'nhl' ? 'NHL' : (lg === 'nfl' ? 'NFL' : (lg === 'ncaab' ? 'NCAAB' : 'NBA'));
                 lblEl.textContent = isActive ? `${baseName} LIVE` : baseName;
             }
         });
@@ -1921,6 +2346,11 @@
             teamsLabelEl.textContent = `TEAMS (${cfg.teamCount || 30})`;
         }
 
+        const confLabelEl = document.getElementById('front-office-conf-label');
+        if (confLabelEl) {
+            confLabelEl.textContent = activeLeague === 'ncaab' ? 'TIER' : 'CONF';
+        }
+
         const confBtn1 = document.getElementById('conf-filter-btn-1');
         const confBtn2 = document.getElementById('conf-filter-btn-2');
         if (confBtn1) {
@@ -1930,6 +2360,13 @@
         if (confBtn2) {
             confBtn2.setAttribute('data-conf-filter', cfg.confs[1]);
             confBtn2.textContent = cfg.confs[1];
+        }
+
+        const verdictBtn4 = document.getElementById('verdict-filter-btn-4');
+        if (verdictBtn4) {
+            const fourthVerdict = activeLeague === 'ncaab' ? 'BUBBLE WATCH' : 'REBUILDING';
+            verdictBtn4.setAttribute('data-verdict-filter', fourthVerdict);
+            verdictBtn4.textContent = fourthVerdict;
         }
 
         const sortEl = document.getElementById('nba-sort-select');
@@ -1971,11 +2408,21 @@
             switcher.classList.remove('hidden');
         }
 
-        const effectiveView = activeFrontOfficeSubView;
+        const isCollege = activeLeague === 'ncaab';
+        if (isCollege && activeFrontOfficeSubView !== 'teams') {
+            activeFrontOfficeSubView = 'teams';
+        }
+
+        const effectiveView = isCollege ? 'teams' : activeFrontOfficeSubView;
         const teamsTelemetry = document.getElementById('fo-teams-telemetry-strip');
         const teamsView = document.getElementById('fo-subview-teams');
         const propsView = document.getElementById('fo-subview-props');
         const txView = document.getElementById('fo-subview-transactions');
+        const propsBtn = document.getElementById('fo-subview-btn-props');
+        const txBtn = document.getElementById('fo-subview-btn-transactions');
+
+        if (propsBtn) propsBtn.classList.toggle('hidden', isCollege);
+        if (txBtn) txBtn.classList.toggle('hidden', isCollege);
 
         if (teamsTelemetry) teamsTelemetry.classList.toggle('hidden', effectiveView !== 'teams');
         if (teamsView) teamsView.classList.toggle('hidden', effectiveView !== 'teams');
@@ -1999,17 +2446,22 @@
                     : 'fo-subview-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-slate-300 hover:text-white font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer';
             } else if (viewKey === 'props') {
                 btn.className = isActive
-                    ? 'fo-subview-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-cyanAccent text-background border border-cyanAccent font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(6,182,212,0.35)] transition-all cursor-pointer'
-                    : 'fo-subview-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/50 text-slate-300 hover:text-cyanAccent font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer';
+                    ? 'fo-subview-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-cyanAccent text-background border border-cyanAccent font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(6,182,212,0.35)] transition-all cursor-pointer' + (isCollege ? ' hidden' : '')
+                    : 'fo-subview-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/50 text-slate-300 hover:text-cyanAccent font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer' + (isCollege ? ' hidden' : '');
             } else {
                 btn.className = isActive
-                    ? 'fo-subview-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-neon text-background border border-neon font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(57,255,20,0.35)] transition-all cursor-pointer'
-                    : 'fo-subview-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-neon/15 border border-white/15 hover:border-neon/50 text-slate-300 hover:text-neon font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer';
+                    ? 'fo-subview-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-neon text-background border border-neon font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(57,255,20,0.35)] transition-all cursor-pointer' + (isCollege ? ' hidden' : '')
+                    : 'fo-subview-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-neon/15 border border-white/15 hover:border-neon/50 text-slate-300 hover:text-neon font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer' + (isCollege ? ' hidden' : '');
             }
         });
     }
 
     function setFrontOfficeSubView(nextView) {
+        if (activeLeague === 'ncaab') {
+            activeFrontOfficeSubView = 'teams';
+            syncSubViewChromeUI();
+            return;
+        }
         const clean = (nextView === 'props' || nextView === 'transactions') ? nextView : 'teams';
         activeFrontOfficeSubView = clean;
         syncSubViewChromeUI();
@@ -2049,6 +2501,10 @@
                 btn.className = isActive
                     ? 'verdict-filter-btn px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-amber-400 text-background shadow-[0_0_12px_rgba(245,158,11,0.4)] transition-all cursor-pointer shrink-0'
                     : 'verdict-filter-btn px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-300 border border-amber-400/30 hover:bg-amber-500/20 transition-all cursor-pointer shrink-0';
+            } else if (val === 'BUBBLE WATCH') {
+                btn.className = isActive
+                    ? 'verdict-filter-btn px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-purpleAccent text-background shadow-[0_0_12px_rgba(168,85,247,0.4)] transition-all cursor-pointer shrink-0'
+                    : 'verdict-filter-btn px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-purpleAccent/15 text-purple-300 border border-purpleAccent/40 hover:bg-purpleAccent/25 transition-all cursor-pointer shrink-0';
             } else {
                 btn.className = isActive
                     ? 'verdict-filter-btn px-2.5 py-1.5 rounded-lg font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-slate-300 text-background transition-all cursor-pointer shrink-0'
@@ -2057,7 +2513,7 @@
         });
         const tonightBtn = document.getElementById('btn-playing-tonight-filter');
         const tonightCountEl = document.getElementById('playing-tonight-count');
-        const slateCount = allTeams.filter(function (t) { return Boolean(getLiveSlateEntry(t.league, t.team_abbr)); }).length;
+        const slateCount = allTeams.filter(function (t) { return Boolean(getLiveSlateEntry(t.league, t.team_abbr, t.espn_id)); }).length;
         if (tonightCountEl) {
             tonightCountEl.textContent = String(slateCount);
             tonightCountEl.classList.toggle('hidden', slateCount === 0);
@@ -2343,12 +2799,15 @@
         const nameEl = document.getElementById('dossier-team-name');
         const flipStripEl = document.getElementById('dossier-verdict-flip-strip');
 
-        if (badgeSlot) badgeSlot.innerHTML = renderTeamBadge(team.team_abbr, 'lg', team.league, team.team_logo);
+        if (badgeSlot) badgeSlot.innerHTML = renderTeamBadge(team.team_abbr, 'lg', team.league, team.logo_url || team.team_logo, team.espn_id);
         if (confSeedEl) {
             if (team.league === 'nhl') {
                 confSeedEl.textContent = team.division
                     ? `${team.conf_short || team.conference} #${team.seed} • ${team.division}`
                     : `${team.conf_short || team.conference} #${team.seed}`;
+            } else if (team.league === 'ncaab') {
+                const rankLabel = team.seed <= 25 ? `#${team.seed} AP` : (team.seed < 99 ? `BUBBLE #${team.seed}` : 'RV');
+                confSeedEl.textContent = `${rankLabel} • ${team.conference}`;
             } else {
                 confSeedEl.textContent = team.league === 'nfl' && team.division
                     ? `${team.conference} #${team.seed} • ${team.division}`
@@ -2398,7 +2857,7 @@
         const netEl = document.getElementById('dossier-stat-net');
 
         if (recEl) recEl.textContent = team.record;
-        if (seedEl) seedEl.textContent = `#${team.seed}`;
+        if (seedEl) seedEl.textContent = team.league === 'ncaab' && team.seed >= 99 ? 'RV' : `#${team.seed}`;
         if (strkEl) strkEl.textContent = team.streak;
 
         if (team.league === 'nhl') {
@@ -2443,6 +2902,24 @@
                 const diffStr = (diffNum >= 0 ? '+' : '') + String(diffNum);
                 netEl.textContent = diffStr;
                 netEl.className = 'font-mono font-black text-xs sm:text-sm tabular-nums mt-0.5 ' + (diffNum >= 40 ? 'text-neon' : (diffNum >= 0 ? 'text-emerald-300' : 'text-rose-400'));
+            }
+        } else if (team.league === 'ncaab') {
+            if (headerStatsGrid) headerStatsGrid.className = 'grid grid-cols-4 sm:grid-cols-7 gap-2';
+            if (boxPoints) boxPoints.classList.add('hidden');
+            if (boxCol7) boxCol7.className = 'col-span-2 sm:col-span-1 bg-black/50 border border-white/10 rounded-xl p-2.5 text-center';
+
+            if (lblCol3) lblCol3.textContent = 'L10';
+            if (lblCol5) lblCol5.textContent = 'PPG';
+            if (lblCol6) lblCol6.textContent = 'OPP PPG';
+            if (lblCol7) lblCol7.textContent = 'MARGIN';
+
+            if (l10El) l10El.textContent = team.l10;
+            if (offEl) offEl.textContent = team.off_rating.toFixed(1);
+            if (defEl) defEl.textContent = team.def_rating.toFixed(1);
+            if (netEl) {
+                const marginStr = (team.net_rating >= 0 ? '+' : '') + team.net_rating.toFixed(1);
+                netEl.textContent = marginStr;
+                netEl.className = 'font-mono font-black text-xs sm:text-sm tabular-nums mt-0.5 ' + (team.net_rating >= 12 ? 'text-neon' : (team.net_rating >= 0 ? 'text-emerald-300' : 'text-rose-400'));
             }
         } else {
             if (headerStatsGrid) headerStatsGrid.className = 'grid grid-cols-4 sm:grid-cols-7 gap-2';
@@ -2583,6 +3060,32 @@
             );
         }
 
+        if (team.league === 'ncaab') {
+            const marginStr = (team.net_rating >= 0 ? '+' : '') + team.net_rating.toFixed(1);
+            const rankStr = team.seed <= 25 ? `#${team.seed} AP` : `Bubble #${team.seed}`;
+            const leadersLine =
+                `Scoring: ${parsedKm.leaders.pts.name} (${parsedKm.leaders.pts.value}) | ` +
+                `Rebounds: ${parsedKm.leaders.reb.name} (${parsedKm.leaders.reb.value}) | ` +
+                `Assists: ${parsedKm.leaders.ast.name} (${parsedKm.leaders.ast.value})`;
+            const splitsLine =
+                `PPG ${parsedKm.splits.ppg} | OPP PPG ${parsedKm.splits.opp_ppg} | MARGIN ${marginStr} | ` +
+                `AP PTS ${parsedKm.splits.ap_points} | HOME ${parsedKm.splits.home_record} | AWAY ${parsedKm.splits.away_record}`;
+
+            return (
+                `[NCAAB QUANT FRONT OFFICE CONTEXT]\n` +
+                `Team: ${team.team_name} (${team.team_abbr})\n` +
+                `Rank & Conference: ${rankStr} • ${team.conference} (${team.division || 'AP TOP 25'}) | Record: ${team.record} | L10: ${team.l10} | Streak: ${team.streak}\n` +
+                `Scoring & Margin: PPG ${team.off_rating.toFixed(1)} / OPP PPG ${team.def_rating.toFixed(1)} / MARGIN ${marginStr}\n` +
+                `Model Verdict: ${team.verdict_tag} (${team.trajectory})\n` +
+                `Baseline Summary: ${team.baseline_summary}\n` +
+                `Team Leaders: ${leadersLine}\n` +
+                `Efficiency Splits: ${splitsLine}\n` +
+                `Active Injury Watch: ${injuriesLine}\n` +
+                `Tournament Resume & Storylines:\n${storylinesLine}\n\n` +
+                `User Question: ${userQuestion}`
+            );
+        }
+
         const leadersLine =
             `Scoring: ${parsedKm.leaders.pts.name} (${parsedKm.leaders.pts.value}) | ` +
             `Rebounds: ${parsedKm.leaders.reb.name} (${parsedKm.leaders.reb.value}) | ` +
@@ -2600,7 +3103,7 @@
             `Model Verdict: ${team.verdict_tag} (${team.trajectory})\n` +
             `Baseline Summary: ${team.baseline_summary}\n` +
             `Team Leaders: ${leadersLine}\n` +
-            `Advanced Splits: ${splitsLine}\n` +
+            `Efficiency Splits: ${splitsLine}\n` +
             `Active Injury Watch: ${injuriesLine}\n` +
             `Morale, Chemistry & Storylines:\n${storylinesLine}\n\n` +
             `User Question: ${userQuestion}`
@@ -2900,6 +3403,41 @@
             ];
         }
 
+        if (lg === 'ncaab') {
+            return [
+                {
+                    label: 'PPG',
+                    valA: Number.isFinite(teamA.off_rating) ? teamA.off_rating.toFixed(1) : '—',
+                    valB: Number.isFinite(teamB.off_rating) ? teamB.off_rating.toFixed(1) : '—',
+                    winner: pickStatWinner(teamA.off_rating, teamB.off_rating, true)
+                },
+                {
+                    label: 'OPP PPG',
+                    valA: Number.isFinite(teamA.def_rating) ? teamA.def_rating.toFixed(1) : '—',
+                    valB: Number.isFinite(teamB.def_rating) ? teamB.def_rating.toFixed(1) : '—',
+                    winner: pickStatWinner(teamA.def_rating, teamB.def_rating, false)
+                },
+                {
+                    label: 'MARGIN',
+                    valA: (teamA.net_rating >= 0 ? '+' : '') + teamA.net_rating.toFixed(1),
+                    valB: (teamB.net_rating >= 0 ? '+' : '') + teamB.net_rating.toFixed(1),
+                    winner: pickStatWinner(teamA.net_rating, teamB.net_rating, true)
+                },
+                {
+                    label: 'WIN %',
+                    valA: Number.isFinite(teamA.win_pct) ? `${(teamA.win_pct * 100).toFixed(1)}%` : '—',
+                    valB: Number.isFinite(teamB.win_pct) ? `${(teamB.win_pct * 100).toFixed(1)}%` : '—',
+                    winner: pickStatWinner(teamA.win_pct, teamB.win_pct, true)
+                },
+                {
+                    label: 'L10',
+                    valA: teamA.l10 || '—',
+                    valB: teamB.l10 || '—',
+                    winner: pickStatWinner(parseRecordWinPct(teamA.l10), parseRecordWinPct(teamB.l10), true)
+                }
+            ];
+        }
+
         const ppgA = parseFloat(kmA.splits.ppg);
         const ppgB = parseFloat(kmB.splits.ppg);
         const oppA = parseFloat(kmA.splits.opp_ppg);
@@ -2948,8 +3486,12 @@
     function findLiveMatchupForPair(teamA, teamB) {
         if (!teamA || !teamB) return null;
         const lg = teamA.league || activeLeague;
-        const sA = getLiveSlateEntry(lg, teamA.team_abbr);
-        if (sA && canonicalizeTeamAbbr(lg, sA.opponentAbbr) === teamB.team_abbr) {
+        const sA = getLiveSlateEntry(lg, teamA.team_abbr, teamA.espn_id);
+        const aMatchesB = sA && (
+            (sA.opponentEspnId && teamB.espn_id && String(sA.opponentEspnId) === String(teamB.espn_id)) ||
+            canonicalizeTeamAbbr(lg, sA.opponentAbbr) === teamB.team_abbr
+        );
+        if (aMatchesB) {
             return {
                 isLive: Boolean(sA.isLive),
                 statusText: sA.statusText || (sA.isLive ? 'LIVE' : 'TONIGHT'),
@@ -2960,8 +3502,12 @@
                 moneylineB: sA.opponentMoneyline || null
             };
         }
-        const sB = getLiveSlateEntry(lg, teamB.team_abbr);
-        if (sB && canonicalizeTeamAbbr(lg, sB.opponentAbbr) === teamA.team_abbr) {
+        const sB = getLiveSlateEntry(lg, teamB.team_abbr, teamB.espn_id);
+        const bMatchesA = sB && (
+            (sB.opponentEspnId && teamA.espn_id && String(sB.opponentEspnId) === String(teamA.espn_id)) ||
+            canonicalizeTeamAbbr(lg, sB.opponentAbbr) === teamA.team_abbr
+        );
+        if (bMatchesA) {
             return {
                 isLive: Boolean(sB.isLive),
                 statusText: sB.statusText || (sB.isLive ? 'LIVE' : 'TONIGHT'),
@@ -3000,6 +3546,9 @@
         } else if (team.league === 'nfl') {
             const diffStr = (team.point_diff >= 0 ? '+' : '') + Math.round(team.point_diff || 0);
             metricLine = `PPG ${team.ppg.toFixed(1)} | OPP PPG ${team.opp_ppg.toFixed(1)} | PT DIFF ${diffStr} | DIV ${team.division_record} | STRK ${team.streak}`;
+        } else if (team.league === 'ncaab') {
+            const marginStr = (team.net_rating >= 0 ? '+' : '') + team.net_rating.toFixed(1);
+            metricLine = `PPG ${team.off_rating.toFixed(1)} | OPP PPG ${team.def_rating.toFixed(1)} | MARGIN ${marginStr} | L10 ${team.l10} | STRK ${team.streak}`;
         } else {
             const netStr = (team.net_rating >= 0 ? '+' : '') + team.net_rating.toFixed(1);
             metricLine = `OFF ${team.off_rating.toFixed(1)} | DEF ${team.def_rating.toFixed(1)} | NET ${netStr} | L10 ${team.l10} | STRK ${team.streak}`;
@@ -3215,7 +3764,7 @@
         return rows.map(function (r) {
             const nameA = r.a && r.a.name ? String(r.a.name).trim() : '—';
             const nameB = r.b && r.b.name ? String(r.b.name).trim() : '—';
-            const clickable = r.label !== 'GOALTENDING';
+            const clickable = lg !== 'ncaab' && r.label !== 'GOALTENDING';
             const cellA = (clickable && nameA && nameA !== '—')
                 ? '<button type="button" data-open-prop-player="' + escapeHtml(nameA) + '" data-open-prop-league="' + escapeHtml(lg) + '" data-open-prop-team="' + escapeHtml(abbrA || '') + '" class="compare-leader-prop-btn text-left font-heading font-bold text-[11px] sm:text-xs text-white hover:text-cyanAccent underline decoration-cyanAccent/40 hover:decoration-cyanAccent underline-offset-2 truncate max-w-full cursor-pointer transition-colors">' + escapeHtml(nameA) + '</button>'
                 : '<div class="font-heading font-bold text-[11px] sm:text-xs text-white truncate">' + escapeHtml(nameA) + '</div>';
@@ -3305,25 +3854,32 @@
             );
         }).join('');
 
+        const metaLineA = teamA.league === 'ncaab'
+            ? `${teamA.record} • ${teamA.seed <= 25 ? '#' + teamA.seed + ' AP' : 'BUBBLE #' + teamA.seed} (${teamA.conference})`
+            : `${teamA.record} • ${teamA.conf_short || teamA.conference} #${teamA.seed}`;
+        const metaLineB = teamB.league === 'ncaab'
+            ? `${teamB.record} • ${teamB.seed <= 25 ? '#' + teamB.seed + ' AP' : 'BUBBLE #' + teamB.seed} (${teamB.conference})`
+            : `${teamB.record} • ${teamB.conf_short || teamB.conference} #${teamB.seed}`;
+
         container.innerHTML =
             '<!-- Side-by-Side Franchise Headers -->' +
             '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
                 '<div class="bg-black/45 border border-cyanAccent/35 rounded-2xl p-4 flex items-center justify-between gap-3">' +
                     '<div class="flex items-center gap-3 min-w-0">' +
-                        renderTeamBadge(teamA.team_abbr, 'md', teamA.league, teamA.team_logo) +
+                        renderTeamBadge(teamA.team_abbr, 'md', teamA.league, teamA.logo_url || teamA.team_logo, teamA.espn_id) +
                         '<div class="min-w-0">' +
                             '<div class="font-heading font-black text-sm sm:text-base text-white truncate">' + escapeHtml(teamA.team_name) + '</div>' +
-                            '<div class="font-mono text-[10px] text-slate-300 mt-0.5">' + escapeHtml(teamA.record) + ' • ' + escapeHtml(teamA.conf_short || teamA.conference) + ' #' + teamA.seed + '</div>' +
+                            '<div class="font-mono text-[10px] text-slate-300 mt-0.5">' + escapeHtml(metaLineA) + '</div>' +
                             '<div class="flex flex-wrap items-center gap-1.5 mt-1.5">' + getVerdictBadgeHtml(teamA.verdict_tag) + getTrajectoryHtml(teamA.trajectory) + '</div>' +
                         '</div>' +
                     '</div>' +
                 '</div>' +
                 '<div class="bg-black/45 border border-neon/35 rounded-2xl p-4 flex items-center justify-between gap-3">' +
                     '<div class="flex items-center gap-3 min-w-0">' +
-                        renderTeamBadge(teamB.team_abbr, 'md', teamB.league, teamB.team_logo) +
+                        renderTeamBadge(teamB.team_abbr, 'md', teamB.league, teamB.logo_url || teamB.team_logo, teamB.espn_id) +
                         '<div class="min-w-0">' +
                             '<div class="font-heading font-black text-sm sm:text-base text-white truncate">' + escapeHtml(teamB.team_name) + '</div>' +
-                            '<div class="font-mono text-[10px] text-slate-300 mt-0.5">' + escapeHtml(teamB.record) + ' • ' + escapeHtml(teamB.conf_short || teamB.conference) + ' #' + teamB.seed + '</div>' +
+                            '<div class="font-mono text-[10px] text-slate-300 mt-0.5">' + escapeHtml(metaLineB) + '</div>' +
                             '<div class="flex flex-wrap items-center gap-1.5 mt-1.5">' + getVerdictBadgeHtml(teamB.verdict_tag) + getTrajectoryHtml(teamB.trajectory) + '</div>' +
                         '</div>' +
                     '</div>' +
@@ -3659,7 +4215,10 @@
     }
 
     function loadLeagueOutlooks(league, forceReload) {
-        const targetLeague = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        const targetLeague = (league === 'nfl' || league === 'nhl' || league === 'ncaab') ? league : 'nba';
+        if (targetLeague === 'ncaab') {
+            fetchNcaabLiveSlate(Boolean(forceReload));
+        }
         if (!forceReload && Array.isArray(teamsByLeague[targetLeague])) {
             if (targetLeague === activeLeague) {
                 applyLeagueViewFromCache(targetLeague);
@@ -3683,7 +4242,9 @@
 
         const fallbackList = targetLeague === 'nhl'
             ? SAMPLE_NHL_FALLBACK_TEAMS
-            : (targetLeague === 'nfl' ? SAMPLE_NFL_FALLBACK_TEAMS : SAMPLE_FALLBACK_TEAMS);
+            : (targetLeague === 'nfl'
+                ? SAMPLE_NFL_FALLBACK_TEAMS
+                : (targetLeague === 'ncaab' ? SAMPLE_NCAAB_FALLBACK_TEAMS : SAMPLE_FALLBACK_TEAMS));
 
         const promise = (async function () {
             let loadedTeams = null;
@@ -3694,11 +4255,13 @@
                 if (!activeDb || typeof activeDb.from !== 'function') {
                     throw new Error('Supabase client unavailable');
                 }
-                const { data, error } = await activeDb
-                    .from(cfg.table)
-                    .select('*')
-                    .order('conference', { ascending: true })
-                    .order('seed', { ascending: true });
+                let query = activeDb.from(cfg.table).select('*');
+                if (targetLeague === 'ncaab') {
+                    query = query.order('seed', { ascending: true });
+                } else {
+                    query = query.order('conference', { ascending: true }).order('seed', { ascending: true });
+                }
+                const { data, error } = await query;
 
                 if (!error && Array.isArray(data) && data.length > 0) {
                     loadedTeams = data.map(function (row) { return normalizeTeamRow(row, targetLeague); });
@@ -3728,7 +4291,7 @@
 
     function setActiveLeague(league) {
         const requested = String(league || 'nba').toLowerCase();
-        const nextLeague = (requested === 'nfl' || requested === 'nhl') ? requested : 'nba';
+        const nextLeague = (requested === 'nfl' || requested === 'nhl' || requested === 'ncaab') ? requested : 'nba';
         if (nextLeague === activeLeague && Array.isArray(teamsByLeague[nextLeague])) {
             return Promise.resolve(teamsByLeague[nextLeague]);
         }
@@ -3738,7 +4301,9 @@
         }
 
         activeLeague = nextLeague;
-        if (activeFrontOfficeSubView !== 'props' && activeFrontOfficeSubView !== 'transactions') {
+        if (nextLeague === 'ncaab') {
+            activeFrontOfficeSubView = 'teams';
+        } else if (activeFrontOfficeSubView !== 'props' && activeFrontOfficeSubView !== 'transactions') {
             activeFrontOfficeSubView = 'teams';
         }
         activeConference = 'ALL';
@@ -3800,12 +4365,16 @@
             .replace(/^-|-$/g, '');
         const kmObj = parseJsonObjectMaybe(team.key_metrics) || {};
         const kmSplits = (kmObj.splits && typeof kmObj.splits === 'object') ? kmObj.splits : {};
-        const pointDiff = league === 'nba'
+        const pointDiff = (league === 'nba' || league === 'ncaab')
             ? Number((team.net_rating ?? 0).toFixed(1))
             : (league === 'nhl' ? Math.round(team.goal_diff || 0) : Math.round(team.point_diff || 0));
         const logoUrl = league === 'nhl'
             ? getNhlLogoUrl(team.team_abbr, team.team_logo)
-            : (league === 'nfl' ? getNflLogoUrl(team.team_abbr) : getNbaLogoUrl(team.team_abbr));
+            : (league === 'nfl'
+                ? getNflLogoUrl(team.team_abbr)
+                : (league === 'ncaab'
+                    ? getNcaabLogoUrl(team.team_abbr, team.logo_url || team.team_logo, team.espn_id)
+                    : getNbaLogoUrl(team.team_abbr)));
         const pythagRaw = kmObj.pythag_wins ?? kmSplits.pythag_wins ?? team.pythag_wins ?? null;
 
         return {
@@ -3978,7 +4547,7 @@
             try {
                 const urlParams = new URLSearchParams(window.location.search);
                 const reqLeague = String(urlParams.get('league') || '').toLowerCase();
-                if (reqLeague === 'nfl' || reqLeague === 'nhl') {
+                if (reqLeague === 'nfl' || reqLeague === 'nhl' || reqLeague === 'ncaab') {
                     activeLeague = reqLeague;
                 }
             } catch (e) {}
@@ -4004,6 +4573,8 @@
         normalizeTeamRow: normalizeTeamRow,
         getNflLogoUrl: getNflLogoUrl,
         getNhlLogoUrl: getNhlLogoUrl,
+        getNcaabLogoUrl: getNcaabLogoUrl,
+        parseNcaabScoreboardEvents: parseNcaabScoreboardEvents,
         getSeedDelta: getSeedDelta,
         getSeedDeltaPillHtml: getSeedDeltaPillHtml,
         isRecentFlip: isRecentFlip,
@@ -4013,7 +4584,8 @@
         getVerdictFlipDossierStripHtml: getVerdictFlipDossierStripHtml,
         SAMPLE_FALLBACK_TEAMS: SAMPLE_FALLBACK_TEAMS,
         SAMPLE_NFL_FALLBACK_TEAMS: SAMPLE_NFL_FALLBACK_TEAMS,
-        SAMPLE_NHL_FALLBACK_TEAMS: SAMPLE_NHL_FALLBACK_TEAMS
+        SAMPLE_NHL_FALLBACK_TEAMS: SAMPLE_NHL_FALLBACK_TEAMS,
+        SAMPLE_NCAAB_FALLBACK_TEAMS: SAMPLE_NCAAB_FALLBACK_TEAMS
     };
 
     if (typeof window !== 'undefined') {
@@ -4021,6 +4593,7 @@
         window.getNbaLogoUrl = getNbaLogoUrl;
         window.getNflLogoUrl = getNflLogoUrl;
         window.getNhlLogoUrl = getNhlLogoUrl;
+        window.getNcaabLogoUrl = getNcaabLogoUrl;
         window.setFrontOfficeLeague = setActiveLeague;
         window.setFrontOfficeSubView = setFrontOfficeSubView;
         window.initNbaFrontOffice = initNbaFrontOffice;

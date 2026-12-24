@@ -40,13 +40,25 @@
             periods: ['P1', 'P2', 'P3'],
             tickMs: 2100,
             defaultScore: 3.05
+        },
+        ncaab: {
+            label: 'NCAAB',
+            unit: 'PPG',
+            homeAdv: 3.2,
+            stdDev: 10.5,
+            injurySwing: 2.4,
+            ratingSwing: 1.5,
+            periods: ['H1', 'H2'],
+            tickMs: 2400,
+            defaultScore: 74.5
         }
     };
 
     const ABBR_ALIASES = {
         nba: { GS: 'GSW', NO: 'NOP', NY: 'NYK', SA: 'SAS', PHO: 'PHX', BRK: 'BKN', WSH: 'WAS', UTAH: 'UTA' },
         nfl: { WSH: 'WAS', LA: 'LAR', JAC: 'JAX', ARZ: 'ARI', BLT: 'BAL', CLV: 'CLE', HST: 'HOU', SL: 'LAR' },
-        nhl: { LA: 'LAK', NJ: 'NJD', SJ: 'SJS', TB: 'TBL', UTAH: 'UTA', MON: 'MTL', NAS: 'NSH', WAS: 'WSH' }
+        nhl: { LA: 'LAK', NJ: 'NJD', SJ: 'SJS', TB: 'TBL', UTAH: 'UTA', MON: 'MTL', NAS: 'NSH', WAS: 'WSH' },
+        ncaab: { CONN: 'UCONN', KAN: 'KU', ALA: 'BAMA' }
     };
 
     // Session state keyed by `${league}:${abbrA}:${abbrB}`
@@ -79,7 +91,7 @@
 
     function resolveLeague(league, teamA) {
         const raw = String(league || (teamA && teamA.league) || 'nba').toLowerCase();
-        if (raw === 'nfl' || raw === 'nhl') return raw;
+        if (raw === 'nfl' || raw === 'nhl' || raw === 'ncaab') return raw;
         return 'nba';
     }
 
@@ -262,6 +274,24 @@
                 meanA = ratingBaseA * 0.99;
                 meanB = ratingBaseB * 0.99;
             }
+        } else if (league === 'ncaab') {
+            const offA = toFiniteNum(teamA.off_rating) ?? toFiniteNum(kmA.splits.ppg) ?? toFiniteNum(kmA.splits.off_rtg) ?? 74.5;
+            const defA = toFiniteNum(teamA.def_rating) ?? toFiniteNum(kmA.splits.opp_ppg) ?? toFiniteNum(kmA.splits.def_rtg) ?? 74.5;
+            const offB = toFiniteNum(teamB.off_rating) ?? toFiniteNum(kmB.splits.ppg) ?? toFiniteNum(kmB.splits.off_rtg) ?? 74.5;
+            const defB = toFiniteNum(teamB.def_rating) ?? toFiniteNum(kmB.splits.opp_ppg) ?? toFiniteNum(kmB.splits.def_rtg) ?? 74.5;
+
+            const ppgA = toFiniteNum(kmA.splits.ppg) ?? offA;
+            const oppA = toFiniteNum(kmA.splits.opp_ppg) ?? defA;
+            const ppgB = toFiniteNum(kmB.splits.ppg) ?? offB;
+            const oppB = toFiniteNum(kmB.splits.opp_ppg) ?? defB;
+
+            const effMeanA = (offA + defB) / 2;
+            const effMeanB = (offB + defA) / 2;
+            const ppgMeanA = (ppgA + oppB) / 2;
+            const ppgMeanB = (ppgB + oppA) / 2;
+
+            meanA = (effMeanA + ppgMeanA) / 2;
+            meanB = (effMeanB + ppgMeanB) / 2;
         } else if (league === 'nfl') {
             const ppgA = toFiniteNum(teamA.ppg) ?? toFiniteNum(kmA.splits.ppg) ?? 22.5;
             const oppA = toFiniteNum(teamA.opp_ppg) ?? toFiniteNum(kmA.splits.opp_ppg) ?? 22.5;
@@ -334,10 +364,13 @@
         let scoreA = Math.max(0, Math.round(randomNormal(baseMeans.meanA, cfg.stdDev, rand)));
         let scoreB = Math.max(0, Math.round(randomNormal(baseMeans.meanB, cfg.stdDev, rand)));
 
-        // Floor realistic NBA minimum to keep Gaussian tails plausible
+        // Floor realistic basketball minimum to keep Gaussian tails plausible
         if (league === 'nba') {
             scoreA = Math.max(72, scoreA);
             scoreB = Math.max(72, scoreB);
+        } else if (league === 'ncaab') {
+            scoreA = Math.max(42, scoreA);
+            scoreB = Math.max(42, scoreB);
         }
 
         let wentToOt = false;
@@ -354,8 +387,9 @@
                 if (aWinsOt) scoreA += 3;
                 else scoreB += 3;
             } else {
-                const otPtsWinner = 9 + Math.floor(rand() * 5);
-                const otPtsLoser = Math.max(4, otPtsWinner - (1 + Math.floor(rand() * 5)));
+                const otBase = league === 'ncaab' ? 7 : 9;
+                const otPtsWinner = otBase + Math.floor(rand() * 5);
+                const otPtsLoser = Math.max(3, otPtsWinner - (1 + Math.floor(rand() * 4)));
                 if (aWinsOt) {
                     scoreA += otPtsWinner;
                     scoreB += otPtsLoser;
@@ -626,6 +660,11 @@
                 function (star, abbr) { return `${star} snaps a top-shelf wrist shot — ${abbr} lights the lamp`; },
                 function (star, abbr) { return `${star} threads a one-timer on the power play — ${abbr} scores`; },
                 function (star, abbr) { return `${star} buries a breakaway backhander — ${abbr} takes control`; }
+            ],
+            ncaab: [
+                function (star, abbr) { return `${star} drills a deep 3 from the logo — ${abbr} ignites the crowd`; },
+                function (star, abbr) { return `${star} finishes in transition to electrify the student section — ${abbr} surges`; },
+                function (star, abbr) { return `${star} hits back-to-back mid-range jumpers — ${abbr} extends the lead`; }
             ]
         };
         const verbs = verbsByLeague[resolvedLeague] || verbsByLeague.nba;
