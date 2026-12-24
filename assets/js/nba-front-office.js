@@ -2178,6 +2178,15 @@
         if (selectedTeam) {
             renderDossierOutlookSection(selectedTeam);
         }
+
+        const openCompareModal = document.getElementById('front-office-compare-modal');
+        if (openCompareModal && !openCompareModal.classList.contains('hidden')) {
+            const cmpA = allTeams.find(function (t) { return t.team_abbr === compareAbbrA; });
+            const cmpB = allTeams.find(function (t) { return t.team_abbr === compareAbbrB; });
+            if (cmpA && cmpB) {
+                renderComparatorSimulator(cmpA, cmpB, findLiveMatchupForPair(cmpA, cmpB));
+            }
+        }
     }
 
     async function detectNbaQuotaTier() {
@@ -3066,6 +3075,9 @@
                     '<!-- 3. Side-by-Side Quant Tale of the Tape -->' +
                     '<div id="compare-tale-of-tape" class="space-y-4"></div>' +
 
+                    '<!-- 3B. Quant Matchup Simulator -->' +
+                    '<div id="compare-simulator-slot"></div>' +
+
                     '<!-- 4. 1-Click Terminal AI Matchup Breakdown -->' +
                     '<div class="bg-black/60 border border-cyanAccent/35 rounded-2xl p-4 sm:p-5 space-y-3 shadow-[0_0_28px_rgba(6,182,212,0.14)]">' +
                         '<div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">' +
@@ -3360,6 +3372,24 @@
                 }
             });
         });
+
+        renderComparatorSimulator(teamA, teamB, liveMatchup);
+    }
+
+    function renderComparatorSimulator(teamA, teamB, liveMatchup) {
+        const simSlot = document.getElementById('compare-simulator-slot');
+        if (!simSlot || !teamA || !teamB) return;
+        if (typeof window.renderMatchupSimulator !== 'function') return;
+        const isOperator = Boolean(activeQuotaState && (activeQuotaState.isOperator || activeQuotaState.tier === 'operator'));
+        window.renderMatchupSimulator(
+            simSlot,
+            teamA.league || activeLeague,
+            teamA,
+            teamB,
+            liveMatchup || null,
+            isOperator,
+            { userEmail: (activeQuotaState && activeQuotaState.email) || '' }
+        );
     }
 
     function appendCompareStreamNode(htmlContent) {
@@ -3597,6 +3627,9 @@
     }
 
     function closeMatchupComparator() {
+        if (typeof window.stopMatchupSimulatorAnimation === 'function') {
+            window.stopMatchupSimulatorAnimation();
+        }
         const modal = document.getElementById('front-office-compare-modal');
         if (!modal) return;
         modal.classList.add('opacity-0');
