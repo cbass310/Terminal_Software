@@ -26,14 +26,18 @@ import {
 } from 'lucide-react';
 import {
   Account,
+  MembershipSubscription,
   MerchantRule,
   PropertyAsset,
   SplitItem,
+  SubscriptionBillingCycle,
   Transaction,
 } from '../types/finance';
 import {
+  advanceRenewalDate,
   computeTransactionsMonthlySummary,
   detectPotentialDuplicatePairs,
+  findMatchingSubscriptionForTransaction,
   formatTransactionDateGroupLabel,
   formatYearMonthLong,
   formatYearMonthShort,
@@ -70,13 +74,23 @@ interface TransactionsTabProps {
   categories: string[];
   rules: MerchantRule[];
   properties?: PropertyAsset[];
+  subscriptions?: MembershipSubscription[];
   initialPropertyFilter?: string;
   dismissedDuplicatePairs?: string[];
-  onUpdateTransaction: (updated: Transaction, createRule?: boolean) => void;
+  onUpdateTransaction: (
+    updated: Transaction,
+    createRule?: boolean,
+    subscriptionOpts?: { billingCycle: SubscriptionBillingCycle; nextRenewalDate: string }
+  ) => void;
   onDeleteTransaction?: (txId: string) => void;
   onBulkRecategorize: (txIds: string[], newCategory: string, createRules: boolean) => void;
-  onAddTransaction: (tx: Omit<Transaction, 'id'>) => void;
+  onAddTransaction: (
+    tx: Omit<Transaction, 'id'>,
+    subscriptionOpts?: { billingCycle: SubscriptionBillingCycle; nextRenewalDate: string }
+  ) => void;
   onTrackAsSubscription?: (tx: Transaction) => void;
+  onUntrackSubscription?: (tx: Transaction) => void;
+  onViewSubscription?: (sub?: MembershipSubscription) => void;
   onMergeDuplicatePair?: (
     keepTxId: string,
     removeTxId: string,
@@ -92,6 +106,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   categories,
   rules,
   properties = [],
+  subscriptions = [],
   initialPropertyFilter = 'ALL',
   dismissedDuplicatePairs = [],
   onUpdateTransaction,
@@ -99,6 +114,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   onBulkRecategorize,
   onAddTransaction,
   onTrackAsSubscription,
+  onUntrackSubscription,
+  onViewSubscription,
   onMergeDuplicatePair,
   onDismissDuplicatePair,
   onMergeAllExactDuplicates,
@@ -167,6 +184,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [detailBudgetMonth, setDetailBudgetMonth] = useState('');
   const [detailIsReimbursement, setDetailIsReimbursement] = useState(false);
   const [detailReimbursementNote, setDetailReimbursementNote] = useState('');
+  const [detailIsSubscription, setDetailIsSubscription] = useState(false);
+  const [detailSubCycle, setDetailSubCycle] = useState<SubscriptionBillingCycle>('monthly');
+  const [detailSubNextDate, setDetailSubNextDate] = useState('');
+  const [detailSubDateManual, setDetailSubDateManual] = useState(false);
   const [detailError, setDetailError] = useState('');
 
   // Split modal state
@@ -187,6 +208,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [newTxBudgetMonth, setNewTxBudgetMonth] = useState('');
   const [newTxIsReimbursement, setNewTxIsReimbursement] = useState(false);
   const [newTxReimbursementNote, setNewTxReimbursementNote] = useState('');
+  const [newTxIsSubscription, setNewTxIsSubscription] = useState(false);
+  const [newTxSubCycle, setNewTxSubCycle] = useState<SubscriptionBillingCycle>('monthly');
+  const [newTxSubNextDate, setNewTxSubNextDate] = useState(() =>
+    advanceRenewalDate('2026-12-06', 'monthly')
+  );
+  const [newTxSubDateManual, setNewTxSubDateManual] = useState(false);
   const [newTxError, setNewTxError] = useState('');
 
   // Compact row action popover menu (portalized to body so never clipped by table overflow)
@@ -526,6 +553,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       startAsReimbursement && getBudgetCategoryMeta(tx.category).kind === 'income'
         ? expenseCategories[0] || 'Dining Out'
         : tx.category;
+    const matchedSub = findMatchingSubscriptionForTransaction(tx, subscriptions);
+    const initialCycle: SubscriptionBillingCycle = matchedSub?.billingCycle || 'monthly';
 
     setDetailTarget(tx);
     setDetailDate(tx.date);
@@ -539,6 +568,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     setDetailBudgetMonth(tx.budgetMonth || txDateMonth);
     setDetailIsReimbursement(startAsReimbursement);
     setDetailReimbursementNote(tx.reimbursementNote || '');
+    setDetailIsSubscription(
+      tx.isSubscription === true || (tx.isSubscription !== false && Boolean(matchedSub))
+    );
+    setDetailSubCycle(initialCycle);
+    setDetailSubNextDate(
+      matchedSub?.nextRenewalDate || advanceRenewalDate(tx.date, initialCycle)
+    );
+    setDetailSubDateManual(Boolean(matchedSub?.nextRenewalDate));
     setDetailError('');
   };
 
@@ -562,22 +599,36 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         ? detailBudgetMonth
         : undefined;
     const isReimb = detailType === 'income' && detailIsReimbursement;
+    const resolvedSubNext =
+      detailSubNextDate || advanceRenewalDate(effectiveDate, detailSubCycle);
+    const isSubActive =
+      detailIsSubscription &&
+      detailType === 'expense' &&
+      normalizeCategoryKey(detailCategory || detailTarget.category) !== 'transfer';
 
-    onUpdateTransaction({
-      ...detailTarget,
-      date: effectiveDate,
-      cleanMerchant: detailMerchant.trim(),
-      rawDescription: detailRaw.trim() || detailMerchant.trim().toUpperCase(),
-      category: detailCategory || detailTarget.category,
-      type: detailType,
-      amount: Number(amt.toFixed(2)),
-      accountId: targetAcc ? targetAcc.id : detailTarget.accountId,
-      accountName: targetAcc ? targetAcc.name : detailTarget.accountName,
-      propertyId: detailPropertyId || undefined,
-      budgetMonth: cleanedBudgetMonth,
-      isReimbursement: isReimb ? true : undefined,
-      reimbursementNote: isReimb && detailReimbursementNote.trim() ? detailReimbursementNote.trim() : undefined,
-    });
+    onUpdateTransaction(
+      {
+        ...detailTarget,
+        date: effectiveDate,
+        cleanMerchant: detailMerchant.trim(),
+        rawDescription: detailRaw.trim() || detailMerchant.trim().toUpperCase(),
+        category: detailCategory || detailTarget.category,
+        type: detailType,
+        amount: Number(amt.toFixed(2)),
+        accountId: targetAcc ? targetAcc.id : detailTarget.accountId,
+        accountName: targetAcc ? targetAcc.name : detailTarget.accountName,
+        propertyId: detailPropertyId || undefined,
+        budgetMonth: cleanedBudgetMonth,
+        isReimbursement: isReimb ? true : undefined,
+        reimbursementNote: isReimb && detailReimbursementNote.trim() ? detailReimbursementNote.trim() : undefined,
+        isSubscription: isSubActive ? true : false,
+        subscriptionId: isSubActive ? detailTarget.subscriptionId : undefined,
+      },
+      undefined,
+      isSubActive
+        ? { billingCycle: detailSubCycle, nextRenewalDate: resolvedSubNext }
+        : undefined
+    );
     setDetailTarget(null);
   };
 
@@ -603,21 +654,33 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       newTxBudgetMonth && /^\d{4}-\d{2}$/.test(newTxBudgetMonth) && newTxBudgetMonth !== dateMonth
         ? newTxBudgetMonth
         : undefined;
+    const isSubActive =
+      newTxIsSubscription &&
+      newTxType === 'expense' &&
+      normalizeCategoryKey(resolvedCategory) !== 'transfer';
+    const resolvedSubNext =
+      newTxSubNextDate || advanceRenewalDate(newTxDate, newTxSubCycle);
 
-    onAddTransaction({
-      date: newTxDate,
-      cleanMerchant: newTxMerchant.trim(),
-      rawDescription: newTxRaw.trim() || newTxMerchant.trim().toUpperCase(),
-      amount: Number(amt.toFixed(2)),
-      type: newTxType,
-      category: resolvedCategory,
-      accountId: targetAcc.id,
-      accountName: targetAcc.name,
-      propertyId: newTxPropertyId || undefined,
-      budgetMonth: cleanedBudgetMonth,
-      isReimbursement: isReimb ? true : undefined,
-      reimbursementNote: isReimb && newTxReimbursementNote.trim() ? newTxReimbursementNote.trim() : undefined,
-    });
+    onAddTransaction(
+      {
+        date: newTxDate,
+        cleanMerchant: newTxMerchant.trim(),
+        rawDescription: newTxRaw.trim() || newTxMerchant.trim().toUpperCase(),
+        amount: Number(amt.toFixed(2)),
+        type: newTxType,
+        category: resolvedCategory,
+        accountId: targetAcc.id,
+        accountName: targetAcc.name,
+        propertyId: newTxPropertyId || undefined,
+        budgetMonth: cleanedBudgetMonth,
+        isReimbursement: isReimb ? true : undefined,
+        reimbursementNote: isReimb && newTxReimbursementNote.trim() ? newTxReimbursementNote.trim() : undefined,
+        isSubscription: isSubActive ? true : undefined,
+      },
+      isSubActive
+        ? { billingCycle: newTxSubCycle, nextRenewalDate: resolvedSubNext }
+        : undefined
+    );
     setNewTxMerchant('');
     setNewTxRaw('');
     setNewTxAmount('');
@@ -625,6 +688,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     setNewTxBudgetMonth('');
     setNewTxIsReimbursement(false);
     setNewTxReimbursementNote('');
+    setNewTxIsSubscription(false);
+    setNewTxSubCycle('monthly');
+    setNewTxSubDateManual(false);
+    setNewTxSubNextDate(advanceRenewalDate(newTxDate, 'monthly'));
     setNewTxError('');
     setShowAddModal(false);
   };
@@ -1259,6 +1326,26 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                 </button>
                               );
                             })()}
+                            {(() => {
+                              const matchedSub = findMatchingSubscriptionForTransaction(tx, subscriptions);
+                              const showSubBadge =
+                                tx.isSubscription === true ||
+                                (tx.isSubscription !== false && Boolean(matchedSub));
+                              return showSubBadge ? (
+                                <span
+                                  data-testid="tx-subscription-badge"
+                                  title={
+                                    matchedSub
+                                      ? `Subscription (${matchedSub.billingCycle}) · Next renewal ${matchedSub.nextRenewalDate}`
+                                      : 'Marked as Subscription'
+                                  }
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60 shrink-0"
+                                >
+                                  <Repeat className="w-2.5 h-2.5 shrink-0" />
+                                  <span>Subscription</span>
+                                </span>
+                              ) : null;
+                            })()}
                             {normalizeCategoryKey(tx.category) === 'transfer' &&
                               (() => {
                                 const linkedAcc = accounts.find((a) => a.id === tx.accountId);
@@ -1554,6 +1641,21 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           {linkedProperty.name}
                         </span>
                       )}
+                      {(() => {
+                        const matchedSub = findMatchingSubscriptionForTransaction(tx, subscriptions);
+                        const showSubBadge =
+                          tx.isSubscription === true ||
+                          (tx.isSubscription !== false && Boolean(matchedSub));
+                        return showSubBadge ? (
+                          <span
+                            data-testid="mobile-tx-subscription-badge"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 font-semibold border border-teal-200/70 dark:border-teal-800/60"
+                          >
+                            <Repeat className="w-2.5 h-2.5 shrink-0" />
+                            <span>Subscription</span>
+                          </span>
+                        ) : null;
+                      })()}
                     </div>
 
                     <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100 dark:border-zinc-800/80">
@@ -2010,6 +2112,70 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               />
             </div>
 
+            {newTxType === 'expense' && normalizeCategoryKey(newTxCategory) !== 'transfer' && (
+              <div className="p-3 rounded-lg bg-teal-50/70 dark:bg-teal-950/25 border border-teal-200 dark:border-teal-800/60 space-y-2.5">
+                <label className="flex items-start gap-2 text-xs font-semibold text-teal-900 dark:text-teal-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    data-testid="add-tx-subscription-checkbox"
+                    checked={newTxIsSubscription}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setNewTxIsSubscription(checked);
+                      if (checked && !newTxSubDateManual) {
+                        setNewTxSubNextDate(advanceRenewalDate(newTxDate, newTxSubCycle));
+                      }
+                    }}
+                    className="mt-0.5 rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
+                  />
+                  <span>
+                    Mark as Subscription (auto-add to Subscriptions tab)
+                  </span>
+                </label>
+
+                {newTxIsSubscription && (
+                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                    <div>
+                      <label className="block text-[11px] font-medium text-teal-900 dark:text-teal-200 mb-1">
+                        Billing Cycle
+                      </label>
+                      <select
+                        data-testid="add-tx-sub-cycle-select"
+                        value={newTxSubCycle}
+                        onChange={(e) => {
+                          const nextCycle = e.target.value as SubscriptionBillingCycle;
+                          setNewTxSubCycle(nextCycle);
+                          if (!newTxSubDateManual) {
+                            setNewTxSubNextDate(advanceRenewalDate(newTxDate, nextCycle));
+                          }
+                        }}
+                        className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-zinc-900 border border-teal-200 dark:border-teal-800 rounded text-slate-900 dark:text-zinc-100"
+                      >
+                        <option value="monthly">Monthly</option>
+                        <option value="quarterly">Quarterly</option>
+                        <option value="annual">Annual</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-teal-900 dark:text-teal-200 mb-1">
+                        Next Renewal Date
+                      </label>
+                      <input
+                        type="date"
+                        data-testid="add-tx-sub-next-date-input"
+                        value={newTxSubNextDate}
+                        onChange={(e) => {
+                          setNewTxSubNextDate(e.target.value);
+                          setNewTxSubDateManual(true);
+                        }}
+                        className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-zinc-900 border border-teal-200 dark:border-teal-800 rounded text-slate-900 dark:text-zinc-100"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {newTxError && (
               <div className="text-xs text-red-600 dark:text-[#FF3355] font-medium">
                 {newTxError}
@@ -2332,6 +2498,75 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
               />
             </div>
+
+            {(detailType === 'expense' || detailIsSubscription) &&
+              normalizeCategoryKey(detailCategory) !== 'transfer' && (
+                <div className="p-3 rounded-lg bg-teal-50/70 dark:bg-teal-950/25 border border-teal-200 dark:border-teal-800/60 space-y-2.5">
+                  <label className="flex items-start gap-2 text-xs font-semibold text-teal-900 dark:text-teal-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      data-testid="detail-tx-subscription-checkbox"
+                      checked={detailIsSubscription}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setDetailIsSubscription(checked);
+                        if (checked && !detailSubDateManual) {
+                          setDetailSubNextDate(
+                            advanceRenewalDate(detailDate || detailTarget.date, detailSubCycle)
+                          );
+                        }
+                      }}
+                      className="mt-0.5 rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
+                    />
+                    <span>
+                      Mark as Subscription (auto-add to Subscriptions tab)
+                    </span>
+                  </label>
+
+                  {detailIsSubscription && (
+                    <div className="grid grid-cols-2 gap-2.5 pt-1">
+                      <div>
+                        <label className="block text-[11px] font-medium text-teal-900 dark:text-teal-200 mb-1">
+                          Billing Cycle
+                        </label>
+                        <select
+                          data-testid="detail-tx-sub-cycle-select"
+                          value={detailSubCycle}
+                          onChange={(e) => {
+                            const nextCycle = e.target.value as SubscriptionBillingCycle;
+                            setDetailSubCycle(nextCycle);
+                            if (!detailSubDateManual) {
+                              setDetailSubNextDate(
+                                advanceRenewalDate(detailDate || detailTarget.date, nextCycle)
+                              );
+                            }
+                          }}
+                          className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-[#0B111E] border border-teal-200 dark:border-teal-800 rounded text-[#0F172A] dark:text-slate-100"
+                        >
+                          <option value="monthly">Monthly</option>
+                          <option value="quarterly">Quarterly</option>
+                          <option value="annual">Annual</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-medium text-teal-900 dark:text-teal-200 mb-1">
+                          Next Renewal Date
+                        </label>
+                        <input
+                          type="date"
+                          data-testid="detail-tx-sub-next-date-input"
+                          value={detailSubNextDate}
+                          onChange={(e) => {
+                            setDetailSubNextDate(e.target.value);
+                            setDetailSubDateManual(true);
+                          }}
+                          className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-[#0B111E] border border-teal-200 dark:border-teal-800 rounded text-[#0F172A] dark:text-slate-100"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
             {detailError && (
               <div className="text-xs text-red-600 dark:text-[#EF4444] font-medium">
@@ -2679,6 +2914,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             const txDateMonth = (tx.date || '').slice(0, 7);
             const hasBudgetOverride = Boolean(tx.budgetMonth && tx.budgetMonth !== txDateMonth);
             const ruleActive = hasRuleForMerchant(tx.cleanMerchant, tx.category);
+            const matchedSub = findMatchingSubscriptionForTransaction(tx, subscriptions);
+            const isTrackedSub =
+              tx.isSubscription === true ||
+              (tx.isSubscription !== false && Boolean(matchedSub));
 
             return (
               <div
@@ -2730,20 +2969,61 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       </button>
                     )}
 
-                    {onTrackAsSubscription && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        data-testid="track-subscription-btn"
-                        onClick={() => {
-                          onTrackAsSubscription(tx);
-                          setOpenActionMenu(null);
-                        }}
-                        className="w-full px-3 py-2 text-left flex items-center gap-2.5 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                      >
-                        <Repeat className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-                        <span>Track as Subscription</span>
-                      </button>
+                    {isTrackedSub ? (
+                      <>
+                        {onViewSubscription && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            data-testid="view-subscription-btn"
+                            onClick={() => {
+                              onViewSubscription(matchedSub);
+                              setOpenActionMenu(null);
+                            }}
+                            className="w-full px-3 py-2 text-left flex items-center gap-2.5 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 transition-colors cursor-pointer"
+                          >
+                            <Repeat className="w-3.5 h-3.5 shrink-0" />
+                            <span>View in Subscriptions</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          role="menuitem"
+                          data-testid="remove-subscription-tag-btn"
+                          onClick={() => {
+                            if (onUntrackSubscription) {
+                              onUntrackSubscription(tx);
+                            } else {
+                              onUpdateTransaction({
+                                ...tx,
+                                isSubscription: false,
+                                subscriptionId: undefined,
+                              });
+                            }
+                            setOpenActionMenu(null);
+                          }}
+                          className="w-full px-3 py-2 text-left flex items-center gap-2.5 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                          <span>Remove Subscription Tag</span>
+                        </button>
+                      </>
+                    ) : (
+                      onTrackAsSubscription && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          data-testid="track-subscription-btn"
+                          onClick={() => {
+                            onTrackAsSubscription(tx);
+                            setOpenActionMenu(null);
+                          }}
+                          className="w-full px-3 py-2 text-left flex items-center gap-2.5 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                        >
+                          <Repeat className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                          <span>Track as Subscription</span>
+                        </button>
+                      )
                     )}
                   </>
                 )}

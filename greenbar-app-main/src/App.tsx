@@ -37,6 +37,7 @@ import {
   PlanTier,
   PropertyAsset,
   QALedgerBackupSnapshot,
+  SubscriptionBillingCycle,
   Transaction,
   UserEntitlement,
 } from './types/finance';
@@ -77,6 +78,7 @@ import {
   removeTransactionReferencesFromDismissedPairs,
   renameBudgetCategoryCascade,
   revertAccountBalanceForDeletedTransaction,
+  upsertSubscriptionFromTransaction,
   type StripeCheckoutPlanInput,
 } from './utils/financeEngine';
 import {
@@ -409,6 +411,10 @@ export default function App() {
     return Array.from(merged);
   });
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
+  const [bannerAction, setBannerAction] = useState<{
+    label: string;
+    onClick: () => void;
+  } | null>(null);
   const [swUpdateVersion, setSwUpdateVersion] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
       const flagged = (window as unknown as { __greenbarUpdateReady?: string }).__greenbarUpdateReady;
@@ -454,15 +460,25 @@ export default function App() {
     };
   }, []);
 
-  const showToast = useCallback((msg: string) => {
-    setBannerMessage(msg);
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = setTimeout(() => {
-      setBannerMessage((prev) => (prev === msg ? null : prev));
-    }, 4500);
-  }, []);
+  const showToast = useCallback(
+    (msg: string, action?: { label: string; onClick: () => void }) => {
+      setBannerMessage(msg);
+      setBannerAction(action || null);
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = setTimeout(() => {
+        setBannerMessage((prev) => {
+          if (prev === msg) {
+            setBannerAction(null);
+            return null;
+          }
+          return prev;
+        });
+      }, 5500);
+    },
+    []
+  );
 
   const handleHydrateFromCloud = useCallback((payload: CloudVaultLedgerPayload) => {
     const nextHidden = Array.isArray(payload.hiddenBudgetCategories)
@@ -1012,7 +1028,40 @@ export default function App() {
     );
   };
 
-  const handleUpdateTransaction = (updated: Transaction, createRule?: boolean) => {
+  const handleUpdateTransaction = (
+    updatedInput: Transaction,
+    createRule?: boolean,
+    subscriptionOpts?: { billingCycle: SubscriptionBillingCycle; nextRenewalDate: string }
+  ) => {
+    let updated = updatedInput;
+    let subscriptionToastAction: { label: string; onClick: () => void } | undefined;
+    let subscriptionToastText: string | undefined;
+
+    if (updated.isSubscription && subscriptionOpts) {
+      const subRes = upsertSubscriptionFromTransaction({
+        tx: updated,
+        subscriptions,
+        billingCycle: subscriptionOpts.billingCycle,
+        nextRenewalDate: subscriptionOpts.nextRenewalDate,
+      });
+      setSubscriptions(subRes.subscriptions);
+      updated = {
+        ...updated,
+        isSubscription: true,
+        subscriptionId: subRes.subscription.id,
+      };
+      subscriptionToastText = subRes.created
+        ? `Added ${updated.cleanMerchant} to Subscriptions tab`
+        : `Updated ${updated.cleanMerchant} in Subscriptions tab`;
+      subscriptionToastAction = {
+        label: 'Edit',
+        onClick: () => {
+          setSubscriptionModalPrefill(subRes.subscription);
+          setIsSubscriptionModalOpen(true);
+        },
+      };
+    }
+
     const previousTx = transactions.find((t) => t.id === updated.id);
     if (previousTx) {
       setAccounts((prevAcc) =>
@@ -1058,13 +1107,18 @@ export default function App() {
         )
       );
       showToast(
-        `Created rule: Always categorize "${updated.cleanMerchant}" as ${updated.category}`
+        subscriptionToastText ||
+          `Created rule: Always categorize "${updated.cleanMerchant}" as ${updated.category}`,
+        subscriptionToastAction
       );
     } else {
       setTransactions((prev) =>
         prev.map((tx) => (tx.id === updated.id ? updated : tx))
       );
-      showToast(`Saved changes to ${updated.cleanMerchant}`);
+      showToast(
+        subscriptionToastText || `Saved changes to ${updated.cleanMerchant}`,
+        subscriptionToastAction
+      );
     }
     setAuditTriggerVersion((v) => v + 1);
 
@@ -1158,15 +1212,44 @@ export default function App() {
     showToast(`Updated ${txIds.length} transactions to ${newCategory}`);
   };
 
-  const handleAddTransaction = (newTx: Omit<Transaction, 'id'>) => {
-    const created: Transaction = {
+  const handleAddTransaction = (
+    newTx: Omit<Transaction, 'id'>,
+    subscriptionOpts?: { billingCycle: SubscriptionBillingCycle; nextRenewalDate: string }
+  ) => {
+    let created: Transaction = {
       ...newTx,
       id: `tx-${Date.now()}`,
     };
+    let subToastAction: { label: string; onClick: () => void } | undefined;
+    let subToastText: string | undefined;
+
+    if (created.isSubscription && subscriptionOpts) {
+      const subRes = upsertSubscriptionFromTransaction({
+        tx: created,
+        subscriptions,
+        billingCycle: subscriptionOpts.billingCycle,
+        nextRenewalDate: subscriptionOpts.nextRenewalDate,
+      });
+      setSubscriptions(subRes.subscriptions);
+      created = {
+        ...created,
+        isSubscription: true,
+        subscriptionId: subRes.subscription.id,
+      };
+      subToastText = `Added ${created.cleanMerchant} to Subscriptions tab`;
+      subToastAction = {
+        label: 'Edit',
+        onClick: () => {
+          setSubscriptionModalPrefill(subRes.subscription);
+          setIsSubscriptionModalOpen(true);
+        },
+      };
+    }
+
     setTransactions((prev) => [created, ...prev]);
     setAccounts((prevAcc) => applyAccountBalanceForAddedTransaction(prevAcc, created));
     setAuditTriggerVersion((v) => v + 1);
-    showToast(`Added transaction: ${created.cleanMerchant}`);
+    showToast(subToastText || `Added transaction: ${created.cleanMerchant}`, subToastAction);
   };
 
   const handleDeleteTransaction = (txId: string) => {
@@ -1328,18 +1411,57 @@ export default function App() {
   };
 
   const handleTrackTransactionAsSubscription = (tx: Transaction) => {
-    const nextRenewal = advanceRenewalDate(tx.date, 'monthly');
-    setSubscriptionModalPrefill({
-      name: tx.cleanMerchant,
-      amount: tx.amount,
-      billingCycle: 'monthly',
+    const cycle: SubscriptionBillingCycle = 'monthly';
+    const nextRenewal = advanceRenewalDate(tx.date, cycle);
+    const subRes = upsertSubscriptionFromTransaction({
+      tx,
+      subscriptions,
+      billingCycle: cycle,
       nextRenewalDate: nextRenewal,
-      reminderDaysBefore: getDefaultReminderDaysForCycle('monthly'),
-      autoRenew: true,
-      status: 'active',
-      category: tx.category || 'Subscriptions',
     });
-    setIsSubscriptionModalOpen(true);
+    setSubscriptions(subRes.subscriptions);
+    setTransactions((prev) =>
+      prev.map((item) =>
+        item.id === tx.id
+          ? {
+              ...item,
+              isSubscription: true,
+              subscriptionId: subRes.subscription.id,
+            }
+          : item
+      )
+    );
+    showToast(
+      subRes.created
+        ? `Added ${tx.cleanMerchant} to Subscriptions tab`
+        : `Linked ${tx.cleanMerchant} to Subscriptions tab`,
+      {
+        label: 'Edit',
+        onClick: () => {
+          setSubscriptionModalPrefill(subRes.subscription);
+          setIsSubscriptionModalOpen(true);
+        },
+      }
+    );
+  };
+
+  const handleUntrackSubscriptionFromTransaction = (tx: Transaction) => {
+    setTransactions((prev) =>
+      prev.map((item) =>
+        item.id === tx.id
+          ? {
+              ...item,
+              isSubscription: false,
+              subscriptionId: undefined,
+            }
+          : item
+      )
+    );
+    showToast(`Removed Subscription tag from ${tx.cleanMerchant}`);
+  };
+
+  const handleViewSubscriptionInTab = (_sub?: MembershipSubscription) => {
+    setActiveTab('subscriptions');
   };
 
   const handleMergeAllExactDuplicates = () => {
@@ -2797,10 +2919,25 @@ export default function App() {
           {bannerMessage && (
             <div
               role="status"
-              className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#00A86B]/40 bg-white dark:bg-[#111A2E] text-xs font-semibold text-[#00A86B] dark:text-[#10B981] shadow-xl"
+              data-testid="app-toast-banner"
+              className="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-[#00A86B]/40 bg-white dark:bg-[#111A2E] text-xs font-semibold text-[#00A86B] dark:text-[#10B981] shadow-xl max-w-[calc(100vw-2rem)]"
             >
               <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>{bannerMessage}</span>
+              <span className="truncate">{bannerMessage}</span>
+              {bannerAction && (
+                <button
+                  type="button"
+                  data-testid="app-toast-action-btn"
+                  onClick={() => {
+                    bannerAction.onClick();
+                    setBannerMessage(null);
+                    setBannerAction(null);
+                  }}
+                  className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-[#00A86B] dark:text-[#10B981] underline font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/60 shrink-0 cursor-pointer"
+                >
+                  {bannerAction.label}
+                </button>
+              )}
             </div>
           )}
 
@@ -2839,6 +2976,7 @@ export default function App() {
                   categories={activeCategories}
                   rules={rules}
                   properties={properties}
+                  subscriptions={subscriptions}
                   initialPropertyFilter={transactionPropertyFilter}
                   dismissedDuplicatePairs={dismissedDuplicatePairs}
                   onUpdateTransaction={handleUpdateTransaction}
@@ -2846,6 +2984,8 @@ export default function App() {
                   onBulkRecategorize={handleBulkRecategorize}
                   onAddTransaction={handleAddTransaction}
                   onTrackAsSubscription={handleTrackTransactionAsSubscription}
+                  onUntrackSubscription={handleUntrackSubscriptionFromTransaction}
+                  onViewSubscription={handleViewSubscriptionInTab}
                   onMergeDuplicatePair={handleMergeDuplicatePair}
                   onDismissDuplicatePair={handleDismissDuplicatePair}
                   onMergeAllExactDuplicates={handleMergeAllExactDuplicates}

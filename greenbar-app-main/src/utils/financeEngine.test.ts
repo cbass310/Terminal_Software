@@ -2457,6 +2457,185 @@ test('Removing or renaming built-in categories (e.g. Rent) persists across simul
   assert.equal(Number.isNaN(healthEmpty.budgetHealthPercent), false);
 });
 
+test('v1.2.4 Unclamped credits add into Remaining, clamp bar width cleanly, and expose live nextMonthCarryover preview', async () => {
+  const { computeBudgetStatuses } = await import('./financeEngine');
+
+  const budgets: import('../types/finance.ts').BudgetCategory[] = [
+    {
+      id: 'b-shop',
+      category: 'Shopping',
+      monthlyLimit: 100,
+      rolloverEnabled: true,
+      allowPositiveRollover: true,
+      allowNegativeRollover: false,
+    },
+    {
+      id: 'b-dining',
+      category: 'Dining Out',
+      monthlyLimit: 200,
+      rolloverEnabled: false,
+      allowPositiveRollover: false,
+      allowNegativeRollover: true,
+    },
+    {
+      id: 'b-travel',
+      category: 'Travel',
+      monthlyLimit: 200,
+      rolloverEnabled: true,
+      allowPositiveRollover: true,
+      allowNegativeRollover: false,
+    },
+  ];
+
+  const txs: import('../types/finance.ts').Transaction[] = [
+    // Shopping: $40 spent, $60 refund -> rawNetSpent = -$20, remaining = $120, nextMonthCarryover = +$120
+    {
+      id: 't-shop-exp',
+      date: '2026-12-03',
+      rawDescription: 'TARGET',
+      cleanMerchant: 'Target',
+      amount: 40,
+      type: 'expense',
+      category: 'Shopping',
+      accountId: 'acc-cc',
+      accountName: 'Chase Sapphire',
+    },
+    {
+      id: 't-shop-ref',
+      date: '2026-12-08',
+      rawDescription: 'TARGET RETURN',
+      cleanMerchant: 'Target',
+      amount: 60,
+      type: 'income',
+      category: 'Shopping',
+      accountId: 'acc-cc',
+      accountName: 'Chase Sapphire',
+      isReimbursement: true,
+      reimbursementNote: 'Refund',
+    },
+    // Dining Out: $230 spent on $200 budget with negative rollover ON -> signedRemaining = -$30, nextMonthCarryover = -$30
+    {
+      id: 't-din-exp',
+      date: '2026-12-05',
+      rawDescription: 'STEAKHOUSE',
+      cleanMerchant: 'Steakhouse',
+      amount: 230,
+      type: 'expense',
+      category: 'Dining Out',
+      accountId: 'acc-cc',
+      accountName: 'Chase Sapphire',
+    },
+    // Travel: $0 spent, $50 credit on $200 limit -> remaining = $250
+    {
+      id: 't-trv-cred',
+      date: '2026-12-10',
+      rawDescription: 'AIRLINE CREDIT',
+      cleanMerchant: 'United Airlines',
+      amount: 50,
+      type: 'income',
+      category: 'Travel',
+      accountId: 'acc-cc',
+      accountName: 'Chase Sapphire',
+      isReimbursement: true,
+      reimbursementNote: 'Travel credit',
+    },
+  ];
+
+  const decStatuses = computeBudgetStatuses(budgets, txs, '2026-12');
+  const shop = decStatuses.find((b) => b.id === 'b-shop')!;
+  assert.equal(shop.grossSpent, 40);
+  assert.equal(shop.reimbursedAmount, 60);
+  assert.equal(shop.spent, 0);
+  assert.equal(shop.rawNetSpent, -20);
+  assert.equal(shop.remaining, 120);
+  assert.equal(shop.signedRemaining, 120);
+  assert.equal(shop.percentUsed, 0); // Safe 0% bar width
+  assert.equal(shop.colorState, 'emerald');
+  assert.equal(shop.nextMonthCarryover, 120);
+
+  const dining = decStatuses.find((b) => b.id === 'b-dining')!;
+  assert.equal(dining.remaining, 0);
+  assert.equal(dining.signedRemaining, -30);
+  assert.equal(dining.overBy, 30);
+  assert.equal(dining.nextMonthCarryover, -30);
+
+  const travel = decStatuses.find((b) => b.id === 'b-travel')!;
+  assert.equal(travel.remaining, 250);
+  assert.equal(travel.signedRemaining, 250);
+  assert.equal(travel.percentUsed, 0);
+  assert.equal(travel.nextMonthCarryover, 250);
+
+  // Confirm Jan 2027 inherits those exact carryovers automatically
+  const janStatuses = computeBudgetStatuses(budgets, txs, '2027-01');
+  assert.equal(janStatuses.find((b) => b.id === 'b-shop')!.rolloverAmount, 120);
+  assert.equal(janStatuses.find((b) => b.id === 'b-dining')!.rolloverAmount, -30);
+  assert.equal(janStatuses.find((b) => b.id === 'b-travel')!.rolloverAmount, 250);
+});
+
+test('v1.2.4 Subscription tagging upserts cleanly into Subscriptions without duplicates and updates transaction badge match', async () => {
+  const {
+    upsertSubscriptionFromTransaction,
+    findMatchingSubscriptionForTransaction,
+    advanceRenewalDate,
+  } = await import('./financeEngine');
+
+  const tx: import('../types/finance.ts').Transaction = {
+    id: 'tx-spotify',
+    date: '2026-12-15',
+    rawDescription: 'SPOTIFY USA',
+    cleanMerchant: 'Spotify',
+    amount: 11.99,
+    type: 'expense',
+    category: 'Entertainment & Recreation',
+    accountId: 'acc-1',
+    accountName: 'Checking',
+  };
+
+  // 1. First tap ("Track as Subscription" or Edit modal toggle ON) creates the subscription
+  const first = upsertSubscriptionFromTransaction({
+    tx,
+    subscriptions: [],
+    billingCycle: 'monthly',
+    nextRenewalDate: advanceRenewalDate(tx.date, 'monthly'),
+  });
+  assert.equal(first.created, true);
+  assert.equal(first.subscriptions.length, 1);
+  assert.equal(first.subscription.name, 'Spotify');
+  assert.equal(first.subscription.amount, 11.99);
+  assert.equal(first.subscription.nextRenewalDate, '2027-01-15');
+  assert.equal(first.subscription.autoRenew, true);
+
+  const taggedTx: import('../types/finance.ts').Transaction = {
+    ...tx,
+    isSubscription: true,
+    subscriptionId: first.subscription.id,
+  };
+  assert.ok(findMatchingSubscriptionForTransaction(taggedTx, first.subscriptions));
+
+  // 2. Saving/clicking again updates existing entry instead of duplicating
+  const second = upsertSubscriptionFromTransaction({
+    tx: { ...taggedTx, amount: 12.99 },
+    subscriptions: first.subscriptions,
+    billingCycle: 'annual',
+    nextRenewalDate: advanceRenewalDate(tx.date, 'annual'),
+  });
+  assert.equal(second.created, false);
+  assert.equal(second.subscriptions.length, 1);
+  assert.equal(second.subscription.amount, 12.99);
+  assert.equal(second.subscription.billingCycle, 'annual');
+  assert.equal(second.subscription.nextRenewalDate, '2027-12-15');
+
+  // 3. Untagging a single transaction (`isSubscription: false`) hides the badge cleanly without deleting subscription
+  const untaggedTx: import('../types/finance.ts').Transaction = {
+    ...taggedTx,
+    isSubscription: false,
+    subscriptionId: undefined,
+  };
+  assert.equal(findMatchingSubscriptionForTransaction(untaggedTx, second.subscriptions), undefined);
+  assert.equal(second.subscriptions.length, 1);
+});
+
+
 
 
 

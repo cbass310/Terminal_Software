@@ -41,6 +41,8 @@ export interface Transaction {
   budgetMonth?: string; // optional YYYY-MM override for budgeting
   isReimbursement?: boolean; // when true on incoming tx, offsets expense category & monthly spending
   reimbursementNote?: string;
+  isSubscription?: boolean;
+  subscriptionId?: string;
 }
 
 export interface BudgetCategory {
@@ -178,10 +180,13 @@ export interface BudgetComputedStatus {
   rolloverAmount: number;
   effectiveLimit: number;
   spent: number; // net spent = Math.max(0, grossSpent - reimbursedAmount) for expense categories
+  rawNetSpent?: number; // grossSpent - credits (unclamped)
   grossSpent?: number;
   reimbursedAmount?: number;
   netCredit?: number;
   remaining: number;
+  signedRemaining?: number; // effectiveLimit - rawNetSpent (unclamped)
+  nextMonthCarryover?: number; // live preview of carryover into next month
   overBy: number;
   percentUsed: number;
   colorState: 'emerald' | 'amber' | 'crimson';

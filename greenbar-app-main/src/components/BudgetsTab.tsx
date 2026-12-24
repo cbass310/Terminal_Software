@@ -260,6 +260,7 @@ interface DrilldownTarget {
   rolloverEnabled?: boolean;
   negativeRolloverEnabled?: boolean;
   rolloverAmount?: number;
+  nextMonthCarryover?: number;
 }
 
 export const BudgetsTab: React.FC<BudgetsTabProps> = ({
@@ -449,7 +450,9 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
         items: BudgetComputedStatus[];
         totalPlanned: number;
         totalEffectivePlanned: number;
+        rawTotalActual: number;
         totalActual: number;
+        totalCredits: number;
         totalRemaining: number;
       }
     >();
@@ -459,6 +462,10 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
       const groupName = meta.group === 'Income' ? 'Other' : meta.group;
       const groupDef = PREINSTALLED_BUDGET_GROUPS.find((g) => g.group === groupName);
       const groupIcon = groupDef?.icon || meta.icon || 'sparkles';
+      const itemRawNet = b.rawNetSpent ?? b.spent;
+      const itemSignedRemaining =
+        b.signedRemaining ?? Number((b.effectiveLimit - itemRawNet).toFixed(2));
+      const itemCredits = b.reimbursedAmount || 0;
 
       const existing = map.get(groupName);
       if (existing) {
@@ -467,9 +474,11 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
         existing.totalEffectivePlanned = Number(
           (existing.totalEffectivePlanned + b.effectiveLimit).toFixed(2)
         );
-        existing.totalActual = Number((existing.totalActual + b.spent).toFixed(2));
+        existing.rawTotalActual = Number((existing.rawTotalActual + itemRawNet).toFixed(2));
+        existing.totalActual = Math.max(0, existing.rawTotalActual);
+        existing.totalCredits = Number((existing.totalCredits + itemCredits).toFixed(2));
         existing.totalRemaining = Number(
-          (existing.totalEffectivePlanned - existing.totalActual).toFixed(2)
+          (existing.totalRemaining + itemSignedRemaining).toFixed(2)
         );
       } else {
         map.set(groupName, {
@@ -478,8 +487,10 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
           items: [b],
           totalPlanned: b.baseLimit,
           totalEffectivePlanned: b.effectiveLimit,
-          totalActual: b.spent,
-          totalRemaining: Number((b.effectiveLimit - b.spent).toFixed(2)),
+          rawTotalActual: itemRawNet,
+          totalActual: Math.max(0, itemRawNet),
+          totalCredits: itemCredits,
+          totalRemaining: itemSignedRemaining,
         });
       }
     }
@@ -537,20 +548,69 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
     [expenseBudgetStatuses]
   );
 
-  const budgetedActualExpenses = useMemo(
+  const budgetedRawNetExpenses = useMemo(
     () =>
       Number(
-        expenseBudgetStatuses.reduce((sum, b) => sum + b.spent, 0).toFixed(2)
+        expenseBudgetStatuses
+          .reduce((sum, b) => sum + (b.rawNetSpent ?? b.spent), 0)
+          .toFixed(2)
+      ),
+    [expenseBudgetStatuses]
+  );
+
+  const budgetedSignedRemainingSum = useMemo(
+    () =>
+      Number(
+        expenseBudgetStatuses
+          .reduce(
+            (sum, b) =>
+              sum +
+              (b.signedRemaining ?? Number((b.effectiveLimit - (b.rawNetSpent ?? b.spent)).toFixed(2))),
+            0
+          )
+          .toFixed(2)
       ),
     [expenseBudgetStatuses]
   );
 
   const totalActualExpenses = useMemo(
     () =>
-      Number(
-        (budgetedActualExpenses + unbudgetedSummary.totalUnbudgetedExpenses).toFixed(2)
+      Math.max(
+        0,
+        Number(
+          (budgetedRawNetExpenses + unbudgetedSummary.rawNetUnbudgetedExpenses).toFixed(2)
+        )
       ),
-    [budgetedActualExpenses, unbudgetedSummary.totalUnbudgetedExpenses]
+    [budgetedRawNetExpenses, unbudgetedSummary.rawNetUnbudgetedExpenses]
+  );
+
+  const totalExpensesRemaining = useMemo(
+    () =>
+      Number(
+        (budgetedSignedRemainingSum - unbudgetedSummary.rawNetUnbudgetedExpenses).toFixed(2)
+      ),
+    [budgetedSignedRemainingSum, unbudgetedSummary.rawNetUnbudgetedExpenses]
+  );
+
+  const totalMonthlyCredits = useMemo(
+    () =>
+      Number(
+        (
+          expenseBudgetStatuses.reduce((sum, b) => sum + (b.reimbursedAmount || 0), 0) +
+          (unbudgetedSummary.totalUnbudgetedCredits || 0)
+        ).toFixed(2)
+      ),
+    [expenseBudgetStatuses, unbudgetedSummary.totalUnbudgetedCredits]
+  );
+
+  const totalIncomingRollover = useMemo(
+    () =>
+      Number(
+        expenseBudgetStatuses
+          .reduce((sum, b) => sum + (b.rolloverAmount || 0), 0)
+          .toFixed(2)
+      ),
+    [expenseBudgetStatuses]
   );
 
   const goalContributions = useMemo(
@@ -612,10 +672,13 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
           grossSpent: statusObj.grossSpent,
           reimbursedAmount: statusObj.reimbursedAmount,
           netCredit: statusObj.netCredit,
-          remaining: Number((statusObj.effectiveLimit - statusObj.spent).toFixed(2)),
+          remaining:
+            statusObj.signedRemaining ??
+            Number((statusObj.effectiveLimit - (statusObj.rawNetSpent ?? statusObj.spent)).toFixed(2)),
           rolloverEnabled: statusObj.rolloverEnabled,
           negativeRolloverEnabled: statusObj.negativeRolloverEnabled,
           rolloverAmount: statusObj.rolloverAmount,
+          nextMonthCarryover: statusObj.nextMonthCarryover,
         },
         transactions: matchingTxs,
       };
@@ -808,7 +871,9 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
     // Expense rows
     for (const grp of groupedExpenseBudgets) {
       for (const b of grp.items) {
-        const signedRem = Number((b.effectiveLimit - b.spent).toFixed(2));
+        const signedRem =
+          b.signedRemaining ??
+          Number((b.effectiveLimit - (b.rawNetSpent ?? b.spent)).toFixed(2));
         rows.push([
           grp.group,
           b.category,
@@ -989,26 +1054,42 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
       ? 'crimson'
       : b.colorState;
     const isEditingLimit = editingLimitId === b.id;
-    const signedRemaining = Number((b.effectiveLimit - b.spent).toFixed(2));
+    const rawNet = b.rawNetSpent ?? b.spent;
+    const signedRemaining =
+      b.signedRemaining ?? Number((b.effectiveLimit - rawNet).toFixed(2));
     const isOver = signedRemaining < -0.005 || b.effectiveLimit < 0;
     const reimbursedAmt = b.reimbursedAmount || 0;
     const grossAmt = b.grossSpent ?? b.spent;
     const negRolloverOn = Boolean(b.allowNegativeRollover ?? b.negativeRolloverEnabled);
+    const prevMonthLabel = formatYearMonthShort(shiftYearMonth(selectedMonthPrefix, -1));
+    const nextMonthLabel = formatYearMonthShort(shiftYearMonth(selectedMonthPrefix, 1));
+    const nextCarryover = b.nextMonthCarryover ?? 0;
 
     const rolloverSubLabel =
       b.rolloverAmount < 0
-        ? `Base ${fmtCompact(b.baseLimit)} − ${fmtCompact(Math.abs(b.rolloverAmount))} prev. overage = ${
+        ? `Includes -${formatCurrency(Math.abs(b.rolloverAmount))} overage from ${prevMonthLabel} (${fmtCompact(b.baseLimit)} − ${fmtCompact(Math.abs(b.rolloverAmount))} = ${
             b.effectiveLimit <= 0 ? fmtCompact(0) : fmtCompact(b.effectiveLimit)
-          } available${b.effectiveLimit < 0 ? ` (${fmtCompact(b.effectiveLimit)} net)` : ''}`
+          } avail.)`
         : b.rolloverAmount > 0
-        ? `Base ${fmtCompact(b.baseLimit)} + ${fmtCompact(b.rolloverAmount)} rollover = ${fmtCompact(b.effectiveLimit)} available`
+        ? `Includes +${formatCurrency(b.rolloverAmount)} carryover from ${prevMonthLabel} (${fmtCompact(b.baseLimit)} + ${fmtCompact(b.rolloverAmount)} = ${fmtCompact(b.effectiveLimit)} avail.)`
         : null;
 
     const reimbursementSubLabel =
       reimbursedAmt > 0
-        ? `${fmtCompact(grossAmt)} spent − ${fmtCompact(reimbursedAmt)} reimbursed = ${fmtCompact(b.spent)} net${
-            (b.netCredit || 0) > 0 ? ` (+${fmtCompact(b.netCredit || 0)} credit)` : ''
+        ? `+${formatCurrency(reimbursedAmt)} credit included in remaining${
+            grossAmt > 0
+              ? ` (${fmtCompact(grossAmt)} spent − ${fmtCompact(reimbursedAmt)} credited)`
+              : ''
           }`
+        : null;
+
+    const nextCarryoverSubLabel =
+      meta.kind === 'expense' && (b.rolloverEnabled || negRolloverOn)
+        ? nextCarryover > 0
+          ? `Carryover to ${nextMonthLabel}: +${formatCurrency(nextCarryover)}`
+          : nextCarryover < 0
+          ? `Carryover to ${nextMonthLabel}: -${formatCurrency(Math.abs(nextCarryover))}`
+          : `Carryover to ${nextMonthLabel}: ${formatCurrency(0)}`
         : null;
 
     const remainingPillClass = isOver
@@ -1019,7 +1100,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
 
     const remainingText = isOver
       ? `-${formatCurrency(Math.abs(signedRemaining))}`
-      : formatCurrency(b.remaining);
+      : formatCurrency(signedRemaining);
 
     return (
       <div
@@ -1052,7 +1133,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                 </span>
                 {b.rolloverAmount > 0 && (
                   <span
-                    title={`Includes +${formatCurrency(b.rolloverAmount)} rollover from prior month`}
+                    title={`Includes +${formatCurrency(b.rolloverAmount)} rollover from ${prevMonthLabel}`}
                     className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-[#00A86B] dark:text-[#10B981]"
                   >
                     <RotateCcw className="w-2.5 h-2.5" />+{formatCurrency(b.rolloverAmount)}
@@ -1060,7 +1141,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                 )}
                 {b.rolloverAmount < 0 && (
                   <span
-                    title={`Includes -${formatCurrency(Math.abs(b.rolloverAmount))} overspend carryover from prior month`}
+                    title={`Includes -${formatCurrency(Math.abs(b.rolloverAmount))} overspend carryover from ${prevMonthLabel}`}
                     className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-[#EF4444]"
                   >
                     <RotateCcw className="w-2.5 h-2.5" />-{formatCurrency(Math.abs(b.rolloverAmount))}
@@ -1118,6 +1199,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
               {rolloverSubLabel && (
                 <div
                   data-testid={`rollover-sublabel-${normalizeCategoryKey(b.category).replace(/[^a-z0-9]+/g, '-')}`}
+                  title={rolloverSubLabel}
                   className={`text-[11px] mt-0.5 truncate ${
                     b.rolloverAmount < 0
                       ? 'text-red-600/90 dark:text-[#EF4444]/90'
@@ -1130,9 +1212,25 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
               {reimbursementSubLabel && (
                 <div
                   data-testid={`reimbursement-sublabel-${normalizeCategoryKey(b.category).replace(/[^a-z0-9]+/g, '-')}`}
+                  title={reimbursementSubLabel}
                   className="text-[11px] mt-0.5 text-sky-700 dark:text-sky-400 truncate"
                 >
                   {reimbursementSubLabel}
+                </div>
+              )}
+              {nextCarryoverSubLabel && (
+                <div
+                  data-testid={`next-carryover-sublabel-${normalizeCategoryKey(b.category).replace(/[^a-z0-9]+/g, '-')}`}
+                  title={nextCarryoverSubLabel}
+                  className={`text-[11px] mt-0.5 font-medium truncate ${
+                    nextCarryover > 0
+                      ? 'text-[#00A86B] dark:text-[#10B981]'
+                      : nextCarryover < 0
+                      ? 'text-amber-700 dark:text-red-400'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {nextCarryoverSubLabel}
                 </div>
               )}
             </div>
@@ -1325,7 +1423,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
             </div>
           </div>
 
-          {(rolloverSubLabel || reimbursementSubLabel) && (
+          {(rolloverSubLabel || reimbursementSubLabel || nextCarryoverSubLabel) && (
             <div className="space-y-0.5 text-[11px] leading-snug">
               {rolloverSubLabel && (
                 <div
@@ -1341,6 +1439,19 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
               {reimbursementSubLabel && (
                 <div className="text-sky-700 dark:text-sky-400">
                   {reimbursementSubLabel}
+                </div>
+              )}
+              {nextCarryoverSubLabel && (
+                <div
+                  className={`font-medium ${
+                    nextCarryover > 0
+                      ? 'text-[#00A86B] dark:text-[#10B981]'
+                      : nextCarryover < 0
+                      ? 'text-amber-700 dark:text-red-400'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {nextCarryoverSubLabel}
                 </div>
               )}
             </div>
@@ -2297,17 +2408,15 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                   </div>
                   <div
                     className={`text-right tabular-nums whitespace-nowrap flex justify-end ${
-                      totalEffectivePlannedExpenses - totalActualExpenses < -0.005
+                      totalExpensesRemaining < -0.005
                         ? 'text-red-600 dark:text-[#EF4444]'
                         : 'text-[#00A86B] dark:text-[#10B981]'
                     }`}
                   >
                     <span className="px-2">
-                      {totalEffectivePlannedExpenses - totalActualExpenses < -0.005
-                        ? `-${formatCurrency(
-                            Math.abs(totalEffectivePlannedExpenses - totalActualExpenses)
-                          )}`
-                        : formatCurrency(totalEffectivePlannedExpenses - totalActualExpenses)}
+                      {totalExpensesRemaining < -0.005
+                        ? `-${formatCurrency(Math.abs(totalExpensesRemaining))}`
+                        : formatCurrency(totalExpensesRemaining)}
                     </span>
                   </div>
                 </div>
@@ -2340,16 +2449,14 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                       </span>
                       <span
                         className={`font-bold whitespace-nowrap ${
-                          totalEffectivePlannedExpenses - totalActualExpenses < -0.005
+                          totalExpensesRemaining < -0.005
                             ? 'text-red-600 dark:text-[#EF4444]'
                             : 'text-[#00A86B] dark:text-[#10B981]'
                         }`}
                       >
-                        {totalEffectivePlannedExpenses - totalActualExpenses < -0.005
-                          ? `-${formatCurrency(
-                              Math.abs(totalEffectivePlannedExpenses - totalActualExpenses)
-                            )}`
-                          : formatCurrency(totalEffectivePlannedExpenses - totalActualExpenses)}
+                        {totalExpensesRemaining < -0.005
+                          ? `-${formatCurrency(Math.abs(totalExpensesRemaining))}`
+                          : formatCurrency(totalExpensesRemaining)}
                       </span>
                     </div>
                   </div>
@@ -2650,6 +2757,45 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                   </span>
                 </div>
               )}
+              {(totalIncomingRollover !== 0 || totalMonthlyCredits > 0) && (
+                <div className="pt-1.5 mt-1.5 border-t border-slate-100 dark:border-[#1E293B] space-y-1 text-[11px]">
+                  {totalIncomingRollover !== 0 && (
+                    <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                      <span>Prior-Mo. Carryover</span>
+                      <span
+                        className={`font-semibold ${
+                          totalIncomingRollover > 0
+                            ? 'text-[#00A86B] dark:text-[#10B981]'
+                            : 'text-red-600 dark:text-[#EF4444]'
+                        }`}
+                      >
+                        {totalIncomingRollover > 0 ? '+' : ''}
+                        {formatCurrency(totalIncomingRollover)}
+                      </span>
+                    </div>
+                  )}
+                  {totalMonthlyCredits > 0 && (
+                    <div className="flex items-center justify-between text-sky-700 dark:text-sky-400">
+                      <span>Credits / Paybacks Applied</span>
+                      <span className="font-semibold">+{formatCurrency(totalMonthlyCredits)}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300 font-semibold">
+                    <span>Expense Budget Remaining</span>
+                    <span
+                      className={
+                        totalExpensesRemaining < -0.005
+                          ? 'text-red-600 dark:text-[#EF4444]'
+                          : 'text-[#00A86B] dark:text-[#10B981]'
+                      }
+                    >
+                      {totalExpensesRemaining < -0.005
+                        ? `-${formatCurrency(Math.abs(totalExpensesRemaining))}`
+                        : formatCurrency(totalExpensesRemaining)}
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -2712,36 +2858,35 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                   Expenses
                 </span>
                 <span
+                  data-testid="summary-expenses-remaining"
                   className={`font-semibold tabular-nums ${
-                    totalEffectivePlannedExpenses - totalActualExpenses < -0.005
+                    totalExpensesRemaining < -0.005
                       ? 'text-red-600 dark:text-[#EF4444]'
                       : 'text-[#00A86B] dark:text-[#10B981]'
                   }`}
                 >
-                  {totalEffectivePlannedExpenses - totalActualExpenses < -0.005
-                    ? `${formatCurrency(
-                        Math.abs(totalEffectivePlannedExpenses - totalActualExpenses)
-                      )} over`
-                    : `${formatCurrency(
-                        totalEffectivePlannedExpenses - totalActualExpenses
-                      )} remaining`}
+                  {totalExpensesRemaining < -0.005
+                    ? `${formatCurrency(Math.abs(totalExpensesRemaining))} over`
+                    : `${formatCurrency(totalExpensesRemaining)} remaining`}
                 </span>
               </div>
               <div className="w-full h-2.5 bg-slate-100 dark:bg-[#0B111E] rounded-full overflow-hidden relative">
                 <div
                   className={`h-full rounded-full transition-all duration-500 ease-out ${
-                    totalActualExpenses > totalEffectivePlannedExpenses &&
-                    totalEffectivePlannedExpenses > 0
+                    totalExpensesRemaining < -0.005
                       ? 'bg-red-600 dark:bg-[#EF4444]'
                       : 'bg-[#00A86B] dark:bg-[#10B981]'
                   }`}
                   style={{
                     width: `${
                       totalEffectivePlannedExpenses > 0
-                        ? Math.min(
-                            100,
-                            Math.round(
-                              (totalActualExpenses / totalEffectivePlannedExpenses) * 100
+                        ? Math.max(
+                            0,
+                            Math.min(
+                              100,
+                              Math.round(
+                                (totalActualExpenses / totalEffectivePlannedExpenses) * 100
+                              )
                             )
                           )
                         : totalActualExpenses > 0
@@ -2764,6 +2909,11 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                 </span>
                 <span>{formatCurrency(totalEffectivePlannedExpenses)} planned</span>
               </div>
+              {totalMonthlyCredits > 0 && (
+                <div className="text-[11px] font-medium text-sky-700 dark:text-sky-400 tabular-nums">
+                  +{formatCurrency(totalMonthlyCredits)} credit included in remaining
+                </div>
+              )}
             </div>
 
             {/* Download CSV Button */}
@@ -3140,30 +3290,57 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                 )}
               </div>
 
-              {Boolean(activeDrilldown.target.rolloverAmount) && (
-                <div
-                  className={`text-[11px] font-medium ${
-                    (activeDrilldown.target.rolloverAmount || 0) < 0
-                      ? 'text-red-600 dark:text-[#EF4444]'
-                      : 'text-[#00A86B] dark:text-[#10B981]'
-                  }`}
-                >
-                  {(activeDrilldown.target.rolloverAmount || 0) < 0
-                    ? `Base ${fmtCompact(activeDrilldown.target.baseLimit ?? activeDrilldown.target.planned)} − ${fmtCompact(Math.abs(activeDrilldown.target.rolloverAmount || 0))} prev. overage = ${fmtCompact(activeDrilldown.target.planned)} available`
-                    : `Base ${fmtCompact(activeDrilldown.target.baseLimit ?? activeDrilldown.target.planned)} + ${fmtCompact(activeDrilldown.target.rolloverAmount || 0)} rollover = ${fmtCompact(activeDrilldown.target.planned)} available`}
-                </div>
-              )}
+              {Boolean(activeDrilldown.target.rolloverAmount) && (() => {
+                const prevMo = formatYearMonthShort(shiftYearMonth(selectedMonthPrefix, -1));
+                const rAmt = activeDrilldown.target.rolloverAmount || 0;
+                return (
+                  <div
+                    className={`text-[11px] font-medium ${
+                      rAmt < 0
+                        ? 'text-red-600 dark:text-[#EF4444]'
+                        : 'text-[#00A86B] dark:text-[#10B981]'
+                    }`}
+                  >
+                    {rAmt < 0
+                      ? `Includes -${formatCurrency(Math.abs(rAmt))} overage from ${prevMo} (Base ${fmtCompact(activeDrilldown.target.baseLimit ?? activeDrilldown.target.planned)} − ${fmtCompact(Math.abs(rAmt))} = ${fmtCompact(activeDrilldown.target.planned)} avail.)`
+                      : `Includes +${formatCurrency(rAmt)} carryover from ${prevMo} (Base ${fmtCompact(activeDrilldown.target.baseLimit ?? activeDrilldown.target.planned)} + ${fmtCompact(rAmt)} = ${fmtCompact(activeDrilldown.target.planned)} avail.)`}
+                  </div>
+                );
+              })()}
 
               {(activeDrilldown.target.reimbursedAmount || 0) > 0 && (
                 <div className="text-[11px] font-medium text-sky-700 dark:text-sky-400">
-                  {fmtCompact(activeDrilldown.target.grossSpent ?? activeDrilldown.target.actual)} spent −{' '}
-                  {fmtCompact(activeDrilldown.target.reimbursedAmount || 0)} reimbursed ={' '}
-                  {fmtCompact(activeDrilldown.target.actual)} net
-                  {(activeDrilldown.target.netCredit || 0) > 0
-                    ? ` (+${fmtCompact(activeDrilldown.target.netCredit || 0)} credit)`
+                  +{formatCurrency(activeDrilldown.target.reimbursedAmount || 0)} credit included in remaining
+                  {(activeDrilldown.target.grossSpent ?? 0) > 0
+                    ? ` (${fmtCompact(activeDrilldown.target.grossSpent || 0)} spent − ${fmtCompact(activeDrilldown.target.reimbursedAmount || 0)} credited)`
                     : ''}
                 </div>
               )}
+
+              {activeDrilldown.target.kind === 'expense' &&
+                (activeDrilldown.target.rolloverEnabled || activeDrilldown.target.negativeRolloverEnabled) && (() => {
+                  const nextMo = formatYearMonthShort(shiftYearMonth(selectedMonthPrefix, 1));
+                  const nextCarry = activeDrilldown.target.nextMonthCarryover ?? 0;
+                  return (
+                    <div
+                      data-testid="drawer-next-carryover-preview"
+                      className={`text-[11px] font-semibold ${
+                        nextCarry > 0
+                          ? 'text-[#00A86B] dark:text-[#10B981]'
+                          : nextCarry < 0
+                          ? 'text-amber-700 dark:text-red-400'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      Carryover to {nextMo}:{' '}
+                      {nextCarry > 0
+                        ? `+${formatCurrency(nextCarry)}`
+                        : nextCarry < 0
+                        ? `-${formatCurrency(Math.abs(nextCarry))}`
+                        : formatCurrency(0)}
+                    </div>
+                  );
+                })()}
             </div>
 
             {/* Matching Transactions List with Instant Recategorization & Merchant Rule Option */}

@@ -1465,6 +1465,8 @@ export function getUnbudgetedTransactionsForMonth(
   unbudgetedExpenseCategories: UnbudgetedCategorySummary[];
   unbudgetedIncomeCategories: UnbudgetedCategorySummary[];
   totalUnbudgetedExpenses: number;
+  rawNetUnbudgetedExpenses: number;
+  totalUnbudgetedCredits: number;
   totalUnbudgetedIncome: number;
 } {
   const hiddenSet = new Set(hiddenCategories.map((c) => normalizeCategoryKey(c)).filter(Boolean));
@@ -1559,14 +1561,16 @@ export function getUnbudgetedTransactionsForMonth(
     (a, b) => b.actualAmount - a.actualAmount
   );
 
-  // Sum unbudgeted gross minus unbudgeted reimbursements cleanly clamped at >= 0
+  // Sum unbudgeted gross minus unbudgeted reimbursements cleanly
   let totalGross = 0;
   let totalReimb = 0;
   for (const c of unbudgetedExpenseCategories) {
     totalGross += c.grossAmount;
     totalReimb += c.reimbursedAmount;
   }
-  const totalUnbudgetedExpenses = Math.max(0, Number((totalGross - totalReimb).toFixed(2)));
+  const rawNetUnbudgetedExpenses = Number((totalGross - totalReimb).toFixed(2));
+  const totalUnbudgetedExpenses = Math.max(0, rawNetUnbudgetedExpenses);
+  const totalUnbudgetedCredits = Number(totalReimb.toFixed(2));
   const totalUnbudgetedIncome = Number(
     unbudgetedIncomeCategories.reduce((s, c) => s + c.actualAmount, 0).toFixed(2)
   );
@@ -1575,6 +1579,8 @@ export function getUnbudgetedTransactionsForMonth(
     unbudgetedExpenseCategories,
     unbudgetedIncomeCategories,
     totalUnbudgetedExpenses,
+    rawNetUnbudgetedExpenses,
+    totalUnbudgetedCredits,
     totalUnbudgetedIncome,
   };
 }
@@ -1858,6 +1864,7 @@ export function computeBudgetStatuses(
     const calc = computeCategoryMonthRollover(b, currentMonthPrefix, transactions, budgets);
 
     const spent = calc.netSpent;
+    const rawNetSpent = calc.rawNetSpent;
     const rolloverAmount = calc.incomingCarryover;
     const effectiveLimit = calc.effectiveLimit;
 
@@ -1868,8 +1875,10 @@ export function computeBudgetStatuses(
         ? 100
         : 0;
     const percentUsed = Number(Math.max(0, rawPercent).toFixed(1));
-    const remaining = Math.max(0, Number((effectiveLimit - spent).toFixed(2)));
-    const overBy = spent > effectiveLimit ? Number((spent - effectiveLimit).toFixed(2)) : 0;
+    const signedRemaining = calc.remaining; // effectiveLimit - rawNetSpent (includes excess credits)
+    const remaining = Math.max(0, signedRemaining);
+    const overBy =
+      rawNetSpent > effectiveLimit ? Number((rawNetSpent - effectiveLimit).toFixed(2)) : 0;
 
     let colorState: 'emerald' | 'amber' | 'crimson' = 'emerald';
     if (meta.kind === 'income') {
@@ -1889,10 +1898,13 @@ export function computeBudgetStatuses(
       rolloverAmount,
       effectiveLimit,
       spent,
+      rawNetSpent,
       grossSpent: calc.grossSpent,
       reimbursedAmount: calc.credits,
       netCredit: calc.netCredit,
       remaining,
+      signedRemaining,
+      nextMonthCarryover: calc.nextMonthCarryover,
       overBy,
       percentUsed,
       colorState,
@@ -4448,6 +4460,128 @@ export function advanceRenewalDate(
   const targetDay = Math.min(baseDate.day, daysInTargetMonth);
 
   return `${targetYear}-${String(targetMonthIndex + 1).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`;
+}
+
+/**
+ * Normalizes a merchant / subscription name for duplicate-safe matching.
+ */
+export function normalizeSubscriptionMerchantKey(name: string): string {
+  return (name || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Finds the active (or linked) MembershipSubscription corresponding to a Transaction.
+ * Respects explicit `tx.isSubscription === false` opt-out.
+ */
+export function findMatchingSubscriptionForTransaction(
+  tx: Transaction,
+  subscriptions: MembershipSubscription[]
+): MembershipSubscription | undefined {
+  if (tx.isSubscription === false) return undefined;
+
+  if (tx.subscriptionId) {
+    const byId = subscriptions.find((s) => s.id === tx.subscriptionId);
+    if (byId && (byId.status === 'active' || tx.isSubscription)) {
+      return byId;
+    }
+  }
+
+  const txKey = normalizeSubscriptionMerchantKey(tx.cleanMerchant);
+  if (!txKey) return undefined;
+
+  return subscriptions.find(
+    (s) => s.status === 'active' && normalizeSubscriptionMerchantKey(s.name) === txKey
+  );
+}
+
+/**
+ * Upserts a MembershipSubscription from a transaction without creating duplicates.
+ * Matches existing entry by `tx.subscriptionId` or normalized merchant name.
+ */
+export function upsertSubscriptionFromTransaction(args: {
+  tx: Transaction;
+  subscriptions: MembershipSubscription[];
+  billingCycle?: SubscriptionBillingCycle;
+  nextRenewalDate?: string;
+}): {
+  subscriptions: MembershipSubscription[];
+  subscription: MembershipSubscription;
+  created: boolean;
+} {
+  const { tx, subscriptions } = args;
+  const txKey = normalizeSubscriptionMerchantKey(tx.cleanMerchant);
+  const existingIdx = subscriptions.findIndex(
+    (s) =>
+      (tx.subscriptionId && s.id === tx.subscriptionId) ||
+      (txKey && normalizeSubscriptionMerchantKey(s.name) === txKey)
+  );
+
+  const nowIso = new Date().toISOString();
+  const cleanAmount = Number(
+    (Number.isFinite(tx.amount) && tx.amount > 0 ? tx.amount : 0).toFixed(2)
+  );
+
+  if (existingIdx >= 0) {
+    const existing = subscriptions[existingIdx];
+    const resolvedCycle = args.billingCycle || existing.billingCycle || 'monthly';
+    const resolvedNextDate =
+      args.nextRenewalDate ||
+      existing.nextRenewalDate ||
+      advanceRenewalDate(tx.date, resolvedCycle);
+
+    const updatedSub: MembershipSubscription = {
+      ...existing,
+      name: tx.cleanMerchant.trim() || existing.name,
+      amount: cleanAmount > 0 ? cleanAmount : existing.amount,
+      billingCycle: resolvedCycle,
+      nextRenewalDate: resolvedNextDate,
+      reminderDaysBefore:
+        existing.reminderDaysBefore ?? getDefaultReminderDaysForCycle(resolvedCycle),
+      autoRenew: true,
+      status: 'active',
+      category:
+        tx.category && normalizeCategoryKey(tx.category) !== 'transfer'
+          ? tx.category
+          : existing.category || 'Subscriptions',
+      updatedAt: nowIso,
+    };
+    const nextList = subscriptions.map((s, idx) => (idx === existingIdx ? updatedSub : s));
+    return {
+      subscriptions: nextList,
+      subscription: updatedSub,
+      created: false,
+    };
+  }
+
+  const cycle: SubscriptionBillingCycle = args.billingCycle || 'monthly';
+  const nextRenewal = args.nextRenewalDate || advanceRenewalDate(tx.date, cycle);
+  const createdSub: MembershipSubscription = {
+    id: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    name: tx.cleanMerchant.trim() || 'Subscription',
+    amount: cleanAmount,
+    billingCycle: cycle,
+    nextRenewalDate: nextRenewal,
+    reminderDaysBefore: getDefaultReminderDaysForCycle(cycle),
+    autoRenew: true,
+    status: 'active',
+    category:
+      tx.category && normalizeCategoryKey(tx.category) !== 'transfer'
+        ? tx.category
+        : 'Subscriptions',
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  return {
+    subscriptions: [createdSub, ...subscriptions],
+    subscription: createdSub,
+    created: true,
+  };
 }
 
 /**
