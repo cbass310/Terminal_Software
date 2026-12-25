@@ -559,6 +559,118 @@ const TEMP_BRIDGE_DEFAULT = true;
         return null;
     }
 
+    const NON_SCRIMMAGE_TYPE_RE = /^(?:timeout|official\s+timeout|tv\s+timeout|media\s+timeout|injury\s+timeout|team\s+timeout|charged\s+timeout|end\s+period|end\s+quarter|end\s+of\s+(?:1st|2nd|3rd|4th|first|second|third|fourth|the)?\s*(?:quarter|half|period|game|regulation)|two[-\s]?minute\s+warning|2[-\s]?minute\s+warning|halftime|coin\s+toss|start\s+of\s+(?:period|quarter|half|game))/i;
+    const NON_SCRIMMAGE_TEXT_RE = /\b(?:official\s+timeout|tv\s+timeout|media\s+timeout|injury\s+timeout|team\s+timeout|charged\s+timeout|timeout\s+#?\d*(?:\s+by|\s+at)?|end\s+(?:of\s+)?(?:1st|2nd|3rd|4th|first|second|third|fourth|the)?\s*(?:quarter|half|period|game|regulation)|end\s+quarter|end\s+period|two[-\s]?minute\s+warning|2[-\s]?minute\s+warning|halftime|coin\s+toss)\b/i;
+    const ACTIVE_SCRIMMAGE_VERB_RE = /\b(?:pass(?:es|ed|ing)?|rush(?:es|ed|ing)?|sacked|punt(?:s|ed|ing)?|field\s+goal|kickoff|kicks|kneels|spiked|extra\s+point|two-point|scrambles|intercepted|fumble)\b/i;
+
+    /**
+     * Return true for administrative feed entries (Timeouts, Quarter Breaks, Two-Minute Warning, etc.)
+     * that should NOT overwrite the 3D field choreography or LAST PLAY Playbook card.
+     */
+    function isNonScrimmagePlay(play) {
+        if (!play || typeof play !== 'object') return true;
+        const typeText = String(play?.type?.text || play?.type?.abbreviation || '').trim();
+        const text = String(play?.text || play?.shortText || '').trim();
+        if (!typeText && !text) return true;
+
+        if (typeText && NON_SCRIMMAGE_TYPE_RE.test(typeText)) {
+            return true;
+        }
+        if (/^timeout\b/i.test(text)) {
+            return true;
+        }
+        const combined = `${typeText} ${text}`.trim();
+        if (NON_SCRIMMAGE_TEXT_RE.test(combined) && !ACTIVE_SCRIMMAGE_VERB_RE.test(combined)) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Walk backward through current drive and previous drives to pick the most recent
+     * real scrimmage play, skipping administrative stoppages.
+     */
+    function selectLatestScrimmagePlay(summaryData) {
+        const currentDrive = summaryData?.drives?.current || {};
+        const currentPlays = Array.isArray(currentDrive.plays) ? currentDrive.plays : [];
+
+        for (let i = currentPlays.length - 1; i >= 0; i--) {
+            if (!isNonScrimmagePlay(currentPlays[i])) {
+                return { play: currentPlays[i], drive: currentDrive, fromCurrentDrive: true };
+            }
+        }
+
+        const prevDrives = Array.isArray(summaryData?.drives?.previous) ? summaryData.drives.previous : [];
+        for (let d = prevDrives.length - 1; d >= 0; d--) {
+            const drv = prevDrives[d];
+            const drvPlays = Array.isArray(drv?.plays) ? drv.plays : [];
+            for (let i = drvPlays.length - 1; i >= 0; i--) {
+                if (!isNonScrimmagePlay(drvPlays[i])) {
+                    return { play: drvPlays[i], drive: drv, fromCurrentDrive: false };
+                }
+            }
+        }
+
+        const flatPlays = Array.isArray(summaryData?.plays) ? summaryData.plays : [];
+        for (let i = flatPlays.length - 1; i >= 0; i--) {
+            if (!isNonScrimmagePlay(flatPlays[i])) {
+                return { play: flatPlays[i], drive: currentDrive, fromCurrentDrive: true };
+            }
+        }
+
+        return {
+            play: currentPlays.length > 0 ? currentPlays[currentPlays.length - 1] : null,
+            drive: currentDrive,
+            fromCurrentDrive: true
+        };
+    }
+
+    function extractPlayYardLineCoords(play, awayAbbr, homeAbbr) {
+        if (!play || typeof play !== 'object') {
+            return { startYardLine: null, endYardLine: null, ballOnText: '' };
+        }
+        const rawEndPossText = String(play?.end?.possessionText || '').trim();
+        const rawStartPossText = String(play?.start?.possessionText || '').trim();
+        const ballOnText = (rawEndPossText || rawStartPossText || '').toUpperCase();
+
+        const endPosCoord = parsePossessionYardLine(rawEndPossText, awayAbbr, homeAbbr);
+        const startPosCoord = parsePossessionYardLine(rawStartPossText, awayAbbr, homeAbbr);
+
+        const rawEndNum = play?.end?.yardLine !== undefined && play?.end?.yardLine !== null && play?.end?.yardLine !== ''
+            ? Number(play.end.yardLine)
+            : NaN;
+        const rawStartNum = play?.start?.yardLine !== undefined && play?.start?.yardLine !== null && play?.start?.yardLine !== ''
+            ? Number(play.start.yardLine)
+            : NaN;
+
+        let invertRawYardLine = false;
+        if (endPosCoord !== null && Number.isFinite(rawEndNum)) {
+            if (Math.abs(rawEndNum - endPosCoord) > 1 && Math.abs((100 - rawEndNum) - endPosCoord) <= 1) {
+                invertRawYardLine = true;
+            }
+        } else if (startPosCoord !== null && Number.isFinite(rawStartNum)) {
+            if (Math.abs(rawStartNum - startPosCoord) > 1 && Math.abs((100 - rawStartNum) - startPosCoord) <= 1) {
+                invertRawYardLine = true;
+            }
+        }
+
+        const normalizeRawYard = (rawVal) => {
+            if (!Number.isFinite(rawVal)) return null;
+            const adjusted = invertRawYardLine ? (100 - rawVal) : rawVal;
+            return clampYardLine(adjusted);
+        };
+
+        const endYardLine = endPosCoord !== null
+            ? clampYardLine(endPosCoord)
+            : (normalizeRawYard(rawEndNum) ?? (startPosCoord !== null ? clampYardLine(startPosCoord) : normalizeRawYard(rawStartNum)));
+
+        const startYardLine = startPosCoord !== null
+            ? clampYardLine(startPosCoord)
+            : normalizeRawYard(rawStartNum);
+
+        return { startYardLine, endYardLine, ballOnText };
+    }
+
     /**
      * Extract live football drive & field coordinates from summary?event={id}.
      * Returns null unless game is NFL/NCAAF, state === 'in', and drives.current exists.
@@ -602,7 +714,11 @@ const TEMP_BRIDGE_DEFAULT = true;
         const attackDir = possessionSide === 'away' ? 1 : -1;
 
         const plays = Array.isArray(currentDrive.plays) ? currentDrive.plays : [];
-        const lastPlay = plays.length > 0 ? plays[plays.length - 1] : null;
+        const rawLastPlay = plays.length > 0 ? plays[plays.length - 1] : null;
+        const scrimmageSelection = selectLatestScrimmagePlay(summaryData);
+        const lastPlay = (rawLastPlay && !isNonScrimmagePlay(rawLastPlay))
+            ? rawLastPlay
+            : (scrimmageSelection.play || rawLastPlay);
 
         // White-label drive description
         let driveDescription = String(currentDrive.description || '').replace(/espn/gi, '').trim();
@@ -619,59 +735,41 @@ const TEMP_BRIDGE_DEFAULT = true;
             driveDescription = parts.join(', ') || 'LIVE DRIVE';
         }
 
-        const rawDownDist = String(
-            lastPlay?.end?.downDistanceText
-            || lastPlay?.start?.downDistanceText
-            || lastPlay?.end?.shortDownDistanceText
-            || lastPlay?.start?.shortDownDistanceText
-            || ''
-        ).replace(/espn/gi, '').trim();
-
-        const rawEndPossText = String(lastPlay?.end?.possessionText || '').trim();
-        const rawStartPossText = String(lastPlay?.start?.possessionText || '').trim();
-        const ballOnText = (rawEndPossText || rawStartPossText || '').toUpperCase();
-
-        const endPosCoord = parsePossessionYardLine(rawEndPossText, awayAbbr, homeAbbr);
-        const startPosCoord = parsePossessionYardLine(rawStartPossText, awayAbbr, homeAbbr);
-
-        const rawEndNum = lastPlay?.end?.yardLine !== undefined && lastPlay?.end?.yardLine !== null && lastPlay?.end?.yardLine !== ''
-            ? Number(lastPlay.end.yardLine)
-            : NaN;
-        const rawStartNum = lastPlay?.start?.yardLine !== undefined && lastPlay?.start?.yardLine !== null && lastPlay?.start?.yardLine !== ''
-            ? Number(lastPlay.start.yardLine)
-            : NaN;
-
-        // Detect whether raw yardLine is 0(Away)->100(Home) or inverted 0(Home)->100(Away)
-        let invertRawYardLine = false;
-        if (endPosCoord !== null && Number.isFinite(rawEndNum)) {
-            if (Math.abs(rawEndNum - endPosCoord) > 1 && Math.abs((100 - rawEndNum) - endPosCoord) <= 1) {
-                invertRawYardLine = true;
+        const pickValidDownDist = (p) => {
+            if (!p || typeof p !== 'object') return '';
+            const candidates = [
+                p?.end?.downDistanceText,
+                p?.start?.downDistanceText,
+                p?.end?.shortDownDistanceText,
+                p?.start?.shortDownDistanceText
+            ];
+            for (const c of candidates) {
+                const clean = String(c || '').replace(/espn/gi, '').trim();
+                if (clean && !/^&/.test(clean)) return clean;
             }
-        } else if (startPosCoord !== null && Number.isFinite(rawStartNum)) {
-            if (Math.abs(rawStartNum - startPosCoord) > 1 && Math.abs((100 - rawStartNum) - startPosCoord) <= 1) {
-                invertRawYardLine = true;
-            }
-        }
-
-        const normalizeRawYard = (rawVal) => {
-            if (!Number.isFinite(rawVal)) return null;
-            const adjusted = invertRawYardLine ? (100 - rawVal) : rawVal;
-            return clampYardLine(adjusted);
+            return '';
         };
 
-        const endYardLine = endPosCoord !== null
-            ? clampYardLine(endPosCoord)
-            : (normalizeRawYard(rawEndNum) ?? (startPosCoord !== null ? clampYardLine(startPosCoord) : (normalizeRawYard(rawStartNum) ?? 50)));
+        const rawDownDist = (
+            (!isNonScrimmagePlay(rawLastPlay) ? pickValidDownDist(rawLastPlay) : '')
+            || pickValidDownDist(rawLastPlay)
+            || pickValidDownDist(lastPlay)
+            || ''
+        );
 
-        const startYardLine = startPosCoord !== null
-            ? clampYardLine(startPosCoord)
-            : normalizeRawYard(rawStartNum);
+        const rawCoords = extractPlayYardLineCoords(rawLastPlay, awayAbbr, homeAbbr);
+        const fallbackCoords = extractPlayYardLineCoords(lastPlay, awayAbbr, homeAbbr);
+        const ballOnText = rawCoords.ballOnText || fallbackCoords.ballOnText;
+        const endYardLine = rawCoords.endYardLine ?? fallbackCoords.endYardLine ?? 50;
+        const startYardLine = (rawLastPlay && !isNonScrimmagePlay(rawLastPlay))
+            ? rawCoords.startYardLine
+            : (fallbackCoords.startYardLine ?? rawCoords.startYardLine);
 
         // Extract yards to go (distance) for First Down line
         const isGoalToGo = /\bgoal\b/i.test(rawDownDist);
         let distance = null;
-        const rawEndDist = Number(lastPlay?.end?.distance);
-        const rawStartDist = Number(lastPlay?.start?.distance);
+        const rawEndDist = Number(rawLastPlay?.end?.distance ?? lastPlay?.end?.distance);
+        const rawStartDist = Number(rawLastPlay?.start?.distance ?? lastPlay?.start?.distance);
         if (Number.isFinite(rawEndDist) && rawEndDist > 0 && rawEndDist <= 99) {
             distance = rawEndDist;
         } else {
@@ -694,6 +792,9 @@ const TEMP_BRIDGE_DEFAULT = true;
         let downDistancePill = rawDownDist.toUpperCase();
         if (downDistancePill.includes(' AT ')) {
             downDistancePill = downDistancePill.split(' AT ')[0].trim();
+        }
+        if (/^&/.test(downDistancePill)) {
+            downDistancePill = '';
         }
         const finalBallOn = ballOnText || (endYardLine === 50 ? '50' : (endYardLine < 50 ? `${awayAbbr} ${Math.round(endYardLine)}` : `${homeAbbr} ${Math.round(100 - endYardLine)}`));
 
@@ -720,7 +821,7 @@ const TEMP_BRIDGE_DEFAULT = true;
 
     /**
      * Build normalized 3D Stadium Gamecast state from summary?event={id} telemetry.
-     * Returns null when live football drive telemetry is unavailable.
+     * Skips administrative stoppages so 3D field & LAST PLAY Playbook always show active scrimmage plays.
      */
     function buildGamecast3DState(summaryData, game, statusState) {
         const drive = extractFootballDriveTelemetry(summaryData, game, statusState);
@@ -731,9 +832,9 @@ const TEMP_BRIDGE_DEFAULT = true;
         const awayComp = competitors.find(c => c.homeAway === 'away') || {};
         const homeComp = competitors.find(c => c.homeAway === 'home') || {};
 
-        const currentDrive = summaryData?.drives?.current || {};
-        const plays = Array.isArray(currentDrive.plays) ? currentDrive.plays : [];
-        const lastPlay = plays.length > 0 ? plays[plays.length - 1] : null;
+        const scrimmageSelection = selectLatestScrimmagePlay(summaryData);
+        const lastPlay = scrimmageSelection.play;
+        const scrimmageDrive = scrimmageSelection.drive || {};
 
         const rawPlayText = stripExternalNetworkBrand(
             lastPlay?.text || lastPlay?.shortText || drive.driveDescription || 'Live drive active'
@@ -743,10 +844,29 @@ const TEMP_BRIDGE_DEFAULT = true;
         );
         const playLower = `${rawPlayType} ${rawPlayText}`.toLowerCase();
 
-        const startYard = drive.startYardLine !== null && drive.startYardLine !== undefined
-            ? drive.startYardLine
+        // Determine attack direction of the scrimmage play itself (matches current drive unless fell back to previous)
+        let playAttackDir = drive.attackDir;
+        if (!scrimmageSelection.fromCurrentDrive && scrimmageDrive?.team) {
+            const prevAbbr = String(scrimmageDrive.team.abbreviation || '').toUpperCase();
+            const prevId = String(scrimmageDrive.team.id || '');
+            const awayId = String(awayComp.team?.id || awayComp.id || '');
+            const homeId = String(homeComp.team?.id || homeComp.id || '');
+            if ((homeId && prevId && prevId === homeId) || (prevAbbr && prevAbbr === drive.homeAbbr)) {
+                playAttackDir = -1;
+            } else if ((awayId && prevId && prevId === awayId) || (prevAbbr && prevAbbr === drive.awayAbbr)) {
+                playAttackDir = 1;
+            }
+        }
+
+        const scrimmageCoords = extractPlayYardLineCoords(lastPlay, drive.awayAbbr, drive.homeAbbr);
+        const endYard = scrimmageCoords.endYardLine !== null
+            ? scrimmageCoords.endYardLine
             : drive.endYardLine;
-        const computedYards = Math.round((drive.endYardLine - startYard) * drive.attackDir);
+        const startYard = scrimmageCoords.startYardLine !== null
+            ? scrimmageCoords.startYardLine
+            : (drive.startYardLine !== null && drive.startYardLine !== undefined ? drive.startYardLine : endYard);
+
+        const computedYards = Math.round((endYard - startYard) * playAttackDir);
         const yards = Number.isFinite(Number(lastPlay?.statYardage))
             ? Number(lastPlay.statYardage)
             : computedYards;
@@ -785,10 +905,11 @@ const TEMP_BRIDGE_DEFAULT = true;
             possessionAbbr: drive.possessionAbbr,
             possessionSide: drive.possessionSide,
             attackDir: drive.attackDir,
+            playAttackDir,
             downDistance: drive.downDistanceText || 'LIVE SNAP',
             ballOnText: drive.ballOnText,
             startYardLine: startYard,
-            endYardLine: drive.endYardLine,
+            endYardLine: endYard,
             firstDownYardLine: drive.firstDownYardLine,
             lastPlay: {
                 id: String(lastPlay?.id || lastPlay?.sequenceNumber || ''),
@@ -1997,6 +2118,8 @@ const TEMP_BRIDGE_DEFAULT = true;
         isFootballGame,
         normalizeTeamHexColor,
         parsePossessionYardLine,
+        isNonScrimmagePlay,
+        selectLatestScrimmagePlay,
         extractFootballDriveTelemetry,
         buildGamecast3DState,
         renderFootballGamecastVisualizer,
@@ -2643,7 +2766,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         if (gamecast3DScriptPromise) return gamecast3DScriptPromise;
         gamecast3DScriptPromise = new Promise((resolve, reject) => {
             const script = document.createElement('script');
-            script.src = './assets/js/gamecast-3d.js?v=4';
+            script.src = './assets/js/gamecast-3d.js?v=5';
             script.async = true;
             script.onload = () => {
                 if (window.TerminalGamecast3D && typeof window.TerminalGamecast3D.mount === 'function') {

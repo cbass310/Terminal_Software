@@ -147,7 +147,7 @@ test('live-bridge.js and sports.js preserve 3D canvas across 15s refresh and unm
 
     assert.match(bridgeSrc, /window\.TerminalGamecast3D\.update\(refreshed\.football3dState\)/);
     assert.match(bridgeSrc, /window\.onGamecastLeavePlayByPlay/);
-    assert.match(bridgeSrc, /script\.src = '\.\/assets\/js\/gamecast-3d\.js\?v=4'/);
+    assert.match(bridgeSrc, /script\.src = '\.\/assets\/js\/gamecast-3d\.js\?v=5'/);
     assert.match(sportsSrc, /onGamecastLeavePlayByPlay/);
 });
 
@@ -350,3 +350,158 @@ test('Phase 2 Upgrade: Web Speech broadcast formatter, natural voice picker, and
     assert.match(gamecast3dSrc, /lastSpokenPlayKey/);
     assert.match(gamecast3dSrc, /isSpeechSupported/);
 });
+
+test('Polish Pass: limb-free tactical pawns, slim broadcast score bug, and non-scrimmage filter', () => {
+    const gamecast3dSrc = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'gamecast-3d.js'), 'utf8');
+
+    // 1. Limb pivots completely removed; sleek tactical pawn & subtle tilt/hop/ring pulse present
+    assert.doesNotMatch(gamecast3dSrc, /leftLegPivot|rightLegPivot|leftArmPivot|rightArmPivot/);
+    assert.match(gamecast3dSrc, /createTacticalPlayerFactory/);
+    assert.match(gamecast3dSrc, /applyTacticalPlayerPose/);
+    assert.match(gamecast3dSrc, /stepPawnRotationSmoothly/);
+    assert.match(gamecast3dSrc, /pawn\.bodyGroup\.rotation\.x = tiltX/);
+    assert.match(gamecast3dSrc, /baseRing/);
+
+    // 2. Slim Broadcast Score Bug pill renders team-color accents, possession dot, divider & clock/down
+    const bugDark = gamecast3d.renderScoreBugHtml({
+        away: { abbr: 'GB', score: 10, color: '#203731' },
+        home: { abbr: 'CHI', score: 14, color: '#0b162a' },
+        possessionSide: 'home',
+        period: 4,
+        clock: '15:00',
+        downDistance: '1ST & 10'
+    }, false);
+    assert.match(bugDark, /id="gamecast-3d-scorebug"/);
+    assert.match(bugDark, /data-team-accent="away"/);
+    assert.match(bugDark, /data-team-accent="home"/);
+    assert.match(bugDark, /data-poss-dot="true"/);
+    assert.match(bugDark, /data-scorebug-divider="true"/);
+    assert.match(bugDark, /GB 10/);
+    assert.match(bugDark, /14 CHI/);
+    assert.match(bugDark, /Q4 15:00 &bull; 1ST &amp; 10/);
+
+    const bugLight = gamecast3d.renderScoreBugHtml({
+        away: { abbr: 'GB', score: 10, color: '#203731' },
+        home: { abbr: 'CHI', score: 14, color: '#0b162a' },
+        possessionSide: 'away',
+        period: 3,
+        clock: '1:17',
+        downDistance: '2ND & 5'
+    }, true);
+    assert.match(bugLight, /background:rgba\(255,255,255,0\.92\)/);
+
+    // 3. Non-scrimmage administrative entries are skipped in live-bridge and gamecast-3d
+    assert.equal(bridge.isNonScrimmagePlay({ type: { text: 'Official Timeout' }, text: 'Official Timeout at 01:17.' }), true);
+    assert.equal(bridge.isNonScrimmagePlay({ type: { text: 'End Period' }, text: 'End of 3rd Quarter' }), true);
+    assert.equal(bridge.isNonScrimmagePlay({ type: { text: 'Two-Minute Warning' }, text: 'Two-Minute Warning.' }), true);
+    assert.equal(bridge.isNonScrimmagePlay({ type: { text: 'End of Half' }, text: 'End of Half' }), true);
+    assert.equal(bridge.isNonScrimmagePlay({ type: { text: 'Timeout' }, text: 'Timeout #1 by GB at 01:55.' }), true);
+    assert.equal(bridge.isNonScrimmagePlay({ type: { text: 'Pass Reception' }, text: '(Shotgun) C. Watson pass short right to J. Jacobs for 9 yards (T. Edwards).' }), false);
+
+    assert.equal(gamecast3d.isNonScrimmagePlay({ type: 'Official Timeout', text: 'Official Timeout at 01:17.' }), true);
+    assert.equal(gamecast3d.isNonScrimmagePlay({ type: 'Rush', text: 'J. Jacobs rush up the middle for 6 yards.' }), false);
+
+    const nflGame = {
+        id: '401672001',
+        leagueId: 'nfl',
+        sportSlug: 'football',
+        away: { abbr: 'GB', score: '10' },
+        home: { abbr: 'CHI', score: '14' }
+    };
+    const stoppageSummary = {
+        header: {
+            competitions: [{
+                status: { period: 3, displayClock: '1:17', type: { state: 'in', detail: 'Q3 1:17' } },
+                competitors: [
+                    { homeAway: 'away', score: '10', team: { id: '9', abbreviation: 'GB', color: '203731', alternateColor: 'ffb612' } },
+                    { homeAway: 'home', score: '14', team: { id: '3', abbreviation: 'CHI', color: '0b162a', alternateColor: 'c83803' } }
+                ]
+            }]
+        },
+        drives: {
+            previous: [
+                {
+                    team: { id: '9', abbreviation: 'GB', color: '203731' },
+                    plays: [
+                        {
+                            id: '880',
+                            period: { number: 3 },
+                            clock: { displayValue: '1:27' },
+                            type: { text: 'Punt' },
+                            text: 'D.Whelan punts 45 yards to CHI 17, Center-M.Orzech. K.Raymond to CHI 25 for 8 yards (B.Melton).',
+                            statYardage: 45,
+                            start: { yardLine: 38, possessionText: 'GB 38' },
+                            end: { yardLine: 75, possessionText: 'CHI 25' }
+                        }
+                    ]
+                }
+            ],
+            current: {
+                team: { id: '3', abbreviation: 'CHI', color: '0b162a' },
+                description: 'Official Timeout',
+                plays: [
+                    {
+                        id: '881',
+                        period: { number: 3 },
+                        clock: { displayValue: '1:17' },
+                        type: { text: 'Official Timeout' },
+                        text: 'Official Timeout at 01:17.',
+                        statYardage: 0,
+                        start: { yardLine: 75, possessionText: 'CHI 25', downDistanceText: '1st & 10', distance: 10 },
+                        end: { yardLine: 75, possessionText: 'CHI 25', downDistanceText: '1st & 10', distance: 10 }
+                    }
+                ]
+            }
+        }
+    };
+
+    const stStoppage = bridge.buildGamecast3DState(stoppageSummary, nflGame, 'in');
+    assert.ok(stStoppage);
+    assert.match(stStoppage.lastPlay.text, /D\.Whelan punts 45 yards/);
+    assert.equal(stStoppage.lastPlay.yards, 45);
+    assert.equal(stStoppage.possessionAbbr, 'CHI');
+    assert.equal(stStoppage.downDistance, '1ST & 10');
+
+    // Same-drive stoppage falls back to prior scrimmage play in current drive
+    const midDriveStoppage = {
+        ...stoppageSummary,
+        drives: {
+            current: {
+                team: { id: '3', abbreviation: 'CHI', color: '0b162a' },
+                description: '3 plays, 18 yards',
+                plays: [
+                    {
+                        id: '890',
+                        period: { number: 4 },
+                        clock: { displayValue: '2:05' },
+                        type: { text: 'Pass Reception' },
+                        text: '(Shotgun) C. Williams pass short right to R. Odunze for 14 yards (J. Alexander).',
+                        statYardage: 14,
+                        start: { yardLine: 30, possessionText: 'CHI 30', downDistanceText: '2nd & 6', distance: 6 },
+                        end: { yardLine: 44, possessionText: 'CHI 44', downDistanceText: '1st & 10', distance: 10 }
+                    },
+                    {
+                        id: '891',
+                        period: { number: 4 },
+                        clock: { displayValue: '2:00' },
+                        type: { text: 'Two-Minute Warning' },
+                        text: 'Two-Minute Warning.',
+                        statYardage: 0,
+                        start: { yardLine: 44, possessionText: 'CHI 44', downDistanceText: '1st & 10', distance: 10 },
+                        end: { yardLine: 44, possessionText: 'CHI 44', downDistanceText: '1st & 10', distance: 10 }
+                    }
+                ]
+            }
+        }
+    };
+    const stMid = bridge.buildGamecast3DState(midDriveStoppage, nflGame, 'in');
+    assert.ok(stMid);
+    assert.match(stMid.lastPlay.text, /C\. Williams pass short right to R\. Odunze for 14 yards/);
+    assert.equal(stMid.lastPlay.yards, 14);
+    assert.equal(stMid.startYardLine, 70);
+    assert.equal(stMid.endYardLine, 56);
+    const pb = gamecast3d.parsePlaybookCall(stMid);
+    assert.equal(pb.resultTag, '+14 YDS');
+    assert.equal(pb.footerLabel, 'SHOTGUN • OUT / FLAT');
+});
+

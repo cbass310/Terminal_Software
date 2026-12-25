@@ -226,6 +226,21 @@
         return `${awayAbbr} ${awayScore} - ${homeScore} ${homeAbbr} • ${clockPart}`;
     }
 
+    function isNonScrimmagePlay(play) {
+        if (!play || typeof play !== 'object') return true;
+        const typeText = String(play?.type?.text || play?.type?.abbreviation || play?.type || '').trim();
+        const text = String(play?.text || play?.shortText || '').trim();
+        if (!typeText && !text) return true;
+        if (/^(?:timeout|official\s+timeout|tv\s+timeout|media\s+timeout|injury\s+timeout|team\s+timeout|charged\s+timeout|end\s+period|end\s+quarter|end\s+of\s+(?:1st|2nd|3rd|4th|first|second|third|fourth|the)?\s*(?:quarter|half|period|game|regulation)|two[-\s]?minute\s+warning|2[-\s]?minute\s+warning|halftime|coin\s+toss|start\s+of\s+(?:period|quarter|half|game))/i.test(typeText)) {
+            return true;
+        }
+        if (/^timeout\b/i.test(text)) return true;
+        const combined = `${typeText} ${text}`.trim();
+        const hasStoppage = /\b(?:official\s+timeout|tv\s+timeout|media\s+timeout|injury\s+timeout|team\s+timeout|charged\s+timeout|timeout\s+#?\d*(?:\s+by|\s+at)?|end\s+(?:of\s+)?(?:1st|2nd|3rd|4th|first|second|third|fourth|the)?\s*(?:quarter|half|period|game|regulation)|end\s+quarter|end\s+period|two[-\s]?minute\s+warning|2[-\s]?minute\s+warning|halftime|coin\s+toss)\b/i.test(combined);
+        const hasScrimmage = /\b(?:pass(?:es|ed|ing)?|rush(?:es|ed|ing)?|sacked|punt(?:s|ed|ing)?|field\s+goal|kickoff|kicks|kneels|spiked|extra\s+point|two-point|scrambles|intercepted|fumble)\b/i.test(combined);
+        return hasStoppage && !hasScrimmage;
+    }
+
     function normalizeGameState(rawState = {}) {
         const awayAbbr = String(rawState?.away?.abbr || 'AWY').trim().toUpperCase() || 'AWY';
         const homeAbbr = String(rawState?.home?.abbr || 'HME').trim().toUpperCase() || 'HME';
@@ -237,6 +252,9 @@
         if (attackDir !== 1 && attackDir !== -1) {
             attackDir = possAbbr === homeAbbr ? -1 : 1;
         }
+        const playAttackDir = (Number(rawState?.playAttackDir) === 1 || Number(rawState?.playAttackDir) === -1)
+            ? Number(rawState.playAttackDir)
+            : attackDir;
 
         const endYardLine = clampNum(rawState?.endYardLine ?? 50, 0, 100);
         const startYardLine = rawState?.startYardLine !== null && rawState?.startYardLine !== undefined
@@ -269,6 +287,7 @@
             possessionAbbr: possAbbr,
             possessionSide: possAbbr === homeAbbr ? 'home' : 'away',
             attackDir,
+            playAttackDir,
             downDistance: String(rawState?.downDistance || 'LIVE SNAP').trim(),
             ballOnText: String(rawState?.ballOnText || '50').trim(),
             startYardLine,
@@ -278,7 +297,7 @@
                 id: String(rawLast.id || ''),
                 text: String(rawLast.text || 'Live snap telemetry synced.').replace(/espn/gi, 'Terminal').trim(),
                 type: String(rawLast.type || '').replace(/espn/gi, 'Terminal').trim(),
-                yards: Number.isFinite(Number(rawLast.yards)) ? Number(rawLast.yards) : Math.round((endYardLine - startYardLine) * attackDir),
+                yards: Number.isFinite(Number(rawLast.yards)) ? Number(rawLast.yards) : Math.round((endYardLine - startYardLine) * playAttackDir),
                 isScoring: Boolean(rawLast.isScoring),
                 isTouchdown: Boolean(rawLast.isTouchdown),
                 isTurnover: Boolean(rawLast.isTurnover)
@@ -1456,11 +1475,11 @@
     }
 
     /**
-     * Build an articulated 3D football player Group with hip/shoulder pivot joints.
-     * Local facing direction is +X (+rotation.z swings limbs forward toward +X).
+     * Build a sleek limb-free tactical 3D football pawn (helmet + facemask + padded torso + turf shadow/base ring).
+     * Local facing direction is +Z (+rotation.x tilts forward toward +Z).
      */
-    function createArticulatedPlayerFactory(THREE, registry, sharedGeo) {
-        return function makePlayer(jerseyHex, helmetHex, pantsHex, trimHex) {
+    function createTacticalPlayerFactory(THREE, registry, sharedGeo) {
+        return function makePlayer(jerseyHex, helmetHex, _pantsHex, trimHex) {
             const root = new THREE.Group();
 
             const matShadow = trackDisposable(registry, new THREE.MeshBasicMaterial({
@@ -1474,174 +1493,132 @@
             shadow.position.y = 0.03;
             root.add(shadow);
 
+            const ringColorHex = new THREE.Color(jerseyHex || '#38bdf8').getHex();
+            const matBaseRing = trackDisposable(registry, new THREE.MeshBasicMaterial({
+                color: ringColorHex,
+                transparent: true,
+                opacity: 0.72,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            }));
+            const baseRing = new THREE.Mesh(sharedGeo.baseRing, matBaseRing);
+            baseRing.rotation.x = -Math.PI / 2;
+            baseRing.position.y = 0.05;
+            root.add(baseRing);
+
             const bodyGroup = new THREE.Group();
             root.add(bodyGroup);
 
-            const matPants = trackDisposable(registry, new THREE.MeshStandardMaterial({
-                color: pantsHex,
-                roughness: 0.55,
-                metalness: 0.1
-            }));
             const matJersey = trackDisposable(registry, new THREE.MeshStandardMaterial({
                 color: jerseyHex,
-                roughness: 0.4,
-                metalness: 0.16
+                roughness: 0.36,
+                metalness: 0.18
             }));
             const matHelmet = trackDisposable(registry, new THREE.MeshStandardMaterial({
                 color: helmetHex,
-                roughness: 0.24,
-                metalness: 0.58
+                roughness: 0.22,
+                metalness: 0.6
             }));
             const matTrim = trackDisposable(registry, new THREE.MeshStandardMaterial({
                 color: trimHex || '#0f172a',
-                roughness: 0.4,
-                metalness: 0.35
+                roughness: 0.38,
+                metalness: 0.38
             }));
 
-            // Torso + Shoulder Pads
+            // Padded Capsule Torso + Shoulder Pads (aligned cleanly with +Z forward)
             const torso = new THREE.Mesh(sharedGeo.torso, matJersey);
-            torso.position.y = 1.68;
-            torso.scale.set(1.08, 1.0, 1.24);
+            torso.position.y = 0.90;
+            torso.scale.set(1.22, 1.0, 1.02);
             bodyGroup.add(torso);
 
             const pads = new THREE.Mesh(sharedGeo.pads, matJersey);
-            pads.position.y = 2.08;
+            pads.position.y = 1.54;
             bodyGroup.add(pads);
 
-            // Helmet + Facemask Bar
+            // Helmet + Facemask Bar (protruding along +Z)
             const helmet = new THREE.Mesh(sharedGeo.helmet, matHelmet);
-            helmet.position.y = 2.66;
+            helmet.position.y = 2.12;
             bodyGroup.add(helmet);
 
             const facemask = new THREE.Mesh(sharedGeo.facemask, matTrim);
-            facemask.position.set(0.32, 2.60, 0);
+            facemask.position.set(0, 2.06, 0.33);
             bodyGroup.add(facemask);
 
-            // Left & Right Hip Leg Pivots (limbs hang along -Y from y=1.18)
-            const leftLegPivot = new THREE.Group();
-            leftLegPivot.position.set(0, 1.18, -0.22);
-            const leftLegMesh = new THREE.Mesh(sharedGeo.limbLeg, matPants);
-            leftLegMesh.position.y = -0.56;
-            leftLegPivot.add(leftLegMesh);
-            bodyGroup.add(leftLegPivot);
-
-            const rightLegPivot = new THREE.Group();
-            rightLegPivot.position.set(0, 1.18, 0.22);
-            const rightLegMesh = new THREE.Mesh(sharedGeo.limbLeg, matPants);
-            rightLegMesh.position.y = -0.56;
-            rightLegPivot.add(rightLegMesh);
-            bodyGroup.add(rightLegPivot);
-
-            // Left & Right Shoulder Arm Pivots (limbs hang along -Y from y=2.12)
-            const leftArmPivot = new THREE.Group();
-            leftArmPivot.position.set(0, 2.12, -0.56);
-            const leftArmMesh = new THREE.Mesh(sharedGeo.limbArm, matJersey);
-            leftArmMesh.position.y = -0.44;
-            leftArmPivot.add(leftArmMesh);
-            bodyGroup.add(leftArmPivot);
-
-            const rightArmPivot = new THREE.Group();
-            rightArmPivot.position.set(0, 2.12, 0.56);
-            const rightArmMesh = new THREE.Mesh(sharedGeo.limbArm, matJersey);
-            rightArmMesh.position.y = -0.44;
-            rightArmPivot.add(rightArmMesh);
-            bodyGroup.add(rightArmPivot);
-
-            root.userData.joints = {
+            root.userData.pawn = {
                 bodyGroup,
-                leftLegPivot,
-                rightLegPivot,
-                leftArmPivot,
-                rightArmPivot
+                baseRing,
+                baseRingMat: matBaseRing,
+                defaultRingHex: ringColorHex,
+                currentYaw: 0
             };
 
             return root;
         };
     }
 
-    function applyArticulatedPlayerPose(playerGroup, poseName, speed, nowMs, seedOffset) {
-        const j = playerGroup?.userData?.joints;
-        if (!j) return;
+    function applyTacticalPlayerPose(playerGroup, poseName, speed, nowMs, seedOffset) {
+        const pawn = playerGroup?.userData?.pawn;
+        if (!pawn || !pawn.bodyGroup) return;
 
         const tSec = (nowMs || 0) * 0.001 + seedOffset;
         let bodyY = 0;
-        let bodyPitchZ = 0;
-        let lLegZ = 0;
-        let rLegZ = 0;
-        let lArmZ = 0;
-        let rArmZ = 0;
+        let tiltX = 0;
+        let ringScale = 1.0;
+        let ringOpacity = 0.72;
+        let ringHex = pawn.defaultRingHex;
 
         if (poseName === 'threePoint') {
-            bodyY = -0.26;
-            bodyPitchZ = -0.42;
-            lLegZ = 0.25;
-            rLegZ = -0.35;
-            lArmZ = 0.95;
-            rArmZ = 0.25;
+            bodyY = -0.16;
+            tiltX = 0.32;
         } else if (poseName === 'trenchBlock') {
-            const clash = Math.sin(tSec * 14);
-            bodyY = -0.14;
-            bodyPitchZ = -0.28;
-            lLegZ = clash * 0.35;
-            rLegZ = -clash * 0.35;
-            lArmZ = 1.05 + clash * 0.24;
-            rArmZ = 1.05 - clash * 0.24;
+            const clash = Math.sin(tSec * 12);
+            bodyY = -0.06 + Math.abs(clash) * 0.05;
+            tiltX = 0.26 + clash * 0.06;
         } else if (poseName === 'sprint') {
-            const strideFreq = clampNum(speed || 2.5, 1.0, 4.5) * 4.4;
-            const swing = Math.sin(tSec * strideFreq);
-            bodyY = Math.abs(swing) * 0.10;
-            bodyPitchZ = -0.20;
-            lLegZ = swing * 0.88;
-            rLegZ = -swing * 0.88;
-            lArmZ = -swing * 0.72 + 0.18;
-            rArmZ = swing * 0.72 + 0.18;
+            const sprintNorm = clampNum((speed || 2.5) / 3.8, 0.25, 1.0);
+            const stridePulse = Math.abs(Math.sin(tSec * (sprintNorm * 14)));
+            bodyY = stridePulse * 0.06;
+            tiltX = 0.10 + sprintNorm * 0.18;
         } else if (poseName === 'qbThrow') {
             const throwT = clampNum(speed || 0.5, 0, 1);
-            bodyPitchZ = -0.12 + throwT * 0.1;
-            lLegZ = 0.28;
-            rLegZ = -0.25;
-            lArmZ = 0.75;
-            // Cock back (> 2.2) then whip forward (< 0.4)
-            rArmZ = throwT < 0.45
-                ? lerpNum(0.8, 2.35, throwT / 0.45)
-                : lerpNum(2.35, 0.25, (throwT - 0.45) / 0.55);
+            tiltX = throwT < 0.45
+                ? -0.12
+                : lerpNum(-0.12, 0.16, (throwT - 0.45) / 0.55);
+            bodyY = 0.04;
         } else if (poseName === 'catchPose') {
-            bodyY = 0.08;
-            bodyPitchZ = -0.1;
-            lLegZ = 0.18;
-            rLegZ = -0.18;
-            lArmZ = 1.65;
-            rArmZ = 1.65;
+            bodyY = 0.14;
+            tiltX = -0.05;
+            ringScale = 1.16;
+            ringOpacity = 0.88;
         } else if (poseName === 'tackleLunge') {
-            bodyY = -0.18;
-            bodyPitchZ = -0.68;
-            lLegZ = -0.55;
-            rLegZ = -0.35;
-            lArmZ = 1.38;
-            rArmZ = 1.38;
+            const hopCycle = Math.sin(clampNum((tSec % 0.65) / 0.65, 0, 1) * Math.PI);
+            bodyY = hopCycle * 0.24;
+            tiltX = 0.40;
+            ringScale = 1.32 + hopCycle * 0.35;
+            ringOpacity = 0.96;
+            ringHex = 0xf97316;
         } else if (poseName === 'tdCelebrate') {
             const jump = Math.abs(Math.sin(tSec * 6.5));
-            bodyY = jump * 0.34;
-            bodyPitchZ = 0.06;
-            lLegZ = jump * 0.22;
-            rLegZ = -jump * 0.22;
-            lArmZ = 2.68 + Math.sin(tSec * 10) * 0.22;
-            rArmZ = 2.68 - Math.sin(tSec * 10) * 0.22;
+            bodyY = jump * 0.46;
+            tiltX = -0.08;
+            ringScale = 1.35 + jump * 0.45;
+            ringOpacity = 0.98;
+            ringHex = 0xfbbf24;
         } else {
-            // Ready idle stance with subtle breathing
             const breath = Math.sin(tSec * 2.4);
-            bodyY = breath * 0.025;
-            bodyPitchZ = -0.05;
-            lArmZ = 0.12 + breath * 0.04;
-            rArmZ = 0.12 - breath * 0.04;
+            bodyY = breath * 0.02;
+            tiltX = 0.03;
         }
 
-        j.bodyGroup.position.y = bodyY;
-        j.bodyGroup.rotation.z = bodyPitchZ;
-        j.leftLegPivot.rotation.z = lLegZ;
-        j.rightLegPivot.rotation.z = rLegZ;
-        j.leftArmPivot.rotation.z = lArmZ;
-        j.rightArmPivot.rotation.z = rArmZ;
+        pawn.bodyGroup.position.y = bodyY;
+        pawn.bodyGroup.rotation.x = tiltX;
+        if (pawn.baseRing && pawn.baseRingMat) {
+            pawn.baseRing.scale.set(ringScale, ringScale, 1);
+            pawn.baseRingMat.opacity = ringOpacity;
+            if (pawn.baseRingMat.color.getHex() !== ringHex) {
+                pawn.baseRingMat.color.setHex(ringHex);
+            }
+        }
     }
 
     function createGoalpostGroup(THREE, registry, xPos) {
@@ -1722,17 +1699,49 @@
         `;
     }
 
-    function buildHudAndTickerMarkup(gameState, presetName, uiOpts = {}) {
+    function renderScoreBugHtml(gameState, isLight = false) {
         const awayUpper = escapeHudHtml(gameState.away.abbr);
         const homeUpper = escapeHudHtml(gameState.home.abbr);
         const awayScore = escapeHudHtml(String(gameState.away.score));
         const homeScore = escapeHudHtml(String(gameState.home.score));
         const clockLabel = escapeHudHtml(formatPeriodClockLabel(gameState.period, gameState.clock));
+        const downDistRaw = String(gameState.downDistance || '').trim();
+        const hasDownDist = Boolean(downDistRaw && downDistRaw.toUpperCase() !== 'LIVE SNAP');
+        const clockAndDown = hasDownDist ? `${clockLabel} &bull; ${escapeHudHtml(downDistRaw)}` : clockLabel;
         const fullScoreBug = escapeHudHtml(formatScoreBugText(gameState));
 
-        const playInfo = parsePlayDirectionAndType(gameState.lastPlay, gameState.attackDir);
-        const badgeColorCls = getBadgeStyleClass(playInfo);
         const possHome = gameState.possessionSide === 'home';
+        const bgStyle = isLight
+            ? 'background:rgba(255,255,255,0.92); color:#0f172a; border-color:rgba(15,23,42,0.16);'
+            : 'background:rgba(9,15,26,0.9); color:#f8fafc; border-color:rgba(255,255,255,0.18);';
+        const mutedColor = isLight ? '#64748b' : '#94a3b8';
+        const dividerBg = isLight ? 'rgba(15,23,42,0.18)' : 'rgba(255,255,255,0.22)';
+        const awayTextColor = !possHome ? (isLight ? '#0284c7' : '#22d3ee') : (isLight ? '#0f172a' : '#f8fafc');
+        const homeTextColor = possHome ? (isLight ? '#d97706' : '#fbbf24') : (isLight ? '#0f172a' : '#f8fafc');
+        const possDot = '<span data-poss-dot="true" title="Possession" class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shrink-0" style="box-shadow:0 0 8px #39ff14;"></span>';
+
+        return `
+            <div id="gamecast-3d-scorebug" title="${fullScoreBug}" style="${bgStyle}" class="pointer-events-auto inline-flex items-center gap-2 px-2.5 py-1 rounded-full backdrop-blur-md border font-mono shadow-xl max-w-full overflow-hidden">
+                <div class="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-black tracking-wider leading-none whitespace-nowrap">
+                    <span data-team-accent="away" aria-hidden="true" class="w-1 h-3 rounded-full shrink-0" style="background:${escapeHudHtml(gameState.away.color)};"></span>
+                    ${!possHome ? possDot : ''}
+                    <span style="color:${awayTextColor};">${awayUpper} ${awayScore}</span>
+                    <span style="color:${mutedColor};">-</span>
+                    <span style="color:${homeTextColor};">${homeScore} ${homeUpper}</span>
+                    ${possHome ? possDot : ''}
+                    <span data-team-accent="home" aria-hidden="true" class="w-1 h-3 rounded-full shrink-0" style="background:${escapeHudHtml(gameState.home.color)};"></span>
+                </div>
+                <span data-scorebug-divider="true" aria-hidden="true" class="w-px h-3.5 shrink-0" style="background:${dividerBg};"></span>
+                <span id="gamecast-3d-scorebug-clock" style="color:${mutedColor};" class="text-[9px] sm:text-[10px] font-bold tracking-wider leading-none whitespace-nowrap truncate">${clockAndDown}</span>
+                <span id="gamecast-3d-scorebug-text" class="sr-only">${fullScoreBug}</span>
+            </div>
+        `;
+    }
+
+    function buildHudAndTickerMarkup(gameState, presetName, uiOpts = {}) {
+        const activeAttackDir = gameState.playAttackDir || gameState.attackDir;
+        const playInfo = parsePlayDirectionAndType(gameState.lastPlay, activeAttackDir);
+        const badgeColorCls = getBadgeStyleClass(playInfo);
 
         const isLight = uiOpts.isLight !== undefined ? Boolean(uiOpts.isLight) : getThemeColors().isLight;
         const playbookExpanded = uiOpts.playbookExpanded !== undefined ? Boolean(uiOpts.playbookExpanded) : true;
@@ -1742,19 +1751,12 @@
         return {
             hudHtml: `
                 <div data-gamecast-3d-hud="true" class="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-2.5 sm:p-3 overflow-hidden">
-                    <!-- Top Bar: Score Bug (Left) + Orbit Hint (Right) -->
+                    <!-- Top Bar: Slim Broadcast Score Bug (Left) + Orbit Hint (Right) -->
                     <div class="flex items-start justify-between gap-2">
-                        <div id="gamecast-3d-scorebug" title="${fullScoreBug}" style="background:rgba(9,15,26,0.9); color:#f8fafc; border-color:rgba(255,255,255,0.2);" class="pointer-events-auto inline-flex flex-col px-3 py-1.5 rounded-lg backdrop-blur-md border font-mono shadow-xl">
-                            <div class="flex items-center gap-1.5 text-[11px] sm:text-xs font-black tracking-wider leading-tight">
-                                <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shrink-0"></span>
-                                <span style="color:${!possHome ? '#22d3ee' : '#f8fafc'};">${awayUpper} ${awayScore}</span>
-                                <span style="color:#64748b;">-</span>
-                                <span style="color:${possHome ? '#fbbf24' : '#f8fafc'};">${homeScore} ${homeUpper}</span>
-                            </div>
-                            <span id="gamecast-3d-scorebug-text" class="sr-only">${fullScoreBug}</span>
-                            <span id="gamecast-3d-scorebug-clock" style="color:#94a3b8;" class="text-[9px] font-bold tracking-widest mt-0.5">${clockLabel}</span>
+                        <div id="gamecast-3d-scorebug-slot" class="inline-flex min-w-0 max-w-full">
+                            ${renderScoreBugHtml(gameState, isLight)}
                         </div>
-                        <span style="background:rgba(9,15,26,0.78); color:#cbd5e1; border-color:rgba(255,255,255,0.14);" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md backdrop-blur-sm border font-mono text-[9px] uppercase tracking-widest">
+                        <span style="background:rgba(9,15,26,0.78); color:#cbd5e1; border-color:rgba(255,255,255,0.14);" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md backdrop-blur-sm border font-mono text-[9px] uppercase tracking-widest shrink-0">
                             DRAG TO ORBIT
                         </span>
                     </div>
@@ -2284,17 +2286,16 @@
         session.losGroup = createLaserLine(0x06b6d4);
         session.firstDownGroup = createLaserLine(0xf59e0b);
 
-        // Shared Articulated Player Geometries (zero extra draw-call leaks)
+        // Shared Tactical Pawn Geometries (limb-free, zero extra draw-call leaks)
         const sharedPlayerGeo = {
-            shadowDisc: trackDisposable(session.disposables, new THREE.CircleGeometry(0.82, 14)),
-            torso: trackDisposable(session.disposables, new THREE.CapsuleGeometry(0.36, 0.56, 6, 12)),
-            pads: trackDisposable(session.disposables, new THREE.BoxGeometry(0.68, 0.34, 1.05)),
-            helmet: trackDisposable(session.disposables, new THREE.SphereGeometry(0.35, 12, 10)),
-            facemask: trackDisposable(session.disposables, new THREE.BoxGeometry(0.20, 0.18, 0.36)),
-            limbLeg: trackDisposable(session.disposables, new THREE.CapsuleGeometry(0.14, 0.82, 4, 8)),
-            limbArm: trackDisposable(session.disposables, new THREE.CapsuleGeometry(0.12, 0.62, 4, 8))
+            shadowDisc: trackDisposable(session.disposables, new THREE.CircleGeometry(0.84, 16)),
+            baseRing: trackDisposable(session.disposables, new THREE.RingGeometry(0.56, 0.72, 20)),
+            torso: trackDisposable(session.disposables, new THREE.CapsuleGeometry(0.42, 0.88, 8, 14)),
+            pads: trackDisposable(session.disposables, new THREE.BoxGeometry(1.12, 0.34, 0.70)),
+            helmet: trackDisposable(session.disposables, new THREE.SphereGeometry(0.37, 14, 12)),
+            facemask: trackDisposable(session.disposables, new THREE.BoxGeometry(0.38, 0.18, 0.22))
         };
-        const makePlayer = createArticulatedPlayerFactory(THREE, session.disposables, sharedPlayerGeo);
+        const makePlayer = createTacticalPlayerFactory(THREE, session.disposables, sharedPlayerGeo);
 
         const buildSquads = () => {
             session.offenseMeshes.forEach((m) => scene.remove(m));
@@ -2586,6 +2587,7 @@
             if (session.lights.ambientLight) session.lights.ambientLight.intensity = nextTheme.ambientIntensity;
             if (session.lights.sunLight) session.lights.sunLight.intensity = nextTheme.sunIntensity;
             if (session.lights.rimLight) session.lights.rimLight.intensity = nextTheme.rimIntensity;
+            refreshScoreBugSlot(session);
             refreshPlaybookSlot(session);
         };
         if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
@@ -2606,10 +2608,25 @@
         return session;
     }
 
+    function refreshScoreBugSlot(session) {
+        if (!session || session.disposed || !session.containerEl) return;
+        const slot = session.containerEl.querySelector('#gamecast-3d-scorebug-slot');
+        const isLight = getThemeColors().isLight;
+        if (slot) {
+            slot.innerHTML = renderScoreBugHtml(session.gameState, isLight);
+        } else {
+            const oldBug = session.containerEl.querySelector('#gamecast-3d-scorebug');
+            if (oldBug) {
+                oldBug.outerHTML = renderScoreBugHtml(session.gameState, isLight);
+            }
+        }
+    }
+
     function applyStateToScene(session, gameState, triggerAnim) {
         if (!session || session.disposed) return;
         const THREE = session.THREE;
         session.gameState = gameState;
+        const activeAttackDir = gameState.playAttackDir || gameState.attackDir;
 
         const losWorldX = yardToWorldX(gameState.endYardLine);
         if (session.losGroup) {
@@ -2624,27 +2641,9 @@
             }
         }
 
-        const scoreBugContainer = session.containerEl.querySelector('#gamecast-3d-scorebug');
-        if (scoreBugContainer) {
-            const awayUpper = escapeHudHtml(gameState.away.abbr);
-            const homeUpper = escapeHudHtml(gameState.home.abbr);
-            const possHome = gameState.possessionSide === 'home';
-            const topRow = scoreBugContainer.firstElementChild;
-            if (topRow) {
-                topRow.innerHTML = `
-                    <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse shrink-0"></span>
-                    <span style="color:${!possHome ? '#22d3ee' : '#f8fafc'};">${awayUpper} ${escapeHudHtml(String(gameState.away.score))}</span>
-                    <span style="color:#64748b;">-</span>
-                    <span style="color:${possHome ? '#fbbf24' : '#f8fafc'};">${escapeHudHtml(String(gameState.home.score))} ${homeUpper}</span>
-                `;
-            }
-            const srText = session.containerEl.querySelector('#gamecast-3d-scorebug-text');
-            if (srText) srText.textContent = formatScoreBugText(gameState);
-            const clkEl = session.containerEl.querySelector('#gamecast-3d-scorebug-clock');
-            if (clkEl) clkEl.textContent = formatPeriodClockLabel(gameState.period, gameState.clock);
-        }
+        refreshScoreBugSlot(session);
 
-        const playInfo = parsePlayDirectionAndType(gameState.lastPlay, gameState.attackDir);
+        const playInfo = parsePlayDirectionAndType(gameState.lastPlay, activeAttackDir);
         const calloutLabelEl = session.containerEl.querySelector('#gamecast-3d-target-label');
         if (calloutLabelEl) calloutLabelEl.textContent = playInfo.targetLabel;
 
@@ -2681,21 +2680,25 @@
             speakPlayForSession(session, false);
         }
 
-        const formation = buildOffenseDefenseFormations(gameState.startYardLine, gameState.attackDir, playInfo);
+        const formation = buildOffenseDefenseFormations(gameState.startYardLine, activeAttackDir, playInfo);
+        const initialOffYaw = (activeAttackDir >= 0 ? 0 : Math.PI) + Math.PI / 2;
+        const initialDefYaw = (activeAttackDir >= 0 ? Math.PI : 0) + Math.PI / 2;
         formation.offense.forEach((slot, idx) => {
             const mesh = session.offenseMeshes[idx];
             if (!mesh) return;
             mesh.position.set(slot.x, 0, slot.z);
-            mesh.rotation.y = gameState.attackDir >= 0 ? 0 : Math.PI;
+            mesh.rotation.y = initialOffYaw;
+            if (mesh.userData?.pawn) mesh.userData.pawn.currentYaw = initialOffYaw;
         });
         formation.defense.forEach((slot, idx) => {
             const mesh = session.defenseMeshes[idx];
             if (!mesh) return;
             mesh.position.set(slot.x, 0, slot.z);
-            mesh.rotation.y = gameState.attackDir >= 0 ? Math.PI : 0;
+            mesh.rotation.y = initialDefYaw;
+            if (mesh.userData?.pawn) mesh.userData.pawn.currentYaw = initialDefYaw;
         });
 
-        const qbSlot = formation.offense[6] || { x: formation.losX - 4 * gameState.attackDir, z: 0 };
+        const qbSlot = formation.offense[6] || { x: formation.losX - 4 * activeAttackDir, z: 0 };
         const runnerSlot = formation.offense[formation.highlightedOffIdx] || qbSlot;
         const startX = playInfo.category === 'pass' ? qbSlot.x : runnerSlot.x;
         const startZ = playInfo.category === 'pass' ? qbSlot.z : runnerSlot.z;
@@ -2703,7 +2706,7 @@
         const endZ = Math.abs(endX - formation.losX) < 1 && !playInfo.isTouchdown ? runnerSlot.z : playInfo.targetZ;
 
         // Support YAC on big pass gains: catch occurs ~72% toward endX if gain > 16 yds
-        const netGainX = (endX - formation.losX) * gameState.attackDir;
+        const netGainX = (endX - formation.losX) * activeAttackDir;
         const hasYac = playInfo.category === 'pass' && netGainX > 16 && !playInfo.isIncomplete;
         const catchX = hasYac ? lerpNum(formation.losX, endX, 0.72) : endX;
         const catchZ = hasYac ? lerpNum(runnerSlot.z, endZ, 0.85) : endZ;
@@ -2716,7 +2719,7 @@
         session.animParams = {
             playInfo,
             formation,
-            attackDir: gameState.attackDir,
+            attackDir: activeAttackDir,
             startX,
             startZ,
             catchX,
@@ -2785,6 +2788,20 @@
         }
     }
 
+    function stepPawnRotationSmoothly(mesh, headingRad) {
+        const targetYaw = headingRad + Math.PI / 2;
+        const pawn = mesh?.userData?.pawn;
+        if (!pawn) {
+            mesh.rotation.y = targetYaw;
+            return;
+        }
+        let delta = targetYaw - pawn.currentYaw;
+        while (delta > Math.PI) delta -= Math.PI * 2;
+        while (delta < -Math.PI) delta += Math.PI * 2;
+        pawn.currentYaw += delta * 0.2;
+        mesh.rotation.y = pawn.currentYaw;
+    }
+
     function stepSceneAnimation(session, nowMs) {
         if (!session || session.disposed || !session.animParams) return;
         const p = session.animParams;
@@ -2794,20 +2811,20 @@
 
         const choreo = evaluatePlayChoreography(p, rawT);
 
-        // Apply positions & articulated joint poses to all 22 players
+        // Apply positions, smooth facing rotation & sleek tactical pawn cues to all 22 players
         choreo.offStates.forEach((st, idx) => {
             const mesh = session.offenseMeshes[idx];
             if (!mesh) return;
             mesh.position.set(st.x, 0, st.z);
-            mesh.rotation.y = st.rotY;
-            applyArticulatedPlayerPose(mesh, st.pose, st.speed, nowMs, idx * 0.7);
+            stepPawnRotationSmoothly(mesh, st.rotY);
+            applyTacticalPlayerPose(mesh, st.pose, st.speed, nowMs, idx * 0.7);
         });
         choreo.defStates.forEach((st, idx) => {
             const mesh = session.defenseMeshes[idx];
             if (!mesh) return;
             mesh.position.set(st.x, 0, st.z);
-            mesh.rotation.y = st.rotY;
-            applyArticulatedPlayerPose(mesh, st.pose, st.speed, nowMs, (idx + 11) * 0.65);
+            stepPawnRotationSmoothly(mesh, st.rotY);
+            applyTacticalPlayerPose(mesh, st.pose, st.speed, nowMs, (idx + 11) * 0.65);
         });
 
         // Position & spin football
@@ -2884,7 +2901,7 @@
                 presetName,
                 p.formation.losX,
                 p.endX,
-                session.gameState.attackDir,
+                p.attackDir,
                 choreo.ball,
                 session.userHasOrbited ? 1.0 : rawT
             );
@@ -2968,8 +2985,17 @@
 
     function update(rawGameState) {
         if (!activeSession || activeSession.disposed) return false;
-        const nextState = normalizeGameState(rawGameState);
+        let nextState = normalizeGameState(rawGameState);
         const prev = activeSession.gameState;
+        if (isNonScrimmagePlay(nextState.lastPlay) && !isNonScrimmagePlay(prev.lastPlay)) {
+            nextState = {
+                ...nextState,
+                playAttackDir: prev.playAttackDir,
+                startYardLine: prev.startYardLine,
+                endYardLine: prev.endYardLine,
+                lastPlay: prev.lastPlay
+            };
+        }
         const colorsChanged = (
             prev.away.color !== nextState.away.color ||
             prev.home.color !== nextState.home.color ||
@@ -3040,7 +3066,9 @@
         extractTacklerName,
         extractPlayTargetLabel,
         parsePlayDirectionAndType,
+        isNonScrimmagePlay,
         formatScoreBugText,
+        renderScoreBugHtml,
         normalizeGameState,
         getCameraPresetPose,
         buildOffenseDefenseFormations,
