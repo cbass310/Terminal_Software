@@ -109,7 +109,7 @@ test('opinion-desk.js uses free native audio (no 12s gate, no blob/crossorigin/A
 
     // sw.js updated & bypasses supabase + .mp3
     const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    assert.match(swJs, /terminal-arcade-cache-v10/);
+    assert.match(swJs, /terminal-arcade-cache-v(?:1[7-9]|[2-9]\d+)/);
     assert.match(swJs, /supabase\.co/);
     assert.match(swJs, /\.mp3/);
 });

@@ -8,6 +8,11 @@
 
     const THREE_CDN_URL = 'https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js';
     const CAMERA_PRESETS = ['Broadcast', 'All-22 Overhead', 'Endzone'];
+    const BASKETBALL_CAMERA_PRESETS = ['BROADCAST', 'OVERHEAD', 'BASELINE'];
+
+    function getActivePresetsForState(gameState) {
+        return gameState?.sportType === 'basketball' ? BASKETBALL_CAMERA_PRESETS : CAMERA_PRESETS;
+    }
 
     // =========================================================================
     // 1. PURE TELEMETRY, TACKLER & CHOREOGRAPHY HELPERS (TESTABLE VIA node:test)
@@ -210,9 +215,14 @@
         };
     }
 
-    function formatPeriodClockLabel(period, clock) {
+    function formatPeriodClockLabel(period, clock, sportType, leagueKey) {
         const p = Number(period) || 1;
-        const pLabel = p <= 4 ? `Q${p}` : (p === 5 ? 'OT' : `${p - 4}OT`);
+        let pLabel;
+        if (sportType === 'basketball' && leagueKey === 'ncaab') {
+            pLabel = p === 1 ? '1ST' : (p === 2 ? '2ND' : (p === 3 ? 'OT' : `${p - 2}OT`));
+        } else {
+            pLabel = p <= 4 ? `Q${p}` : (p === 5 ? 'OT' : `${p - 4}OT`);
+        }
         const clk = String(clock || '').trim();
         return clk ? `${pLabel} ${clk}` : pLabel;
     }
@@ -222,15 +232,29 @@
         const homeAbbr = String(gameState?.home?.abbr || 'HME').toUpperCase();
         const awayScore = gameState?.away?.score !== undefined && gameState?.away?.score !== null ? gameState.away.score : 0;
         const homeScore = gameState?.home?.score !== undefined && gameState?.home?.score !== null ? gameState.home.score : 0;
-        const clockPart = formatPeriodClockLabel(gameState?.period, gameState?.clock);
+        const clockPart = gameState?.periodDisplay
+            ? String(gameState.periodDisplay).trim()
+            : formatPeriodClockLabel(gameState?.period, gameState?.clock, gameState?.sportType, gameState?.leagueKey);
         return `${awayAbbr} ${awayScore} - ${homeScore} ${homeAbbr} • ${clockPart}`;
     }
 
-    function isNonScrimmagePlay(play) {
+    function isNonScrimmagePlay(play, sportType = 'football') {
         if (!play || typeof play !== 'object') return true;
         const typeText = String(play?.type?.text || play?.type?.abbreviation || play?.type || '').trim();
         const text = String(play?.text || play?.shortText || '').trim();
         if (!typeText && !text) return true;
+
+        if (sportType === 'basketball') {
+            if (Boolean(play.isScoring) || Boolean(play.isMake) || Boolean(play.scoringPlay) || Boolean(play.shootingPlay)) return false;
+            if (/^(?:official\s*(?:tv)?\s*timeout|tv\s*timeout|full\s*timeout|short\s*timeout|20\s*sec\.?\s*timeout|timeout|substitution|end\s*period|end\s*of\s*(?:period|quarter|half|game)|start\s*period|jump\s*ball|jumpball|delay\s*of\s*game|instant\s*replay)/i.test(typeText)) {
+                return true;
+            }
+            const combined = `${typeText} ${text}`.trim();
+            const hasStoppage = /\b(?:official\s*(?:tv)?\s*timeout|tv\s*timeout|full\s+timeout|short\s+timeout|20\s*sec\.?\s*timeout|enters\s+the\s+game\s+for|substitution|end\s+of\s+(?:the\s+)?(?:1st|2nd|3rd|4th|first|second|third|fourth)?\s*(?:quarter|half|period|game)|jump\s+ball|vs\.\s+.+\(.*wins\s+tip)\b/i.test(combined);
+            const hasAction = /\b(?:makes?|miss(?:es|ed)?|three\s+point|3-pt|3pt|jumper|jump\s+shot|layup|dunk|hook\s+shot|tip\s+shot|free\s+throw|turnover|steal|block|rebound|foul)\b/i.test(combined);
+            return hasStoppage && !hasAction;
+        }
+
         if (/^(?:timeout|official\s+timeout|tv\s+timeout|media\s+timeout|injury\s+timeout|team\s+timeout|charged\s+timeout|end\s+period|end\s+quarter|end\s+of\s+(?:1st|2nd|3rd|4th|first|second|third|fourth|the)?\s*(?:quarter|half|period|game|regulation)|two[-\s]?minute\s+warning|2[-\s]?minute\s+warning|halftime|coin\s+toss|start\s+of\s+(?:period|quarter|half|game))/i.test(typeText)) {
             return true;
         }
@@ -242,12 +266,14 @@
     }
 
     function normalizeGameState(rawState = {}) {
+        const sportType = rawState?.sportType === 'basketball' ? 'basketball' : 'football';
+        const leagueKey = String(rawState?.leagueKey || (sportType === 'basketball' ? 'nba' : 'nfl')).trim().toLowerCase();
         const awayAbbr = String(rawState?.away?.abbr || 'AWY').trim().toUpperCase() || 'AWY';
         const homeAbbr = String(rawState?.home?.abbr || 'HME').trim().toUpperCase() || 'HME';
         const awayContrast = ensureSafeJerseyContrast(rawState?.away?.color, rawState?.away?.altColor, '#0284c7', '#e2e8f0');
         const homeContrast = ensureSafeJerseyContrast(rawState?.home?.color, rawState?.home?.altColor, '#16a34a', '#f8fafc');
 
-        const possAbbr = String(rawState?.possessionAbbr || awayAbbr).trim().toUpperCase();
+        const possAbbr = String(rawState?.possessionAbbr || (sportType === 'basketball' ? homeAbbr : awayAbbr)).trim().toUpperCase();
         let attackDir = Number(rawState?.attackDir);
         if (attackDir !== 1 && attackDir !== -1) {
             attackDir = possAbbr === homeAbbr ? -1 : 1;
@@ -264,8 +290,31 @@
             ? clampNum(rawState.firstDownYardLine, 0, 100)
             : null;
 
+        const period = Number(rawState?.period || 1) || 1;
+        const clock = String(rawState?.clock || '').trim();
+        const periodDisplay = String(
+            rawState?.periodDisplay || formatPeriodClockLabel(period, clock, sportType, leagueKey)
+        ).trim();
+
         const rawLast = rawState?.lastPlay || {};
+        const recentShots = Array.isArray(rawState?.recentShots)
+            ? rawState.recentShots.slice(-12).map((s, idx, arr) => ({
+                id: String(s?.id || idx),
+                x: Number.isFinite(Number(s?.x)) ? Number(s.x) : null,
+                y: Number.isFinite(Number(s?.y)) ? Number(s.y) : null,
+                made: Boolean(s?.made),
+                teamAbbr: String(s?.teamAbbr || '').trim().toUpperCase(),
+                side: s?.side === 'away' ? 'away' : 'home',
+                points: Number(s?.points || 0) || 0,
+                text: String(s?.text || '').replace(/espn/gi, 'Terminal').trim(),
+                distance: Number.isFinite(Number(s?.distance)) ? Number(s.distance) : null,
+                isLatest: Boolean(s?.isLatest) || idx === arr.length - 1
+            }))
+            : [];
+
         return {
+            sportType,
+            leagueKey,
             away: {
                 abbr: awayAbbr,
                 location: String(rawState?.away?.location || '').trim(),
@@ -282,25 +331,78 @@
                 altColor: homeContrast.alt,
                 score: Number.isFinite(Number(rawState?.home?.score)) ? Number(rawState.home.score) : 0
             },
-            clock: String(rawState?.clock || '').trim(),
-            period: Number(rawState?.period || 1) || 1,
+            clock,
+            period,
+            periodDisplay,
             possessionAbbr: possAbbr,
             possessionSide: possAbbr === homeAbbr ? 'home' : 'away',
             attackDir,
             playAttackDir,
-            downDistance: String(rawState?.downDistance || 'LIVE SNAP').trim(),
+            downDistance: sportType === 'basketball'
+                ? periodDisplay
+                : String(rawState?.downDistance || 'LIVE SNAP').trim(),
             ballOnText: String(rawState?.ballOnText || '50').trim(),
             startYardLine,
             endYardLine,
             firstDownYardLine,
+            recentShots,
             lastPlay: {
                 id: String(rawLast.id || ''),
-                text: String(rawLast.text || 'Live snap telemetry synced.').replace(/espn/gi, 'Terminal').trim(),
+                text: String(rawLast.text || (sportType === 'basketball' ? 'Live possession synced.' : 'Live snap telemetry synced.')).replace(/espn/gi, 'Terminal').trim(),
                 type: String(rawLast.type || '').replace(/espn/gi, 'Terminal').trim(),
+                teamAbbr: String(rawLast.teamAbbr || possAbbr).trim().toUpperCase(),
+                side: rawLast.side === 'away' ? 'away' : (rawLast.side === 'home' ? 'home' : (possAbbr === homeAbbr ? 'home' : 'away')),
+                coordinate: (rawLast.coordinate && Number.isFinite(Number(rawLast.coordinate.x)) && Number.isFinite(Number(rawLast.coordinate.y)))
+                    ? { x: Number(rawLast.coordinate.x), y: Number(rawLast.coordinate.y) }
+                    : null,
+                points: Number(rawLast.points || 0) || 0,
+                isMake: Boolean(rawLast.isMake),
+                isMiss: Boolean(rawLast.isMiss),
+                isFreeThrow: Boolean(rawLast.isFreeThrow),
+                isThreePointer: Boolean(rawLast.isThreePointer),
+                distance: Number.isFinite(Number(rawLast.distance)) ? Number(rawLast.distance) : null,
                 yards: Number.isFinite(Number(rawLast.yards)) ? Number(rawLast.yards) : Math.round((endYardLine - startYardLine) * playAttackDir),
-                isScoring: Boolean(rawLast.isScoring),
+                isScoring: Boolean(rawLast.isScoring) || Boolean(rawLast.isMake),
                 isTouchdown: Boolean(rawLast.isTouchdown),
                 isTurnover: Boolean(rawLast.isTurnover)
+            }
+        };
+    }
+
+    function getBasketballCameraPresetPose(presetName, courtDir, targetSpot = { x: 0, z: 0 }, ballWorldPos = null, animRawT = 1) {
+        const dir = courtDir >= 0 ? 1 : -1;
+        const hoopX = dir * 41.75;
+        const halfCenterX = dir * 23.5;
+        const nameUpper = String(presetName || 'BROADCAST').toUpperCase();
+
+        if (nameUpper === 'OVERHEAD') {
+            return {
+                position: { x: dir * 6, y: 54, z: 19 },
+                lookAt: { x: dir * 16, y: 0.5, z: 0 }
+            };
+        }
+        if (nameUpper === 'BASELINE') {
+            return {
+                position: { x: dir * 56, y: 12.5, z: 5.5 },
+                lookAt: { x: dir * 20, y: 2.4, z: 0 }
+            };
+        }
+        // BROADCAST: smooth half-court sideline TV angle panning gently toward ball flight & rim
+        const bx = ballWorldPos && Number.isFinite(ballWorldPos.x) ? ballWorldPos.x : (targetSpot?.x ?? halfCenterX);
+        const bz = ballWorldPos && Number.isFinite(ballWorldPos.z) ? ballWorldPos.z : (targetSpot?.z ?? 0);
+        const blendT = clampNum(animRawT, 0, 1);
+        const trackX = lerpNum(halfCenterX, (bx + hoopX) * 0.5, blendT * 0.65);
+        const trackZ = lerpNum(0, bz * 0.25, blendT * 0.7);
+        return {
+            position: {
+                x: clampNum(trackX - dir * 5, -38, 38),
+                y: 25.5 - blendT * 2.2,
+                z: 42.5 - blendT * 3.5
+            },
+            lookAt: {
+                x: clampNum(trackX + dir * 2.5, -40, 40),
+                y: 2.2,
+                z: clampNum(trackZ, -12, 12)
             }
         };
     }
@@ -988,7 +1090,664 @@
         `;
     }
 
+    // =========================================================================
+    // 1C. BASKETBALL TELEMETRY, NCAAB COORDINATE FALLBACK, 5v5 CHOREOGRAPHY & SHOT CHART
+    // =========================================================================
+
+    function hashStringDeterministic(str) {
+        let h = 2166136261;
+        const s = String(str || '');
+        for (let i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+        }
+        return (h >>> 0);
+    }
+
+    function extractBasketballDefenderName(text) {
+        const str = String(text || '').trim();
+        if (!str) return null;
+        // e.g. "V. Wembanyama blocks S. Curry's ..." or "blocked by V. Wembanyama"
+        let m = str.match(/^([A-Z]\.?\s*[A-Za-z'.-]+(?:\s+[A-Za-z'.-]+)?)\s+blocks\b/i);
+        if (m && m[1]) return { kind: 'BLOCK', name: m[1].trim() };
+        m = str.match(/\bblocked\s+by\s+([A-Z]\.?\s*[A-Za-z'.-]+(?:\s+[A-Za-z'.-]+)?)/i);
+        if (m && m[1]) return { kind: 'BLOCK', name: m[1].trim() };
+        // e.g. "A. Caruso steals ..." / "J. Holiday steal" / "stolen by A. Caruso"
+        m = str.match(/^([A-Z]\.?\s*[A-Za-z'.-]+(?:\s+[A-Za-z'.-]+)?)\s+steals?\b/i);
+        if (m && m[1]) return { kind: 'STEAL', name: m[1].trim() };
+        m = str.match(/\(\s*([A-Z]\.?\s*[A-Za-z'.-]+(?:\s+[A-Za-z'.-]+)?)\s+steals?\s*\)/i);
+        if (m && m[1]) return { kind: 'STEAL', name: m[1].trim() };
+        m = str.match(/\bstolen\s+by\s+([A-Z]\.?\s*[A-Za-z'.-]+(?:\s+[A-Za-z'.-]+)?)/i);
+        if (m && m[1]) return { kind: 'STEAL', name: m[1].trim() };
+        return null;
+    }
+
+    function parseBasketballPlay(gameState = {}) {
+        const lastPlay = gameState?.lastPlay || {};
+        const text = String(lastPlay.text || '').trim();
+        const type = String(lastPlay.type || '').trim();
+        const lower = `${type} ${text}`.toLowerCase();
+
+        const isThree = Boolean(lastPlay.isThreePointer) || /\bthree\s*point|\b3-pt|\b3pt\b/i.test(lower);
+        const isDunk = /\bdunk\b/i.test(lower);
+        const isLayup = /\blayup\b|\bfinger\s+roll\b/i.test(lower);
+        const isTip = /\btip\s+shot\b|\bputback\b/i.test(lower);
+        const isHook = /\bhook\b/i.test(lower);
+        const isFreeThrow = Boolean(lastPlay.isFreeThrow) || /\bfree\s+throw\b/i.test(lower);
+        const isFade = /\bfadeaway\b/i.test(lower);
+        const isPullup = /\bpullup\b|\bpull-up\b|\bstep\s*back\b/i.test(lower);
+        const isDriving = /\bdriving\b|\bdrive\b/i.test(lower);
+        const isTurnover = Boolean(lastPlay.isTurnover) || /\bturnover\b|\btraveling\b|\bsteals?\b|\bbad\s+pass\b|\blost\s+ball\b/i.test(lower);
+        const isRebound = !isTurnover && /\brebound\b/i.test(lower);
+        const isFoul = !isTurnover && /\bfoul\b/i.test(lower);
+        const defenderEvent = extractBasketballDefenderName(text);
+
+        const isMake = Boolean(lastPlay.isMake) || Boolean(lastPlay.isScoring) || /\bmakes?\b/i.test(lower);
+        const isMiss = !isMake && (Boolean(lastPlay.isMiss) || /\bmiss(?:es|ed)?\b/i.test(lower) || defenderEvent?.kind === 'BLOCK');
+        const isShot = isThree || isDunk || isLayup || isTip || isHook || isFreeThrow || /\bjumper\b|\bjump\s+shot\b|\bfloater\b|\bshot\b/i.test(lower);
+
+        let points = Number(lastPlay.points || 0) || 0;
+        if (isMake && points === 0) {
+            points = isThree ? 3 : (isFreeThrow ? 1 : 2);
+        }
+
+        const distMatch = text.match(/\b(\d{1,2})[-\s]?(?:ft|foot|feet)\b/i);
+        const distance = Number.isFinite(Number(lastPlay.distance))
+            ? Number(lastPlay.distance)
+            : (distMatch ? parseInt(distMatch[1], 10) : null);
+
+        let category = 'play';
+        if (isDunk) category = 'dunk';
+        else if (isLayup || isTip) category = 'layup';
+        else if (isFreeThrow) category = 'ft';
+        else if (isThree) category = 'three';
+        else if (isShot) category = 'jumper';
+        else if (defenderEvent?.kind === 'BLOCK') category = 'block';
+        else if (defenderEvent?.kind === 'STEAL' || isTurnover) category = 'turnover';
+        else if (isRebound) category = 'rebound';
+        else if (isFoul) category = 'foul';
+
+        // Extract primary player & assist player
+        let playerName = '';
+        const cleanStart = text.replace(/^\([^)]+\)\s*/, '').trim();
+        if (defenderEvent && /^([A-Z]\.?\s*[A-Za-z'.-]+(?:\s+[A-Za-z'.-]+)?)\s+blocks\b/i.test(cleanStart)) {
+            const mBlocked = cleanStart.match(/\bblocks\s+([A-Z]\.?\s*[A-Za-z'.-]+(?:'s)?)/i);
+            if (mBlocked && mBlocked[1]) playerName = mBlocked[1].replace(/'s$/i, '').trim();
+        }
+        if (!playerName) {
+            const mActor = cleanStart.match(/^([A-Z]\.?\s*[A-Za-z'.-]+(?:\s+[A-Za-z'.-]+)?)(?=\s+(?:makes?|miss(?:es|ed)?|drills|hits|driving|turnover|bad\s+pass|lost\s+ball|personal\s+foul|shooting\s+foul|offensive|defensive|steals?|blocks?))/i);
+            if (mActor && mActor[1]) playerName = mActor[1].trim();
+        }
+        let assistName = '';
+        const mAssist = text.match(/\(([^)]+)\)/g);
+        if (mAssist) {
+            for (const tok of mAssist) {
+                const inner = tok.slice(1, -1).trim();
+                const am = inner.match(/^([A-Z]\.?\s*[A-Za-z'.-]+(?:\s+[A-Za-z'.-]+)?)\s+assists?$/i);
+                if (am && am[1]) {
+                    assistName = am[1].trim();
+                    break;
+                }
+            }
+        }
+
+        let badge = 'LIVE PLAY';
+        if (isThree) badge = isMake ? 'MADE 3PT' : 'MISSED 3PT';
+        else if (isDunk) badge = isMake ? 'MADE DUNK' : 'DUNK ATT';
+        else if (isLayup) badge = isMake ? 'MADE LAYUP' : 'MISSED LAYUP';
+        else if (isFreeThrow) badge = isMake ? 'FREE THROW' : 'MISSED FT';
+        else if (isShot) badge = isMake ? 'MADE JUMPER' : 'MISSED SHOT';
+        else if (defenderEvent?.kind === 'BLOCK') badge = 'BLOCK';
+        else if (isTurnover) badge = 'TURNOVER';
+        else if (isRebound) badge = 'REBOUND';
+        else if (isFoul) badge = 'FOUL';
+
+        // Footer concept + result tag
+        let conceptLabel = 'HALF-COURT SET';
+        if (isDunk) conceptLabel = isDriving ? 'DRIVING DUNK' : 'RIM DUNK';
+        else if (isLayup) conceptLabel = isDriving ? 'DRIVING LAYUP' : 'RIM LAYUP';
+        else if (isTip) conceptLabel = 'TIP SHOT';
+        else if (isFreeThrow) conceptLabel = 'FREE THROW';
+        else if (isThree) conceptLabel = `${distance ? `${distance} FT ` : ''}3PT ${isPullup ? 'PULLUP' : (isFade ? 'FADE' : 'JUMPER')}`;
+        else if (isHook) conceptLabel = `${distance ? `${distance} FT ` : ''}HOOK SHOT`;
+        else if (isShot) conceptLabel = `${distance ? `${distance} FT ` : ''}${isPullup ? 'PULLUP' : (isFade ? 'FADEAWAY' : 'JUMPER')}`;
+        else if (defenderEvent?.kind === 'BLOCK') conceptLabel = 'SHOT BLOCKED';
+        else if (defenderEvent?.kind === 'STEAL') conceptLabel = 'STEAL / TOV';
+        else if (isTurnover) conceptLabel = 'TURNOVER';
+        else if (isRebound) conceptLabel = 'BOARD CONTROL';
+        else if (isFoul) conceptLabel = 'FOUL CALL';
+
+        let resultTag = 'PLAY';
+        let resultTone = 'slate';
+        if (isMake && points === 3) {
+            resultTag = '+3 PTS';
+            resultTone = 'gold';
+        } else if (isMake && points === 2) {
+            resultTag = '+2 PTS';
+            resultTone = 'neon';
+        } else if (isMake && points === 1) {
+            resultTag = '+1 PT';
+            resultTone = 'neon';
+        } else if (isMiss) {
+            resultTag = defenderEvent?.kind === 'BLOCK' ? 'BLK' : 'MISS';
+            resultTone = defenderEvent?.kind === 'BLOCK' ? 'red' : 'amber';
+        } else if (defenderEvent?.kind === 'BLOCK') {
+            resultTag = 'BLK';
+            resultTone = 'red';
+        } else if (isTurnover) {
+            resultTag = 'TOV';
+            resultTone = 'red';
+        } else if (isRebound) {
+            resultTag = 'REB';
+            resultTone = 'slate';
+        } else if (isFoul) {
+            resultTag = 'FOUL';
+            resultTone = 'amber';
+        }
+
+        const targetLabel = playerName
+            ? `${playerName} (${resultTag === 'PLAY' ? badge : resultTag})`
+            : `${badge}${points > 0 ? ` (+${points} PTS)` : ''}`;
+        const defenderLabel = defenderEvent ? `${defenderEvent.kind}: ${defenderEvent.name}` : '';
+
+        return {
+            category,
+            isShot,
+            isThree,
+            isDunk,
+            isLayup,
+            isFreeThrow,
+            isMake,
+            isMiss,
+            isTurnover,
+            isRebound,
+            points,
+            distance,
+            playerName,
+            assistName,
+            defenderEvent,
+            defenderLabel,
+            targetLabel,
+            badge,
+            conceptLabel,
+            resultTag,
+            resultTone
+        };
+    }
+
+    /**
+     * Resolve basketball shot/event coordinates onto the 94x50 3D court (and normalized half-court distance).
+     * Uses real feed coordinates when valid, and parses play text/distance seamlessly when missing (NCAAB fallback).
+     */
+    function resolveBasketballCourtSpot(shotOrPlay = {}, attackSide = 'away') {
+        const dir = attackSide === 'home' ? -1 : 1; // away attacks +41.75 hoop; home attacks -41.75 hoop
+        const hoopX = dir * 41.75;
+
+        const coord = shotOrPlay?.coordinate || (Number.isFinite(Number(shotOrPlay?.x)) && Number.isFinite(Number(shotOrPlay?.y))
+            ? { x: Number(shotOrPlay.x), y: Number(shotOrPlay.y) }
+            : null);
+
+        if (coord && Number.isFinite(Number(coord.x)) && Number.isFinite(Number(coord.y)) && Math.abs(coord.x) <= 100 && Math.abs(coord.y) <= 100) {
+            const cx = clampNum(coord.x, 0, 50);
+            const cy = clampNum(coord.y, 0, 94);
+            const distFromBaseline = cy <= 47 ? cy : (94 - cy);
+            const worldX = dir * (47 - clampNum(distFromBaseline, 2.5, 45));
+            const worldZ = clampNum((cx - 25) * dir, -23.5, 23.5);
+            const distToHoop = Math.hypot(hoopX - worldX, worldZ);
+            return { x: worldX, z: worldZ, distFromBaseline, distToHoop, resolvedFromFallback: false };
+        }
+
+        // NCAAB / text-based coordinate fallback
+        const text = String(shotOrPlay?.text || '').toLowerCase();
+        const hash = hashStringDeterministic(text || 'bball');
+        const distMatch = text.match(/\b(\d{1,2})[-\s]?(?:ft|foot|feet)\b/i);
+        const parsedDist = Number.isFinite(Number(shotOrPlay?.distance))
+            ? Number(shotOrPlay.distance)
+            : (distMatch ? parseInt(distMatch[1], 10) : null);
+
+        let worldX;
+        let worldZ;
+
+        if (/\bfree\s+throw\b/.test(text)) {
+            worldX = dir * 28.0; // 19 ft FT line (47 - 19 = 28)
+            worldZ = 0;
+        } else if (/\bdunk\b|\blayup\b|\btip\s+shot\b|\bputback\b/.test(text)) {
+            const sideSign = (hash % 2 === 0 ? 1 : -1);
+            worldX = hoopX - dir * 3.2;
+            worldZ = /\bdriving\b/.test(text) ? sideSign * 2.4 : sideSign * 1.4;
+        } else if (/\bhook\b|\bfloater\b/.test(text)) {
+            const sideSign = (hash % 2 === 0 ? 1 : -1);
+            worldX = hoopX - dir * 8.5;
+            worldZ = sideSign * 3.6;
+        } else if (/\bthree\s*point|\b3-pt|\b3pt\b/.test(text) || (parsedDist !== null && parsedDist >= 22)) {
+            const radius = clampNum(parsedDist || 24.5, 22.0, 28.5);
+            let angleRad;
+            if (/\bcorner\b/.test(text)) {
+                angleRad = (hash % 2 === 0 ? 1 : -1) * 1.42;
+            } else if (/\btop\b/.test(text)) {
+                angleRad = ((hash % 5) - 2) * 0.12;
+            } else {
+                const slots = [-1.18, -0.78, -0.35, 0.35, 0.78, 1.18];
+                angleRad = slots[hash % slots.length];
+            }
+            worldX = clampNum(hoopX - dir * Math.cos(angleRad) * radius, dir > 0 ? 4 : -44, dir > 0 ? 44 : -4);
+            worldZ = clampNum(Math.sin(angleRad) * radius, -22.5, 22.5);
+        } else if (/\bturnover\b|\bsteals?\b/.test(text)) {
+            worldX = dir * (18 + (hash % 12));
+            worldZ = ((hash % 7) - 3) * 3.2;
+        } else {
+            // Mid-range jumper / pullup / fadeaway / generic action
+            const radius = clampNum(parsedDist || (13 + (hash % 7)), 7, 20);
+            const slots = [-0.95, -0.55, 0, 0.55, 0.95];
+            const angleRad = slots[hash % slots.length];
+            worldX = clampNum(hoopX - dir * Math.cos(angleRad) * radius, dir > 0 ? 8 : -43, dir > 0 ? 43 : -8);
+            worldZ = clampNum(Math.sin(angleRad) * radius, -18, 18);
+        }
+
+        const distToHoop = Math.hypot(hoopX - worldX, worldZ);
+        const distFromBaseline = Math.abs(dir * 47 - worldX);
+        return { x: worldX, z: worldZ, distFromBaseline, distToHoop, resolvedFromFallback: true };
+    }
+
+    function buildBasketballFormations(courtDir, spot, bballInfo) {
+        const dir = courtDir >= 0 ? 1 : -1;
+        const hoopX = dir * 41.75;
+        const clampX = (x) => clampNum(x, -45.5, 45.5);
+        const clampZ = (z) => clampNum(z, -23.5, 23.5);
+
+        // 5-out / 4-out-1-in offensive spacing oriented in attacking half-court
+        const offBase = [
+            { role: 'PG', x: clampX(hoopX - dir * 27.5), z: 0 },
+            { role: 'SG', x: clampX(hoopX - dir * 20.5), z: -15.5 },
+            { role: 'SF', x: clampX(hoopX - dir * 19.5), z: 15.5 },
+            { role: 'PF', x: clampX(hoopX - dir * 9.5), z: -19.5 },
+            { role: 'C', x: clampX(hoopX - dir * 8.5), z: 6.2 }
+        ];
+
+        // Choose shooter/handler slot closest to target spot
+        let shooterIdx = 0;
+        if (bballInfo?.isFreeThrow) {
+            shooterIdx = 0;
+        } else if (bballInfo?.isDunk || bballInfo?.isLayup) {
+            shooterIdx = Math.abs(spot.z) < 5 ? 4 : (spot.z < 0 ? 1 : 2);
+        } else {
+            let bestDist = Infinity;
+            offBase.forEach((slot, i) => {
+                const d = Math.hypot(slot.x - spot.x, slot.z - spot.z);
+                if (d < bestDist) {
+                    bestDist = d;
+                    shooterIdx = i;
+                }
+            });
+        }
+
+        // For perimeter jumpers, place shooter directly at start spot near resolved arc;
+        // for drives/dunks/layups, start handler slightly outside lane so drive trail animates clearly.
+        if (bballInfo?.isDunk || bballInfo?.isLayup) {
+            offBase[shooterIdx].x = clampX(hoopX - dir * 17.5);
+            offBase[shooterIdx].z = clampNum(spot.z * 2.2, -12, 12);
+        } else if (bballInfo?.isFreeThrow) {
+            offBase[shooterIdx].x = clampX(hoopX - dir * 13.75); // FT line = 19 ft from baseline = 13.75 from hoop
+            offBase[shooterIdx].z = 0;
+        } else if (bballInfo?.isShot) {
+            offBase[shooterIdx].x = clampX(spot.x);
+            offBase[shooterIdx].z = clampZ(spot.z);
+        }
+
+        const offense = offBase.map((s, idx) => ({
+            ...s,
+            isTarget: idx === shooterIdx
+        }));
+
+        const defense = offense.map((s, idx) => {
+            const dx = clampX(lerpNum(s.x, hoopX, 0.24));
+            const dz = clampZ(lerpNum(s.z, 0, 0.2));
+            return {
+                role: `D${idx + 1}`,
+                x: dx,
+                z: dz,
+                isDefender: idx === shooterIdx
+            };
+        });
+
+        return { offense, defense, shooterIdx, defenderIdx: shooterIdx, hoopX };
+    }
+
+    function evaluateBasketballChoreography(animParams, rawT) {
+        const p = animParams;
+        const dir = p.courtDir >= 0 ? 1 : -1;
+        const hoopX = p.formation.hoopX;
+        const hoopZ = 0;
+        const rimY = 4.35;
+        const shooterIdx = p.formation.shooterIdx;
+        const shooterSlot = p.formation.offense[shooterIdx] || { x: hoopX - dir * 18, z: 0 };
+        const defIdx = p.formation.defenderIdx;
+        const defSlot = p.formation.defense[defIdx] || { x: hoopX - dir * 12, z: 0 };
+
+        const offStates = p.formation.offense.map((slot) => ({
+            x: slot.x,
+            z: slot.z,
+            rotY: Math.atan2(-(hoopZ - slot.z), hoopX - slot.x),
+            pose: 'idle',
+            speed: 0
+        }));
+        const defStates = p.formation.defense.map((slot, idx) => {
+            const mark = offStates[idx] || shooterSlot;
+            return {
+                x: slot.x,
+                z: slot.z,
+                rotY: Math.atan2(-(mark.z - slot.z), mark.x - slot.x),
+                pose: 'idle',
+                speed: 0
+            };
+        });
+
+        let ball = { x: shooterSlot.x, y: 1.75, z: shooterSlot.z };
+        let phase = 'setup';
+        let netSwish = 0;
+        let impactProgress = 0;
+        let celebrating = false;
+
+        const info = p.bballInfo;
+        const isDrive = info.isDunk || info.isLayup;
+
+        if (isDrive) {
+            const driveEndX = clampNum(hoopX - dir * 1.9, -45, 45);
+            const driveEndZ = clampNum(p.targetZ * 0.45, -2.5, 2.5);
+            if (rawT < 0.72) {
+                phase = 'drive';
+                const dT = clampNum(rawT / 0.72, 0, 1);
+                const ease = 1 - Math.pow(1 - dT, 1.5);
+                offStates[shooterIdx].x = lerpNum(shooterSlot.x, driveEndX, ease);
+                offStates[shooterIdx].z = lerpNum(shooterSlot.z, driveEndZ, ease);
+                offStates[shooterIdx].rotY = Math.atan2(-(driveEndZ - shooterSlot.z), driveEndX - shooterSlot.x);
+                offStates[shooterIdx].pose = dT > 0.78 ? 'tdCelebrate' : 'sprint';
+                offStates[shooterIdx].speed = 3.6;
+
+                defStates[defIdx].x = clampNum(lerpNum(defSlot.x, driveEndX - dir * 1.1, ease * 0.85), -45, 45);
+                defStates[defIdx].z = clampNum(lerpNum(defSlot.z, driveEndZ + 1.1, ease * 0.85), -23, 23);
+                defStates[defIdx].pose = 'sprint';
+                defStates[defIdx].speed = 3.1;
+
+                ball = {
+                    x: lerpNum(offStates[shooterIdx].x, hoopX, clampNum((dT - 0.72) / 0.28, 0, 1)),
+                    y: dT > 0.75 ? lerpNum(2.4, rimY, (dT - 0.75) / 0.25) : 1.35 + Math.abs(Math.sin(dT * Math.PI * 5)) * 0.55,
+                    z: lerpNum(offStates[shooterIdx].z, hoopZ, clampNum((dT - 0.72) / 0.28, 0, 1))
+                };
+            } else {
+                offStates[shooterIdx].x = driveEndX;
+                offStates[shooterIdx].z = driveEndZ;
+                const finT = clampNum((rawT - 0.72) / 0.28, 0, 1);
+                if (info.isMake) {
+                    phase = 'make';
+                    celebrating = true;
+                    netSwish = Math.sin(finT * Math.PI);
+                    offStates[shooterIdx].pose = 'tdCelebrate';
+                    ball = { x: hoopX, y: lerpNum(rimY, 0.45, finT), z: hoopZ };
+                } else {
+                    phase = 'miss';
+                    impactProgress = finT;
+                    offStates[shooterIdx].pose = 'catchPose';
+                    ball = {
+                        x: lerpNum(hoopX, hoopX - dir * 5.2, finT),
+                        y: Math.max(0.42, rimY - 3.9 * finT + Math.sin(finT * Math.PI) * 1.8),
+                        z: lerpNum(hoopZ, 3.2, finT)
+                    };
+                }
+                if (info.defenderEvent) {
+                    defStates[defIdx].pose = 'tackleLunge';
+                    impactProgress = Math.max(impactProgress, finT);
+                }
+            }
+        } else if (info.isShot) {
+            const releaseStart = 0.16;
+            const flightEnd = 0.72;
+            const shotX = shooterSlot.x;
+            const shotZ = shooterSlot.z;
+
+            if (rawT < releaseStart) {
+                phase = 'setup';
+                offStates[shooterIdx].pose = 'catchPose';
+                ball = { x: shotX, y: 1.9, z: shotZ };
+            } else if (rawT <= flightEnd) {
+                phase = 'shot_flight';
+                const fT = clampNum((rawT - releaseStart) / (flightEnd - releaseStart), 0, 1);
+                offStates[shooterIdx].pose = fT < 0.28 ? 'tdCelebrate' : 'catchPose';
+                defStates[defIdx].x = lerpNum(defSlot.x, shotX, 0.35 * Math.min(1, fT * 2));
+                defStates[defIdx].pose = (info.defenderEvent?.kind === 'BLOCK' && fT < 0.45) ? 'tackleLunge' : 'sprint';
+                defStates[defIdx].speed = 2.6;
+
+                ball = {
+                    x: lerpNum(shotX, hoopX, fT),
+                    y: lerpNum(2.5, rimY, fT) + 4 * p.arcPeak * fT * (1 - fT),
+                    z: lerpNum(shotZ, hoopZ, fT)
+                };
+            } else {
+                const resT = clampNum((rawT - flightEnd) / (1 - flightEnd), 0, 1);
+                if (info.isMake) {
+                    phase = 'make';
+                    celebrating = true;
+                    netSwish = Math.sin(resT * Math.PI);
+                    offStates[shooterIdx].pose = 'tdCelebrate';
+                    ball = { x: hoopX, y: lerpNum(rimY, 0.42, resT), z: hoopZ };
+                } else {
+                    phase = 'miss';
+                    impactProgress = resT;
+                    offStates[shooterIdx].pose = 'idle';
+                    const reboundZ = (shotZ >= 0 ? -1 : 1) * 3.8;
+                    ball = {
+                        x: lerpNum(hoopX, hoopX - dir * 6.2, resT),
+                        y: Math.max(0.42, rimY - 3.9 * resT + Math.sin(resT * Math.PI) * 2.1),
+                        z: lerpNum(hoopZ, reboundZ, resT)
+                    };
+                }
+            }
+        } else {
+            // Turnover / Steal / Block / Rebound / Foul disruption
+            const actT = clampNum(rawT / 0.78, 0, 1);
+            offStates[shooterIdx].x = lerpNum(shooterSlot.x, p.targetX, actT * 0.5);
+            offStates[shooterIdx].z = lerpNum(shooterSlot.z, p.targetZ, actT * 0.5);
+            offStates[shooterIdx].pose = actT < 0.75 ? 'sprint' : 'idle';
+            offStates[shooterIdx].speed = 2.4;
+
+            if (info.defenderEvent) {
+                phase = info.defenderEvent.kind === 'BLOCK' ? 'block' : 'steal';
+                defStates[defIdx].x = lerpNum(defSlot.x, offStates[shooterIdx].x - dir * 1.1, actT);
+                defStates[defIdx].z = lerpNum(defSlot.z, offStates[shooterIdx].z, actT);
+                defStates[defIdx].pose = rawT >= 0.48 ? 'tackleLunge' : 'sprint';
+                defStates[defIdx].speed = 3.2;
+                if (rawT >= 0.48) impactProgress = clampNum((rawT - 0.48) / 0.52, 0, 1);
+            }
+            ball = { x: offStates[shooterIdx].x, y: 1.45 + Math.abs(Math.sin(rawT * Math.PI * 3)) * 0.35, z: offStates[shooterIdx].z };
+        }
+
+        // Subtle off-ball motion on remaining offensive & defensive players
+        offStates.forEach((st, idx) => {
+            if (idx === shooterIdx) return;
+            const drift = Math.sin(rawT * Math.PI) * 1.6 * (idx % 2 === 0 ? 1 : -1);
+            st.z = clampNum(st.z + drift, -23.5, 23.5);
+            st.pose = rawT > 0.15 && rawT < 0.7 ? 'sprint' : 'idle';
+            st.speed = 1.4;
+        });
+
+        return {
+            phase,
+            offStates,
+            defStates,
+            ball,
+            netSwish,
+            tackleImpact: impactProgress,
+            celebrating
+        };
+    }
+
+    /**
+     * Render inline Half-Court Shot Chart SVG (viewBox="0 0 180 110") for bottom-right Basketball HUD card.
+     */
+    function renderBasketballShotChartSvg(gameState, bballInfo, isLight) {
+        const lineColor = isLight ? '#0284c7' : '#38bdf8';
+        const courtStroke = isLight ? 'rgba(15,23,42,0.34)' : 'rgba(255,255,255,0.28)';
+        const arcColor = isLight ? 'rgba(2,132,199,0.52)' : 'rgba(56,189,248,0.48)';
+        const paintFill = isLight ? 'rgba(2,132,199,0.08)' : 'rgba(6,182,212,0.1)';
+
+        // Map shot coords (0..50 width, 0..47 baseline distance) onto viewBox="0 0 180 110"
+        // Hoop at top center (90, 16), Baseline at y=10, Half-court line at y=102
+        const mapShotToMini = (s) => {
+            const side = s?.side || gameState.possessionSide || 'away';
+            const dir = side === 'home' ? -1 : 1;
+            const spot = resolveBasketballCourtSpot(s, side);
+            const baselineDist = clampNum(Math.abs(dir * 47 - spot.x), 2, 46);
+            // Rotate local lateral z back to 0..50 court width
+            const courtWidthOffset = clampNum(spot.z * dir, -24, 24);
+            const sx = clampNum(90 + (courtWidthOffset / 25) * 80, 10, 170);
+            const sy = clampNum(10 + (baselineDist / 47) * 92, 12, 100);
+            return {
+                sx: Math.round(sx * 10) / 10,
+                sy: Math.round(sy * 10) / 10,
+                made: Boolean(s?.made),
+                side,
+                isLatest: Boolean(s?.isLatest)
+            };
+        };
+
+        const rawShots = Array.isArray(gameState?.recentShots) && gameState.recentShots.length > 0
+            ? gameState.recentShots.slice(-12)
+            : (bballInfo.isShot
+                ? [{
+                    text: gameState?.lastPlay?.text,
+                    coordinate: gameState?.lastPlay?.coordinate,
+                    distance: bballInfo.distance,
+                    made: bballInfo.isMake,
+                    side: gameState?.lastPlay?.side || gameState?.possessionSide || 'away',
+                    isLatest: true
+                }]
+                : []);
+
+        const mapped = rawShots.map((s, idx) => mapShotToMini({
+            ...s,
+            isLatest: s.isLatest || idx === rawShots.length - 1
+        }));
+
+        const latest = mapped.find((m) => m.isLatest) || mapped[mapped.length - 1] || null;
+        const arcFlightSvg = latest
+            ? `<path d="M ${latest.sx} ${latest.sy} Q ${(latest.sx + 90) / 2} ${Math.min(latest.sy, 16) - 8} 90 16" fill="none" stroke="${latest.made ? (isLight ? '#16a34a' : '#39ff14') : '#f59e0b'}" stroke-width="1.35" stroke-dasharray="3 2.5" opacity="0.9" />`
+            : '';
+
+        const markersSvg = mapped.map((m) => {
+            const color = m.made
+                ? (m.side === 'away' ? (isLight ? '#0284c7' : '#22d3ee') : (isLight ? '#16a34a' : '#39ff14'))
+                : (isLight ? '#94a3b8' : '#64748b');
+            const ringSvg = m.isLatest
+                ? `<circle cx="${m.sx}" cy="${m.sy}" r="6.8" fill="none" stroke="${m.made ? color : '#f59e0b'}" stroke-width="1.2" opacity="0.85" />`
+                : '';
+
+            if (m.made) {
+                return `
+                    <g>
+                        ${ringSvg}
+                        <circle cx="${m.sx}" cy="${m.sy}" r="${m.isLatest ? 3.8 : 2.9}" fill="${color}" stroke="#020617" stroke-width="0.9" />
+                    </g>
+                `;
+            }
+            const d = m.isLatest ? 3.1 : 2.4;
+            return `
+                <g>
+                    ${ringSvg}
+                    <line x1="${m.sx - d}" y1="${m.sy - d}" x2="${m.sx + d}" y2="${m.sy + d}" stroke="${m.isLatest ? '#f59e0b' : color}" stroke-width="1.4" stroke-linecap="round" />
+                    <line x1="${m.sx + d}" y1="${m.sy - d}" x2="${m.sx - d}" y2="${m.sy + d}" stroke="${m.isLatest ? '#f59e0b' : color}" stroke-width="1.4" stroke-linecap="round" />
+                </g>
+            `;
+        }).join('');
+
+        return `
+            <svg viewBox="0 0 180 110" class="w-full h-auto block select-none" role="img" aria-label="Last Play Half-Court Shot Chart: ${escapeHudHtml(bballInfo.conceptLabel)}">
+                <!-- Half-Court Boundary -->
+                <rect x="8" y="10" width="164" height="92" fill="none" stroke="${courtStroke}" stroke-width="1.2" />
+                <!-- Paint / Key -->
+                <rect x="64" y="10" width="52" height="39" fill="${paintFill}" stroke="${courtStroke}" stroke-width="1.1" />
+                <!-- Free Throw Circle -->
+                <circle cx="90" cy="49" r="16" fill="none" stroke="${courtStroke}" stroke-width="1.0" />
+                <!-- 3-Point Arc -->
+                <path d="M 22 10 L 22 30 A 70 70 0 0 0 158 30 L 158 10" fill="none" stroke="${arcColor}" stroke-width="1.2" />
+                <!-- Backboard & Rim -->
+                <line x1="78" y1="13" x2="102" y2="13" stroke="${lineColor}" stroke-width="1.6" />
+                <circle cx="90" cy="17" r="3.2" fill="none" stroke="#f59e0b" stroke-width="1.5" />
+
+                <!-- Dashed Shot Flight Arc to Rim -->
+                ${arcFlightSvg}
+
+                <!-- Plotted Recent Shots (Last 12) -->
+                ${markersSvg}
+            </svg>
+        `;
+    }
+
+    function renderBasketballShotChartCardHtml(gameState, isExpanded = true, isLight = false) {
+        const bballInfo = parseBasketballPlay(gameState);
+
+        const toneStyles = {
+            gold: isLight ? 'background:rgba(245,158,11,0.16); color:#b45309; border-color:rgba(217,119,6,0.5);' : 'background:rgba(245,158,11,0.2); color:#fcd34d; border-color:rgba(251,191,36,0.55);',
+            neon: isLight ? 'background:rgba(22,163,74,0.15); color:#15803d; border-color:rgba(22,163,74,0.5);' : 'background:rgba(57,255,20,0.16); color:#4ade80; border-color:rgba(57,255,20,0.55);',
+            red: isLight ? 'background:rgba(220,38,38,0.15); color:#b91c1c; border-color:rgba(220,38,38,0.5);' : 'background:rgba(239,68,68,0.2); color:#fca5a5; border-color:rgba(248,113,113,0.55);',
+            amber: isLight ? 'background:rgba(217,119,6,0.15); color:#b45309; border-color:rgba(217,119,6,0.45);' : 'background:rgba(245,158,11,0.18); color:#fde68a; border-color:rgba(251,191,36,0.45);',
+            slate: isLight ? 'background:rgba(100,116,139,0.15); color:#334155; border-color:rgba(100,116,139,0.35);' : 'background:rgba(148,163,184,0.16); color:#cbd5e1; border-color:rgba(148,163,184,0.35);'
+        };
+        const pillStyle = toneStyles[bballInfo.resultTone] || toneStyles.slate;
+
+        const cardStyle = isLight
+            ? 'background:rgba(255,255,255,0.92); border-color:#cbd5e1; color:#0f172a;'
+            : 'background:rgba(2,6,23,0.85); border-color:rgba(6,182,212,0.32); color:#f8fafc;';
+        const headerBorder = isLight ? 'border-color:#e2e8f0;' : 'border-color:rgba(255,255,255,0.1);';
+        const subTextColor = isLight ? 'color:#475569;' : 'color:#94a3b8;';
+
+        if (!isExpanded) {
+            return `
+                <button
+                    type="button"
+                    id="gamecast-3d-playbook-toggle-btn"
+                    style="${cardStyle}"
+                    class="pointer-events-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border backdrop-blur-md font-mono text-[9.5px] font-black uppercase tracking-wider shadow-lg hover:border-cyanAccent transition-all cursor-pointer"
+                >
+                    <span>&#128203; SHOT CHART</span>
+                </button>
+            `;
+        }
+
+        const svgShotChart = renderBasketballShotChartSvg(gameState, bballInfo, isLight);
+
+        return `
+            <div
+                id="gamecast-3d-playbook-card"
+                style="${cardStyle}"
+                class="pointer-events-auto w-[184px] sm:w-[196px] rounded-lg border backdrop-blur-md shadow-2xl overflow-hidden transition-all"
+            >
+                <div style="${headerBorder}" class="flex items-center justify-between px-2 py-1 border-b">
+                    <span class="px-1.5 py-0.5 rounded bg-cyanAccent/15 border border-cyanAccent/40 font-mono text-[8.5px] font-black text-cyanAccent uppercase tracking-wider">LAST PLAY</span>
+                    <button
+                        type="button"
+                        id="gamecast-3d-playbook-collapse-btn"
+                        aria-label="Collapse Shot Chart Card"
+                        style="${subTextColor}"
+                        class="px-1.5 py-0.5 rounded hover:bg-cyanAccent/15 font-mono text-[11px] leading-none font-bold cursor-pointer"
+                    >&#9662;</button>
+                </div>
+
+                <div id="gamecast-3d-playbook-diagram" title="Click diagram to replay 3D play" class="px-1.5 pt-1 cursor-pointer hover:opacity-95 transition-opacity">
+                    ${svgShotChart}
+                </div>
+
+                <div style="${headerBorder}" class="flex items-center justify-between gap-1.5 px-2 py-1 border-t font-mono">
+                    <span style="${subTextColor}" class="text-[8px] font-bold uppercase tracking-tight truncate">${escapeHudHtml(bballInfo.conceptLabel)}</span>
+                    <span style="${pillStyle}" class="px-1.5 py-0.5 rounded border text-[8.5px] font-black uppercase tracking-wider shrink-0">${escapeHudHtml(bballInfo.resultTag)}</span>
+                </div>
+            </div>
+        `;
+    }
+
     function renderPlaybookCardHtml(gameState, isExpanded = true, isLight = false) {
+        if (gameState?.sportType === 'basketball') {
+            return renderBasketballShotChartCardHtml(gameState, isExpanded, isLight);
+        }
         const playbook = parsePlaybookCall(gameState);
         const playInfo = parsePlayDirectionAndType(gameState?.lastPlay, gameState?.attackDir || 1);
 
@@ -1054,16 +1813,60 @@
         `;
     }
 
+    function formatBasketballPlayForSpeech(gameState) {
+        const st = normalizeGameState(gameState);
+        const rawText = String(st.lastPlay?.text || '').trim();
+        if (!rawText || isNonScrimmagePlay(st.lastPlay, 'basketball')) return '';
+
+        const info = parseBasketballPlay(st);
+        let script = rawText;
+
+        // Clean player initials cleanly: "S. Curry" / "V.Wembanyama" -> "Curry" / "Wembanyama"
+        script = script.replace(/\b[A-Z]\.\s*([A-Z][A-Za-z'-]+)/g, '$1');
+
+        // Expand basketball shorthand to natural announcer cadence
+        script = script
+            .replace(/\bmakes\s+(\d+)-foot\s+three\s+point\s+jumper\b/gi, 'drills a $1-foot three-pointer')
+            .replace(/\bmakes\s+three\s+point\s+jumper\b/gi, 'drills the three-pointer')
+            .replace(/\bmakes\s+(\d+)-foot\s+two\s+point\s+shot\b/gi, 'hits the $1-foot jumper')
+            .replace(/\b(\d+)-foot\b/gi, '$1-foot')
+            .replace(/\bthree\s+point\s+jumper\b/gi, 'three-pointer')
+            .replace(/\b3-pt\b|\b3pt\b/gi, 'three-point')
+            .replace(/\bmakes\s+(?:a\s+)?(?:driving\s+)?dunk\b/gi, 'throws down the dunk')
+            .replace(/\bmakes\s+(?:a\s+)?driving\s+layup\b/gi, 'scores the driving layup')
+            .replace(/\bfree\s+throw\b/gi, 'free throw')
+            .replace(/\b(?:personal|shooting)\s+foul\b/gi, 'foul');
+
+        // Convert trailing "(J. Green assists)" into ", assisted by Green"
+        script = script.replace(/\s*\(\s*([A-Z][A-Za-z'.-]+)\s+assists?\s*\)\.?/gi, ', assisted by $1!');
+        script = script.replace(/\s*\(\s*([A-Z][A-Za-z'.-]+)\s+steals?\s*\)\.?/gi, ', stolen by $1!');
+
+        if (info.defenderEvent?.kind === 'BLOCK' && !/blocked by/i.test(script)) {
+            const blockerLast = info.defenderEvent.name.replace(/^[A-Z]\.\s*/g, '');
+            script = `${script.replace(/\.$/, '')}. Blocked by ${blockerLast}!`;
+        } else if (info.defenderEvent?.kind === 'STEAL' && !/stolen by/i.test(script)) {
+            const stealerLast = info.defenderEvent.name.replace(/^[A-Z]\.\s*/g, '');
+            script = `${script.replace(/\.$/, '')}. Stolen by ${stealerLast}!`;
+        }
+
+        script = script.replace(/\s{2,}/g, ' ').trim();
+        if (script && !/[.!?]$/.test(script)) script += info.isMake ? '!' : '.';
+        return script;
+    }
+
     function ordinalDownWord(d) {
         const map = { '1': 'First', '2': 'Second', '3': 'Third', '4': 'Fourth' };
         return map[String(d)] || `${d}th`;
     }
 
     /**
-     * Format terse football play-by-play text into natural broadcast commentary.
+     * Format terse football or basketball play-by-play text into natural broadcast commentary.
      */
     function formatPlayForSpeech(gameState) {
         const st = normalizeGameState(gameState);
+        if (st.sportType === 'basketball') {
+            return formatBasketballPlayForSpeech(st);
+        }
         const rawText = String(st.lastPlay?.text || '').trim();
         if (!rawText) return '';
 
@@ -1329,8 +2132,9 @@
 
         ctx.strokeStyle = 'rgba(255,255,255,0.72)';
         ctx.lineWidth = 2.4;
-        const topHashY = H * 0.37;
-        const botHashY = H * 0.63;
+        const isNcaafField = gameState?.leagueKey === 'ncaaf';
+        const topHashY = H * (isNcaafField ? 0.30 : 0.39);
+        const botHashY = H * (isNcaafField ? 0.70 : 0.61);
         for (let yd = 1; yd < 100; yd++) {
             if (yd % 5 === 0) continue;
             const x = ezW + (yd / 100) * fieldW;
@@ -1404,6 +2208,234 @@
         return tex;
     }
 
+    function createBasketballCourtCanvasTexture(THREE, gameState) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 2048;
+        canvas.height = 1088;
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width;
+        const H = canvas.height;
+
+        // Team-colored arena apron surrounding the 94x50 playing court
+        ctx.fillStyle = gameState.home.color || '#0f172a';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.34)';
+        ctx.fillRect(0, 0, W, H);
+
+        const padX = Math.round(W * 0.055); // ~94 ft inside
+        const padY = Math.round(H * 0.068); // ~50 ft inside
+        const cw = W - padX * 2;
+        const ch = H - padY * 2;
+        const pxPerFtX = cw / 94;
+        const pxPerFtY = ch / 50;
+
+        // Warm polished maple hardwood planks
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(padX, padY, cw, ch);
+        ctx.clip();
+        const plankH = 14;
+        for (let y = padY, row = 0; y < padY + ch; y += plankH, row++) {
+            const shade = row % 3 === 0 ? '#cfa166' : (row % 3 === 1 ? '#c6955a' : '#d5a86e');
+            ctx.fillStyle = shade;
+            ctx.fillRect(padX, y, cw, plankH + 1);
+            ctx.fillStyle = 'rgba(92, 54, 18, 0.14)';
+            ctx.fillRect(padX, y + plankH - 1.5, cw, 1.5);
+        }
+        // Subtle glossy sheen across midcourt
+        const sheen = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, cw * 0.55);
+        sheen.addColorStop(0, 'rgba(255,255,255,0.16)');
+        sheen.addColorStop(1, 'rgba(0,0,0,0.08)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(padX, padY, cw, ch);
+        ctx.restore();
+
+        // Team-colored paint keys (19 ft deep x 16 ft wide)
+        const keyW = 19 * pxPerFtX;
+        const keyH = 16 * pxPerFtY;
+        const keyTop = H * 0.5 - keyH * 0.5;
+        [padX, padX + cw - keyW].forEach((kx) => {
+            ctx.fillStyle = gameState.home.color || '#1d4ed8';
+            ctx.globalAlpha = 0.88;
+            ctx.fillRect(kx, keyTop, keyW, keyH);
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(kx, keyTop, keyW, keyH);
+        });
+
+        // Outer border & half-court line
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(padX, padY, cw, ch);
+        ctx.beginPath();
+        ctx.moveTo(W * 0.5, padY);
+        ctx.lineTo(W * 0.5, padY + ch);
+        ctx.stroke();
+
+        // Free throw circles & restricted area arcs
+        const ftRadius = 6 * pxPerFtY;
+        [padX + keyW, padX + cw - keyW].forEach((ftX, i) => {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(ftX, H * 0.5, ftRadius, 0, Math.PI * 2);
+            ctx.stroke();
+
+            const hoopX = i === 0 ? (padX + 5.25 * pxPerFtX) : (padX + cw - 5.25 * pxPerFtX);
+            ctx.beginPath();
+            ctx.arc(hoopX, H * 0.5, 4 * pxPerFtY, i === 0 ? -Math.PI / 2 : Math.PI / 2, i === 0 ? Math.PI / 2 : -Math.PI / 2);
+            ctx.stroke();
+        });
+
+        // 3-point arcs (23.75 ft NBA / 22.15 ft NCAAB)
+        const isNcaab = gameState?.leagueKey === 'ncaab';
+        const threeR = (isNcaab ? 22.15 : 23.75) * pxPerFtX;
+        const cornerOffset = (isNcaab ? 21.6 : 22.0) * pxPerFtY;
+        const leftHoopPx = padX + 5.25 * pxPerFtX;
+        const rightHoopPx = padX + cw - 5.25 * pxPerFtX;
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4.5;
+        // Left 3-point line
+        const lDy = cornerOffset;
+        const lDx = Math.sqrt(Math.max(10, threeR * threeR - lDy * lDy));
+        const lAng = Math.asin(Math.min(0.99, lDy / threeR));
+        ctx.beginPath();
+        ctx.moveTo(padX, H * 0.5 - lDy);
+        ctx.lineTo(leftHoopPx + lDx, H * 0.5 - lDy);
+        ctx.arc(leftHoopPx, H * 0.5, threeR, -lAng, lAng);
+        ctx.lineTo(padX, H * 0.5 + lDy);
+        ctx.stroke();
+
+        // Right 3-point line
+        ctx.beginPath();
+        ctx.moveTo(padX + cw, H * 0.5 - lDy);
+        ctx.lineTo(rightHoopPx - lDx, H * 0.5 - lDy);
+        ctx.arc(rightHoopPx, H * 0.5, threeR, Math.PI - lAng, Math.PI + lAng);
+        ctx.lineTo(padX + cw, H * 0.5 + lDy);
+        ctx.stroke();
+
+        // Center-court team badge
+        ctx.save();
+        ctx.translate(W * 0.5, H * 0.5);
+        ctx.fillStyle = gameState.home.color || '#0284c7';
+        ctx.beginPath();
+        ctx.arc(0, 0, 68, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = gameState.home.altColor || '#ffffff';
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(2,6,23,0.72)';
+        ctx.beginPath();
+        ctx.arc(0, 0, 52, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 40px "Oswald", "Impact", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(gameState.home.abbr.slice(0, 4), 0, 2);
+        ctx.restore();
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        return tex;
+    }
+
+    function createBasketballHoopsGroup(THREE, registry) {
+        const hoops = [];
+        const poleMat = trackDisposable(registry, new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.65 }));
+        const glassMat = trackDisposable(registry, new THREE.MeshBasicMaterial({
+            color: 0xe0f2fe,
+            transparent: true,
+            opacity: 0.34,
+            side: THREE.DoubleSide
+        }));
+        const frameMat = trackDisposable(registry, new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+        const rimMat = trackDisposable(registry, new THREE.MeshStandardMaterial({
+            color: 0xf97316,
+            emissive: 0xea580c,
+            emissiveIntensity: 0.45,
+            roughness: 0.3,
+            metalness: 0.5
+        }));
+        const netMat = trackDisposable(registry, new THREE.MeshBasicMaterial({
+            color: 0xf8fafc,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.85
+        }));
+
+        const baseGeo = trackDisposable(registry, new THREE.BoxGeometry(1.4, 1.4, 1.4));
+        const postGeo = trackDisposable(registry, new THREE.CylinderGeometry(0.24, 0.28, 5.2, 12));
+        const armGeo = trackDisposable(registry, new THREE.BoxGeometry(7.2, 0.32, 0.32));
+        const boardGeo = trackDisposable(registry, new THREE.BoxGeometry(0.14, 2.35, 3.85));
+        const rimGeo = trackDisposable(registry, new THREE.TorusGeometry(0.48, 0.065, 10, 24));
+        const netGeo = trackDisposable(registry, new THREE.CylinderGeometry(0.44, 0.24, 0.78, 10, 2, true));
+
+        [-1, 1].forEach((dir) => {
+            const grp = new THREE.Group();
+            const baseX = dir * 49.4;
+            const hoopX = dir * 41.75;
+
+            const base = new THREE.Mesh(baseGeo, poleMat);
+            base.position.set(baseX, 0.7, 0);
+            grp.add(base);
+
+            const post = new THREE.Mesh(postGeo, poleMat);
+            post.position.set(baseX, 2.6, 0);
+            grp.add(post);
+
+            const arm = new THREE.Mesh(armGeo, poleMat);
+            arm.position.set(dir * 45.8, 5.05, 0);
+            grp.add(arm);
+
+            const boardX = dir * 42.65;
+            const board = new THREE.Mesh(boardGeo, glassMat);
+            board.position.set(boardX, 5.15, 0);
+            grp.add(board);
+
+            // Shooter's square outline bars on backboard
+            const sqTop = new THREE.Mesh(trackDisposable(registry, new THREE.BoxGeometry(0.16, 0.08, 1.2)), frameMat);
+            sqTop.position.set(boardX, 5.28, 0);
+            grp.add(sqTop);
+            const sqBot = new THREE.Mesh(trackDisposable(registry, new THREE.BoxGeometry(0.16, 0.08, 1.2)), frameMat);
+            sqBot.position.set(boardX, 4.42, 0);
+            grp.add(sqBot);
+
+            const rim = new THREE.Mesh(rimGeo, rimMat);
+            rim.rotation.x = Math.PI / 2;
+            rim.position.set(hoopX, 4.35, 0);
+            grp.add(rim);
+
+            const net = new THREE.Mesh(netGeo, netMat);
+            net.position.set(hoopX, 3.94, 0);
+            grp.add(net);
+
+            // Swish flash halo ring right below rim
+            const swishGeo = trackDisposable(registry, new THREE.RingGeometry(0.55, 1.15, 24));
+            const swishMat = trackDisposable(registry, new THREE.MeshBasicMaterial({
+                color: 0x39ff14,
+                transparent: true,
+                opacity: 0,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            }));
+            const swishRing = new THREE.Mesh(swishGeo, swishMat);
+            swishRing.rotation.x = -Math.PI / 2;
+            swishRing.position.set(hoopX, 4.36, 0);
+            swishRing.visible = false;
+            grp.add(swishRing);
+
+            hoops.push({ dir, group: grp, net, swishRing, swishMat });
+        });
+
+        return hoops;
+    }
+
     function createCrowdCanvasTexture(THREE, awayColor, homeColor) {
         const canvas = document.createElement('canvas');
         canvas.width = 512;
@@ -1453,7 +2485,7 @@
         ctx.textBaseline = 'middle';
         const segments = [
             `${gameState.away.abbr} @ ${gameState.home.abbr}`,
-            'TERMINAL MATRIX // 3D STADIUM',
+            gameState.sportType === 'basketball' ? 'TERMINAL MATRIX // 3D ARENA' : 'TERMINAL MATRIX // 3D STADIUM',
             `${gameState.home.abbr} ${gameState.home.score} - ${gameState.away.score} ${gameState.away.abbr}`,
             'LIVE TELEMETRY ACTIVE'
         ];
@@ -1680,7 +2712,7 @@
     function renderLiveCallButtonMarkup(enabled, speaking) {
         if (!isSpeechSupported()) return '';
         const styleStr = enabled
-            ? 'background:rgba(6,182,212,0.22); color:#4ade80; border-color:rgba(57,255,20,0.6); box-shadow:0 0 12px rgba(57,255,20,0.28);'
+            ? 'background:rgba(6,40,32,0.92); color:#4ade80; border-color:rgba(57,255,20,0.72); box-shadow:0 0 12px rgba(57,255,20,0.3);'
             : 'background:rgba(9,15,26,0.88); color:#94a3b8; border-color:rgba(255,255,255,0.18);';
         const label = enabled ? '&#128266; LIVE CALL' : '&#128263; LIVE CALL';
         const pulseDot = (enabled && speaking)
@@ -1704,8 +2736,11 @@
         const homeUpper = escapeHudHtml(gameState.home.abbr);
         const awayScore = escapeHudHtml(String(gameState.away.score));
         const homeScore = escapeHudHtml(String(gameState.home.score));
-        const clockLabel = escapeHudHtml(formatPeriodClockLabel(gameState.period, gameState.clock));
-        const downDistRaw = String(gameState.downDistance || '').trim();
+        const clockLabelText = gameState.sportType === 'basketball'
+            ? (gameState.periodDisplay || formatPeriodClockLabel(gameState.period, gameState.clock, 'basketball', gameState.leagueKey))
+            : formatPeriodClockLabel(gameState.period, gameState.clock, gameState.sportType, gameState.leagueKey);
+        const clockLabel = escapeHudHtml(clockLabelText);
+        const downDistRaw = gameState.sportType === 'basketball' ? '' : String(gameState.downDistance || '').trim();
         const hasDownDist = Boolean(downDistRaw && downDistRaw.toUpperCase() !== 'LIVE SNAP');
         const clockAndDown = hasDownDist ? `${clockLabel} &bull; ${escapeHudHtml(downDistRaw)}` : clockLabel;
         const fullScoreBug = escapeHudHtml(formatScoreBugText(gameState));
@@ -1739,9 +2774,16 @@
     }
 
     function buildHudAndTickerMarkup(gameState, presetName, uiOpts = {}) {
+        const isBasketball = gameState.sportType === 'basketball';
         const activeAttackDir = gameState.playAttackDir || gameState.attackDir;
-        const playInfo = parsePlayDirectionAndType(gameState.lastPlay, activeAttackDir);
+        const playInfo = isBasketball
+            ? parseBasketballPlay(gameState)
+            : parsePlayDirectionAndType(gameState.lastPlay, activeAttackDir);
         const badgeColorCls = getBadgeStyleClass(playInfo);
+        const targetLabelText = playInfo.targetLabel || 'PLAY';
+        const defenderLabelText = isBasketball
+            ? (playInfo.defenderLabel || '')
+            : (playInfo.tacklerName ? `TACKLE: ${playInfo.tacklerName}` : '');
 
         const isLight = uiOpts.isLight !== undefined ? Boolean(uiOpts.isLight) : getThemeColors().isLight;
         const playbookExpanded = uiOpts.playbookExpanded !== undefined ? Boolean(uiOpts.playbookExpanded) : true;
@@ -1764,19 +2806,19 @@
                     <!-- Floating Target Callout Pill (Positioned dynamically in screen space) -->
                     <div id="gamecast-3d-target-callout" class="pointer-events-none absolute hidden flex-col items-center -translate-x-1/2 -translate-y-full z-10">
                         <div style="background:rgba(9,15,26,0.92); color:#f8fafc; border-color:rgba(255,255,255,0.28);" class="px-2.5 py-1 rounded-md border backdrop-blur-md font-mono text-[9px] sm:text-[10px] font-black tracking-wide whitespace-nowrap shadow-[0_4px_16px_rgba(0,0,0,0.65)]">
-                            <span id="gamecast-3d-target-label">${escapeHudHtml(playInfo.targetLabel)}</span>
+                            <span id="gamecast-3d-target-label">${escapeHudHtml(targetLabelText)}</span>
                         </div>
                         <div class="w-px h-4 bg-gradient-to-b from-white/80 to-cyanAccent/30"></div>
                     </div>
 
-                    <!-- Secondary Floating Tackler Callout Pill (Red/Amber at point of contact) -->
+                    <!-- Secondary Floating Defender / Tackler Callout Pill (Red/Amber at point of contact) -->
                     <div id="gamecast-3d-tackler-callout" class="pointer-events-none absolute hidden flex-col items-center -translate-x-1/2 z-10">
                         <div style="background:rgba(127,29,29,0.92); color:#fef2f2; border-color:rgba(245,158,11,0.75);" class="px-2 py-0.5 rounded-md border backdrop-blur-md font-mono text-[8.5px] sm:text-[9.5px] font-black tracking-wide whitespace-nowrap shadow-[0_4px_14px_rgba(239,68,68,0.4)]">
-                            <span id="gamecast-3d-tackler-label">${playInfo.tacklerName ? `TACKLE: ${escapeHudHtml(playInfo.tacklerName)}` : ''}</span>
+                            <span id="gamecast-3d-tackler-label">${escapeHudHtml(defenderLabelText)}</span>
                         </div>
                     </div>
 
-                    <!-- Bottom-Right Anchored X's & O's LAST PLAY Playbook Card (Above CAM Button) -->
+                    <!-- Bottom-Right Anchored X's & O's LAST PLAY Playbook / Shot Chart Card (Above CAM Button) -->
                     <div id="gamecast-3d-playbook-slot" class="pointer-events-none absolute right-2.5 sm:right-3 bottom-11 z-20">
                         ${renderPlaybookCardHtml(gameState, playbookExpanded, isLight)}
                     </div>
@@ -1845,6 +2887,7 @@
     function speakPlayForSession(session, forceSpeak = false) {
         if (!session || session.disposed || !session.liveCallEnabled || !isSpeechSupported()) return false;
         const st = session.gameState;
+        if (!st?.lastPlay || isNonScrimmagePlay(st.lastPlay, st.sportType)) return false;
         const speechKey = `${st.period}-${st.clock}-${st.lastPlay?.text || ''}`;
         if (!forceSpeak && speechKey === session.lastSpokenPlayKey) {
             return false;
@@ -2006,13 +3049,16 @@
         unmount();
 
         const gameState = normalizeGameState(rawGameState);
+        const isBasketball = gameState.sportType === 'basketball';
+        const viewLabel = isBasketball ? '3D Arena' : '3D Stadium';
+        const activePresets = getActivePresetsForState(gameState);
         const mountToken = {};
         const viewportW = containerEl.clientWidth || globalScope.innerWidth || 640;
 
         containerEl.innerHTML = `
             <div data-gamecast-3d-loader="true" class="absolute inset-0 flex flex-col items-center justify-center bg-[#020617] text-center p-4">
                 <div class="w-8 h-8 border-2 border-cyanAccent/30 border-t-cyanAccent rounded-full animate-spin mb-2"></div>
-                <span class="font-mono text-[10px] font-bold text-cyanAccent uppercase tracking-widest">Initializing 3D Stadium...</span>
+                <span class="font-mono text-[10px] font-bold text-cyanAccent uppercase tracking-widest">Initializing ${viewLabel}...</span>
             </div>
         `;
 
@@ -2025,12 +3071,15 @@
             scene: null,
             camera: null,
             disposables: [],
+            sportType: gameState.sportType,
+            presets: activePresets,
             fieldMesh: null,
             fieldTexture: null,
             crowdTexture: null,
             ribbonMesh: null,
             ribbonTexture: null,
             bowlMeshes: [],
+            hoops: [],
             lights: {},
             losGroup: null,
             firstDownGroup: null,
@@ -2069,7 +3118,7 @@
             dragLastY: 0,
             animProgress: 0,
             animStartMs: 0,
-            animDurationMs: 3600,
+            animDurationMs: isBasketball ? 3200 : 3600,
             animParams: null,
             lastPlayKey: '',
             currentCamPos: null,
@@ -2084,7 +3133,7 @@
             if (activeSession === session && !session.disposed) {
                 containerEl.innerHTML = `
                     <div class="absolute inset-0 flex flex-col items-center justify-center bg-[#020617] text-center p-4">
-                        <span class="font-mono text-xs font-bold text-red-400 uppercase tracking-wider mb-1">3D Stadium Engine Unavailable</span>
+                        <span class="font-mono text-xs font-bold text-red-400 uppercase tracking-wider mb-1">${viewLabel} Engine Unavailable</span>
                         <span class="font-mono text-[10px] text-slate-400">Switch back to 2D view to continue live tracking.</span>
                     </div>
                 `;
@@ -2108,7 +3157,7 @@
             containerEl.innerHTML = `
                 <div class="absolute inset-0 flex flex-col items-center justify-center bg-[#020617] text-center p-4">
                     <span class="font-mono text-xs font-bold text-amber-300 uppercase tracking-wider mb-1">WebGL Context Unavailable</span>
-                    <span class="font-mono text-[10px] text-slate-400">Switch back to 2D view for live field telemetry.</span>
+                    <span class="font-mono text-[10px] text-slate-400">Switch back to 2D view for live telemetry.</span>
                 </div>
             `;
             activeSession = null;
@@ -2118,12 +3167,12 @@
         renderer.setPixelRatio(Math.min(globalScope.devicePixelRatio || 1, 2));
         renderer.setSize(width, height, false);
         renderer.domElement.className = 'block w-full h-full touch-none select-none cursor-grab active:cursor-grabbing';
-        renderer.domElement.setAttribute('aria-label', 'Interactive 3D Stadium Gamecast');
+        renderer.domElement.setAttribute('aria-label', `Interactive ${viewLabel} Gamecast`);
         session.renderer = renderer;
 
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(theme.skyHex);
-        scene.fog = new THREE.FogExp2(theme.fogHex, 0.0026);
+        scene.fog = new THREE.FogExp2(theme.fogHex, isBasketball ? 0.0022 : 0.0026);
         session.scene = scene;
 
         const camera = new THREE.PerspectiveCamera(44, width / height, 0.5, 480);
@@ -2145,50 +3194,6 @@
 
         session.lights = { ambientLight, sunLight, rimLight };
 
-        session.fieldTexture = createFieldCanvasTexture(THREE, gameState);
-        const fieldGeo = trackDisposable(session.disposables, new THREE.PlaneGeometry(120, 53.3));
-        const fieldMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
-            map: session.fieldTexture,
-            roughness: 0.85,
-            metalness: 0.04
-        }));
-        const fieldMesh = new THREE.Mesh(fieldGeo, fieldMat);
-        fieldMesh.rotation.x = -Math.PI / 2;
-        scene.add(fieldMesh);
-        session.fieldMesh = fieldMesh;
-
-        const apronGeo = trackDisposable(session.disposables, new THREE.PlaneGeometry(190, 130));
-        const apronMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
-            color: 0x0b1220,
-            roughness: 0.94,
-            metalness: 0.06
-        }));
-        const apronMesh = new THREE.Mesh(apronGeo, apronMat);
-        apronMesh.rotation.x = -Math.PI / 2;
-        apronMesh.position.y = -0.04;
-        scene.add(apronMesh);
-
-        const benchGeo = trackDisposable(session.disposables, new THREE.BoxGeometry(22, 0.9, 1.8));
-        const benchMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 }));
-        [[-15, -30.5], [15, -30.5], [-15, 30.5], [15, 30.5]].forEach(([bx, bz]) => {
-            const bench = new THREE.Mesh(benchGeo, benchMat);
-            bench.position.set(bx, 0.45, bz);
-            scene.add(bench);
-        });
-
-        const pylonGeo = trackDisposable(session.disposables, new THREE.BoxGeometry(0.42, 1.05, 0.42));
-        const pylonMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
-            color: 0xf97316,
-            emissive: 0xea580c,
-            emissiveIntensity: 0.4
-        }));
-        [[-50, -26.6], [-50, 26.6], [50, -26.6], [50, 26.6], [-60, -26.6], [-60, 26.6], [60, -26.6], [60, 26.6]].forEach(([px, pz]) => {
-            const pylon = new THREE.Mesh(pylonGeo, pylonMat);
-            pylon.position.set(px, 0.52, pz);
-            scene.add(pylon);
-        });
-
-        // 360-DEGREE ENCLOSED MULTI-TIERED CURVED STADIUM BOWL
         session.crowdTexture = createCrowdCanvasTexture(THREE, gameState.away.color, gameState.home.color);
         const bowlMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
             color: theme.bowlHex,
@@ -2198,93 +3203,227 @@
             side: THREE.DoubleSide
         }));
 
-        const wallGeo = trackDisposable(session.disposables, createStadiumTierGeometry(THREE, 66, 33, 0, 68, 35, 2.2, 96, 12));
-        const wallMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
-            color: 0x1e293b,
-            roughness: 0.7,
-            metalness: 0.3,
-            side: THREE.DoubleSide
-        }));
-        scene.add(new THREE.Mesh(wallGeo, wallMat));
-
-        const lowerTierGeo = trackDisposable(session.disposables, createStadiumTierGeometry(THREE, 68, 35, 2.2, 84, 48, 12.5, 96, 14));
-        const lowerTier = new THREE.Mesh(lowerTierGeo, bowlMat);
-        scene.add(lowerTier);
-        session.bowlMeshes.push(lowerTier);
-
-        session.ribbonTexture = createRibbonBoardTexture(THREE, gameState);
-        const ribbonGeo = trackDisposable(session.disposables, createStadiumTierGeometry(THREE, 84, 48, 12.5, 84.5, 48.5, 14.8, 96, 6));
-        const ribbonMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({
-            map: session.ribbonTexture,
-            side: THREE.DoubleSide
-        }));
-        const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
-        scene.add(ribbonMesh);
-        session.ribbonMesh = ribbonMesh;
-
-        const upperTierGeo = trackDisposable(session.disposables, createStadiumTierGeometry(THREE, 84.5, 48.5, 14.8, 102, 62, 26.8, 96, 16));
-        const upperTier = new THREE.Mesh(upperTierGeo, bowlMat);
-        scene.add(upperTier);
-        session.bowlMeshes.push(upperTier);
-
-        const canopyGeo = trackDisposable(session.disposables, createStadiumTierGeometry(THREE, 92, 54, 28.5, 104, 64, 27.2, 96, 12));
-        const canopyMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
-            color: 0x1e293b,
-            roughness: 0.5,
-            metalness: 0.6,
-            side: THREE.DoubleSide
-        }));
-        scene.add(new THREE.Mesh(canopyGeo, canopyMat));
-
-        const ribGeo = trackDisposable(session.disposables, new THREE.BoxGeometry(0.9, 1.4, 15));
-        const ribMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.4 }));
-        const lightPodGeo = trackDisposable(session.disposables, new THREE.BoxGeometry(3.2, 0.9, 0.7));
-        const lightPodMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
-
-        const numRibs = 28;
-        for (let r = 0; r < numRibs; r++) {
-            const theta = (r / numRibs) * Math.PI * 2;
-            const pEdge = stadiumRingPoint(theta, 95, 56.5);
-            const rib = new THREE.Mesh(ribGeo, ribMat);
-            rib.position.set(pEdge.x, 28.2, pEdge.z);
-            rib.lookAt(0, 28.2, 0);
-            scene.add(rib);
-
-            const pLight = stadiumRingPoint(theta, 90, 52.5);
-            const pod = new THREE.Mesh(lightPodGeo, lightPodMat);
-            pod.position.set(pLight.x, 27.8, pLight.z);
-            pod.lookAt(0, 0, 0);
-            scene.add(pod);
-        }
-
-        scene.add(createGoalpostGroup(THREE, session.disposables, -60));
-        scene.add(createGoalpostGroup(THREE, session.disposables, 60));
-
-        const createLaserLine = (hexColor) => {
-            const grp = new THREE.Group();
-            const lineGeo = trackDisposable(session.disposables, new THREE.BoxGeometry(0.42, 0.09, 53.3));
-            const lineMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({ color: hexColor }));
-            const bar = new THREE.Mesh(lineGeo, lineMat);
-            bar.position.y = 0.06;
-            grp.add(bar);
-
-            const curtainGeo = trackDisposable(session.disposables, new THREE.PlaneGeometry(53.3, 1.35));
-            const curtainMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({
-                color: hexColor,
-                transparent: true,
-                opacity: 0.16,
-                side: THREE.DoubleSide,
-                depthWrite: false
+        if (isBasketball) {
+            // 94 x 50 Hardwood Basketball Court + Team Apron
+            session.fieldTexture = createBasketballCourtCanvasTexture(THREE, gameState);
+            const fieldGeo = trackDisposable(session.disposables, new THREE.PlaneGeometry(105, 57.5));
+            const fieldMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
+                map: session.fieldTexture,
+                roughness: 0.36,
+                metalness: 0.08
             }));
-            const curtain = new THREE.Mesh(curtainGeo, curtainMat);
-            curtain.rotation.y = Math.PI / 2;
-            curtain.position.y = 0.68;
-            grp.add(curtain);
-            scene.add(grp);
-            return grp;
-        };
-        session.losGroup = createLaserLine(0x06b6d4);
-        session.firstDownGroup = createLaserLine(0xf59e0b);
+            const fieldMesh = new THREE.Mesh(fieldGeo, fieldMat);
+            fieldMesh.rotation.x = -Math.PI / 2;
+            scene.add(fieldMesh);
+            session.fieldMesh = fieldMesh;
+
+            const apronGeo = trackDisposable(session.disposables, new THREE.PlaneGeometry(190, 145));
+            const apronMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
+                color: 0x090f1a,
+                roughness: 0.92,
+                metalness: 0.06
+            }));
+            const apronMesh = new THREE.Mesh(apronGeo, apronMat);
+            apronMesh.rotation.x = -Math.PI / 2;
+            apronMesh.position.y = -0.05;
+            scene.add(apronMesh);
+
+            // Courtside Benches & Scorer's Table
+            const benchGeo = trackDisposable(session.disposables, new THREE.BoxGeometry(15, 0.95, 2.0));
+            const benchMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55 }));
+            [[-18, -29.2], [18, -29.2], [0, 29.2]].forEach(([bx, bz]) => {
+                const bench = new THREE.Mesh(benchGeo, benchMat);
+                bench.position.set(bx, 0.48, bz);
+                scene.add(bench);
+            });
+
+            // Left & Right Basketball Stanchions, Glass Backboards, Orange Rims & Nets
+            session.hoops = createBasketballHoopsGroup(THREE, session.disposables);
+            session.hoops.forEach((h) => scene.add(h.group));
+
+            // Enclosed Tiered Indoor Basketball Arena Bowl
+            const wallGeo = trackDisposable(session.disposables, createStadiumTierGeometry(THREE, 56, 31, 0, 58, 33, 2.4, 96, 10));
+            const wallMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                roughness: 0.7,
+                metalness: 0.3,
+                side: THREE.DoubleSide
+            }));
+            scene.add(new THREE.Mesh(wallGeo, wallMat));
+
+            const lowerTierGeo = trackDisposable(session.disposables, createStadiumTierGeometry(THREE, 58, 33, 2.4, 72, 46, 12.5, 96, 12));
+            const lowerTier = new THREE.Mesh(lowerTierGeo, bowlMat);
+            scene.add(lowerTier);
+            session.bowlMeshes.push(lowerTier);
+
+            session.ribbonTexture = createRibbonBoardTexture(THREE, gameState);
+            const ribbonGeo = trackDisposable(session.disposables, createStadiumTierGeometry(THREE, 72, 46, 12.5, 72.5, 46.5, 14.8, 96, 6));
+            const ribbonMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({
+                map: session.ribbonTexture,
+                side: THREE.DoubleSide
+            }));
+            const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
+            scene.add(ribbonMesh);
+            session.ribbonMesh = ribbonMesh;
+
+            const upperTierGeo = trackDisposable(session.disposables, createStadiumTierGeometry(THREE, 72.5, 46.5, 14.8, 86, 59, 25.0, 96, 14));
+            const upperTier = new THREE.Mesh(upperTierGeo, bowlMat);
+            scene.add(upperTier);
+            session.bowlMeshes.push(upperTier);
+
+            const canopyGeo = trackDisposable(session.disposables, createStadiumTierGeometry(THREE, 76, 50, 27.0, 88, 61, 25.5, 96, 10));
+            const canopyMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                roughness: 0.5,
+                metalness: 0.6,
+                side: THREE.DoubleSide
+            }));
+            scene.add(new THREE.Mesh(canopyGeo, canopyMat));
+
+            const lightPodGeo = trackDisposable(session.disposables, new THREE.BoxGeometry(2.8, 0.7, 0.6));
+            const lightPodMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
+            for (let r = 0; r < 20; r++) {
+                const theta = (r / 20) * Math.PI * 2;
+                const pLight = stadiumRingPoint(theta, 74, 48);
+                const pod = new THREE.Mesh(lightPodGeo, lightPodMat);
+                pod.position.set(pLight.x, 26.2, pLight.z);
+                pod.lookAt(0, 0, 0);
+                scene.add(pod);
+            }
+        } else {
+            // 120 x 53.3 Football Field + Stadium Bowl
+            session.fieldTexture = createFieldCanvasTexture(THREE, gameState);
+            const fieldGeo = trackDisposable(session.disposables, new THREE.PlaneGeometry(120, 53.3));
+            const fieldMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
+                map: session.fieldTexture,
+                roughness: 0.85,
+                metalness: 0.04
+            }));
+            const fieldMesh = new THREE.Mesh(fieldGeo, fieldMat);
+            fieldMesh.rotation.x = -Math.PI / 2;
+            scene.add(fieldMesh);
+            session.fieldMesh = fieldMesh;
+
+            const apronGeo = trackDisposable(session.disposables, new THREE.PlaneGeometry(190, 130));
+            const apronMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
+                color: 0x0b1220,
+                roughness: 0.94,
+                metalness: 0.06
+            }));
+            const apronMesh = new THREE.Mesh(apronGeo, apronMat);
+            apronMesh.rotation.x = -Math.PI / 2;
+            apronMesh.position.y = -0.04;
+            scene.add(apronMesh);
+
+            const benchGeo = trackDisposable(session.disposables, new THREE.BoxGeometry(22, 0.9, 1.8));
+            const benchMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 }));
+            [[-15, -30.5], [15, -30.5], [-15, 30.5], [15, 30.5]].forEach(([bx, bz]) => {
+                const bench = new THREE.Mesh(benchGeo, benchMat);
+                bench.position.set(bx, 0.45, bz);
+                scene.add(bench);
+            });
+
+            const pylonGeo = trackDisposable(session.disposables, new THREE.BoxGeometry(0.42, 1.05, 0.42));
+            const pylonMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
+                color: 0xf97316,
+                emissive: 0xea580c,
+                emissiveIntensity: 0.4
+            }));
+            [[-50, -26.6], [-50, 26.6], [50, -26.6], [50, 26.6], [-60, -26.6], [-60, 26.6], [60, -26.6], [60, 26.6]].forEach(([px, pz]) => {
+                const pylon = new THREE.Mesh(pylonGeo, pylonMat);
+                pylon.position.set(px, 0.52, pz);
+                scene.add(pylon);
+            });
+
+            // 360-DEGREE ENCLOSED MULTI-TIERED CURVED STADIUM BOWL
+            const wallGeo = trackDisposable(session.disposables, createStadiumTierGeometry(THREE, 66, 33, 0, 68, 35, 2.2, 96, 12));
+            const wallMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                roughness: 0.7,
+                metalness: 0.3,
+                side: THREE.DoubleSide
+            }));
+            scene.add(new THREE.Mesh(wallGeo, wallMat));
+
+            const lowerTierGeo = trackDisposable(session.disposables, createStadiumTierGeometry(THREE, 68, 35, 2.2, 84, 48, 12.5, 96, 14));
+            const lowerTier = new THREE.Mesh(lowerTierGeo, bowlMat);
+            scene.add(lowerTier);
+            session.bowlMeshes.push(lowerTier);
+
+            session.ribbonTexture = createRibbonBoardTexture(THREE, gameState);
+            const ribbonGeo = trackDisposable(session.disposables, createStadiumTierGeometry(THREE, 84, 48, 12.5, 84.5, 48.5, 14.8, 96, 6));
+            const ribbonMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({
+                map: session.ribbonTexture,
+                side: THREE.DoubleSide
+            }));
+            const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
+            scene.add(ribbonMesh);
+            session.ribbonMesh = ribbonMesh;
+
+            const upperTierGeo = trackDisposable(session.disposables, createStadiumTierGeometry(THREE, 84.5, 48.5, 14.8, 102, 62, 26.8, 96, 16));
+            const upperTier = new THREE.Mesh(upperTierGeo, bowlMat);
+            scene.add(upperTier);
+            session.bowlMeshes.push(upperTier);
+
+            const canopyGeo = trackDisposable(session.disposables, createStadiumTierGeometry(THREE, 92, 54, 28.5, 104, 64, 27.2, 96, 12));
+            const canopyMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                roughness: 0.5,
+                metalness: 0.6,
+                side: THREE.DoubleSide
+            }));
+            scene.add(new THREE.Mesh(canopyGeo, canopyMat));
+
+            const ribGeo = trackDisposable(session.disposables, new THREE.BoxGeometry(0.9, 1.4, 15));
+            const ribMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.4 }));
+            const lightPodGeo = trackDisposable(session.disposables, new THREE.BoxGeometry(3.2, 0.9, 0.7));
+            const lightPodMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
+
+            const numRibs = 28;
+            for (let r = 0; r < numRibs; r++) {
+                const theta = (r / numRibs) * Math.PI * 2;
+                const pEdge = stadiumRingPoint(theta, 95, 56.5);
+                const rib = new THREE.Mesh(ribGeo, ribMat);
+                rib.position.set(pEdge.x, 28.2, pEdge.z);
+                rib.lookAt(0, 28.2, 0);
+                scene.add(rib);
+
+                const pLight = stadiumRingPoint(theta, 90, 52.5);
+                const pod = new THREE.Mesh(lightPodGeo, lightPodMat);
+                pod.position.set(pLight.x, 27.8, pLight.z);
+                pod.lookAt(0, 0, 0);
+                scene.add(pod);
+            }
+
+            scene.add(createGoalpostGroup(THREE, session.disposables, -60));
+            scene.add(createGoalpostGroup(THREE, session.disposables, 60));
+
+            const createLaserLine = (hexColor) => {
+                const grp = new THREE.Group();
+                const lineGeo = trackDisposable(session.disposables, new THREE.BoxGeometry(0.42, 0.09, 53.3));
+                const lineMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({ color: hexColor }));
+                const bar = new THREE.Mesh(lineGeo, lineMat);
+                bar.position.y = 0.06;
+                grp.add(bar);
+
+                const curtainGeo = trackDisposable(session.disposables, new THREE.PlaneGeometry(53.3, 1.35));
+                const curtainMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({
+                    color: hexColor,
+                    transparent: true,
+                    opacity: 0.16,
+                    side: THREE.DoubleSide,
+                    depthWrite: false
+                }));
+                const curtain = new THREE.Mesh(curtainGeo, curtainMat);
+                curtain.rotation.y = Math.PI / 2;
+                curtain.position.y = 0.68;
+                grp.add(curtain);
+                scene.add(grp);
+                return grp;
+            };
+            session.losGroup = createLaserLine(0x06b6d4);
+            session.firstDownGroup = createLaserLine(0xf59e0b);
+        }
 
         // Shared Tactical Pawn Geometries (limb-free, zero extra draw-call leaks)
         const sharedPlayerGeo = {
@@ -2304,6 +3443,7 @@
             session.defenseMeshes = [];
 
             const st = session.gameState;
+            const squadSize = st.sportType === 'basketball' ? 5 : 11;
             const offTeam = st.possessionSide === 'home' ? st.home : st.away;
             const defTeam = st.possessionSide === 'home' ? st.away : st.home;
             const offIsHome = st.possessionSide === 'home';
@@ -2313,7 +3453,7 @@
             const defJersey = !offIsHome ? defTeam.color : '#f8fafc';
             const defHelmet = !offIsHome ? defTeam.altColor : defTeam.color;
 
-            for (let i = 0; i < 11; i++) {
+            for (let i = 0; i < squadSize; i++) {
                 const om = makePlayer(offJersey, offHelmet, '#e2e8f0', '#06b6d4');
                 scene.add(om);
                 session.offenseMeshes.push(om);
@@ -2326,8 +3466,8 @@
         session.buildSquads = buildSquads;
         buildSquads();
 
-        // Active Ball Carrier / Target Concentric Ground Burst Rings
-        const ringGeo = trackDisposable(session.disposables, new THREE.RingGeometry(0.95, 1.55, 28));
+        // Active Ball Carrier / Shooter Concentric Ground Burst Rings
+        const ringGeo = trackDisposable(session.disposables, new THREE.RingGeometry(isBasketball ? 0.8 : 0.95, isBasketball ? 1.32 : 1.55, 28));
         const ringMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({
             color: 0x39ff14,
             side: THREE.DoubleSide,
@@ -2341,7 +3481,7 @@
         scene.add(targetRing);
         session.targetRingMesh = targetRing;
 
-        const outerRingGeo = trackDisposable(session.disposables, new THREE.RingGeometry(2.0, 2.45, 32));
+        const outerRingGeo = trackDisposable(session.disposables, new THREE.RingGeometry(isBasketball ? 1.65 : 2.0, isBasketball ? 2.05 : 2.45, 32));
         const outerRingMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({
             color: 0x06b6d4,
             side: THREE.DoubleSide,
@@ -2355,7 +3495,7 @@
         scene.add(targetOuterRing);
         session.targetOuterRingMesh = targetOuterRing;
 
-        const glowDiscGeo = trackDisposable(session.disposables, new THREE.CircleGeometry(2.1, 24));
+        const glowDiscGeo = trackDisposable(session.disposables, new THREE.CircleGeometry(isBasketball ? 1.7 : 2.1, 24));
         const glowDiscMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({
             color: 0x22d3ee,
             transparent: true,
@@ -2368,7 +3508,7 @@
         scene.add(glowDisc);
         session.targetGlowDiscMesh = glowDisc;
 
-        // Tackle Impact Shockwave Ring (red/amber burst on contact)
+        // Tackle / Rim Miss / Block Impact Shockwave Ring (red/amber burst)
         const impactGeo = trackDisposable(session.disposables, new THREE.RingGeometry(1.1, 1.85, 28));
         const impactMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({
             color: 0xef4444,
@@ -2384,33 +3524,37 @@
         scene.add(impactRing);
         session.impactRingMesh = impactRing;
 
-        // 3D Football with Cyan Halo
+        // 3D Ball (Ellipsoid Football OR Spherical Orange Basketball) with Cyan/Orange Halo
         const fbGroup = new THREE.Group();
-        const fbGeo = trackDisposable(session.disposables, new THREE.SphereGeometry(0.42, 14, 12));
+        const fbGeo = trackDisposable(session.disposables, new THREE.SphereGeometry(isBasketball ? 0.45 : 0.42, 16, 14));
         const fbMat = trackDisposable(session.disposables, new THREE.MeshStandardMaterial({
-            color: 0x92400e,
-            emissive: 0x06b6d4,
-            emissiveIntensity: 0.55,
-            roughness: 0.35
+            color: isBasketball ? 0xea580c : 0x92400e,
+            emissive: isBasketball ? 0xf97316 : 0x06b6d4,
+            emissiveIntensity: isBasketball ? 0.42 : 0.55,
+            roughness: isBasketball ? 0.42 : 0.35
         }));
         const fbMesh = new THREE.Mesh(fbGeo, fbMat);
-        fbMesh.scale.set(1.55, 0.92, 0.92);
+        if (!isBasketball) {
+            fbMesh.scale.set(1.55, 0.92, 0.92);
+        }
         fbGroup.add(fbMesh);
 
         const fbHaloGeo = trackDisposable(session.disposables, new THREE.SphereGeometry(0.75, 12, 10));
         const fbHaloMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({
-            color: 0x22d3ee,
+            color: isBasketball ? 0xfbbf24 : 0x22d3ee,
             transparent: true,
-            opacity: 0.34,
+            opacity: 0.32,
             depthWrite: false
         }));
         const fbHalo = new THREE.Mesh(fbHaloGeo, fbHaloMat);
-        fbHalo.scale.set(1.45, 0.95, 0.95);
+        if (!isBasketball) {
+            fbHalo.scale.set(1.45, 0.95, 0.95);
+        }
         fbGroup.add(fbHalo);
         scene.add(fbGroup);
         session.footballGroup = fbGroup;
 
-        // 3D Thick Glowing Tube Play Trajectory + Turf Shadow Trail
+        // 3D Thick Glowing Tube Play Trajectory + Floor Trail
         const airArcMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({
             color: 0x22d3ee,
             transparent: true,
@@ -2431,8 +3575,8 @@
         scene.add(turfTrailMesh);
         session.turfTrailMesh = turfTrailMesh;
 
-        // Touchdown Golden-Amber Vertical Light Beam
-        const tdPillarGeo = trackDisposable(session.disposables, new THREE.CylinderGeometry(1.5, 2.7, 56, 24, 1, true));
+        // Touchdown / Highlight Make Golden-Amber Light Beam
+        const tdPillarGeo = trackDisposable(session.disposables, new THREE.CylinderGeometry(1.5, 2.7, isBasketball ? 24 : 56, 24, 1, true));
         const tdPillarMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({
             color: 0xf59e0b,
             transparent: true,
@@ -2441,12 +3585,12 @@
             depthWrite: false
         }));
         const tdPillar = new THREE.Mesh(tdPillarGeo, tdPillarMat);
-        tdPillar.position.y = 28;
+        tdPillar.position.y = isBasketball ? 12 : 28;
         tdPillar.visible = false;
         scene.add(tdPillar);
         session.tdPillarMesh = tdPillar;
 
-        const tdCoreGeo = trackDisposable(session.disposables, new THREE.CylinderGeometry(0.55, 1.05, 56, 20, 1, true));
+        const tdCoreGeo = trackDisposable(session.disposables, new THREE.CylinderGeometry(0.55, 1.05, isBasketball ? 24 : 56, 20, 1, true));
         const tdCoreMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({
             color: 0xfef08a,
             transparent: true,
@@ -2455,12 +3599,12 @@
             depthWrite: false
         }));
         const tdCore = new THREE.Mesh(tdCoreGeo, tdCoreMat);
-        tdCore.position.y = 28;
+        tdCore.position.y = isBasketball ? 12 : 28;
         tdCore.visible = false;
         scene.add(tdCore);
         session.tdCorePillarMesh = tdCore;
 
-        const tdRingGeo = trackDisposable(session.disposables, new THREE.RingGeometry(2.2, 4.4, 32));
+        const tdRingGeo = trackDisposable(session.disposables, new THREE.RingGeometry(1.8, 3.6, 32));
         const tdRingMat = trackDisposable(session.disposables, new THREE.MeshBasicMaterial({
             color: 0xfbbf24,
             transparent: true,
@@ -2478,7 +3622,7 @@
         containerEl.innerHTML = '';
         containerEl.appendChild(renderer.domElement);
 
-        const initialMarkup = buildHudAndTickerMarkup(gameState, CAMERA_PRESETS[session.presetIdx], {
+        const initialMarkup = buildHudAndTickerMarkup(gameState, activePresets[session.presetIdx], {
             isLight: theme.isLight,
             playbookExpanded: session.playbookExpanded,
             liveCallEnabled: session.liveCallEnabled,
@@ -2626,34 +3770,14 @@
         if (!session || session.disposed) return;
         const THREE = session.THREE;
         session.gameState = gameState;
-        const activeAttackDir = gameState.playAttackDir || gameState.attackDir;
-
-        const losWorldX = yardToWorldX(gameState.endYardLine);
-        if (session.losGroup) {
-            session.losGroup.position.x = losWorldX;
-        }
-        if (session.firstDownGroup) {
-            if (gameState.firstDownYardLine !== null && Math.abs(gameState.firstDownYardLine - gameState.endYardLine) >= 0.8) {
-                session.firstDownGroup.visible = true;
-                session.firstDownGroup.position.x = yardToWorldX(gameState.firstDownYardLine);
-            } else {
-                session.firstDownGroup.visible = false;
-            }
-        }
+        const isBasketball = gameState.sportType === 'basketball';
+        const activePresets = session.presets || getActivePresetsForState(gameState);
+        const presetName = activePresets[session.presetIdx % activePresets.length];
 
         refreshScoreBugSlot(session);
 
-        const playInfo = parsePlayDirectionAndType(gameState.lastPlay, activeAttackDir);
-        const calloutLabelEl = session.containerEl.querySelector('#gamecast-3d-target-label');
-        if (calloutLabelEl) calloutLabelEl.textContent = playInfo.targetLabel;
-
-        const tacklerLabelEl = session.containerEl.querySelector('#gamecast-3d-tackler-label');
-        if (tacklerLabelEl) {
-            tacklerLabelEl.textContent = playInfo.tacklerName ? `TACKLE: ${playInfo.tacklerName}` : '';
-        }
-
         if (session.tickerEl) {
-            const markup = buildHudAndTickerMarkup(gameState, CAMERA_PRESETS[session.presetIdx], {
+            const markup = buildHudAndTickerMarkup(gameState, presetName, {
                 isLight: getThemeColors().isLight,
                 playbookExpanded: session.playbookExpanded,
                 liveCallEnabled: session.liveCallEnabled,
@@ -2664,7 +3788,9 @@
 
         refreshPlaybookSlot(session);
 
-        const playKey = `${gameState.lastPlay.id}|${gameState.lastPlay.text}|${gameState.startYardLine}|${gameState.endYardLine}`;
+        const playKey = isBasketball
+            ? `${gameState.lastPlay.id}|${gameState.lastPlay.text}|${gameState.period}|${gameState.clock}`
+            : `${gameState.lastPlay.id}|${gameState.lastPlay.text}|${gameState.startYardLine}|${gameState.endYardLine}`;
         const isNewPlay = playKey !== session.lastPlayKey;
         session.lastPlayKey = playKey;
 
@@ -2680,106 +3806,231 @@
             speakPlayForSession(session, false);
         }
 
-        const formation = buildOffenseDefenseFormations(gameState.startYardLine, activeAttackDir, playInfo);
-        const initialOffYaw = (activeAttackDir >= 0 ? 0 : Math.PI) + Math.PI / 2;
-        const initialDefYaw = (activeAttackDir >= 0 ? Math.PI : 0) + Math.PI / 2;
-        formation.offense.forEach((slot, idx) => {
-            const mesh = session.offenseMeshes[idx];
-            if (!mesh) return;
-            mesh.position.set(slot.x, 0, slot.z);
-            mesh.rotation.y = initialOffYaw;
-            if (mesh.userData?.pawn) mesh.userData.pawn.currentYaw = initialOffYaw;
-        });
-        formation.defense.forEach((slot, idx) => {
-            const mesh = session.defenseMeshes[idx];
-            if (!mesh) return;
-            mesh.position.set(slot.x, 0, slot.z);
-            mesh.rotation.y = initialDefYaw;
-            if (mesh.userData?.pawn) mesh.userData.pawn.currentYaw = initialDefYaw;
-        });
+        if (session.airTubeGeo) {
+            session.airTubeGeo.dispose();
+            session.airTubeGeo = null;
+        }
+        if (session.turfTubeGeo) {
+            session.turfTubeGeo.dispose();
+            session.turfTubeGeo = null;
+        }
 
-        const qbSlot = formation.offense[6] || { x: formation.losX - 4 * activeAttackDir, z: 0 };
-        const runnerSlot = formation.offense[formation.highlightedOffIdx] || qbSlot;
-        const startX = playInfo.category === 'pass' ? qbSlot.x : runnerSlot.x;
-        const startZ = playInfo.category === 'pass' ? qbSlot.z : runnerSlot.z;
-        const endX = yardToWorldX(gameState.endYardLine);
-        const endZ = Math.abs(endX - formation.losX) < 1 && !playInfo.isTouchdown ? runnerSlot.z : playInfo.targetZ;
+        if (isBasketball) {
+            const attackSide = gameState.possessionSide === 'home' ? 'home' : 'away';
+            const courtDir = attackSide === 'home' ? -1 : 1;
+            const bballInfo = parseBasketballPlay(gameState);
 
-        // Support YAC on big pass gains: catch occurs ~72% toward endX if gain > 16 yds
-        const netGainX = (endX - formation.losX) * activeAttackDir;
-        const hasYac = playInfo.category === 'pass' && netGainX > 16 && !playInfo.isIncomplete;
-        const catchX = hasYac ? lerpNum(formation.losX, endX, 0.72) : endX;
-        const catchZ = hasYac ? lerpNum(runnerSlot.z, endZ, 0.85) : endZ;
+            const calloutLabelEl = session.containerEl.querySelector('#gamecast-3d-target-label');
+            if (calloutLabelEl) calloutLabelEl.textContent = bballInfo.targetLabel || 'PLAY';
 
-        const span = Math.hypot(catchX - startX, catchZ - startZ);
-        const arcPeak = playInfo.category === 'pass'
-            ? clampNum(5.5 + span * 0.28, 6.0, 15.0)
-            : (playInfo.category === 'kick' ? clampNum(8.0 + span * 0.25, 8.5, 16.5) : 0);
+            const tacklerLabelEl = session.containerEl.querySelector('#gamecast-3d-tackler-label');
+            if (tacklerLabelEl) tacklerLabelEl.textContent = bballInfo.defenderLabel || '';
 
-        session.animParams = {
-            playInfo,
-            formation,
-            attackDir: activeAttackDir,
-            startX,
-            startZ,
-            catchX,
-            catchZ,
-            endX,
-            endZ,
-            runnerStartX: runnerSlot.x,
-            runnerStartZ: runnerSlot.z,
-            arcPeak
-        };
+            const spot = resolveBasketballCourtSpot(
+                { ...gameState.lastPlay, distance: bballInfo.distance ?? gameState.lastPlay.distance },
+                attackSide
+            );
+            const formation = buildBasketballFormations(courtDir, spot, bballInfo);
+            const hoopX = formation.hoopX;
+            const hoopZ = 0;
 
-        const ringColorHex = playInfo.isTouchdown ? 0xfbbf24 : (playInfo.category === 'rush' ? 0x39ff14 : 0x22d3ee);
-        if (session.targetRingMesh) session.targetRingMesh.material.color.setHex(ringColorHex);
-        if (session.targetOuterRingMesh) session.targetOuterRingMesh.material.color.setHex(ringColorHex);
-        if (session.targetGlowDiscMesh) session.targetGlowDiscMesh.material.color.setHex(ringColorHex);
+            formation.offense.forEach((slot, idx) => {
+                const mesh = session.offenseMeshes[idx];
+                if (!mesh) return;
+                const yaw = Math.atan2(-(hoopZ - slot.z), hoopX - slot.x) + Math.PI / 2;
+                mesh.position.set(slot.x, 0, slot.z);
+                mesh.rotation.y = yaw;
+                if (mesh.userData?.pawn) mesh.userData.pawn.currentYaw = yaw;
+            });
+            formation.defense.forEach((slot, idx) => {
+                const mesh = session.defenseMeshes[idx];
+                if (!mesh) return;
+                const mark = formation.offense[idx] || { x: hoopX, z: 0 };
+                const yaw = Math.atan2(-(mark.z - slot.z), mark.x - slot.x) + Math.PI / 2;
+                mesh.position.set(slot.x, 0, slot.z);
+                mesh.rotation.y = yaw;
+                if (mesh.userData?.pawn) mesh.userData.pawn.currentYaw = yaw;
+            });
 
-        if (THREE && Math.hypot(endX - startX, endZ - startZ) >= 1.5) {
-            if (session.airTubeGeo) {
-                session.airTubeGeo.dispose();
-                session.airTubeGeo = null;
-            }
-            if (session.turfTubeGeo) {
-                session.turfTubeGeo.dispose();
-                session.turfTubeGeo = null;
-            }
+            const shooterSlot = formation.offense[formation.shooterIdx] || { x: hoopX - courtDir * 18, z: 0 };
+            const isDrive = bballInfo.isDunk || bballInfo.isLayup;
+            const span = Math.hypot(hoopX - shooterSlot.x, hoopZ - shooterSlot.z);
+            const arcPeak = bballInfo.isFreeThrow ? 4.2 : clampNum(3.6 + span * 0.22, 4.4, 9.8);
 
-            const turfPts = [];
-            const segs = 24;
-            for (let i = 0; i <= segs; i++) {
-                const t = i / segs;
-                const tx = startX + (endX - startX) * t;
-                const tz = playInfo.category === 'rush'
-                    ? startZ + (endZ - startZ) * Math.sin(t * Math.PI * 0.5)
-                    : startZ + (endZ - startZ) * t;
-                turfPts.push(new THREE.Vector3(tx, 0.14, tz));
-            }
-            const turfCurve = new THREE.CatmullRomCurve3(turfPts);
-            session.turfTubeGeo = new THREE.TubeGeometry(turfCurve, 32, playInfo.category === 'rush' ? 0.24 : 0.16, 8, false);
-            session.turfTrailMesh.geometry = session.turfTubeGeo;
-            session.turfTrailMesh.material.color.setHex(playInfo.category === 'rush' ? 0x39ff14 : 0xe0f2fe);
-            session.turfTrailMesh.visible = true;
+            session.animParams = {
+                sportType: 'basketball',
+                courtDir,
+                bballInfo,
+                formation,
+                targetX: spot.x,
+                targetZ: spot.z,
+                startX: shooterSlot.x,
+                startZ: shooterSlot.z,
+                endX: hoopX,
+                endZ: hoopZ,
+                arcPeak
+            };
 
-            if (arcPeak > 0.5) {
-                const midX = (startX + catchX) * 0.5;
-                const midZ = (startZ + catchZ) * 0.5;
+            const ringColorHex = bballInfo.isMake
+                ? ((bballInfo.isThree || bballInfo.isDunk) ? 0xfbbf24 : 0x39ff14)
+                : (bballInfo.isMiss || bballInfo.defenderEvent ? 0xf97316 : 0x22d3ee);
+            if (session.targetRingMesh) session.targetRingMesh.material.color.setHex(ringColorHex);
+            if (session.targetOuterRingMesh) session.targetOuterRingMesh.material.color.setHex(ringColorHex);
+            if (session.targetGlowDiscMesh) session.targetGlowDiscMesh.material.color.setHex(ringColorHex);
+
+            if (THREE && isDrive && span >= 1.5) {
+                const driveEndX = clampNum(hoopX - courtDir * 1.9, -45, 45);
+                const driveEndZ = clampNum(spot.z * 0.45, -2.5, 2.5);
+                const pts = [];
+                for (let i = 0; i <= 18; i++) {
+                    const t = i / 18;
+                    pts.push(new THREE.Vector3(
+                        lerpNum(shooterSlot.x, driveEndX, t),
+                        0.12,
+                        lerpNum(shooterSlot.z, driveEndZ, Math.sin(t * Math.PI * 0.5))
+                    ));
+                }
+                const driveCurve = new THREE.CatmullRomCurve3(pts);
+                session.turfTubeGeo = new THREE.TubeGeometry(driveCurve, 24, 0.18, 8, false);
+                session.turfTrailMesh.geometry = session.turfTubeGeo;
+                session.turfTrailMesh.material.color.setHex(bballInfo.isMake ? 0x39ff14 : 0x22d3ee);
+                session.turfTrailMesh.visible = true;
+                if (session.airArcMesh) session.airArcMesh.visible = false;
+            } else if (THREE && bballInfo.isShot && span >= 1.5) {
+                const midX = (shooterSlot.x + hoopX) * 0.5;
+                const midZ = (shooterSlot.z + hoopZ) * 0.5;
                 const airCurve = new THREE.QuadraticBezierCurve3(
-                    new THREE.Vector3(startX, 1.8, startZ),
-                    new THREE.Vector3(midX, 1.8 + arcPeak * 2, midZ),
-                    new THREE.Vector3(catchX, 1.4, catchZ)
+                    new THREE.Vector3(shooterSlot.x, 2.5, shooterSlot.z),
+                    new THREE.Vector3(midX, 3.425 + 2 * arcPeak, midZ),
+                    new THREE.Vector3(hoopX, 4.35, hoopZ)
                 );
-                session.airTubeGeo = new THREE.TubeGeometry(airCurve, 36, 0.22, 8, false);
+                session.airTubeGeo = new THREE.TubeGeometry(airCurve, 36, 0.16, 8, false);
                 session.airArcMesh.geometry = session.airTubeGeo;
-                session.airArcMesh.material.color.setHex(playInfo.isTouchdown ? 0x38bdf8 : 0x22d3ee);
+                session.airArcMesh.material.color.setHex(bballInfo.isMake ? (bballInfo.isThree ? 0xfbbf24 : 0x39ff14) : 0x38bdf8);
                 session.airArcMesh.visible = true;
+                if (session.turfTrailMesh) session.turfTrailMesh.visible = false;
             } else {
-                session.airArcMesh.visible = false;
+                if (session.airArcMesh) session.airArcMesh.visible = false;
+                if (session.turfTrailMesh) session.turfTrailMesh.visible = false;
             }
         } else {
-            if (session.airArcMesh) session.airArcMesh.visible = false;
-            if (session.turfTrailMesh) session.turfTrailMesh.visible = false;
+            const activeAttackDir = gameState.playAttackDir || gameState.attackDir;
+
+            const losWorldX = yardToWorldX(gameState.endYardLine);
+            if (session.losGroup) {
+                session.losGroup.position.x = losWorldX;
+            }
+            if (session.firstDownGroup) {
+                if (gameState.firstDownYardLine !== null && Math.abs(gameState.firstDownYardLine - gameState.endYardLine) >= 0.8) {
+                    session.firstDownGroup.visible = true;
+                    session.firstDownGroup.position.x = yardToWorldX(gameState.firstDownYardLine);
+                } else {
+                    session.firstDownGroup.visible = false;
+                }
+            }
+
+            const playInfo = parsePlayDirectionAndType(gameState.lastPlay, activeAttackDir);
+            const calloutLabelEl = session.containerEl.querySelector('#gamecast-3d-target-label');
+            if (calloutLabelEl) calloutLabelEl.textContent = playInfo.targetLabel;
+
+            const tacklerLabelEl = session.containerEl.querySelector('#gamecast-3d-tackler-label');
+            if (tacklerLabelEl) {
+                tacklerLabelEl.textContent = playInfo.tacklerName ? `TACKLE: ${playInfo.tacklerName}` : '';
+            }
+
+            const formation = buildOffenseDefenseFormations(gameState.startYardLine, activeAttackDir, playInfo);
+            const initialOffYaw = (activeAttackDir >= 0 ? 0 : Math.PI) + Math.PI / 2;
+            const initialDefYaw = (activeAttackDir >= 0 ? Math.PI : 0) + Math.PI / 2;
+            formation.offense.forEach((slot, idx) => {
+                const mesh = session.offenseMeshes[idx];
+                if (!mesh) return;
+                mesh.position.set(slot.x, 0, slot.z);
+                mesh.rotation.y = initialOffYaw;
+                if (mesh.userData?.pawn) mesh.userData.pawn.currentYaw = initialOffYaw;
+            });
+            formation.defense.forEach((slot, idx) => {
+                const mesh = session.defenseMeshes[idx];
+                if (!mesh) return;
+                mesh.position.set(slot.x, 0, slot.z);
+                mesh.rotation.y = initialDefYaw;
+                if (mesh.userData?.pawn) mesh.userData.pawn.currentYaw = initialDefYaw;
+            });
+
+            const qbSlot = formation.offense[6] || { x: formation.losX - 4 * activeAttackDir, z: 0 };
+            const runnerSlot = formation.offense[formation.highlightedOffIdx] || qbSlot;
+            const startX = playInfo.category === 'pass' ? qbSlot.x : runnerSlot.x;
+            const startZ = playInfo.category === 'pass' ? qbSlot.z : runnerSlot.z;
+            const endX = yardToWorldX(gameState.endYardLine);
+            const endZ = Math.abs(endX - formation.losX) < 1 && !playInfo.isTouchdown ? runnerSlot.z : playInfo.targetZ;
+
+            // Support YAC on big pass gains: catch occurs ~72% toward endX if gain > 16 yds
+            const netGainX = (endX - formation.losX) * activeAttackDir;
+            const hasYac = playInfo.category === 'pass' && netGainX > 16 && !playInfo.isIncomplete;
+            const catchX = hasYac ? lerpNum(formation.losX, endX, 0.72) : endX;
+            const catchZ = hasYac ? lerpNum(runnerSlot.z, endZ, 0.85) : endZ;
+
+            const span = Math.hypot(catchX - startX, catchZ - startZ);
+            const arcPeak = playInfo.category === 'pass'
+                ? clampNum(5.5 + span * 0.28, 6.0, 15.0)
+                : (playInfo.category === 'kick' ? clampNum(8.0 + span * 0.25, 8.5, 16.5) : 0);
+
+            session.animParams = {
+                sportType: 'football',
+                playInfo,
+                formation,
+                attackDir: activeAttackDir,
+                startX,
+                startZ,
+                catchX,
+                catchZ,
+                endX,
+                endZ,
+                runnerStartX: runnerSlot.x,
+                runnerStartZ: runnerSlot.z,
+                arcPeak
+            };
+
+            const ringColorHex = playInfo.isTouchdown ? 0xfbbf24 : (playInfo.category === 'rush' ? 0x39ff14 : 0x22d3ee);
+            if (session.targetRingMesh) session.targetRingMesh.material.color.setHex(ringColorHex);
+            if (session.targetOuterRingMesh) session.targetOuterRingMesh.material.color.setHex(ringColorHex);
+            if (session.targetGlowDiscMesh) session.targetGlowDiscMesh.material.color.setHex(ringColorHex);
+
+            if (THREE && Math.hypot(endX - startX, endZ - startZ) >= 1.5) {
+                const turfPts = [];
+                const segs = 24;
+                for (let i = 0; i <= segs; i++) {
+                    const t = i / segs;
+                    const tx = startX + (endX - startX) * t;
+                    const tz = playInfo.category === 'rush'
+                        ? startZ + (endZ - startZ) * Math.sin(t * Math.PI * 0.5)
+                        : startZ + (endZ - startZ) * t;
+                    turfPts.push(new THREE.Vector3(tx, 0.14, tz));
+                }
+                const turfCurve = new THREE.CatmullRomCurve3(turfPts);
+                session.turfTubeGeo = new THREE.TubeGeometry(turfCurve, 32, playInfo.category === 'rush' ? 0.24 : 0.16, 8, false);
+                session.turfTrailMesh.geometry = session.turfTubeGeo;
+                session.turfTrailMesh.material.color.setHex(playInfo.category === 'rush' ? 0x39ff14 : 0xe0f2fe);
+                session.turfTrailMesh.visible = true;
+
+                if (arcPeak > 0.5) {
+                    const midX = (startX + catchX) * 0.5;
+                    const midZ = (startZ + catchZ) * 0.5;
+                    const airCurve = new THREE.QuadraticBezierCurve3(
+                        new THREE.Vector3(startX, 1.8, startZ),
+                        new THREE.Vector3(midX, 1.8 + arcPeak * 2, midZ),
+                        new THREE.Vector3(catchX, 1.4, catchZ)
+                    );
+                    session.airTubeGeo = new THREE.TubeGeometry(airCurve, 36, 0.22, 8, false);
+                    session.airArcMesh.geometry = session.airTubeGeo;
+                    session.airArcMesh.material.color.setHex(playInfo.isTouchdown ? 0x38bdf8 : 0x22d3ee);
+                    session.airArcMesh.visible = true;
+                } else {
+                    session.airArcMesh.visible = false;
+                }
+            } else {
+                if (session.airArcMesh) session.airArcMesh.visible = false;
+                if (session.turfTrailMesh) session.turfTrailMesh.visible = false;
+            }
         }
 
         if (triggerAnim || isNewPlay) {
@@ -2805,13 +4056,16 @@
     function stepSceneAnimation(session, nowMs) {
         if (!session || session.disposed || !session.animParams) return;
         const p = session.animParams;
+        const isBasketball = p.sportType === 'basketball';
         const elapsed = Math.max(0, nowMs - session.animStartMs);
         const rawT = clampNum(elapsed / session.animDurationMs, 0, 1);
         session.animProgress = rawT;
 
-        const choreo = evaluatePlayChoreography(p, rawT);
+        const choreo = isBasketball
+            ? evaluateBasketballChoreography(p, rawT)
+            : evaluatePlayChoreography(p, rawT);
 
-        // Apply positions, smooth facing rotation & sleek tactical pawn cues to all 22 players
+        // Apply positions, smooth facing rotation & sleek tactical pawn cues
         choreo.offStates.forEach((st, idx) => {
             const mesh = session.offenseMeshes[idx];
             if (!mesh) return;
@@ -2827,15 +4081,43 @@
             applyTacticalPlayerPose(mesh, st.pose, st.speed, nowMs, (idx + 11) * 0.65);
         });
 
-        // Position & spin football
+        // Position & spin ball
         if (session.footballGroup) {
             session.footballGroup.position.set(choreo.ball.x, choreo.ball.y, choreo.ball.z);
-            session.footballGroup.rotation.z = choreo.phase === 'pass_flight' ? Math.cos(rawT * Math.PI) * 0.35 : 0;
-            session.footballGroup.rotation.x = nowMs * 0.015;
+            if (isBasketball) {
+                session.footballGroup.rotation.z = 0;
+                session.footballGroup.rotation.x = nowMs * 0.012;
+                session.footballGroup.rotation.y = nowMs * 0.008;
+            } else {
+                session.footballGroup.rotation.z = choreo.phase === 'pass_flight' ? Math.cos(rawT * Math.PI) * 0.35 : 0;
+                session.footballGroup.rotation.x = nowMs * 0.015;
+            }
         }
 
-        // Ground target ring follows primary ball carrier / receiver
-        const targetMesh = session.offenseMeshes[p.formation.highlightedOffIdx];
+        // Basketball hoop net swish + rim halo flash on makes
+        if (isBasketball && Array.isArray(session.hoops)) {
+            session.hoops.forEach((hoop) => {
+                const isTargetHoop = hoop.dir * p.courtDir > 0;
+                if (isTargetHoop && choreo.netSwish > 0) {
+                    if (hoop.net) {
+                        hoop.net.scale.set(1 + choreo.netSwish * 0.24, 1 - choreo.netSwish * 0.14, 1 + choreo.netSwish * 0.24);
+                    }
+                    if (hoop.swishRing && hoop.swishMat) {
+                        hoop.swishRing.visible = true;
+                        const s = 1 + choreo.netSwish * 0.65;
+                        hoop.swishRing.scale.set(s, s, 1);
+                        hoop.swishMat.opacity = 0.88 * choreo.netSwish;
+                    }
+                } else {
+                    if (hoop.net) hoop.net.scale.set(1, 1, 1);
+                    if (hoop.swishRing) hoop.swishRing.visible = false;
+                }
+            });
+        }
+
+        // Ground target ring follows primary ball carrier / shooter
+        const targetIdx = isBasketball ? p.formation.shooterIdx : p.formation.highlightedOffIdx;
+        const targetMesh = session.offenseMeshes[targetIdx];
         const targetAnchorX = targetMesh ? targetMesh.position.x : p.endX;
         const targetAnchorZ = targetMesh ? targetMesh.position.z : p.endZ;
         const pulse = 1 + Math.sin(nowMs * 0.008) * 0.14;
@@ -2852,11 +4134,14 @@
             session.targetGlowDiscMesh.position.set(targetAnchorX, 0.06, targetAnchorZ);
         }
 
-        // Tackle Contact Impact Shockwave Ring
+        // Impact Shockwave Ring (Tackle / Rim Miss / Block / Steal)
         if (session.impactRingMesh) {
-            if (choreo.tackleImpact > 0 && !p.playInfo.isTouchdown) {
+            const isScoreEvent = isBasketball ? choreo.celebrating : p.playInfo.isTouchdown;
+            if (choreo.tackleImpact > 0 && !isScoreEvent) {
+                const impX = isBasketball ? (p.bballInfo.isShot ? p.formation.hoopX : p.targetX) : p.endX;
+                const impZ = isBasketball ? (p.bballInfo.isShot ? 0 : p.targetZ) : p.endZ;
                 session.impactRingMesh.visible = true;
-                session.impactRingMesh.position.set(p.endX, 0.11, p.endZ);
+                session.impactRingMesh.position.set(impX, 0.11, impZ);
                 const wave = 1 + choreo.tackleImpact * 2.2;
                 session.impactRingMesh.scale.set(wave, wave, 1);
                 session.impactRingMesh.material.opacity = (1 - choreo.tackleImpact * 0.65) * 0.8;
@@ -2865,9 +4150,40 @@
             }
         }
 
-        // Touchdown Golden-Amber Light Beam
+        // Touchdown / Highlight Make Golden-Amber Light Beam
         if (session.tdPillarMesh && session.tdCorePillarMesh && session.tdRingMesh) {
-            if (p.playInfo.isTouchdown && rawT >= 0.62) {
+            if (isBasketball) {
+                if (choreo.celebrating && p.bballInfo.isMake && rawT >= 0.72) {
+                    const makeFade = clampNum((rawT - 0.72) / 0.18, 0, 1);
+                    const shimmer = 0.85 + 0.15 * Math.sin(nowMs * 0.007);
+                    const isHighlight = p.bballInfo.isThree || p.bballInfo.isDunk;
+
+                    session.tdRingMesh.visible = true;
+                    session.tdRingMesh.position.set(p.formation.hoopX, 0.12, 0);
+                    const rPulse = 1 + 0.22 * Math.sin(nowMs * 0.007);
+                    session.tdRingMesh.scale.set(rPulse, rPulse, 1);
+                    session.tdRingMesh.material.opacity = 0.72 * makeFade;
+
+                    if (isHighlight) {
+                        session.tdPillarMesh.visible = true;
+                        session.tdPillarMesh.position.set(p.formation.hoopX, 12 * makeFade, 0);
+                        session.tdPillarMesh.scale.set(1, Math.max(0.1, makeFade), 1);
+                        session.tdPillarMesh.material.opacity = 0.24 * shimmer * makeFade;
+
+                        session.tdCorePillarMesh.visible = true;
+                        session.tdCorePillarMesh.position.set(p.formation.hoopX, 12 * makeFade, 0);
+                        session.tdCorePillarMesh.scale.set(1, Math.max(0.1, makeFade), 1);
+                        session.tdCorePillarMesh.material.opacity = 0.30 * shimmer * makeFade;
+                    } else {
+                        session.tdPillarMesh.visible = false;
+                        session.tdCorePillarMesh.visible = false;
+                    }
+                } else {
+                    session.tdPillarMesh.visible = false;
+                    session.tdCorePillarMesh.visible = false;
+                    session.tdRingMesh.visible = false;
+                }
+            } else if (p.playInfo.isTouchdown && rawT >= 0.62) {
                 const tdFade = clampNum((rawT - 0.62) / 0.22, 0, 1);
                 const shimmer = 0.88 + 0.12 * Math.sin(nowMs * 0.006);
 
@@ -2896,15 +4212,24 @@
         // Dynamic Broadcast Camera Tracking + Respect User Orbit
         if (session.camera && session.THREE) {
             const THREE = session.THREE;
-            const presetName = CAMERA_PRESETS[session.presetIdx];
-            const pose = getCameraPresetPose(
-                presetName,
-                p.formation.losX,
-                p.endX,
-                p.attackDir,
-                choreo.ball,
-                session.userHasOrbited ? 1.0 : rawT
-            );
+            const activePresets = session.presets || CAMERA_PRESETS;
+            const presetName = activePresets[session.presetIdx % activePresets.length];
+            const pose = isBasketball
+                ? getBasketballCameraPresetPose(
+                    presetName,
+                    p.courtDir,
+                    { x: p.targetX, z: p.targetZ },
+                    choreo.ball,
+                    session.userHasOrbited ? 1.0 : rawT
+                )
+                : getCameraPresetPose(
+                    presetName,
+                    p.formation.losX,
+                    p.endX,
+                    p.attackDir,
+                    choreo.ball,
+                    session.userHasOrbited ? 1.0 : rawT
+                );
 
             const offset = new THREE.Vector3(
                 pose.position.x - pose.lookAt.x,
@@ -2957,12 +4282,15 @@
                 }
             }
 
-            // Project secondary red/amber tackler pill near tackler at contact
+            // Project secondary red/amber defender pill near tackler / blocker / stealer
             const tacklerEl = session.containerEl.querySelector('#gamecast-3d-tackler-callout');
             if (tacklerEl) {
-                const hasTackler = Boolean(p.playInfo.tacklerName) && !p.playInfo.isTouchdown && rawT >= 0.72;
-                const tacklerMesh = session.defenseMeshes[p.formation.tacklerDefIdx];
-                if (hasTackler && tacklerMesh) {
+                const hasDefender = isBasketball
+                    ? Boolean(p.bballInfo.defenderEvent) && rawT >= 0.45
+                    : (Boolean(p.playInfo.tacklerName) && !p.playInfo.isTouchdown && rawT >= 0.72);
+                const defIdx = isBasketball ? p.formation.defenderIdx : p.formation.tacklerDefIdx;
+                const tacklerMesh = session.defenseMeshes[defIdx];
+                if (hasDefender && tacklerMesh) {
                     const tProj = new THREE.Vector3(tacklerMesh.position.x, 1.2, tacklerMesh.position.z).project(session.camera);
                     const tx = (tProj.x * 0.5 + 0.5) * cw;
                     const ty = (-tProj.y * 0.5 + 0.5) * ch + 18;
@@ -2987,7 +4315,7 @@
         if (!activeSession || activeSession.disposed) return false;
         let nextState = normalizeGameState(rawGameState);
         const prev = activeSession.gameState;
-        if (isNonScrimmagePlay(nextState.lastPlay) && !isNonScrimmagePlay(prev.lastPlay)) {
+        if (isNonScrimmagePlay(nextState.lastPlay, nextState.sportType) && !isNonScrimmagePlay(prev.lastPlay, prev.sportType)) {
             nextState = {
                 ...nextState,
                 playAttackDir: prev.playAttackDir,
@@ -3006,7 +4334,9 @@
 
         if (colorsChanged && activeSession.THREE && activeSession.fieldMesh) {
             if (activeSession.fieldTexture) activeSession.fieldTexture.dispose();
-            activeSession.fieldTexture = createFieldCanvasTexture(activeSession.THREE, nextState);
+            activeSession.fieldTexture = nextState.sportType === 'basketball'
+                ? createBasketballCourtCanvasTexture(activeSession.THREE, nextState)
+                : createFieldCanvasTexture(activeSession.THREE, nextState);
             activeSession.fieldMesh.material.map = activeSession.fieldTexture;
             activeSession.fieldMesh.material.needsUpdate = true;
             if (activeSession.ribbonMesh) {
@@ -3038,12 +4368,13 @@
     }
 
     function cycleCameraPreset() {
-        if (!activeSession || activeSession.disposed) return CAMERA_PRESETS[0];
-        activeSession.presetIdx = (activeSession.presetIdx + 1) % CAMERA_PRESETS.length;
+        const presets = activeSession?.presets || CAMERA_PRESETS;
+        if (!activeSession || activeSession.disposed) return presets[0];
+        activeSession.presetIdx = (activeSession.presetIdx + 1) % presets.length;
         activeSession.userHasOrbited = false;
         activeSession.orbitYaw = 0;
         activeSession.orbitPitch = 0;
-        const presetName = CAMERA_PRESETS[activeSession.presetIdx];
+        const presetName = presets[activeSession.presetIdx];
         const camBtn = activeSession.containerEl.querySelector('#gamecast-3d-cam-btn');
         if (camBtn) {
             camBtn.innerHTML = `<span>&#127909; CAM &bull; ${escapeHudHtml(presetName)}</span>`;
@@ -3054,6 +4385,7 @@
     const api = {
         THREE_CDN_URL,
         CAMERA_PRESETS,
+        BASKETBALL_CAMERA_PRESETS,
         mount,
         update,
         unmount,
@@ -3071,13 +4403,22 @@
         renderScoreBugHtml,
         normalizeGameState,
         getCameraPresetPose,
+        getBasketballCameraPresetPose,
         buildOffenseDefenseFormations,
         evaluatePlayChoreography,
         parsePlaybookCall,
         renderPlaybookSvgDiagram,
         renderPlaybookCardHtml,
         formatPlayForSpeech,
-        pickPreferredBroadcastVoice
+        pickPreferredBroadcastVoice,
+        extractBasketballDefenderName,
+        parseBasketballPlay,
+        resolveBasketballCourtSpot,
+        buildBasketballFormations,
+        evaluateBasketballChoreography,
+        renderBasketballShotChartSvg,
+        renderBasketballShotChartCardHtml,
+        formatBasketballPlayForSpeech
     };
 
     if (typeof window !== 'undefined') {

@@ -147,7 +147,7 @@ test('live-bridge.js and sports.js preserve 3D canvas across 15s refresh and unm
 
     assert.match(bridgeSrc, /window\.TerminalGamecast3D\.update\(refreshed\.football3dState\)/);
     assert.match(bridgeSrc, /window\.onGamecastLeavePlayByPlay/);
-    assert.match(bridgeSrc, /script\.src = '\.\/assets\/js\/gamecast-3d\.js\?v=5'/);
+    assert.match(bridgeSrc, /script\.src = '\.\/assets\/js\/gamecast-3d\.js\?v=6'/);
     assert.match(sportsSrc, /onGamecastLeavePlayByPlay/);
 });
 
@@ -504,4 +504,289 @@ test('Polish Pass: limb-free tactical pawns, slim broadcast score bug, and non-s
     assert.equal(pb.resultTag, '+14 YDS');
     assert.equal(pb.footerLabel, 'SHOTGUN • OUT / FLAT');
 });
+
+test('NCAAF football verification: passes ncaaf leagueKey, widens hash marks, and renders 2D | 3D STADIUM toggle', () => {
+    const bridgeJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'live-bridge.js'), 'utf8');
+    const gamecast3dSrc = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'gamecast-3d.js'), 'utf8');
+    assert.match(bridgeJs, /gamecast-3d\.js\?v=6/);
+    assert.match(gamecast3dSrc, /isNcaafField \? 0\.30 : 0\.39/);
+    assert.match(gamecast3dSrc, /isNcaafField \? 0\.70 : 0\.61/);
+
+    const ncaafGame = {
+        id: '401628999',
+        leagueId: 'ncaaf',
+        sportSlug: 'football',
+        away: { abbr: 'OSU', score: '21' },
+        home: { abbr: 'MICH', score: '24' }
+    };
+    const summaryData = {
+        header: {
+            competitions: [{
+                status: { period: 4, displayClock: '1:52', type: { state: 'in', detail: 'Q4 1:52' } },
+                competitors: [
+                    { homeAway: 'away', score: '21', team: { id: '194', abbreviation: 'OSU', color: 'bb0000', alternateColor: '666666' } },
+                    { homeAway: 'home', score: '24', team: { id: '130', abbreviation: 'MICH', color: '00274c', alternateColor: 'ffcb05' } }
+                ]
+            }]
+        },
+        drives: {
+            current: {
+                team: { id: '194', abbreviation: 'OSU', color: 'bb0000' },
+                description: '4 plays, 32 yards, 1:10',
+                plays: [
+                    {
+                        id: '401',
+                        period: { number: 4 },
+                        clock: { displayValue: '1:52' },
+                        type: { text: 'Rush' },
+                        text: '(Shotgun) T. Henderson rush up the middle for 11 yards.',
+                        statYardage: 11,
+                        start: { yardLine: 65, possessionText: 'OSU 35', downDistanceText: '2nd & 5', distance: 5 },
+                        end: { yardLine: 54, possessionText: 'OSU 46', downDistanceText: '1st & 10', distance: 10 }
+                    }
+                ]
+            }
+        }
+    };
+
+    const st = bridge.buildGamecast3DState(summaryData, ncaafGame, 'in');
+    assert.ok(st);
+    assert.equal(st.sportType, 'football');
+    assert.equal(st.leagueKey, 'ncaaf');
+
+    const html = bridge.renderFootballGamecastVisualizer(summaryData, ncaafGame, 'in');
+    assert.match(html, /data-gamecast-mode-btn="2d" aria-pressed="true"/);
+    assert.match(html, /data-gamecast-mode-btn="3d" aria-pressed="false"/);
+    assert.match(html, /3D STADIUM/);
+    assert.doesNotMatch(html, /espn/i);
+});
+
+test('Basketball bridge builds normalized NBA/NCAAB/WNBA state, skips stoppages, and defaults to 2D with 3D ARENA toggle', () => {
+    assert.equal(bridge.isNonScrimmageBasketballPlay({ type: 'Official TV Timeout', text: 'Official TV Timeout.' }), true);
+    assert.equal(bridge.isNonScrimmageBasketballPlay({ type: 'Full Timeout', text: 'Boston Full Timeout.' }), true);
+    assert.equal(bridge.isNonScrimmageBasketballPlay({ type: 'Short Timeout', text: 'Lakers 20 Sec. Timeout.' }), true);
+    assert.equal(bridge.isNonScrimmageBasketballPlay({ type: 'Substitution', text: 'D. White enters the game.' }), true);
+    assert.equal(bridge.isNonScrimmageBasketballPlay({ type: 'End Period', text: 'End of the 3rd Quarter.' }), true);
+    assert.equal(bridge.isNonScrimmageBasketballPlay({ type: 'Made Shot', text: 'J. Tatum makes 26-foot three point jumper.' }), false);
+
+    const nbaGame = {
+        id: '401705111',
+        leagueId: 'nba',
+        sportSlug: 'basketball',
+        away: { abbr: 'LAL', score: '88' },
+        home: { abbr: 'BOS', score: '92' }
+    };
+    const nbaSummary = {
+        header: {
+            competitions: [{
+                status: { period: 3, displayClock: '4:12', type: { state: 'in', detail: '4:12 - 3rd' } },
+                competitors: [
+                    { homeAway: 'away', score: '88', team: { id: '13', abbreviation: 'LAL', color: '552583', alternateColor: 'fdb927' } },
+                    { homeAway: 'home', score: '92', team: { id: '2', abbreviation: 'BOS', color: '007a33', alternateColor: 'ba9653' } }
+                ]
+            }]
+        },
+        plays: [
+            {
+                id: 'b100',
+                period: { number: 3 },
+                clock: { displayValue: '4:40' },
+                team: { id: '13', abbreviation: 'LAL' },
+                type: { text: 'Missed Three Point Jumper' },
+                text: 'L. James misses 25-foot three point jumper.',
+                shootingPlay: true,
+                scoringPlay: false,
+                coordinate: { x: 42, y: 18 }
+            },
+            {
+                id: 'b101',
+                period: { number: 3 },
+                clock: { displayValue: '4:18' },
+                team: { id: '2', abbreviation: 'BOS' },
+                type: { text: 'Made Three Point Pullup Jump Shot' },
+                text: 'J. Tatum makes 26-ft three point pullup jump shot (D. White assists).',
+                shootingPlay: true,
+                scoringPlay: true,
+                scoreValue: 3,
+                coordinate: { x: 10, y: 27 }
+            },
+            {
+                id: 'b102',
+                period: { number: 3 },
+                clock: { displayValue: '4:12' },
+                team: { id: '13', abbreviation: 'LAL' },
+                type: { text: 'Official TV Timeout' },
+                text: 'Official TV Timeout.'
+            }
+        ]
+    };
+
+    const stNba = bridge.buildGamecast3DState(nbaSummary, nbaGame, 'in');
+    assert.ok(stNba);
+    assert.equal(stNba.sportType, 'basketball');
+    assert.equal(stNba.leagueKey, 'nba');
+    assert.equal(stNba.periodDisplay, 'Q3 4:12');
+    assert.equal(stNba.possessionAbbr, 'BOS');
+    assert.equal(stNba.possessionSide, 'home');
+    assert.match(stNba.lastPlay.text, /J\. Tatum makes 26-ft three point pullup jump shot/);
+    assert.equal(stNba.lastPlay.isMake, true);
+    assert.equal(stNba.lastPlay.isThreePointer, true);
+    assert.equal(stNba.lastPlay.points, 3);
+    assert.equal(stNba.recentShots.length, 2);
+
+    const htmlNba = bridge.renderBasketballGamecastVisualizer(nbaSummary, nbaGame, 'in');
+    assert.match(htmlNba, /id="gamecast-bball-badge"/);
+    assert.match(htmlNba, /id="gamecast-2d-container"/);
+    assert.match(htmlNba, /id="gamecast-3d-wrapper" class="hidden"/);
+    assert.match(htmlNba, /id="gamecast-3d-container"/);
+    assert.match(htmlNba, /data-gamecast-mode-btn="2d" aria-pressed="true"/);
+    assert.match(htmlNba, /data-gamecast-mode-btn="3d" aria-pressed="false"/);
+    assert.match(htmlNba, /3D ARENA/);
+    assert.doesNotMatch(htmlNba, /espn/i);
+
+    // NCAAB uses 1ST / 2ND halves and momentum_fallback when coordinates are absent
+    const ncaabGame = {
+        id: '401712222',
+        leagueId: 'ncaab',
+        sportSlug: 'basketball',
+        away: { abbr: 'DUKE', score: '64' },
+        home: { abbr: 'UNC', score: '61' }
+    };
+    const ncaabSummary = {
+        header: {
+            competitions: [{
+                status: { period: 2, displayClock: '8:22', type: { state: 'in', detail: '8:22 - 2nd Half' } },
+                competitors: [
+                    { homeAway: 'away', score: '64', team: { id: '150', abbreviation: 'DUKE', color: '003087', alternateColor: 'ffffff' } },
+                    { homeAway: 'home', score: '61', team: { id: '153', abbreviation: 'UNC', color: '7bafd4', alternateColor: '13294b' } }
+                ]
+            }]
+        },
+        plays: [
+            {
+                id: 'n1',
+                period: { number: 2 },
+                clock: { displayValue: '8:22' },
+                team: { id: '150', abbreviation: 'DUKE' },
+                type: { text: 'Made Layup' },
+                text: 'C. Flagg makes driving layup.',
+                shootingPlay: true,
+                scoringPlay: true,
+                scoreValue: 2
+            }
+        ]
+    };
+    const stNcaab = bridge.buildGamecast3DState(ncaabSummary, ncaabGame, 'in');
+    assert.equal(stNcaab.sportType, 'basketball');
+    assert.equal(stNcaab.leagueKey, 'ncaab');
+    assert.equal(stNcaab.periodDisplay, '2ND 8:22');
+    const htmlNcaab = bridge.renderBasketballGamecastVisualizer(ncaabSummary, ncaabGame, 'in');
+    assert.match(htmlNcaab, /3D ARENA/);
+    assert.match(htmlNcaab, /id="gamecast-2d-container"/);
+    assert.match(htmlNcaab, /id="gamecast-3d-wrapper" class="hidden"/);
+});
+
+test('3D Basketball Arena helpers: score bug, camera presets, NCAAB spot fallback, 5v5 choreography, Shot Chart & speech', () => {
+    assert.deepEqual(gamecast3d.BASKETBALL_CAMERA_PRESETS, ['BROADCAST', 'OVERHEAD', 'BASELINE']);
+
+    const threeMakeState = gamecast3d.normalizeGameState({
+        sportType: 'basketball',
+        leagueKey: 'nba',
+        period: 3,
+        clock: '4:12',
+        periodDisplay: 'Q3 4:12',
+        possessionAbbr: 'BOS',
+        possessionSide: 'home',
+        away: { abbr: 'LAL', color: '#552583', altColor: '#fdb927', score: 88 },
+        home: { abbr: 'BOS', color: '#007a33', altColor: '#ba9653', score: 92 },
+        lastPlay: {
+            id: 'b101',
+            teamAbbr: 'BOS',
+            side: 'home',
+            text: 'J. Tatum makes 26-ft three point pullup jump shot (D. White assists).',
+            type: 'Made Three Point Pullup Jump Shot',
+            isMake: true,
+            isThreePointer: true,
+            points: 3,
+            distance: 26,
+            coordinate: { x: 10, y: 27 }
+        },
+        recentShots: [
+            { id: 'b100', side: 'away', text: 'L. James misses jumper.', isMiss: true, coordinate: { x: 42, y: 18 } },
+            { id: 'b101', side: 'home', text: 'J. Tatum makes three.', isMake: true, isThreePointer: true, coordinate: { x: 10, y: 27 } }
+        ]
+    });
+
+    const bugHtml = gamecast3d.renderScoreBugHtml(threeMakeState, false);
+    assert.match(bugHtml, /LAL 88/);
+    assert.match(bugHtml, /92 BOS/);
+    assert.match(bugHtml, /Q3 4:12/);
+    assert.doesNotMatch(bugHtml, /LIVE SNAP/);
+
+    const info = gamecast3d.parseBasketballPlay(threeMakeState);
+    assert.equal(info.badge, 'MADE 3PT');
+    assert.equal(info.resultTag, '+3 PTS');
+    assert.equal(info.isThree, true);
+    assert.equal(info.isMake, true);
+    assert.equal(info.points, 3);
+    assert.equal(info.playerName, 'J. Tatum');
+
+    // NCAAB fallback placement when coordinates are missing
+    const cornerFallback = gamecast3d.resolveBasketballCourtSpot({ text: 'R. Davis makes corner three point jumper.' }, 'away');
+    assert.equal(cornerFallback.resolvedFromFallback, true);
+    assert.ok(Math.abs(cornerFallback.z) > 19, 'Corner 3 should map near sideline');
+    assert.equal(gamecast3d.resolveBasketballCourtSpot({ text: 'C. Flagg makes driving dunk.' }, 'home').resolvedFromFallback, true);
+    assert.equal(gamecast3d.resolveBasketballCourtSpot({ text: 'K. Murray makes free throw 1 of 2.' }, 'away').x, 28);
+
+    // Coordinate mapping keeps [0..50, 0..94] inside court dimensions
+    const exactSpot = gamecast3d.resolveBasketballCourtSpot(threeMakeState.lastPlay, 'home');
+    assert.equal(exactSpot.resolvedFromFallback, false);
+    assert.ok(exactSpot.x < 0 && exactSpot.x >= -45, 'Home attacks left (-X) hoop');
+
+    // 5v5 formations & shot choreography
+    const formation = gamecast3d.buildBasketballFormations(-1, exactSpot, info);
+    assert.equal(formation.offense.length, 5);
+    assert.equal(formation.defense.length, 5);
+    const makeChoreo = gamecast3d.evaluateBasketballChoreography({
+        courtDir: -1,
+        bballInfo: info,
+        formation,
+        targetX: exactSpot.x,
+        targetZ: exactSpot.z,
+        arcPeak: 7.5
+    }, 0.88);
+    assert.equal(makeChoreo.phase, 'make');
+    assert.equal(makeChoreo.celebrating, true);
+    assert.ok(makeChoreo.netSwish > 0);
+
+    // Block / Steal defender parsing & choreography
+    const blockParsed = gamecast3d.extractBasketballDefenderName("V. Wembanyama blocks S. Curry's 4-ft driving layup.");
+    assert.deepEqual(blockParsed, { kind: 'BLOCK', name: 'V. Wembanyama' });
+    const stealParsed = gamecast3d.extractBasketballDefenderName('A. Caruso steals bad pass from L. Doncic.');
+    assert.deepEqual(stealParsed, { kind: 'STEAL', name: 'A. Caruso' });
+
+    // Distinct camera presets
+    const camBroadcast = gamecast3d.getBasketballCameraPresetPose('BROADCAST', -1, exactSpot, makeChoreo.ball, 0.7);
+    const camOverhead = gamecast3d.getBasketballCameraPresetPose('OVERHEAD', -1, exactSpot, makeChoreo.ball, 0.7);
+    const camBaseline = gamecast3d.getBasketballCameraPresetPose('BASELINE', -1, exactSpot, makeChoreo.ball, 0.7);
+    assert.ok(camOverhead.position.y > camBroadcast.position.y);
+    assert.ok(Math.abs(camBaseline.position.x) > 50);
+
+    // Shot Chart mini-card & Web Speech formatting
+    const shotCardExpanded = gamecast3d.renderBasketballShotChartCardHtml(threeMakeState, true, false);
+    assert.match(shotCardExpanded, /<svg viewBox="0 0 180 110"/);
+    assert.match(shotCardExpanded, /3PT PULLUP/);
+    assert.match(shotCardExpanded, /\+3 PTS/);
+    const shotCardCollapsed = gamecast3d.renderBasketballShotChartCardHtml(threeMakeState, false, true);
+    assert.match(shotCardCollapsed, /id="gamecast-3d-playbook-toggle-btn"/);
+    assert.match(shotCardCollapsed, /SHOT CHART/);
+
+    const spoken = gamecast3d.formatBasketballPlayForSpeech(threeMakeState);
+    assert.match(spoken, /Tatum makes 26-ft three point pullup jump shot, assisted by White!/);
+    assert.equal(gamecast3d.formatBasketballPlayForSpeech({
+        ...threeMakeState,
+        lastPlay: { type: 'Official TV Timeout', text: 'Official TV Timeout.' }
+    }), '');
+});
+
 
