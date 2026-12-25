@@ -766,12 +766,16 @@ const TEMP_BRIDGE_DEFAULT = true;
         return {
             home: {
                 abbr: drive.homeAbbr,
+                location: homeComp.team?.location || game?.home?.shortName || drive.homeAbbr,
+                name: homeComp.team?.shortDisplayName || homeComp.team?.name || game?.home?.shortName || drive.homeAbbr,
                 color: drive.homeColor,
                 altColor: homeAltColor,
                 score: homeScore
             },
             away: {
                 abbr: drive.awayAbbr,
+                location: awayComp.team?.location || game?.away?.shortName || drive.awayAbbr,
+                name: awayComp.team?.shortDisplayName || awayComp.team?.name || game?.away?.shortName || drive.awayAbbr,
                 color: drive.awayColor,
                 altColor: awayAltColor,
                 score: awayScore
@@ -2639,7 +2643,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         if (gamecast3DScriptPromise) return gamecast3DScriptPromise;
         gamecast3DScriptPromise = new Promise((resolve, reject) => {
             const script = document.createElement('script');
-            script.src = './assets/js/gamecast-3d.js?v=2';
+            script.src = './assets/js/gamecast-3d.js?v=4';
             script.async = true;
             script.onload = () => {
                 if (window.TerminalGamecast3D && typeof window.TerminalGamecast3D.mount === 'function') {

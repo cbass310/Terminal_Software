@@ -147,6 +147,206 @@ test('live-bridge.js and sports.js preserve 3D canvas across 15s refresh and unm
 
     assert.match(bridgeSrc, /window\.TerminalGamecast3D\.update\(refreshed\.football3dState\)/);
     assert.match(bridgeSrc, /window\.onGamecastLeavePlayByPlay/);
-    assert.match(bridgeSrc, /script\.src = '\.\/assets\/js\/gamecast-3d\.js\?v=2'/);
+    assert.match(bridgeSrc, /script\.src = '\.\/assets\/js\/gamecast-3d\.js\?v=4'/);
     assert.match(sportsSrc, /onGamecastLeavePlayByPlay/);
+});
+
+test('Phase 1 Upgrade: tackler parsing, Shotgun vs Under-Center alignment, articulated choreography & Broadcast tracking', () => {
+    assert.equal(
+        gamecast3d.extractTacklerName('(Shotgun) K. Monangai right end pushed ob at CHI 39 for 12 yards (A. Booker).'),
+        'A. Booker'
+    );
+    assert.equal(
+        gamecast3d.extractTacklerName('K. Monangai right end to CHI 27 for 6 yards (T. Hopper; J. Bullard).'),
+        'T. Hopper'
+    );
+    assert.equal(
+        gamecast3d.extractTacklerName('(Shotgun) J. Love pass incomplete short left.'),
+        ''
+    );
+
+    const shotgunPass = gamecast3d.parsePlayDirectionAndType(
+        { text: '(Shotgun) C. Williams pass deep right to R. Odunze for 28 yards, TOUCHDOWN.', type: 'Passing Touchdown', isTouchdown: true },
+        1
+    );
+    assert.equal(shotgunPass.isShotgun, true);
+    assert.equal(shotgunPass.targetLabel, 'R. Odunze (TOUCHDOWN)');
+
+    const underCenterRush = gamecast3d.parsePlayDirectionAndType(
+        { text: 'J. Jacobs left guard to CHI 42 for 5 yards (T. Edwards).', type: 'Rush' },
+        1
+    );
+    assert.equal(underCenterRush.isShotgun, false);
+    assert.equal(underCenterRush.tacklerName, 'T. Edwards');
+
+    const sgFormation = gamecast3d.buildOffenseDefenseFormations(30, 1, shotgunPass);
+    const ucFormation = gamecast3d.buildOffenseDefenseFormations(30, 1, underCenterRush);
+    // Shotgun QB lines up noticeably deeper behind LOS (-20 - 4.8) than Under-Center (-20 - 1.85)
+    assert.ok(sgFormation.offense[6].x < ucFormation.offense[6].x - 2);
+
+    // Evaluate Pass Touchdown Choreography: pre-snap 3-point -> throw/flight -> TD celebration
+    const tdAnimParams = {
+        playInfo: shotgunPass,
+        formation: sgFormation,
+        attackDir: 1,
+        startX: sgFormation.offense[6].x,
+        startZ: 0,
+        catchX: 36,
+        catchZ: shotgunPass.targetZ,
+        endX: 50,
+        endZ: shotgunPass.targetZ,
+        runnerStartX: sgFormation.offense[sgFormation.highlightedOffIdx].x,
+        runnerStartZ: sgFormation.offense[sgFormation.highlightedOffIdx].z,
+        arcPeak: 11
+    };
+    const preSnap = gamecast3d.evaluatePlayChoreography(tdAnimParams, 0.05);
+    assert.equal(preSnap.phase, 'pre_snap');
+    assert.equal(preSnap.offStates[0].pose, 'threePoint');
+
+    const midThrow = gamecast3d.evaluatePlayChoreography(tdAnimParams, 0.42);
+    assert.equal(midThrow.offStates[0].pose, 'trenchBlock');
+    assert.equal(midThrow.offStates[6].pose, 'qbThrow');
+
+    const endTd = gamecast3d.evaluatePlayChoreography(tdAnimParams, 0.96);
+    assert.equal(endTd.celebrating, true);
+    assert.equal(endTd.offStates[sgFormation.highlightedOffIdx].pose, 'tdCelebrate');
+
+    // Evaluate Rush Tackle Choreography: RB handoff -> sprint -> defender tackleLunge & impact
+    const rushAnimParams = {
+        playInfo: underCenterRush,
+        formation: ucFormation,
+        attackDir: 1,
+        startX: ucFormation.offense[9].x,
+        startZ: ucFormation.offense[9].z,
+        catchX: -15,
+        catchZ: underCenterRush.targetZ,
+        endX: -15,
+        endZ: underCenterRush.targetZ,
+        runnerStartX: ucFormation.offense[9].x,
+        runnerStartZ: ucFormation.offense[9].z,
+        arcPeak: 0
+    };
+    const rushContact = gamecast3d.evaluatePlayChoreography(rushAnimParams, 0.95);
+    assert.ok(rushContact.tackleImpact > 0);
+    assert.equal(rushContact.defStates[ucFormation.tacklerDefIdx].pose, 'tackleLunge');
+
+    // Dynamic Broadcast camera tracking shifts focus from pre-snap LOS toward live ball spot
+    const camPre = gamecast3d.getCameraPresetPose('Broadcast', -20, 30, 1, { x: -20, z: 0 }, 0.05);
+    const camMid = gamecast3d.getCameraPresetPose('Broadcast', -20, 30, 1, { x: 20, z: 12 }, 0.65);
+    assert.ok(camMid.lookAt.x > camPre.lookAt.x + 10);
+    assert.ok(camMid.position.y < camPre.position.y);
+});
+
+test('Phase 2 Upgrade: X\'s & O\'s Playbook parser, SVG diagrammer, and Dark/Light card markup', () => {
+    const sweepLoss = gamecast3d.parsePlaybookCall({
+        attackDir: 1,
+        lastPlay: {
+            text: '(No Huddle, Shotgun) J.Jacobs left end to GB 20 for -4 yards (A.Booker).',
+            type: 'Rush',
+            yards: -4
+        }
+    });
+    assert.equal(sweepLoss.formation, 'SHOTGUN');
+    assert.equal(sweepLoss.concept, 'OUTSIDE SWEEP');
+    assert.equal(sweepLoss.resultTag, '-4 YDS');
+    assert.equal(sweepLoss.resultTone, 'red');
+    assert.equal(sweepLoss.footerLabel, 'SHOTGUN • OUTSIDE SWEEP');
+
+    const postTd = gamecast3d.parsePlaybookCall({
+        attackDir: -1,
+        lastPlay: {
+            text: '(Pistol) C. Williams pass deep middle to R. Odunze for 34 yards, TOUCHDOWN.',
+            type: 'Passing Touchdown',
+            yards: 34,
+            isTouchdown: true
+        }
+    });
+    assert.equal(postTd.formation, 'PISTOL');
+    assert.equal(postTd.concept, 'POST / SEAM');
+    assert.equal(postTd.resultTag, 'TD');
+    assert.equal(postTd.resultTone, 'gold');
+
+    const singlebackInc = gamecast3d.parsePlaybookCall({
+        attackDir: 1,
+        lastPlay: {
+            text: 'J. Love pass incomplete short right to C. Watson.',
+            type: 'Pass Incompletion',
+            yards: 0
+        }
+    });
+    assert.equal(singlebackInc.formation, 'SINGLEBACK');
+    assert.equal(singlebackInc.concept, 'OUT / FLAT');
+    assert.equal(singlebackInc.resultTag, 'INC');
+
+    const expandedDark = gamecast3d.renderPlaybookCardHtml({
+        attackDir: 1,
+        lastPlay: { text: '(Shotgun) J.Jacobs left end to GB 20 for -4 yards (A.Booker).', yards: -4 }
+    }, true, false);
+    assert.match(expandedDark, /id="gamecast-3d-playbook-card"/);
+    assert.match(expandedDark, /viewBox="0 0 180 95"/);
+    assert.match(expandedDark, /LAST PLAY/);
+    assert.match(expandedDark, /SHOTGUN • OUTSIDE SWEEP/);
+    assert.match(expandedDark, /-4 YDS/);
+    assert.doesNotMatch(expandedDark, /espn/i);
+
+    const expandedLight = gamecast3d.renderPlaybookCardHtml({
+        attackDir: 1,
+        lastPlay: { text: '(Shotgun) C. Williams pass short middle to R. Odunze for 14 yards.', yards: 14 }
+    }, true, true);
+    assert.match(expandedLight, /background:rgba\(255,255,255,0\.92\)/);
+    assert.match(expandedLight, /SLANT \/ DRAG/);
+
+    const collapsedPill = gamecast3d.renderPlaybookCardHtml({
+        attackDir: 1,
+        lastPlay: { text: 'Live snap', yards: 0 }
+    }, false, false);
+    assert.match(collapsedPill, /id="gamecast-3d-playbook-toggle-btn"/);
+    assert.match(collapsedPill, /PLAYBOOK/);
+});
+
+test('Phase 2 Upgrade: Web Speech broadcast formatter, natural voice picker, and strict speech cleanup', () => {
+    const script = gamecast3d.formatPlayForSpeech({
+        away: { abbr: 'GB', location: 'Green Bay', name: 'Packers' },
+        home: { abbr: 'CHI', location: 'Chicago', name: 'Bears' },
+        downDistance: '3RD & 15',
+        lastPlay: {
+            text: '(Shotgun) J.Jacobs left end pushed ob at GB 24 for -4 yards (A.Booker).',
+            type: 'Rush',
+            yards: -4
+        }
+    });
+    assert.match(script, /^Third and 15\./);
+    assert.match(script, /Out of the shotgun,/);
+    assert.match(script, /Jacobs/);
+    assert.doesNotMatch(script, /J\.Jacobs/);
+    assert.match(script, /pushed out of bounds at Green Bay 24/);
+    assert.match(script, /for a loss of 4 yards/);
+    assert.match(script, /tackled by Booker\./);
+
+    const tdScript = gamecast3d.formatPlayForSpeech({
+        away: { abbr: 'GB', location: 'Green Bay' },
+        home: { abbr: 'CHI', location: 'Chicago' },
+        downDistance: '1ST & GOAL',
+        lastPlay: {
+            text: 'C. Williams pass short right to R.Odunze for 1 yd, TOUCHDOWN.',
+            type: 'Passing Touchdown',
+            yards: 1,
+            isTouchdown: true
+        }
+    });
+    assert.match(tdScript, /^First and goal\./);
+    assert.match(tdScript, /Touchdown!/);
+
+    const picked = gamecast3d.pickPreferredBroadcastVoice([
+        { name: 'espeak French', lang: 'fr-FR', default: false },
+        { name: 'Default Robotic', lang: 'en-US', default: true },
+        { name: 'Google US English', lang: 'en-US', default: false },
+        { name: 'Microsoft Andrew Online (Natural) - English (United States)', lang: 'en-US', default: false }
+    ]);
+    assert.equal(picked.name, 'Microsoft Andrew Online (Natural) - English (United States)');
+
+    const gamecast3dSrc = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'gamecast-3d.js'), 'utf8');
+    assert.match(gamecast3dSrc, /speechSynthesis\.cancel\(\)/);
+    assert.match(gamecast3dSrc, /lastSpokenPlayKey/);
+    assert.match(gamecast3dSrc, /isSpeechSupported/);
 });
