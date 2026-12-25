@@ -726,6 +726,10 @@ window.switchGamecastTab = function (tabKey) {
     const target = validTabs.includes(tabKey) ? tabKey : 'overview';
     window._activeGameModalTab = target;
 
+    if (target !== 'play-by-play' && typeof window.onGamecastLeavePlayByPlay === 'function') {
+        window.onGamecastLeavePlayByPlay();
+    }
+
     const modal = document.getElementById('espn-game-modal');
     if (!modal) return;
 
@@ -1157,6 +1161,11 @@ window.GamecastModalHelpers = GamecastModalHelpers;
 window.closeESPNGameModal = function () {
     window.clearGameModalAutoRefresh();
     window._gameModalSessionToken += 1;
+    if (typeof window.onGamecastLeavePlayByPlay === 'function') {
+        window.onGamecastLeavePlayByPlay();
+    } else if (window.TerminalGamecast3D && typeof window.TerminalGamecast3D.unmount === 'function') {
+        window.TerminalGamecast3D.unmount();
+    }
 
     const modal = document.getElementById('espn-game-modal');
     const content = document.getElementById('espn-game-content');

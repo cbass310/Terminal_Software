@@ -719,6 +719,86 @@ const TEMP_BRIDGE_DEFAULT = true;
     }
 
     /**
+     * Build normalized 3D Stadium Gamecast state from summary?event={id} telemetry.
+     * Returns null when live football drive telemetry is unavailable.
+     */
+    function buildGamecast3DState(summaryData, game, statusState) {
+        const drive = extractFootballDriveTelemetry(summaryData, game, statusState);
+        if (!drive) return null;
+
+        const headerComp = summaryData?.header?.competitions?.[0] || {};
+        const competitors = Array.isArray(headerComp.competitors) ? headerComp.competitors : [];
+        const awayComp = competitors.find(c => c.homeAway === 'away') || {};
+        const homeComp = competitors.find(c => c.homeAway === 'home') || {};
+
+        const currentDrive = summaryData?.drives?.current || {};
+        const plays = Array.isArray(currentDrive.plays) ? currentDrive.plays : [];
+        const lastPlay = plays.length > 0 ? plays[plays.length - 1] : null;
+
+        const rawPlayText = stripExternalNetworkBrand(
+            lastPlay?.text || lastPlay?.shortText || drive.driveDescription || 'Live drive active'
+        );
+        const rawPlayType = stripExternalNetworkBrand(
+            lastPlay?.type?.text || lastPlay?.type?.abbreviation || ''
+        );
+        const playLower = `${rawPlayType} ${rawPlayText}`.toLowerCase();
+
+        const startYard = drive.startYardLine !== null && drive.startYardLine !== undefined
+            ? drive.startYardLine
+            : drive.endYardLine;
+        const computedYards = Math.round((drive.endYardLine - startYard) * drive.attackDir);
+        const yards = Number.isFinite(Number(lastPlay?.statYardage))
+            ? Number(lastPlay.statYardage)
+            : computedYards;
+
+        const isTouchdown = /\btouchdown\b/.test(playLower);
+        const isTurnover = /\binterception\b|\bintercepted\b|\bfumble\b|\bturnover\s+on\s+downs\b/.test(playLower);
+        const isScoring = Boolean(lastPlay?.scoringPlay) || isTouchdown || /\bfield goal\b|\bsafety\b/.test(playLower);
+
+        const awayAltColor = normalizeTeamHexColor(awayComp.team?.alternateColor, '#e2e8f0');
+        const homeAltColor = normalizeTeamHexColor(homeComp.team?.alternateColor, '#f8fafc');
+        const awayScore = Number(awayComp.score ?? game?.away?.score ?? 0) || 0;
+        const homeScore = Number(homeComp.score ?? game?.home?.score ?? 0) || 0;
+
+        const period = Number(headerComp?.status?.period ?? lastPlay?.period?.number ?? 1) || 1;
+        const clock = String(headerComp?.status?.displayClock || lastPlay?.clock?.displayValue || '').trim();
+
+        return {
+            home: {
+                abbr: drive.homeAbbr,
+                color: drive.homeColor,
+                altColor: homeAltColor,
+                score: homeScore
+            },
+            away: {
+                abbr: drive.awayAbbr,
+                color: drive.awayColor,
+                altColor: awayAltColor,
+                score: awayScore
+            },
+            clock,
+            period,
+            possessionAbbr: drive.possessionAbbr,
+            possessionSide: drive.possessionSide,
+            attackDir: drive.attackDir,
+            downDistance: drive.downDistanceText || 'LIVE SNAP',
+            ballOnText: drive.ballOnText,
+            startYardLine: startYard,
+            endYardLine: drive.endYardLine,
+            firstDownYardLine: drive.firstDownYardLine,
+            lastPlay: {
+                id: String(lastPlay?.id || lastPlay?.sequenceNumber || ''),
+                text: rawPlayText,
+                type: rawPlayType,
+                yards,
+                isScoring,
+                isTouchdown,
+                isTurnover
+            }
+        };
+    }
+
+    /**
      * Render compact dark-cyberpunk Inline SVG Football Field & Drive Visualizer
      * directly inside the PLAY-BY-PLAY tab. Returns '' when hidden.
      */
@@ -820,60 +900,71 @@ const TEMP_BRIDGE_DEFAULT = true;
                             <span class="font-mono text-[10px] font-black text-white uppercase tracking-widest whitespace-nowrap">CURRENT DRIVE</span>
                             <span class="px-1.5 py-0.5 rounded bg-white/10 border border-white/10 font-mono text-[9px] font-bold text-slate-300 uppercase tracking-wider whitespace-nowrap">${safePossAbbr}</span>
                         </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
+                        <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
                             <span id="gamecast-down-distance-pill" class="px-2 py-0.5 rounded-md bg-cyanAccent/15 border border-cyanAccent/45 font-mono text-[10px] font-black text-cyanAccent uppercase tracking-wider whitespace-nowrap">${safeDownDist}</span>
                             <span id="gamecast-ball-on-pill" class="px-2 py-0.5 rounded-md bg-neon/10 border border-neon/40 font-mono text-[10px] font-black text-neon uppercase tracking-wider whitespace-nowrap">${safeBallOn}</span>
+                            <div id="gamecast-mode-toggle" role="group" aria-label="Gamecast View Mode" class="inline-flex items-center p-0.5 rounded-lg bg-black/75 border border-white/15 ml-0.5">
+                                <button type="button" data-gamecast-mode-btn="2d" aria-pressed="true" onclick="setFootballGamecastMode('2d')" class="px-2 py-0.5 rounded-md font-mono text-[9px] font-black uppercase tracking-wider bg-white/15 text-white transition-all cursor-pointer">2D</button>
+                                <button type="button" data-gamecast-mode-btn="3d" aria-pressed="false" onclick="setFootballGamecastMode('3d')" class="px-2 py-0.5 rounded-md font-mono text-[9px] font-black uppercase tracking-wider text-slate-400 hover:text-cyanAccent transition-all cursor-pointer">3D STADIUM</button>
+                            </div>
                         </div>
                     </div>
                     <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
                         <span id="gamecast-drive-summary" class="text-slate-400 truncate">${safeDriveDesc}</span>
-                        <span class="text-[9px] text-slate-500 uppercase tracking-widest whitespace-nowrap shrink-0">${dirLabel}</span>
+                        <span id="gamecast-drive-direction" class="text-[9px] text-slate-500 uppercase tracking-widest whitespace-nowrap shrink-0">${dirLabel}</span>
                     </div>
                 </div>
 
-                <!-- Compact Responsive Inline SVG Field (0-100 Yard Scale) -->
-                <svg id="gamecast-field-svg" viewBox="0 0 1000 170" role="img" aria-label="Live football field showing ${safePossAbbr} at ${safeBallOn}, ${safeDownDist}" class="w-full h-auto rounded-lg overflow-hidden border border-white/10 block bg-[#0c1219]">
-                    <!-- Dark Slate Turf Base -->
-                    <rect x="0" y="0" width="1000" height="170" fill="#0c1219" />
-                    ${turfBandsSvg}
+                <!-- Default 2D Inline SVG Field (0-100 Yard Scale) -->
+                <div id="gamecast-2d-container">
+                    <svg id="gamecast-field-svg" viewBox="0 0 1000 170" role="img" aria-label="Live football field showing ${safePossAbbr} at ${safeBallOn}, ${safeDownDist}" class="w-full h-auto rounded-lg overflow-hidden border border-white/10 block bg-[#0c1219]">
+                        <!-- Dark Slate Turf Base -->
+                        <rect x="0" y="0" width="1000" height="170" fill="#0c1219" />
+                        ${turfBandsSvg}
 
-                    <!-- Left Endzone (Away: 0-100) -->
-                    <rect x="0" y="0" width="100" height="170" fill="#090e15" />
-                    <rect x="0" y="0" width="100" height="170" fill="${drive.awayColor}" fill-opacity="0.38" />
-                    <text x="50" y="85" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 50 85)" fill="#ffffff" fill-opacity="0.88" font-family="Oswald, Montserrat, sans-serif" font-size="26" font-weight="900" letter-spacing="4">${safeAwayAbbr}</text>
+                        <!-- Left Endzone (Away: 0-100) -->
+                        <rect x="0" y="0" width="100" height="170" fill="#090e15" />
+                        <rect x="0" y="0" width="100" height="170" fill="${drive.awayColor}" fill-opacity="0.38" />
+                        <text x="50" y="85" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 50 85)" fill="#ffffff" fill-opacity="0.88" font-family="Oswald, Montserrat, sans-serif" font-size="26" font-weight="900" letter-spacing="4">${safeAwayAbbr}</text>
 
-                    <!-- Right Endzone (Home: 900-1000) -->
-                    <rect x="900" y="0" width="100" height="170" fill="#090e15" />
-                    <rect x="900" y="0" width="100" height="170" fill="${drive.homeColor}" fill-opacity="0.38" />
-                    <text x="950" y="85" text-anchor="middle" dominant-baseline="central" transform="rotate(90 950 85)" fill="#ffffff" fill-opacity="0.88" font-family="Oswald, Montserrat, sans-serif" font-size="26" font-weight="900" letter-spacing="4">${safeHomeAbbr}</text>
+                        <!-- Right Endzone (Home: 900-1000) -->
+                        <rect x="900" y="0" width="100" height="170" fill="#090e15" />
+                        <rect x="900" y="0" width="100" height="170" fill="${drive.homeColor}" fill-opacity="0.38" />
+                        <text x="950" y="85" text-anchor="middle" dominant-baseline="central" transform="rotate(90 950 85)" fill="#ffffff" fill-opacity="0.88" font-family="Oswald, Montserrat, sans-serif" font-size="26" font-weight="900" letter-spacing="4">${safeHomeAbbr}</text>
 
-                    <!-- Yard Lines & Goal Lines -->
-                    ${yardLinesSvg}
-                    <line x1="100" y1="0" x2="100" y2="170" stroke="#ffffff" stroke-opacity="0.32" stroke-width="2.5" />
-                    <line x1="900" y1="0" x2="900" y2="170" stroke="#ffffff" stroke-opacity="0.32" stroke-width="2.5" />
+                        <!-- Yard Lines & Goal Lines -->
+                        ${yardLinesSvg}
+                        <line x1="100" y1="0" x2="100" y2="170" stroke="#ffffff" stroke-opacity="0.32" stroke-width="2.5" />
+                        <line x1="900" y1="0" x2="900" y2="170" stroke="#ffffff" stroke-opacity="0.32" stroke-width="2.5" />
 
-                    <!-- Yard Numbers Along Bottom -->
-                    <g font-family="Space Mono, monospace" font-weight="700" text-anchor="middle">
-                        <text x="180" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">10</text>
-                        <text x="260" y="156" fill="#cbd5e1" fill-opacity="0.78" font-size="13">20</text>
-                        <text x="340" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">30</text>
-                        <text x="420" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">40</text>
-                        <text x="500" y="156" fill="#e2e8f0" fill-opacity="0.88" font-size="14">50</text>
-                        <text x="580" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">40</text>
-                        <text x="660" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">30</text>
-                        <text x="740" y="156" fill="#cbd5e1" fill-opacity="0.78" font-size="13">20</text>
-                        <text x="820" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">10</text>
-                    </g>
+                        <!-- Yard Numbers Along Bottom -->
+                        <g font-family="Space Mono, monospace" font-weight="700" text-anchor="middle">
+                            <text x="180" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">10</text>
+                            <text x="260" y="156" fill="#cbd5e1" fill-opacity="0.78" font-size="13">20</text>
+                            <text x="340" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">30</text>
+                            <text x="420" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">40</text>
+                            <text x="500" y="156" fill="#e2e8f0" fill-opacity="0.88" font-size="14">50</text>
+                            <text x="580" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">40</text>
+                            <text x="660" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">30</text>
+                            <text x="740" y="156" fill="#cbd5e1" fill-opacity="0.78" font-size="13">20</text>
+                            <text x="820" y="156" fill="#94a3b8" fill-opacity="0.35" font-size="11">10</text>
+                        </g>
 
-                    <!-- First Down Line (Amber) -->
-                    ${firstDownSvg}
+                        <!-- First Down Line (Amber) -->
+                        ${firstDownSvg}
 
-                    <!-- Last Play Trajectory Vector -->
-                    ${playVectorSvg}
+                        <!-- Last Play Trajectory Vector -->
+                        ${playVectorSvg}
 
-                    <!-- Line of Scrimmage (Cyan) & Ball Marker -->
-                    ${losAndBallSvg}
-                </svg>
+                        <!-- Line of Scrimmage (Cyan) & Ball Marker -->
+                        ${losAndBallSvg}
+                    </svg>
+                </div>
+
+                <!-- Opt-In Lazy-Loaded 3D Stadium Viewport (Hidden by Default) -->
+                <div id="gamecast-3d-wrapper" class="hidden">
+                    <div id="gamecast-3d-container" class="aspect-video w-full rounded-lg overflow-hidden relative bg-[#020617] border border-white/10"></div>
+                </div>
             </div>
         `;
     }
@@ -1903,6 +1994,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         normalizeTeamHexColor,
         parsePossessionYardLine,
         extractFootballDriveTelemetry,
+        buildGamecast3DState,
         renderFootballGamecastVisualizer,
         resolveGamecastSport,
         isValidBasketballCoord,
@@ -2539,6 +2631,112 @@ const TEMP_BRIDGE_DEFAULT = true;
     // 4. WHITE-LABELED GAME INTEL MODAL (WITH [ + LOG PLAY ] & [ ASK AI ])
     // =========================================================================
 
+    let gamecast3DScriptPromise = null;
+    function loadGamecast3DScript() {
+        if (window.TerminalGamecast3D && typeof window.TerminalGamecast3D.mount === 'function') {
+            return Promise.resolve(window.TerminalGamecast3D);
+        }
+        if (gamecast3DScriptPromise) return gamecast3DScriptPromise;
+        gamecast3DScriptPromise = new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = './assets/js/gamecast-3d.js?v=2';
+            script.async = true;
+            script.onload = () => {
+                if (window.TerminalGamecast3D && typeof window.TerminalGamecast3D.mount === 'function') {
+                    resolve(window.TerminalGamecast3D);
+                } else {
+                    gamecast3DScriptPromise = null;
+                    reject(new Error('TerminalGamecast3D did not initialize.'));
+                }
+            };
+            script.onerror = () => {
+                gamecast3DScriptPromise = null;
+                reject(new Error('Failed to load 3D stadium engine.'));
+            };
+            document.head.appendChild(script);
+        });
+        return gamecast3DScriptPromise;
+    }
+
+    function syncFootballGamecastToggleButtons(mode) {
+        const is3D = mode === '3d';
+        const btn2d = document.querySelector('[data-gamecast-mode-btn="2d"]');
+        const btn3d = document.querySelector('[data-gamecast-mode-btn="3d"]');
+        if (btn2d) {
+            btn2d.setAttribute('aria-pressed', is3D ? 'false' : 'true');
+            btn2d.className = is3D
+                ? 'px-2 py-0.5 rounded-md font-mono text-[9px] font-black uppercase tracking-wider text-slate-400 hover:text-white transition-all cursor-pointer'
+                : 'px-2 py-0.5 rounded-md font-mono text-[9px] font-black uppercase tracking-wider bg-white/15 text-white transition-all cursor-pointer';
+        }
+        if (btn3d) {
+            btn3d.setAttribute('aria-pressed', is3D ? 'true' : 'false');
+            btn3d.className = is3D
+                ? 'px-2 py-0.5 rounded-md font-mono text-[9px] font-black uppercase tracking-wider bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/50 shadow-[0_0_12px_rgba(6,182,212,0.4)] transition-all cursor-pointer'
+                : 'px-2 py-0.5 rounded-md font-mono text-[9px] font-black uppercase tracking-wider text-slate-400 hover:text-cyanAccent transition-all cursor-pointer';
+        }
+    }
+
+    window.onGamecastLeavePlayByPlay = function () {
+        if (window.TerminalGamecast3D && typeof window.TerminalGamecast3D.unmount === 'function') {
+            window.TerminalGamecast3D.unmount();
+        }
+        window._footballGamecastMode = '2d';
+        syncFootballGamecastToggleButtons('2d');
+        const c2d = document.getElementById('gamecast-2d-container');
+        const c3dWrap = document.getElementById('gamecast-3d-wrapper');
+        if (c2d) c2d.classList.remove('hidden');
+        if (c3dWrap) c3dWrap.classList.add('hidden');
+    };
+
+    window.setFootballGamecastMode = async function (mode) {
+        const target = mode === '3d' ? '3d' : '2d';
+        const c2d = document.getElementById('gamecast-2d-container');
+        const c3dWrap = document.getElementById('gamecast-3d-wrapper');
+        const c3dEl = document.getElementById('gamecast-3d-container');
+
+        if (target === '2d') {
+            window.onGamecastLeavePlayByPlay();
+            return;
+        }
+
+        const sessionAtClick = window._gameModalSessionToken;
+        window._footballGamecastMode = '3d';
+        syncFootballGamecastToggleButtons('3d');
+        if (c2d) c2d.classList.add('hidden');
+        if (c3dWrap) c3dWrap.classList.remove('hidden');
+        if (!c3dEl) return;
+
+        c3dEl.innerHTML = `
+            <div class="absolute inset-0 flex flex-col items-center justify-center bg-[#020617] text-center p-4">
+                <div class="w-7 h-7 border-2 border-cyanAccent/30 border-t-cyanAccent rounded-full animate-spin mb-2"></div>
+                <span class="font-mono text-[10px] font-bold text-cyanAccent uppercase tracking-widest">Loading 3D Stadium...</span>
+            </div>
+        `;
+
+        try {
+            const engine = await loadGamecast3DScript();
+            if (
+                window._gameModalSessionToken !== sessionAtClick ||
+                window._footballGamecastMode !== '3d' ||
+                window._activeGameModalTab !== 'play-by-play'
+            ) {
+                return;
+            }
+            const liveContainer = document.getElementById('gamecast-3d-container');
+            if (!liveContainer) return;
+            await engine.mount(liveContainer, window._latestFootballGamecast3DState || {});
+        } catch (_err) {
+            if (window._footballGamecastMode === '3d' && c3dEl) {
+                c3dEl.innerHTML = `
+                    <div class="absolute inset-0 flex flex-col items-center justify-center bg-[#020617] text-center p-4">
+                        <span class="font-mono text-xs font-bold text-redAccent uppercase tracking-wider mb-1">3D Stadium Failed to Load</span>
+                        <button type="button" onclick="setFootballGamecastMode('2d')" class="mt-1 px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-mono text-[10px] uppercase tracking-wider cursor-pointer">Return to 2D Field</button>
+                    </div>
+                `;
+            }
+        }
+    };
+
     window.openBridgeGameIntel = async function (gameId) {
         const game = state.gamesById.get(String(gameId));
         if (!game) return;
@@ -2553,6 +2751,8 @@ const TEMP_BRIDGE_DEFAULT = true;
             clearInterval(window.gameModalInterval);
             window.gameModalInterval = null;
         }
+        window.onGamecastLeavePlayByPlay();
+        window._latestFootballGamecast3DState = null;
         window._activeGameModalTab = 'overview';
         window._gameModalSessionToken = (window._gameModalSessionToken || 0) + 1;
         const sessionToken = window._gameModalSessionToken;
@@ -2710,6 +2910,7 @@ const TEMP_BRIDGE_DEFAULT = true;
                 : '';
             const liveGamecastHtml = renderLiveGamecastVisualizer(summaryData, game, statusState);
             const playByPlayHtml = combinePlayByPlayWithGamecast(liveGamecastHtml, rawPlayByPlayHtml);
+            const football3dState = buildGamecast3DState(summaryData, game, statusState);
 
             const winProbAndInjuriesHtml = helpers
                 ? helpers.renderWinProbAndInjuriesSection(summaryData, game.away.abbr, game.home.abbr, game.away.displayName, game.home.displayName, escapeBridgeHtml)
@@ -2726,7 +2927,8 @@ const TEMP_BRIDGE_DEFAULT = true;
                 homeScore,
                 overviewHtml,
                 playByPlayHtml,
-                winProbAndInjuriesHtml
+                winProbAndInjuriesHtml,
+                football3dState
             };
         };
 
@@ -2741,6 +2943,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         if (window._gameModalSessionToken !== sessionToken) return;
 
         const initial = buildBridgeGamecastSections(summaryData);
+        window._latestFootballGamecast3DState = initial.football3dState || null;
         game._latestIntelSnapshot = {
             awayScore: initial.awayScore,
             homeScore: initial.homeScore,
@@ -2902,6 +3105,7 @@ const TEMP_BRIDGE_DEFAULT = true;
                     if (window._gameModalSessionToken !== sessionToken) return;
 
                     const refreshed = buildBridgeGamecastSections(freshData);
+                    window._latestFootballGamecast3DState = refreshed.football3dState || null;
 
                     const awayScoreEl = document.getElementById('game-modal-away-score');
                     const homeScoreEl = document.getElementById('game-modal-home-score');
@@ -2920,7 +3124,43 @@ const TEMP_BRIDGE_DEFAULT = true;
                     if (pbpPanel) {
                         const prevScrollEl = document.getElementById('gamecast-pbp-scroll');
                         const prevScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
-                        pbpPanel.innerHTML = refreshed.playByPlayHtml;
+                        const active3dContainer = document.getElementById('gamecast-3d-container');
+                        const is3dActive = window._footballGamecastMode === '3d' && active3dContainer && window.TerminalGamecast3D;
+
+                        if (is3dActive && refreshed.football3dState) {
+                            const tmp = document.createElement('div');
+                            tmp.innerHTML = refreshed.playByPlayHtml;
+                            const freshCard = tmp.querySelector('#live-gamecast-field-card');
+                            const curCard = document.getElementById('live-gamecast-field-card');
+
+                            if (freshCard && curCard) {
+                                // Sync top telemetry pills & hidden 2D SVG without disturbing the mounted 3D canvas
+                                ['gamecast-down-distance-pill', 'gamecast-ball-on-pill', 'gamecast-drive-summary', 'gamecast-drive-direction'].forEach((id) => {
+                                    const srcNode = freshCard.querySelector(`#${id}`);
+                                    const dstNode = curCard.querySelector(`#${id}`);
+                                    if (srcNode && dstNode) dstNode.textContent = srcNode.textContent;
+                                });
+                                const src2d = freshCard.querySelector('#gamecast-2d-container');
+                                const dst2d = curCard.querySelector('#gamecast-2d-container');
+                                if (src2d && dst2d) dst2d.innerHTML = src2d.innerHTML;
+
+                                // Remove any sibling feed after curCard and append refreshed feed nodes
+                                while (curCard.nextSibling) {
+                                    pbpPanel.removeChild(curCard.nextSibling);
+                                }
+                                freshCard.remove();
+                                while (tmp.firstChild) {
+                                    pbpPanel.appendChild(tmp.firstChild);
+                                }
+
+                                window.TerminalGamecast3D.update(refreshed.football3dState);
+                            } else {
+                                window.onGamecastLeavePlayByPlay();
+                                pbpPanel.innerHTML = refreshed.playByPlayHtml;
+                            }
+                        } else {
+                            pbpPanel.innerHTML = refreshed.playByPlayHtml;
+                        }
                         const nextScrollEl = document.getElementById('gamecast-pbp-scroll');
                         if (nextScrollEl && prevScrollTop > 0) nextScrollEl.scrollTop = prevScrollTop;
                     }
