@@ -147,7 +147,7 @@ test('live-bridge.js and sports.js preserve 3D canvas across 15s refresh and unm
 
     assert.match(bridgeSrc, /window\.TerminalGamecast3D\.update\(refreshed\.football3dState\)/);
     assert.match(bridgeSrc, /window\.onGamecastLeavePlayByPlay/);
-    assert.match(bridgeSrc, /script\.src = '\.\/assets\/js\/gamecast-3d\.js\?v=6'/);
+    assert.match(bridgeSrc, /script\.src = '\.\/assets\/js\/gamecast-3d\.js\?v=7'/);
     assert.match(sportsSrc, /onGamecastLeavePlayByPlay/);
 });
 
@@ -508,7 +508,7 @@ test('Polish Pass: limb-free tactical pawns, slim broadcast score bug, and non-s
 test('NCAAF football verification: passes ncaaf leagueKey, widens hash marks, and renders 2D | 3D STADIUM toggle', () => {
     const bridgeJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'live-bridge.js'), 'utf8');
     const gamecast3dSrc = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'gamecast-3d.js'), 'utf8');
-    assert.match(bridgeJs, /gamecast-3d\.js\?v=6/);
+    assert.match(bridgeJs, /gamecast-3d\.js\?v=7/);
     assert.match(gamecast3dSrc, /isNcaafField \? 0\.30 : 0\.39/);
     assert.match(gamecast3dSrc, /isNcaafField \? 0\.70 : 0\.61/);
 
@@ -788,5 +788,218 @@ test('3D Basketball Arena helpers: score bug, camera presets, NCAAB spot fallbac
         lastPlay: { type: 'Official TV Timeout', text: 'Official TV Timeout.' }
     }), '');
 });
+
+test('NHL Hockey bridge builds normalized 3D state, skips stoppages, filters bounds, and renders 2D | 3D ICE toggle', () => {
+    assert.equal(bridge.isNonScrimmageHockeyPlay({ type: { text: 'End Period' }, text: 'End of the 2nd Period.' }), true);
+    assert.equal(bridge.isNonScrimmageHockeyPlay({ type: { text: 'TV Timeout' }, text: 'TV Timeout.' }), true);
+    assert.equal(bridge.isNonScrimmageHockeyPlay({ type: { text: 'Official Timeout' }, text: 'Official Timeout.' }), true);
+    assert.equal(bridge.isNonScrimmageHockeyPlay({ type: { text: 'Commercial Timeout' }, text: 'Commercial Timeout.' }), true);
+    assert.equal(bridge.isNonScrimmageHockeyPlay({ type: { text: 'Stoppage' }, text: 'Stoppage in play.' }), true);
+    assert.equal(bridge.isNonScrimmageHockeyPlay({ type: { text: 'Shot' }, text: 'D. Pastrnak Wrist Shot saved by J. Woll.' }), false);
+
+    const nhlGame = {
+        id: '401688999',
+        leagueId: 'nhl',
+        sportSlug: 'hockey',
+        leagueSlug: 'nhl',
+        away: { abbr: 'BOS', score: '2' },
+        home: { abbr: 'TOR', score: '3' }
+    };
+    const nhlSummary = {
+        header: {
+            competitions: [{
+                status: { period: 2, displayClock: '11:42', type: { state: 'in', detail: '11:42 - 2nd' } },
+                competitors: [
+                    { homeAway: 'away', score: '2', team: { id: '1', abbreviation: 'BOS', color: 'ffb81c', alternateColor: '000000' } },
+                    { homeAway: 'home', score: '3', team: { id: '21', abbreviation: 'TOR', color: '00205b', alternateColor: 'ffffff' } }
+                ]
+            }]
+        },
+        boxscore: {
+            teams: [
+                { team: { id: '1', abbreviation: 'BOS' }, statistics: [{ name: 'shotsTotal', displayValue: '18' }] },
+                { team: { id: '21', abbreviation: 'TOR' }, statistics: [{ name: 'shotsTotal', displayValue: '21' }] }
+            ]
+        },
+        plays: [
+            {
+                id: 'h100',
+                period: { number: 2 },
+                clock: { displayValue: '12:15' },
+                team: { id: '1', abbreviation: 'BOS' },
+                type: { text: 'Shot' },
+                text: 'D. Pastrnak Wrist Shot 24 ft saved by A. Stolarz.',
+                shootingPlay: true,
+                coordinate: { x: 74, y: 14 }
+            },
+            {
+                id: 'h_bad',
+                period: { number: 2 },
+                clock: { displayValue: '12:02' },
+                team: { id: '21', abbreviation: 'TOR' },
+                type: { text: 'Shot' },
+                text: 'Out of bounds shot',
+                shootingPlay: true,
+                coordinate: { x: 150, y: 80 }
+            },
+            {
+                id: 'h101',
+                period: { number: 2 },
+                clock: { displayValue: '11:50' },
+                team: { id: '21', abbreviation: 'TOR' },
+                type: { text: 'Goal' },
+                text: 'C. McDavid scores wrist shot 24 ft (Assists: L. Draisaitl, E. Bouchard).',
+                scoringPlay: true,
+                shootingPlay: true,
+                coordinate: { x: -78, y: -6 }
+            },
+            {
+                id: 'h102',
+                period: { number: 2 },
+                clock: { displayValue: '11:42' },
+                team: { id: '21', abbreviation: 'TOR' },
+                type: { text: 'Official Timeout' },
+                text: 'Official Timeout.'
+            }
+        ]
+    };
+
+    const stNhl = bridge.buildGamecast3DState(nhlSummary, nhlGame, 'in');
+    assert.ok(stNhl);
+    assert.equal(stNhl.sportType, 'hockey');
+    assert.equal(stNhl.leagueKey, 'nhl');
+    assert.equal(stNhl.periodDisplay, '2ND 11:42');
+    assert.equal(stNhl.away.sog, 18);
+    assert.equal(stNhl.home.sog, 21);
+    assert.equal(stNhl.possessionAbbr, 'TOR');
+    assert.match(stNhl.lastPlay.text, /C\. McDavid scores wrist shot/);
+    assert.equal(stNhl.lastPlay.isGoal, true);
+    assert.equal(stNhl.recentShots.length, 2, 'Should exclude invalid coordinate [150,80]');
+
+    const htmlNhl = bridge.renderHockeyGamecastVisualizer(nhlSummary, nhlGame, 'in');
+    assert.match(htmlNhl, /id="live-hockey-gamecast"/);
+    assert.match(htmlNhl, /id="gamecast-hockey-sog-pill"/);
+    assert.match(htmlNhl, /id="gamecast-2d-container"/);
+    assert.match(htmlNhl, /id="gamecast-3d-wrapper" class="hidden"/);
+    assert.match(htmlNhl, /id="gamecast-3d-container"/);
+    assert.match(htmlNhl, /data-gamecast-mode-btn="2d" aria-pressed="true"/);
+    assert.match(htmlNhl, /data-gamecast-mode-btn="3d" aria-pressed="false"/);
+    assert.match(htmlNhl, /3D ICE/);
+    assert.doesNotMatch(htmlNhl, /espn/i);
+});
+
+test('3D Hockey Ice Rink helpers: score bug, camera presets, 6v6 goalie formations, choreography, Shot Chart & speech', () => {
+    assert.deepEqual(gamecast3d.HOCKEY_CAMERA_PRESETS, ['BROADCAST', 'OVERHEAD', 'GOAL CAM']);
+
+    const goalState = gamecast3d.normalizeGameState({
+        sportType: 'hockey',
+        leagueKey: 'nhl',
+        period: 2,
+        clock: '11:42',
+        periodDisplay: '2ND 11:42',
+        possessionAbbr: 'TOR',
+        possessionSide: 'home',
+        away: { abbr: 'BOS', color: '#ffb81c', altColor: '#000000', score: 2, sog: 18 },
+        home: { abbr: 'TOR', color: '#00205b', altColor: '#ffffff', score: 3, sog: 21 },
+        lastPlay: {
+            id: 'h101',
+            teamAbbr: 'TOR',
+            side: 'home',
+            text: 'C. McDavid Wrist Shot Goal 24 ft (Assists: L. Draisaitl).',
+            type: 'Goal',
+            isGoal: true,
+            isShotOnGoal: true,
+            distance: 24,
+            coordinate: { x: -78, y: -6 }
+        },
+        recentShots: [
+            { id: 'h100', side: 'away', text: 'D. Pastrnak Wrist Shot', isShotOnGoal: true, coordinate: { x: 74, y: 14 } },
+            { id: 'h101', side: 'home', text: 'C. McDavid Goal', isGoal: true, isShotOnGoal: true, coordinate: { x: -78, y: -6 } }
+        ]
+    });
+
+    assert.equal(gamecast3d.formatScoreBugText(goalState), 'BOS 2 - 3 TOR • 2ND 11:42 • SOG 18-21');
+    const bugHtml = gamecast3d.renderScoreBugHtml(goalState, false);
+    assert.match(bugHtml, /BOS 2/);
+    assert.match(bugHtml, /3 TOR/);
+    assert.match(bugHtml, /2ND 11:42/);
+    assert.match(bugHtml, /SOG 18-21/);
+
+    const goalInfo = gamecast3d.parseHockeyPlay(goalState);
+    assert.equal(goalInfo.badge, 'GOAL');
+    assert.equal(goalInfo.resultTag, 'GOAL');
+    assert.equal(goalInfo.isGoal, true);
+    assert.equal(goalInfo.playerName, 'C. McDavid');
+    assert.deepEqual(goalInfo.assistNames, ['L. Draisaitl']);
+    assert.equal(goalInfo.conceptLabel, 'WRIST SHOT • 24 FT');
+
+    const saveState = gamecast3d.normalizeGameState({
+        ...goalState,
+        lastPlay: { text: 'D. Pastrnak Slap Shot 42 ft saved by J. Swayman.', type: 'Shot', isShotOnGoal: true }
+    });
+    const saveInfo = gamecast3d.parseHockeyPlay(saveState);
+    assert.equal(saveInfo.badge, 'SAVE');
+    assert.equal(saveInfo.defenderLabel, 'SAVE: J. Swayman');
+
+    const blockInfo = gamecast3d.parseHockeyPlay({
+        ...goalState,
+        lastPlay: { text: 'A. Matthews Slap Shot blocked by C. Makar.' }
+    });
+    assert.equal(blockInfo.badge, 'BLOCK');
+    assert.equal(blockInfo.defenderLabel, 'BLOCK: C. Makar');
+
+    // Direct coordinate & text fallback ice spot mapping
+    const exactIce = gamecast3d.resolveHockeyIceSpot(goalState.lastPlay, 'home');
+    assert.equal(exactIce.resolvedFromFallback, false);
+    assert.ok(exactIce.x < -40 && exactIce.rinkDir === -1);
+
+    const wrapFallback = gamecast3d.resolveHockeyIceSpot({ text: 'M. Marner wrap-around attempt' }, 'away');
+    assert.equal(wrapFallback.resolvedFromFallback, true);
+    assert.ok(wrapFallback.x > 48 && wrapFallback.rinkDir === 1);
+
+    // 6v6 formations (5 skaters + 1 goalie per team)
+    const formation = gamecast3d.buildHockeyFormations(-1, exactIce, goalInfo);
+    assert.equal(formation.offense.length, 6);
+    assert.equal(formation.defense.length, 6);
+    assert.equal(formation.offense[5].isGoalie, true);
+    assert.equal(formation.defense[5].isGoalie, true);
+
+    const goalChoreo = gamecast3d.evaluateHockeyChoreography({
+        rinkDir: -1,
+        hockeyInfo: goalInfo,
+        formation,
+        targetX: exactIce.x,
+        targetZ: exactIce.z
+    }, 0.85);
+    assert.equal(goalChoreo.phase, 'goal');
+    assert.equal(goalChoreo.celebrating, true);
+    assert.ok(goalChoreo.goalLightPulse > 0);
+
+    // Camera presets
+    const camBc = gamecast3d.getHockeyCameraPresetPose('BROADCAST', -1, exactIce, goalChoreo.puck, 0.7);
+    const camOv = gamecast3d.getHockeyCameraPresetPose('OVERHEAD', -1, exactIce, goalChoreo.puck, 0.7);
+    const camGc = gamecast3d.getHockeyCameraPresetPose('GOAL CAM', -1, exactIce, goalChoreo.puck, 0.7);
+    assert.ok(camOv.position.y > camBc.position.y);
+    assert.ok(Math.abs(camGc.position.x) > 60 && camGc.position.y < camBc.position.y);
+
+    // Rink Shot Chart mini-card & Web Speech
+    const chartExpanded = gamecast3d.renderHockeyShotChartCardHtml(goalState, true, false);
+    assert.match(chartExpanded, /<svg viewBox="0 0 180 95"/);
+    assert.match(chartExpanded, /WRIST SHOT/);
+    assert.match(chartExpanded, /GOAL/);
+    const chartCollapsed = gamecast3d.renderHockeyShotChartCardHtml(goalState, false, true);
+    assert.match(chartCollapsed, /id="gamecast-3d-playbook-toggle-btn"/);
+    assert.match(chartCollapsed, /SHOT CHART/);
+
+    const spokenGoal = gamecast3d.formatHockeyPlayForSpeech(goalState);
+    assert.match(spokenGoal, /McDavid scores on a wrist shot from 24 feet, assisted by Draisaitl!/);
+    const spokenSave = gamecast3d.formatHockeyPlayForSpeech(saveState);
+    assert.match(spokenSave, /Big save by Swayman/);
+    assert.equal(gamecast3d.formatHockeyPlayForSpeech({
+        ...goalState,
+        lastPlay: { type: 'Commercial Timeout', text: 'Commercial Timeout.' }
+    }), '');
+});
+
 
 

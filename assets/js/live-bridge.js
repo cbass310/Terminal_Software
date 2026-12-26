@@ -1122,10 +1122,192 @@ const TEMP_BRIDGE_DEFAULT = true;
         };
     }
 
+    const HOCKEY_STOPPAGE_TYPE_RE = /^(?:end\s*(?:of\s*)?period|start\s*(?:of\s*)?period|tv\s*timeout|official\s*timeout|commercial\s*timeout|media\s*timeout|team\s*timeout|timeout|stoppage|intermission|delay\s*of\s*game|challenge|instant\s*replay)/i;
+    const HOCKEY_STOPPAGE_TEXT_RE = /\b(?:end\s+of\s+(?:the\s+)?(?:\d+(?:st|nd|rd|th)|first|second|third|overtime)?\s*period|tv\s+timeout|official\s+timeout|commercial\s+timeout|media\s+timeout|intermission|stoppage\s+in\s+play|stoppage\b)\b/i;
+    const HOCKEY_ACTION_VERB_RE = /\b(?:goal|scores?|scored|shot|slap\s*shot|wrist\s*shot|snap\s*shot|backhand|tip-?in|wrap-?around|deflected|save|saved|missed|blocked|hit|hits|penalty|major|minor|faceoff)\b/i;
+
+    function isNonScrimmageHockeyPlay(play) {
+        if (!play || typeof play !== 'object') return true;
+        const typeText = typeof play?.type === 'string'
+            ? play.type.trim()
+            : String(play?.type?.text || play?.type?.abbreviation || '').trim();
+        const text = String(play?.text || play?.shortText || '').trim();
+        if (!typeText && !text) return true;
+        if (Boolean(play.scoringPlay) || Boolean(play.shootingPlay)) return false;
+
+        if (typeText && HOCKEY_STOPPAGE_TYPE_RE.test(typeText) && !HOCKEY_ACTION_VERB_RE.test(text)) {
+            return true;
+        }
+        const combined = `${typeText} ${text}`.trim();
+        if (HOCKEY_STOPPAGE_TEXT_RE.test(combined) && !HOCKEY_ACTION_VERB_RE.test(combined)) {
+            return true;
+        }
+        return false;
+    }
+
+    function formatHockeyPeriodDisplay(periodNum, clockStr, statusDetail) {
+        const p = Number(periodNum) || 1;
+        const clk = String(clockStr || '').trim();
+        const detailUpper = String(statusDetail || '').toUpperCase();
+        let pLabel;
+        if (/\bSO\b|SHOOTOUT/.test(detailUpper)) {
+            pLabel = 'SO';
+        } else if (p === 1) {
+            pLabel = '1ST';
+        } else if (p === 2) {
+            pLabel = '2ND';
+        } else if (p === 3) {
+            pLabel = '3RD';
+        } else if (p === 4) {
+            pLabel = 'OT';
+        } else {
+            pLabel = `${p - 3}OT`;
+        }
+        return clk ? `${pLabel} ${clk}` : pLabel;
+    }
+
+    /**
+     * Build normalized 3D NHL Ice Rink Gamecast state from summary?event={id} telemetry.
+     * Skips administrative stoppages (End Period, TV Timeout, Commercial Timeout, Stoppage)
+     * and collects the last 15 valid shot/goal/miss events in [-100..100, -42.5..42.5].
+     */
+    function buildHockeyGamecast3DState(summaryData, game, statusState) {
+        if (resolveGamecastSport(game) !== 'hockey' || statusState !== 'in') return null;
+        if (!summaryData || typeof summaryData !== 'object') return null;
+
+        const telemetry = extractHockeyGamecastTelemetry(summaryData, game, statusState);
+        if (!telemetry) return null;
+
+        const headerComp = summaryData?.header?.competitions?.[0] || {};
+        const competitors = Array.isArray(headerComp.competitors) ? headerComp.competitors : [];
+        const awayComp = competitors.find(c => c.homeAway === 'away') || {};
+        const homeComp = competitors.find(c => c.homeAway === 'home') || {};
+        const teams = telemetry.teams;
+        const plays = Array.isArray(summaryData.plays) ? summaryData.plays : [];
+
+        // Walk backward to pick latest active play (skipping End Period, TV/Commercial Timeout, Stoppage)
+        let actionPlay = null;
+        for (let i = plays.length - 1; i >= 0; i--) {
+            if (!isNonScrimmageHockeyPlay(plays[i])) {
+                actionPlay = plays[i];
+                break;
+            }
+        }
+        if (!actionPlay && plays.length > 0) {
+            actionPlay = plays[plays.length - 1];
+        }
+
+        const rawPlayText = stripExternalNetworkBrand(
+            actionPlay?.text || actionPlay?.shortText || 'Live ice telemetry synced.'
+        );
+        const rawPlayType = stripExternalNetworkBrand(
+            (typeof actionPlay?.type === 'string' ? actionPlay.type : (actionPlay?.type?.text || actionPlay?.type?.abbreviation)) || ''
+        );
+
+        let possSide = actionPlay ? resolvePlayTeamSide(actionPlay, teams) : null;
+        if (!possSide) {
+            for (let i = plays.length - 1; i >= 0; i--) {
+                const candidateSide = resolvePlayTeamSide(plays[i], teams);
+                if (candidateSide) {
+                    possSide = candidateSide;
+                    break;
+                }
+            }
+        }
+        const possessionSide = possSide === 'away' ? 'away' : 'home';
+        const possessionAbbr = possessionSide === 'away' ? teams.awayAbbr : teams.homeAbbr;
+
+        const rawShotEvents = [];
+        plays.forEach((p, idx) => {
+            const label = `${p?.type?.text || ''} ${p?.text || ''}`.toLowerCase();
+            const isGoal = Boolean(p?.scoringPlay) || /\bgoal\b|\bscores?\b/.test(label);
+            const isMissOrBlock = !isGoal && /\bmissed\b|\bmiss\b|\bblocked\b/.test(label);
+            const isSog = isGoal || (/\bshot\b|\bsaved?\b/.test(label) && !isMissOrBlock);
+            const isShotEvent = isGoal || isSog || isMissOrBlock;
+            if (!isShotEvent || !isValidHockeyCoord(p?.coordinate)) return;
+
+            const side = resolvePlayTeamSide(p, teams) || 'home';
+            const teamAbbr = side === 'away' ? teams.awayAbbr : teams.homeAbbr;
+            rawShotEvents.push({
+                id: String(p?.id || p?.sequenceNumber || idx),
+                x: Number(p.coordinate.x),
+                y: Number(p.coordinate.y),
+                isGoal,
+                isShotOnGoal: isSog,
+                isMissOrBlock,
+                teamAbbr,
+                side,
+                text: stripExternalNetworkBrand(p?.text || '')
+            });
+        });
+
+        const recentShots = rawShotEvents.slice(-15).map((s, idx, arr) => ({
+            ...s,
+            isLatest: idx === arr.length - 1
+        }));
+
+        const actionLabel = `${rawPlayType} ${rawPlayText}`.toLowerCase();
+        const isGoal = Boolean(actionPlay?.scoringPlay) || /\bgoal\b|\bscores?\b/.test(actionLabel);
+        const isMissOrBlock = !isGoal && /\bmissed\b|\bblocked\b/.test(actionLabel);
+        const isShotOnGoal = isGoal || (/\bshot\b|\bsaved?\b/.test(actionLabel) && !isMissOrBlock);
+        const awayAltColor = normalizeTeamHexColor(awayComp.team?.alternateColor, '#e2e8f0');
+        const homeAltColor = normalizeTeamHexColor(homeComp.team?.alternateColor, '#f8fafc');
+        const period = Number(headerComp?.status?.period ?? actionPlay?.period?.number ?? teams.period ?? 1) || 1;
+        const clock = String(headerComp?.status?.displayClock || actionPlay?.clock?.displayValue || teams.clock || '').trim();
+        const periodDisplay = formatHockeyPeriodDisplay(period, clock, teams.statusDetail);
+
+        return {
+            sportType: 'hockey',
+            leagueKey: 'nhl',
+            home: {
+                abbr: teams.homeAbbr,
+                location: homeComp.team?.location || game?.home?.shortName || teams.homeAbbr,
+                name: homeComp.team?.shortDisplayName || homeComp.team?.name || game?.home?.shortName || teams.homeAbbr,
+                color: teams.homeColor,
+                altColor: homeAltColor,
+                score: teams.homeScore,
+                sog: telemetry.homeSog
+            },
+            away: {
+                abbr: teams.awayAbbr,
+                location: awayComp.team?.location || game?.away?.shortName || teams.awayAbbr,
+                name: awayComp.team?.shortDisplayName || awayComp.team?.name || game?.away?.shortName || teams.awayAbbr,
+                color: teams.awayColor,
+                altColor: awayAltColor,
+                score: teams.awayScore,
+                sog: telemetry.awaySog
+            },
+            clock,
+            period,
+            periodDisplay,
+            downDistance: `SOG ${telemetry.awaySog}-${telemetry.homeSog}`,
+            possessionAbbr,
+            possessionSide,
+            recentShots,
+            lastPlay: {
+                id: String(actionPlay?.id || actionPlay?.sequenceNumber || ''),
+                text: rawPlayText,
+                type: rawPlayType,
+                teamAbbr: possessionAbbr,
+                side: possessionSide,
+                coordinate: isValidHockeyCoord(actionPlay?.coordinate)
+                    ? { x: Number(actionPlay.coordinate.x), y: Number(actionPlay.coordinate.y) }
+                    : null,
+                isGoal,
+                isScoring: isGoal,
+                isShotOnGoal,
+                distance: parseBasketballShotDistance(rawPlayText)
+            }
+        };
+    }
+
     function buildGamecast3DState(summaryData, game, statusState) {
         const sport = resolveGamecastSport(game);
         if (sport === 'basketball') {
             return buildBasketballGamecast3DState(summaryData, game, statusState);
+        }
+        if (sport === 'hockey') {
+            return buildHockeyGamecast3DState(summaryData, game, statusState);
         }
         return buildFootballGamecast3DState(summaryData, game, statusState);
     }
@@ -1841,73 +2023,86 @@ const TEMP_BRIDGE_DEFAULT = true;
                     <div class="flex items-center gap-2 min-w-0">
                         <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shrink-0"></span>
                         <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-300">LIVE ICE TELEMETRY</span>
-                        <span class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[10px] font-bold text-slate-200 uppercase">${escapeBridgeHtml(periodBadge)}</span>
+                        <span id="gamecast-hockey-period-pill" style="background:rgba(9,15,26,0.88); color:#f1f5f9; border-color:rgba(255,255,255,0.18);" class="px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold uppercase">${escapeBridgeHtml(periodBadge)}</span>
                     </div>
-                    <span class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/35 font-mono text-[10px] font-bold text-cyan-200 uppercase shrink-0">SOG: ${escapeBridgeHtml(teams.awayAbbr)} ${awaySog} - ${homeSog} ${escapeBridgeHtml(teams.homeAbbr)}</span>
+                    <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                        <span id="gamecast-hockey-sog-pill" style="background:rgba(9,15,26,0.9); color:#38bdf8; border-color:rgba(6,182,212,0.5);" class="px-2 py-0.5 rounded border font-mono text-[10px] font-bold uppercase shrink-0">SOG: ${escapeBridgeHtml(teams.awayAbbr)} ${awaySog} - ${homeSog} ${escapeBridgeHtml(teams.homeAbbr)}</span>
+                        <div id="gamecast-mode-toggle" role="group" aria-label="Gamecast View Mode" style="background:rgba(9,15,26,0.9);" class="inline-flex items-center p-0.5 rounded-lg border border-white/15 ml-0.5">
+                            <button type="button" data-gamecast-mode-btn="2d" aria-pressed="true" onclick="setFootballGamecastMode('2d')" class="px-2 py-0.5 rounded-md font-mono text-[9px] font-black uppercase tracking-wider bg-white/15 text-white transition-all cursor-pointer">2D</button>
+                            <button type="button" data-gamecast-mode-btn="3d" aria-pressed="false" onclick="setFootballGamecastMode('3d')" class="px-2 py-0.5 rounded-md font-mono text-[9px] font-black uppercase tracking-wider text-slate-400 hover:text-cyanAccent transition-all cursor-pointer">3D ICE</button>
+                        </div>
+                    </div>
                 </div>
 
-                <svg viewBox="0 0 1000 220" class="w-full h-auto block rounded-lg overflow-hidden border border-white/10" role="img" aria-label="Live hockey ice rink shot plot for ${escapeBridgeHtml(teams.awayAbbr)} vs ${escapeBridgeHtml(teams.homeAbbr)}">
-                    <defs>
-                        <linearGradient id="nhlFrostedIce" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stop-color="#09131d" />
-                            <stop offset="50%" stop-color="#0d1c2b" />
-                            <stop offset="100%" stop-color="#09131d" />
-                        </linearGradient>
-                    </defs>
+                <div id="gamecast-2d-container">
+                    <svg viewBox="0 0 1000 220" class="w-full h-auto block rounded-lg overflow-hidden border border-white/10" role="img" aria-label="Live hockey ice rink shot plot for ${escapeBridgeHtml(teams.awayAbbr)} vs ${escapeBridgeHtml(teams.homeAbbr)}">
+                        <defs>
+                            <linearGradient id="nhlFrostedIce" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="#09131d" />
+                                <stop offset="50%" stop-color="#0d1c2b" />
+                                <stop offset="100%" stop-color="#09131d" />
+                            </linearGradient>
+                        </defs>
 
-                    <!-- Rink Surface & Rounded Boards -->
-                    <rect x="0" y="0" width="1000" height="220" fill="#060c13" />
-                    <rect x="16" y="12" width="968" height="196" rx="46" ry="46" fill="url(#nhlFrostedIce)" stroke="#38bdf8" stroke-opacity="0.38" stroke-width="2" />
+                        <!-- Rink Surface & Rounded Boards -->
+                        <rect x="0" y="0" width="1000" height="220" fill="#060c13" />
+                        <rect x="16" y="12" width="968" height="196" rx="46" ry="46" fill="url(#nhlFrostedIce)" stroke="#38bdf8" stroke-opacity="0.38" stroke-width="2" />
 
-                    <!-- Goal Lines (Red) -->
-                    <line x1="94" y1="26" x2="94" y2="194" stroke="#ef4444" stroke-opacity="0.48" stroke-width="2" />
-                    <line x1="906" y1="26" x2="906" y2="194" stroke="#ef4444" stroke-opacity="0.48" stroke-width="2" />
+                        <!-- Goal Lines (Red) -->
+                        <line x1="94" y1="26" x2="94" y2="194" stroke="#ef4444" stroke-opacity="0.48" stroke-width="2" />
+                        <line x1="906" y1="26" x2="906" y2="194" stroke="#ef4444" stroke-opacity="0.48" stroke-width="2" />
 
-                    <!-- Blue Zone Lines -->
-                    <line x1="366" y1="13" x2="366" y2="207" stroke="#3b82f6" stroke-opacity="0.58" stroke-width="4" />
-                    <line x1="634" y1="13" x2="634" y2="207" stroke="#3b82f6" stroke-opacity="0.58" stroke-width="4" />
+                        <!-- Blue Zone Lines -->
+                        <line x1="366" y1="13" x2="366" y2="207" stroke="#3b82f6" stroke-opacity="0.58" stroke-width="4" />
+                        <line x1="634" y1="13" x2="634" y2="207" stroke="#3b82f6" stroke-opacity="0.58" stroke-width="4" />
 
-                    <!-- Center Red Line & Center Ice Circle -->
-                    <line x1="500" y1="13" x2="500" y2="207" stroke="#ef4444" stroke-opacity="0.55" stroke-width="3" stroke-dasharray="7 5" />
-                    <circle cx="500" cy="110" r="34" fill="#06b6d4" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.34" stroke-width="1.8" />
-                    <circle cx="500" cy="110" r="4" fill="#38bdf8" fill-opacity="0.7" />
+                        <!-- Center Red Line & Center Ice Circle -->
+                        <line x1="500" y1="13" x2="500" y2="207" stroke="#ef4444" stroke-opacity="0.55" stroke-width="3" stroke-dasharray="7 5" />
+                        <circle cx="500" cy="110" r="34" fill="#06b6d4" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.34" stroke-width="1.8" />
+                        <circle cx="500" cy="110" r="4" fill="#38bdf8" fill-opacity="0.7" />
 
-                    <!-- 4 Zone Faceoff Circles & Dots -->
-                    <g fill="none" stroke="#ef4444" stroke-opacity="0.3" stroke-width="1.3">
-                        <circle cx="206" cy="64" r="24" />
-                        <circle cx="206" cy="156" r="24" />
-                        <circle cx="794" cy="64" r="24" />
-                        <circle cx="794" cy="156" r="24" />
-                    </g>
-                    <g fill="#ef4444" fill-opacity="0.6">
-                        <circle cx="206" cy="64" r="3" />
-                        <circle cx="206" cy="156" r="3" />
-                        <circle cx="794" cy="64" r="3" />
-                        <circle cx="794" cy="156" r="3" />
-                        <circle cx="404" cy="64" r="2.5" />
-                        <circle cx="404" cy="156" r="2.5" />
-                        <circle cx="596" cy="64" r="2.5" />
-                        <circle cx="596" cy="156" r="2.5" />
-                    </g>
+                        <!-- 4 Zone Faceoff Circles & Dots -->
+                        <g fill="none" stroke="#ef4444" stroke-opacity="0.3" stroke-width="1.3">
+                            <circle cx="206" cy="64" r="24" />
+                            <circle cx="206" cy="156" r="24" />
+                            <circle cx="794" cy="64" r="24" />
+                            <circle cx="794" cy="156" r="24" />
+                        </g>
+                        <g fill="#ef4444" fill-opacity="0.6">
+                            <circle cx="206" cy="64" r="3" />
+                            <circle cx="206" cy="156" r="3" />
+                            <circle cx="794" cy="64" r="3" />
+                            <circle cx="794" cy="156" r="3" />
+                            <circle cx="404" cy="64" r="2.5" />
+                            <circle cx="404" cy="156" r="2.5" />
+                            <circle cx="596" cy="64" r="2.5" />
+                            <circle cx="596" cy="156" r="2.5" />
+                        </g>
 
-                    <!-- Cyan Goal Creases -->
-                    <path d="M 94 94 A 16 16 0 0 1 94 126 Z" fill="#06b6d4" fill-opacity="0.28" stroke="#06b6d4" stroke-width="1.6" />
-                    <path d="M 906 94 A 16 16 0 0 0 906 126 Z" fill="#06b6d4" fill-opacity="0.28" stroke="#06b6d4" stroke-width="1.6" />
+                        <!-- Cyan Goal Creases -->
+                        <path d="M 94 94 A 16 16 0 0 1 94 126 Z" fill="#06b6d4" fill-opacity="0.28" stroke="#06b6d4" stroke-width="1.6" />
+                        <path d="M 906 94 A 16 16 0 0 0 906 126 Z" fill="#06b6d4" fill-opacity="0.28" stroke="#06b6d4" stroke-width="1.6" />
 
-                    <!-- Team End Watermarks -->
-                    <text x="58" y="115" fill="#06b6d4" fill-opacity="0.45" font-family="Space Mono, monospace" font-size="13" font-weight="700" text-anchor="middle">${escapeBridgeHtml(teams.awayAbbr)}</text>
-                    <text x="942" y="115" fill="#39ff14" fill-opacity="0.45" font-family="Space Mono, monospace" font-size="13" font-weight="700" text-anchor="middle">${escapeBridgeHtml(teams.homeAbbr)}</text>
+                        <!-- Team End Watermarks -->
+                        <text x="58" y="115" fill="#06b6d4" fill-opacity="0.45" font-family="Space Mono, monospace" font-size="13" font-weight="700" text-anchor="middle">${escapeBridgeHtml(teams.awayAbbr)}</text>
+                        <text x="942" y="115" fill="#39ff14" fill-opacity="0.45" font-family="Space Mono, monospace" font-size="13" font-weight="700" text-anchor="middle">${escapeBridgeHtml(teams.homeAbbr)}</text>
 
-                    <!-- Plotted Shots & Goals -->
-                    ${shotsSvg}
-                </svg>
+                        <!-- Plotted Shots & Goals -->
+                        ${shotsSvg}
+                    </svg>
 
-                <div class="flex items-center justify-between gap-2 mt-1.5 font-mono text-[9px] text-slate-400">
-                    <div class="flex items-center gap-3">
-                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cyan-400 inline-block"></span>${escapeBridgeHtml(teams.awayAbbr)}</span>
-                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#39ff14] inline-block"></span>${escapeBridgeHtml(teams.homeAbbr)}</span>
+                    <div class="flex items-center justify-between gap-2 mt-1.5 font-mono text-[9px] text-slate-400">
+                        <div class="flex items-center gap-3">
+                            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cyan-400 inline-block"></span>${escapeBridgeHtml(teams.awayAbbr)}</span>
+                            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-[#39ff14] inline-block"></span>${escapeBridgeHtml(teams.homeAbbr)}</span>
+                        </div>
+                        <span>✦ GOAL &nbsp; ● SOG &nbsp; ○ MISS/BLK</span>
                     </div>
-                    <span>✦ GOAL &nbsp; ● SOG &nbsp; ○ MISS/BLK</span>
+                </div>
+
+                <!-- Opt-In Lazy-Loaded 3D Hockey Ice Rink Viewport (Hidden by Default) -->
+                <div id="gamecast-3d-wrapper" class="hidden">
+                    <div id="gamecast-3d-container" class="aspect-video w-full rounded-lg overflow-hidden relative bg-[#020617] border border-white/10"></div>
                 </div>
             </div>
         `;
@@ -2345,9 +2540,11 @@ const TEMP_BRIDGE_DEFAULT = true;
         isNonScrimmagePlay,
         selectLatestScrimmagePlay,
         isNonScrimmageBasketballPlay,
+        isNonScrimmageHockeyPlay,
         extractFootballDriveTelemetry,
         buildFootballGamecast3DState,
         buildBasketballGamecast3DState,
+        buildHockeyGamecast3DState,
         buildGamecast3DState,
         renderFootballGamecastVisualizer,
         resolveGamecastSport,
@@ -2993,7 +3190,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         if (gamecast3DScriptPromise) return gamecast3DScriptPromise;
         gamecast3DScriptPromise = new Promise((resolve, reject) => {
             const script = document.createElement('script');
-            script.src = './assets/js/gamecast-3d.js?v=6';
+            script.src = './assets/js/gamecast-3d.js?v=7';
             script.async = true;
             script.onload = () => {
                 if (window.TerminalGamecast3D && typeof window.TerminalGamecast3D.mount === 'function') {
@@ -3054,9 +3251,13 @@ const TEMP_BRIDGE_DEFAULT = true;
         }
 
         const sessionAtClick = window._gameModalSessionToken;
-        const isBball = window._latestFootballGamecast3DState?.sportType === 'basketball';
-        const venueLabel = isBball ? '3D Arena' : '3D Stadium';
-        const returnLabel = isBball ? 'Return to 2D Court' : 'Return to 2D Field';
+        const activeSportType = window._latestFootballGamecast3DState?.sportType;
+        const venueLabel = activeSportType === 'hockey'
+            ? '3D Ice Rink'
+            : (activeSportType === 'basketball' ? '3D Arena' : '3D Stadium');
+        const returnLabel = activeSportType === 'hockey'
+            ? 'Return to 2D Ice'
+            : (activeSportType === 'basketball' ? 'Return to 2D Court' : 'Return to 2D Field');
         window._footballGamecastMode = '3d';
         syncFootballGamecastToggleButtons('3d');
         if (c2d) c2d.classList.add('hidden');
@@ -3488,12 +3689,12 @@ const TEMP_BRIDGE_DEFAULT = true;
                         if (is3dActive && refreshed.football3dState) {
                             const tmp = document.createElement('div');
                             tmp.innerHTML = refreshed.playByPlayHtml;
-                            const freshCard = tmp.querySelector('#live-gamecast-field-card, #live-basketball-gamecast');
-                            const curCard = document.getElementById('live-gamecast-field-card') || document.getElementById('live-basketball-gamecast');
+                            const freshCard = tmp.querySelector('#live-gamecast-field-card, #live-basketball-gamecast, #live-hockey-gamecast');
+                            const curCard = document.getElementById('live-gamecast-field-card') || document.getElementById('live-basketball-gamecast') || document.getElementById('live-hockey-gamecast');
 
                             if (freshCard && curCard) {
                                 // Sync top telemetry pills & hidden 2D SVG without disturbing the mounted 3D canvas
-                                ['gamecast-down-distance-pill', 'gamecast-ball-on-pill', 'gamecast-drive-summary', 'gamecast-drive-direction', 'gamecast-bball-badge', 'gamecast-bball-run'].forEach((id) => {
+                                ['gamecast-down-distance-pill', 'gamecast-ball-on-pill', 'gamecast-drive-summary', 'gamecast-drive-direction', 'gamecast-bball-badge', 'gamecast-bball-run', 'gamecast-hockey-period-pill', 'gamecast-hockey-sog-pill'].forEach((id) => {
                                     const srcNode = freshCard.querySelector(`#${id}`);
                                     const dstNode = curCard.querySelector(`#${id}`);
                                     if (srcNode && dstNode) dstNode.textContent = srcNode.textContent;
