@@ -30,6 +30,7 @@ import {
   BillReminder,
   BudgetComputedStatus,
   CashFlowSettings,
+  DedicatedFund,
   MembershipSubscription,
   PayScheduleItem,
   PlannedCashFlowItem,
@@ -38,13 +39,17 @@ import {
 } from '../types/finance';
 import {
   calculateNetWorth,
+  computeCashAvailabilityBreakdown,
   computeCircularHealthMetrics,
   computeMonthlyEquivalentSubscriptionCost,
   computeMonthlySpendingComparison,
   formatTrendsAxisCurrency,
   getEffectiveBudgetMonth,
   getUpcomingRenewalAlerts,
+  isTransactionExcludedByDedicatedFund,
+  isTransactionNeutralTransferOrPayment,
   normalizeCategoryKey,
+  resolveTransactionKind,
 } from '../utils/financeEngine';
 import {
   buildCashFlowForecast,
@@ -62,6 +67,7 @@ interface OverviewTabProps {
   bills: BillReminder[];
   properties?: PropertyAsset[];
   subscriptions?: MembershipSubscription[];
+  dedicatedFunds?: DedicatedFund[];
   paySchedules?: PayScheduleItem[];
   plannedCashFlowItems?: PlannedCashFlowItem[];
   cashFlowSettings?: CashFlowSettings;
@@ -73,6 +79,7 @@ interface OverviewTabProps {
   onNavigateTab: (
     tab: 'transactions' | 'budgets' | 'trends' | 'optimizer' | 'properties' | 'subscriptions'
   ) => void;
+  onNavigateToDedicatedFunds?: () => void;
   onOpenBankLink: () => void;
   onEditAccount?: (account: Account) => void;
   onDeleteAccount?: (account: Account) => void;
@@ -164,6 +171,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   bills,
   properties = [],
   subscriptions = [],
+  dedicatedFunds = [],
   paySchedules = [],
   plannedCashFlowItems = [],
   cashFlowSettings = { lowBalanceThreshold: 300, isolatePropertyCashFlow: false },
@@ -173,6 +181,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   onCancelSubscription,
   onDownloadSubscriptionIcs,
   onNavigateTab,
+  onNavigateToDedicatedFunds,
   onOpenBankLink,
   onEditAccount,
   onDeleteAccount,
@@ -208,7 +217,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   const spendingCurve = computeMonthlySpendingComparison(
     transactions,
     CURRENT_MONTH_PREFIX,
-    PREVIOUS_MONTH_PREFIX
+    PREVIOUS_MONTH_PREFIX,
+    dedicatedFunds
   );
 
   const multiPeriodSpending = useMemo(() => {
@@ -227,10 +237,17 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     }
     return labels.map(({ ym, label }) => {
       const monthTx = transactions.filter(
-        (t) => getEffectiveBudgetMonth(t) === ym && normalizeCategoryKey(t.category) !== 'transfer'
+        (t) =>
+          getEffectiveBudgetMonth(t) === ym &&
+          !isTransactionNeutralTransferOrPayment(t, accounts) &&
+          !isTransactionExcludedByDedicatedFund(t, dedicatedFunds)
       );
-      const gross = monthTx.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
-      const reimb = monthTx.filter((t) => Boolean(t.isReimbursement)).reduce((s, t) => s + t.amount, 0);
+      const gross = monthTx
+        .filter((t) => resolveTransactionKind(t, accounts) === 'expense')
+        .reduce((s, t) => s + t.amount, 0);
+      const reimb = monthTx
+        .filter((t) => resolveTransactionKind(t, accounts) === 'refund' || Boolean(t.isReimbursement))
+        .reduce((s, t) => s + t.amount, 0);
       return {
         label,
         ym,
@@ -238,7 +255,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         isTodayMonth: ym === todayIso.slice(0, 7),
       };
     });
-  }, [transactions, chartRange]);
+  }, [transactions, chartRange, accounts, dedicatedFunds]);
 
   const pacing = useMemo(
     () =>
@@ -268,7 +285,13 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     accounts,
     transactions,
     budgetStatuses,
-    CURRENT_MONTH_PREFIX
+    CURRENT_MONTH_PREFIX,
+    dedicatedFunds
+  );
+
+  const cashAvailability = useMemo(
+    () => computeCashAvailabilityBreakdown(accounts, dedicatedFunds, transactions),
+    [accounts, dedicatedFunds, transactions]
   );
 
   // Top 4 categories closest to or over their limit
@@ -596,6 +619,48 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                       </div>
                     </div>
                   ))}
+                  {cashAvailability.totalReservedFunds > 0 && (
+                    <div
+                      data-testid="overview-cash-availability-breakdown"
+                      className="mt-2 pt-2.5 border-t border-slate-200/80 dark:border-[#1E293B] space-y-1.5 text-xs tabular-nums"
+                    >
+                      <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                        <span>Total Liquid Cash</span>
+                        <span className="font-semibold text-[#0F172A] dark:text-slate-100">
+                          {formatCurrency(cashAvailability.totalCash)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-emerald-700 dark:text-[#10B981]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onNavigateToDedicatedFunds
+                              ? onNavigateToDedicatedFunds()
+                              : onNavigateTab('optimizer')
+                          }
+                          className="underline decoration-dotted hover:text-[#00A86B] text-left cursor-pointer"
+                        >
+                          − Reserved in Dedicated Funds
+                        </button>
+                        <span className="font-semibold">
+                          -{formatCurrency(cashAvailability.totalReservedFunds)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between pt-1 border-t border-slate-200/60 dark:border-[#1E293B] font-bold text-[#0F172A] dark:text-slate-100">
+                        <span>Available for General Spending</span>
+                        <span
+                          data-testid="overview-general-cash-available"
+                          className={
+                            cashAvailability.availableForGeneralSpending < 0
+                              ? 'text-red-600 dark:text-[#EF4444]'
+                              : 'text-[#00A86B] dark:text-[#10B981]'
+                          }
+                        >
+                          {formatCurrency(cashAvailability.availableForGeneralSpending)}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

@@ -14,9 +14,18 @@ export interface Account {
   lastSynced: string;
   source?: 'demo' | 'stripe' | 'plaid' | 'manual';
   externalAccountId?: string;
+  importFingerprints?: string[];
 }
 
 export type TransactionType = 'expense' | 'income';
+
+export type DetailedTransactionKind =
+  | 'expense'
+  | 'income'
+  | 'refund'
+  | 'cc_payment'
+  | 'transfer_in'
+  | 'transfer_out';
 
 export interface SplitItem {
   id: string;
@@ -32,6 +41,7 @@ export interface Transaction {
   cleanMerchant: string;
   amount: number; // positive number
   type: TransactionType;
+  transactionKind?: DetailedTransactionKind | 'payment' | 'transfer';
   category: string;
   accountId: string;
   accountName: string;
@@ -45,6 +55,7 @@ export interface Transaction {
   isSubscription?: boolean;
   subscriptionId?: string;
   importBatchId?: string;
+  dedicatedFundId?: string;
 }
 
 export interface BudgetCategory {
@@ -157,7 +168,15 @@ export interface ParsedStatementMetadata {
   mostRecentBalance?: number;
 }
 
-export type ImportTransactionRole = 'expense' | 'refund' | 'payment' | 'income';
+export type ImportTransactionRole =
+  | 'expense'
+  | 'refund'
+  | 'income'
+  | 'cc_payment'
+  | 'transfer_in'
+  | 'transfer_out'
+  | 'payment'
+  | 'transfer';
 
 export interface ParsedStatementItem {
   id: string;
@@ -166,6 +185,7 @@ export interface ParsedStatementItem {
   cleanMerchant: string;
   amount: number;
   type: TransactionType;
+  transactionKind?: DetailedTransactionKind;
   category: string;
   matchedByRule: boolean;
   isDuplicate: boolean;
@@ -173,6 +193,7 @@ export interface ParsedStatementItem {
   isReimbursement?: boolean;
   reimbursementNote?: string;
   importRole?: ImportTransactionRole;
+  dedicatedFundId?: string;
 }
 
 export interface BudgetComputedStatus {
@@ -350,6 +371,7 @@ export interface CloudVaultLedgerPayload {
   hiddenBudgetCategories?: string[];
   renamedBudgetCategories?: Record<string, string>;
   importBatches?: ImportBatchRecord[];
+  dedicatedFunds?: DedicatedFund[];
 }
 
 export type BankSyncProvider = 'stripe' | 'plaid';
@@ -541,4 +563,74 @@ export interface SubscriptionPriceIncreaseAlert {
   dollarIncrease: number;
   percentIncrease: number;
 }
+
+// ===== GreenBar v1.2.6 Dedicated Funds & Income/Transfer Extensions =====
+
+export type DedicatedFundIconKey =
+  | 'vault'
+  | 'shield'
+  | 'home'
+  | 'car'
+  | 'plane'
+  | 'heart'
+  | 'graduation'
+  | 'sparkles';
+
+export interface DedicatedFund {
+  id: string;
+  name: string;
+  description?: string;
+  color: string;
+  icon: DedicatedFundIconKey | string;
+  targetAmount?: number | null;
+  excludeFromGeneralBudget: boolean;
+  isArchived?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DedicatedFundActivityEntry {
+  transaction: Transaction;
+  role: 'deposit' | 'expense' | 'refund';
+  signedDelta: number; // + for deposit/refund, - for expense
+}
+
+export interface DedicatedFundComputedLedger {
+  fund: DedicatedFund;
+  totalFunded: number;
+  totalSpent: number;
+  totalRefunded: number;
+  availableBalance: number;
+  targetProgressPercent: number | null;
+  linkedTransactionCount: number;
+  activity: DedicatedFundActivityEntry[];
+}
+
+export interface IncomeCategoryVarianceSummary {
+  planned: number;
+  actual: number;
+  variance: number; // actual - planned (positive = overage/extra, negative = expected remaining)
+  isOverage: boolean;
+  extraAmount: number;
+  expectedRemaining: number;
+  progressPercent: number;
+}
+
+export interface LeftToBudgetSummary {
+  plannedIncome: number;
+  actualGeneralIncome: number;
+  extraIncome: number;
+  effectiveBudgetIncome: number;
+  totalPlannedExpenses: number;
+  goalContributions: number;
+  leftToBudget: number;
+  leftToBudgetAfterGoals: number;
+}
+
+export interface CashAvailabilityBreakdown {
+  totalCash: number;
+  totalReservedFunds: number;
+  availableForGeneralSpending: number;
+}
+
 

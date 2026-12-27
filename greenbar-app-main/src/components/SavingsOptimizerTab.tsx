@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Landmark,
   CreditCard,
@@ -7,17 +7,33 @@ import {
   TrendingUp,
   ExternalLink,
   Sliders,
+  Lock,
 } from 'lucide-react';
-import { Account, PartnerReferralOffer, Transaction } from '../types/finance';
+import {
+  Account,
+  DedicatedFund,
+  PartnerReferralOffer,
+  Transaction,
+} from '../types/finance';
 import { calculateSavingsOptimization } from '../utils/financeEngine';
 import { sanitizeReferralUrl } from '../utils/referralOffers';
 import { formatCurrency } from './OverviewTab';
+import { DedicatedFundsPanel } from './DedicatedFundsPanel';
 
 interface SavingsOptimizerTabProps {
   accounts: Account[];
   transactions: Transaction[];
   referralOffers: PartnerReferralOffer[];
   onOpenReferralAdmin: () => void;
+  dedicatedFunds?: DedicatedFund[];
+  activeSubTab?: 'savings' | 'dedicated_funds';
+  onChangeSubTab?: (sub: 'savings' | 'dedicated_funds') => void;
+  initialSeedTransaction?: Transaction | null;
+  onClearSeedTransaction?: () => void;
+  onSaveDedicatedFund?: (fund: DedicatedFund, linkTransactionIds?: string[]) => void;
+  onDeleteDedicatedFund?: (fundId: string) => void;
+  onLinkTransactionsToFund?: (fundId: string, txIds: string[]) => void;
+  onUnlinkTransactionFromFund?: (txId: string) => void;
 }
 
 export const SavingsOptimizerTab: React.FC<SavingsOptimizerTabProps> = ({
@@ -25,9 +41,40 @@ export const SavingsOptimizerTab: React.FC<SavingsOptimizerTabProps> = ({
   transactions,
   referralOffers,
   onOpenReferralAdmin,
+  dedicatedFunds = [],
+  activeSubTab,
+  onChangeSubTab,
+  initialSeedTransaction = null,
+  onClearSeedTransaction,
+  onSaveDedicatedFund,
+  onDeleteDedicatedFund,
+  onLinkTransactionsToFund,
+  onUnlinkTransactionFromFund,
 }) => {
   const [selectedApy, setSelectedApy] = useState<number>(4.75);
   const [allocationAmount, setAllocationAmount] = useState<number>(15000);
+  const [internalSubTab, setInternalSubTab] = useState<'savings' | 'dedicated_funds'>(
+    activeSubTab || 'savings'
+  );
+
+  useEffect(() => {
+    if (activeSubTab) {
+      setInternalSubTab(activeSubTab);
+    }
+  }, [activeSubTab]);
+
+  useEffect(() => {
+    if (initialSeedTransaction) {
+      setInternalSubTab('dedicated_funds');
+      onChangeSubTab?.('dedicated_funds');
+    }
+  }, [initialSeedTransaction, onChangeSubTab]);
+
+  const currentSubTab = activeSubTab ?? internalSubTab;
+  const setSubTab = (next: 'savings' | 'dedicated_funds') => {
+    setInternalSubTab(next);
+    onChangeSubTab?.(next);
+  };
 
   const opt = calculateSavingsOptimization(accounts, transactions, selectedApy);
 
@@ -35,8 +82,69 @@ export const SavingsOptimizerTab: React.FC<SavingsOptimizerTabProps> = ({
   const cashbackOffers = referralOffers.filter((o) => o.category === 'cashback');
   const brokerageOffers = referralOffers.filter((o) => o.category === 'brokerage');
 
+  const activeFundsCount = dedicatedFunds.filter((f) => !f.isArchived).length;
+
   return (
     <div className="tab-fade-slide-enter space-y-6">
+      {/* Sub-view Segmented Switcher: Savings | Dedicated Funds */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Savings and Dedicated Funds view"
+          className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={currentSubTab === 'savings'}
+            data-testid="savings-subtab-btn"
+            onClick={() => setSubTab('savings')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+              currentSubTab === 'savings'
+                ? 'bg-white dark:bg-[#111A2E] text-[#00A86B] dark:text-[#10B981] shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <Landmark className="w-3.5 h-3.5" />
+            <span>Savings</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={currentSubTab === 'dedicated_funds'}
+            data-testid="dedicated-funds-subtab-btn"
+            onClick={() => setSubTab('dedicated_funds')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+              currentSubTab === 'dedicated_funds'
+                ? 'bg-white dark:bg-[#111A2E] text-[#00A86B] dark:text-[#10B981] shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <Lock className="w-3.5 h-3.5" />
+            <span>Dedicated Funds</span>
+            {activeFundsCount > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-[#00A86B] dark:bg-emerald-950 dark:text-[#10B981]">
+                {activeFundsCount}
+              </span>
+            )}
+          </button>
+        </div>
+      </div>
+
+      {currentSubTab === 'dedicated_funds' ? (
+        <DedicatedFundsPanel
+          dedicatedFunds={dedicatedFunds}
+          transactions={transactions}
+          accounts={accounts}
+          initialSeedTransaction={initialSeedTransaction}
+          onClearSeedTransaction={onClearSeedTransaction}
+          onSaveDedicatedFund={onSaveDedicatedFund || (() => {})}
+          onDeleteDedicatedFund={onDeleteDedicatedFund || (() => {})}
+          onLinkTransactionsToFund={onLinkTransactionsToFund || (() => {})}
+          onUnlinkTransactionFromFund={onUnlinkTransactionFromFund || (() => {})}
+        />
+      ) : (
+        <>
       {/* Permanent FTC & Financial Disclaimer Banner */}
       <div
         role="region"
@@ -438,6 +546,8 @@ export const SavingsOptimizerTab: React.FC<SavingsOptimizerTabProps> = ({
       >
         Some links on this page may be partner referral links that support GreenBar at no extra cost to you.
       </p>
+        </>
+      )}
     </div>
   );
 };

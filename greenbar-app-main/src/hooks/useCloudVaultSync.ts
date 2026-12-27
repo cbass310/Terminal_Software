@@ -8,6 +8,7 @@ import type {
   CloudVaultModeLabel,
   CloudVaultSyncStatus,
   CloudVaultUser,
+  DedicatedFund,
   FinancialGoal,
   ImportBatchRecord,
   InvestmentHolding,
@@ -56,6 +57,7 @@ export function isLocalLedgerCustomizedFromDemo(params: {
   hiddenBudgetCategories?: string[];
   renamedBudgetCategories?: Record<string, string>;
   importBatches?: ImportBatchRecord[];
+  dedicatedFunds?: DedicatedFund[];
 }): boolean {
   const {
     accounts,
@@ -70,6 +72,7 @@ export function isLocalLedgerCustomizedFromDemo(params: {
     hiddenBudgetCategories = [],
     renamedBudgetCategories = {},
     importBatches = [],
+    dedicatedFunds = [],
   } = params;
   if (entitlement && entitlement.planTier !== 'free') return true;
   if (
@@ -78,7 +81,8 @@ export function isLocalLedgerCustomizedFromDemo(params: {
     dismissedDuplicatePairs.length > 0 ||
     hiddenBudgetCategories.length > 0 ||
     Object.keys(renamedBudgetCategories).length > 0 ||
-    importBatches.length > 0
+    importBatches.length > 0 ||
+    dedicatedFunds.length > 0
   ) {
     return true;
   }
@@ -177,6 +181,7 @@ export interface UseCloudVaultSyncParams {
   hiddenBudgetCategories?: string[];
   renamedBudgetCategories?: Record<string, string>;
   importBatches?: ImportBatchRecord[];
+  dedicatedFunds?: DedicatedFund[];
   onHydrateFromCloud: (payload: CloudVaultLedgerPayload) => void;
   onNotify: (message: string) => void;
 }
@@ -208,6 +213,7 @@ export function useCloudVaultSync({
   hiddenBudgetCategories = [],
   renamedBudgetCategories = {},
   importBatches = [],
+  dedicatedFunds = [],
   onHydrateFromCloud,
   onNotify,
 }: UseCloudVaultSyncParams) {
@@ -272,6 +278,7 @@ export function useCloudVaultSync({
         hiddenBudgetCategories,
         renamedBudgetCategories,
         importBatches,
+        dedicatedFunds,
       }),
     [
       accounts,
@@ -288,6 +295,7 @@ export function useCloudVaultSync({
       hiddenBudgetCategories,
       renamedBudgetCategories,
       importBatches,
+      dedicatedFunds,
     ]
   );
 
@@ -307,6 +315,7 @@ export function useCloudVaultSync({
       hiddenBudgetCategories,
       renamedBudgetCategories,
       importBatches,
+      dedicatedFunds,
     });
     return {
       schemaVersion: 'GREENBAR-VAULT-1.0',
@@ -327,6 +336,7 @@ export function useCloudVaultSync({
       hiddenBudgetCategories,
       renamedBudgetCategories,
       importBatches,
+      dedicatedFunds,
     };
   }, [
     accounts,
@@ -343,6 +353,7 @@ export function useCloudVaultSync({
     hiddenBudgetCategories,
     renamedBudgetCategories,
     importBatches,
+    dedicatedFunds,
   ]);
 
   const latestPayloadRef = useRef<CloudVaultLedgerPayload>(currentLedgerPayload);

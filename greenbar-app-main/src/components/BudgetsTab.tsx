@@ -47,8 +47,10 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import {
+  Account,
   BudgetCategory,
   BudgetComputedStatus,
+  DedicatedFund,
   FinancialGoal,
   MerchantRule,
   Transaction,
@@ -58,6 +60,9 @@ import {
   ALL_PREINSTALLED_SUBCATEGORIES,
   ALL_STANDARD_CATEGORY_NAMES,
   computeBudgetStatuses,
+  computeCashAvailabilityBreakdown,
+  computeIncomeCategoryVariance,
+  computeLeftToBudgetSummary,
   formatYearMonthLong,
   formatYearMonthShort,
   getActiveSelectableCategories,
@@ -66,8 +71,11 @@ import {
   getMatchingTransactionsForBudget,
   getUnbudgetedTransactionsForMonth,
   isBuiltinBudgetCategory,
+  isTransactionExcludedByDedicatedFund,
+  isTransactionNeutralTransferOrPayment,
   normalizeCategoryKey,
   PREINSTALLED_BUDGET_GROUPS,
+  resolveTransactionKind,
   shiftYearMonth,
   UnbudgetedCategorySummary,
 } from '../utils/financeEngine';
@@ -86,6 +94,8 @@ interface BudgetsTabProps {
   budgets: BudgetCategory[];
   budgetStatuses: BudgetComputedStatus[];
   transactions: Transaction[];
+  accounts?: Account[];
+  dedicatedFunds?: DedicatedFund[];
   goals?: FinancialGoal[];
   rules?: MerchantRule[];
   onToggleRollover: (budgetId: string) => void;
@@ -118,6 +128,7 @@ interface BudgetsTabProps {
   ) => void;
   onUpdateTransaction?: (updated: Transaction, createRule?: boolean) => void;
   onJumpToTransactions?: (category: string, month: string) => void;
+  onNavigateToDedicatedFunds?: () => void;
   retroDark: boolean;
 }
 
@@ -268,6 +279,8 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
   budgets,
   budgetStatuses,
   transactions,
+  accounts = [],
+  dedicatedFunds = [],
   goals = [],
   onToggleRollover,
   onToggleNegativeRollover,
@@ -279,6 +292,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
   onAddBudgetCategory,
   onUpdateTransaction,
   onJumpToTransactions,
+  onNavigateToDedicatedFunds,
   retroDark,
 }) => {
   const [selectedMonthPrefix, setSelectedMonthPrefix] = useState<string>(CURRENT_MONTH_PREFIX);
@@ -376,16 +390,17 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
   }, [selectedMonthPrefix]);
 
   const displayedBudgetStatuses = useMemo(() => {
-    if (selectedMonthPrefix === CURRENT_MONTH_PREFIX) {
+    if (selectedMonthPrefix === CURRENT_MONTH_PREFIX && dedicatedFunds.length === 0) {
       return budgetStatuses;
     }
     return computeBudgetStatuses(
       budgets,
       transactions,
       selectedMonthPrefix,
-      shiftYearMonth(selectedMonthPrefix, -1)
+      shiftYearMonth(selectedMonthPrefix, -1),
+      dedicatedFunds
     );
-  }, [selectedMonthPrefix, budgetStatuses, budgets, transactions]);
+  }, [selectedMonthPrefix, budgetStatuses, budgets, transactions, dedicatedFunds]);
 
   // Separate Income budgets vs Expense budgets
   const incomeBudgetStatuses = useMemo(
@@ -411,7 +426,8 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
         budgets,
         transactions,
         selectedMonthPrefix,
-        hiddenBudgetCategories
+        hiddenBudgetCategories,
+        dedicatedFunds
       ),
     [budgets, transactions, selectedMonthPrefix, hiddenBudgetCategories]
   );
@@ -505,41 +521,29 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
   }, [expenseBudgetStatuses]);
 
   // Monthly Income & Expense totals (reimbursements offset expenses rather than adding earned income)
-  const actualMonthlyIncome = useMemo(
+  const leftToBudgetSummary = useMemo(
     () =>
-      Number(
-        transactions
-          .filter(
-            (t) =>
-              getEffectiveBudgetMonth(t) === selectedMonthPrefix &&
-              t.type === 'income' &&
-              !t.isReimbursement &&
-              normalizeCategoryKey(t.category) !== 'transfer'
-          )
-          .reduce((sum, t) => sum + t.amount, 0)
-          .toFixed(2)
-      ),
-    [transactions, selectedMonthPrefix]
+      computeLeftToBudgetSummary({
+        budgets,
+        budgetStatuses: displayedBudgetStatuses,
+        transactions,
+        monthPrefix: selectedMonthPrefix,
+        goals,
+        dedicatedFunds,
+        accounts,
+      }),
+    [budgets, displayedBudgetStatuses, transactions, selectedMonthPrefix, goals, dedicatedFunds, accounts]
   );
 
-  const budgetedPlannedIncome = useMemo(
-    () =>
-      Number(
-        incomeBudgetStatuses.reduce((sum, b) => sum + b.baseLimit, 0).toFixed(2)
-      ),
-    [incomeBudgetStatuses]
-  );
+  const actualMonthlyIncome = leftToBudgetSummary.actualGeneralIncome;
+  const budgetedPlannedIncome = leftToBudgetSummary.plannedIncome;
+  const extraMonthlyIncome = leftToBudgetSummary.extraIncome;
+  const effectivePlannedIncome = leftToBudgetSummary.effectiveBudgetIncome;
+  const totalPlannedExpenses = leftToBudgetSummary.totalPlannedExpenses;
 
-  // If the user hasn't set an explicit planned income row yet, use actual monthly income as planned income baseline
-  const effectivePlannedIncome =
-    budgetedPlannedIncome > 0 ? budgetedPlannedIncome : actualMonthlyIncome;
-
-  const totalPlannedExpenses = useMemo(
-    () =>
-      Number(
-        expenseBudgetStatuses.reduce((sum, b) => sum + b.baseLimit, 0).toFixed(2)
-      ),
-    [expenseBudgetStatuses]
+  const cashAvailability = useMemo(
+    () => computeCashAvailabilityBreakdown(accounts, dedicatedFunds, transactions),
+    [accounts, dedicatedFunds, transactions]
   );
 
   const totalEffectivePlannedExpenses = useMemo(
@@ -615,22 +619,9 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
     [expenseBudgetStatuses]
   );
 
-  const goalContributions = useMemo(
-    () =>
-      Number(
-        goals.reduce((sum, g) => sum + (g.monthlyContribution || 0), 0).toFixed(2)
-      ),
-    [goals]
-  );
-
-  // Monarch Left to Budget: Planned Income - Planned Expenses - Goal Contributions
-  // (Also expose Classic Base Left to Budget when goals are $0 or shown separately)
-  const leftToBudgetAfterGoals = Number(
-    (effectivePlannedIncome - totalPlannedExpenses - goalContributions).toFixed(2)
-  );
-  const leftToBudgetBase = Number(
-    (effectivePlannedIncome - totalPlannedExpenses).toFixed(2)
-  );
+  const goalContributions = leftToBudgetSummary.goalContributions;
+  const leftToBudgetAfterGoals = leftToBudgetSummary.leftToBudgetAfterGoals;
+  const leftToBudgetBase = leftToBudgetSummary.leftToBudget;
 
   // All available categories for transaction recategorization dropdowns (excludes hidden defaults)
   const allSelectableCategories = useMemo(
@@ -1640,15 +1631,13 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
               <div className="divide-y divide-[#E2E8F0] dark:divide-[#1E293B]">
                 {incomeBudgetStatuses.map((b) => {
                   const meta = getBudgetCategoryMeta(b.category, b.group, b.icon, 'income');
-                  const pct =
-                    b.baseLimit > 0
-                      ? Math.min(100, Math.round((b.spent / b.baseLimit) * 100))
-                      : b.spent > 0
-                      ? 100
-                      : 0;
+                  const incVar = computeIncomeCategoryVariance(b.baseLimit, b.spent);
                   const isEditingLimit = editingLimitId === b.id;
-                  const diff = Number((b.baseLimit - b.spent).toFixed(2));
-                  const remStr = diff > 0 ? formatCurrency(diff) : formatCurrency(0);
+                  const remLabel = incVar.isOverage
+                    ? `+${formatCurrency(incVar.extraAmount)} extra`
+                    : incVar.expectedRemaining > 0
+                    ? `${formatCurrency(incVar.expectedRemaining)} expected`
+                    : formatCurrency(0);
 
                   return (
                     <div
@@ -1713,7 +1702,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                           <div className="w-full h-2.5 bg-slate-100 dark:bg-[#0B111E] rounded-full overflow-hidden relative">
                             <div
                               className="h-full bg-[#00A86B] dark:bg-[#10B981] rounded-full transition-all duration-500 ease-out"
-                              style={{ width: `${pct}%` }}
+                              style={{ width: `${incVar.progressPercent}%` }}
                             />
                             <div
                               className="absolute top-0 bottom-0 w-0.5 bg-slate-900/50 dark:bg-white/60 pointer-events-none"
@@ -1767,8 +1756,15 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                         </div>
 
                         <div className="text-right tabular-nums whitespace-nowrap flex justify-end">
-                          <span className="inline-flex items-center justify-end px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/40 dark:text-[#10B981] whitespace-nowrap">
-                            {remStr}
+                          <span
+                            data-testid={`income-variance-${normalizeCategoryKey(b.category).replace(/[^a-z0-9]+/g, '-')}`}
+                            className={`inline-flex items-center justify-end px-2 py-0.5 rounded-md text-xs font-bold whitespace-nowrap ${
+                              incVar.isOverage
+                                ? 'bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/50 dark:text-[#10B981]'
+                                : 'bg-slate-100 text-slate-600 dark:bg-[#0B111E] dark:text-slate-300'
+                            }`}
+                          >
+                            {remLabel}
                           </span>
                         </div>
                       </div>
@@ -1784,15 +1780,21 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                               {b.category}
                             </span>
                           </div>
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/40 dark:text-[#10B981] tabular-nums whitespace-nowrap shrink-0">
-                            {remStr}
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold tabular-nums whitespace-nowrap shrink-0 ${
+                              incVar.isOverage
+                                ? 'bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/40 dark:text-[#10B981]'
+                                : 'bg-slate-100 text-slate-600 dark:bg-[#0B111E] dark:text-slate-300'
+                            }`}
+                          >
+                            {remLabel}
                           </span>
                         </div>
 
                         <div className="w-full h-2 bg-slate-100 dark:bg-[#0B111E] rounded-full overflow-hidden relative">
                           <div
                             className="h-full bg-[#00A86B] dark:bg-[#10B981] rounded-full transition-all duration-500 ease-out"
-                            style={{ width: `${pct}%` }}
+                            style={{ width: `${incVar.progressPercent}%` }}
                           />
                         </div>
 
@@ -2757,6 +2759,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
             </div>
 
             <div
+              data-testid="left-to-budget-value"
               className={`text-3xl font-extrabold tabular-nums ${
                 leftToBudgetBase >= 0
                   ? 'text-[#00A86B] dark:text-[#10B981]'
@@ -2766,13 +2769,30 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
               {formatCurrency(leftToBudgetBase)}
             </div>
 
+            {extraMonthlyIncome > 0 && (
+              <div
+                data-testid="left-to-budget-extra-income-pill"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/50 dark:text-[#10B981] border border-emerald-200 dark:border-emerald-800/60 tabular-nums"
+              >
+                Includes +{formatCurrency(extraMonthlyIncome)} extra income
+              </div>
+            )}
+
             <div className="pt-2 border-t border-slate-100 dark:border-[#1E293B] space-y-1.5 text-xs tabular-nums">
               <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                <span>Planned Income</span>
+                <span>
+                  {extraMonthlyIncome > 0 ? 'Effective Income' : 'Planned Income'}
+                </span>
                 <span className="font-bold text-[#00A86B] dark:text-[#10B981]">
                   +{formatCurrency(effectivePlannedIncome)}
                 </span>
               </div>
+              {extraMonthlyIncome > 0 && (
+                <div className="flex items-center justify-between text-[11px] text-[#00A86B] dark:text-[#10B981]">
+                  <span>Includes extra earned over {formatCurrency(budgetedPlannedIncome)}</span>
+                  <span className="font-semibold">+{formatCurrency(extraMonthlyIncome)}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                 <span>Planned Expenses (Base)</span>
                 <span className="font-bold text-[#0F172A] dark:text-slate-100">
@@ -2829,6 +2849,39 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
             </div>
           </div>
 
+          {cashAvailability.totalReservedFunds > 0 && (
+            <div
+              data-testid="budget-cash-availability-card"
+              className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-xl p-4 space-y-2 text-xs tabular-nums"
+            >
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Cash Availability
+              </div>
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
+                <span>Total Cash</span>
+                <span className="font-semibold text-[#0F172A] dark:text-slate-100">
+                  {formatCurrency(cashAvailability.totalCash)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[#00A86B] dark:text-[#10B981]">
+                <button
+                  type="button"
+                  onClick={() => onNavigateToDedicatedFunds?.()}
+                  className="underline decoration-dotted hover:opacity-80 text-left cursor-pointer"
+                >
+                  − Reserved in Dedicated Funds
+                </button>
+                <span className="font-semibold">
+                  -{formatCurrency(cashAvailability.totalReservedFunds)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-[#1E293B] font-bold text-[#0F172A] dark:text-slate-100">
+                <span>Available for General Spending</span>
+                <span>{formatCurrency(cashAvailability.availableForGeneralSpending)}</span>
+              </div>
+            </div>
+          )}
+
           {/* Summary Card: Income & Expenses Progress Bars */}
           <div className="bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-xl p-5 space-y-5">
             <div className="flex items-center justify-between">
@@ -2846,11 +2899,18 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                 <span className="font-bold text-[#0F172A] dark:text-slate-100">
                   Income
                 </span>
-                <span className="text-slate-500 dark:text-slate-400 tabular-nums">
-                  {formatCurrency(
-                    Math.max(0, Number((effectivePlannedIncome - actualMonthlyIncome).toFixed(2)))
-                  )}{' '}
-                  remaining
+                <span
+                  className={`tabular-nums font-semibold ${
+                    extraMonthlyIncome > 0
+                      ? 'text-[#00A86B] dark:text-[#10B981]'
+                      : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {extraMonthlyIncome > 0
+                    ? `+${formatCurrency(extraMonthlyIncome)} extra`
+                    : `${formatCurrency(
+                        Math.max(0, Number((budgetedPlannedIncome - actualMonthlyIncome).toFixed(2)))
+                      )} expected`}
                 </span>
               </div>
               <div className="w-full h-2.5 bg-slate-100 dark:bg-[#0B111E] rounded-full overflow-hidden">
@@ -2858,14 +2918,8 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                   className="h-full bg-[#00A86B] dark:bg-[#10B981] rounded-full transition-all duration-500 ease-out"
                   style={{
                     width: `${
-                      effectivePlannedIncome > 0
-                        ? Math.min(
-                            100,
-                            Math.round((actualMonthlyIncome / effectivePlannedIncome) * 100)
-                          )
-                        : actualMonthlyIncome > 0
-                        ? 100
-                        : 0
+                      computeIncomeCategoryVariance(budgetedPlannedIncome, actualMonthlyIncome)
+                        .progressPercent
                     }%`,
                   }}
                 />
@@ -2877,7 +2931,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                   </strong>{' '}
                   earned
                 </span>
-                <span>{formatCurrency(effectivePlannedIncome)} planned</span>
+                <span>{formatCurrency(budgetedPlannedIncome)} planned</span>
               </div>
             </div>
 
@@ -3275,18 +3329,38 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 block text-[11px]">Remaining</span>
-                    <span
-                      className={`font-bold ${
-                        activeDrilldown.target.remaining < 0
-                          ? 'text-red-600 dark:text-[#EF4444]'
-                          : 'text-[#00A86B] dark:text-[#10B981]'
-                      }`}
-                    >
-                      {activeDrilldown.target.remaining < 0
-                        ? `-${formatCurrency(Math.abs(activeDrilldown.target.remaining))}`
-                        : formatCurrency(activeDrilldown.target.remaining)}
+                    <span className="text-slate-400 block text-[11px]">
+                      {activeDrilldown.target.kind === 'income' ? 'Variance' : 'Remaining'}
                     </span>
+                    {activeDrilldown.target.kind === 'income' ? (
+                      (() => {
+                        const incVar = computeIncomeCategoryVariance(
+                          activeDrilldown.target.planned,
+                          activeDrilldown.target.actual
+                        );
+                        return (
+                          <span className="font-bold text-[#00A86B] dark:text-[#10B981]">
+                            {incVar.isOverage
+                              ? `+${formatCurrency(incVar.extraAmount)} extra`
+                              : incVar.expectedRemaining > 0
+                              ? `${formatCurrency(incVar.expectedRemaining)} expected`
+                              : formatCurrency(0)}
+                          </span>
+                        );
+                      })()
+                    ) : (
+                      <span
+                        className={`font-bold ${
+                          activeDrilldown.target.remaining < 0
+                            ? 'text-red-600 dark:text-[#EF4444]'
+                            : 'text-[#00A86B] dark:text-[#10B981]'
+                        }`}
+                      >
+                        {activeDrilldown.target.remaining < 0
+                          ? `-${formatCurrency(Math.abs(activeDrilldown.target.remaining))}`
+                          : formatCurrency(activeDrilldown.target.remaining)}
+                      </span>
+                    )}
                   </div>
                 </div>
 

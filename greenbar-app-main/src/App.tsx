@@ -27,6 +27,7 @@ import {
   BillReminder,
   BudgetCategory,
   CloudVaultLedgerPayload,
+  DedicatedFund,
   FinancialGoal,
   ImportBatchRecord,
   InvestmentHolding,
@@ -58,6 +59,7 @@ import {
   ALL_STANDARD_CATEGORY_NAMES,
   applyAccountBalanceForAddedTransaction,
   applyAccountBalanceForTransactionUpdate,
+  buildAccountImportFingerprints,
   buildEntitlementForTier,
   bulkDeleteTransactionsFromState,
   computeBudgetStatuses,
@@ -84,7 +86,9 @@ import {
   reconcileBudgetsWithPreferences,
   removeTransactionReferencesFromDismissedPairs,
   renameBudgetCategoryCascade,
+  resolveTransactionKind,
   revertAccountBalanceForDeletedTransaction,
+  unlinkTransactionsFromFund,
   upsertSubscriptionFromTransaction,
   type StripeCheckoutPlanInput,
 } from './utils/financeEngine';
@@ -101,9 +105,12 @@ import {
 } from './utils/referralOffers';
 import { filterHouseholdTransactions } from './utils/v12Engine';
 import {
+  deleteDedicatedFundRow,
   deleteDebtRow,
   deletePayScheduleRow,
+  fetchDedicatedFunds,
   fetchV12CloudData,
+  upsertDedicatedFundRow,
   upsertDebtRow,
   upsertDebtRows,
   upsertGreenbarSettings,
@@ -189,6 +196,7 @@ const STORAGE_KEYS = {
   HIDDEN_BUDGET_CATEGORIES: 'greenbar_hidden_budget_categories',
   RENAMED_CATEGORIES: 'greenbar_renamed_categories',
   IMPORT_BATCHES: 'greenbar_import_batches',
+  DEDICATED_FUNDS: 'greenbar_dedicated_funds',
 };
 
 const DEFAULT_USER_PROFILE: ConsumerUserProfile = {
@@ -351,6 +359,14 @@ export default function App() {
     const raw = loadFromStorage<ImportBatchRecord[]>(STORAGE_KEYS.IMPORT_BATCHES, []);
     return Array.isArray(raw) ? raw : [];
   });
+  const [dedicatedFunds, setDedicatedFunds] = useState<DedicatedFund[]>(() => {
+    const raw = loadFromStorage<DedicatedFund[]>(STORAGE_KEYS.DEDICATED_FUNDS, []);
+    return Array.isArray(raw) ? raw : [];
+  });
+  const [savingsSubTab, setSavingsSubTab] = useState<'savings' | 'dedicated_funds'>('savings');
+  const [dedicatedFundCreateSeedTx, setDedicatedFundCreateSeedTx] = useState<Transaction | null>(
+    null
+  );
   const [transactionPropertyFilter, setTransactionPropertyFilter] = useState<string>('ALL');
   const [transactionCategoryFilter, setTransactionCategoryFilter] = useState<string>('ALL');
   const [transactionMonthFilter, setTransactionMonthFilter] = useState<string | null>(null);
@@ -594,6 +610,13 @@ export default function App() {
           : payload.importBatches!
       );
     }
+    if (Array.isArray(payload.dedicatedFunds)) {
+      setDedicatedFunds((prev) =>
+        JSON.stringify(prev) === JSON.stringify(payload.dedicatedFunds)
+          ? prev
+          : payload.dedicatedFunds!
+      );
+    }
     if (payload.entitlement && payload.entitlement.planTier) {
       const nextEnt = payload.entitlement;
       setEntitlement((prev) =>
@@ -619,6 +642,7 @@ export default function App() {
     hiddenBudgetCategories,
     renamedBudgetCategories,
     importBatches,
+    dedicatedFunds,
     onHydrateFromCloud: handleHydrateFromCloud,
     onNotify: showToast,
   });
@@ -833,6 +857,17 @@ export default function App() {
           setDismissedRecurringKeys(remote.dismissedRecurringKeys);
         }
 
+        const remoteFunds = await fetchDedicatedFunds(supabase, activeCloudUserId);
+        if (!cancelled) {
+          if (remoteFunds && remoteFunds.length > 0) {
+            setDedicatedFunds(remoteFunds);
+          } else if (dedicatedFunds.length > 0) {
+            for (const f of dedicatedFunds) {
+              void upsertDedicatedFundRow(supabase, activeCloudUserId, f);
+            }
+          }
+        }
+
         v12HydratedUserRef.current = activeCloudUserId;
       } catch {
         // Keep local-first state intact if offline or network request fails
@@ -971,6 +1006,7 @@ export default function App() {
         JSON.stringify(renamedBudgetCategories)
       );
       localStorage.setItem(STORAGE_KEYS.IMPORT_BATCHES, JSON.stringify(importBatches));
+      localStorage.setItem(STORAGE_KEYS.DEDICATED_FUNDS, JSON.stringify(dedicatedFunds));
       localStorage.setItem(STORAGE_KEYS.REFERRALS, JSON.stringify(referralOffers));
       localStorage.setItem(STORAGE_KEYS.ENTITLEMENT, JSON.stringify(entitlement));
       if (qaBackupSnapshot) {
@@ -999,6 +1035,7 @@ export default function App() {
     hiddenBudgetCategories,
     renamedBudgetCategories,
     importBatches,
+    dedicatedFunds,
     referralOffers,
     entitlement,
     qaBackupSnapshot,
@@ -1050,9 +1087,10 @@ export default function App() {
       budgets,
       householdTransactions,
       CURRENT_MONTH_PREFIX,
-      PREVIOUS_MONTH_PREFIX
+      PREVIOUS_MONTH_PREFIX,
+      dedicatedFunds
     );
-  }, [budgets, householdTransactions]);
+  }, [budgets, householdTransactions, dedicatedFunds]);
 
   // Handlers
   const handleToggleBillPaid = (billId: string) => {
@@ -1422,9 +1460,25 @@ export default function App() {
             : b
         )
       );
+      const sb = activeCloudUserId ? getSupabaseClient() : null;
+      if (sb && activeCloudUserId) {
+        void sb
+          .from('accounts')
+          .update({ name: updatedAcc.name })
+          .eq('id', updatedAcc.id)
+          .eq('user_id', activeCloudUserId);
+      }
     }
     setAuditTriggerVersion((v) => v + 1);
     showToast(`Updated account: ${updatedAcc.name}`);
+  };
+
+  const handleRenameAccount = (accountId: string, nextName: string) => {
+    const trimmed = nextName.trim();
+    if (!trimmed) return;
+    const target = accounts.find((a) => a.id === accountId);
+    if (!target) return;
+    handleUpdateBankAccount({ ...target, name: trimmed });
   };
 
   const handleDeleteBankAccount = (accountId: string, deleteLinkedTransactions: boolean) => {
@@ -1483,6 +1537,127 @@ export default function App() {
         ? `Removed ${res.removedTransactionCount} transactions from ${targetBatch?.fileName || 'statement'} and empty account ${res.removedAccountName}`
         : `Deleted entire statement "${targetBatch?.fileName || 'import'}" (${res.removedTransactionCount} transactions)`
     );
+  };
+
+  const syncTransactionFundAssignmentBestEffort = async (
+    txIds: string[],
+    fundId: string | null
+  ) => {
+    if (!activeCloudUserId || txIds.length === 0) return;
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+    try {
+      await supabase
+        .from('transactions')
+        .update({ dedicated_fund_id: fundId })
+        .in('id', txIds)
+        .eq('user_id', activeCloudUserId);
+    } catch {
+      // ignore offline or non-UUID synthetic IDs
+    }
+  };
+
+  const handleSaveDedicatedFund = (fund: DedicatedFund, linkTransactionIds?: string[]) => {
+    const isExisting = dedicatedFunds.some((f) => f.id === fund.id);
+    setDedicatedFunds((prev) =>
+      isExisting ? prev.map((f) => (f.id === fund.id ? fund : f)) : [fund, ...prev]
+    );
+    if (linkTransactionIds && linkTransactionIds.length > 0) {
+      const idSet = new Set(linkTransactionIds);
+      setTransactions((prev) =>
+        prev.map((tx) => (idSet.has(tx.id) ? { ...tx, dedicatedFundId: fund.id } : tx))
+      );
+      void syncTransactionFundAssignmentBestEffort(linkTransactionIds, fund.id);
+    }
+    const sb = activeCloudUserId ? getSupabaseClient() : null;
+    if (sb && activeCloudUserId) {
+      void upsertDedicatedFundRow(sb, activeCloudUserId, fund).then((saved) => {
+        if (saved && saved.id !== fund.id) {
+          setDedicatedFunds((prev) =>
+            prev.map((f) => (f.id === fund.id ? saved : f))
+          );
+          if (linkTransactionIds && linkTransactionIds.length > 0) {
+            const idSet = new Set(linkTransactionIds);
+            setTransactions((prev) =>
+              prev.map((tx) =>
+                idSet.has(tx.id) || tx.dedicatedFundId === fund.id
+                  ? { ...tx, dedicatedFundId: saved.id }
+                  : tx
+              )
+            );
+            void syncTransactionFundAssignmentBestEffort(linkTransactionIds, saved.id);
+          }
+        }
+      });
+    }
+    setAuditTriggerVersion((v) => v + 1);
+    showToast(isExisting ? `Updated Dedicated Fund "${fund.name}"` : `Created Dedicated Fund "${fund.name}"`);
+  };
+
+  const handleDeleteDedicatedFund = (fundId: string) => {
+    const target = dedicatedFunds.find((f) => f.id === fundId);
+    const affectedTxIds = transactions
+      .filter((t) => t.dedicatedFundId === fundId)
+      .map((t) => t.id);
+    setDedicatedFunds((prev) => prev.filter((f) => f.id !== fundId));
+    setTransactions((prev) => unlinkTransactionsFromFund(prev, fundId));
+    setAuditTriggerVersion((v) => v + 1);
+    const sb = activeCloudUserId ? getSupabaseClient() : null;
+    if (sb && activeCloudUserId) {
+      void deleteDedicatedFundRow(sb, activeCloudUserId, fundId);
+      if (affectedTxIds.length > 0) {
+        void syncTransactionFundAssignmentBestEffort(affectedTxIds, null);
+      }
+    }
+    showToast(
+      `Deleted Dedicated Fund "${target?.name || 'Fund'}" (${affectedTxIds.length} ${
+        affectedTxIds.length === 1 ? 'transaction' : 'transactions'
+      } unlinked safely)`
+    );
+  };
+
+  const handleLinkTransactionsToFund = (fundId: string, txIds: string[]) => {
+    if (!fundId || txIds.length === 0) return;
+    const idSet = new Set(txIds);
+    setTransactions((prev) =>
+      prev.map((tx) => (idSet.has(tx.id) ? { ...tx, dedicatedFundId: fundId } : tx))
+    );
+    void syncTransactionFundAssignmentBestEffort(txIds, fundId);
+    setAuditTriggerVersion((v) => v + 1);
+    const fundName = dedicatedFunds.find((f) => f.id === fundId)?.name || 'Dedicated Fund';
+    showToast(`Linked ${txIds.length} ${txIds.length === 1 ? 'transaction' : 'transactions'} to ${fundName}`);
+  };
+
+  const handleUnlinkTransactionFromFund = (txId: string) => {
+    setTransactions((prev) =>
+      prev.map((tx) => (tx.id === txId ? { ...tx, dedicatedFundId: undefined } : tx))
+    );
+    void syncTransactionFundAssignmentBestEffort([txId], null);
+    setAuditTriggerVersion((v) => v + 1);
+    showToast('Unlinked transaction from Dedicated Fund');
+  };
+
+  const handleAssignTransactionToFund = (txId: string, fundId: string | undefined) => {
+    setTransactions((prev) =>
+      prev.map((tx) => (tx.id === txId ? { ...tx, dedicatedFundId: fundId || undefined } : tx))
+    );
+    void syncTransactionFundAssignmentBestEffort([txId], fundId || null);
+    setAuditTriggerVersion((v) => v + 1);
+    const fundName = fundId
+      ? dedicatedFunds.find((f) => f.id === fundId)?.name || 'Dedicated Fund'
+      : null;
+    showToast(fundName ? `Assigned transaction to ${fundName}` : 'Removed Dedicated Fund assignment');
+  };
+
+  const handleCreateDedicatedFundFromTransaction = (tx: Transaction) => {
+    setDedicatedFundCreateSeedTx(tx);
+    setSavingsSubTab('dedicated_funds');
+    setActiveTab('optimizer');
+  };
+
+  const handleNavigateToDedicatedFunds = () => {
+    setSavingsSubTab('dedicated_funds');
+    setActiveTab('optimizer');
   };
 
   const handleMergeDuplicatePair = (
@@ -2272,12 +2447,21 @@ export default function App() {
         ? accounts.find((a) => a.id === targetAccountId)
         : undefined;
 
+    const batchFingerprints = buildAccountImportFingerprints({
+      accountName: newAccountSpec?.name,
+      fileName,
+      institutionId: newAccountSpec?.institutionId,
+      accountType: newAccountSpec?.type || existingTargetAcc?.type,
+      mask: newAccountSpec?.mask || existingTargetAcc?.mask,
+    });
+
     if (!existingTargetAcc && newAccountSpec) {
       existingTargetAcc = findMatchingExistingAccount(accounts, {
         name: newAccountSpec.name,
         type: newAccountSpec.type,
         mask: newAccountSpec.mask,
         institutionId: newAccountSpec.institutionId,
+        importFingerprints: batchFingerprints,
       });
     }
 
@@ -2285,6 +2469,9 @@ export default function App() {
     let wasAutoCreated = false;
 
     if (existingTargetAcc) {
+      const mergedFps = Array.from(
+        new Set([...(existingTargetAcc.importFingerprints || []), ...batchFingerprints])
+      );
       targetAcc = existingTargetAcc;
       const reportedBalance =
         typeof metadata?.mostRecentBalance === 'number' &&
@@ -2302,6 +2489,7 @@ export default function App() {
                   ...a,
                   balance: Number(reportedBalance.toFixed(2)),
                   lastSynced: 'Imported just now',
+                  importFingerprints: mergedFps,
                 }
               : a
           )
@@ -2316,7 +2504,7 @@ export default function App() {
             ),
           0
         );
-        if (Math.abs(balanceDelta) > 0) {
+        if (Math.abs(balanceDelta) > 0 || mergedFps.length > (existingTargetAcc.importFingerprints?.length || 0)) {
           setAccounts((prev) =>
             prev.map((a) =>
               a.id === existingTargetAcc.id
@@ -2324,11 +2512,18 @@ export default function App() {
                     ...a,
                     balance: Number((a.balance + balanceDelta).toFixed(2)),
                     lastSynced: 'Imported just now',
+                    importFingerprints: mergedFps,
                   }
                 : a
             )
           );
         }
+      } else if (mergedFps.length > (existingTargetAcc.importFingerprints?.length || 0)) {
+        setAccounts((prev) =>
+          prev.map((a) =>
+            a.id === existingTargetAcc.id ? { ...a, importFingerprints: mergedFps } : a
+          )
+        );
       }
     } else {
       const hint = detectCreditCardImportHint({
@@ -2346,15 +2541,34 @@ export default function App() {
         mask: hint.detectedLast4 || extractAccountLast4(metadata?.accountNumber, fileName),
       };
 
+      const specFingerprints = buildAccountImportFingerprints({
+        accountName: resolvedSpec.name,
+        fileName,
+        institutionId: resolvedSpec.institutionId,
+        accountType: resolvedSpec.type,
+        mask: resolvedSpec.mask,
+      });
+
       const dedupMatch = findMatchingExistingAccount(accounts, {
         name: resolvedSpec.name,
         type: resolvedSpec.type,
         mask: resolvedSpec.mask,
         institutionId: resolvedSpec.institutionId,
+        importFingerprints: specFingerprints,
       });
 
       if (dedupMatch) {
         targetAcc = dedupMatch;
+        const mergedFps = Array.from(
+          new Set([...(dedupMatch.importFingerprints || []), ...specFingerprints])
+        );
+        if (mergedFps.length > (dedupMatch.importFingerprints?.length || 0)) {
+          setAccounts((prev) =>
+            prev.map((a) =>
+              a.id === dedupMatch.id ? { ...a, importFingerprints: mergedFps } : a
+            )
+          );
+        }
       } else {
         wasAutoCreated = true;
         const reportedBalance =
@@ -2408,6 +2622,7 @@ export default function App() {
           subtype: resolvedSpec.subtype,
           balance: initialBalance,
           lastSynced: 'Imported just now',
+          importFingerprints: specFingerprints,
         };
 
         setAccounts((prev) => [...prev, targetAcc]);
@@ -2423,9 +2638,24 @@ export default function App() {
         cleanMerchant: item.cleanMerchant,
         amount: item.amount,
         type: item.type,
+        transactionKind:
+          item.transactionKind ||
+          resolveTransactionKind(
+            {
+              type: item.type,
+              transactionKind: item.transactionKind,
+              category: item.category,
+              isReimbursement: item.isReimbursement,
+              rawDescription: item.rawDescription,
+              cleanMerchant: item.cleanMerchant,
+              accountId: targetAcc.id,
+            },
+            [targetAcc]
+          ),
         category: item.category,
         accountId: targetAcc.id,
         accountName: targetAcc.name,
+        dedicatedFundId: item.dedicatedFundId || undefined,
         ruleApplied: item.matchedByRule,
         isReimbursement: item.isReimbursement ? true : undefined,
         reimbursementNote:
@@ -2537,6 +2767,7 @@ export default function App() {
     setGoals(INITIAL_GOALS);
     setProperties([]);
     setSubscriptions([]);
+    setDedicatedFunds([]);
     setDismissedDuplicatePairs([]);
     setReferralOffers(DEFAULT_PARTNER_REFERRAL_OFFERS);
     setQaBackupSnapshot(null);
@@ -2585,6 +2816,7 @@ export default function App() {
     setGoals([]);
     setProperties([]);
     setSubscriptions([]);
+    setDedicatedFunds([]);
     setDismissedDuplicatePairs([]);
     setQaBackupSnapshot(null);
     setStressTestActive(false);
@@ -2609,6 +2841,7 @@ export default function App() {
       goals,
       properties,
       subscriptions,
+      dedicatedFunds,
       dismissedDuplicatePairs,
       referralOffers,
     };
@@ -2662,6 +2895,7 @@ export default function App() {
       if (Array.isArray(parsed.goals)) setGoals(parsed.goals);
       if (Array.isArray(parsed.properties)) setProperties(parsed.properties);
       if (Array.isArray(parsed.subscriptions)) setSubscriptions(parsed.subscriptions);
+      if (Array.isArray(parsed.dedicatedFunds)) setDedicatedFunds(parsed.dedicatedFunds);
       if (Array.isArray(parsed.dismissedDuplicatePairs)) {
         setDismissedDuplicatePairs(
           parsed.dismissedDuplicatePairs.map((k: string) => normalizeDuplicatePairKey(k))
@@ -3109,6 +3343,7 @@ export default function App() {
                   bills={bills}
                   properties={properties}
                   subscriptions={subscriptions}
+                  dedicatedFunds={dedicatedFunds}
                   paySchedules={paySchedules}
                   plannedCashFlowItems={plannedCashFlowItems}
                   cashFlowSettings={cashFlowSettings}
@@ -3125,6 +3360,7 @@ export default function App() {
                     }
                     setActiveTab(tab);
                   }}
+                  onNavigateToDedicatedFunds={handleNavigateToDedicatedFunds}
                   onOpenBankLink={() => setIsAddAccountModalOpen(true)}
                   onEditAccount={(acc) => setEditingBankAccount(acc)}
                   onDeleteAccount={(acc) => setDeletingBankAccount(acc)}
@@ -3140,6 +3376,7 @@ export default function App() {
                   rules={rules}
                   properties={properties}
                   subscriptions={subscriptions}
+                  dedicatedFunds={dedicatedFunds}
                   importBatchCount={importBatches.length}
                   initialPropertyFilter={transactionPropertyFilter}
                   initialCategoryFilter={transactionCategoryFilter}
@@ -3155,6 +3392,8 @@ export default function App() {
                   onTrackAsSubscription={handleTrackTransactionAsSubscription}
                   onUntrackSubscription={handleUntrackSubscriptionFromTransaction}
                   onViewSubscription={handleViewSubscriptionInTab}
+                  onCreateDedicatedFundFromTransaction={handleCreateDedicatedFundFromTransaction}
+                  onAssignTransactionToFund={handleAssignTransactionToFund}
                   onMergeDuplicatePair={handleMergeDuplicatePair}
                   onDismissDuplicatePair={handleDismissDuplicatePair}
                   onMergeAllExactDuplicates={handleMergeAllExactDuplicates}
@@ -3166,6 +3405,8 @@ export default function App() {
                   budgets={budgets}
                   budgetStatuses={budgetStatuses}
                   transactions={householdTransactions}
+                  accounts={accounts}
+                  dedicatedFunds={dedicatedFunds}
                   goals={goals}
                   rules={rules}
                   onToggleRollover={handleToggleRollover}
@@ -3183,6 +3424,7 @@ export default function App() {
                     setTransactionMonthFilter(month);
                     setActiveTab('transactions');
                   }}
+                  onNavigateToDedicatedFunds={handleNavigateToDedicatedFunds}
                   retroDark={retroDark}
                 />
               )}
@@ -3381,6 +3623,7 @@ export default function App() {
                 <TrendsTab
                   accounts={accounts}
                   transactions={transactions}
+                  dedicatedFunds={dedicatedFunds}
                   properties={properties}
                   retroDark={retroDark}
                 />
@@ -3391,6 +3634,15 @@ export default function App() {
                   accounts={accounts}
                   transactions={transactions}
                   referralOffers={referralOffers}
+                  dedicatedFunds={dedicatedFunds}
+                  activeSubTab={savingsSubTab}
+                  onChangeSubTab={setSavingsSubTab}
+                  initialSeedTransaction={dedicatedFundCreateSeedTx}
+                  onClearSeedTransaction={() => setDedicatedFundCreateSeedTx(null)}
+                  onSaveDedicatedFund={handleSaveDedicatedFund}
+                  onDeleteDedicatedFund={handleDeleteDedicatedFund}
+                  onLinkTransactionsToFund={handleLinkTransactionsToFund}
+                  onUnlinkTransactionFromFund={handleUnlinkTransactionFromFund}
                   onOpenReferralAdmin={() => {
                     setSettingsInitialSection('profile');
                     setOpenPasscodePromptOnSettings(true);
@@ -3525,9 +3777,11 @@ export default function App() {
         rules={rules}
         categories={activeCategories}
         accounts={accounts}
+        dedicatedFunds={dedicatedFunds}
         existingTransactions={transactions}
         importBatchCount={importBatches.length}
         onOpenManageImports={() => setIsManageImportsModalOpen(true)}
+        onRenameAccount={handleRenameAccount}
         onImportTransactions={handleImportStatementTransactions}
       />
 

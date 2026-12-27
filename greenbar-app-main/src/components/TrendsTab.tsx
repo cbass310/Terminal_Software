@@ -15,13 +15,16 @@ import {
   Area,
   Legend,
 } from 'recharts';
-import { Account, PropertyAsset, Transaction } from '../types/finance';
+import { Account, DedicatedFund, PropertyAsset, Transaction } from '../types/finance';
 import {
   compute12MonthNetWorthTimeline,
   formatTrendsAxisCurrency,
   getEffectiveBudgetMonth,
   getTransactionCategoryAmounts,
+  isTransactionExcludedByDedicatedFund,
+  isTransactionNeutralTransferOrPayment,
   normalizeCategoryKey,
+  resolveTransactionKind,
 } from '../utils/financeEngine';
 import { CURRENT_MONTH_PREFIX } from '../utils/demoData';
 import { formatCurrency } from './OverviewTab';
@@ -29,6 +32,7 @@ import { formatCurrency } from './OverviewTab';
 interface TrendsTabProps {
   accounts: Account[];
   transactions: Transaction[];
+  dedicatedFunds?: DedicatedFund[];
   properties?: PropertyAsset[];
   retroDark: boolean;
 }
@@ -58,6 +62,7 @@ const CHART_COLORS_RETRO = [
 export const TrendsTab: React.FC<TrendsTabProps> = ({
   accounts,
   transactions,
+  dedicatedFunds = [],
   properties = [],
   retroDark,
 }) => {
@@ -79,9 +84,11 @@ export const TrendsTab: React.FC<TrendsTabProps> = ({
     const reimbByCat: Record<string, number> = {};
 
     for (const tx of transactions) {
-      if (normalizeCategoryKey(tx.category) === 'transfer') continue;
-      const isReimb = Boolean(tx.isReimbursement);
-      if (tx.type !== 'expense' && !isReimb) continue;
+      if (isTransactionNeutralTransferOrPayment(tx, accounts)) continue;
+      if (isTransactionExcludedByDedicatedFund(tx, dedicatedFunds)) continue;
+      const kind = resolveTransactionKind(tx, accounts);
+      const isReimb = kind === 'refund' || Boolean(tx.isReimbursement);
+      if (kind !== 'expense' && !isReimb) continue;
       if (spendMonthFilter !== 'ALL' && getEffectiveBudgetMonth(tx) !== spendMonthFilter) continue;
 
       const entries = getTransactionCategoryAmounts(tx);

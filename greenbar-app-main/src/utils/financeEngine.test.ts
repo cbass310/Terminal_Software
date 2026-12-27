@@ -767,7 +767,7 @@ test('Transaction-to-budget matching is case-insensitive, maps aliases (timbers/
   const csv = `Account Number,Transaction Description,Transaction Date,Transaction Type,Transaction Amount,Balance
 "Checking 7492","TIMBERS APARTMENT LEASE PMT",12/01/26,Debit,1850.00,4000.00
 "Checking 7492","WORKADA DIRECT DEPOSIT PAYROLL",12/02/26,Credit,3500.00,7500.00
-"Checking 7492","CITI CARD AUTOPAY PMT",12/03/26,Debit,420.00,7080.00
+"Checking 7492","SOFI STUDENT LOAN AUTOPAY PMT",12/03/26,Debit,420.00,7080.00
 "Checking 7492","APPLE STORE MACBOOK PRO",12/04/26,Debit,1299.00,5781.00`;
 
   const parsed = parseStatementTextDeterministically(

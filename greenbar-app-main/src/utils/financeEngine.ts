@@ -3,13 +3,20 @@ import type {
   AssetClass,
   BudgetCategory,
   BudgetComputedStatus,
+  CashAvailabilityBreakdown,
   CircularHealthMetrics,
   ComputedGoalProgress,
+  DedicatedFund,
+  DedicatedFundActivityEntry,
+  DedicatedFundComputedLedger,
+  DetailedTransactionKind,
   FinancialGoal,
   ImportBatchRecord,
   ImportTransactionRole,
+  IncomeCategoryVarianceSummary,
   InvestmentHolding,
   InvestmentTransferSuggestion,
+  LeftToBudgetSummary,
   MembershipSubscription,
   MerchantRule,
   NetWorthBucketOrigin,
@@ -162,21 +169,105 @@ export function matchMerchantRule(
   return null;
 }
 
+export function isBankTransferDescription(
+  rawDescription: string,
+  cleanMerchant = ''
+): boolean {
+  if (isCreditCardPaymentDescription(rawDescription, cleanMerchant)) return false;
+  const combined = `${rawDescription || ''} ${cleanMerchant || ''}`.toUpperCase();
+  return (
+    /\bACH\s+TRANSFER\b/.test(combined) ||
+    /\bONLINE\s+TRANSFER\b/.test(combined) ||
+    /\bINTERNAL\s+TRANSFER\b/.test(combined) ||
+    /\bSAVINGS\s+TRANSFER\b/.test(combined) ||
+    /\bVENMO\s+CASHOUT\b/.test(combined) ||
+    /\bXFER\b/.test(combined) ||
+    /\bTRANSFER\b/.test(combined)
+  );
+}
+
 /**
  * Detects internal bank/card transfers (ACH TRANSFER, ONLINE TRANSFER, XFER, CREDIT CARD AUTOPAY)
- * which must be categorized as "Transfer" (neutral to Budget bars and Monthly Income/Expense totals).
+ * which must remain neutral to Budget bars and Monthly Income/Expense totals.
  */
 export function isInternalTransferDescription(
   rawDescription: string,
   cleanMerchant = ''
 ): boolean {
-  const combined = `${rawDescription || ''} ${cleanMerchant || ''}`.toUpperCase();
   return (
-    combined.includes('ACH TRANSFER') ||
-    combined.includes('ONLINE TRANSFER') ||
-    combined.includes('XFER') ||
-    combined.includes('CREDIT CARD AUTOPAY')
+    isBankTransferDescription(rawDescription, cleanMerchant) ||
+    isCreditCardPaymentDescription(rawDescription, cleanMerchant, false) ||
+    `${rawDescription || ''} ${cleanMerchant || ''}`.toUpperCase().includes('CREDIT CARD AUTOPAY')
   );
+}
+
+/**
+ * Canonical normalizer resolving any new or legacy transaction into one of 6 distinct kinds:
+ * `expense` | `income` | `refund` | `cc_payment` | `transfer_in` | `transfer_out`
+ */
+export function resolveTransactionKind(
+  tx: Pick<
+    Transaction,
+    'type' | 'transactionKind' | 'category' | 'isReimbursement' | 'rawDescription' | 'cleanMerchant' | 'accountId'
+  >,
+  accounts: Array<Pick<Account, 'id' | 'type' | 'subtype'>> = []
+): DetailedTransactionKind {
+  const rawKind = (tx.transactionKind || '').toLowerCase();
+  if (
+    rawKind === 'expense' ||
+    rawKind === 'income' ||
+    rawKind === 'refund' ||
+    rawKind === 'cc_payment' ||
+    rawKind === 'transfer_in' ||
+    rawKind === 'transfer_out'
+  ) {
+    return rawKind;
+  }
+  if (rawKind === 'payment') return 'cc_payment';
+  if (rawKind === 'transfer') {
+    return tx.type === 'expense' ? 'transfer_out' : 'transfer_in';
+  }
+  if (tx.isReimbursement) return 'refund';
+
+  const catNorm = normalizeCategoryKey(tx.category || '');
+  if (
+    catNorm === 'transfer' ||
+    catNorm === 'cc payment' ||
+    catNorm === 'credit card payment' ||
+    catNorm === 'payment'
+  ) {
+    const linkedAcc = accounts.find((a) => a.id === tx.accountId);
+    if (
+      isCreditCardPaymentDescription(tx.rawDescription, tx.cleanMerchant) ||
+      (linkedAcc && (linkedAcc.type === 'credit' || linkedAcc.subtype === 'credit_card'))
+    ) {
+      return 'cc_payment';
+    }
+    return tx.type === 'expense' ? 'transfer_out' : 'transfer_in';
+  }
+
+  return tx.type === 'income' ? 'income' : 'expense';
+}
+
+export function isTransactionNeutralTransferOrPayment(
+  tx: Pick<
+    Transaction,
+    'type' | 'transactionKind' | 'category' | 'isReimbursement' | 'rawDescription' | 'cleanMerchant' | 'accountId'
+  >,
+  accounts: Array<Pick<Account, 'id' | 'type' | 'subtype'>> = []
+): boolean {
+  const kind = resolveTransactionKind(tx, accounts);
+  return kind === 'cc_payment' || kind === 'transfer_in' || kind === 'transfer_out';
+}
+
+export function isTransactionExcludedByDedicatedFund(
+  tx: Pick<Transaction, 'dedicatedFundId'>,
+  dedicatedFunds: DedicatedFund[] = []
+): boolean {
+  if (!tx.dedicatedFundId || dedicatedFunds.length === 0) return false;
+  const fund = dedicatedFunds.find((f) => f.id === tx.dedicatedFundId);
+  if (!fund || fund.isArchived) return false;
+  return fund.excludeFromGeneralBudget !== false;
 }
 
 export interface PreinstalledBudgetSubcategory {
@@ -215,7 +306,7 @@ export const PREINSTALLED_BUDGET_GROUPS: PreinstalledBudgetGroup[] = [
         icon: 'dollar',
         kind: 'income',
         aliases: ['other income', 'bonus', 'dividend', 'interest'],
-        keywords: ['DIVIDEND', 'INTEREST PAYMENT', 'BONUS', 'REFUND', 'REIMBURSEMENT', 'VENMO CASHOUT'],
+        keywords: ['DIVIDEND', 'INTEREST PAYMENT', 'BONUS', 'REFUND', 'REIMBURSEMENT'],
       },
     ],
   },
@@ -1416,13 +1507,15 @@ export function getMatchingTransactionsForBudget(
   budget: BudgetCategory,
   allBudgets: BudgetCategory[],
   transactions: Transaction[],
-  monthPrefix: string
+  monthPrefix: string,
+  dedicatedFunds: DedicatedFund[] = []
 ): Array<{ transaction: Transaction; matchedAmount: number }> {
   const results: Array<{ transaction: Transaction; matchedAmount: number }> = [];
 
   for (const tx of transactions) {
     if (getEffectiveBudgetMonth(tx) !== monthPrefix) continue;
-    if (normalizeCategoryKey(tx.category) === 'transfer') continue;
+    if (isTransactionNeutralTransferOrPayment(tx)) continue;
+    if (isTransactionExcludedByDedicatedFund(tx, dedicatedFunds)) continue;
 
     const entries = getTransactionCategoryAmounts(tx);
     let matchedAmountForTx = 0;
@@ -1466,7 +1559,8 @@ export function getUnbudgetedTransactionsForMonth(
   budgets: BudgetCategory[],
   transactions: Transaction[],
   monthPrefix: string,
-  hiddenCategories: string[] = []
+  hiddenCategories: string[] = [],
+  dedicatedFunds: DedicatedFund[] = []
 ): {
   unbudgetedExpenseCategories: UnbudgetedCategorySummary[];
   unbudgetedIncomeCategories: UnbudgetedCategorySummary[];
@@ -1484,7 +1578,8 @@ export function getUnbudgetedTransactionsForMonth(
 
   for (const tx of transactions) {
     if (getEffectiveBudgetMonth(tx) !== monthPrefix) continue;
-    if (normalizeCategoryKey(tx.category) === 'transfer') continue;
+    if (isTransactionNeutralTransferOrPayment(tx)) continue;
+    if (isTransactionExcludedByDedicatedFund(tx, dedicatedFunds)) continue;
 
     const entries = getTransactionCategoryAmounts(tx);
     for (const entry of entries) {
@@ -1653,7 +1748,8 @@ export function computeCategoryMonthRollover(
   categoryOrBudget: BudgetCategory | string,
   targetMonth: string,
   transactions: Transaction[],
-  budgets: BudgetCategory[]
+  budgets: BudgetCategory[],
+  dedicatedFunds: DedicatedFund[] = []
 ): CategoryMonthRolloverResult {
   const matchedBudget =
     typeof categoryOrBudget === 'string'
@@ -1709,7 +1805,8 @@ export function computeCategoryMonthRollover(
   let earliestPriorTxMonth: string | null = null;
 
   for (const tx of transactions) {
-    if (normalizeCategoryKey(tx.category) === 'transfer') continue;
+    if (isTransactionNeutralTransferOrPayment(tx)) continue;
+    if (isTransactionExcludedByDedicatedFund(tx, dedicatedFunds)) continue;
     const effMonth = getEffectiveBudgetMonth(tx);
     if (!/^\d{4}-\d{2}$/.test(effMonth) || effMonth > targetMonth) continue;
 
@@ -1862,12 +1959,19 @@ export function computeBudgetStatuses(
   budgets: BudgetCategory[],
   transactions: Transaction[],
   currentMonthPrefix: string, // e.g., "2026-12"
-  _previousMonthPrefix?: string // retained for API compatibility; chronological walk computes all prior months
+  _previousMonthPrefix?: string, // retained for API compatibility; chronological walk computes all prior months
+  dedicatedFunds: DedicatedFund[] = []
 ): BudgetComputedStatus[] {
   return budgets.map((rawBudget) => {
     const b = normalizeBudgetCategory(rawBudget);
     const meta = getBudgetCategoryMeta(b.category, b.group, b.icon, b.kind);
-    const calc = computeCategoryMonthRollover(b, currentMonthPrefix, transactions, budgets);
+    const calc = computeCategoryMonthRollover(
+      b,
+      currentMonthPrefix,
+      transactions,
+      budgets,
+      dedicatedFunds
+    );
 
     const spent = calc.netSpent;
     const rawNetSpent = calc.rawNetSpent;
@@ -1932,13 +2036,15 @@ export function computeBudgetStatuses(
 export function computeMonthlySpendingComparison(
   transactions: Transaction[],
   currentMonthPrefix: string,
-  previousMonthPrefix: string
+  previousMonthPrefix: string,
+  dedicatedFunds: DedicatedFund[] = []
 ): Array<{ day: string; dayNum: number; thisMonth: number; lastMonth: number }> {
   const thisMonthDaily = new Array(32).fill(0);
   const lastMonthDaily = new Array(32).fill(0);
 
   for (const tx of transactions) {
-    if (normalizeCategoryKey(tx.category) === 'transfer') continue;
+    if (isTransactionNeutralTransferOrPayment(tx)) continue;
+    if (isTransactionExcludedByDedicatedFund(tx, dedicatedFunds)) continue;
     const isReimb = Boolean(tx.isReimbursement);
     if (tx.type !== 'expense' && !isReimb) continue;
 
@@ -2606,13 +2712,25 @@ export function parseCSVStatementLinesLocally(
  */
 export function isCreditCardPaymentDescription(
   rawDescription: string,
-  cleanMerchant = ''
+  cleanMerchant = '',
+  includeGenericPatterns = true
 ): boolean {
   const combined = `${rawDescription || ''} ${cleanMerchant || ''}`.toUpperCase();
-  return (
+  const explicitCcPayment =
+    /\bAMEX\s+E-?PAYMENT\b/.test(combined) ||
+    /\bCHASE\s+CREDIT\s+CRD\b/.test(combined) ||
+    /\bCAPITAL\s+ONE\s+(?:MOBILE\s+)?PMT\b/.test(combined) ||
+    /\bCITI\s*(?:CARD\s+)?AUTOPAY\b/.test(combined) ||
+    /\bDISCOVER\s+E-?PAYMENT\b/.test(combined) ||
+    /\bCARD\s+(?:PAYMENT|PMT)\b/.test(combined) ||
     /\bPAYMENT\s*[-–—]?\s*THANK\s*YOU\b/.test(combined) ||
     /\bTHANK\s*YOU\s*[-–—]?\s*PAYMENT\b/.test(combined) ||
     /\bPMT\s*[-–—]?\s*THANK\s*YOU\b/.test(combined) ||
+    /\bPAYMENT\s+RECEIVED\b/.test(combined) ||
+    /\bCREDIT\s+CARD\s+PAYMENT\b/.test(combined);
+  if (explicitCcPayment) return true;
+  if (!includeGenericPatterns) return false;
+  return (
     /\bONLINE\s+(?:ACH\s+)?PAYMENT\b/.test(combined) ||
     /\bAUTOMATIC\s+PAYMENT\b/.test(combined) ||
     /\bMOBILE\s+PAYMENT\b/.test(combined) ||
@@ -2620,9 +2738,7 @@ export function isCreditCardPaymentDescription(
     /\bAUTOPAY\b/.test(combined) ||
     /\bE-?PAYMENT\b/.test(combined) ||
     /\bWEB\s+PAYMENT\b/.test(combined) ||
-    /\bELECTRONIC\s+PAYMENT\b/.test(combined) ||
-    /\bPAYMENT\s+RECEIVED\b/.test(combined) ||
-    /\bCREDIT\s+CARD\s+PAYMENT\b/.test(combined)
+    /\bELECTRONIC\s+PAYMENT\b/.test(combined)
   );
 }
 
@@ -2749,14 +2865,39 @@ export function setParsedImportItemRole(
   const isIncomeOrTransferCat = (cat: string) =>
     normalizeCategoryKey(cat) === 'transfer' || getBudgetCategoryMeta(cat).kind === 'income';
 
-  if (nextRole === 'payment') {
+  if (nextRole === 'payment' || nextRole === 'cc_payment') {
     return {
       ...item,
-      type: 'income',
+      type: item.type === 'expense' && item.transactionKind !== 'expense' ? 'expense' : 'income',
+      transactionKind: 'cc_payment',
       category: 'Transfer',
       isReimbursement: undefined,
       reimbursementNote: undefined,
-      importRole: 'payment',
+      importRole: nextRole,
+    };
+  }
+
+  if (nextRole === 'transfer_in') {
+    return {
+      ...item,
+      type: 'income',
+      transactionKind: 'transfer_in',
+      category: 'Transfer',
+      isReimbursement: undefined,
+      reimbursementNote: undefined,
+      importRole: 'transfer_in',
+    };
+  }
+
+  if (nextRole === 'transfer_out' || nextRole === 'transfer') {
+    return {
+      ...item,
+      type: 'expense',
+      transactionKind: 'transfer_out',
+      category: 'Transfer',
+      isReimbursement: undefined,
+      reimbursementNote: undefined,
+      importRole: nextRole === 'transfer' ? 'transfer' : 'transfer_out',
     };
   }
 
@@ -2767,6 +2908,7 @@ export function setParsedImportItemRole(
     return {
       ...item,
       type: 'income',
+      transactionKind: 'refund',
       category: resolvedCategory,
       isReimbursement: true,
       reimbursementNote: item.reimbursementNote || 'Credit card refund',
@@ -2782,6 +2924,7 @@ export function setParsedImportItemRole(
     return {
       ...item,
       type: 'income',
+      transactionKind: 'income',
       category: resolvedCategory,
       isReimbursement: undefined,
       reimbursementNote: undefined,
@@ -2796,6 +2939,7 @@ export function setParsedImportItemRole(
   return {
     ...item,
     type: 'expense',
+    transactionKind: 'expense',
     category: resolvedCategory,
     isReimbursement: undefined,
     reimbursementNote: undefined,
@@ -2804,7 +2948,7 @@ export function setParsedImportItemRole(
 }
 
 /**
- * Inverts every non-payment row in a statement import preview between `expense` and `refund`
+ * Inverts every non-payment/non-transfer row in a statement import preview between `expense` and `refund`
  * (keeping CC Payments / Transfers intact).
  */
 export function flipParsedImportItemsChargesAndRefunds(
@@ -2822,7 +2966,13 @@ export function flipParsedImportItemsChargesAndRefunds(
         ? 'refund'
         : 'expense');
 
-    if (currentRole === 'payment') {
+    if (
+      currentRole === 'payment' ||
+      currentRole === 'cc_payment' ||
+      currentRole === 'transfer' ||
+      currentRole === 'transfer_in' ||
+      currentRole === 'transfer_out'
+    ) {
       return item;
     }
 
@@ -2857,6 +3007,7 @@ export function parseStatementTextDeterministically(
     cleanMerchant: string;
     amount: number;
     type: 'expense' | 'income';
+    transactionKind?: DetailedTransactionKind;
     category: string;
     matchedByRule: boolean;
     knownMerchant: boolean;
@@ -3239,6 +3390,7 @@ export function parseStatementTextDeterministically(
     cleanMerchant: string;
     amount: number;
     type: 'expense' | 'income';
+    transactionKind?: DetailedTransactionKind;
     category: string;
     matchedByRule: boolean;
     knownMerchant: boolean;
@@ -3266,12 +3418,17 @@ export function parseStatementTextDeterministically(
 
     const fallbackClean = cleanRawMerchantName(rawDescription);
     const ruleHit = matchMerchantRule(rawDescription, fallbackClean, rules);
-    const isInternalTransfer =
-      isInternalTransferDescription(rawDescription, fallbackClean) ||
-      ruleHit?.category === 'Transfer';
-    const isCcPaymentKeyword = isCreditCardPaymentDescription(rawDescription, fallbackClean);
+    const isCcPaymentKeyword = isCreditCardPaymentDescription(
+      rawDescription,
+      fallbackClean,
+      isCreditCardImport
+    );
     const isCcPayment =
-      isCreditCardImport && (explicitType === 'payment' || isCcPaymentKeyword);
+      isCcPaymentKeyword || (isCreditCardImport && explicitType === 'payment');
+    const isBankTransfer =
+      !isCcPayment &&
+      (isBankTransferDescription(rawDescription, fallbackClean) || ruleHit?.category === 'Transfer');
+    const isInternalTransfer = isCcPayment || isBankTransfer;
     const isRefundCue =
       /\b(merchant\s+credit|statement\s+credit|refund|return|cashback|rebate|reversal|credit\s+adj)\b/i.test(
         rawDescription
@@ -3279,7 +3436,6 @@ export function parseStatementTextDeterministically(
 
     const hasIncomeKeyword =
       !isInternalTransfer &&
-      !isCcPayment &&
       /\b(workada|paycheck|payroll|direct\s+dep|ach\s+deposit|ach\s+credit|salary|dividend|refund|interest\s+payment)\b/i.test(
         rawDescription
       );
@@ -3288,21 +3444,30 @@ export function parseStatementTextDeterministically(
     let isReimbursement = false;
     let reimbursementNote: string | undefined;
     let importRole: ImportTransactionRole = 'expense';
+    let transactionKind: DetailedTransactionKind = 'expense';
 
     if (isCcPayment) {
-      // Credit Card bill payment: neutral Transfer, reduces CC balance owed
-      type = 'income';
-      importRole = 'payment';
-      isReimbursement = false;
-    } else if (isInternalTransfer) {
-      importRole = 'payment';
-      if (explicitType === 'credit') {
+      // Credit Card bill payment: neutral Transfer, reduces CC balance on card or cash on checking
+      if (isCreditCardImport) {
         type = 'income';
-      } else if (explicitType === 'debit') {
-        type = 'expense';
+      } else if (explicitType === 'credit' || isCrSuffix || (hasExplicitPlus && !hasExplicitMinus)) {
+        type = 'income';
       } else {
-        type = hasExplicitPlus && !hasExplicitMinus ? 'income' : 'expense';
+        type = 'expense';
       }
+      importRole = 'payment';
+      transactionKind = 'cc_payment';
+      isReimbursement = false;
+    } else if (isBankTransfer) {
+      const isInflow =
+        explicitType === 'credit' ||
+        isCrSuffix ||
+        (hasExplicitPlus && !hasExplicitMinus) ||
+        (!hasExplicitMinus && /\b(cashout|from\s+savings)\b/i.test(rawDescription));
+      type = isInflow ? 'income' : 'expense';
+      importRole = isInflow ? 'transfer_in' : 'transfer_out';
+      transactionKind = isInflow ? 'transfer_in' : 'transfer_out';
+      isReimbursement = false;
     } else if (isCreditCardImport) {
       // Credit Card row (non-payment): classify as Expense vs Merchant Refund/Credit
       let isRefund = false;
@@ -3336,10 +3501,12 @@ export function parseStatementTextDeterministically(
         isReimbursement = true;
         reimbursementNote = 'Credit card refund';
         importRole = 'refund';
+        transactionKind = 'refund';
       } else {
         type = 'expense';
         isReimbursement = false;
         importRole = 'expense';
+        transactionKind = 'expense';
       }
     } else {
       // Standard Bank / Checking / Savings / Brokerage account
@@ -3348,26 +3515,33 @@ export function parseStatementTextDeterministically(
         isReimbursement = true;
         reimbursementNote = 'Refund / Credit';
         importRole = 'refund';
+        transactionKind = 'refund';
       } else if (explicitType === 'debit' || isDrSuffix) {
         type = 'expense';
         importRole = 'expense';
+        transactionKind = 'expense';
       } else if (explicitType === 'credit' || isCrSuffix) {
         type = 'income';
         importRole = 'income';
+        transactionKind = 'income';
       } else if (pdfSection === 'credits') {
         type = 'income';
         isReimbursement = true;
         reimbursementNote = 'Refund / Credit';
         importRole = 'refund';
+        transactionKind = 'refund';
       } else if (hasExplicitMinus) {
         type = 'expense';
         importRole = 'expense';
+        transactionKind = 'expense';
       } else if (hasExplicitPlus || hasIncomeKeyword || ruleHit?.category === 'Income') {
         type = 'income';
         importRole = 'income';
+        transactionKind = 'income';
       } else {
         type = 'expense';
         importRole = 'expense';
+        transactionKind = 'expense';
       }
     }
 
@@ -3380,7 +3554,7 @@ export function parseStatementTextDeterministically(
     const categoryInferenceType: 'expense' | 'income' = isReimbursement ? 'expense' : type;
 
     const category =
-      isCcPayment || isInternalTransfer
+      isInternalTransfer
         ? 'Transfer'
         : ruleHit
         ? ruleHit.category
@@ -3392,7 +3566,6 @@ export function parseStatementTextDeterministically(
     const knownMerchant =
       Boolean(ruleHit) ||
       isInternalTransfer ||
-      isCcPayment ||
       hasIncomeKeyword ||
       Boolean(matchedExplicitCategory) ||
       hasKnownMerchantKeyword(rawDescription, cleanMerchant);
@@ -3407,6 +3580,7 @@ export function parseStatementTextDeterministically(
       cleanMerchant,
       amount,
       type,
+      transactionKind,
       category,
       matchedByRule: Boolean(ruleHit),
       knownMerchant,
@@ -3454,7 +3628,8 @@ export function computeCircularHealthMetrics(
   accounts: Account[],
   transactions: Transaction[],
   budgetStatuses: BudgetComputedStatus[],
-  currentMonthPrefix: string
+  currentMonthPrefix: string,
+  dedicatedFunds: DedicatedFund[] = []
 ): CircularHealthMetrics {
   const totalBudgetCategories = budgetStatuses.length;
   const categoriesUnderLimit = budgetStatuses.filter((b) => b.percentUsed <= 100).length;
@@ -3467,13 +3642,14 @@ export function computeCircularHealthMetrics(
   let grossMonthlyExpenses = 0;
   let monthlyReimbursements = 0;
   for (const tx of transactions) {
-    if (getEffectiveBudgetMonth(tx) !== currentMonthPrefix || normalizeCategoryKey(tx.category) === 'transfer') {
-      continue;
-    }
+    if (getEffectiveBudgetMonth(tx) !== currentMonthPrefix) continue;
+    if (isTransactionNeutralTransferOrPayment(tx, accounts)) continue;
+    if (isTransactionExcludedByDedicatedFund(tx, dedicatedFunds)) continue;
     const amt = Number.isFinite(tx.amount) ? tx.amount : 0;
-    if (tx.isReimbursement) {
+    const kind = resolveTransactionKind(tx, accounts);
+    if (kind === 'refund' || tx.isReimbursement) {
       monthlyReimbursements += amt;
-    } else if (tx.type === 'income') {
+    } else if (kind === 'income') {
       monthlyIncome += amt;
     } else {
       grossMonthlyExpenses += amt;
@@ -4870,11 +5046,12 @@ export function computeTransactionsMonthlySummary(transactions: Transaction[]): 
   let reimbursements = 0;
 
   for (const tx of transactions) {
-    if (normalizeCategoryKey(tx.category) === 'transfer') continue;
+    if (isTransactionNeutralTransferOrPayment(tx)) continue;
     const amt = Number.isFinite(tx.amount) ? tx.amount : 0;
-    if (tx.isReimbursement) {
+    const kind = resolveTransactionKind(tx);
+    if (kind === 'refund' || tx.isReimbursement) {
       reimbursements += amt;
-    } else if (tx.type === 'income') {
+    } else if (kind === 'income') {
       totalInflow += amt;
     } else {
       grossOutflow += amt;
@@ -5413,8 +5590,21 @@ export function findMatchingExistingAccount(
     type: Account['type'];
     mask?: string;
     institutionId?: string;
+    importFingerprints?: string[];
   }
 ): Account | undefined {
+  const candidateFps = new Set(
+    (candidate.importFingerprints || []).map((f) => f.trim().toLowerCase()).filter(Boolean)
+  );
+  if (candidateFps.size > 0) {
+    const fpMatch = accounts.find((acc) => {
+      if (acc.type !== candidate.type) return false;
+      const existingFps = acc.importFingerprints || [];
+      return existingFps.some((fp) => candidateFps.has(fp.trim().toLowerCase()));
+    });
+    if (fpMatch) return fpMatch;
+  }
+
   const normName = normalizeAccountMatchToken(candidate.name);
   const cleanMask = (candidate.mask || '').replace(/\D/g, '').slice(-4);
   const hasRealMask = cleanMask.length === 4 && cleanMask !== '0000';
@@ -5690,7 +5880,285 @@ export function moveTransactionsToAccountInState(params: {
   };
 }
 
+/**
+ * Generates stable normalized fingerprint tokens for an imported CSV/PDF source so
+ * renaming an imported account preserves matching for subsequent statement imports.
+ */
+export function buildAccountImportFingerprints(params: {
+  accountName?: string;
+  fileName?: string;
+  institutionId?: string;
+  accountType?: Account['type'];
+  mask?: string;
+}): string[] {
+  const tokens = new Set<string>();
+  const acctType = params.accountType || 'checking';
+  const cleanMask = (params.mask || '').replace(/\D/g, '').slice(-4);
+  const hasRealMask = cleanMask.length === 4 && cleanMask !== '0000';
+  const inst = (params.institutionId || '').trim().toLowerCase();
 
+  if (inst && !inst.startsWith('generic_') && hasRealMask) {
+    tokens.add(`inst:${inst}|type:${acctType}|last4:${cleanMask}`);
+  }
+  if (inst && !inst.startsWith('generic_')) {
+    tokens.add(`inst:${inst}|type:${acctType}`);
+  }
+  const normAccountName = normalizeAccountMatchToken(params.accountName || '');
+  if (normAccountName) {
+    tokens.add(`name:${normAccountName}|type:${acctType}`);
+  }
+  if (params.fileName) {
+    const cleanedFileStem = params.fileName
+      .replace(/\.(csv|pdf|txt|ofx|qfx)$/i, '')
+      .replace(/\b(20\d{2}|19\d{2}|\d{1,2}[-_/]\d{1,2}(?:[-_/]\d{2,4})?)\b/g, ' ')
+      .replace(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b/gi, ' ');
+    const normStem = normalizeAccountMatchToken(cleanedFileStem);
+    if (normStem && normStem.length >= 3) {
+      tokens.add(`file:${normStem}|type:${acctType}`);
+    }
+  }
+  return Array.from(tokens);
+}
 
+/**
+ * Computes positive-framed Income category variance (`actual - planned`):
+ * - Earning above planned is an Income Overage (+$X extra), NOT a negative deficit.
+ * - Earning below planned shows remaining expected income ($X expected).
+ */
+export function computeIncomeCategoryVariance(
+  planned: number,
+  actual: number
+): IncomeCategoryVarianceSummary {
+  const plannedClean = Number((Number.isFinite(planned) ? planned : 0).toFixed(2));
+  const actualClean = Number((Number.isFinite(actual) ? actual : 0).toFixed(2));
+  const variance = Number((actualClean - plannedClean).toFixed(2));
+  const isOverage = variance > 0;
+  const extraAmount = isOverage ? variance : 0;
+  const expectedRemaining = variance < 0 ? Number(Math.abs(variance).toFixed(2)) : 0;
+  const rawProgress =
+    plannedClean > 0 ? (actualClean / plannedClean) * 100 : actualClean > 0 ? 100 : 0;
+  const progressPercent = Number(Math.max(0, Math.min(100, rawProgress)).toFixed(1));
 
+  return {
+    planned: plannedClean,
+    actual: actualClean,
+    variance,
+    isOverage,
+    extraAmount,
+    expectedRemaining,
+    progressPercent,
+  };
+}
+
+/**
+ * Computes Budget tab `Left to Budget` summary:
+ * - `extraIncome = Math.max(0, actualGeneralIncome - plannedIncome)`
+ * - `effectiveBudgetIncome = Math.max(plannedIncome, actualGeneralIncome)`
+ * - `leftToBudget = effectiveBudgetIncome - totalPlannedExpenses`
+ * Excludes neutral CC payments/transfers and transactions assigned to general-budget-excluded Dedicated Funds.
+ */
+export function computeLeftToBudgetSummary(params: {
+  budgets: BudgetCategory[];
+  budgetStatuses?: BudgetComputedStatus[];
+  transactions: Transaction[];
+  monthPrefix: string;
+  goals?: FinancialGoal[];
+  dedicatedFunds?: DedicatedFund[];
+  accounts?: Account[];
+}): LeftToBudgetSummary {
+  const {
+    budgets,
+    budgetStatuses,
+    transactions,
+    monthPrefix,
+    goals = [],
+    dedicatedFunds = [],
+    accounts = [],
+  } = params;
+
+  const isIncomeBudget = (b: BudgetCategory) =>
+    getBudgetCategoryMeta(b.category, b.group, b.icon, b.kind).kind === 'income';
+
+  const plannedIncome = Number(
+    (budgetStatuses
+      ? budgetStatuses
+          .filter((b) => b.kind === 'income')
+          .reduce((sum, b) => sum + (Number.isFinite(b.baseLimit) ? b.baseLimit : 0), 0)
+      : budgets
+          .filter(isIncomeBudget)
+          .reduce((sum, b) => sum + (Number.isFinite(b.monthlyLimit) ? b.monthlyLimit : 0), 0)
+    ).toFixed(2)
+  );
+
+  const totalPlannedExpenses = Number(
+    (budgetStatuses
+      ? budgetStatuses
+          .filter((b) => b.kind !== 'income')
+          .reduce((sum, b) => sum + (Number.isFinite(b.baseLimit) ? b.baseLimit : 0), 0)
+      : budgets
+          .filter((b) => !isIncomeBudget(b))
+          .reduce((sum, b) => sum + (Number.isFinite(b.monthlyLimit) ? b.monthlyLimit : 0), 0)
+    ).toFixed(2)
+  );
+
+  let actualGeneralIncomeRaw = 0;
+  for (const tx of transactions) {
+    if (getEffectiveBudgetMonth(tx) !== monthPrefix) continue;
+    if (isTransactionNeutralTransferOrPayment(tx, accounts)) continue;
+    if (isTransactionExcludedByDedicatedFund(tx, dedicatedFunds)) continue;
+
+    if (tx.splits && tx.splits.length > 0) {
+      for (const s of tx.splits) {
+        if (tx.isReimbursement || normalizeCategoryKey(s.category) === 'transfer') continue;
+        if (tx.type === 'income' && resolveTransactionKind(tx, accounts) === 'income') {
+          actualGeneralIncomeRaw += Number.isFinite(s.amount) ? s.amount : 0;
+        }
+      }
+    } else if (resolveTransactionKind(tx, accounts) === 'income') {
+      actualGeneralIncomeRaw += Number.isFinite(tx.amount) ? tx.amount : 0;
+    }
+  }
+
+  const actualGeneralIncome = Number(actualGeneralIncomeRaw.toFixed(2));
+  const extraIncome = Math.max(0, Number((actualGeneralIncome - plannedIncome).toFixed(2)));
+  const effectiveBudgetIncome = Number(Math.max(plannedIncome, actualGeneralIncome).toFixed(2));
+  const leftToBudget = Number((effectiveBudgetIncome - totalPlannedExpenses).toFixed(2));
+  const goalContributions = Number(
+    goals
+      .reduce((sum, g) => sum + (Number.isFinite(g.monthlyContribution) ? g.monthlyContribution : 0), 0)
+      .toFixed(2)
+  );
+  const leftToBudgetAfterGoals = Number((leftToBudget - goalContributions).toFixed(2));
+
+  return {
+    plannedIncome,
+    actualGeneralIncome,
+    extraIncome,
+    effectiveBudgetIncome,
+    totalPlannedExpenses,
+    goalContributions,
+    leftToBudget,
+    leftToBudgetAfterGoals,
+  };
+}
+
+/**
+ * Computes all-time cumulative balances and chronological activity ledgers for all Dedicated Funds.
+ * Never resets at month or calendar-year boundaries.
+ */
+export function computeDedicatedFundLedgers(
+  funds: DedicatedFund[],
+  transactions: Transaction[],
+  accounts: Account[] = []
+): DedicatedFundComputedLedger[] {
+  return funds.map((fund) => {
+    let totalFunded = 0;
+    let totalSpent = 0;
+    let totalRefunded = 0;
+    const activity: DedicatedFundActivityEntry[] = [];
+
+    for (const tx of transactions) {
+      if (tx.dedicatedFundId !== fund.id) continue;
+      const amt = Number.isFinite(tx.amount) ? Math.abs(tx.amount) : 0;
+      const kind = resolveTransactionKind(tx, accounts);
+
+      let role: DedicatedFundActivityEntry['role'];
+      let signedDelta = 0;
+
+      if (kind === 'refund' || tx.isReimbursement) {
+        role = 'refund';
+        signedDelta = amt;
+        totalRefunded += amt;
+      } else if (kind === 'income' || kind === 'transfer_in') {
+        role = 'deposit';
+        signedDelta = amt;
+        totalFunded += amt;
+      } else if (kind === 'expense' || kind === 'transfer_out') {
+        role = 'expense';
+        signedDelta = -amt;
+        totalSpent += amt;
+      } else {
+        // Fallback for any custom/cc_payment link
+        if (tx.type === 'income') {
+          role = 'deposit';
+          signedDelta = amt;
+          totalFunded += amt;
+        } else {
+          role = 'expense';
+          signedDelta = -amt;
+          totalSpent += amt;
+        }
+      }
+
+      activity.push({
+        transaction: tx,
+        role,
+        signedDelta: Number(signedDelta.toFixed(2)),
+      });
+    }
+
+    activity.sort((a, b) => b.transaction.date.localeCompare(a.transaction.date));
+
+    const cleanFunded = Number(totalFunded.toFixed(2));
+    const cleanSpent = Number(totalSpent.toFixed(2));
+    const cleanRefunded = Number(totalRefunded.toFixed(2));
+    const availableBalance = Number((cleanFunded - cleanSpent + cleanRefunded).toFixed(2));
+    const targetAmount =
+      typeof fund.targetAmount === 'number' && Number.isFinite(fund.targetAmount) && fund.targetAmount > 0
+        ? fund.targetAmount
+        : null;
+    const targetProgressPercent = targetAmount
+      ? Number(Math.max(0, Math.min(100, (availableBalance / targetAmount) * 100)).toFixed(1))
+      : null;
+
+    return {
+      fund,
+      totalFunded: cleanFunded,
+      totalSpent: cleanSpent,
+      totalRefunded: cleanRefunded,
+      availableBalance,
+      targetProgressPercent,
+      linkedTransactionCount: activity.length,
+      activity,
+    };
+  });
+}
+
+/**
+ * Computes Total Cash vs. Reserved in Dedicated Funds vs. Available for General Spending.
+ */
+export function computeCashAvailabilityBreakdown(
+  accounts: Account[],
+  dedicatedFunds: DedicatedFund[],
+  transactions: Transaction[]
+): CashAvailabilityBreakdown {
+  const { cashTotal } = calculateNetWorth(accounts);
+  const ledgers = computeDedicatedFundLedgers(dedicatedFunds, transactions, accounts);
+  const reservedRaw = ledgers
+    .filter((l) => !l.fund.isArchived && l.fund.excludeFromGeneralBudget !== false)
+    .reduce((sum, l) => sum + Math.max(0, l.availableBalance), 0);
+
+  const totalCash = Number(cashTotal.toFixed(2));
+  const totalReservedFunds = Number(reservedRaw.toFixed(2));
+  const availableForGeneralSpending = Number((totalCash - totalReservedFunds).toFixed(2));
+
+  return {
+    totalCash,
+    totalReservedFunds,
+    availableForGeneralSpending,
+  };
+}
+
+/**
+ * Safely unlinks all transactions referencing a deleted Dedicated Fund without deleting the transactions.
+ */
+export function unlinkTransactionsFromFund(
+  transactions: Transaction[],
+  fundId: string
+): Transaction[] {
+  if (!fundId) return transactions;
+  return transactions.map((tx) =>
+    tx.dedicatedFundId === fundId ? { ...tx, dedicatedFundId: undefined } : tx
+  );
+}
 

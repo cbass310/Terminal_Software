@@ -21,6 +21,7 @@ import {
 import {
   Account,
   BankSyncProvider,
+  DedicatedFund,
   ImportTransactionRole,
   InvestmentHolding,
   MerchantRule,
@@ -47,6 +48,7 @@ import {
   normalizeCategoryKey,
   parseRfc4180CsvRows,
   parseStatementTextDeterministically,
+  resolveTransactionKind,
   setParsedImportItemRole,
 } from '../utils/financeEngine';
 import { SAMPLE_BROKERAGE_CSV, SAMPLE_STATEMENT_CSV } from '../utils/demoData';
@@ -719,9 +721,11 @@ interface StatementDropModalProps {
   rules: MerchantRule[];
   categories: string[];
   accounts: Account[];
+  dedicatedFunds?: DedicatedFund[];
   existingTransactions: Transaction[];
   importBatchCount?: number;
   onOpenManageImports?: () => void;
+  onRenameAccount?: (accountId: string, nextName: string) => void;
   onImportTransactions: (
     items: ParsedStatementItem[],
     targetAccountId: string,
@@ -740,9 +744,11 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
   rules,
   categories,
   accounts,
+  dedicatedFunds = [],
   existingTransactions,
   importBatchCount = 0,
   onOpenManageImports,
+  onRenameAccount,
   onImportTransactions,
 }) => {
   const [rawText, setRawText] = useState('');
@@ -758,6 +764,9 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
   const [targetAccountId, setTargetAccountId] = useState(
     accounts[0]?.id || AUTO_CREATE_ACCOUNT_ID
   );
+  const [editingExistingAccountName, setEditingExistingAccountName] = useState(false);
+  const [existingRenameVal, setExistingRenameVal] = useState('');
+  const [importDedicatedFundId, setImportDedicatedFundId] = useState('');
   const [newInstitutionId, setNewInstitutionId] = useState('generic_checking');
   const [newAccountName, setNewAccountName] = useState('');
   const [newAccountCategory, setNewAccountCategory] = useState<
@@ -789,12 +798,15 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
   const cashAccounts = accounts.filter((a) => a.type === 'cash');
   const creditAccounts = accounts.filter((a) => a.type === 'credit');
   const investmentAccounts = accounts.filter((a) => a.type === 'investment');
+  const activeDedicatedFunds = dedicatedFunds.filter((f) => !f.isArchived);
 
   useEffect(() => {
     if (!isOpen) return;
     setDestinationManualOverride(false);
     setImportModeManualOverride(false);
     setNewAccountNameEdited(false);
+    setEditingExistingAccountName(false);
+    setImportDedicatedFundId('');
     if (accounts.length === 0) {
       setDestinationMode('create');
       setTargetAccountId(AUTO_CREATE_ACCOUNT_ID);
@@ -836,11 +848,25 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       isCreditCardParsed: opts.isCreditCardParsed,
     });
 
+    const cleanFileStem = (opts.fileName || '')
+      .replace(/\.(csv|pdf|txt|ofx|qfx)$/i, '')
+      .replace(/[_-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
     const matchedBySig = findMatchingExistingAccount(accounts, {
       name: hint.suggestedAccountName,
       type: hint.suggestedAccountType,
       mask: hint.detectedLast4,
       institutionId: hint.suggestedInstitutionId,
+      importFingerprints: [
+        ...(hint.suggestedInstitutionId && !hint.suggestedInstitutionId.startsWith('generic_')
+          ? [`inst:${hint.suggestedInstitutionId}|type:${hint.suggestedAccountType}`]
+          : []),
+        ...(cleanFileStem && cleanFileStem.length >= 3
+          ? [`file:${cleanFileStem.toLowerCase()}|type:${hint.suggestedAccountType}`]
+          : []),
+      ],
     });
     const matchedByBrandAndType =
       matchedBySig ||
@@ -855,6 +881,7 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     if (matchedByBrandAndType) {
       setDestinationMode('existing');
       setTargetAccountId(matchedByBrandAndType.id);
+      setEditingExistingAccountName(false);
       if (!importModeManualOverride) {
         const cc = isCreditCardAccountLike(matchedByBrandAndType);
         setImportMode(cc ? 'credit_card' : 'checking_savings');
@@ -873,7 +900,14 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
         setNewInstitutionId(hint.suggestedInstitutionId);
       }
       if (!newAccountNameEdited) {
-        setNewAccountName(hint.suggestedAccountName);
+        const preferredName =
+          hint.suggestedAccountName &&
+          !/^imported\s+(checking|savings|credit card|brokerage)$/i.test(hint.suggestedAccountName)
+            ? hint.suggestedAccountName
+            : cleanFileStem && cleanFileStem.length >= 3
+            ? cleanFileStem
+            : hint.suggestedAccountName;
+        setNewAccountName(preferredName);
       }
       setNewAccountCategory(
         hint.suggestedAccountType === 'credit'
@@ -1333,7 +1367,12 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
   };
 
   const handleConfirmImport = () => {
-    const selected = previewItems.filter((i) => i.selected);
+    const selected = previewItems
+      .filter((i) => i.selected)
+      .map((i) => ({
+        ...i,
+        dedicatedFundId: i.dedicatedFundId || importDedicatedFundId || undefined,
+      }));
     if (selected.length === 0 && previewHoldings.length === 0) return;
     const newAccountSpec = buildNewAccountSpec();
     onImportTransactions(
@@ -1355,6 +1394,7 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     setUploadedFileName('');
     setUploadedRowCount(0);
     setFileBase64('');
+    setImportDedicatedFundId('');
     onClose();
   };
 
@@ -1502,67 +1542,109 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
               </div>
 
               {destinationMode === 'existing' && accounts.length > 0 ? (
-                <div className="flex items-center gap-2">
-                  <InstitutionLogo
-                    institutionId={selectedAccount?.institutionId}
-                    institutionName={selectedAccount?.institution}
-                    accountName={selectedAccount?.name}
-                    accountType={selectedAccount?.type}
-                    accountSubtype={selectedAccount?.subtype}
-                    size={26}
-                  />
-                  <select
-                    data-testid="statement-target-account-select"
-                    value={targetAccountId}
-                    onChange={(e) => {
-                      const nextId = e.target.value;
-                      setDestinationManualOverride(true);
-                      setTargetAccountId(nextId);
-                      setImportModeManualOverride(false);
-                      const nextAcc = accounts.find((a) => a.id === nextId) || null;
-                      const nextMode: 'credit_card' | 'checking_savings' =
-                        nextAcc && isCreditCardAccountLike(nextAcc)
-                          ? 'credit_card'
-                          : 'checking_savings';
-                      if (nextAcc) {
-                        setImportMode(nextMode);
-                        setIsCreditCardPreview(nextMode === 'credit_card');
-                      }
-                      const activeText = uploadedFileText.trim() ? uploadedFileText : rawText;
-                      if (previewItems.length > 0 && activeText.trim()) {
-                        applyLocalParseResult(activeText, nextAcc, nextAcc ? nextMode : undefined);
-                      }
-                    }}
-                    className="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
-                  >
-                    {cashAccounts.length > 0 && (
-                      <optgroup label="Cash (Checking / Savings)">
-                        {cashAccounts.map((acc) => (
-                          <option key={acc.id} value={acc.id}>
-                            {acc.name} ({acc.institution})
-                          </option>
-                        ))}
-                      </optgroup>
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <InstitutionLogo
+                      institutionId={selectedAccount?.institutionId}
+                      institutionName={selectedAccount?.institution}
+                      accountName={selectedAccount?.name}
+                      accountType={selectedAccount?.type}
+                      accountSubtype={selectedAccount?.subtype}
+                      size={26}
+                    />
+                    <select
+                      data-testid="statement-target-account-select"
+                      value={targetAccountId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setDestinationManualOverride(true);
+                        setTargetAccountId(nextId);
+                        setEditingExistingAccountName(false);
+                        setImportModeManualOverride(false);
+                        const nextAcc = accounts.find((a) => a.id === nextId) || null;
+                        const nextMode: 'credit_card' | 'checking_savings' =
+                          nextAcc && isCreditCardAccountLike(nextAcc)
+                            ? 'credit_card'
+                            : 'checking_savings';
+                        if (nextAcc) {
+                          setImportMode(nextMode);
+                          setIsCreditCardPreview(nextMode === 'credit_card');
+                        }
+                        const activeText = uploadedFileText.trim() ? uploadedFileText : rawText;
+                        if (previewItems.length > 0 && activeText.trim()) {
+                          applyLocalParseResult(activeText, nextAcc, nextAcc ? nextMode : undefined);
+                        }
+                      }}
+                      className="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
+                    >
+                      {cashAccounts.length > 0 && (
+                        <optgroup label="Cash (Checking / Savings)">
+                          {cashAccounts.map((acc) => (
+                            <option key={acc.id} value={acc.id}>
+                              {acc.name} ({acc.institution})
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {creditAccounts.length > 0 && (
+                        <optgroup label="Credit Cards">
+                          {creditAccounts.map((acc) => (
+                            <option key={acc.id} value={acc.id}>
+                              {acc.name} ({acc.institution})
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {investmentAccounts.length > 0 && (
+                        <optgroup label="Investments">
+                          {investmentAccounts.map((acc) => (
+                            <option key={acc.id} value={acc.id}>
+                              {acc.name} ({acc.institution})
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                    </select>
+                    {onRenameAccount && selectedAccount && (
+                      <button
+                        type="button"
+                        data-testid="statement-rename-existing-account-btn"
+                        onClick={() => {
+                          setExistingRenameVal(selectedAccount.name);
+                          setEditingExistingAccountName((prev) => !prev);
+                        }}
+                        className="px-2 py-1.5 text-[11px] font-semibold rounded border border-[#E2E8F0] dark:border-[#1E293B] bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 hover:border-[#00A86B] shrink-0 cursor-pointer"
+                      >
+                        Rename
+                      </button>
                     )}
-                    {creditAccounts.length > 0 && (
-                      <optgroup label="Credit Cards">
-                        {creditAccounts.map((acc) => (
-                          <option key={acc.id} value={acc.id}>
-                            {acc.name} ({acc.institution})
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                    {investmentAccounts.length > 0 && (
-                      <optgroup label="Investments">
-                        {investmentAccounts.map((acc) => (
-                          <option key={acc.id} value={acc.id}>
-                            {acc.name} ({acc.institution})
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                  </select>
+                  </div>
+                  {editingExistingAccountName && selectedAccount && onRenameAccount && (
+                    <div className="flex items-center gap-1.5 pt-0.5">
+                      <input
+                        type="text"
+                        data-testid="statement-existing-account-rename-input"
+                        value={existingRenameVal}
+                        onChange={(e) => setExistingRenameVal(e.target.value)}
+                        placeholder="Account Name"
+                        className="flex-1 min-w-0 px-2.5 py-1 text-xs bg-white dark:bg-[#111A2E] border border-[#00A86B] rounded text-[#0F172A] dark:text-slate-100"
+                      />
+                      <button
+                        type="button"
+                        data-testid="statement-existing-account-rename-save"
+                        onClick={() => {
+                          const trimmed = existingRenameVal.trim();
+                          if (trimmed) {
+                            onRenameAccount(selectedAccount.id, trimmed);
+                          }
+                          setEditingExistingAccountName(false);
+                        }}
+                        className="px-2.5 py-1 text-[11px] font-semibold text-white bg-[#00A86B] rounded cursor-pointer shrink-0"
+                      >
+                        Save
+                      </button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-2" data-testid="create-new-import-account-panel">
@@ -1971,31 +2053,63 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                   {previewItems.filter((i) => i.importRole === 'refund' || i.isReimbursement).length}{' '}
                   Refund / Credit
                 </span>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-300 dark:border-slate-700">
-                  {previewItems.filter((i) => i.importRole === 'payment' || normalizeCategoryKey(i.category) === 'transfer').length}{' '}
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60">
+                  {
+                    previewItems.filter((i) => {
+                      const k = resolveTransactionKind(i as unknown as Transaction);
+                      return k === 'cc_payment';
+                    }).length
+                  }{' '}
                   CC Payment
                 </span>
-              </div>
-              <button
-                type="button"
-                data-testid="flip-charges-refunds-btn"
-                onClick={() => {
-                  setPreviewItems((prev) => flipParsedImportItemsChargesAndRefunds(prev, categories));
-                  setSignsFlipped((prev) => !prev);
-                }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
-                  signsFlipped
-                    ? 'bg-[#00A86B] text-white border-[#00A86B]'
-                    : isCreditCardPreview
-                    ? 'bg-white dark:bg-[#111A2E] text-[#0F172A] dark:text-slate-100 border-[#00A86B]/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
-                    : 'bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-[#00A86B]'
-                }`}
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>
-                  {signsFlipped ? 'Signs Flipped (Undo)' : 'Flip Charges ↔ Refunds'}
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60">
+                  {
+                    previewItems.filter((i) => {
+                      const k = resolveTransactionKind(i as unknown as Transaction);
+                      return k === 'transfer_in' || k === 'transfer_out';
+                    }).length
+                  }{' '}
+                  Transfer
                 </span>
-              </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {activeDedicatedFunds.length > 0 && (
+                  <select
+                    aria-label="Dedicated Fund (Optional)"
+                    data-testid="import-preview-dedicated-fund-select"
+                    value={importDedicatedFundId}
+                    onChange={(e) => setImportDedicatedFundId(e.target.value)}
+                    className="px-2 py-1 text-xs bg-white dark:bg-[#111A2E] border border-slate-300 dark:border-[#1E293B] rounded-md text-[#0F172A] dark:text-slate-100"
+                  >
+                    <option value="">Dedicated Fund: None</option>
+                    {activeDedicatedFunds.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        Fund: {f.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  type="button"
+                  data-testid="flip-charges-refunds-btn"
+                  onClick={() => {
+                    setPreviewItems((prev) => flipParsedImportItemsChargesAndRefunds(prev, categories));
+                    setSignsFlipped((prev) => !prev);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
+                    signsFlipped
+                      ? 'bg-[#00A86B] text-white border-[#00A86B]'
+                      : isCreditCardPreview
+                      ? 'bg-white dark:bg-[#111A2E] text-[#0F172A] dark:text-slate-100 border-[#00A86B]/60 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                      : 'bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:border-[#00A86B]'
+                  }`}
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>
+                    {signsFlipped ? 'Signs Flipped (Undo)' : 'Flip Charges ↔ Refunds'}
+                  </span>
+                </button>
+              </div>
             </div>
 
             {statementMetadata &&
@@ -2054,23 +2168,29 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-[#1E293B]">
                   {previewItems.map((item, idx) => {
+                    const resolvedKind = resolveTransactionKind(item as unknown as Transaction);
                     const rowRole: ImportTransactionRole =
-                      item.importRole ||
-                      (normalizeCategoryKey(item.category) === 'transfer'
-                        ? 'payment'
-                        : item.isReimbursement
+                      resolvedKind === 'cc_payment'
+                        ? 'cc_payment'
+                        : resolvedKind === 'transfer_in'
+                        ? 'transfer_in'
+                        : resolvedKind === 'transfer_out'
+                        ? 'transfer_out'
+                        : resolvedKind === 'refund'
                         ? 'refund'
-                        : item.type === 'income'
+                        : resolvedKind === 'income'
                         ? 'income'
-                        : 'expense');
+                        : 'expense';
 
                     const roleSelectClass =
-                      rowRole === 'refund'
+                      rowRole === 'refund' || rowRole === 'income'
                         ? 'bg-emerald-50 text-[#00A86B] border-emerald-200 dark:bg-emerald-950/60 dark:text-[#10B981] dark:border-emerald-800'
-                        : rowRole === 'payment'
-                        ? 'bg-slate-100 text-slate-600 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
-                        : rowRole === 'income'
-                        ? 'bg-emerald-50 text-[#00A86B] border-emerald-200 dark:bg-emerald-950/60 dark:text-[#10B981] dark:border-emerald-800'
+                        : rowRole === 'cc_payment'
+                        ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800'
+                        : rowRole === 'transfer_in'
+                        ? 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800'
+                        : rowRole === 'transfer_out'
+                        ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
                         : 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-400 dark:border-red-900/60';
 
                     return (
@@ -2125,8 +2245,10 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                           >
                             <option value="expense">Expense</option>
                             <option value="refund">Refund / Credit</option>
-                            <option value="payment">CC Payment</option>
-                            {!isCreditCardPreview && <option value="income">Income</option>}
+                            <option value="income">Income</option>
+                            <option value="cc_payment">CC Payment</option>
+                            <option value="transfer_in">Transfer In</option>
+                            <option value="transfer_out">Transfer Out</option>
                           </select>
                         </td>
                         <td className="py-2 px-2.5 whitespace-nowrap">{item.category}</td>
@@ -2134,15 +2256,21 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                           className={`py-2 px-2.5 text-right font-semibold tabular-nums whitespace-nowrap ${
                             rowRole === 'refund' || rowRole === 'income'
                               ? 'text-[#00A86B] dark:text-[#10B981]'
-                              : rowRole === 'payment'
-                              ? 'text-slate-500 dark:text-slate-400'
+                              : rowRole === 'cc_payment'
+                              ? 'text-indigo-600 dark:text-indigo-400'
+                              : rowRole === 'transfer_in'
+                              ? 'text-teal-600 dark:text-teal-400'
+                              : rowRole === 'transfer_out'
+                              ? 'text-amber-600 dark:text-amber-400'
                               : 'text-red-600 dark:text-red-400'
                           }`}
                         >
-                          {rowRole === 'refund' || rowRole === 'income'
+                          {rowRole === 'refund' || rowRole === 'income' || rowRole === 'transfer_in'
                             ? '+'
-                            : rowRole === 'payment'
-                            ? ''
+                            : rowRole === 'cc_payment'
+                            ? item.type === 'expense'
+                              ? '-'
+                              : ''
                             : '-'}
                           {formatCurrency(item.amount)}
                         </td>

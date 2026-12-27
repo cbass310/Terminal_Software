@@ -427,6 +427,7 @@ export function buildTransactionUpdatePayload(updated: Transaction) {
     budget_month: updated.budgetMonth ?? null,
     is_reimbursement: Boolean(updated.isReimbursement),
     reimbursement_note: updated.reimbursementNote ?? null,
+    dedicated_fund_id: updated.dedicatedFundId ?? null,
     updated_at: new Date().toISOString(),
   };
 }

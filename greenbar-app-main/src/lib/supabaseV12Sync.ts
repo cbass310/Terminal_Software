@@ -4,6 +4,7 @@ import type {
   DebtItem,
   DebtStrategy,
   DebtType,
+  DedicatedFund,
   PayScheduleFrequency,
   PayScheduleItem,
   PlannedCashFlowItem,
@@ -464,3 +465,126 @@ export async function upsertGreenbarSettings(
   }
   return false;
 }
+
+// ===== GreenBar v1.2.6 Dedicated Funds Cloud Sync =====
+
+export interface DbDedicatedFundRow {
+  id?: string;
+  user_id: string;
+  name: string;
+  description: string | null;
+  color: string;
+  icon: string;
+  target_amount: number | null;
+  exclude_from_general_budget: boolean;
+  is_archived: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export function toDbDedicatedFundRow(
+  fund: DedicatedFund,
+  userId: string
+): DbDedicatedFundRow {
+  const row: DbDedicatedFundRow = {
+    user_id: userId,
+    name: fund.name.trim() || 'Dedicated Fund',
+    description: fund.description?.trim() ? fund.description.trim() : null,
+    color: fund.color || '#10b981',
+    icon: fund.icon || 'vault',
+    target_amount:
+      typeof fund.targetAmount === 'number' && Number.isFinite(fund.targetAmount) && fund.targetAmount >= 0
+        ? Number(fund.targetAmount.toFixed(2))
+        : null,
+    exclude_from_general_budget: fund.excludeFromGeneralBudget !== false,
+    is_archived: Boolean(fund.isArchived),
+  };
+  if (isValidUuid(fund.id)) row.id = fund.id;
+  return row;
+}
+
+export function fromDbDedicatedFundRow(row: DbDedicatedFundRow): DedicatedFund {
+  const nowIso = new Date().toISOString();
+  return {
+    id: row.id || generateUuid(),
+    name: row.name,
+    description: row.description ?? undefined,
+    color: row.color || '#10b981',
+    icon: row.icon || 'vault',
+    targetAmount:
+      typeof row.target_amount === 'number' && Number.isFinite(row.target_amount)
+        ? Number(row.target_amount)
+        : row.target_amount !== null && row.target_amount !== undefined
+          ? Number(row.target_amount)
+          : null,
+    excludeFromGeneralBudget: row.exclude_from_general_budget !== false,
+    isArchived: Boolean(row.is_archived),
+    createdAt: row.created_at || nowIso,
+    updatedAt: row.updated_at || nowIso,
+  };
+}
+
+export async function fetchDedicatedFunds(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<DedicatedFund[] | null> {
+  try {
+    const { data, error } = await supabase
+      .from('dedicated_funds')
+      .select(
+        'id, user_id, name, description, color, icon, target_amount, exclude_from_general_budget, is_archived, created_at, updated_at'
+      )
+      .eq('user_id', userId)
+      .order('created_at', { ascending: true });
+    if (error || !Array.isArray(data)) return null;
+    return (data as DbDedicatedFundRow[]).map(fromDbDedicatedFundRow);
+  } catch {
+    return null;
+  }
+}
+
+export async function upsertDedicatedFundRow(
+  supabase: SupabaseClient,
+  userId: string,
+  fund: DedicatedFund
+): Promise<DedicatedFund | null> {
+  try {
+    const row = toDbDedicatedFundRow(fund, userId);
+    const { data, error } = await supabase
+      .from('dedicated_funds')
+      .upsert(row)
+      .select(
+        'id, user_id, name, description, color, icon, target_amount, exclude_from_general_budget, is_archived, created_at, updated_at'
+      )
+      .single();
+    if (error || !data) return null;
+    return fromDbDedicatedFundRow(data as DbDedicatedFundRow);
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteDedicatedFundRow(
+  supabase: SupabaseClient,
+  userId: string,
+  fundId: string
+): Promise<boolean> {
+  try {
+    if (!isValidUuid(fundId)) return true;
+    // Unlink any row-level transactions first cleanly
+    await supabase
+      .from('transactions')
+      .update({ dedicated_fund_id: null })
+      .eq('dedicated_fund_id', fundId)
+      .eq('user_id', userId);
+    const { error } = await supabase
+      .from('dedicated_funds')
+      .delete()
+      .eq('id', fundId)
+      .eq('user_id', userId);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+

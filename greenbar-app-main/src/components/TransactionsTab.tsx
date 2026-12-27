@@ -27,6 +27,8 @@ import {
 } from 'lucide-react';
 import {
   Account,
+  DedicatedFund,
+  DetailedTransactionKind,
   MembershipSubscription,
   MerchantRule,
   PropertyAsset,
@@ -46,6 +48,7 @@ import {
   isCreditCardAccountLike,
   isCreditCardPaymentDescription,
   normalizeCategoryKey,
+  resolveTransactionKind,
   shiftYearMonth,
   type DuplicateTransactionPair,
 } from '../utils/financeEngine';
@@ -70,6 +73,16 @@ function resolveDefaultTransactionsMonth(transactions: Transaction[]): string {
   return sortedMonths[0] || CURRENT_MONTH_PREFIX;
 }
 
+type TransactionTypeFilter =
+  | 'ALL'
+  | 'expense'
+  | 'income'
+  | 'refund'
+  | 'cc_payment'
+  | 'transfers'
+  | 'transfer_in'
+  | 'transfer_out';
+
 interface TransactionsTabProps {
   transactions: Transaction[];
   accounts: Account[];
@@ -77,6 +90,7 @@ interface TransactionsTabProps {
   rules: MerchantRule[];
   properties?: PropertyAsset[];
   subscriptions?: MembershipSubscription[];
+  dedicatedFunds?: DedicatedFund[];
   importBatchCount?: number;
   initialPropertyFilter?: string;
   initialCategoryFilter?: string;
@@ -99,6 +113,8 @@ interface TransactionsTabProps {
   onTrackAsSubscription?: (tx: Transaction) => void;
   onUntrackSubscription?: (tx: Transaction) => void;
   onViewSubscription?: (sub?: MembershipSubscription) => void;
+  onCreateDedicatedFundFromTransaction?: (tx: Transaction) => void;
+  onAssignTransactionToFund?: (txId: string, fundId: string | undefined) => void;
   onMergeDuplicatePair?: (
     keepTxId: string,
     removeTxId: string,
@@ -115,6 +131,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   rules,
   properties = [],
   subscriptions = [],
+  dedicatedFunds = [],
   importBatchCount = 0,
   initialPropertyFilter = 'ALL',
   initialCategoryFilter = 'ALL',
@@ -130,12 +147,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   onTrackAsSubscription,
   onUntrackSubscription,
   onViewSubscription,
+  onCreateDedicatedFundFromTransaction,
+  onAssignTransactionToFund,
   onMergeDuplicatePair,
   onDismissDuplicatePair,
   onMergeAllExactDuplicates,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState(initialCategoryFilter || 'ALL');
+  const [typeFilter, setTypeFilter] = useState<TransactionTypeFilter>('ALL');
   const [accountFilter, setAccountFilter] = useState('ALL');
   const [propertyFilter, setPropertyFilter] = useState(initialPropertyFilter || 'ALL');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -212,7 +232,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [detailAccountId, setDetailAccountId] = useState('');
   const [detailAmount, setDetailAmount] = useState('');
   const [detailType, setDetailType] = useState<'expense' | 'income'>('expense');
+  const [detailTransactionKind, setDetailTransactionKind] =
+    useState<DetailedTransactionKind>('expense');
   const [detailPropertyId, setDetailPropertyId] = useState('');
+  const [detailFundId, setDetailFundId] = useState('');
   const [detailBudgetMonth, setDetailBudgetMonth] = useState('');
   const [detailIsReimbursement, setDetailIsReimbursement] = useState(false);
   const [detailReimbursementNote, setDetailReimbursementNote] = useState('');
@@ -236,7 +259,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [newTxAccountId, setNewTxAccountId] = useState(accounts[0]?.id || '');
   const [newTxAmount, setNewTxAmount] = useState('');
   const [newTxType, setNewTxType] = useState<'expense' | 'income'>('expense');
+  const [newTxKind, setNewTxKind] = useState<DetailedTransactionKind>('expense');
   const [newTxPropertyId, setNewTxPropertyId] = useState('');
+  const [newTxFundId, setNewTxFundId] = useState('');
   const [newTxBudgetMonth, setNewTxBudgetMonth] = useState('');
   const [newTxIsReimbursement, setNewTxIsReimbursement] = useState(false);
   const [newTxReimbursementNote, setNewTxReimbursementNote] = useState('');
@@ -412,6 +437,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const matchesNonMonthFilters = useCallback(
     (tx: Transaction) => {
       if (categoryFilter !== 'ALL' && tx.category !== categoryFilter) return false;
+      if (typeFilter !== 'ALL') {
+        const kind = resolveTransactionKind(tx, accounts);
+        if (typeFilter === 'transfers') {
+          if (kind !== 'transfer_in' && kind !== 'transfer_out') return false;
+        } else if (kind !== typeFilter) {
+          return false;
+        }
+      }
       if (accountFilter !== 'ALL' && tx.accountId !== accountFilter) return false;
       if (propertyFilter !== 'ALL' && tx.propertyId !== propertyFilter) return false;
       if (searchQuery.trim()) {
@@ -422,11 +455,25 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         const matchNote = (tx.reimbursementNote || '').toLowerCase().includes(q);
         const propName = tx.propertyId ? propertyById.get(tx.propertyId)?.name || '' : '';
         const matchProp = propName.toLowerCase().includes(q);
-        if (!matchMerchant && !matchRaw && !matchCat && !matchProp && !matchNote) return false;
+        const fundName = tx.dedicatedFundId
+          ? dedicatedFunds.find((f) => f.id === tx.dedicatedFundId)?.name || ''
+          : '';
+        const matchFund = fundName.toLowerCase().includes(q);
+        if (!matchMerchant && !matchRaw && !matchCat && !matchProp && !matchNote && !matchFund)
+          return false;
       }
       return true;
     },
-    [categoryFilter, accountFilter, propertyFilter, searchQuery, propertyById]
+    [
+      categoryFilter,
+      typeFilter,
+      accounts,
+      accountFilter,
+      propertyFilter,
+      searchQuery,
+      propertyById,
+      dedicatedFunds,
+    ]
   );
 
   const allMatchingTransactions = useMemo(
@@ -578,8 +625,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   };
 
   const openDetailModal = (tx: Transaction, options?: { presetReimbursement?: boolean }) => {
+    const resolvedKind: DetailedTransactionKind = options?.presetReimbursement
+      ? 'refund'
+      : resolveTransactionKind(tx, accounts);
     const startAsReimbursement =
-      tx.type === 'income' && (Boolean(tx.isReimbursement) || Boolean(options?.presetReimbursement));
+      resolvedKind === 'refund' ||
+      (tx.type === 'income' &&
+        (Boolean(tx.isReimbursement) || Boolean(options?.presetReimbursement)));
     const txDateMonth = (tx.date || '').slice(0, 7);
     const defaultCategory =
       startAsReimbursement && getBudgetCategoryMeta(tx.category).kind === 'income'
@@ -596,7 +648,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     setDetailAccountId(tx.accountId);
     setDetailAmount(String(tx.amount));
     setDetailType(tx.type);
+    setDetailTransactionKind(resolvedKind);
     setDetailPropertyId(tx.propertyId || '');
+    setDetailFundId(tx.dedicatedFundId || '');
     setDetailBudgetMonth(tx.budgetMonth || txDateMonth);
     setDetailIsReimbursement(startAsReimbursement);
     setDetailReimbursementNote(tx.reimbursementNote || '');
@@ -630,13 +684,28 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       detailBudgetMonth && /^\d{4}-\d{2}$/.test(detailBudgetMonth) && detailBudgetMonth !== dateMonth
         ? detailBudgetMonth
         : undefined;
-    const isReimb = detailType === 'income' && detailIsReimbursement;
+    const isReimb = detailTransactionKind === 'refund' || (detailType === 'income' && detailIsReimbursement);
+    const normalizedKind: DetailedTransactionKind = isReimb
+      ? 'refund'
+      : detailTransactionKind;
+    const finalType: 'expense' | 'income' =
+      normalizedKind === 'income' || normalizedKind === 'refund' || normalizedKind === 'transfer_in'
+        ? 'income'
+        : normalizedKind === 'cc_payment'
+        ? detailType
+        : 'expense';
+    const finalCategory =
+      normalizedKind === 'cc_payment' ||
+      normalizedKind === 'transfer_in' ||
+      normalizedKind === 'transfer_out'
+        ? 'Transfer'
+        : detailCategory || detailTarget.category;
     const resolvedSubNext =
       detailSubNextDate || advanceRenewalDate(effectiveDate, detailSubCycle);
     const isSubActive =
       detailIsSubscription &&
-      detailType === 'expense' &&
-      normalizeCategoryKey(detailCategory || detailTarget.category) !== 'transfer';
+      finalType === 'expense' &&
+      normalizeCategoryKey(finalCategory) !== 'transfer';
 
     onUpdateTransaction(
       {
@@ -644,12 +713,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         date: effectiveDate,
         cleanMerchant: detailMerchant.trim(),
         rawDescription: detailRaw.trim() || detailMerchant.trim().toUpperCase(),
-        category: detailCategory || detailTarget.category,
-        type: detailType,
+        category: finalCategory,
+        type: finalType,
+        transactionKind: normalizedKind,
         amount: Number(amt.toFixed(2)),
         accountId: targetAcc ? targetAcc.id : detailTarget.accountId,
         accountName: targetAcc ? targetAcc.name : detailTarget.accountName,
         propertyId: detailPropertyId || undefined,
+        dedicatedFundId: detailFundId || undefined,
         budgetMonth: cleanedBudgetMonth,
         isReimbursement: isReimb ? true : undefined,
         reimbursementNote: isReimb && detailReimbursementNote.trim() ? detailReimbursementNote.trim() : undefined,
@@ -676,11 +747,23 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       return;
     }
     const targetAcc = accounts.find((a) => a.id === newTxAccountId) || accounts[0];
-    const isReimb = newTxType === 'income' && newTxIsReimbursement;
-    const resolvedCategory =
-      newTxCategory === 'Transfer'
-        ? 'Transfer'
-        : newTxCategory || (newTxType === 'income' && !isReimb ? 'Income' : 'Dining Out');
+    const isReimb = newTxKind === 'refund' || (newTxType === 'income' && newTxIsReimbursement);
+    const normalizedKind: DetailedTransactionKind = isReimb ? 'refund' : newTxKind;
+    const finalType: 'expense' | 'income' =
+      normalizedKind === 'income' || normalizedKind === 'refund' || normalizedKind === 'transfer_in'
+        ? 'income'
+        : normalizedKind === 'cc_payment'
+        ? isCreditCardAccountLike(targetAcc)
+          ? 'income'
+          : 'expense'
+        : 'expense';
+    const isNeutralTransfer =
+      normalizedKind === 'cc_payment' ||
+      normalizedKind === 'transfer_in' ||
+      normalizedKind === 'transfer_out';
+    const resolvedCategory = isNeutralTransfer
+      ? 'Transfer'
+      : newTxCategory || (finalType === 'income' && !isReimb ? 'Income' : 'Dining Out');
     const dateMonth = (newTxDate || '').slice(0, 7);
     const cleanedBudgetMonth =
       newTxBudgetMonth && /^\d{4}-\d{2}$/.test(newTxBudgetMonth) && newTxBudgetMonth !== dateMonth
@@ -688,7 +771,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         : undefined;
     const isSubActive =
       newTxIsSubscription &&
-      newTxType === 'expense' &&
+      finalType === 'expense' &&
       normalizeCategoryKey(resolvedCategory) !== 'transfer';
     const resolvedSubNext =
       newTxSubNextDate || advanceRenewalDate(newTxDate, newTxSubCycle);
@@ -699,11 +782,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         cleanMerchant: newTxMerchant.trim(),
         rawDescription: newTxRaw.trim() || newTxMerchant.trim().toUpperCase(),
         amount: Number(amt.toFixed(2)),
-        type: newTxType,
+        type: finalType,
+        transactionKind: normalizedKind,
         category: resolvedCategory,
         accountId: targetAcc.id,
         accountName: targetAcc.name,
         propertyId: newTxPropertyId || undefined,
+        dedicatedFundId: newTxFundId || undefined,
         budgetMonth: cleanedBudgetMonth,
         isReimbursement: isReimb ? true : undefined,
         reimbursementNote: isReimb && newTxReimbursementNote.trim() ? newTxReimbursementNote.trim() : undefined,
@@ -716,7 +801,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     setNewTxMerchant('');
     setNewTxRaw('');
     setNewTxAmount('');
+    setNewTxKind('expense');
+    setNewTxType('expense');
     setNewTxPropertyId('');
+    setNewTxFundId('');
     setNewTxBudgetMonth('');
     setNewTxIsReimbursement(false);
     setNewTxReimbursementNote('');
@@ -1003,6 +1091,23 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   {cat}
                 </option>
               ))}
+            </select>
+
+            <select
+              aria-label="Filter by transaction type"
+              data-testid="tx-type-filter-select"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value as TransactionTypeFilter)}
+              className="min-w-0 flex-1 sm:flex-initial max-w-full px-2.5 py-2 text-xs font-medium bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-md text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
+            >
+              <option value="ALL">All Types</option>
+              <option value="expense">Expenses</option>
+              <option value="income">Income</option>
+              <option value="refund">Refunds / Credits</option>
+              <option value="cc_payment">CC Payments</option>
+              <option value="transfers">Transfers (In &amp; Out)</option>
+              <option value="transfer_in">Transfers In</option>
+              <option value="transfer_out">Transfers Out</option>
             </select>
 
             <div className="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-initial max-w-full">
@@ -1459,21 +1564,49 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                 </span>
                               ) : null;
                             })()}
-                            {normalizeCategoryKey(tx.category) === 'transfer' &&
-                              (() => {
-                                const linkedAcc = accounts.find((a) => a.id === tx.accountId);
-                                const isCcPmt =
-                                  isCreditCardAccountLike(linkedAcc) ||
-                                  isCreditCardPaymentDescription(tx.rawDescription, tx.cleanMerchant);
-                                return isCcPmt ? (
-                                  <span
-                                    data-testid="cc-payment-pill"
-                                    className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700 shrink-0"
-                                  >
-                                    CC Payment
-                                  </span>
-                                ) : null;
-                              })()}
+                            {(() => {
+                              const kind = resolveTransactionKind(tx, accounts);
+                              const linkedFund = tx.dedicatedFundId
+                                ? dedicatedFunds.find((f) => f.id === tx.dedicatedFundId)
+                                : undefined;
+                              return (
+                                <>
+                                  {kind === 'cc_payment' && (
+                                    <span
+                                      data-testid="cc-payment-pill"
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 shrink-0"
+                                    >
+                                      CC Payment
+                                    </span>
+                                  )}
+                                  {kind === 'transfer_in' && (
+                                    <span
+                                      data-testid="transfer-in-pill"
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60 shrink-0"
+                                    >
+                                      ↙ Transfer In
+                                    </span>
+                                  )}
+                                  {kind === 'transfer_out' && (
+                                    <span
+                                      data-testid="transfer-out-pill"
+                                      className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 shrink-0"
+                                    >
+                                      ↗ Transfer Out
+                                    </span>
+                                  )}
+                                  {linkedFund && (
+                                    <span
+                                      data-testid="tx-dedicated-fund-pill"
+                                      title={`Dedicated Fund: ${linkedFund.name}`}
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/60 dark:text-[#10B981] border border-emerald-200 dark:border-emerald-800/60 max-w-[125px] shrink-0"
+                                    >
+                                      <span className="truncate">Fund: {linkedFund.name}</span>
+                                    </span>
+                                  )}
+                                </>
+                              );
+                            })()}
                           </div>
                         )}
                       </td>
@@ -1568,28 +1701,38 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           />
                         ) : (
                           (() => {
-                            const isTransferRow = normalizeCategoryKey(tx.category) === 'transfer';
+                            const kind = resolveTransactionKind(tx, accounts);
                             const linkedAcc = accounts.find((a) => a.id === tx.accountId);
                             const isCcRefund =
-                              Boolean(tx.isReimbursement) &&
+                              kind === 'refund' &&
                               (isCreditCardAccountLike(linkedAcc) ||
                                 /refund/i.test(tx.reimbursementNote || ''));
-                            const colorCls = isTransferRow
-                              ? 'text-slate-600 dark:text-zinc-400'
-                              : isCcRefund
-                              ? 'text-[#00A86B] dark:text-[#10B981]'
-                              : tx.isReimbursement
-                              ? 'text-sky-700 dark:text-sky-400'
-                              : tx.type === 'income'
-                              ? 'text-[#00A86B] dark:text-[#00FF88]'
-                              : 'text-rose-600 dark:text-rose-400';
-                            const prefix = isTransferRow
-                              ? tx.type === 'expense'
+                            const colorCls =
+                              kind === 'cc_payment'
+                                ? 'text-indigo-600 dark:text-indigo-400'
+                                : kind === 'transfer_in'
+                                ? 'text-teal-600 dark:text-teal-400'
+                                : kind === 'transfer_out'
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : isCcRefund
+                                ? 'text-[#00A86B] dark:text-[#10B981]'
+                                : kind === 'refund'
+                                ? 'text-sky-700 dark:text-sky-400'
+                                : kind === 'income'
+                                ? 'text-[#00A86B] dark:text-[#00FF88]'
+                                : 'text-rose-600 dark:text-rose-400';
+                            const prefix =
+                              kind === 'transfer_in'
+                                ? '+'
+                                : kind === 'transfer_out'
                                 ? '-'
-                                : ''
-                              : tx.type === 'income'
-                              ? '+'
-                              : '-';
+                                : kind === 'cc_payment'
+                                ? tx.type === 'expense'
+                                  ? '-'
+                                  : ''
+                                : tx.type === 'income'
+                                ? '+'
+                                : '-';
                             return (
                               <span
                                 onClick={() => startInlineEdit(tx)}
@@ -1720,27 +1863,31 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         </div>
                       </div>
                       <div
-                        className={`text-sm font-bold tabular-nums shrink-0 ${
-                          normalizeCategoryKey(tx.category) === 'transfer'
-                            ? 'text-slate-600 dark:text-zinc-400'
-                            : tx.type === 'income'
-                            ? tx.isReimbursement &&
-                              !(
-                                isCreditCardAccountLike(accounts.find((a) => a.id === tx.accountId)) ||
-                                /refund/i.test(tx.reimbursementNote || '')
-                              )
-                              ? 'text-sky-600 dark:text-sky-400'
-                              : 'text-[#00A86B] dark:text-[#10B981]'
-                            : 'text-rose-600 dark:text-rose-400'
-                        }`}
+                        className={`text-sm font-bold tabular-nums shrink-0 ${(() => {
+                          const kind = resolveTransactionKind(tx, accounts);
+                          if (kind === 'cc_payment') return 'text-indigo-600 dark:text-indigo-400';
+                          if (kind === 'transfer_in') return 'text-teal-600 dark:text-teal-400';
+                          if (kind === 'transfer_out') return 'text-amber-600 dark:text-amber-400';
+                          if (kind === 'refund') {
+                            const isCcRefund =
+                              isCreditCardAccountLike(accounts.find((a) => a.id === tx.accountId)) ||
+                              /refund/i.test(tx.reimbursementNote || '');
+                            return isCcRefund
+                              ? 'text-[#00A86B] dark:text-[#10B981]'
+                              : 'text-sky-600 dark:text-sky-400';
+                          }
+                          return kind === 'income'
+                            ? 'text-[#00A86B] dark:text-[#10B981]'
+                            : 'text-rose-600 dark:text-rose-400';
+                        })()}`}
                       >
-                        {normalizeCategoryKey(tx.category) === 'transfer'
-                          ? tx.type === 'expense'
-                            ? '-'
-                            : ''
-                          : tx.type === 'income'
-                          ? '+'
-                          : '-'}
+                        {(() => {
+                          const kind = resolveTransactionKind(tx, accounts);
+                          if (kind === 'transfer_in') return '+';
+                          if (kind === 'transfer_out') return '-';
+                          if (kind === 'cc_payment') return tx.type === 'expense' ? '-' : '';
+                          return tx.type === 'income' ? '+' : '-';
+                        })()}
                         {formatCurrency(tx.amount)}
                       </div>
                     </div>
@@ -1767,13 +1914,36 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             </span>
                           );
                         })()}
-                      {normalizeCategoryKey(tx.category) === 'transfer' &&
-                        (isCreditCardAccountLike(accounts.find((a) => a.id === tx.accountId)) ||
-                          isCreditCardPaymentDescription(tx.rawDescription, tx.cleanMerchant)) && (
-                          <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 font-semibold">
-                            CC Payment
-                          </span>
-                        )}
+                      {(() => {
+                        const kind = resolveTransactionKind(tx, accounts);
+                        const linkedFund = tx.dedicatedFundId
+                          ? dedicatedFunds.find((f) => f.id === tx.dedicatedFundId)
+                          : undefined;
+                        return (
+                          <>
+                            {kind === 'cc_payment' && (
+                              <span className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 font-semibold">
+                                CC Payment
+                              </span>
+                            )}
+                            {kind === 'transfer_in' && (
+                              <span className="px-2 py-0.5 rounded bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 font-semibold">
+                                ↙ Transfer In
+                              </span>
+                            )}
+                            {kind === 'transfer_out' && (
+                              <span className="px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 font-semibold">
+                                ↗ Transfer Out
+                              </span>
+                            )}
+                            {linkedFund && (
+                              <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-[#00A86B] dark:text-[#10B981] font-medium truncate max-w-[140px]">
+                                Fund: {linkedFund.name}
+                              </span>
+                            )}
+                          </>
+                        );
+                      })()}
                       {hasBudgetOverride && tx.budgetMonth && (
                         <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 font-medium">
                           Budgeted: {formatYearMonthShort(tx.budgetMonth)}
@@ -2030,15 +2200,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 </label>
                 <select
                   data-testid="add-tx-type-select"
-                  value={
-                    normalizeCategoryKey(newTxCategory) === 'transfer'
-                      ? 'payment'
-                      : newTxType === 'income' && newTxIsReimbursement
-                      ? 'refund'
-                      : newTxType
-                  }
+                  value={newTxKind}
                   onChange={(e) => {
-                    const val = e.target.value as 'expense' | 'refund' | 'income' | 'payment';
+                    const val = e.target.value as DetailedTransactionKind;
+                    setNewTxKind(val);
                     if (val === 'refund') {
                       setNewTxType('income');
                       setNewTxIsReimbursement(true);
@@ -2048,8 +2213,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       ) {
                         setNewTxCategory(expenseCategories[0] || 'Shopping');
                       }
-                    } else if (val === 'payment') {
-                      setNewTxType('income');
+                    } else if (
+                      val === 'cc_payment' ||
+                      val === 'transfer_in' ||
+                      val === 'transfer_out'
+                    ) {
+                      setNewTxType(val === 'transfer_in' ? 'income' : 'expense');
                       setNewTxIsReimbursement(false);
                       setNewTxCategory('Transfer');
                     } else if (val === 'expense') {
@@ -2074,7 +2243,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   <option value="expense">Expense</option>
                   <option value="refund">Refund / Credit (Offsets Category)</option>
                   <option value="income">Income</option>
-                  <option value="payment">CC Payment / Transfer</option>
+                  <option value="cc_payment">CC Payment</option>
+                  <option value="transfer_in">Transfer In</option>
+                  <option value="transfer_out">Transfer Out</option>
                 </select>
               </div>
             </div>
@@ -2204,6 +2375,30 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 </select>
               </div>
             </div>
+
+            {dedicatedFunds.filter((f) => !f.isArchived).length > 0 && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                  Dedicated Fund (Optional)
+                </label>
+                <select
+                  aria-label="Dedicated Fund (Optional)"
+                  data-testid="add-tx-dedicated-fund-select"
+                  value={newTxFundId}
+                  onChange={(e) => setNewTxFundId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded text-slate-900 dark:text-zinc-100"
+                >
+                  <option value="">None (General Budget)</option>
+                  {dedicatedFunds
+                    .filter((f) => !f.isArchived)
+                    .map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
 
             <div>
               <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
@@ -2404,15 +2599,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 </label>
                 <select
                   data-testid="edit-transaction-type-select"
-                  value={
-                    normalizeCategoryKey(detailCategory) === 'transfer'
-                      ? 'payment'
-                      : detailType === 'income' && detailIsReimbursement
-                      ? 'refund'
-                      : detailType
-                  }
+                  value={detailTransactionKind}
                   onChange={(e) => {
-                    const val = e.target.value as 'expense' | 'refund' | 'income' | 'payment';
+                    const val = e.target.value as DetailedTransactionKind;
+                    setDetailTransactionKind(val);
                     if (val === 'refund') {
                       setDetailType('income');
                       setDetailIsReimbursement(true);
@@ -2422,8 +2612,12 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       ) {
                         setDetailCategory(expenseCategories[0] || 'Shopping');
                       }
-                    } else if (val === 'payment') {
-                      setDetailType('income');
+                    } else if (
+                      val === 'cc_payment' ||
+                      val === 'transfer_in' ||
+                      val === 'transfer_out'
+                    ) {
+                      setDetailType(val === 'transfer_in' ? 'income' : 'expense');
                       setDetailIsReimbursement(false);
                       setDetailCategory('Transfer');
                     } else if (val === 'expense') {
@@ -2451,7 +2645,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   <option value="expense">Expense</option>
                   <option value="refund">Refund / Credit (Offsets Category)</option>
                   <option value="income">Income</option>
-                  <option value="payment">CC Payment / Transfer</option>
+                  <option value="cc_payment">CC Payment</option>
+                  <option value="transfer_in">Transfer In</option>
+                  <option value="transfer_out">Transfer Out</option>
                 </select>
               </div>
             </div>
@@ -2592,6 +2788,30 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 </select>
               </div>
             </div>
+
+            {dedicatedFunds.filter((f) => !f.isArchived || f.id === detailFundId).length > 0 && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Dedicated Fund (Optional)
+                </label>
+                <select
+                  aria-label="Tag transaction to dedicated fund"
+                  data-testid="edit-tx-dedicated-fund-select"
+                  value={detailFundId}
+                  onChange={(e) => setDetailFundId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
+                >
+                  <option value="">None (General Budget)</option>
+                  {dedicatedFunds
+                    .filter((f) => !f.isArchived || f.id === detailFundId)
+                    .map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
 
             <div>
               <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
@@ -3231,30 +3451,80 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 )}
 
                 {tx.type === 'income' && !isTransfer && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    data-testid="mark-reimbursement-btn"
-                    onClick={() => {
-                      if (tx.isReimbursement) {
-                        onUpdateTransaction({
-                          ...tx,
-                          isReimbursement: false,
-                          reimbursementNote: undefined,
-                        });
-                      } else {
-                        openDetailModal(tx, { presetReimbursement: true });
-                      }
-                      setOpenActionMenu(null);
-                    }}
-                    className="w-full px-3 py-2 text-left flex items-center gap-2.5 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/50 transition-colors cursor-pointer"
-                  >
-                    <Receipt className="w-3.5 h-3.5 shrink-0" />
-                    <span>
-                      {tx.isReimbursement ? 'Unmark Payback' : 'Mark as Payback / Reimbursement'}
-                    </span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="mark-reimbursement-btn"
+                      onClick={() => {
+                        if (tx.isReimbursement) {
+                          onUpdateTransaction({
+                            ...tx,
+                            isReimbursement: false,
+                            reimbursementNote: undefined,
+                          });
+                        } else {
+                          openDetailModal(tx, { presetReimbursement: true });
+                        }
+                        setOpenActionMenu(null);
+                      }}
+                      className="w-full px-3 py-2 text-left flex items-center gap-2.5 text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/50 transition-colors cursor-pointer"
+                    >
+                      <Receipt className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {tx.isReimbursement ? 'Unmark Payback' : 'Mark as Payback / Reimbursement'}
+                      </span>
+                    </button>
+                    {!tx.isReimbursement && onCreateDedicatedFundFromTransaction && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="create-dedicated-fund-from-tx-btn"
+                        onClick={() => {
+                          onCreateDedicatedFundFromTransaction(tx);
+                          setOpenActionMenu(null);
+                        }}
+                        className="w-full px-3 py-2 text-left flex items-center gap-2.5 text-[#00A86B] dark:text-[#10B981] hover:bg-emerald-50 dark:hover:bg-emerald-950/50 transition-colors cursor-pointer font-medium"
+                      >
+                        <Plus className="w-3.5 h-3.5 shrink-0" />
+                        <span>Create Dedicated Fund</span>
+                      </button>
+                    )}
+                  </>
                 )}
+
+                {dedicatedFunds.filter((f) => !f.isArchived).length > 0 &&
+                  !isTransfer && (
+                    <div className="px-3 py-1.5 border-y border-slate-100 dark:border-zinc-800/80 my-1">
+                      <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                        Dedicated Fund
+                      </label>
+                      <select
+                        aria-label="Assign to Dedicated Fund"
+                        data-testid="tx-menu-assign-fund-select"
+                        value={tx.dedicatedFundId || ''}
+                        onChange={(e) => {
+                          const nextFundId = e.target.value || undefined;
+                          if (onAssignTransactionToFund) {
+                            onAssignTransactionToFund(tx.id, nextFundId);
+                          } else {
+                            onUpdateTransaction({ ...tx, dedicatedFundId: nextFundId });
+                          }
+                          setOpenActionMenu(null);
+                        }}
+                        className="w-full px-2 py-1 text-[11px] bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded text-slate-800 dark:text-zinc-100"
+                      >
+                        <option value="">None (General Budget)</option>
+                        {dedicatedFunds
+                          .filter((f) => !f.isArchived)
+                          .map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.name}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  )}
 
                 <button
                   type="button"
