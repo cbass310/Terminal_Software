@@ -643,32 +643,38 @@ test('Bottom Sports Ticker renders sport SVG icon inside league pill and away/ho
     assert.match(sportsSrc, /getSportIcon\(detectedSport\s*!==\s*'unknown'\s*\?\s*detectedSport\s*:\s*safeLeague,\s*"w-3\.5 h-3\.5 shrink-0"\)/);
 });
 
-test('Scoreboard Deep-Linking: parseBridgeDeepLinkParams validates league, live, game, tab, and view params', () => {
+test('Scoreboard Deep-Linking: parseBridgeDeepLinkParams validates league, live, game, tab, view, date, and autoplay params', () => {
     const full = bridge.parseBridgeDeepLinkParams('?league=NFL&live=true&game=401705001&tab=pbp&view=3D');
     assert.deepEqual(full, {
         league: 'nfl',
         liveOnly: true,
         gameId: '401705001',
         tab: 'play-by-play',
-        view: '3d'
+        view: '3d',
+        date: null,
+        autoplay: null
     });
 
-    const aliases = bridge.parseBridgeDeepLinkParams('?league=ncaab&live=1&game=99&tab=winprob&view=2d');
+    const aliases = bridge.parseBridgeDeepLinkParams('?league=ncaab&live=1&game=99&tab=winprob&view=2d&date=YESTERDAY&autoplay=RECAP');
     assert.deepEqual(aliases, {
         league: 'ncaab',
         liveOnly: true,
         gameId: '99',
         tab: 'win-prob-injuries',
-        view: '2d'
+        view: '2d',
+        date: 'yesterday',
+        autoplay: 'recap'
     });
 
-    const invalid = bridge.parseBridgeDeepLinkParams('?league=unknown&live=0&tab=bogus&view=vr');
+    const invalid = bridge.parseBridgeDeepLinkParams('?league=unknown&live=0&tab=bogus&view=vr&date=tomorrow&autoplay=other');
     assert.deepEqual(invalid, {
         league: null,
         liveOnly: false,
         gameId: null,
         tab: null,
-        view: null
+        view: null,
+        date: null,
+        autoplay: null
     });
 });
 
@@ -870,4 +876,80 @@ test('Postgame 3D Highlight Reel: extractTopHighlights curates chronological Foo
     assert.equal(cues[1].play_index, 2);
 });
 
+test('UX Upgrade: Yesterday date param, 1-tap card 3D Recap CTA, autoplay deep-link & Game of the Day wiring', () => {
+    const fs = require('fs');
+    const path = require('path');
+
+    // 1. Yesterday YYYYMMDD date calculation & URL building
+    const sampleDate = new Date(2026, 11, 27, 12, 0, 0); // Dec 27, 2026
+    assert.equal(bridge.getScoreboardDateParam('today', sampleDate), null);
+    assert.equal(bridge.getScoreboardDateParam('yesterday', sampleDate), '20261226');
+
+    const nbaCfg = bridge.BRIDGE_LEAGUES.find(lg => lg.id === 'nba');
+    assert.equal(
+        bridge.buildScoreboardFetchUrl(nbaCfg, 'yesterday', sampleDate),
+        'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261226'
+    );
+    assert.equal(
+        bridge.buildScoreboardFetchUrl(nbaCfg, 'today', sampleDate),
+        'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard'
+    );
+
+    const yestBadge = bridge.computeTelemetryBadgeState([{ id: '1', state: 'post' }], false, 'yesterday');
+    assert.equal(yestBadge.mode, 'yesterday');
+    assert.match(yestBadge.text, /YESTERDAY FINALS/);
+
+    // 2. 1-Tap Card ▶ 3D RECAP eligibility
+    assert.equal(bridge.canCardLaunch3DRecap({ state: 'post', leagueId: 'nba' }), true);
+    assert.equal(bridge.canCardLaunch3DRecap({ state: 'post', leagueId: 'nfl' }), true);
+    assert.equal(bridge.canCardLaunch3DRecap({ state: 'post', leagueId: 'nhl' }), true);
+    assert.equal(bridge.canCardLaunch3DRecap({ state: 'post', leagueId: 'ncaab' }), true);
+    assert.equal(bridge.canCardLaunch3DRecap({ state: 'post', leagueId: 'ncaaf' }), true);
+    assert.equal(bridge.canCardLaunch3DRecap({ state: 'in', leagueId: 'nba' }), false);
+    assert.equal(bridge.canCardLaunch3DRecap({ state: 'pre', leagueId: 'nfl' }), false);
+    assert.equal(bridge.canCardLaunch3DRecap({ state: 'post', leagueId: 'mlb' }), false);
+
+    // 3. Autoplay & date URL building
+    const recapUrl = bridge.buildBridgeDeepLinkUrl('https://terminalsoftware.online/dashboard.html', {
+        league: 'nba',
+        dateMode: 'yesterday',
+        gameId: '401910194',
+        activeTab: 'play-by-play',
+        viewMode: '3d',
+        autoplay: 'recap'
+    });
+    assert.equal(
+        recapUrl,
+        'https://terminalsoftware.online/dashboard.html?league=nba&date=yesterday&game=401910194&tab=pbp&view=3d&autoplay=recap'
+    );
+
+    // 4. Game of the Day normalizer
+    const gotd = bridge.normalizeGameOfTheDayRow({
+        event_id: 'gotd_nba_401910194',
+        league: 'nba',
+        title: 'MEM 122-100 LAC — Game of the Day',
+        audio_url: 'https://cdn.example.com/gotd.mp3',
+        context_json: {
+            deep_link: 'dashboard.html?league=nba&game=401910194&tab=pbp&view=3d&autoplay=recap',
+            compact_label: 'MEM 122-100 LAC'
+        }
+    });
+    assert.equal(gotd.league, 'nba');
+    assert.equal(gotd.gameId, '401910194');
+    assert.equal(gotd.compactLabel, 'MEM 122-100 LAC');
+    assert.equal(gotd.deepLink, 'dashboard.html?league=nba&game=401910194&tab=pbp&view=3d&autoplay=recap');
+
+    // 5. HTML & JS wiring checks
+    const dashHtml = fs.readFileSync(path.resolve('dashboard.html'), 'utf8');
+    const bridgeSrc = fs.readFileSync(path.resolve('assets/js/live-bridge.js'), 'utf8');
+    assert.match(dashHtml, /id="bridge-date-today"/);
+    assert.match(dashHtml, /id="bridge-date-yesterday"/);
+    assert.match(dashHtml, /id="bridge-gotd-btn"/);
+    assert.match(dashHtml, /live-bridge\.js\?v=recap-2/);
+    assert.match(bridgeSrc, /data-card-3d-recap-btn="true"/);
+    assert.match(bridgeSrc, /id="postgame-autoplay-overlay"/);
+    assert.match(bridgeSrc, /\.eq\('vertical',\s*'game_of_the_day'\)/);
+    assert.match(bridgeSrc, /stopBridgePolling\(\)/);
+    assert.match(bridgeSrc, /startBridgePolling\(\)/);
+});
 

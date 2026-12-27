@@ -251,7 +251,7 @@
 
                 <!-- Centered Glowing Prompt Bar -->
                 <div class="max-w-3xl mx-auto w-full">
-                    <!-- Live Quota Pill, Daily Opinion Desk Pill & Upgrade CTA -->
+                    <!-- Live Quota Pill, Daily Opinion Desk Pill, Game of the Day Pill & Upgrade CTA -->
                     <div class="flex flex-wrap items-center justify-center gap-2 mb-2.5 px-1">
                         <div class="flex flex-wrap items-center justify-center gap-2">
                             <div id="ai-quota-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(245,158,11,0.18)] transition-all">
@@ -261,6 +261,10 @@
                                 <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.95)] shrink-0"></span>
                                 <span>DAILY OPINION DESK</span>
                             </button>
+                            <a id="open-gotd-recap-btn" href="dashboard.html" class="hidden items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-cyanAccent/20 hover:from-amber-400/35 hover:to-cyanAccent/35 border border-amber-400/70 hover:border-cyanAccent text-amber-200 hover:text-white font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-wider shadow-[0_0_15px_rgba(245,158,11,0.4)] hover:shadow-[0_0_22px_rgba(6,182,212,0.7)] ring-1 ring-amber-400/30 transition-all duration-300 no-underline max-w-full">
+                                <span aria-hidden="true" class="shrink-0">&#127942;</span>
+                                <span id="terminal-ai-gotd-label" class="truncate">GAME OF THE DAY</span>
+                            </a>
                             <a id="ai-upgrade-cta-btn" href="https://buy.stripe.com/eVqbJ21EV5wj29qajg7kc02" target="_blank" rel="noopener noreferrer" data-stripe-operator-cta="true" class="inline-flex items-center px-2.5 py-1 rounded-full bg-gradient-to-r from-brand to-amber-500 hover:from-amber-400 hover:to-brand text-background font-mono text-[10px] font-black uppercase tracking-wider shadow-[0_0_14px_rgba(245,158,11,0.35)] transition-all no-underline">
                                 UPGRADE $9.99
                             </a>
@@ -684,7 +688,7 @@
     <script src="assets/js/auth.js"></script>
     <script src="assets/js/components.js"></script>
     <script src="assets/js/ask-terminal-client.js"></script>
-    <script src="assets/js/opinion-desk.js?v=3"></script>
+    <script src="assets/js/opinion-desk.js?v=4"></script>
 
     <!-- ======================================================== -->
     <!-- COMMAND CENTER APPLICATION ENGINE                        -->

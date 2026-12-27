@@ -154,7 +154,7 @@ test('dashboard.html, nba/index.html, crypto-dashboard.html, and predictions-das
     const predHtml = fs.readFileSync(path.join(ROOT, 'predictions-dashboard.html'), 'utf8');
 
     assert.match(dashHtml, /<script src="assets\/js\/broadcast-studio\.js\?v=9"><\/script>/);
-    assert.match(dashHtml, /<script src="assets\/js\/live-bridge\.js\?v=recap-1"><\/script>/);
+    assert.match(dashHtml, /<script src="assets\/js\/live-bridge\.js\?v=recap-2"><\/script>/);
     assert.match(dashHtml, /<script src="assets\/js\/sports\.js\?v=deeplink-1"><\/script>/);
     assert.match(dashHtml, /id="dossier-studio-btn"/);
 

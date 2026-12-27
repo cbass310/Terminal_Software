@@ -162,6 +162,77 @@
         };
     }
 
+    function normalizeGameOfTheDayRow(row) {
+        if (!row || typeof row !== 'object') return null;
+        const ctx = parseJsonObjectSafe(row.context_json || row.context);
+        const rawDeepLink = String(ctx.deep_link || ctx.deepLink || '').trim();
+        let deepLink = rawDeepLink;
+        let parsedLeague = '';
+        let parsedGameId = '';
+
+        if (deepLink) {
+            const qIdx = deepLink.indexOf('?');
+            if (qIdx >= 0) {
+                try {
+                    const params = new URLSearchParams(deepLink.slice(qIdx + 1));
+                    parsedLeague = String(params.get('league') || '').trim().toLowerCase();
+                    parsedGameId = String(params.get('game') || '').trim();
+                } catch (_e) {}
+            }
+            if (/^https?:\/\/[^/]+\/dashboard\.html/i.test(deepLink)) {
+                deepLink = deepLink.replace(/^https?:\/\/[^/]+\//i, '');
+            }
+        }
+
+        const league = String(parsedLeague || ctx.league || row.league || '').trim().toLowerCase();
+        let gameId = String(parsedGameId || ctx.game_id || ctx.gameId || ctx.source_event_id || ctx.espn_event_id || '').trim();
+        if (!gameId && row.event_id) {
+            const evStr = String(row.event_id).trim();
+            const prefixedMatch = evStr.match(/^(?:gotd|recap)_[a-z0-9]+_(.+)$/i);
+            gameId = prefixedMatch ? prefixedMatch[1] : evStr;
+        }
+        if (!deepLink && !gameId) return null;
+
+        if (!deepLink) {
+            const qs = new URLSearchParams();
+            if (league) qs.set('league', league);
+            qs.set('game', gameId);
+            qs.set('tab', 'pbp');
+            qs.set('view', '3d');
+            qs.set('autoplay', 'recap');
+            deepLink = `dashboard.html?${qs.toString()}`;
+        }
+
+        const rawTitle = String(row.title || '').trim();
+        let compactLabel = String(
+            ctx.compact_label ||
+            ctx.compactLabel ||
+            ctx.matchup_label ||
+            ctx.matchupLabel ||
+            ctx.short_label ||
+            ctx.final_score ||
+            ''
+        ).trim();
+        if (!compactLabel && ctx.away_abbr && ctx.home_abbr && ctx.away_score !== undefined && ctx.home_score !== undefined) {
+            compactLabel = `${String(ctx.away_abbr).toUpperCase()} ${ctx.away_score}-${ctx.home_score} ${String(ctx.home_abbr).toUpperCase()}`;
+        }
+        if (!compactLabel && rawTitle) {
+            compactLabel = rawTitle.split(/\s+[—|•-]{1,2}\s+/)[0].trim();
+        }
+        if (compactLabel.length > 26) {
+            compactLabel = `${compactLabel.slice(0, 23).trim()}...`;
+        }
+
+        return {
+            event_id: String(row.event_id || ''),
+            league,
+            gameId,
+            deepLink,
+            title: rawTitle || compactLabel || 'GAME OF THE DAY',
+            compactLabel
+        };
+    }
+
     function getOpinionSpeakerAtTime(currentTimeSec, durationSec, dialogue) {
         const turns = Array.isArray(dialogue) && dialogue.length > 0
             ? dialogue
@@ -1189,11 +1260,66 @@
         }
     }
 
+    async function fetchAndInitGameOfTheDay() {
+        if (typeof document === 'undefined') return null;
+        const gotdBtn = document.getElementById('open-gotd-recap-btn');
+        if (!gotdBtn) return null;
+
+        try {
+            if (!window.db || typeof window.db.from !== 'function') {
+                gotdBtn.classList.add('hidden');
+                gotdBtn.classList.remove('inline-flex');
+                return null;
+            }
+            const { data: row, error } = await window.db
+                .from('studio_briefings')
+                .select('*')
+                .eq('vertical', 'game_of_the_day')
+                .order('created_at', { ascending: false })
+                .limit(1)
+                .maybeSingle();
+
+            if (error || !row) {
+                gotdBtn.classList.add('hidden');
+                gotdBtn.classList.remove('inline-flex');
+                return null;
+            }
+
+            const gotd = normalizeGameOfTheDayRow(row);
+            if (!gotd || !gotd.deepLink) {
+                gotdBtn.classList.add('hidden');
+                gotdBtn.classList.remove('inline-flex');
+                return null;
+            }
+
+            gotdBtn.setAttribute('href', gotd.deepLink);
+            gotdBtn.setAttribute('title', gotd.title || 'Launch Game of the Day 3D Recap');
+            const labelEl = document.getElementById('terminal-ai-gotd-label');
+            if (labelEl) {
+                labelEl.textContent = gotd.compactLabel
+                    ? `GAME OF THE DAY • ${gotd.compactLabel}`
+                    : 'GAME OF THE DAY';
+            }
+            gotdBtn.classList.remove('hidden');
+            gotdBtn.classList.add('inline-flex');
+            return gotd;
+        } catch (_err) {
+            gotdBtn.classList.add('hidden');
+            gotdBtn.classList.remove('inline-flex');
+            return null;
+        }
+    }
+
+    function initOpinionDeskAndGotd() {
+        fetchAndInitOpinionDesk();
+        fetchAndInitGameOfTheDay();
+    }
+
     if (typeof document !== 'undefined') {
         if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', fetchAndInitOpinionDesk);
+            document.addEventListener('DOMContentLoaded', initOpinionDeskAndGotd);
         } else {
-            fetchAndInitOpinionDesk();
+            initOpinionDeskAndGotd();
         }
     }
 
@@ -1205,6 +1331,7 @@
         normalizeBulletItem,
         getOpinionCategoryBadgeStyle,
         normalizeOpinionDeskRow,
+        normalizeGameOfTheDayRow,
         getOpinionSpeakerAtTime
     };
 

@@ -93,12 +93,29 @@ test('opinion-desk.js uses free native audio (no 12s gate, no blob/crossorigin/A
     assert.match(odJs, /2\.5s/);
     assert.doesNotMatch(odJs, /<video/);
 
-    // terminal-ai.html compact hero pill trigger (no inline tall card) & v=3 script
+    // terminal-ai.html compact hero pill trigger (no inline tall card), GOTD pill & v=4 script
     const aiHtml = fs.readFileSync(path.join(ROOT, 'terminal-ai.html'), 'utf8');
     assert.doesNotMatch(aiHtml, /id="daily-opinion-desk-container"/);
     assert.match(aiHtml, /id="open-opinion-desk-btn"/);
+    assert.match(aiHtml, /id="open-gotd-recap-btn"/);
     assert.match(aiHtml, /window\.openOpinionDeskModal\(\)/);
-    assert.match(aiHtml, /<script src="assets\/js\/opinion-desk\.js\?v=3"><\/script>/);
+    assert.match(aiHtml, /<script src="assets\/js\/opinion-desk\.js\?v=4"><\/script>/);
+
+    // GOTD normalizer & Supabase query in opinion-desk.js
+    assert.match(odJs, /\.eq\('vertical',\s*'game_of_the_day'\)/);
+    const gotdRow = od.normalizeGameOfTheDayRow({
+        event_id: 'gotd_nba_401910194',
+        league: 'nba',
+        title: 'MEM 122-100 LAC — Game of the Day',
+        context_json: {
+            deep_link: 'dashboard.html?league=nba&game=401910194&tab=pbp&view=3d&autoplay=recap',
+            compact_label: 'MEM 122-100 LAC'
+        }
+    });
+    assert.equal(gotdRow.league, 'nba');
+    assert.equal(gotdRow.gameId, '401910194');
+    assert.equal(gotdRow.compactLabel, 'MEM 122-100 LAC');
+    assert.equal(gotdRow.deepLink, 'dashboard.html?league=nba&game=401910194&tab=pbp&view=3d&autoplay=recap');
 
     // index.html hero row button trigger (no inline tall card) & v=3 script
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');

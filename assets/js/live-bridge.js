@@ -430,18 +430,29 @@ const TEMP_BRIDGE_DEFAULT = true;
         return hasSpread || hasTotal || hasAwayML || hasHomeML;
     }
 
-    function computeTelemetryBadgeState(games, isLoading = false) {
+    function computeTelemetryBadgeState(games, isLoading = false, dateMode = 'today') {
         const list = Array.isArray(games) ? games : [];
         const totalGamesCount = list.length;
+        const isYesterday = String(dateMode || '').trim().toLowerCase() === 'yesterday';
         const liveGamesCount = list.filter(g => g && (g.isLive || g.state === 'in')).length;
         const upcomingGamesCount = list.filter(g => g && g.state === 'pre').length;
 
         if (isLoading && totalGamesCount === 0) {
             return {
                 mode: 'syncing',
-                text: 'SYNCING SLATE...',
+                text: isYesterday ? 'SYNCING YESTERDAY...' : 'SYNCING SLATE...',
                 pillClass: 'inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-black/60 border border-cyanAccent/35 shadow-[0_0_16px_rgba(6,182,212,0.14)] shrink-0',
                 dotClass: 'w-2 h-2 rounded-full bg-cyanAccent animate-pulse',
+                textClass: 'font-mono text-[10px] font-bold text-cyanAccent uppercase tracking-widest'
+            };
+        }
+
+        if (isYesterday) {
+            return {
+                mode: 'yesterday',
+                text: totalGamesCount > 0 ? `YESTERDAY FINALS • ${totalGamesCount} GAMES` : 'YESTERDAY SLATE',
+                pillClass: 'inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-cyanAccent/10 border border-cyanAccent/40 shadow-[0_0_14px_rgba(6,182,212,0.12)] shrink-0',
+                dotClass: 'w-2 h-2 rounded-full bg-cyanAccent',
                 textClass: 'font-mono text-[10px] font-bold text-cyanAccent uppercase tracking-widest'
             };
         }
@@ -2551,13 +2562,17 @@ const TEMP_BRIDGE_DEFAULT = true;
         const liveRaw = String(params.get('live') || '').trim().toLowerCase();
         const viewRaw = String(params.get('view') || '').trim().toLowerCase();
         const gameRaw = String(params.get('game') || '').trim();
+        const dateRaw = String(params.get('date') || '').trim().toLowerCase();
+        const autoplayRaw = String(params.get('autoplay') || '').trim().toLowerCase();
 
         return {
             league: normalizeDeepLinkLeague(params.get('league')),
             liveOnly: liveRaw === '1' || liveRaw === 'true',
             gameId: gameRaw || null,
             tab: normalizeDeepLinkTab(params.get('tab')),
-            view: (viewRaw === '3d' || viewRaw === '2d') ? viewRaw : null
+            view: (viewRaw === '3d' || viewRaw === '2d') ? viewRaw : null,
+            date: dateRaw === 'yesterday' ? 'yesterday' : null,
+            autoplay: autoplayRaw === 'recap' ? 'recap' : null
         };
     }
 
@@ -2569,6 +2584,12 @@ const TEMP_BRIDGE_DEFAULT = true;
         const activeTab = toDeepLinkTabParam(stateSnapshot.activeTab || 'overview');
         const viewModeRaw = String(stateSnapshot.viewMode || '').trim().toLowerCase();
         const viewMode = (viewModeRaw === '3d' || viewModeRaw === '2d') ? viewModeRaw : null;
+        const dateMode = String(stateSnapshot.dateMode || stateSnapshot.date || '').trim().toLowerCase() === 'yesterday'
+            ? 'yesterday'
+            : null;
+        const autoplay = String(stateSnapshot.autoplay || '').trim().toLowerCase() === 'recap'
+            ? 'recap'
+            : null;
 
         if (league) {
             url.searchParams.set('league', league);
@@ -2582,18 +2603,31 @@ const TEMP_BRIDGE_DEFAULT = true;
             url.searchParams.delete('live');
         }
 
+        if (dateMode === 'yesterday') {
+            url.searchParams.set('date', 'yesterday');
+        } else {
+            url.searchParams.delete('date');
+        }
+
         if (gameId) {
             url.searchParams.set('game', gameId);
             url.searchParams.set('tab', activeTab);
             if (activeTab === 'pbp' && viewMode) {
                 url.searchParams.set('view', viewMode);
+                if (viewMode === '3d' && autoplay === 'recap') {
+                    url.searchParams.set('autoplay', 'recap');
+                } else {
+                    url.searchParams.delete('autoplay');
+                }
             } else {
                 url.searchParams.delete('view');
+                url.searchParams.delete('autoplay');
             }
         } else {
             url.searchParams.delete('game');
             url.searchParams.delete('tab');
             url.searchParams.delete('view');
+            url.searchParams.delete('autoplay');
         }
 
         return url.toString();
@@ -2625,6 +2659,125 @@ const TEMP_BRIDGE_DEFAULT = true;
     }
 
     const POSTGAME_RECAP_LEAGUES = new Set(['nfl', 'ncaaf', 'nba', 'ncaab', 'nhl']);
+
+    function getScoreboardDateParam(dateMode, nowDate = new Date()) {
+        if (String(dateMode || '').trim().toLowerCase() !== 'yesterday') return null;
+        const d = nowDate instanceof Date && !isNaN(nowDate.getTime()) ? nowDate : new Date();
+        const prev = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
+        const y = prev.getFullYear();
+        const m = String(prev.getMonth() + 1).padStart(2, '0');
+        const day = String(prev.getDate()).padStart(2, '0');
+        return `${y}${m}${day}`;
+    }
+
+    function buildScoreboardFetchUrl(leagueConfig, dateMode = 'today', nowDate = new Date()) {
+        const base = `https://site.api.espn.com/apis/site/v2/sports/${leagueConfig.path}/scoreboard`;
+        const dateParam = getScoreboardDateParam(dateMode, nowDate);
+        return dateParam ? `${base}?dates=${dateParam}` : base;
+    }
+
+    function canCardLaunch3DRecap(game) {
+        if (!game || game.state !== 'post') return false;
+        return POSTGAME_RECAP_LEAGUES.has(String(game.leagueId || '').toLowerCase());
+    }
+
+    function normalizeGameOfTheDayRow(row) {
+        if (!row || typeof row !== 'object') return null;
+        let ctx = {};
+        if (row.context_json && typeof row.context_json === 'object' && !Array.isArray(row.context_json)) {
+            ctx = row.context_json;
+        } else if (typeof row.context_json === 'string' && row.context_json.trim()) {
+            try {
+                const parsed = JSON.parse(row.context_json);
+                if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ctx = parsed;
+            } catch (_e) {}
+        } else if (row.context && typeof row.context === 'object' && !Array.isArray(row.context)) {
+            ctx = row.context;
+        }
+
+        const rawDeepLink = String(ctx.deep_link || ctx.deepLink || '').trim();
+        let parsedDeepLink = null;
+        if (rawDeepLink) {
+            const qIdx = rawDeepLink.indexOf('?');
+            if (qIdx >= 0) {
+                parsedDeepLink = parseBridgeDeepLinkParams(rawDeepLink.slice(qIdx));
+            }
+        }
+
+        const rawLeague = parsedDeepLink?.league || ctx.league || row.league || '';
+        const league = normalizeDeepLinkLeague(rawLeague);
+
+        let gameId = String(
+            parsedDeepLink?.gameId ||
+            ctx.game_id ||
+            ctx.gameId ||
+            ctx.source_event_id ||
+            ctx.espn_event_id ||
+            ''
+        ).trim();
+
+        if (!gameId && row.event_id) {
+            const evStr = String(row.event_id).trim();
+            const prefixedMatch = evStr.match(/^(?:gotd|recap)_[a-z0-9]+_(.+)$/i);
+            gameId = prefixedMatch ? prefixedMatch[1] : evStr;
+        }
+
+        if (!gameId) return null;
+
+        let deepLink = rawDeepLink;
+        if (deepLink && /^https?:\/\/[^/]+\/dashboard\.html/i.test(deepLink)) {
+            deepLink = deepLink.replace(/^https?:\/\/[^/]+\//i, '');
+        }
+        if (!deepLink) {
+            const qs = new URLSearchParams();
+            if (league) qs.set('league', league);
+            qs.set('game', gameId);
+            qs.set('tab', 'pbp');
+            qs.set('view', '3d');
+            qs.set('autoplay', 'recap');
+            deepLink = `dashboard.html?${qs.toString()}`;
+        }
+
+        const rawTitle = String(row.title || '').trim();
+        let compactLabel = String(
+            ctx.compact_label ||
+            ctx.compactLabel ||
+            ctx.matchup_label ||
+            ctx.matchupLabel ||
+            ctx.short_label ||
+            ctx.final_score ||
+            ''
+        ).trim();
+
+        if (!compactLabel && ctx.away_abbr && ctx.home_abbr && ctx.away_score !== undefined && ctx.home_score !== undefined) {
+            compactLabel = `${String(ctx.away_abbr).toUpperCase()} ${ctx.away_score}-${ctx.home_score} ${String(ctx.home_abbr).toUpperCase()}`;
+        }
+        if (!compactLabel && rawTitle) {
+            compactLabel = rawTitle.split(/\s+[—|•-]{1,2}\s+/)[0].trim();
+        }
+        if (compactLabel.length > 26) {
+            compactLabel = `${compactLabel.slice(0, 23).trim()}...`;
+        }
+
+        const audioUrl = String(row.audio_url || row.audioUrl || '').trim();
+        let dialogue = row.dialogue_json || row.dialogue || [];
+        if (typeof dialogue === 'string') {
+            try { dialogue = JSON.parse(dialogue); } catch (_e) { dialogue = []; }
+        }
+        const durationSec = Number(row.duration_sec || row.durationSec || 0) || 0;
+
+        return {
+            eventId: String(row.event_id || ''),
+            league,
+            gameId,
+            deepLink,
+            title: rawTitle || compactLabel || 'GAME OF THE DAY',
+            compactLabel,
+            audioUrl,
+            dialogue: Array.isArray(dialogue) ? dialogue : [],
+            durationSec
+        };
+    }
 
     function parseClockSecondsRemaining(clockStr) {
         const raw = String(clockStr || '').trim();
@@ -3242,7 +3395,20 @@ const TEMP_BRIDGE_DEFAULT = true;
 
                 <!-- Opt-In Lazy-Loaded 3D Postgame Highlight Reel (Hidden by Default) -->
                 <div id="gamecast-3d-wrapper" class="hidden">
-                    <div id="gamecast-3d-container" class="aspect-video w-full rounded-lg overflow-hidden relative bg-[#020617] border border-white/10"></div>
+                    <div class="relative w-full">
+                        <div id="gamecast-3d-container" class="aspect-video w-full rounded-lg overflow-hidden relative bg-[#020617] border border-white/10"></div>
+                        <div id="postgame-autoplay-overlay" class="hidden absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/55 backdrop-blur-[2px] rounded-lg p-4">
+                            <button
+                                type="button"
+                                id="postgame-autoplay-overlay-btn"
+                                onclick="resumeBlockedPostgameRecap()"
+                                class="inline-flex items-center gap-2.5 px-5 py-3 rounded-full bg-gradient-to-r from-cyanAccent to-neon text-background font-heading font-black text-xs sm:text-sm uppercase tracking-widest shadow-[0_0_28px_rgba(6,182,212,0.75)] hover:scale-105 transition-transform cursor-pointer animate-pulse"
+                            >
+                                <span>&#9654; PLAY TONY &amp; MARCUS 3D RECAP</span>
+                            </button>
+                            <span class="mt-2 font-mono text-[10px] text-slate-200 uppercase tracking-widest">Tap to enable studio audio</span>
+                        </div>
+                    </div>
 
                     <!-- Highlight Strip / Playlist -->
                     <div id="postgame-highlight-playlist" class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1 mt-2.5">
@@ -3366,6 +3532,10 @@ const TEMP_BRIDGE_DEFAULT = true;
         buildBridgeDeepLinkUrl,
         buildSyntheticGameFromSummary,
         POSTGAME_RECAP_LEAGUES,
+        getScoreboardDateParam,
+        buildScoreboardFetchUrl,
+        canCardLaunch3DRecap,
+        normalizeGameOfTheDayRow,
         extractTopHighlights,
         buildRecapCueTimeline,
         renderPostgameRecapSection
@@ -3386,6 +3556,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         activeLeagues: [], // [{ id, label, count }]
         selectedLeague: 'all',
         liveOnly: false,
+        dateMode: 'today', // 'today' | 'yesterday'
         oddsFormat: 'american', // 'american' | 'implied'
         searchQuery: '',
         isLoading: true,
@@ -3395,7 +3566,8 @@ const TEMP_BRIDGE_DEFAULT = true;
         modalSides: [],
         modalSelectedSideIdx: 0,
         syntheticGamesById: new Map(),
-        postgameRecap: null
+        postgameRecap: null,
+        gameOfTheDay: null
     };
 
     function syncLiveOnlyButtonUi() {
@@ -3408,6 +3580,37 @@ const TEMP_BRIDGE_DEFAULT = true;
         }
     }
 
+    function syncDateModeButtonUi() {
+        const btnToday = document.getElementById('bridge-date-today');
+        const btnYesterday = document.getElementById('bridge-date-yesterday');
+        const isYesterday = state.dateMode === 'yesterday';
+        const activeCls = 'px-3 py-1.5 rounded-full font-mono text-[10px] font-black uppercase tracking-widest bg-cyanAccent text-background shadow-[0_0_12px_rgba(6,182,212,0.3)] transition-all cursor-pointer';
+        const inactiveCls = 'px-3 py-1.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-white transition-all cursor-pointer';
+        if (btnToday) {
+            btnToday.className = isYesterday ? inactiveCls : activeCls;
+            btnToday.setAttribute('aria-pressed', isYesterday ? 'false' : 'true');
+        }
+        if (btnYesterday) {
+            btnYesterday.className = isYesterday ? activeCls : inactiveCls;
+            btnYesterday.setAttribute('aria-pressed', isYesterday ? 'true' : 'false');
+        }
+    }
+
+    function stopBridgePolling() {
+        if (state.pollTimer) {
+            clearInterval(state.pollTimer);
+            state.pollTimer = null;
+        }
+    }
+
+    function startBridgePolling() {
+        stopBridgePolling();
+        if (state.dateMode === 'yesterday') return;
+        state.pollTimer = setInterval(() => {
+            fetchBridgeScoreboards(true);
+        }, POLL_INTERVAL_MS);
+    }
+
     function syncBridgeUrlState() {
         if (typeof window === 'undefined' || !window.history || typeof window.history.replaceState !== 'function') {
             return;
@@ -3416,9 +3619,11 @@ const TEMP_BRIDGE_DEFAULT = true;
             const nextFullUrl = buildBridgeDeepLinkUrl(window.location.href, {
                 league: state.selectedLeague,
                 liveOnly: state.liveOnly,
+                dateMode: state.dateMode,
                 gameId: window._bridgeActiveModalGameId || null,
                 activeTab: window._activeGameModalTab || 'overview',
-                viewMode: window._footballGamecastMode || '2d'
+                viewMode: window._footballGamecastMode || '2d',
+                autoplay: window._bridgeActiveAutoplayRecap ? 'recap' : null
             });
             if (nextFullUrl !== window.location.href) {
                 const parsed = new URL(nextFullUrl);
@@ -3437,6 +3642,7 @@ const TEMP_BRIDGE_DEFAULT = true;
     };
     window.onBridgeGamecastModalClosed = function () {
         window._bridgeActiveModalGameId = null;
+        window._bridgeActiveAutoplayRecap = false;
         syncBridgeUrlState();
     };
 
@@ -3522,9 +3728,11 @@ const TEMP_BRIDGE_DEFAULT = true;
             return;
         }
 
+        const wantAutoplayRecap = deepLink.autoplay === 'recap';
         await window.openBridgeGameIntel(String(targetGame.id), {
-            tab: deepLink.tab,
-            view: deepLink.view,
+            tab: deepLink.tab || (wantAutoplayRecap ? 'play-by-play' : null),
+            view: deepLink.view || (wantAutoplayRecap ? '3d' : null),
+            autoplayRecap: wantAutoplayRecap,
             prefetchedSummary
         });
     }
@@ -3548,20 +3756,25 @@ const TEMP_BRIDGE_DEFAULT = true;
     }
 
     async function fetchBridgeScoreboards(isSilent = false) {
+        const requestDateMode = state.dateMode;
         if (!isSilent && state.games.length === 0) {
             state.isLoading = true;
             renderBridgeBoard();
+            updateLiveSyncPill();
         }
 
         const results = await Promise.allSettled(
             BRIDGE_LEAGUES.map(async (lg) => {
-                const url = `https://site.api.espn.com/apis/site/v2/sports/${lg.path}/scoreboard`;
+                const url = buildScoreboardFetchUrl(lg, requestDateMode);
                 const res = await fetch(url);
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const json = await res.json();
                 return { leagueConfig: lg, events: Array.isArray(json.events) ? json.events : [] };
             })
         );
+
+        // Ignore stale response if user switched TODAY <-> YESTERDAY mid-flight
+        if (state.dateMode !== requestDateMode) return;
 
         const nowMs = Date.now();
         const parsed = [];
@@ -3571,7 +3784,9 @@ const TEMP_BRIDGE_DEFAULT = true;
             if (item.status !== 'fulfilled' || !item.value) return;
             const { leagueConfig, events } = item.value;
             events.forEach(ev => {
-                const game = parseScoreboardEvent(ev, leagueConfig, nowMs);
+                const game = parseScoreboardEvent(ev, leagueConfig, nowMs, {
+                    ignoreWindow: requestDateMode === 'yesterday'
+                });
                 if (!game) return;
                 parsed.push(game);
                 leagueCounts.set(leagueConfig.id, (leagueCounts.get(leagueConfig.id) || 0) + 1);
@@ -3598,7 +3813,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         state.isLoading = false;
         state.lastUpdatedMs = nowMs;
 
-        if (typeof window !== 'undefined') {
+        if (typeof window !== 'undefined' && requestDateMode === 'today') {
             window.terminalLiveSlate = buildTerminalLiveSlate(sorted);
             try {
                 window.dispatchEvent(new CustomEvent('terminal:slate-updated', { detail: window.terminalLiveSlate }));
@@ -3638,7 +3853,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         const textEl = document.getElementById('bridge-sync-text');
         const liveCountEl = document.getElementById('bridge-live-only-count');
         const liveCount = state.games.filter(g => g.isLive).length;
-        const badgeState = computeTelemetryBadgeState(state.games, state.isLoading);
+        const badgeState = computeTelemetryBadgeState(state.games, state.isLoading, state.dateMode);
 
         if (pillEl) pillEl.className = badgeState.pillClass;
         if (dotEl) dotEl.className = badgeState.dotClass;
@@ -3787,11 +4002,25 @@ const TEMP_BRIDGE_DEFAULT = true;
             `;
         } else {
             statusBadge = `
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-slate-400 font-mono text-[9px] font-bold uppercase tracking-widest">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-slate-400 font-mono text-[9px] font-bold uppercase tracking-widest shrink-0">
                     ${escapeBridgeHtml(game.statusShort || 'FINAL')}
                 </span>
             `;
         }
+
+        const recapCardBtnHtml = canCardLaunch3DRecap(game)
+            ? `
+                <button
+                    type="button"
+                    data-card-3d-recap-btn="true"
+                    onclick="event.stopPropagation(); launchPostgameRecapFromCard('${safeId}');"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/60 font-mono text-[9px] font-black uppercase tracking-wider shadow-[0_0_12px_rgba(6,182,212,0.35)] hover:shadow-[0_0_18px_rgba(6,182,212,0.6)] transition-all cursor-pointer whitespace-nowrap shrink-0"
+                    title="Launch 3D Highlight Recap"
+                >
+                    <span>&#9654; 3D RECAP</span>
+                </button>
+            `
+            : '';
 
         const awayMLDisplay = formatMoneylineDisplay(game.away.moneyline, state.oddsFormat);
         const homeMLDisplay = formatMoneylineDisplay(game.home.moneyline, state.oddsFormat);
@@ -3861,12 +4090,15 @@ const TEMP_BRIDGE_DEFAULT = true;
                 onclick="openBridgeGameIntel('${safeId}')"
                 class="group bg-white/5 hover:bg-white/[0.08] backdrop-blur-md border ${cardBorderClasses} rounded-2xl p-4 transition-all duration-200 shadow-xl hover:shadow-[0_0_25px_rgba(57,255,20,0.08)] cursor-pointer flex flex-col justify-between gap-3.5 relative overflow-hidden"
             >
-                <!-- Header: League Badge + Status Badge -->
+                <!-- Header: League Badge + Status Badge & 3D Recap CTA -->
                 <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
                     <div class="flex items-center gap-2 min-w-0">
                         ${leagueBadge}
                     </div>
-                    ${statusBadge}
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        ${statusBadge}
+                        ${recapCardBtnHtml}
+                    </div>
                 </div>
                 ${aiPickBadgeHtml}
 
@@ -3970,10 +4202,13 @@ const TEMP_BRIDGE_DEFAULT = true;
         if (!gridEl) return;
 
         if (state.isLoading && state.games.length === 0) {
+            const loadingText = state.dateMode === 'yesterday'
+                ? "Synchronizing Yesterday's Finals..."
+                : 'Synchronizing Multi-League Live Scoreboard...';
             gridEl.innerHTML = `
                 <div class="col-span-full text-center py-20 bg-white/5 border border-white/10 rounded-2xl">
                     <div class="inline-block w-10 h-10 border-4 border-white/10 border-t-neon rounded-full animate-spin mb-5"></div>
-                    <p class="font-mono font-bold text-neon text-xs uppercase tracking-widest animate-pulse">Synchronizing Multi-League Live Scoreboard...</p>
+                    <p class="font-mono font-bold text-neon text-xs uppercase tracking-widest animate-pulse">${loadingText}</p>
                 </div>
             `;
             return;
@@ -3991,7 +4226,9 @@ const TEMP_BRIDGE_DEFAULT = true;
                 ? 'NO GAMES ARE CURRENTLY IN PROGRESS FOR THIS FILTER.'
                 : state.searchQuery
                     ? `NO MATCHUPS MATCHED "${escapeBridgeHtml(state.searchQuery.toUpperCase())}".`
-                    : 'NO ACTIVE GAMES IN CURRENT SLATE WINDOW.';
+                    : (state.dateMode === 'yesterday'
+                        ? "NO COMPLETED GAMES FOUND FOR YESTERDAY'S SLATE."
+                        : 'NO ACTIVE GAMES IN CURRENT SLATE WINDOW.');
 
             gridEl.innerHTML = `
                 <div class="col-span-full border border-dashed border-white/20 bg-white/5 backdrop-blur-md rounded-2xl p-12 text-center shadow-lg">
@@ -4021,6 +4258,102 @@ const TEMP_BRIDGE_DEFAULT = true;
         }
         renderBridgeBoard();
         syncBridgeUrlState();
+    };
+
+    window.setBridgeDateMode = async function (mode) {
+        const nextMode = String(mode || '').trim().toLowerCase() === 'yesterday' ? 'yesterday' : 'today';
+        if (state.dateMode === nextMode) return;
+        state.dateMode = nextMode;
+        if (nextMode === 'yesterday' && state.liveOnly) {
+            state.liveOnly = false;
+            syncLiveOnlyButtonUi();
+        }
+        syncDateModeButtonUi();
+        if (nextMode === 'yesterday') {
+            stopBridgePolling();
+        } else {
+            startBridgePolling();
+        }
+        state.games = [];
+        syncBridgeUrlState();
+        await fetchBridgeScoreboards(false);
+    };
+
+    window.launchPostgameRecapFromCard = async function (gameId) {
+        if (typeof window.openBridgeGameIntel !== 'function') return;
+        await window.openBridgeGameIntel(String(gameId), {
+            tab: 'play-by-play',
+            view: '3d',
+            autoplayRecap: true
+        });
+    };
+
+    async function fetchAndRenderGameOfTheDay() {
+        const btn = document.getElementById('bridge-gotd-btn');
+        const labelEl = document.getElementById('bridge-gotd-label');
+        try {
+            if (!window.db || typeof window.db.from !== 'function') {
+                if (btn) btn.classList.add('hidden');
+                return null;
+            }
+            const { data: row, error } = await window.db
+                .from('studio_briefings')
+                .select('*')
+                .eq('vertical', 'game_of_the_day')
+                .order('created_at', { ascending: false })
+                .limit(1)
+                .maybeSingle();
+
+            if (error || !row) {
+                state.gameOfTheDay = null;
+                if (btn) {
+                    btn.classList.add('hidden');
+                    btn.classList.remove('inline-flex');
+                }
+                return null;
+            }
+
+            const gotd = normalizeGameOfTheDayRow(row);
+            if (!gotd) {
+                state.gameOfTheDay = null;
+                if (btn) {
+                    btn.classList.add('hidden');
+                    btn.classList.remove('inline-flex');
+                }
+                return null;
+            }
+
+            state.gameOfTheDay = gotd;
+            if (labelEl) {
+                labelEl.textContent = gotd.compactLabel
+                    ? `GAME OF THE DAY • ${gotd.compactLabel}`
+                    : 'GAME OF THE DAY';
+            }
+            if (btn) {
+                btn.title = gotd.title || 'Open Game of the Day 3D Recap';
+                btn.classList.remove('hidden');
+                btn.classList.add('inline-flex');
+            }
+            return gotd;
+        } catch (_err) {
+            if (btn) {
+                btn.classList.add('hidden');
+                btn.classList.remove('inline-flex');
+            }
+            return null;
+        }
+    }
+
+    window.openGameOfTheDayRecap = async function () {
+        const gotd = state.gameOfTheDay;
+        if (!gotd || !gotd.gameId) return;
+        await openBridgeGameFromDeepLink({
+            league: gotd.league || null,
+            gameId: gotd.gameId,
+            tab: 'play-by-play',
+            view: '3d',
+            autoplay: 'recap'
+        });
     };
 
     window.toggleBridgeLiveOnly = function () {
@@ -4288,7 +4621,24 @@ const TEMP_BRIDGE_DEFAULT = true;
         }
     }
 
+    function showPostgameAutoplayOverlay() {
+        const overlay = document.getElementById('postgame-autoplay-overlay');
+        if (overlay) {
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+        }
+    }
+
+    function hidePostgameAutoplayOverlay() {
+        const overlay = document.getElementById('postgame-autoplay-overlay');
+        if (overlay) {
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+    }
+
     function cleanupPostgameRecap() {
+        hidePostgameAutoplayOverlay();
         if (window.TerminalGamecast3D && typeof window.TerminalGamecast3D.cancelRecapExport === 'function') {
             window.TerminalGamecast3D.cancelRecapExport();
         }
@@ -4354,6 +4704,16 @@ const TEMP_BRIDGE_DEFAULT = true;
                 }
             }
 
+            if (state.postgameRecap !== recap) return null;
+
+            if (!briefingData && state.gameOfTheDay && String(state.gameOfTheDay.gameId) === String(recap.game?.id) && state.gameOfTheDay.audioUrl) {
+                briefingData = {
+                    audio_url: state.gameOfTheDay.audioUrl,
+                    dialogue_json: state.gameOfTheDay.dialogue,
+                    duration_sec: state.gameOfTheDay.durationSec
+                };
+            }
+
             if (!briefingData) {
                 const g = recap.game;
                 const serializedHighlights = recap.highlights.map((h, i) => ({
@@ -4395,6 +4755,8 @@ const TEMP_BRIDGE_DEFAULT = true;
                 briefingData = await res.json();
             }
 
+            if (state.postgameRecap !== recap) return null;
+
             const audioUrl = String(briefingData?.audio_url || briefingData?.audioUrl || '').trim();
             if (!audioUrl) {
                 throw new Error('No audio_url returned for postgame recap');
@@ -4427,6 +4789,7 @@ const TEMP_BRIDGE_DEFAULT = true;
                 };
                 audioEl.onplay = () => {
                     if (state.postgameRecap !== recap) return;
+                    hidePostgameAutoplayOverlay();
                     recap.isPlaying = true;
                     const btn = document.getElementById('postgame-recap-play-btn');
                     if (btn) btn.innerHTML = '<span>&#9208; PAUSE RECAP</span>';
@@ -4501,7 +4864,12 @@ const TEMP_BRIDGE_DEFAULT = true;
         window.selectPostgameHighlight(clamped);
     };
 
-    window.togglePostgameRecapPlayback = async function () {
+    window.resumeBlockedPostgameRecap = async function () {
+        hidePostgameAutoplayOverlay();
+        await window.togglePostgameRecapPlayback({ fromOverlay: true });
+    };
+
+    window.togglePostgameRecapPlayback = async function (opts = {}) {
         const recap = state.postgameRecap;
         if (!recap || recap.isExporting) return;
 
@@ -4509,6 +4877,8 @@ const TEMP_BRIDGE_DEFAULT = true;
             const loaded = await ensurePostgameBriefingLoaded();
             if (!loaded) return;
         }
+
+        if (state.postgameRecap !== recap) return;
 
         const audioEl = document.getElementById('postgame-recap-audio');
         if (!audioEl) return;
@@ -4521,9 +4891,15 @@ const TEMP_BRIDGE_DEFAULT = true;
             audioEl.volume = 1.0;
             try {
                 await audioEl.play();
+                hidePostgameAutoplayOverlay();
             } catch (playErr) {
+                showPostgameAutoplayOverlay();
                 const captionEl = document.getElementById('postgame-recap-caption');
-                if (captionEl) captionEl.textContent = `Playback blocked: ${playErr?.message || 'click Play again'}`;
+                if (captionEl) {
+                    captionEl.textContent = opts?.fromAutoplay
+                        ? 'Tap ▶ PLAY above to start Tony & Marcus 3D Recap audio.'
+                        : `Playback blocked: ${playErr?.message || 'click Play again'}`;
+                }
             }
         } else {
             audioEl.pause();
@@ -5122,6 +5498,8 @@ const TEMP_BRIDGE_DEFAULT = true;
 
         const requestedTab = options && options.tab ? normalizeDeepLinkTab(options.tab) : null;
         const requestedView = options && options.view ? String(options.view).toLowerCase() : null;
+        const wantAutoplayRecap = Boolean(options && options.autoplayRecap);
+        window._bridgeActiveAutoplayRecap = wantAutoplayRecap;
         const resolvedTab = requestedTab || (requestedView === '3d' && (initial.isLive || initial.isPostgameRecap) ? 'play-by-play' : 'overview');
 
         if (resolvedTab !== 'overview' && typeof window.switchGamecastTab === 'function') {
@@ -5138,6 +5516,15 @@ const TEMP_BRIDGE_DEFAULT = true;
             typeof window.setFootballGamecastMode === 'function'
         ) {
             await window.setFootballGamecastMode('3d');
+            if (
+                wantAutoplayRecap &&
+                window._gameModalSessionToken === sessionToken &&
+                window._footballGamecastMode === '3d' &&
+                state.postgameRecap &&
+                typeof window.togglePostgameRecapPlayback === 'function'
+            ) {
+                await window.togglePostgameRecapPlayback({ fromAutoplay: true });
+            }
         }
 
         // 15-Second Silent Live Auto-Refresh (Only While Live Game Modal Is Open)
@@ -5490,7 +5877,13 @@ const TEMP_BRIDGE_DEFAULT = true;
         ensureBridgeLogModalExists();
 
         const initialDeepLink = parseBridgeDeepLinkParams(window.location.search);
-        const hasBridgeDeepLink = Boolean(initialDeepLink.league || initialDeepLink.liveOnly || initialDeepLink.gameId);
+        const hasBridgeDeepLink = Boolean(
+            initialDeepLink.league ||
+            initialDeepLink.liveOnly ||
+            initialDeepLink.gameId ||
+            initialDeepLink.date === 'yesterday' ||
+            initialDeepLink.autoplay === 'recap'
+        );
 
         if (initialDeepLink.league) {
             state.selectedLeague = initialDeepLink.league;
@@ -5499,6 +5892,10 @@ const TEMP_BRIDGE_DEFAULT = true;
             state.liveOnly = true;
             syncLiveOnlyButtonUi();
         }
+        if (initialDeepLink.date === 'yesterday') {
+            state.dateMode = 'yesterday';
+            syncDateModeButtonUi();
+        }
         if (hasBridgeDeepLink) {
             window._bridgeHasDeepLinkOnBoot = true;
             if (typeof window.switchTab === 'function') {
@@ -5506,6 +5903,7 @@ const TEMP_BRIDGE_DEFAULT = true;
             }
         }
 
+        fetchAndRenderGameOfTheDay();
         await fetchBridgeScoreboards(false);
 
         if (initialDeepLink.gameId) {
@@ -5515,10 +5913,7 @@ const TEMP_BRIDGE_DEFAULT = true;
             await openBridgeGameFromDeepLink(initialDeepLink);
         }
 
-        if (state.pollTimer) clearInterval(state.pollTimer);
-        state.pollTimer = setInterval(() => {
-            fetchBridgeScoreboards(true);
-        }, POLL_INTERVAL_MS);
+        startBridgePolling();
     }
 
     window.renderBridgeBoard = renderBridgeBoard;
