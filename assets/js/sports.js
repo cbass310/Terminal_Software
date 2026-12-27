@@ -753,6 +753,10 @@ window.switchGamecastTab = function (tabKey) {
             panel.classList.add('hidden');
         }
     });
+
+    if (typeof window.onBridgeGamecastTabChanged === 'function') {
+        window.onBridgeGamecastTabChanged(target);
+    }
 };
 
 const GamecastModalHelpers = {
@@ -1161,6 +1165,9 @@ window.GamecastModalHelpers = GamecastModalHelpers;
 window.closeESPNGameModal = function () {
     window.clearGameModalAutoRefresh();
     window._gameModalSessionToken += 1;
+    if (typeof window.onBridgeGamecastModalClosed === 'function') {
+        window.onBridgeGamecastModalClosed();
+    }
     if (typeof window.onGamecastLeavePlayByPlay === 'function') {
         window.onGamecastLeavePlayByPlay();
     } else if (window.TerminalGamecast3D && typeof window.TerminalGamecast3D.unmount === 'function') {
@@ -1599,9 +1606,13 @@ function generateSparklineSvg(dataArray) {
 function getInitialSportsTab() {
     try {
         const hash = String(window.location.hash || '').toLowerCase();
-        const tabParam = new URLSearchParams(window.location.search).get('tab');
+        const params = new URLSearchParams(window.location.search);
+        const tabParam = params.get('tab');
         if (hash === '#front-office' || String(tabParam || '').toLowerCase() === 'front-office') {
             return 'front-office';
+        }
+        if (params.has('league') || params.has('game') || params.has('live')) {
+            return 'live-bridge';
         }
     } catch (e) {}
     return window.TEMP_BRIDGE_DEFAULT ? 'live-bridge' : 'sports-ev';

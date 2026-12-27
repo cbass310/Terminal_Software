@@ -642,3 +642,124 @@ test('Bottom Sports Ticker renders sport SVG icon inside league pill and away/ho
     assert.match(sportsSrc, /window\.getSportIcon\s*=\s*getSportIcon;/);
     assert.match(sportsSrc, /getSportIcon\(detectedSport\s*!==\s*'unknown'\s*\?\s*detectedSport\s*:\s*safeLeague,\s*"w-3\.5 h-3\.5 shrink-0"\)/);
 });
+
+test('Scoreboard Deep-Linking: parseBridgeDeepLinkParams validates league, live, game, tab, and view params', () => {
+    const full = bridge.parseBridgeDeepLinkParams('?league=NFL&live=true&game=401705001&tab=pbp&view=3D');
+    assert.deepEqual(full, {
+        league: 'nfl',
+        liveOnly: true,
+        gameId: '401705001',
+        tab: 'play-by-play',
+        view: '3d'
+    });
+
+    const aliases = bridge.parseBridgeDeepLinkParams('?league=ncaab&live=1&game=99&tab=winprob&view=2d');
+    assert.deepEqual(aliases, {
+        league: 'ncaab',
+        liveOnly: true,
+        gameId: '99',
+        tab: 'win-prob-injuries',
+        view: '2d'
+    });
+
+    const invalid = bridge.parseBridgeDeepLinkParams('?league=unknown&live=0&tab=bogus&view=vr');
+    assert.deepEqual(invalid, {
+        league: null,
+        liveOnly: false,
+        gameId: null,
+        tab: null,
+        view: null
+    });
+});
+
+test('Scoreboard Deep-Linking: buildBridgeDeepLinkUrl updates and strips query params cleanly', () => {
+    const base = 'https://terminalsoftware.online/dashboard.html';
+    const leagueUrl = bridge.buildBridgeDeepLinkUrl(base, { league: 'nba', liveOnly: true });
+    assert.equal(leagueUrl, 'https://terminalsoftware.online/dashboard.html?league=nba&live=1');
+
+    const pbp3dUrl = bridge.buildBridgeDeepLinkUrl(leagueUrl, {
+        league: 'nfl',
+        liveOnly: false,
+        gameId: '401671789',
+        activeTab: 'play-by-play',
+        viewMode: '3d'
+    });
+    assert.equal(pbp3dUrl, 'https://terminalsoftware.online/dashboard.html?league=nfl&game=401671789&tab=pbp&view=3d');
+
+    const overviewUrl = bridge.buildBridgeDeepLinkUrl(pbp3dUrl, {
+        league: 'nfl',
+        liveOnly: false,
+        gameId: '401671789',
+        activeTab: 'overview',
+        viewMode: '2d'
+    });
+    assert.equal(overviewUrl, 'https://terminalsoftware.online/dashboard.html?league=nfl&game=401671789&tab=overview');
+
+    const closedUrl = bridge.buildBridgeDeepLinkUrl(pbp3dUrl, {
+        league: 'nfl',
+        liveOnly: true,
+        gameId: null
+    });
+    assert.equal(closedUrl, 'https://terminalsoftware.online/dashboard.html?league=nfl&live=1');
+});
+
+test('Scoreboard Deep-Linking: buildSyntheticGameFromSummary normalizes off-slate summary?event responses and wiring exists', () => {
+    const nflCfg = bridge.BRIDGE_LEAGUES.find(lg => lg.id === 'nfl');
+    const summaryData = {
+        header: {
+            id: '401671789',
+            competitions: [{
+                date: '2026-12-20T20:00Z',
+                status: { type: { state: 'post', shortDetail: 'Final', detail: 'Final' } },
+                venue: { fullName: 'Highmark Stadium' },
+                broadcasts: [{ media: { shortName: 'CBS' } }],
+                competitors: [
+                    {
+                        homeAway: 'away',
+                        score: '20',
+                        winner: false,
+                        records: [{ summary: '10-4' }],
+                        team: { abbreviation: 'KC', shortDisplayName: 'Chiefs', displayName: 'Kansas City Chiefs', logo: 'https://example.com/kc.png' }
+                    },
+                    {
+                        homeAway: 'home',
+                        score: '24',
+                        winner: true,
+                        records: [{ summary: '11-3' }],
+                        team: { abbreviation: 'BUF', shortDisplayName: 'Bills', displayName: 'Buffalo Bills', logo: 'https://example.com/buf.png' }
+                    }
+                ]
+            }]
+        },
+        pickcenter: [{
+            provider: { name: 'Consensus' },
+            details: 'BUF -2.5',
+            overUnder: 47.5,
+            awayTeamOdds: { moneyLine: 120 },
+            homeTeamOdds: { moneyLine: -145 }
+        }]
+    };
+
+    const synthetic = bridge.buildSyntheticGameFromSummary(summaryData, '401671789', nflCfg);
+    assert.ok(synthetic);
+    assert.equal(synthetic.id, '401671789');
+    assert.equal(synthetic.leagueId, 'nfl');
+    assert.equal(synthetic.state, 'post');
+    assert.equal(synthetic.away.abbr, 'KC');
+    assert.equal(synthetic.home.abbr, 'BUF');
+    assert.equal(synthetic.home.score, '24');
+    assert.equal(synthetic.odds.details, 'BUF -2.5');
+    assert.equal(synthetic.isSyntheticSummaryGame, true);
+
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const bridgeSrc = fs.readFileSync(path.resolve('assets/js/live-bridge.js'), 'utf8');
+    const sportsSrc = fs.readFileSync(path.resolve('assets/js/sports.js'), 'utf8');
+    assert.match(bridgeSrc, /id="bridge-share-game-btn"/);
+    assert.match(bridgeSrc, /id="bridge-share-copied-tooltip"[^>]*>LINK COPIED</);
+    assert.match(bridgeSrc, /window\.copyBridgeGameShareLink/);
+    assert.match(bridgeSrc, /history\.replaceState/);
+    assert.match(sportsSrc, /onBridgeGamecastTabChanged/);
+    assert.match(sportsSrc, /onBridgeGamecastModalClosed/);
+});
+
