@@ -1796,7 +1796,7 @@ function renderGlobalComponents() {
         footer.innerHTML = `
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center text-sm text-slate-500 font-medium gap-8 md:gap-4">
             
-            <div class="flex items-center gap-3">
+            <div id="ts-footer-brand-trigger" class="flex items-center gap-3 cursor-default select-none">
                 <img src="${root}favicon.svg" alt="Terminal Software" class="h-7 w-7 object-contain rounded-md opacity-85 hover:opacity-100 transition" onerror="this.src='${root}assets/icons/icon-192.png'">
                 &copy; 2026 Terminal Software.
             </div>
@@ -1837,6 +1837,21 @@ function renderGlobalComponents() {
                 Terminal Software is an informational Data-as-a-Service (DaaS) pipeline. We are not a sportsbook or a registered investment advisor, and we do not accept wagers, deposits, or hold user funds. All quantitative data, odds, and crypto market signals are provided for educational and entertainment purposes only and do not constitute financial, trading, or investment advice. Digital assets and sports markets carry inherent financial risks; Terminal Software assumes no liability for any decisions made or losses incurred using this data. If you or someone you know has a gambling problem, please play responsibly and call 1-800-GAMBLER.
             </p>
         </div>`;
+
+        const brandTrigger = document.getElementById('ts-footer-brand-trigger');
+        if (brandTrigger && !brandTrigger.dataset.portalTriggerBound) {
+            brandTrigger.dataset.portalTriggerBound = '1';
+            let clickTimestamps = [];
+            brandTrigger.addEventListener('click', () => {
+                const now = Date.now();
+                clickTimestamps = clickTimestamps.filter((ts) => now - ts <= 3000);
+                clickTimestamps.push(now);
+                if (clickTimestamps.length >= 5) {
+                    clickTimestamps = [];
+                    window.location.href = `${root}brand-portal.html`;
+                }
+            });
+        }
     }
 
     // Re-bind mobile menu logic after injection

@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#020617">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
+    <title>Terminal Software | Private Dev &amp; Brand Portal</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,700;0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/dashboard.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: '#f59e0b',
+                        studio: '#0f172a',
+                        background: '#020617',
+                        cyanAccent: '#06b6d4',
+                        redAccent: '#ef4444',
+                        void: '#0A0A0A',
+                        neon: '#39FF14'
+                    },
+                    fontFamily: {
+                        heading: ['Montserrat', 'sans-serif'],
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Space Mono', 'monospace']
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        body {
+            background-color: #020617;
+            color: #e2e8f0;
+        }
+        .checkerboard-bg {
+            background-color: #0b1120;
+            background-image:
+                linear-gradient(45deg, rgba(255,255,255,0.04) 25%, transparent 25%),
+                linear-gradient(-45deg, rgba(255,255,255,0.04) 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.04) 75%),
+                linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.04) 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+        }
+    </style>
+</head>
+<body class="bg-background text-slate-300 font-sans min-h-screen flex flex-col selection:bg-brand selection:text-background overflow-x-clip">
+
+    <nav id="global-nav" class="bg-background/80 backdrop-blur-md sticky top-0 z-50 border-b border-white/10"></nav>
+
+    <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+
+        <!-- Portal Header -->
+        <header class="bg-studio/70 border border-brand/35 rounded-3xl p-6 sm:p-8 shadow-[0_0_50px_rgba(245,158,11,0.08)] relative overflow-hidden">
+            <div class="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-brand/10 blur-[90px]"></div>
+            <div class="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-cyanAccent/10 blur-[90px]"></div>
+            <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div>
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand/15 border border-brand/40 text-brand font-mono text-[10px] font-bold uppercase tracking-widest mb-3">
+                        <span class="w-2 h-2 rounded-full bg-neon animate-pulse"></span>
+                        <span>PRIVATE DEV PORTAL // NOINDEX</span>
+                    </div>
+                    <h1 class="font-heading text-2xl sm:text-4xl font-black text-white uppercase tracking-wider">
+                        TERMINAL SOFTWARE <span class="text-brand">BRAND &amp; MARKETING KIT</span>
+                    </h1>
+                    <p class="font-mono text-xs text-slate-400 mt-2 max-w-3xl">
+                        Client-side HTML5 Canvas generators producing pixel-exact native PNG &amp; SVG exports with zero repository bloat.
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <a href="dashboard.html" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 font-mono text-xs font-bold uppercase tracking-wider text-slate-200 transition-colors no-underline">
+                        &larr; Dashboard
+                    </a>
+                    <button type="button" id="rerender-all-btn" onclick="renderAllPortalAssets()" class="px-4 py-2 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/50 font-mono text-xs font-black uppercase tracking-wider transition-all cursor-pointer">
+                        &#8635; Refresh Previews
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 1. CORE BRAND MARKS -->
+        <section aria-labelledby="sec-core-marks" class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                <h2 id="sec-core-marks" class="font-heading text-lg sm:text-xl font-black text-white uppercase tracking-widest">
+                    1. Core Brand Marks
+                </h2>
+                <span class="font-mono text-[10px] uppercase tracking-widest text-slate-400">Vector SVG + High-DPI Transparent &amp; Dark PNGs</span>
+            </div>
+            <div id="grid-core-marks" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+        </section>
+
+        <!-- 2. SOCIAL MEDIA BANNERS & AVATARS -->
+        <section aria-labelledby="sec-social-banners" class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+                <h2 id="sec-social-banners" class="font-heading text-lg sm:text-xl font-black text-white uppercase tracking-widest">
+                    2. Social Media Banners &amp; Avatars
+                </h2>
+                <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-studio border border-white/15 hover:border-cyanAccent/50 cursor-pointer select-none">
+                    <input type="checkbox" id="yt-safe-zone-toggle" class="accent-cyan-400 cursor-pointer" onchange="renderAllPortalAssets()">
+                    <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-cyanAccent">Show YouTube Safe-Zone Guides (Preview Only)</span>
+                </label>
+            </div>
+            <div id="grid-social-assets" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+        </section>
+
+        <!-- 3. EXISTING SITE OG PREVIEW CARDS -->
+        <section aria-labelledby="sec-og-gallery" class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                <h2 id="sec-og-gallery" class="font-heading text-lg sm:text-xl font-black text-white uppercase tracking-widest">
+                    3. Site OpenGraph Cards (1200&times;630)
+                </h2>
+                <span class="font-mono text-[10px] uppercase tracking-widest text-slate-400">Live Production Social Unfurl Cards</span>
+            </div>
+            <div id="grid-og-cards" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+        </section>
+
+        <!-- 4. BRAND PALETTE & COPY DECK -->
+        <section aria-labelledby="sec-palette-copy" class="space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                <h2 id="sec-palette-copy" class="font-heading text-lg sm:text-xl font-black text-white uppercase tracking-widest">
+                    4. Brand Palette &amp; Copy Deck
+                </h2>
+                <span class="font-mono text-[10px] uppercase tracking-widest text-slate-400">1-Click Clipboard Copy</span>
+            </div>
+
+            <!-- Palette Swatches -->
+            <div id="palette-swatches-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4"></div>
+
+            <!-- Copy Deck -->
+            <div id="copy-deck-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-5"></div>
+        </section>
+
+    </main>
+
+    <footer id="global-footer" class="bg-background py-12 border-t border-slate-800 mt-auto"></footer>
+
+    <div id="portal-toast" class="hidden fixed bottom-6 right-6 z-[220] px-4 py-2.5 rounded-xl bg-black/95 border border-neon text-neon font-mono text-xs font-black uppercase tracking-wider shadow-[0_0_20px_rgba(57,255,20,0.3)]"></div>
+
+    <script src="assets/js/auth.js"></script>
+    <script src="assets/js/components.js"></script>
+
+    <script>
+        (function () {
+            'use strict';
+
+            const COLORS = {
+                voidBg: '#020617',
+                studioBg: '#0F172A',
+                gold: '#F59E0B',
+                goldLight: '#FBBF24',
+                goldDark: '#D97706',
+                cyan: '#06B6D4',
+                neon: '#39FF14',
+                white: '#FFFFFF',
+                slateLight: '#CBD5E1',
+                slateMuted: '#94A3B8'
+            };
+
+            const RAW_SHIELD_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1024" height="1024" role="img" aria-label="Terminal Software Shield">
+  <defs>
+    <linearGradient id="ts-amber" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="52%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <filter id="ts-glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feColorMatrix type="matrix" values="1 0 0 0 0  0 0.68 0 0 0  0 0.1 0 0 0  0 0 0 0.55 0" in="blur" result="amberBlur"/>
+      <feMerge>
+        <feMergeNode in="amberBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <g filter="url(#ts-glow)">
+    <path d="M96 64 H416 V346 L256 462 L96 346 Z" fill="#020617" stroke="url(#ts-amber)" stroke-width="18" stroke-linejoin="miter"/>
+    <path d="M150 360 L256 432 L362 360" fill="none" stroke="url(#ts-amber)" stroke-width="18" stroke-linecap="square" stroke-linejoin="miter"/>
+    <path d="M126 98 H386 V334 H260 V386 L202 334 H126 Z" fill="url(#ts-amber)"/>
+    <path d="M156 128 Q256 116 356 128 Q366 212 356 296 Q256 308 156 296 Q146 212 156 128 Z" fill="#020617"/>
+    <rect x="334" y="311" width="28" height="11" rx="2" fill="#020617"/>
+    <path d="M188 156 L246 212 L188 268" fill="none" stroke="url(#ts-amber)" stroke-width="24" stroke-linecap="square" stroke-linejoin="miter"/>
+    <rect x="260" y="250" width="76" height="22" rx="2" fill="url(#ts-amber)"/>
+  </g>
+</svg>`;
+
+            function showPortalToast(msg) {
+                const toast = document.getElementById('portal-toast');
+                if (!toast) return;
+                toast.textContent = msg;
+                toast.classList.remove('hidden');
+                clearTimeout(window._portalToastTimer);
+                window._portalToastTimer = setTimeout(() => toast.classList.add('hidden'), 2400);
+            }
+
+            async function copyTextToClipboard(text, label) {
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(text);
+                    } else {
+                        const ta = document.createElement('textarea');
+                        ta.value = text;
+                        ta.style.position = 'fixed';
+                        ta.style.opacity = '0';
+                        document.body.appendChild(ta);
+                        ta.select();
+                        document.execCommand('copy');
+                        document.body.removeChild(ta);
+                    }
+                    showPortalToast(`COPIED ${label}`);
+                } catch (_err) {
+                    showPortalToast('COPY FAILED');
+                }
+            }
+
+            function drawCyberBackdrop(ctx, w, h, options = {}) {
+                if (options.transparent) {
+                    ctx.clearRect(0, 0, w, h);
+                    return;
+                }
+                const bg = ctx.createLinearGradient(0, 0, w, h);
+                bg.addColorStop(0, '#020617');
+                bg.addColorStop(0.55, '#091124');
+                bg.addColorStop(1, '#0F172A');
+                ctx.fillStyle = bg;
+                ctx.fillRect(0, 0, w, h);
+
+                // Subtle grid lines
+                const step = Math.max(24, Math.round(Math.min(w, h) * 0.08));
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                for (let x = 0; x <= w; x += step) {
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, h);
+                }
+                for (let y = 0; y <= h; y += step) {
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(w, y);
+                }
+                ctx.stroke();
+
+                // Ambient glows
+                const cyanGlow = ctx.createRadialGradient(w * 0.18, h * 0.2, 0, w * 0.18, h * 0.2, Math.max(w, h) * 0.45);
+                cyanGlow.addColorStop(0, 'rgba(6, 182, 212, 0.16)');
+                cyanGlow.addColorStop(1, 'rgba(6, 182, 212, 0)');
+                ctx.fillStyle = cyanGlow;
+                ctx.fillRect(0, 0, w, h);
+
+                const goldGlow = ctx.createRadialGradient(w * 0.85, h * 0.8, 0, w * 0.85, h * 0.8, Math.max(w, h) * 0.42);
+                goldGlow.addColorStop(0, 'rgba(245, 158, 11, 0.14)');
+                goldGlow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+                ctx.fillStyle = goldGlow;
+                ctx.fillRect(0, 0, w, h);
+
+                // Subtle top/bottom telemetry hairline accents
+                const barH = Math.max(2, Math.round(Math.min(w, h) * 0.004));
+                const lineGrad = ctx.createLinearGradient(0, 0, w, 0);
+                lineGrad.addColorStop(0, 'rgba(6, 182, 212, 0.75)');
+                lineGrad.addColorStop(0.5, 'rgba(245, 158, 11, 0.9)');
+                lineGrad.addColorStop(1, 'rgba(57, 255, 20, 0.75)');
+                ctx.fillStyle = lineGrad;
+                ctx.fillRect(0, 0, w, barH);
+            }
+
+            /**
+             * Draws the exact Terminal Software Shield + CRT Emblem scaled cleanly from the 512x512 SVG geometry.
+             */
+            function drawShieldEmblem(ctx, x, y, size, opts = {}) {
+                const scale = size / 512;
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.scale(scale, scale);
+
+                const amberGrad = ctx.createLinearGradient(96, 64, 416, 462);
+                amberGrad.addColorStop(0, '#fbbf24');
+                amberGrad.addColorStop(0.52, '#f59e0b');
+                amberGrad.addColorStop(1, '#d97706');
+
+                if (opts.glow !== false) {
+                    ctx.shadowColor = 'rgba(245, 158, 11, 0.45)';
+                    ctx.shadowBlur = 22 * scale;
+                }
+
+                // Outer geometric shield frame
+                ctx.beginPath();
+                ctx.moveTo(96, 64);
+                ctx.lineTo(416, 64);
+                ctx.lineTo(416, 346);
+                ctx.lineTo(256, 462);
+                ctx.lineTo(96, 346);
+                ctx.closePath();
+                ctx.fillStyle = '#020617';
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.lineWidth = 18;
+                ctx.lineJoin = 'miter';
+                ctx.strokeStyle = amberGrad;
+                ctx.stroke();
+
+                // Inner lower shield chevron accent
+                ctx.beginPath();
+                ctx.moveTo(150, 360);
+                ctx.lineTo(256, 432);
+                ctx.lineTo(362, 360);
+                ctx.lineWidth = 18;
+                ctx.lineCap = 'square';
+                ctx.lineJoin = 'miter';
+                ctx.strokeStyle = amberGrad;
+                ctx.stroke();
+
+                // CRT Monitor outer shell with lower-left stand notch
+                ctx.beginPath();
+                ctx.moveTo(126, 98);
+                ctx.lineTo(386, 98);
+                ctx.lineTo(386, 334);
+                ctx.lineTo(260, 334);
+                ctx.lineTo(260, 386);
+                ctx.lineTo(202, 334);
+                ctx.lineTo(126, 334);
+                ctx.closePath();
+                ctx.fillStyle = amberGrad;
+                ctx.fill();
+
+                // Curved CRT inner dark screen aperture
+                ctx.beginPath();
+                ctx.moveTo(156, 128);
+                ctx.quadraticCurveTo(256, 116, 356, 128);
+                ctx.quadraticCurveTo(366, 212, 356, 296);
+                ctx.quadraticCurveTo(256, 308, 156, 296);
+                ctx.quadraticCurveTo(146, 212, 156, 128);
+                ctx.closePath();
+                ctx.fillStyle = '#020617';
+                ctx.fill();
+
+                // Monitor bezel power LED cutout
+                ctx.fillStyle = '#020617';
+                ctx.fillRect(334, 311, 28, 11);
+
+                // Prompt Chevron (>)
+                ctx.beginPath();
+                ctx.moveTo(188, 156);
+                ctx.lineTo(246, 212);
+                ctx.lineTo(188, 268);
+                ctx.lineWidth = 24;
+                ctx.lineCap = 'square';
+                ctx.lineJoin = 'miter';
+                ctx.strokeStyle = amberGrad;
+                ctx.stroke();
+
+                // Prompt Underscore (_)
+                ctx.fillStyle = amberGrad;
+                ctx.fillRect(260, 250, 76, 22);
+
+                ctx.restore();
+            }
+
+            function drawPill(ctx, x, y, text, borderColor, textColor, bgColor, fontSize = 16) {
+                ctx.save();
+                ctx.font = `700 ${fontSize}px "Space Mono", monospace`;
+                const textW = ctx.measureText(text).width;
+                const padX = Math.round(fontSize * 0.95);
+                const h = Math.round(fontSize * 2.0);
+                const w = textW + padX * 2;
+                const r = h / 2;
+
+                ctx.beginPath();
+                ctx.roundRect(x, y, w, h, r);
+                ctx.fillStyle = bgColor;
+                ctx.fill();
+                ctx.lineWidth = Math.max(1.5, fontSize * 0.1);
+                ctx.strokeStyle = borderColor;
+                ctx.stroke();
+
+                ctx.fillStyle = textColor;
+                ctx.textBaseline = 'middle';
+                ctx.textAlign = 'center';
+                ctx.fillText(text, x + w / 2, y + h / 2 + 1);
+                ctx.restore();
+                return w;
+            }
+
+            function drawAvatar(ctx, w, h) {
+                drawCyberBackdrop(ctx, w, h, { transparent: false });
+                const pad = Math.round(w * 0.08);
+                drawShieldEmblem(ctx, pad, pad, w - pad * 2, { glow: true });
+            }
+
+            function fitFontToWidth(ctx, text, weight, family, idealSize, maxWidth, minSize = 10) {
+                let size = Math.max(minSize, Math.round(idealSize));
+                while (size > minSize) {
+                    ctx.font = `${weight} ${size}px ${family}`;
+                    if (ctx.measureText(text).width <= maxWidth) break;
+                    size -= 1;
+                }
+                return size;
+            }
+
+            function drawWordmark(ctx, w, h, transparent) {
+                drawCyberBackdrop(ctx, w, h, { transparent });
+                const emblemSize = Math.round(h * 0.72);
+                const emblemX = Math.round(w * 0.05);
+                const emblemY = Math.round((h - emblemSize) / 2);
+                drawShieldEmblem(ctx, emblemX, emblemY, emblemSize, { glow: !transparent });
+
+                const textX = emblemX + emblemSize + Math.round(w * 0.028);
+                const maxTextW = Math.max(100, w - textX - Math.round(w * 0.045));
+                const titleY = Math.round(h * 0.43);
+
+                ctx.save();
+                ctx.textBaseline = 'middle';
+                ctx.textAlign = 'left';
+
+                const titleFontSize = fitFontToWidth(ctx, 'TERMINAL SOFTWARE', 900, '"Montserrat", sans-serif', Math.round(h * 0.24), maxTextW, 24);
+                ctx.font = `900 ${titleFontSize}px "Montserrat", sans-serif`;
+                ctx.fillStyle = '#FFFFFF';
+                const part1 = 'TERMINAL ';
+                ctx.fillText(part1, textX, titleY);
+                const part1W = ctx.measureText(part1).width;
+                ctx.fillStyle = COLORS.gold;
+                ctx.fillText('SOFTWARE', textX + part1W, titleY);
+
+                const subText = 'QUANT TELEMETRY  •  TERMINAL A.I.  •  ARCADE  •  GREENBAR';
+                const subFontSize = fitFontToWidth(ctx, subText, 700, '"Space Mono", monospace', Math.round(h * 0.082), maxTextW, 12);
+                ctx.font = `700 ${subFontSize}px "Space Mono", monospace`;
+                ctx.fillStyle = COLORS.cyan;
+                ctx.fillText(subText, textX + 2, Math.round(h * 0.69));
+                ctx.restore();
+            }
+
+            function drawWideBanner(ctx, w, h, options = {}) {
+                drawCyberBackdrop(ctx, w, h, { transparent: false });
+
+                // Safe-box layout metrics
+                const boxX = options.safeRect ? options.safeRect.x : Math.round(w * 0.055);
+                const boxY = options.safeRect ? options.safeRect.y : Math.round(h * 0.08);
+                const boxW = options.safeRect ? options.safeRect.w : Math.round(w * 0.89);
+                const boxH = options.safeRect ? options.safeRect.h : Math.round(h * 0.84);
+
+                const isCompactH = boxH < 280;
+                const emblemSize = Math.round(Math.min(boxH * 0.72, boxW * 0.22));
+                const emblemX = boxX + Math.round(boxW * 0.02);
+                const emblemY = boxY + Math.round((boxH - emblemSize) / 2);
+
+                drawShieldEmblem(ctx, emblemX, emblemY, emblemSize, { glow: true });
+
+                const textX = emblemX + emblemSize + Math.round(boxW * 0.028);
+                const maxTextW = Math.max(120, (boxX + boxW) - textX - Math.round(boxW * 0.025));
+                const midY = boxY + boxH / 2;
+
+                ctx.save();
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+
+                const idealTitle = isCompactH ? Math.round(boxH * 0.27) : Math.round(Math.min(boxH * 0.19, boxW * 0.062));
+                const titleSize = fitFontToWidth(ctx, 'TERMINAL SOFTWARE', 900, '"Montserrat", sans-serif', idealTitle, maxTextW, 16);
+                ctx.font = `900 ${titleSize}px "Montserrat", sans-serif`;
+                const titleY = isCompactH ? midY - Math.round(boxH * 0.14) : midY - Math.round(boxH * 0.16);
+                ctx.fillStyle = '#FFFFFF';
+                const t1 = 'TERMINAL ';
+                ctx.fillText(t1, textX, titleY);
+                const t1w = ctx.measureText(t1).width;
+                ctx.fillStyle = COLORS.gold;
+                ctx.fillText('SOFTWARE', textX + t1w, titleY);
+
+                const subText = options.subtitle || 'LIVE SPORTS TELEMETRY  •  TERMINAL A.I.  •  STRATEGY ARCADE';
+                const idealSub = isCompactH ? Math.round(boxH * 0.105) : Math.round(Math.min(boxH * 0.075, boxW * 0.022));
+                const subSize = fitFontToWidth(ctx, subText, 700, '"Space Mono", monospace', idealSub, maxTextW, 10);
+                ctx.font = `700 ${subSize}px "Space Mono", monospace`;
+                ctx.fillStyle = COLORS.slateLight;
+                ctx.fillText(
+                    subText,
+                    textX,
+                    isCompactH ? midY + Math.round(boxH * 0.14) : midY + Math.round(boxH * 0.06)
+                );
+
+                if (!isCompactH) {
+                    const pillY = midY + Math.round(boxH * 0.21);
+                    const pillFont = Math.max(11, Math.round(Math.min(subSize * 0.78, maxTextW * 0.024)));
+                    let px = textX;
+                    const pills = options.pills || [
+                        ['3D GAMECASTS', 'rgba(6,182,212,0.55)', '#22d3ee', 'rgba(6,182,212,0.14)'],
+                        ['TERMINAL A.I.', 'rgba(245,158,11,0.55)', '#fbbf24', 'rgba(245,158,11,0.14)'],
+                        ['TERMINALSOFTWARE.ONLINE', 'rgba(57,255,20,0.5)', '#39FF14', 'rgba(57,255,20,0.12)']
+                    ];
+                    pills.forEach(([label, border, col, bg]) => {
+                        ctx.font = `700 ${pillFont}px "Space Mono", monospace`;
+                        const estW = ctx.measureText(label).width + Math.round(pillFont * 1.9);
+                        if (px + estW <= textX + maxTextW + 10) {
+                            const pw = drawPill(ctx, px, pillY, label, border, col, bg, pillFont);
+                            px += pw + Math.round(pillFont * 0.7);
+                        }
+                    });
+                } else {
+                    const badgeFont = Math.max(10, Math.round(boxH * 0.085));
+                    const urlTxt = options.urlTag || 'TERMINALSOFTWARE.ONLINE';
+                    drawPill(ctx, textX, midY + Math.round(boxH * 0.30) - badgeFont, urlTxt, 'rgba(6,182,212,0.5)', '#22d3ee', 'rgba(6,182,212,0.12)', badgeFont);
+                }
+
+                ctx.restore();
+
+                // Preview-only YouTube Safe-Zone Guides
+                if (options.showGuides && options.safeRect) {
+                    ctx.save();
+                    // Tablet/desktop max safe width (1855x423)
+                    const maxW = 1855;
+                    const maxX = (w - maxW) / 2;
+                    ctx.setLineDash([14, 10]);
+                    ctx.lineWidth = 3;
+                    ctx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
+                    ctx.strokeRect(maxX, options.safeRect.y, maxW, options.safeRect.h);
+
+                    // Universal mobile/desktop safe zone (1546x423)
+                    ctx.strokeStyle = 'rgba(57, 255, 20, 0.9)';
+                    ctx.strokeRect(options.safeRect.x, options.safeRect.y, options.safeRect.w, options.safeRect.h);
+
+                    ctx.setLineDash([]);
+                    ctx.font = '700 26px "Space Mono", monospace';
+                    ctx.fillStyle = '#39FF14';
+                    ctx.fillText('MOBILE & DESKTOP SAFE ZONE (1546x423)', options.safeRect.x + 16, options.safeRect.y - 18);
+                    ctx.restore();
+                }
+            }
+
+            function drawTikTokVertical(ctx, w, h) {
+                drawCyberBackdrop(ctx, w, h, { transparent: false });
+                const shieldSize = Math.round(w * 0.42);
+                drawShieldEmblem(ctx, (w - shieldSize) / 2, Math.round(h * 0.19), shieldSize, { glow: true });
+
+                ctx.save();
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+
+                ctx.font = '900 88px "Montserrat", sans-serif';
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText('TERMINAL', w / 2, Math.round(h * 0.49));
+                ctx.fillStyle = COLORS.gold;
+                ctx.fillText('SOFTWARE', w / 2, Math.round(h * 0.555));
+
+                ctx.font = '700 32px "Space Mono", monospace';
+                ctx.fillStyle = COLORS.cyan;
+                ctx.fillText('DAILY QUANT STUDIO & 3D RECAPS', w / 2, Math.round(h * 0.625));
+
+                // Bottom CTA bar
+                const btnW = Math.round(w * 0.74);
+                const btnH = 110;
+                const btnX = (w - btnW) / 2;
+                const btnY = Math.round(h * 0.71);
+                ctx.beginPath();
+                ctx.roundRect(btnX, btnY, btnW, btnH, 28);
+                ctx.fillStyle = 'rgba(6, 182, 212, 0.16)';
+                ctx.fill();
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = COLORS.cyan;
+                ctx.stroke();
+
+                ctx.font = '700 34px "Space Mono", monospace';
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText('TERMINALSOFTWARE.ONLINE', w / 2, btnY + btnH / 2 + 2);
+
+                ctx.font = '700 24px "Space Mono", monospace';
+                ctx.fillStyle = COLORS.neon;
+                ctx.fillText('SPORTS MATRIX  •  CRYPTO  •  ARCADE', w / 2, Math.round(h * 0.825));
+                ctx.restore();
+            }
+
+            const CORE_SPECS = [
+                {
+                    id: 'shield-png',
+                    title: 'Icon-Only Gold Shield',
+                    subtitle: '1024×1024 • Transparent PNG & Raw Vector SVG',
+                    width: 1024,
+                    height: 1024,
+                    filename: 'terminal-shield-icon-1024x1024.png',
+                    transparentBg: true,
+                    svgDownload: { filename: 'terminal-shield-icon.svg', content: RAW_SHIELD_SVG },
+                    draw: (ctx, w, h) => {
+                        ctx.clearRect(0, 0, w, h);
+                        const pad = 48;
+                        drawShieldEmblem(ctx, pad, pad, w - pad * 2, { glow: true });
+                    }
+                },
+                {
+                    id: 'wordmark-dark',
+                    title: 'Horizontal Wordmark (Dark)',
+                    subtitle: '1600×400 • Obsidian Gradient PNG',
+                    width: 1600,
+                    height: 400,
+                    filename: 'terminal-wordmark-dark-1600x400.png',
+                    transparentBg: false,
+                    draw: (ctx, w, h) => drawWordmark(ctx, w, h, false)
+                },
+                {
+                    id: 'wordmark-transparent',
+                    title: 'Horizontal Wordmark (Transparent)',
+                    subtitle: '1600×400 • Transparent PNG',
+                    width: 1600,
+                    height: 400,
+                    filename: 'terminal-wordmark-transparent-1600x400.png',
+                    transparentBg: true,
+                    draw: (ctx, w, h) => drawWordmark(ctx, w, h, true)
+                }
+            ];
+
+            const SOCIAL_SPECS = [
+                {
+                    id: 'x-header',
+                    title: 'X (Twitter) Header',
+                    subtitle: '1500×500 PNG',
+                    width: 1500,
+                    height: 500,
+                    filename: 'terminal-x-header-1500x500.png',
+                    draw: (ctx, w, h) => drawWideBanner(ctx, w, h, {
+                        subtitle: 'LIVE 3D GAMECASTS  •  QUANT FRONT OFFICE  •  TERMINAL A.I.'
+                    })
+                },
+                {
+                    id: 'x-avatar',
+                    title: 'X (Twitter) Profile Avatar',
+                    subtitle: '400×400 PNG',
+                    width: 400,
+                    height: 400,
+                    filename: 'terminal-x-avatar-400x400.png',
+                    draw: drawAvatar
+                },
+                {
+                    id: 'fb-cover',
+                    title: 'Facebook Page Cover (HD 2x)',
+                    subtitle: '1640×624 PNG',
+                    width: 1640,
+                    height: 624,
+                    filename: 'terminal-facebook-cover-1640x624.png',
+                    draw: (ctx, w, h) => drawWideBanner(ctx, w, h, {
+                        subtitle: 'SPORTS MATRIX  •  DAILY OPINION DESK  •  TERMINAL ARCADE'
+                    })
+                },
+                {
+                    id: 'fb-avatar',
+                    title: 'Facebook Profile Avatar',
+                    subtitle: '512×512 PNG',
+                    width: 512,
+                    height: 512,
+                    filename: 'terminal-facebook-avatar-512x512.png',
+                    draw: drawAvatar
+                },
+                {
+                    id: 'reddit-desktop',
+                    title: 'Reddit Community Banner (Desktop)',
+                    subtitle: '1920×384 PNG',
+                    width: 1920,
+                    height: 384,
+                    filename: 'terminal-reddit-banner-desktop-1920x384.png',
+                    draw: (ctx, w, h) => drawWideBanner(ctx, w, h, {
+                        subtitle: 'INSTITUTIONAL SPORTS TELEMETRY  •  A.I. CO-PILOT  •  ARCADE'
+                    })
+                },
+                {
+                    id: 'reddit-mobile',
+                    title: 'Reddit Community Banner (Mobile)',
+                    subtitle: '1600×480 PNG',
+                    width: 1600,
+                    height: 480,
+                    filename: 'terminal-reddit-banner-mobile-1600x480.png',
+                    draw: (ctx, w, h) => drawWideBanner(ctx, w, h, {
+                        subtitle: 'LIVE ODDS  •  3D GAMECASTS  •  QUANT DYNASTY GAMES'
+                    })
+                },
+                {
+                    id: 'yt-banner',
+                    title: 'YouTube Channel Art',
+                    subtitle: '2560×1440 PNG (Art centered inside 1546×423 safe zone)',
+                    width: 2560,
+                    height: 1440,
+                    filename: 'terminal-youtube-channel-art-2560x1440.png',
+                    draw: (ctx, w, h, isPreview) => {
+                        const showGuides = Boolean(isPreview && document.getElementById('yt-safe-zone-toggle')?.checked);
+                        drawWideBanner(ctx, w, h, {
+                            safeRect: { x: (2560 - 1546) / 2, y: (1440 - 423) / 2, w: 1546, h: 423 },
+                            showGuides,
+                            subtitle: 'DAILY OPINION DESK  •  3D HIGHLIGHT RECAPS  •  TERMINAL A.I.',
+                            pills: [
+                                ['SPORTS MATRIX', 'rgba(6,182,212,0.55)', '#22d3ee', 'rgba(6,182,212,0.14)'],
+                                ['3D RECAPS', 'rgba(245,158,11,0.55)', '#fbbf24', 'rgba(245,158,11,0.14)'],
+                                ['TERMINALSOFTWARE.ONLINE', 'rgba(57,255,20,0.5)', '#39FF14', 'rgba(57,255,20,0.12)']
+                            ]
+                        });
+                    }
+                },
+                {
+                    id: 'yt-avatar',
+                    title: 'YouTube Channel Avatar',
+                    subtitle: '800×800 PNG',
+                    width: 800,
+                    height: 800,
+                    filename: 'terminal-youtube-avatar-800x800.png',
+                    draw: drawAvatar
+                },
+                {
+                    id: 'tiktok-avatar',
+                    title: 'TikTok Avatar',
+                    subtitle: '512×512 PNG',
+                    width: 512,
+                    height: 512,
+                    filename: 'terminal-tiktok-avatar-512x512.png',
+                    draw: drawAvatar
+                },
+                {
+                    id: 'tiktok-vertical',
+                    title: 'TikTok Vertical Studio End-Card / Promo',
+                    subtitle: '1080×1920 PNG',
+                    width: 1080,
+                    height: 1920,
+                    filename: 'terminal-tiktok-vertical-1080x1920.png',
+                    draw: drawTikTokVertical
+                },
+                {
+                    id: 'steam-banner',
+                    title: 'Steam Creator Page Banner',
+                    subtitle: '1500×261 PNG',
+                    width: 1500,
+                    height: 261,
+                    filename: 'terminal-steam-creator-banner-1500x261.png',
+                    draw: (ctx, w, h) => drawWideBanner(ctx, w, h, {
+                        subtitle: 'STRATEGY SPORTS SIMULATIONS  •  GRIDIRON MOGUL  •  ARCADE',
+                        urlTag: 'STEAM CURATOR // TERMINAL SOFTWARE'
+                    })
+                },
+                {
+                    id: 'steam-avatar',
+                    title: 'Steam Group Avatar',
+                    subtitle: '184×184 PNG',
+                    width: 184,
+                    height: 184,
+                    filename: 'terminal-steam-group-avatar-184x184.png',
+                    draw: drawAvatar
+                },
+                {
+                    id: 'steam-promo',
+                    title: 'Steam Promo Card',
+                    subtitle: '616×353 PNG',
+                    width: 616,
+                    height: 353,
+                    filename: 'terminal-steam-promo-card-616x353.png',
+                    draw: (ctx, w, h) => drawWideBanner(ctx, w, h, {
+                        subtitle: 'DYNASTY FRANCHISE & QUANT STRATEGY GAMES',
+                        pills: [
+                            ['GRIDIRON MOGUL', 'rgba(245,158,11,0.55)', '#fbbf24', 'rgba(245,158,11,0.14)'],
+                            ['TERMINAL ARCADE', 'rgba(57,255,20,0.5)', '#39FF14', 'rgba(57,255,20,0.12)']
+                        ]
+                    })
+                }
+            ];
+
+            const OG_CARDS = [
+                {
+                    title: 'GreenBar Finance OG Card',
+                    dimensions: '1200×630 PNG',
+                    src: 'greenbar-og.png',
+                    downloadName: 'greenbar-og-1200x630.png'
+                },
+                {
+                    title: 'Terminal A.I. OG Card',
+                    dimensions: '1200×630 PNG',
+                    src: 'assets/img/og-terminal-ai.png',
+                    downloadName: 'og-terminal-ai-1200x630.png'
+                },
+                {
+                    title: 'Terminal Arcade OG Card',
+                    dimensions: '1200×630 PNG',
+                    src: 'assets/img/og-terminal-arcade.png',
+                    downloadName: 'og-terminal-arcade-1200x630.png'
+                },
+                {
+                    title: 'Gridiron Mogul OG Card',
+                    dimensions: '1200×630 PNG',
+                    src: 'assets/img/og-gridiron-mogul.png',
+                    downloadName: 'og-gridiron-mogul-1200x630.png'
+                }
+            ];
+
+            const PALETTE_SWATCHES = [
+                { name: 'Obsidian Void', hex: '#020617', role: 'Primary Background' },
+                { name: 'Studio Slate', hex: '#0F172A', role: 'Surface Cards' },
+                { name: 'Terminal Gold', hex: '#F59E0B', role: 'Brand Accent & Shield' },
+                { name: 'Telemetry Cyan', hex: '#06B6D4', role: 'AI & Broadcast UI' },
+                { name: 'Matrix Neon', hex: '#39FF14', role: 'Live & Edge Signals' }
+            ];
+
+            const SHORT_BIO = 'Terminal Software: Real-time 3D sports gamecasts, quant Front Office dossiers, Terminal A.I. market intel & instant strategy arcade. terminalsoftware.online';
+            const MEDIUM_BIO = 'Terminal Software is a quantitative intelligence platform combining real-time 3D Sports Gamecasts, NBA/NFL/NHL/NCAAB Front Office dossiers, Crypto ADX momentum, Prediction Market scanners, GreenBar personal finance, and an instant-play strategy & dynasty arcade at terminalsoftware.online.';
+            const STEAM_BBCODE = `[h2]Terminal Software — Strategy, Dynasty & Quant Simulations[/h2]
+Building deep, fast, zero-bloat sports franchise simulations and tactical strategy titles engineered for players who love front-office roster math, analytics, and replayability.
+
+[b]Featured Divisions:[/b]
+[list]
+[*][b]Gridiron Mogul[/b] — Full pro football front office, draft board & dynasty simulator
+[*][b]Terminal Arcade[/b] — Instant-play sports, card & logic titles online
+[*][b]Sports Matrix & Terminal A.I.[/b] — Live 3D gamecasts & real-time telemetry
+[/list]
+
+Play & explore live at [url=https://terminalsoftware.online]terminalsoftware.online[/url]`;
+
+            const COPY_CARDS = [
+                {
+                    id: 'short-bio',
+                    title: 'Official Short Bio (X / TikTok)',
+                    meta: `${SHORT_BIO.length} / 160 CHARS`,
+                    text: SHORT_BIO
+                },
+                {
+                    id: 'medium-bio',
+                    title: 'Medium Bio (Facebook / YouTube)',
+                    meta: `${MEDIUM_BIO.length} CHARS`,
+                    text: MEDIUM_BIO
+                },
+                {
+                    id: 'steam-bbcode',
+                    title: 'Steam Creator Summary (BBCode)',
+                    meta: 'STEAM CURATOR FORMAT',
+                    text: STEAM_BBCODE
+                }
+            ];
+
+            const ALL_SPECS = new Map([...CORE_SPECS, ...SOCIAL_SPECS].map((s) => [s.id, s]));
+
+            function buildAssetCardMarkup(spec) {
+                const isTall = spec.height > spec.width;
+                const isSquare = spec.width === spec.height;
+                const previewMaxH = isTall ? 'max-h-72' : (isSquare ? 'max-h-48' : 'max-h-44');
+                const stageBg = spec.transparentBg ? 'checkerboard-bg' : 'bg-[#020617]';
+
+                const svgBtn = spec.svgDownload
+                    ? `<button type="button" data-download-svg="${spec.id}" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-slate-200 font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer">SVG</button>`
+                    : '';
+
+                return `
+                    <article class="bg-studio/65 border border-white/10 hover:border-brand/40 rounded-2xl p-4 flex flex-col justify-between gap-3.5 transition-all">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <h3 class="font-heading text-sm font-black text-white uppercase tracking-wide truncate">${spec.title}</h3>
+                                <p class="font-mono text-[10px] text-cyanAccent uppercase tracking-wider mt-0.5">${spec.subtitle}</p>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-md bg-white/5 border border-white/10 font-mono text-[9px] text-slate-400 shrink-0">${spec.width}×${spec.height}</span>
+                        </div>
+
+                        <div class="${stageBg} rounded-xl border border-white/10 p-3 flex items-center justify-center overflow-hidden min-h-[140px]">
+                            <canvas id="canvas-${spec.id}" width="${spec.width}" height="${spec.height}" class="max-w-full ${previewMaxH} w-auto h-auto rounded-lg shadow-lg"></canvas>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button type="button" data-download-png="${spec.id}" class="flex-1 px-3.5 py-2 rounded-xl bg-gradient-to-r from-brand to-amber-500 hover:from-amber-400 hover:to-brand text-background font-mono text-[11px] font-black uppercase tracking-wider shadow-[0_0_16px_rgba(245,158,11,0.25)] transition-all cursor-pointer">
+                                &#11015; Download PNG (${spec.width}×${spec.height})
+                            </button>
+                            ${svgBtn}
+                        </div>
+                    </article>
+                `;
+            }
+
+            function renderPortalSections() {
+                const coreGrid = document.getElementById('grid-core-marks');
+                const socialGrid = document.getElementById('grid-social-assets');
+                const ogGrid = document.getElementById('grid-og-cards');
+                const paletteGrid = document.getElementById('palette-swatches-grid');
+                const copyGrid = document.getElementById('copy-deck-grid');
+
+                if (coreGrid) coreGrid.innerHTML = CORE_SPECS.map(buildAssetCardMarkup).join('');
+                if (socialGrid) socialGrid.innerHTML = SOCIAL_SPECS.map(buildAssetCardMarkup).join('');
+
+                if (ogGrid) {
+                    ogGrid.innerHTML = OG_CARDS.map((card) => `
+                        <article class="bg-studio/65 border border-white/10 hover:border-cyanAccent/40 rounded-2xl p-4 flex flex-col justify-between gap-3.5 transition-all">
+                            <div class="flex items-center justify-between gap-2">
+                                <div>
+                                    <h3 class="font-heading text-sm font-black text-white uppercase tracking-wide">${card.title}</h3>
+                                    <p class="font-mono text-[10px] text-cyanAccent uppercase tracking-wider mt-0.5">${card.dimensions}</p>
+                                </div>
+                                <a href="${card.src}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/15 border border-white/10 font-mono text-[10px] text-slate-300 no-underline">OPEN</a>
+                            </div>
+                            <div class="rounded-xl overflow-hidden border border-white/10 bg-black/50">
+                                <img src="${card.src}" alt="${card.title}" class="w-full aspect-[1200/630] object-cover block">
+                            </div>
+                            <a href="${card.src}" download="${card.downloadName}" class="w-full text-center px-3.5 py-2 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/50 font-mono text-[11px] font-black uppercase tracking-wider transition-all no-underline">
+                                &#11015; Download ${card.downloadName}
+                            </a>
+                        </article>
+                    `).join('');
+                }
+
+                if (paletteGrid) {
+                    paletteGrid.innerHTML = PALETTE_SWATCHES.map((sw) => `
+                        <button type="button" data-copy-hex="${sw.hex}" data-copy-label="${sw.name.toUpperCase()} (${sw.hex})" class="text-left bg-studio/70 border border-white/10 hover:border-brand/60 rounded-2xl p-3.5 flex flex-col gap-2.5 transition-all cursor-pointer group">
+                            <div class="w-full h-14 rounded-xl border border-white/15 shadow-inner" style="background:${sw.hex};"></div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-mono text-xs font-black text-white group-hover:text-brand">${sw.hex}</span>
+                                <span class="font-mono text-[9px] text-cyanAccent uppercase">COPY</span>
+                            </div>
+                            <div>
+                                <div class="font-heading text-xs font-bold text-slate-200 uppercase">${sw.name}</div>
+                                <div class="font-mono text-[10px] text-slate-500">${sw.role}</div>
+                            </div>
+                        </button>
+                    `).join('');
+                }
+
+                if (copyGrid) {
+                    copyGrid.innerHTML = COPY_CARDS.map((item) => `
+                        <article class="bg-studio/70 border border-white/10 rounded-2xl p-4 flex flex-col justify-between gap-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="font-heading text-xs sm:text-sm font-black text-white uppercase tracking-wide">${item.title}</h3>
+                                <span class="px-2 py-0.5 rounded bg-cyanAccent/10 border border-cyanAccent/30 font-mono text-[9px] font-bold text-cyanAccent shrink-0">${item.meta}</span>
+                            </div>
+                            <textarea readonly rows="5" class="w-full bg-black/50 border border-white/10 rounded-xl p-3 font-mono text-[11px] text-slate-200 leading-relaxed focus:outline-none resize-none">${item.text}</textarea>
+                            <button type="button" data-copy-deck="${item.id}" class="w-full px-3.5 py-2 rounded-xl bg-neon/15 hover:bg-neon text-neon hover:text-background border border-neon/45 font-mono text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer">
+                                Copy ${item.title.split('(')[0].trim()}
+                            </button>
+                        </article>
+                    `).join('');
+                }
+
+                bindPortalActions();
+            }
+
+            function bindPortalActions() {
+                document.querySelectorAll('[data-download-png]').forEach((btn) => {
+                    btn.onclick = () => {
+                        const spec = ALL_SPECS.get(btn.getAttribute('data-download-png'));
+                        if (!spec) return;
+                        const offscreen = document.createElement('canvas');
+                        offscreen.width = spec.width;
+                        offscreen.height = spec.height;
+                        const ctx = offscreen.getContext('2d');
+                        spec.draw(ctx, spec.width, spec.height, false);
+                        offscreen.toBlob((blob) => {
+                            if (!blob) return;
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = spec.filename;
+                            document.body.appendChild(a);
+                            a.click();
+                            document.body.removeChild(a);
+                            setTimeout(() => URL.revokeObjectURL(url), 1000);
+                            showPortalToast(`EXPORTED ${spec.filename}`);
+                        }, 'image/png');
+                    };
+                });
+
+                document.querySelectorAll('[data-download-svg]').forEach((btn) => {
+                    btn.onclick = () => {
+                        const spec = ALL_SPECS.get(btn.getAttribute('data-download-svg'));
+                        if (!spec || !spec.svgDownload) return;
+                        const blob = new Blob([spec.svgDownload.content], { type: 'image/svg+xml;charset=utf-8' });
+                        const url = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = spec.svgDownload.filename;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        setTimeout(() => URL.revokeObjectURL(url), 1000);
+                        showPortalToast(`EXPORTED ${spec.svgDownload.filename}`);
+                    };
+                });
+
+                document.querySelectorAll('[data-copy-hex]').forEach((btn) => {
+                    btn.onclick = () => copyTextToClipboard(btn.getAttribute('data-copy-hex'), btn.getAttribute('data-copy-label'));
+                });
+
+                document.querySelectorAll('[data-copy-deck]').forEach((btn) => {
+                    btn.onclick = () => {
+                        const found = COPY_CARDS.find((c) => c.id === btn.getAttribute('data-copy-deck'));
+                        if (found) copyTextToClipboard(found.text, found.title.toUpperCase());
+                    };
+                });
+            }
+
+            window.renderAllPortalAssets = function () {
+                ALL_SPECS.forEach((spec) => {
+                    const canvas = document.getElementById(`canvas-${spec.id}`);
+                    if (!canvas) return;
+                    const ctx = canvas.getContext('2d');
+                    spec.draw(ctx, spec.width, spec.height, true);
+                });
+            };
+
+            document.addEventListener('DOMContentLoaded', () => {
+                if (typeof renderGlobalComponents === 'function') renderGlobalComponents();
+                if (typeof setupSmartNavbar === 'function') setupSmartNavbar();
+                renderPortalSections();
+                window.renderAllPortalAssets();
+                if (document.fonts && document.fonts.ready) {
+                    document.fonts.ready.then(() => window.renderAllPortalAssets()).catch(() => {});
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

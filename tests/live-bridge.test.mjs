@@ -945,7 +945,7 @@ test('UX Upgrade: Yesterday date param, 1-tap card 3D Recap CTA, autoplay deep-l
     assert.match(dashHtml, /id="bridge-date-today"/);
     assert.match(dashHtml, /id="bridge-date-yesterday"/);
     assert.match(dashHtml, /id="bridge-gotd-btn"/);
-    assert.match(dashHtml, /live-bridge\.js\?v=recap-2/);
+    assert.match(dashHtml, /live-bridge\.js\?v=recap-3/);
     assert.match(bridgeSrc, /data-card-3d-recap-btn="true"/);
     assert.match(bridgeSrc, /id="postgame-autoplay-overlay"/);
     assert.match(bridgeSrc, /\.eq\('vertical',\s*'game_of_the_day'\)/);
@@ -953,3 +953,64 @@ test('UX Upgrade: Yesterday date param, 1-tap card 3D Recap CTA, autoplay deep-l
     assert.match(bridgeSrc, /startBridgePolling\(\)/);
 });
 
+test('Polish & Dev Portal: NHL SO per-play period labels, single chyron, Prediction Matrix header & 5-click Brand Portal', () => {
+    const fs = require('fs');
+    const path = require('path');
+
+    // 1. NHL Final/SO game keeps 1ST / 2ND / 3RD / OT on regulation & OT plays, and SO only on Shootout plays
+    const soNhlGame = { id: '401893005', leagueId: 'nhl', sportSlug: 'hockey', away: { abbr: 'VGK', score: '3' }, home: { abbr: 'SJS', score: '4' } };
+    const soNhlSummary = {
+        header: { competitions: [{ status: { type: { detail: 'Final/SO' } }, competitors: [{ homeAway: 'away', score: '3', team: { abbreviation: 'VGK' } }, { homeAway: 'home', score: '4', team: { abbreviation: 'SJS' } }] }] },
+        plays: [
+            { id: 'h1', period: { number: 1, displayValue: '1st' }, clock: { displayValue: '12:04' }, team: { abbreviation: 'VGK' }, scoringPlay: true, shootingPlay: true, text: 'J. Eichel scores wrist shot.', coordinate: { x: 75, y: 10 } },
+            { id: 'h2', period: { number: 2 }, clock: { displayValue: '08:22' }, team: { abbreviation: 'SJS' }, scoringPlay: true, shootingPlay: true, text: 'M. Celebrini scores snap shot.', coordinate: { x: -80, y: -5 } },
+            { id: 'h3', period: { number: 3, displayValue: '3rd' }, clock: { displayValue: '01:15' }, team: { abbreviation: 'VGK' }, scoringPlay: true, shootingPlay: true, text: 'M. Stone scores tip-in.', coordinate: { x: 84, y: 2 } },
+            { id: 'h4', period: { number: 4, displayValue: 'OT' }, clock: { displayValue: '02:30' }, team: { abbreviation: 'SJS' }, shootingPlay: true, text: 'W. Eklund slap shot saved.', coordinate: { x: -70, y: 8 } },
+            { id: 'h5', period: { number: 5, displayValue: 'SO' }, clock: { displayValue: '0:00' }, team: { abbreviation: 'SJS' }, scoringPlay: true, shootingPlay: true, text: 'M. Celebrini scores shootout winner.', coordinate: { x: -82, y: 0 } }
+        ]
+    };
+    const highlights = bridge.extractTopHighlights(soNhlSummary, 'hockey', soNhlGame);
+    assert.equal(highlights.length, 5);
+    assert.equal(highlights[0].periodLabel, '1ST 12:04');
+    assert.equal(highlights[1].periodLabel, '2ND 08:22');
+    assert.equal(highlights[2].periodLabel, '3RD 01:15');
+    assert.equal(highlights[3].periodLabel, 'OT 02:30');
+    assert.equal(highlights[4].periodLabel, 'SO 0:00');
+    assert.equal(highlights[4].tag, 'SO GOAL');
+
+    // Also verify single chyron (duplicate #postgame-recap-chyron removed)
+    const recapHtml = bridge.renderPostgameRecapSection(soNhlSummary, soNhlGame, 'post', highlights);
+    assert.doesNotMatch(recapHtml, /id="postgame-recap-chyron"/);
+
+    // 2. Prediction Matrix mobile/tablet sub-header clipping fix
+    const predHtml = fs.readFileSync(path.resolve('predictions-dashboard.html'), 'utf8');
+    assert.match(predHtml, /min-w-0 flex-1 overflow-hidden/);
+    assert.match(predHtml, /PREDICTIONS/);
+    assert.match(predHtml, /Prediction Matrix/);
+
+    // 3. 5-Click footer trigger & standalone noindex Brand Portal
+    const componentsJs = fs.readFileSync(path.resolve('assets/js/components.js'), 'utf8');
+    const portalHtml = fs.readFileSync(path.resolve('brand-portal.html'), 'utf8');
+    assert.match(componentsJs, /id="ts-footer-brand-trigger"/);
+    assert.match(componentsJs, /cursor-default/);
+    assert.match(componentsJs, /brand-portal\.html/);
+    assert.match(componentsJs, /clickTimestamps\.length >= 5/);
+    assert.match(portalHtml, /<meta name="robots" content="noindex, nofollow">/);
+    assert.match(portalHtml, /1024×1024/);
+    assert.match(portalHtml, /1600×400/);
+    assert.match(portalHtml, /1500×500/);
+    assert.match(portalHtml, /1640×624/);
+    assert.match(portalHtml, /1920×384/);
+    assert.match(portalHtml, /1600×480/);
+    assert.match(portalHtml, /2560×1440/);
+    assert.match(portalHtml, /1546×423/);
+    assert.match(portalHtml, /yt-safe-zone-toggle/);
+    assert.match(portalHtml, /1080×1920/);
+    assert.match(portalHtml, /1500×261/);
+    assert.match(portalHtml, /184×184/);
+    assert.match(portalHtml, /616×353/);
+    assert.match(portalHtml, /og-terminal-ai\.png/);
+    assert.match(portalHtml, /og-terminal-arcade\.png/);
+    assert.match(portalHtml, /og-gridiron-mogul\.png/);
+    assert.match(portalHtml, /greenbar-og\.png/);
+});

@@ -136,33 +136,34 @@
 
     <!-- TOP STATUS & COMMAND SUB-HEADER BAR -->
     <div class="bg-studio/40 border-b border-white/5 backdrop-blur-sm relative z-10 h-16 overflow-hidden flex items-center">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center w-full relative gap-2">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex justify-between items-center w-full relative gap-2 sm:gap-3">
             
-            <div class="flex items-center gap-3 w-auto shrink-0 relative z-20 bg-studio/40 pr-2 sm:pr-4 h-16">
+            <div class="flex items-center gap-2 sm:gap-3 w-auto shrink-0 relative z-20 h-16">
                 <button type="button" data-sidebar-toggle="true" aria-controls="mobile-sidebar" aria-expanded="false" onclick="toggleMobileSidebar()" class="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-purpleAccent/15 border border-purpleAccent/40 hover:border-purpleAccent text-white font-mono text-[10px] font-bold uppercase tracking-widest shadow-[0_0_12px_rgba(168,85,247,0.2)] transition-all cursor-pointer whitespace-nowrap shrink-0">
                     <svg class="w-4 h-4 text-purpleAccent shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
                     <span>MENU</span>
                 </button>
-                <span class="hidden sm:inline-block w-2 h-2 rounded-full bg-purpleAccent shadow-[0_0_8px_rgba(168,85,247,0.8)]"></span>
-                <span class="hidden sm:inline-block font-mono text-[10px] font-bold text-slate-300 uppercase tracking-widest whitespace-nowrap">Global Event Contracts</span>
+                <span class="hidden lg:inline-block w-2 h-2 rounded-full bg-purpleAccent shadow-[0_0_8px_rgba(168,85,247,0.8)] shrink-0"></span>
+                <span class="hidden lg:inline-block font-mono text-[10px] font-bold text-slate-300 uppercase tracking-widest whitespace-nowrap">Global Event Contracts</span>
             </div>
             
-            <div class="flex-grow overflow-hidden relative mx-2 h-16 flex items-center justify-center">
-                <span class="text-purpleAccent font-heading font-black tracking-widest uppercase opacity-20 pointer-events-none select-none text-lg sm:text-xl">Prediction Matrix</span>
+            <div class="min-w-0 flex-1 overflow-hidden relative mx-1 sm:mx-2 h-16 flex items-center justify-center">
+                <span class="sm:hidden max-[419px]:hidden text-purpleAccent font-heading font-black text-[11px] tracking-wider uppercase opacity-30 pointer-events-none select-none truncate whitespace-nowrap max-w-full">PREDICTIONS</span>
+                <span class="hidden sm:block text-purpleAccent font-heading font-black tracking-widest uppercase opacity-20 pointer-events-none select-none text-base md:text-lg lg:text-xl truncate whitespace-nowrap max-w-full">Prediction Matrix</span>
             </div>
 
-            <div class="flex items-center justify-end gap-3 sm:gap-4 w-auto shrink-0 relative z-20 bg-studio/40 pl-4 h-16">
-                <button onclick="togglePredictionNews()" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-purpleAccent/10 hover:bg-purpleAccent/20 border border-purpleAccent/30 hover:border-purpleAccent text-purpleAccent font-mono text-[10px] font-bold uppercase tracking-widest transition-all cursor-pointer">
-                    <span class="w-1.5 h-1.5 rounded-full bg-purpleAccent animate-pulse"></span>
+            <div class="flex items-center justify-end gap-2 sm:gap-4 w-auto shrink-0 relative z-20 h-16">
+                <button onclick="togglePredictionNews()" class="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg bg-purpleAccent/10 hover:bg-purpleAccent/20 border border-purpleAccent/30 hover:border-purpleAccent text-purpleAccent font-mono text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider sm:tracking-widest transition-all cursor-pointer whitespace-nowrap shrink-0">
+                    <span class="w-1.5 h-1.5 rounded-full bg-purpleAccent animate-pulse shrink-0"></span>
                     <span>Intel Wire</span>
                 </button>
 
-                <div class="flex items-center gap-2">
-                    <div id="status-pulse" class="w-2 h-2 rounded-full bg-purpleAccent animate-pulse shadow-[0_0_8px_rgba(168,85,247,0.8)]"></div>
-                    <span id="status-text" class="font-mono font-bold text-purpleAccent text-[10px] tracking-widest uppercase transition-colors hidden sm:inline-block">LIVE • SYNCING</span>
+                <div class="flex items-center gap-2 shrink-0">
+                    <div id="status-pulse" class="w-2 h-2 rounded-full bg-purpleAccent animate-pulse shadow-[0_0_8px_rgba(168,85,247,0.8)] shrink-0"></div>
+                    <span id="status-text" class="font-mono font-bold text-purpleAccent text-[10px] tracking-widest uppercase transition-colors hidden sm:inline-block whitespace-nowrap">LIVE • SYNCING</span>
                 </div>
                 
-                <button id="terminal-ai-toggle" onclick="if(window.openTerminalAIWithPrompt) window.openTerminalAIWithPrompt('');" class="text-slate-400 hover:text-cyanAccent transition-colors p-2 rounded-lg hover:bg-white/5 border border-transparent hover:border-cyanAccent/30 group relative focus:outline-none cursor-pointer">
+                <button id="terminal-ai-toggle" onclick="if(window.openTerminalAIWithPrompt) window.openTerminalAIWithPrompt('');" class="text-slate-400 hover:text-cyanAccent transition-colors p-1.5 sm:p-2 rounded-lg hover:bg-white/5 border border-transparent hover:border-cyanAccent/30 group relative focus:outline-none cursor-pointer shrink-0">
                     <span class="absolute -top-10 left-1/2 -translate-x-1/2 bg-black text-[9px] text-cyanAccent px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity border border-cyanAccent/30 tracking-widest uppercase pointer-events-none whitespace-nowrap hidden sm:block">Terminal AI</span>
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />

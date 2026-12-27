@@ -1163,9 +1163,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         const clk = String(clockStr || '').trim();
         const detailUpper = String(statusDetail || '').toUpperCase();
         let pLabel;
-        if (/\bSO\b|SHOOTOUT/.test(detailUpper)) {
-            pLabel = 'SO';
-        } else if (p === 1) {
+        if (p === 1) {
             pLabel = '1ST';
         } else if (p === 2) {
             pLabel = '2ND';
@@ -1173,6 +1171,8 @@ const TEMP_BRIDGE_DEFAULT = true;
             pLabel = '3RD';
         } else if (p === 4) {
             pLabel = 'OT';
+        } else if (p >= 5 && /\bSO\b|SHOOTOUT/.test(detailUpper)) {
+            pLabel = 'SO';
         } else {
             pLabel = `${p - 3}OT`;
         }
@@ -2792,16 +2792,74 @@ const TEMP_BRIDGE_DEFAULT = true;
         return Number.isFinite(plain) ? plain : null;
     }
 
-    function formatHighlightPeriodShort(periodNum, clockStr, sportType, leagueKey) {
-        const p = Number(periodNum) || 1;
+    function formatHighlightPeriodShort(periodObjOrNum, clockStr, sportType, leagueKey, playMeta = null) {
+        const isObj = periodObjOrNum && typeof periodObjOrNum === 'object';
+        const rawDisp = String(
+            (isObj ? periodObjOrNum.displayValue : '') ||
+            playMeta?.period?.displayValue ||
+            ''
+        ).trim();
+        const p = Number(
+            (isObj ? periodObjOrNum.number : periodObjOrNum) ??
+            playMeta?.period?.number ??
+            1
+        ) || 1;
         const clk = String(clockStr || '').trim();
         let pLabel;
+
         if (sportType === 'hockey') {
-            pLabel = p <= 3 ? `P${p}` : (p === 4 ? 'OT' : `${p - 3}OT`);
+            if (/\bSO\b|SHOOTOUT/i.test(rawDisp)) {
+                pLabel = 'SO';
+            } else if (/^1(?:ST)?(?:\b|\s)/i.test(rawDisp)) {
+                pLabel = '1ST';
+            } else if (/^2(?:ND)?(?:\b|\s)/i.test(rawDisp)) {
+                pLabel = '2ND';
+            } else if (/^3(?:RD)?(?:\b|\s)/i.test(rawDisp)) {
+                pLabel = '3RD';
+            } else if (/^\d+\s*OT$/i.test(rawDisp)) {
+                pLabel = rawDisp.replace(/\s+/g, '').toUpperCase();
+            } else if (/^(?:OT|OVERTIME)$/i.test(rawDisp)) {
+                pLabel = 'OT';
+            } else if (p === 1) {
+                pLabel = '1ST';
+            } else if (p === 2) {
+                pLabel = '2ND';
+            } else if (p === 3) {
+                pLabel = '3RD';
+            } else if (p === 4) {
+                pLabel = 'OT';
+            } else {
+                const playDesc = `${playMeta?.type?.text || ''} ${playMeta?.text || ''}`;
+                const statusUpper = String(playMeta?.gameStatusDetail || '').toUpperCase();
+                if (/\bshootout\b|\bso\b/i.test(playDesc) || (p === 5 && !/\b2(?:nd)?\s*ot\b/i.test(rawDisp) && (/\bSO\b|SHOOTOUT/.test(statusUpper) || !clk))) {
+                    pLabel = 'SO';
+                } else {
+                    pLabel = `${p - 3}OT`;
+                }
+            }
         } else if (sportType === 'basketball' && leagueKey === 'ncaab') {
-            pLabel = p === 1 ? '1ST' : (p === 2 ? '2ND' : (p === 3 ? 'OT' : `${p - 2}OT`));
+            if (/^1(?:ST)?(?:\b|\s)/i.test(rawDisp)) {
+                pLabel = '1ST';
+            } else if (/^2(?:ND)?(?:\b|\s)/i.test(rawDisp)) {
+                pLabel = '2ND';
+            } else if (/^\d+\s*OT$/i.test(rawDisp)) {
+                pLabel = rawDisp.replace(/\s+/g, '').toUpperCase();
+            } else if (/^(?:OT|OVERTIME)$/i.test(rawDisp)) {
+                pLabel = 'OT';
+            } else {
+                pLabel = p === 1 ? '1ST' : (p === 2 ? '2ND' : (p === 3 ? 'OT' : `${p - 2}OT`));
+            }
         } else {
-            pLabel = p <= 4 ? `Q${p}` : (p === 5 ? 'OT' : `${p - 4}OT`);
+            const qMatch = rawDisp.match(/^Q?([1-4])(?:ST|ND|RD|TH)?(?:\s*(?:QTR|QUARTER))?$/i);
+            if (qMatch) {
+                pLabel = `Q${qMatch[1]}`;
+            } else if (/^\d+\s*OT$/i.test(rawDisp)) {
+                pLabel = rawDisp.replace(/\s+/g, '').toUpperCase();
+            } else if (/^(?:OT|OVERTIME)$/i.test(rawDisp)) {
+                pLabel = 'OT';
+            } else {
+                pLabel = p <= 4 ? `Q${p}` : (p === 5 ? 'OT' : `${p - 4}OT`);
+            }
         }
         return clk ? `${pLabel} ${clk}` : pLabel;
     }
@@ -2919,7 +2977,7 @@ const TEMP_BRIDGE_DEFAULT = true;
                 const rawDownDist = String(p.start?.shortDownDistanceText || p.start?.downDistanceText || '').replace(/espn/gi, '').trim();
                 const downDistance = rawDownDist && !/^&/.test(rawDownDist) ? rawDownDist : 'HIGHLIGHT';
                 const ballOnText = coords.ballOnText || (endYardLine === 50 ? '50' : (endYardLine < 50 ? `${teams.awayAbbr} ${Math.round(endYardLine)}` : `${teams.homeAbbr} ${Math.round(100 - endYardLine)}`));
-                const periodLabel = formatHighlightPeriodShort(period, clock, 'football', leagueKey);
+                const periodLabel = formatHighlightPeriodShort(p.period || period, clock, 'football', leagueKey, p);
                 const chyronPrefix = rawDownDist ? `${teamAbbr} ${rawDownDist}` : `${teamAbbr} ${periodLabel}`;
                 const chyronText = `${chyronPrefix} • ${mergedText}`;
 
@@ -3066,7 +3124,7 @@ const TEMP_BRIDGE_DEFAULT = true;
                 }
                 if (impactScore <= 0) return;
 
-                const periodLabel = formatHighlightPeriodShort(period, clock, 'basketball', leagueKey);
+                const periodLabel = formatHighlightPeriodShort(p.period || period, clock, 'basketball', leagueKey, p);
                 const chyronText = `${teamAbbr} ${periodLabel} • ${text}`;
                 const recentShotsSnap = shotHistory.slice(-12).map((s, sIdx, arr) => ({
                     ...s,
@@ -3166,23 +3224,27 @@ const TEMP_BRIDGE_DEFAULT = true;
                 const period = Number(p.period?.number ?? 1) || 1;
                 const clock = String(p.clock?.displayValue || '').trim();
                 const clockSec = parseClockSecondsRemaining(clock);
+                const periodLabel = formatHighlightPeriodShort(p.period || period, clock, 'hockey', 'nhl', {
+                    ...p,
+                    gameStatusDetail: teams.statusDetail
+                });
+                const isShootoutPlay = /^SO(?:\s|$)/i.test(periodLabel);
                 const isLateOrOt = period >= 4 || (period === 3 && clockSec !== null && clockSec <= 300);
 
                 let impactScore = 0;
                 let tag = 'SHOT';
                 if (isGoal) {
                     impactScore = 100 + (period >= 4 ? 32 : 0) + (isLateOrOt ? 12 : 0);
-                    tag = period >= 4 ? 'OT GOAL' : (/\bpower\s*play\b/.test(lower) ? 'PP GOAL' : 'GOAL');
+                    tag = isShootoutPlay ? 'SO GOAL' : (period >= 4 ? 'OT GOAL' : (/\bpower\s*play\b/.test(lower) ? 'PP GOAL' : 'GOAL'));
                 } else if (/\bsaved?\b/.test(lower) && isSog) {
                     impactScore = 62 + (isLateOrOt ? 14 : 0);
-                    tag = 'SAVE';
+                    tag = isShootoutPlay ? 'SO SAVE' : 'SAVE';
                 } else if (/\bblocked\b/.test(lower) || /\bshot\b/.test(lower)) {
                     impactScore = 38 + (isLateOrOt ? 8 : 0);
                     tag = /\bblocked\b/.test(lower) ? 'BLOCK' : 'SHOT';
                 }
                 if (impactScore <= 0) return;
 
-                const periodLabel = formatHockeyPeriodDisplay(period, clock, teams.statusDetail);
                 const chyronText = `${teamAbbr} ${periodLabel} • ${text}`;
                 const recentShotsSnap = hockeyShotsHistory.slice(-15).map((s, sIdx, arr) => ({
                     ...s,
@@ -3415,12 +3477,6 @@ const TEMP_BRIDGE_DEFAULT = true;
                         ${playlist3dPills}
                     </div>
 
-                    <!-- Broadcast Highlight Chyron -->
-                    <div id="postgame-recap-chyron" class="flex items-center gap-2 px-3 py-1.5 mt-1.5 rounded-lg bg-black/75 border border-white/10 font-mono text-[10px] sm:text-[11px] min-w-0">
-                        <span id="postgame-recap-chyron-badge" class="px-1.5 py-0.5 rounded bg-cyanAccent/20 border border-cyanAccent/45 text-cyanAccent font-black uppercase tracking-wider shrink-0">${escapeBridgeHtml(firstHl.tag)}</span>
-                        <span id="postgame-recap-chyron-text" class="text-slate-100 truncate">${escapeBridgeHtml(firstHl.chyronText)}</span>
-                    </div>
-
                     <!-- Tony & Marcus Audio Sync + Clip Exporter Bar -->
                     <div id="postgame-recap-audio-bar" class="mt-2.5 p-2.5 sm:p-3 rounded-xl bg-black/80 border border-cyanAccent/30 space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -3532,6 +3588,8 @@ const TEMP_BRIDGE_DEFAULT = true;
         buildBridgeDeepLinkUrl,
         buildSyntheticGameFromSummary,
         POSTGAME_RECAP_LEAGUES,
+        formatHockeyPeriodDisplay,
+        formatHighlightPeriodShort,
         getScoreboardDateParam,
         buildScoreboardFetchUrl,
         canCardLaunch3DRecap,
@@ -4519,15 +4577,6 @@ const TEMP_BRIDGE_DEFAULT = true;
                 ? 'shrink-0 px-2.5 py-1.5 rounded-lg bg-cyanAccent/20 border border-cyanAccent text-white font-mono text-[10px] font-black uppercase tracking-wider shadow-[0_0_12px_rgba(6,182,212,0.35)] transition-all cursor-pointer whitespace-nowrap'
                 : 'shrink-0 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-slate-300 hover:text-white font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap';
         });
-
-        const chyronEl = document.getElementById('postgame-recap-chyron-text');
-        const chyronBadgeEl = document.getElementById('postgame-recap-chyron-badge');
-        if (chyronEl && activeHl) {
-            chyronEl.textContent = activeHl.chyronText || activeHl.text;
-        }
-        if (chyronBadgeEl && activeHl) {
-            chyronBadgeEl.textContent = activeHl.tag || 'HIGHLIGHT';
-        }
     }
 
     function syncPostgameHostPills(speakerInput, captionText) {
