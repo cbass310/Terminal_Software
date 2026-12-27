@@ -382,6 +382,9 @@
             endYardLine,
             firstDownYardLine,
             recentShots,
+            isRecap: Boolean(rawState?.isRecap),
+            recapStatusLabel: String(rawState?.recapStatusLabel || (rawState?.isRecap ? 'FINAL' : '')).trim(),
+            chyronText: String(rawState?.chyronText || '').replace(/espn/gi, 'Terminal').trim(),
             lastPlay: {
                 id: String(rawLast.id || ''),
                 text: String(rawLast.text || (sportType === 'basketball'
@@ -3779,7 +3782,9 @@
                 ? `SOG ${Number.isFinite(Number(gameState.away?.sog)) ? Number(gameState.away.sog) : 0}-${Number.isFinite(Number(gameState.home?.sog)) ? Number(gameState.home.sog) : 0}`
                 : String(gameState.downDistance || '').trim());
         const hasDownDist = Boolean(downDistRaw && downDistRaw.toUpperCase() !== 'LIVE SNAP');
-        const clockAndDown = hasDownDist ? `${clockLabel} &bull; ${escapeHudHtml(downDistRaw)}` : clockLabel;
+        const clockAndDown = gameState.isRecap
+            ? `<span style="color:${isLight ? '#059669' : '#39ff14'};font-weight:900;">${escapeHudHtml(gameState.recapStatusLabel || 'FINAL')}</span> &bull; ${clockLabel}`
+            : (hasDownDist ? `${clockLabel} &bull; ${escapeHudHtml(downDistRaw)}` : clockLabel);
         const fullScoreBug = escapeHudHtml(formatScoreBugText(gameState));
 
         const possHome = gameState.possessionSide === 'home';
@@ -3890,7 +3895,7 @@
             tickerHtml: `
                 <div class="flex items-center gap-2 px-3 py-1.5 mt-2 rounded-lg bg-black/75 border border-white/10 font-mono text-[10px] sm:text-[11px] min-w-0">
                     <span id="gamecast-3d-play-badge" class="px-1.5 py-0.5 rounded border font-black uppercase tracking-wider shrink-0 ${badgeColorCls}">${escapeHudHtml(playInfo.badge)}</span>
-                    <span id="gamecast-3d-play-text" class="text-slate-200 truncate">${escapeHudHtml(gameState.lastPlay.text)}</span>
+                    <span id="gamecast-3d-play-text" class="text-slate-200 truncate">${escapeHudHtml(gameState.chyronText || gameState.lastPlay.text)}</span>
                 </div>
             `
         };
@@ -4017,6 +4022,7 @@
     function disposeSession(session) {
         if (!session) return;
         session.disposed = true;
+        cancelRecapExport();
         stopSpeech(session);
         if (session.removeVoicesListener) {
             session.removeVoicesListener();
@@ -4883,6 +4889,9 @@
             if (session.disposed || activeSession !== session) return;
             stepSceneAnimation(session, nowMs || performance.now());
             session.renderer.render(session.scene, session.camera);
+            if (typeof session.exportHook === 'function') {
+                session.exportHook();
+            }
             session.rafId = requestAnimationFrame(renderLoop);
         };
         session.rafId = requestAnimationFrame(renderLoop);
@@ -5708,17 +5717,453 @@
         return presetName;
     }
 
+    const RECORDER_MIME_CANDIDATES = [
+        { mimeType: 'video/mp4;codecs=avc1,mp4a.40.2', ext: 'mp4' },
+        { mimeType: 'video/mp4', ext: 'mp4' },
+        { mimeType: 'video/webm;codecs=vp9,opus', ext: 'webm' },
+        { mimeType: 'video/webm;codecs=vp8,opus', ext: 'webm' },
+        { mimeType: 'video/webm', ext: 'webm' }
+    ];
+
+    function selectRecorderMimeType(isTypeSupportedFn) {
+        const fn = typeof isTypeSupportedFn === 'function'
+            ? isTypeSupportedFn
+            : (typeof globalScope.MediaRecorder !== 'undefined' && typeof globalScope.MediaRecorder.isTypeSupported === 'function'
+                ? (m) => globalScope.MediaRecorder.isTypeSupported(m)
+                : () => false);
+        for (let i = 0; i < RECORDER_MIME_CANDIDATES.length; i++) {
+            const candidate = RECORDER_MIME_CANDIDATES[i];
+            try {
+                if (fn(candidate.mimeType)) return candidate;
+            } catch (_e) {}
+        }
+        return { mimeType: '', ext: 'webm' };
+    }
+
+    function isVideoExportSupported() {
+        return Boolean(
+            typeof globalScope.MediaRecorder !== 'undefined' &&
+            typeof globalScope.HTMLCanvasElement !== 'undefined' &&
+            typeof globalScope.HTMLCanvasElement.prototype.captureStream === 'function'
+        );
+    }
+
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + w - radius, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        ctx.lineTo(x + w, y + h - radius);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        ctx.lineTo(x + radius, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+    }
+
+    function truncateCanvasText(ctx, text, maxWidth) {
+        const raw = String(text || '').trim();
+        if (!raw || !ctx || typeof ctx.measureText !== 'function') return raw;
+        if (ctx.measureText(raw).width <= maxWidth) return raw;
+        let trimmed = raw;
+        while (trimmed.length > 4 && ctx.measureText(`${trimmed}...`).width > maxWidth) {
+            trimmed = trimmed.slice(0, -1);
+        }
+        return `${trimmed.trimEnd()}...`;
+    }
+
+    function drawBroadcastExportFrame(ctx, webglCanvas, overlay = {}, width = 1280, height = 720) {
+        if (!ctx) return;
+        ctx.save();
+        ctx.fillStyle = '#020617';
+        ctx.fillRect(0, 0, width, height);
+
+        if (webglCanvas) {
+            try {
+                ctx.drawImage(webglCanvas, 0, 0, width, height);
+            } catch (_e) {}
+        }
+
+        const awayAbbr = String(overlay?.awayAbbr || 'AWY').toUpperCase();
+        const homeAbbr = String(overlay?.homeAbbr || 'HME').toUpperCase();
+        const awayScore = overlay?.awayScore !== undefined && overlay?.awayScore !== null ? String(overlay.awayScore) : '0';
+        const homeScore = overlay?.homeScore !== undefined && overlay?.homeScore !== null ? String(overlay.homeScore) : '0';
+        const awayColor = String(overlay?.awayColor || '#06b6d4');
+        const homeColor = String(overlay?.homeColor || '#39ff14');
+        const statusTag = String(overlay?.statusTag || 'FINAL').toUpperCase();
+
+        // 1. Top-Left Broadcast Score Bug (FINAL)
+        const scoreLabel = `${awayAbbr} ${awayScore}  -  ${homeScore} ${homeAbbr}`;
+        ctx.font = 'bold 20px "Space Mono", monospace';
+        const scoreTextWidth = ctx.measureText ? ctx.measureText(scoreLabel).width : 210;
+        const statusTextWidth = ctx.measureText ? ctx.measureText(statusTag).width : 64;
+        const bugW = Math.min(width - 64, Math.max(290, scoreTextWidth + statusTextWidth + 96));
+        const bugH = 44;
+        const bugX = 28;
+        const bugY = 24;
+
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.88)';
+        drawRoundedRectPath(ctx, bugX, bugY, bugW, bugH, 22);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Away & Home team accent pills
+        ctx.fillStyle = awayColor;
+        drawRoundedRectPath(ctx, bugX + 14, bugY + 11, 5, 22, 2.5);
+        ctx.fill();
+        ctx.fillStyle = homeColor;
+        drawRoundedRectPath(ctx, bugX + 28 + scoreTextWidth + 12, bugY + 11, 5, 22, 2.5);
+        ctx.fill();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold 19px "Space Mono", monospace';
+        ctx.fillText(scoreLabel, bugX + 28, bugY + bugH / 2 + 1);
+
+        const divX = bugX + 28 + scoreTextWidth + 28;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+        ctx.fillRect(divX, bugY + 10, 1.5, 24);
+
+        ctx.fillStyle = '#39ff14';
+        ctx.font = 'bold 16px "Space Mono", monospace';
+        ctx.fillText(statusTag, divX + 12, bugY + bugH / 2 + 1);
+
+        // 2. Top-Right TERMINALSOFTWARE.ONLINE Watermark
+        const wmText = 'TERMINALSOFTWARE.ONLINE';
+        ctx.font = 'bold 13px "Space Mono", monospace';
+        const wmTextW = ctx.measureText ? ctx.measureText(wmText).width : 200;
+        const wmW = wmTextW + 28;
+        const wmH = 32;
+        const wmX = width - wmW - 28;
+        const wmY = 28;
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.72)';
+        drawRoundedRectPath(ctx, wmX, wmY, wmW, wmH, 16);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(6, 182, 212, 0.4)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(wmText, wmX + 14, wmY + wmH / 2 + 1);
+
+        // 3. Active Host Speaker Pill (Above Chyron)
+        const speaker = String(overlay?.speaker || '').trim().toUpperCase();
+        if (speaker === 'TONY' || speaker === 'MARCUS') {
+            const isTony = speaker === 'TONY';
+            const hostLabel = `${speaker} • ON MIC`;
+            ctx.font = 'bold 14px "Space Mono", monospace';
+            const hostW = (ctx.measureText ? ctx.measureText(hostLabel).width : 120) + 42;
+            const hostH = 32;
+            const hostX = 28;
+            const hostY = height - 118;
+
+            ctx.fillStyle = isTony ? 'rgba(8, 47, 73, 0.92)' : 'rgba(6, 78, 59, 0.92)';
+            drawRoundedRectPath(ctx, hostX, hostY, hostW, hostH, 16);
+            ctx.fill();
+            ctx.strokeStyle = isTony ? '#22d3ee' : '#39ff14';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.fillStyle = isTony ? '#22d3ee' : '#39ff14';
+            ctx.beginPath();
+            ctx.arc(hostX + 16, hostY + hostH / 2, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillText(hostLabel, hostX + 28, hostY + hostH / 2 + 1);
+        }
+
+        // 4. Bottom Highlight Play Chyron Bar
+        const barH = 74;
+        const barY = height - barH;
+        const barGrad = ctx.createLinearGradient(0, barY, 0, height);
+        barGrad.addColorStop(0, 'rgba(2, 6, 23, 0.90)');
+        barGrad.addColorStop(1, 'rgba(2, 6, 23, 0.98)');
+        ctx.fillStyle = barGrad;
+        ctx.fillRect(0, barY, width, barH);
+
+        ctx.fillStyle = '#06b6d4';
+        ctx.fillRect(0, barY, width, 2);
+
+        const playBadge = String(overlay?.playBadge || 'HIGHLIGHT').toUpperCase();
+        ctx.font = 'bold 14px "Space Mono", monospace';
+        const badgeTextW = ctx.measureText ? ctx.measureText(playBadge).width : 84;
+        const badgeW = Math.min(200, badgeTextW + 24);
+        const badgeX = 28;
+        const badgeY = barY + 20;
+        ctx.fillStyle = 'rgba(6, 182, 212, 0.2)';
+        drawRoundedRectPath(ctx, badgeX, badgeY, badgeW, 32, 8);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(6, 182, 212, 0.65)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = '#67e8f9';
+        ctx.fillText(playBadge, badgeX + 12, badgeY + 17);
+
+        const chyronRaw = String(overlay?.chyronText || overlay?.playText || `${awayAbbr} vs ${homeAbbr} Final Highlight`).trim();
+        const textX = badgeX + badgeW + 18;
+        const maxTextW = width - textX - 28;
+        ctx.font = 'bold 19px "Inter", "Liberation Sans", sans-serif';
+        const chyronFitted = truncateCanvasText(ctx, chyronRaw, maxTextW);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(chyronFitted, textX, barY + 37);
+
+        ctx.restore();
+    }
+
+    let activeExportState = null;
+
+    function cleanupExportResources(exp) {
+        if (!exp) return;
+        if (exp.progressTimer) {
+            clearInterval(exp.progressTimer);
+            exp.progressTimer = null;
+        }
+        if (exp.safetyTimer) {
+            clearTimeout(exp.safetyTimer);
+            exp.safetyTimer = null;
+        }
+        if (activeSession && activeSession.exportHook === exp.exportHook) {
+            activeSession.exportHook = null;
+        }
+        if (exp.audioSource) {
+            try { exp.audioSource.onended = null; } catch (_e) {}
+            try { exp.audioSource.stop(); } catch (_e) {}
+            try { exp.audioSource.disconnect(); } catch (_e) {}
+            exp.audioSource = null;
+        }
+        if (exp.mediaStream && typeof exp.mediaStream.getTracks === 'function') {
+            exp.mediaStream.getTracks().forEach((tr) => {
+                try { tr.stop(); } catch (_e) {}
+            });
+            exp.mediaStream = null;
+        }
+        if (exp.audioCtx) {
+            try { exp.audioCtx.close(); } catch (_e) {}
+            exp.audioCtx = null;
+        }
+        if (activeExportState === exp) {
+            activeExportState = null;
+        }
+    }
+
+    function cancelRecapExport() {
+        const exp = activeExportState;
+        if (!exp) return false;
+        exp.cancelled = true;
+        if (exp.mediaRecorder && exp.mediaRecorder.state !== 'inactive') {
+            try { exp.mediaRecorder.stop(); } catch (_e) {}
+        }
+        cleanupExportResources(exp);
+        return true;
+    }
+
+    async function startRecapExport(options = {}) {
+        const session = activeSession;
+        if (!session || session.disposed || !session.renderer || !session.renderer.domElement) {
+            const err = new Error('Launch 3D Recap before exporting.');
+            if (typeof options.onError === 'function') options.onError(err);
+            throw err;
+        }
+        if (!isVideoExportSupported()) {
+            const err = new Error('Browser video recording is not supported on this device.');
+            if (typeof options.onError === 'function') options.onError(err);
+            throw err;
+        }
+
+        const audioUrl = String(options.audioUrl || '').trim();
+        if (!audioUrl) {
+            const err = new Error('Load Tony & Marcus Recap Audio before exporting.');
+            if (typeof options.onError === 'function') options.onError(err);
+            throw err;
+        }
+
+        cancelRecapExport();
+
+        const exp = {
+            cancelled: false,
+            audioCtx: null,
+            audioSource: null,
+            mediaStream: null,
+            mediaRecorder: null,
+            progressTimer: null,
+            safetyTimer: null,
+            exportHook: null
+        };
+        activeExportState = exp;
+
+        try {
+            const AudioCtxCtor = globalScope.AudioContext || globalScope.webkitAudioContext;
+            if (!AudioCtxCtor) {
+                throw new Error('Web Audio API unavailable for clip audio mixing.');
+            }
+
+            const audioRes = await fetch(audioUrl);
+            if (!audioRes.ok) {
+                throw new Error(`Audio fetch failed (HTTP ${audioRes.status})`);
+            }
+            const arrayBuf = await audioRes.arrayBuffer();
+            if (exp.cancelled || activeSession !== session || session.disposed) return null;
+
+            const audioCtx = new AudioCtxCtor();
+            exp.audioCtx = audioCtx;
+            if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
+                await audioCtx.resume();
+            }
+            const decodedBuffer = await audioCtx.decodeAudioData(arrayBuf.slice(0));
+            if (exp.cancelled || activeSession !== session || session.disposed) {
+                cleanupExportResources(exp);
+                return null;
+            }
+
+            const dest = audioCtx.createMediaStreamDestination();
+            const source = audioCtx.createBufferSource();
+            source.buffer = decodedBuffer;
+            source.connect(dest);
+            source.connect(audioCtx.destination);
+            exp.audioSource = source;
+
+            const compositeCanvas = document.createElement('canvas');
+            compositeCanvas.width = 1280;
+            compositeCanvas.height = 720;
+            const ctx = compositeCanvas.getContext('2d');
+
+            const drawComposite = () => {
+                if (exp.cancelled || session.disposed || !session.renderer) return;
+                const overlay = typeof options.getOverlayState === 'function'
+                    ? (options.getOverlayState() || {})
+                    : {};
+                drawBroadcastExportFrame(ctx, session.renderer.domElement, {
+                    awayAbbr: session.gameState?.away?.abbr,
+                    homeAbbr: session.gameState?.home?.abbr,
+                    awayScore: session.gameState?.away?.score,
+                    homeScore: session.gameState?.home?.score,
+                    awayColor: session.gameState?.away?.color,
+                    homeColor: session.gameState?.home?.color,
+                    statusTag: 'FINAL',
+                    ...overlay
+                }, 1280, 720);
+            };
+
+            drawComposite();
+            exp.exportHook = drawComposite;
+            session.exportHook = drawComposite;
+
+            const videoStream = compositeCanvas.captureStream(30);
+            const combinedStream = new globalScope.MediaStream([
+                ...videoStream.getVideoTracks(),
+                ...dest.stream.getAudioTracks()
+            ]);
+            exp.mediaStream = combinedStream;
+
+            const chosen = selectRecorderMimeType();
+            const recorderOpts = chosen.mimeType ? { mimeType: chosen.mimeType, videoBitsPerSecond: 4000000 } : undefined;
+            const recorder = recorderOpts
+                ? new globalScope.MediaRecorder(combinedStream, recorderOpts)
+                : new globalScope.MediaRecorder(combinedStream);
+            exp.mediaRecorder = recorder;
+
+            const chunks = [];
+            recorder.ondataavailable = (ev) => {
+                if (ev && ev.data && ev.data.size > 0) {
+                    chunks.push(ev.data);
+                }
+            };
+
+            const durationSec = decodedBuffer.duration || 1;
+            const awaySafe = String(session.gameState?.away?.abbr || 'away').replace(/[^a-z0-9_-]/gi, '').toLowerCase() || 'away';
+            const homeSafe = String(session.gameState?.home?.abbr || 'home').replace(/[^a-z0-9_-]/gi, '').toLowerCase() || 'home';
+            const filename = `terminal-recap-${awaySafe}-${homeSafe}.${chosen.ext}`;
+
+            const completionPromise = new Promise((resolve, reject) => {
+                recorder.onstop = () => {
+                    const wasCancelled = exp.cancelled;
+                    cleanupExportResources(exp);
+                    if (wasCancelled) {
+                        resolve(null);
+                        return;
+                    }
+                    try {
+                        const blob = new Blob(chunks, { type: chosen.mimeType || 'video/webm' });
+                        const dlUrl = URL.createObjectURL(blob);
+                        const a = document.createElement('a');
+                        a.href = dlUrl;
+                        a.download = filename;
+                        a.style.display = 'none';
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        setTimeout(() => URL.revokeObjectURL(dlUrl), 10000);
+                        if (typeof options.onComplete === 'function') {
+                            options.onComplete({ filename, ext: chosen.ext, mimeType: chosen.mimeType, bytes: blob.size });
+                        }
+                        resolve({ filename, ext: chosen.ext, mimeType: chosen.mimeType, bytes: blob.size });
+                    } catch (dlErr) {
+                        if (typeof options.onError === 'function') options.onError(dlErr);
+                        reject(dlErr);
+                    }
+                };
+                recorder.onerror = (ev) => {
+                    const recErr = ev?.error || new Error('MediaRecorder encoding error');
+                    cleanupExportResources(exp);
+                    if (typeof options.onError === 'function') options.onError(recErr);
+                    reject(recErr);
+                };
+            });
+
+            const startTime = audioCtx.currentTime;
+            if (typeof options.onProgress === 'function') {
+                options.onProgress(0, durationSec);
+            }
+
+            exp.progressTimer = setInterval(() => {
+                if (exp.cancelled || !exp.audioCtx) return;
+                const elapsed = Math.min(durationSec, Math.max(0, exp.audioCtx.currentTime - startTime));
+                if (typeof options.onProgress === 'function') {
+                    options.onProgress(elapsed, durationSec);
+                }
+            }, 140);
+
+            const finalizeRecording = () => {
+                if (exp.cancelled) return;
+                if (exp.mediaRecorder && exp.mediaRecorder.state !== 'inactive') {
+                    try { exp.mediaRecorder.stop(); } catch (_e) {}
+                }
+            };
+
+            source.onended = finalizeRecording;
+            exp.safetyTimer = setTimeout(finalizeRecording, Math.ceil((durationSec + 0.6) * 1000));
+
+            recorder.start(250);
+            source.start(0);
+            return await completionPromise;
+        } catch (err) {
+            cleanupExportResources(exp);
+            if (typeof options.onError === 'function') options.onError(err);
+            throw err;
+        }
+    }
+
     const api = {
         THREE_CDN_URL,
         CAMERA_PRESETS,
         BASKETBALL_CAMERA_PRESETS,
         HOCKEY_CAMERA_PRESETS,
+        RECORDER_MIME_CANDIDATES,
         mount,
         update,
         unmount,
         replay,
         cycleCameraPreset,
         isMounted: () => Boolean(activeSession && !activeSession.disposed),
+        isVideoExportSupported,
+        selectRecorderMimeType,
+        drawBroadcastExportFrame,
+        startRecapExport,
+        cancelRecapExport,
         // Exported helpers for Node unit tests
         yardToWorldX,
         ensureSafeJerseyContrast,

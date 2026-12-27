@@ -147,7 +147,7 @@ test('live-bridge.js and sports.js preserve 3D canvas across 15s refresh and unm
 
     assert.match(bridgeSrc, /window\.TerminalGamecast3D\.update\(refreshed\.football3dState\)/);
     assert.match(bridgeSrc, /window\.onGamecastLeavePlayByPlay/);
-    assert.match(bridgeSrc, /script\.src = '\.\/assets\/js\/gamecast-3d\.js\?v=7'/);
+    assert.match(bridgeSrc, /script\.src = '\.\/assets\/js\/gamecast-3d\.js\?v=8'/);
     assert.match(sportsSrc, /onGamecastLeavePlayByPlay/);
 });
 
@@ -508,7 +508,7 @@ test('Polish Pass: limb-free tactical pawns, slim broadcast score bug, and non-s
 test('NCAAF football verification: passes ncaaf leagueKey, widens hash marks, and renders 2D | 3D STADIUM toggle', () => {
     const bridgeJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'live-bridge.js'), 'utf8');
     const gamecast3dSrc = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'gamecast-3d.js'), 'utf8');
-    assert.match(bridgeJs, /gamecast-3d\.js\?v=7/);
+    assert.match(bridgeJs, /gamecast-3d\.js\?v=8/);
     assert.match(gamecast3dSrc, /isNcaafField \? 0\.30 : 0\.39/);
     assert.match(gamecast3dSrc, /isNcaafField \? 0\.70 : 0\.61/);
 
@@ -1000,6 +1000,76 @@ test('3D Hockey Ice Rink helpers: score bug, camera presets, 6v6 goalie formatio
         lastPlay: { type: 'Commercial Timeout', text: 'Commercial Timeout.' }
     }), '');
 });
+
+test('Postgame Recap Video Export: codec probing order, FINAL score bug, and 1280x720 broadcast overlay composite', () => {
+    // Codec preference order: MP4 H.264/AAC -> MP4 -> WebM VP9 -> WebM VP8
+    const mp4First = gamecast3d.selectRecorderMimeType((m) => m.startsWith('video/mp4'));
+    assert.equal(mp4First.mimeType, 'video/mp4;codecs=avc1,mp4a.40.2');
+    assert.equal(mp4First.ext, 'mp4');
+
+    const vp9Second = gamecast3d.selectRecorderMimeType((m) => m === 'video/webm;codecs=vp9,opus' || m === 'video/webm;codecs=vp8,opus');
+    assert.equal(vp9Second.mimeType, 'video/webm;codecs=vp9,opus');
+    assert.equal(vp9Second.ext, 'webm');
+
+    const vp8Third = gamecast3d.selectRecorderMimeType((m) => m === 'video/webm;codecs=vp8,opus');
+    assert.equal(vp8Third.mimeType, 'video/webm;codecs=vp8,opus');
+    assert.equal(vp8Third.ext, 'webm');
+
+    // Score bug renders FINAL pill for recap states + chyronText override
+    const recapState = gamecast3d.normalizeGameState({
+        sportType: 'football',
+        leagueKey: 'nfl',
+        away: { abbr: 'WAS', color: '#5a1414', score: 27 },
+        home: { abbr: 'DET', color: '#0076b6', score: 24 },
+        period: 4,
+        clock: '6:32',
+        isRecap: true,
+        recapStatusLabel: 'FINAL',
+        chyronText: 'WAS 3rd & 11 • Daniels to Williams 22yd TD',
+        lastPlay: { id: 'r1', text: 'Daniels pass to Williams for 22 yds TOUCHDOWN', yards: 22, isScoring: true, isTouchdown: true }
+    });
+    assert.equal(recapState.isRecap, true);
+    const bugHtml = gamecast3d.renderScoreBugHtml(recapState, false);
+    assert.match(bugHtml, /FINAL/);
+    assert.match(bugHtml, /WAS 27/);
+
+    // Mock 2D canvas context draws all overlays cleanly without throwing
+    const drawnTexts = [];
+    const mockCtx = {
+        save() {},
+        restore() {},
+        fillRect() {},
+        fill() {},
+        stroke() {},
+        beginPath() {},
+        moveTo() {},
+        lineTo() {},
+        quadraticCurveTo() {},
+        closePath() {},
+        arc() {},
+        drawImage() {},
+        createLinearGradient: () => ({ addColorStop() {} }),
+        measureText: (txt) => ({ width: String(txt || '').length * 10 }),
+        fillText(txt) { drawnTexts.push(String(txt)); }
+    };
+    gamecast3d.drawBroadcastExportFrame(mockCtx, {}, {
+        awayAbbr: 'WAS',
+        homeAbbr: 'DET',
+        awayScore: 27,
+        homeScore: 24,
+        speaker: 'TONY',
+        playBadge: '22YD TD',
+        chyronText: 'WAS 3rd & 11 • Daniels to Williams 22yd TD'
+    }, 1280, 720);
+
+    assert.ok(drawnTexts.some(t => t.includes('WAS 27') && t.includes('24 DET')));
+    assert.ok(drawnTexts.includes('FINAL'));
+    assert.ok(drawnTexts.includes('TERMINALSOFTWARE.ONLINE'));
+    assert.ok(drawnTexts.includes('TONY • ON MIC'));
+    assert.ok(drawnTexts.includes('22YD TD'));
+    assert.ok(drawnTexts.some(t => t.includes('Daniels to Williams 22yd TD')));
+});
+
 
 
 

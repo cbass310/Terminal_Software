@@ -763,3 +763,111 @@ test('Scoreboard Deep-Linking: buildSyntheticGameFromSummary normalizes off-slat
     assert.match(sportsSrc, /onBridgeGamecastModalClosed/);
 });
 
+test('Postgame 3D Highlight Reel: extractTopHighlights curates chronological Football, Basketball & Hockey top plays and builds recap UI', () => {
+    const fbGame = {
+        id: '401671789',
+        leagueId: 'nfl',
+        leagueLabel: 'NFL',
+        sportSlug: 'football',
+        leagueSlug: 'nfl',
+        away: { abbr: 'WAS', shortName: 'Commanders', displayName: 'Washington Commanders', score: '27' },
+        home: { abbr: 'DET', shortName: 'Lions', displayName: 'Detroit Lions', score: '24' }
+    };
+    const fbSummary = {
+        header: {
+            competitions: [{
+                competitors: [
+                    { homeAway: 'away', score: '27', team: { abbreviation: 'WAS', color: '5a1414' } },
+                    { homeAway: 'home', score: '24', team: { abbreviation: 'DET', color: '0076b6' } }
+                ]
+            }]
+        },
+        drives: {
+            previous: [
+                {
+                    team: { abbreviation: 'WAS' },
+                    plays: [
+                        { id: 'f1', period: { number: 1 }, clock: { displayValue: '7:34' }, statYardage: 8, text: 'B. Robinson rushes up the middle for 8 yds TOUCHDOWN.', scoringPlay: true, start: { shortDownDistanceText: '2nd & Goal', yardLine: 92 }, end: { yardLine: 100 } },
+                        { id: 'f_to', period: { number: 1 }, clock: { displayValue: '5:00' }, type: { text: 'Official Timeout' }, text: 'Official Timeout.' },
+                        { id: 'f2', period: { number: 2 }, clock: { displayValue: '4:12' }, statYardage: 26, text: 'J. Daniels pass deep left to T. McLaurin for 26 yds.', start: { shortDownDistanceText: '1st & 10', yardLine: 40 }, end: { yardLine: 66 } }
+                    ]
+                },
+                {
+                    team: { abbreviation: 'DET' },
+                    plays: [
+                        { id: 'f3', period: { number: 2 }, clock: { displayValue: '1:05' }, statYardage: 0, text: 'J. Goff pass deep middle intercepted by M. Sainristil.', start: { shortDownDistanceText: '2nd & 8', yardLine: 55 }, end: { yardLine: 30 } },
+                        { id: 'f4', period: { number: 3 }, clock: { displayValue: '9:18' }, statYardage: 42, text: 'J. Gibbs rushes left end for 42 yds TOUCHDOWN.', scoringPlay: true, start: { shortDownDistanceText: '1st & 10', yardLine: 42 }, end: { yardLine: 0 } }
+                    ]
+                },
+                {
+                    team: { abbreviation: 'WAS' },
+                    plays: [
+                        { id: 'f5', period: { number: 4 }, clock: { displayValue: '6:32' }, statYardage: 22, text: 'Daniels to Williams 22yd TD pass.', scoringPlay: true, start: { shortDownDistanceText: '3rd & 11', yardLine: 78 }, end: { yardLine: 100 } },
+                        { id: 'f6', period: { number: 4 }, clock: { displayValue: '0:04' }, statYardage: 48, text: 'Z. Gonzalez 48 yd Field Goal is GOOD.', scoringPlay: true, start: { shortDownDistanceText: '4th & 5', yardLine: 70 }, end: { yardLine: 100 } }
+                    ]
+                }
+            ]
+        }
+    };
+
+    const fbHighlights = bridge.extractTopHighlights(fbSummary, 'football', fbGame);
+    assert.equal(fbHighlights.length, 6);
+    assert.equal(fbHighlights[0].id, 'f1');
+    assert.equal(fbHighlights[5].id, 'f6', 'Highlights must remain in chronological order');
+    assert.equal(fbHighlights[4].gameState.isRecap, true);
+    assert.match(fbHighlights[4].chyronText, /WAS 3rd & 11/);
+
+    const recapHtml = bridge.renderPostgameRecapSection(fbSummary, fbGame, 'post', fbHighlights);
+    assert.match(recapHtml, /id="live-postgame-recap-card"/);
+    assert.match(recapHtml, /data-gamecast-mode-btn="3d"[^>]*>3D RECAP</);
+    assert.match(recapHtml, /id="postgame-highlight-playlist"/);
+    assert.match(recapHtml, /id="postgame-recap-play-btn"/);
+    assert.match(recapHtml, /id="recap-host-tony"/);
+    assert.match(recapHtml, /id="recap-host-marcus"/);
+    assert.match(recapHtml, /id="postgame-export-clip-btn"/);
+    assert.doesNotMatch(recapHtml, /crossorigin=/i, 'Native recap audio must NOT include crossorigin');
+
+    // NBA highlights preserve shot coordinates & prioritize clutch/dunk plays
+    const nbaGame = { id: '401910194', leagueId: 'nba', sportSlug: 'basketball', away: { abbr: 'MEM', score: '108' }, home: { abbr: 'LAC', score: '112' } };
+    const nbaSummary = {
+        header: { competitions: [{ competitors: [{ homeAway: 'away', score: '108', team: { abbreviation: 'MEM' } }, { homeAway: 'home', score: '112', team: { abbreviation: 'LAC' } }] }] },
+        plays: [
+            { id: 'b1', period: { number: 1 }, clock: { displayValue: '8:10' }, team: { abbreviation: 'MEM' }, scoringPlay: true, shootingPlay: true, text: 'Ja Morant makes driving dunk', coordinate: { x: 25, y: 88 } },
+            { id: 'b2', period: { number: 2 }, clock: { displayValue: '5:00' }, team: { abbreviation: 'LAC' }, text: 'Kawhi Leonard blocks James Harden layup' },
+            { id: 'b3', period: { number: 4 }, clock: { displayValue: '0:42' }, team: { abbreviation: 'LAC' }, scoringPlay: true, shootingPlay: true, scoreValue: 3, text: 'Norman Powell makes 26-ft three point jumper', coordinate: { x: 42, y: 74 } }
+        ]
+    };
+    const nbaHighlights = bridge.extractTopHighlights(nbaSummary, 'basketball', nbaGame);
+    assert.equal(nbaHighlights.length, 3);
+    assert.deepEqual(nbaHighlights[0].coordinate, { x: 25, y: 88 });
+    assert.equal(nbaHighlights[2].tag, 'CLUTCH 3PT');
+
+    // Hockey highlights preserve goals + coordinates
+    const nhlGame = { id: '401999111', leagueId: 'nhl', sportSlug: 'hockey', away: { abbr: 'BOS', score: '2' }, home: { abbr: 'TOR', score: '3' } };
+    const nhlSummary = {
+        header: { competitions: [{ status: { type: { detail: 'Final/OT' } }, competitors: [{ homeAway: 'away', score: '2', team: { abbreviation: 'BOS' } }, { homeAway: 'home', score: '3', team: { abbreviation: 'TOR' } }] }] },
+        plays: [
+            { id: 'n1', period: { number: 1 }, clock: { displayValue: '10:00' }, team: { abbreviation: 'BOS' }, scoringPlay: true, shootingPlay: true, text: 'D. Pastrnak scores wrist shot.', coordinate: { x: 74, y: 12 } },
+            { id: 'n2', period: { number: 2 }, clock: { displayValue: '4:00' }, team: { abbreviation: 'TOR' }, shootingPlay: true, text: 'A. Matthews slap shot saved by J. Swayman.', coordinate: { x: -72, y: -8 } },
+            { id: 'n3', period: { number: 4 }, clock: { displayValue: '1:22' }, team: { abbreviation: 'TOR' }, scoringPlay: true, shootingPlay: true, text: 'W. Nylander scores OT winner.', coordinate: { x: -82, y: 4 } }
+        ]
+    };
+    const nhlHighlights = bridge.extractTopHighlights(nhlSummary, 'hockey', nhlGame);
+    assert.equal(nhlHighlights.length, 3);
+    assert.deepEqual(nhlHighlights[2].coordinate, { x: -82, y: 4 });
+    assert.equal(nhlHighlights[2].tag, 'OT GOAL');
+
+    // Proportional cue timeline
+    const cues = bridge.buildRecapCueTimeline([
+        { speaker: 'TONY', text: 'One two three four', play_index: 0 },
+        { speaker: 'MARCUS', text: 'One two three four five six', play_index: 2 }
+    ], 10, 6);
+    assert.equal(cues.length, 2);
+    assert.equal(cues[0].startSec, 0);
+    assert.equal(cues[0].endSec, 4);
+    assert.equal(cues[1].startSec, 4);
+    assert.equal(cues[1].endSec, 10);
+    assert.equal(cues[1].play_index, 2);
+});
+
+

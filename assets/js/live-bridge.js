@@ -2624,6 +2624,695 @@ const TEMP_BRIDGE_DEFAULT = true;
         return parsed;
     }
 
+    const POSTGAME_RECAP_LEAGUES = new Set(['nfl', 'ncaaf', 'nba', 'ncaab', 'nhl']);
+
+    function parseClockSecondsRemaining(clockStr) {
+        const raw = String(clockStr || '').trim();
+        if (!raw) return null;
+        if (raw.includes(':')) {
+            const parts = raw.split(':');
+            const m = parseInt(parts[0], 10);
+            const s = parseFloat(parts[1]);
+            if (Number.isFinite(m) && Number.isFinite(s)) return m * 60 + s;
+        }
+        const plain = parseFloat(raw);
+        return Number.isFinite(plain) ? plain : null;
+    }
+
+    function formatHighlightPeriodShort(periodNum, clockStr, sportType, leagueKey) {
+        const p = Number(periodNum) || 1;
+        const clk = String(clockStr || '').trim();
+        let pLabel;
+        if (sportType === 'hockey') {
+            pLabel = p <= 3 ? `P${p}` : (p === 4 ? 'OT' : `${p - 3}OT`);
+        } else if (sportType === 'basketball' && leagueKey === 'ncaab') {
+            pLabel = p === 1 ? '1ST' : (p === 2 ? '2ND' : (p === 3 ? 'OT' : `${p - 2}OT`));
+        } else {
+            pLabel = p <= 4 ? `Q${p}` : (p === 5 ? 'OT' : `${p - 4}OT`);
+        }
+        return clk ? `${pLabel} ${clk}` : pLabel;
+    }
+
+    function extractTopHighlights(summaryData, sportTypeInput, game = {}) {
+        if (!summaryData || typeof summaryData !== 'object') return [];
+        const resolvedSport = String(sportTypeInput || resolveGamecastSport(game) || '').toLowerCase();
+        if (resolvedSport !== 'football' && resolvedSport !== 'basketball' && resolvedSport !== 'hockey') {
+            return [];
+        }
+
+        const headerComp = summaryData?.header?.competitions?.[0] || {};
+        const competitors = Array.isArray(headerComp.competitors) ? headerComp.competitors : [];
+        const awayComp = competitors.find(c => c.homeAway === 'away') || {};
+        const homeComp = competitors.find(c => c.homeAway === 'home') || {};
+        const teams = resolveGamecastTeams(summaryData, game);
+
+        const awayAltColor = normalizeTeamHexColor(awayComp.team?.alternateColor, '#e2e8f0');
+        const homeAltColor = normalizeTeamHexColor(homeComp.team?.alternateColor, '#f8fafc');
+        const awayScoreFinal = Number(awayComp.score ?? game?.away?.score ?? 0) || 0;
+        const homeScoreFinal = Number(homeComp.score ?? game?.home?.score ?? 0) || 0;
+
+        const baseAway = {
+            abbr: teams.awayAbbr,
+            location: awayComp.team?.location || game?.away?.shortName || teams.awayAbbr,
+            name: awayComp.team?.shortDisplayName || awayComp.team?.name || game?.away?.shortName || teams.awayAbbr,
+            color: teams.awayColor,
+            altColor: awayAltColor,
+            score: awayScoreFinal
+        };
+        const baseHome = {
+            abbr: teams.homeAbbr,
+            location: homeComp.team?.location || game?.home?.shortName || teams.homeAbbr,
+            name: homeComp.team?.shortDisplayName || homeComp.team?.name || game?.home?.shortName || teams.homeAbbr,
+            color: teams.homeColor,
+            altColor: homeAltColor,
+            score: homeScoreFinal
+        };
+
+        const candidates = [];
+
+        if (resolvedSport === 'football') {
+            const leagueKey = resolveFootballLeagueKey(game);
+            const allDrives = [
+                ...(Array.isArray(summaryData?.drives?.previous) ? summaryData.drives.previous : []),
+                ...(summaryData?.drives?.current ? [summaryData.drives.current] : [])
+            ];
+
+            const scoringById = new Map();
+            const rawScoringPlays = Array.isArray(summaryData.scoringPlays) ? summaryData.scoringPlays : [];
+            rawScoringPlays.forEach((sp) => {
+                if (sp && sp.id) scoringById.set(String(sp.id), sp);
+            });
+
+            let seq = 0;
+            const addFootballPlay = (p, drv) => {
+                if (!p || isNonScrimmagePlay(p)) return;
+                const currentSeq = seq++;
+                const spMeta = p.id ? scoringById.get(String(p.id)) : null;
+                const mergedText = stripExternalNetworkBrand(p.text || p.shortText || spMeta?.text || '');
+                const mergedType = stripExternalNetworkBrand(p.type?.text || p.type?.abbreviation || spMeta?.type?.text || '');
+                if (!mergedText) return;
+
+                const lower = `${mergedType} ${mergedText}`.toLowerCase();
+                const period = Number(p.period?.number ?? spMeta?.period?.number ?? 1) || 1;
+                const clock = String(p.clock?.displayValue || spMeta?.clock?.displayValue || '').trim();
+                const clockSec = parseClockSecondsRemaining(clock);
+                const isLate = period >= 4 && (period >= 5 || (clockSec !== null && clockSec <= 300));
+
+                const yards = Number.isFinite(Number(p.statYardage)) ? Number(p.statYardage) : 0;
+                const isTouchdown = /\btouchdown\b/.test(lower);
+                const isFg = /\bfield goal\b/.test(lower) && /\bgood\b|\bmakes?\b|\bscored?\b/.test(lower);
+                const isScoring = Boolean(p.scoringPlay || spMeta) || isTouchdown || isFg || /\bsafety\b/.test(lower);
+                const isInt = /\binterception\b|\bintercepted\b/.test(lower);
+                const isFumble = /\bfumble\b/.test(lower) && /\brecovered\b|\blost\b|\bturnover\b|\breturn\b/.test(lower);
+                const isTurnover = isInt || isFumble || /\bturnover on downs\b/.test(lower);
+                const isSack = /\bsacked?\b/.test(lower);
+                const isExplosive = yards >= 20;
+
+                let impactScore = 0;
+                let tag = 'BIG PLAY';
+                if (isTouchdown) {
+                    impactScore = 100 + (isLate ? 25 : 0) + (period >= 4 ? 10 : 0) + Math.min(15, Math.max(0, Math.round(yards / 5)));
+                    const isRun = /\brush|\brun\b|\bscramble|\bcarries\b/.test(lower) && !/\bpass\b/.test(lower);
+                    tag = yards > 0 ? `${yards}YD TD` : (isRun ? 'TD RUN' : 'TD PASS');
+                } else if (isFg) {
+                    impactScore = 62 + (isLate ? 32 : 0) + (period >= 5 ? 15 : 0);
+                    tag = yards > 0 ? `${yards}YD FG` : 'FG GOOD';
+                } else if (isTurnover) {
+                    impactScore = 82 + (isLate ? 16 : 0);
+                    tag = isInt ? 'INT' : 'FUMBLE';
+                } else if (isSack) {
+                    impactScore = 64 + (isLate ? 12 : 0);
+                    tag = 'SACK';
+                } else if (isExplosive) {
+                    impactScore = 54 + Math.min(26, yards - 20) + (isLate ? 10 : 0);
+                    tag = `${yards}YD PLAY`;
+                } else if (yards >= 12) {
+                    impactScore = 25 + Math.min(15, yards - 12);
+                    tag = `${yards}YD GAIN`;
+                }
+                if (impactScore <= 0) return;
+
+                let side = resolvePlayTeamSide(p, teams) || (drv?.team ? resolvePlayTeamSide({ team: drv.team }, teams) : null) || 'away';
+                let teamAbbr = side === 'home' ? teams.homeAbbr : teams.awayAbbr;
+                if (isTurnover && !isScoring) {
+                    // Scoring team / defensive highlight attribution stays clear on chyron
+                    const defSide = side === 'away' ? 'home' : 'away';
+                    teamAbbr = defSide === 'home' ? teams.homeAbbr : teams.awayAbbr;
+                }
+                const attackDir = side === 'away' ? 1 : -1;
+                const coords = extractPlayYardLineCoords(p, teams.awayAbbr, teams.homeAbbr);
+                const endYardLine = coords.endYardLine ?? (isTouchdown ? (attackDir > 0 ? 100 : 0) : 50);
+                const startYardLine = coords.startYardLine ?? clampYardLine(endYardLine - attackDir * (yards || 10));
+                const rawDownDist = String(p.start?.shortDownDistanceText || p.start?.downDistanceText || '').replace(/espn/gi, '').trim();
+                const downDistance = rawDownDist && !/^&/.test(rawDownDist) ? rawDownDist : 'HIGHLIGHT';
+                const ballOnText = coords.ballOnText || (endYardLine === 50 ? '50' : (endYardLine < 50 ? `${teams.awayAbbr} ${Math.round(endYardLine)}` : `${teams.homeAbbr} ${Math.round(100 - endYardLine)}`));
+                const periodLabel = formatHighlightPeriodShort(period, clock, 'football', leagueKey);
+                const chyronPrefix = rawDownDist ? `${teamAbbr} ${rawDownDist}` : `${teamAbbr} ${periodLabel}`;
+                const chyronText = `${chyronPrefix} • ${mergedText}`;
+
+                const aScore = Number.isFinite(Number(p.awayScore)) ? Number(p.awayScore) : awayScoreFinal;
+                const hScore = Number.isFinite(Number(p.homeScore)) ? Number(p.homeScore) : homeScoreFinal;
+
+                candidates.push({
+                    id: String(p.id || p.sequenceNumber || `fb_${currentSeq}`),
+                    seqIndex: currentSeq,
+                    period,
+                    clock,
+                    periodLabel,
+                    tag,
+                    pillLabel: `${periodLabel} • ${tag}`,
+                    teamAbbr,
+                    side,
+                    text: mergedText,
+                    chyronText,
+                    impactScore,
+                    awayScore: aScore,
+                    homeScore: hScore,
+                    coordinate: null,
+                    footballCoords: {
+                        attackDir,
+                        startYardLine,
+                        endYardLine,
+                        downDistance,
+                        ballOnText,
+                        yards,
+                        isTouchdown,
+                        isTurnover,
+                        isScoring
+                    },
+                    gameState: {
+                        sportType: 'football',
+                        leagueKey,
+                        away: baseAway,
+                        home: baseHome,
+                        clock,
+                        period,
+                        periodDisplay: periodLabel,
+                        possessionAbbr: side === 'home' ? teams.homeAbbr : teams.awayAbbr,
+                        possessionSide: side,
+                        attackDir,
+                        playAttackDir: attackDir,
+                        downDistance,
+                        ballOnText,
+                        startYardLine,
+                        endYardLine,
+                        firstDownYardLine: clampYardLine(startYardLine + attackDir * 10),
+                        isRecap: true,
+                        recapStatusLabel: 'FINAL',
+                        chyronText,
+                        lastPlay: {
+                            id: String(p.id || `fb_${currentSeq}`),
+                            text: mergedText,
+                            type: mergedType,
+                            yards,
+                            isScoring,
+                            isTouchdown,
+                            isTurnover
+                        }
+                    }
+                });
+            };
+
+            if (allDrives.length > 0) {
+                allDrives.forEach((drv) => {
+                    const drvPlays = Array.isArray(drv?.plays) ? drv.plays : [];
+                    drvPlays.forEach((p) => addFootballPlay(p, drv));
+                });
+            } else if (Array.isArray(summaryData.plays) && summaryData.plays.length > 0) {
+                summaryData.plays.forEach((p) => addFootballPlay(p, null));
+            } else {
+                rawScoringPlays.forEach((sp) => addFootballPlay({ ...sp, scoringPlay: true }, null));
+            }
+        } else if (resolvedSport === 'basketball') {
+            const leagueKey = resolveBasketballLeagueKey(game);
+            const plays = Array.isArray(summaryData.plays) ? summaryData.plays : [];
+            const shotHistory = [];
+
+            plays.forEach((p, idx) => {
+                if (!p || isNonScrimmageBasketballPlay(p)) return;
+                const text = stripExternalNetworkBrand(p.text || p.shortText || '');
+                const typeText = stripExternalNetworkBrand(p.type?.text || p.type?.abbreviation || '');
+                if (!text) return;
+
+                const lower = `${typeText} ${text}`.toLowerCase();
+                if (/\bfree throw\b/.test(lower) && !/\bmiss/.test(lower)) return;
+
+                const side = resolvePlayTeamSide(p, teams) || 'home';
+                const teamAbbr = side === 'away' ? teams.awayAbbr : teams.homeAbbr;
+                const hasCoord = isValidBasketballCoord(p.coordinate);
+                const coordObj = hasCoord ? { x: Number(p.coordinate.x), y: Number(p.coordinate.y) } : null;
+
+                const isMake = Boolean(p.scoringPlay) || /\bmakes?\b/.test(lower);
+                const isThree = /\bthree\s*point|\b3-pt|\b3pt\b/.test(lower);
+                const isDunk = /\bdunk|\balley[-\s]?oop|\bslam\b/.test(lower);
+                const isBlock = /\bblocks?\b|\bblocked\b/.test(lower);
+                const isSteal = /\bsteals?\b|\bstolen\b/.test(lower);
+                const points = isMake ? (parseBasketballShotPoints(p) || (isThree ? 3 : 2)) : 0;
+
+                if (hasCoord && (Boolean(p.shootingPlay) || isMake)) {
+                    shotHistory.push({
+                        id: String(p.id || `bb_s_${idx}`),
+                        x: coordObj.x,
+                        y: coordObj.y,
+                        made: isMake,
+                        teamAbbr,
+                        side,
+                        points,
+                        text,
+                        distance: parseBasketballShotDistance(text)
+                    });
+                }
+
+                const period = Number(p.period?.number ?? 1) || 1;
+                const clock = String(p.clock?.displayValue || '').trim();
+                const clockSec = parseClockSecondsRemaining(clock);
+                const isClutch = leagueKey === 'ncaab'
+                    ? (period >= 3 || (period === 2 && clockSec !== null && clockSec <= 240))
+                    : (period >= 5 || (period === 4 && clockSec !== null && clockSec <= 300));
+
+                let impactScore = 0;
+                let tag = 'BUCKET';
+                if (isDunk && isMake) {
+                    impactScore = isClutch ? 104 : 88;
+                    tag = 'DUNK';
+                } else if (isThree && isMake) {
+                    impactScore = isClutch ? 98 : 66;
+                    tag = isClutch ? 'CLUTCH 3PT' : '3PT MAKE';
+                } else if (isBlock) {
+                    impactScore = isClutch ? 84 : 72;
+                    tag = 'BLOCK';
+                } else if (isSteal) {
+                    impactScore = isClutch ? 80 : 62;
+                    tag = 'STEAL';
+                } else if (isMake && isClutch) {
+                    impactScore = 78;
+                    tag = 'CLUTCH FG';
+                } else if (isMake) {
+                    impactScore = 40;
+                    tag = '2PT MAKE';
+                }
+                if (impactScore <= 0) return;
+
+                const periodLabel = formatHighlightPeriodShort(period, clock, 'basketball', leagueKey);
+                const chyronText = `${teamAbbr} ${periodLabel} • ${text}`;
+                const recentShotsSnap = shotHistory.slice(-12).map((s, sIdx, arr) => ({
+                    ...s,
+                    isLatest: sIdx === arr.length - 1
+                }));
+
+                candidates.push({
+                    id: String(p.id || p.sequenceNumber || `bb_${idx}`),
+                    seqIndex: idx,
+                    period,
+                    clock,
+                    periodLabel,
+                    tag,
+                    pillLabel: `${periodLabel} • ${tag}`,
+                    teamAbbr,
+                    side,
+                    text,
+                    chyronText,
+                    impactScore,
+                    awayScore: Number.isFinite(Number(p.awayScore)) ? Number(p.awayScore) : awayScoreFinal,
+                    homeScore: Number.isFinite(Number(p.homeScore)) ? Number(p.homeScore) : homeScoreFinal,
+                    coordinate: coordObj,
+                    footballCoords: null,
+                    gameState: {
+                        sportType: 'basketball',
+                        leagueKey,
+                        away: baseAway,
+                        home: baseHome,
+                        clock,
+                        period,
+                        periodDisplay: periodLabel,
+                        downDistance: periodLabel,
+                        possessionAbbr: teamAbbr,
+                        possessionSide: side,
+                        recentShots: recentShotsSnap,
+                        isRecap: true,
+                        recapStatusLabel: 'FINAL',
+                        chyronText,
+                        lastPlay: {
+                            id: String(p.id || `bb_${idx}`),
+                            text,
+                            type: typeText,
+                            teamAbbr,
+                            side,
+                            coordinate: coordObj,
+                            points,
+                            isMake,
+                            isMiss: false,
+                            isFreeThrow: false,
+                            isThreePointer: isThree,
+                            isScoring: isMake,
+                            distance: parseBasketballShotDistance(text)
+                        }
+                    }
+                });
+            });
+        } else if (resolvedSport === 'hockey') {
+            const plays = Array.isArray(summaryData.plays) ? summaryData.plays : [];
+            const boxAwaySog = readBoxscoreTeamStat(summaryData, 'away', teams, ['shotsTotal', 'shotsOnGoal', 'shots', 'SOG']);
+            const boxHomeSog = readBoxscoreTeamStat(summaryData, 'home', teams, ['shotsTotal', 'shotsOnGoal', 'shots', 'SOG']);
+            const awaySog = boxAwaySog !== null && boxAwaySog !== '' ? parseInt(boxAwaySog, 10) || 0 : 0;
+            const homeSog = boxHomeSog !== null && boxHomeSog !== '' ? parseInt(boxHomeSog, 10) || 0 : 0;
+            const hockeyShotsHistory = [];
+
+            plays.forEach((p, idx) => {
+                if (!p || isNonScrimmageHockeyPlay(p)) return;
+                const text = stripExternalNetworkBrand(p.text || p.shortText || '');
+                const typeText = stripExternalNetworkBrand(
+                    (typeof p.type === 'string' ? p.type : (p.type?.text || p.type?.abbreviation)) || ''
+                );
+                if (!text) return;
+
+                const lower = `${typeText} ${text}`.toLowerCase();
+                const side = resolvePlayTeamSide(p, teams) || 'home';
+                const teamAbbr = side === 'away' ? teams.awayAbbr : teams.homeAbbr;
+                const hasCoord = isValidHockeyCoord(p.coordinate);
+                const coordObj = hasCoord ? { x: Number(p.coordinate.x), y: Number(p.coordinate.y) } : null;
+
+                const isGoal = Boolean(p.scoringPlay) || /\bgoal\b|\bscores?\b/.test(lower);
+                const isMissOrBlock = !isGoal && /\bmissed\b|\bmiss\b|\bblocked\b/.test(lower);
+                const isSog = isGoal || (/\bshot\b|\bsaved?\b/.test(lower) && !isMissOrBlock);
+
+                if (hasCoord && (isGoal || isSog || isMissOrBlock)) {
+                    hockeyShotsHistory.push({
+                        id: String(p.id || `nhl_s_${idx}`),
+                        x: coordObj.x,
+                        y: coordObj.y,
+                        isGoal,
+                        isShotOnGoal: isSog,
+                        isMissOrBlock,
+                        teamAbbr,
+                        side,
+                        text
+                    });
+                }
+
+                const period = Number(p.period?.number ?? 1) || 1;
+                const clock = String(p.clock?.displayValue || '').trim();
+                const clockSec = parseClockSecondsRemaining(clock);
+                const isLateOrOt = period >= 4 || (period === 3 && clockSec !== null && clockSec <= 300);
+
+                let impactScore = 0;
+                let tag = 'SHOT';
+                if (isGoal) {
+                    impactScore = 100 + (period >= 4 ? 32 : 0) + (isLateOrOt ? 12 : 0);
+                    tag = period >= 4 ? 'OT GOAL' : (/\bpower\s*play\b/.test(lower) ? 'PP GOAL' : 'GOAL');
+                } else if (/\bsaved?\b/.test(lower) && isSog) {
+                    impactScore = 62 + (isLateOrOt ? 14 : 0);
+                    tag = 'SAVE';
+                } else if (/\bblocked\b/.test(lower) || /\bshot\b/.test(lower)) {
+                    impactScore = 38 + (isLateOrOt ? 8 : 0);
+                    tag = /\bblocked\b/.test(lower) ? 'BLOCK' : 'SHOT';
+                }
+                if (impactScore <= 0) return;
+
+                const periodLabel = formatHockeyPeriodDisplay(period, clock, teams.statusDetail);
+                const chyronText = `${teamAbbr} ${periodLabel} • ${text}`;
+                const recentShotsSnap = hockeyShotsHistory.slice(-15).map((s, sIdx, arr) => ({
+                    ...s,
+                    isLatest: sIdx === arr.length - 1
+                }));
+
+                candidates.push({
+                    id: String(p.id || p.sequenceNumber || `nhl_${idx}`),
+                    seqIndex: idx,
+                    period,
+                    clock,
+                    periodLabel,
+                    tag,
+                    pillLabel: `${periodLabel} • ${tag}`,
+                    teamAbbr,
+                    side,
+                    text,
+                    chyronText,
+                    impactScore,
+                    awayScore: Number.isFinite(Number(p.awayScore)) ? Number(p.awayScore) : awayScoreFinal,
+                    homeScore: Number.isFinite(Number(p.homeScore)) ? Number(p.homeScore) : homeScoreFinal,
+                    coordinate: coordObj,
+                    footballCoords: null,
+                    gameState: {
+                        sportType: 'hockey',
+                        leagueKey: 'nhl',
+                        away: { ...baseAway, sog: awaySog },
+                        home: { ...baseHome, sog: homeSog },
+                        clock,
+                        period,
+                        periodDisplay: periodLabel,
+                        downDistance: `SOG ${awaySog}-${homeSog}`,
+                        possessionAbbr: teamAbbr,
+                        possessionSide: side,
+                        recentShots: recentShotsSnap,
+                        isRecap: true,
+                        recapStatusLabel: 'FINAL',
+                        chyronText,
+                        lastPlay: {
+                            id: String(p.id || `nhl_${idx}`),
+                            text,
+                            type: typeText,
+                            teamAbbr,
+                            side,
+                            coordinate: coordObj,
+                            isGoal,
+                            isShotOnGoal: isSog,
+                            isScoring: isGoal
+                        }
+                    }
+                });
+            });
+        }
+
+        if (candidates.length === 0) return [];
+
+        const topSelected = candidates
+            .slice()
+            .sort((a, b) => b.impactScore - a.impactScore || a.seqIndex - b.seqIndex)
+            .slice(0, 6)
+            .sort((a, b) => a.seqIndex - b.seqIndex)
+            .map((hl, idx) => ({ ...hl, index: idx }));
+
+        return topSelected;
+    }
+
+    function buildRecapCueTimeline(dialogueInput, durationSecInput, highlightCount = 0) {
+        let parsed = dialogueInput;
+        if (typeof parsed === 'string') {
+            try {
+                parsed = JSON.parse(parsed);
+            } catch (_e) {
+                parsed = parsed.split('\n').map(line => line.trim()).filter(Boolean).map((line) => {
+                    const m = line.match(/^(TONY|MARCUS)\s*[:\-]\s*(.+)$/i);
+                    return m ? { speaker: m[1].toUpperCase(), text: m[2].trim() } : { speaker: 'TONY', text: line };
+                });
+            }
+        }
+        if (!Array.isArray(parsed) || parsed.length === 0) return [];
+
+        const normalizedTurns = parsed.map((item) => {
+            if (typeof item === 'string') {
+                const m = item.match(/^(TONY|MARCUS)\s*[:\-]\s*(.+)$/i);
+                const sp = m ? m[1].toUpperCase() : 'TONY';
+                const txt = (m ? m[2] : item).trim();
+                return { speaker: sp, text: txt, play_index: null };
+            }
+            const speaker = String(item?.speaker || item?.host || '').trim().toUpperCase();
+            const text = String(item?.text || item?.line || '').trim();
+            const rawIdx = item?.play_index ?? item?.playIndex ?? item?.highlight_index;
+            const playIdx = (rawIdx !== null && rawIdx !== undefined && rawIdx !== '' && Number.isFinite(Number(rawIdx)))
+                ? Number(rawIdx)
+                : null;
+            return {
+                speaker: speaker === 'MARCUS' ? 'MARCUS' : (speaker === 'TONY' ? 'TONY' : ''),
+                text,
+                play_index: playIdx
+            };
+        }).filter(t => t.text.length > 0);
+
+        if (normalizedTurns.length === 0) return [];
+
+        const hasExplicitPlayIdx = normalizedTurns.some(t => Number.isInteger(t.play_index));
+        const wordCounts = normalizedTurns.map(t => Math.max(1, t.text.split(/\s+/).filter(Boolean).length));
+        const totalWords = wordCounts.reduce((acc, n) => acc + n, 0) || normalizedTurns.length;
+        const durationSec = (Number(durationSecInput) > 0)
+            ? Number(durationSecInput)
+            : Math.max(12, totalWords * 0.42);
+
+        let cursorSec = 0;
+        return normalizedTurns.map((turn, idx) => {
+            const share = wordCounts[idx] / totalWords;
+            const startSec = cursorSec;
+            const endSec = idx === normalizedTurns.length - 1 ? durationSec : (cursorSec + share * durationSec);
+            cursorSec = endSec;
+            let mappedPlayIdx = null;
+            if (hasExplicitPlayIdx) {
+                mappedPlayIdx = Number.isInteger(turn.play_index) ? turn.play_index : null;
+            } else if (highlightCount > 0) {
+                mappedPlayIdx = Math.min(highlightCount - 1, Math.floor((idx * highlightCount) / normalizedTurns.length));
+            }
+            return {
+                index: idx,
+                speaker: turn.speaker,
+                text: turn.text,
+                play_index: mappedPlayIdx,
+                wordCount: wordCounts[idx],
+                startSec: Math.round(startSec * 1000) / 1000,
+                endSec: Math.round(endSec * 1000) / 1000
+            };
+        });
+    }
+
+    function renderPostgameRecapSection(summaryData, game, statusState, precomputedHighlights) {
+        if (statusState !== 'post' || !summaryData || !game) return '';
+        const leagueId = String(game.leagueId || '').toLowerCase();
+        if (!POSTGAME_RECAP_LEAGUES.has(leagueId)) return '';
+
+        const sport = resolveGamecastSport(game);
+        const highlights = Array.isArray(precomputedHighlights)
+            ? precomputedHighlights
+            : extractTopHighlights(summaryData, sport, game);
+        if (!highlights.length) return '';
+
+        const teams = resolveGamecastTeams(summaryData, game);
+        const firstHl = highlights[0];
+
+        const preview2dPills = highlights.map((hl, idx) => `
+            <button
+                type="button"
+                data-recap-2d-idx="${idx}"
+                onclick="openPostgameHighlightIn3D(${idx})"
+                class="shrink-0 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-cyanAccent/20 border border-white/15 hover:border-cyanAccent/60 text-slate-200 hover:text-white font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap"
+            >
+                <span class="text-cyanAccent mr-1">${idx + 1}.</span>${escapeBridgeHtml(hl.pillLabel)}
+            </button>
+        `).join('');
+
+        const playlist3dPills = highlights.map((hl, idx) => {
+            const isFirst = idx === 0;
+            const cls = isFirst
+                ? 'shrink-0 px-2.5 py-1.5 rounded-lg bg-cyanAccent/20 border border-cyanAccent text-white font-mono text-[10px] font-black uppercase tracking-wider shadow-[0_0_12px_rgba(6,182,212,0.35)] transition-all cursor-pointer whitespace-nowrap'
+                : 'shrink-0 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-slate-300 hover:text-white font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap';
+            return `
+                <button
+                    type="button"
+                    data-recap-highlight-idx="${idx}"
+                    aria-pressed="${isFirst ? 'true' : 'false'}"
+                    onclick="selectPostgameHighlight(${idx})"
+                    class="${cls}"
+                >
+                    ${escapeBridgeHtml(hl.pillLabel)}
+                </button>
+            `;
+        }).join('');
+
+        return `
+            <div id="live-postgame-recap-card" data-postgame-recap="${escapeBridgeHtml(sport || 'sports')}" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-neon shrink-0"></span>
+                        <span class="font-mono text-[10px] font-black uppercase tracking-widest text-white">POSTGAME RECAP</span>
+                        <span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/40 font-mono text-[9px] font-black text-emerald-300 uppercase">FINAL</span>
+                        <span class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[9px] font-bold text-slate-300 uppercase">${highlights.length} HIGHLIGHTS</span>
+                    </div>
+                    <div id="gamecast-mode-toggle" role="group" aria-label="Gamecast View Mode" class="inline-flex items-center p-0.5 rounded-lg bg-black/75 border border-white/15 shrink-0">
+                        <button type="button" data-gamecast-mode-btn="2d" aria-pressed="true" onclick="setFootballGamecastMode('2d')" class="px-2 py-0.5 rounded-md font-mono text-[9px] font-black uppercase tracking-wider bg-white/15 text-white transition-all cursor-pointer">2D</button>
+                        <button type="button" data-gamecast-mode-btn="3d" aria-pressed="false" onclick="setFootballGamecastMode('3d')" class="px-2 py-0.5 rounded-md font-mono text-[9px] font-black uppercase tracking-wider text-slate-400 hover:text-cyanAccent transition-all cursor-pointer">3D RECAP</button>
+                    </div>
+                </div>
+
+                <!-- Default 2D Recap Strip -->
+                <div id="gamecast-2d-container" class="rounded-xl bg-[#070d1a] border border-white/10 p-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <span class="font-mono text-[10px] font-bold text-slate-300 uppercase tracking-wider">
+                            ${escapeBridgeHtml(teams.awayAbbr)} ${escapeBridgeHtml(String(teams.awayScore))} - ${escapeBridgeHtml(String(teams.homeScore))} ${escapeBridgeHtml(teams.homeAbbr)} &bull; CURATED REEL
+                        </span>
+                        <button
+                            type="button"
+                            onclick="setFootballGamecastMode('3d')"
+                            class="px-2.5 py-1 rounded-lg bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/50 font-mono text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer"
+                        >
+                            &#9654; LAUNCH 3D RECAP
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1">
+                        ${preview2dPills}
+                    </div>
+                </div>
+
+                <!-- Opt-In Lazy-Loaded 3D Postgame Highlight Reel (Hidden by Default) -->
+                <div id="gamecast-3d-wrapper" class="hidden">
+                    <div id="gamecast-3d-container" class="aspect-video w-full rounded-lg overflow-hidden relative bg-[#020617] border border-white/10"></div>
+
+                    <!-- Highlight Strip / Playlist -->
+                    <div id="postgame-highlight-playlist" class="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1 mt-2.5">
+                        ${playlist3dPills}
+                    </div>
+
+                    <!-- Broadcast Highlight Chyron -->
+                    <div id="postgame-recap-chyron" class="flex items-center gap-2 px-3 py-1.5 mt-1.5 rounded-lg bg-black/75 border border-white/10 font-mono text-[10px] sm:text-[11px] min-w-0">
+                        <span id="postgame-recap-chyron-badge" class="px-1.5 py-0.5 rounded bg-cyanAccent/20 border border-cyanAccent/45 text-cyanAccent font-black uppercase tracking-wider shrink-0">${escapeBridgeHtml(firstHl.tag)}</span>
+                        <span id="postgame-recap-chyron-text" class="text-slate-100 truncate">${escapeBridgeHtml(firstHl.chyronText)}</span>
+                    </div>
+
+                    <!-- Tony & Marcus Audio Sync + Clip Exporter Bar -->
+                    <div id="postgame-recap-audio-bar" class="mt-2.5 p-2.5 sm:p-3 rounded-xl bg-black/80 border border-cyanAccent/30 space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <button
+                                type="button"
+                                id="postgame-recap-play-btn"
+                                onclick="togglePostgameRecapPlayback()"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyanAccent/25 to-neon/20 hover:from-cyanAccent/40 hover:to-neon/35 border border-cyanAccent/60 text-white font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer shadow-[0_0_14px_rgba(6,182,212,0.2)] disabled:opacity-50"
+                            >
+                                <span>&#9654; PLAY TONY &amp; MARCUS 3D RECAP</span>
+                            </button>
+
+                            <div class="flex items-center flex-wrap gap-1.5">
+                                <span id="recap-host-tony" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-slate-500 font-mono text-[9px] font-bold uppercase tracking-wider transition-all">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+                                    <span>TONY &#9679; ON MIC</span>
+                                </span>
+                                <span id="recap-host-marcus" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-slate-500 font-mono text-[9px] font-bold uppercase tracking-wider transition-all">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+                                    <span>MARCUS &#9679; ON MIC</span>
+                                </span>
+                                <button
+                                    type="button"
+                                    id="postgame-export-clip-btn"
+                                    onclick="triggerPostgameClipExport()"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-400 text-amber-300 hover:text-background border border-amber-400/50 font-mono text-[9.5px] font-black uppercase tracking-wider transition-all cursor-pointer disabled:opacity-50"
+                                >
+                                    <span>&#127916; EXPORT CLIP</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2.5">
+                            <input
+                                type="range"
+                                id="postgame-recap-scrubber"
+                                min="0"
+                                max="100"
+                                value="0"
+                                step="0.5"
+                                aria-label="Postgame Recap Audio Progress"
+                                oninput="seekPostgameRecapAudio(this.value)"
+                                class="flex-1 h-1.5 accent-cyan-400 cursor-pointer"
+                            />
+                            <span id="postgame-recap-timer" class="font-mono text-[10px] font-bold text-slate-300 tabular-nums shrink-0">0:00 / 0:00</span>
+                            <span id="postgame-export-status" class="hidden font-mono text-[9.5px] font-black text-redAccent uppercase tracking-wider animate-pulse shrink-0"></span>
+                        </div>
+
+                        <p id="postgame-recap-caption" class="font-mono text-[10px] text-slate-400 leading-snug truncate">
+                            Synced Tony &amp; Marcus recap ready — click Play to stream commentary &amp; auto-cut 3D highlights.
+                        </p>
+                        <audio id="postgame-recap-audio" preload="none" class="hidden"></audio>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
     // Export pure helpers for Node unit testing
     const bridgeExports = {
         TEMP_BRIDGE_DEFAULT,
@@ -2675,7 +3364,11 @@ const TEMP_BRIDGE_DEFAULT = true;
         toDeepLinkTabParam,
         parseBridgeDeepLinkParams,
         buildBridgeDeepLinkUrl,
-        buildSyntheticGameFromSummary
+        buildSyntheticGameFromSummary,
+        POSTGAME_RECAP_LEAGUES,
+        extractTopHighlights,
+        buildRecapCueTimeline,
+        renderPostgameRecapSection
     };
 
     if (typeof module === 'object' && module.exports) {
@@ -2701,7 +3394,8 @@ const TEMP_BRIDGE_DEFAULT = true;
         modalGame: null,
         modalSides: [],
         modalSelectedSideIdx: 0,
-        syntheticGamesById: new Map()
+        syntheticGamesById: new Map(),
+        postgameRecap: null
     };
 
     function syncLiveOnlyButtonUi() {
@@ -3439,6 +4133,493 @@ const TEMP_BRIDGE_DEFAULT = true;
     // 4. WHITE-LABELED GAME INTEL MODAL (WITH [ + LOG PLAY ] & [ ASK AI ])
     // =========================================================================
 
+    const RECAP_STUDIO_API_ENDPOINT = 'https://api.terminalsoftware.online/studio-briefing';
+
+    function formatRecapDurationClock(secInput) {
+        const totalSec = Math.max(0, Math.floor(Number(secInput) || 0));
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+    }
+
+    function initPostgameRecapSessionState(game, summaryData, initial) {
+        cleanupPostgameRecap();
+        if (!initial || !initial.isPostgameRecap || !Array.isArray(initial.postgameHighlights) || !initial.postgameHighlights.length) {
+            state.postgameRecap = null;
+            return;
+        }
+        const leagueLower = String(game?.leagueId || '').toLowerCase();
+        const recapEventId = `recap_${leagueLower}_${String(game?.id || '')}`;
+        state.postgameRecap = {
+            game,
+            summaryData,
+            highlights: initial.postgameHighlights,
+            performers: Array.isArray(initial.performerCards) ? initial.performerCards : [],
+            awayScore: initial.awayScore,
+            homeScore: initial.homeScore,
+            activeIdx: 0,
+            eventId: recapEventId,
+            audioUrl: '',
+            dialogue: [],
+            cues: [],
+            durationSec: 0,
+            currentTimeSec: 0,
+            activeSpeaker: '',
+            isFetching: false,
+            isPlaying: false,
+            isExporting: false,
+            lastSyncedCueIdx: -1,
+            syncTimer: null
+        };
+    }
+
+    function syncPostgamePlaylistAndChyronUi() {
+        const recap = state.postgameRecap;
+        if (!recap || !Array.isArray(recap.highlights) || !recap.highlights.length) return;
+        const activeHl = recap.highlights[recap.activeIdx] || recap.highlights[0];
+
+        document.querySelectorAll('[data-recap-highlight-idx]').forEach((btn) => {
+            const idx = Number(btn.getAttribute('data-recap-highlight-idx'));
+            const isActive = idx === recap.activeIdx;
+            btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            btn.className = isActive
+                ? 'shrink-0 px-2.5 py-1.5 rounded-lg bg-cyanAccent/20 border border-cyanAccent text-white font-mono text-[10px] font-black uppercase tracking-wider shadow-[0_0_12px_rgba(6,182,212,0.35)] transition-all cursor-pointer whitespace-nowrap'
+                : 'shrink-0 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-slate-300 hover:text-white font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap';
+        });
+
+        const chyronEl = document.getElementById('postgame-recap-chyron-text');
+        const chyronBadgeEl = document.getElementById('postgame-recap-chyron-badge');
+        if (chyronEl && activeHl) {
+            chyronEl.textContent = activeHl.chyronText || activeHl.text;
+        }
+        if (chyronBadgeEl && activeHl) {
+            chyronBadgeEl.textContent = activeHl.tag || 'HIGHLIGHT';
+        }
+    }
+
+    function syncPostgameHostPills(speakerInput, captionText) {
+        const speaker = String(speakerInput || '').trim().toUpperCase();
+        if (state.postgameRecap) {
+            state.postgameRecap.activeSpeaker = speaker;
+        }
+        const tonyEl = document.getElementById('recap-host-tony');
+        const marcusEl = document.getElementById('recap-host-marcus');
+        const captionEl = document.getElementById('postgame-recap-caption');
+
+        if (tonyEl) {
+            const isTony = speaker === 'TONY';
+            tonyEl.className = isTony
+                ? 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-cyanAccent/20 border border-cyanAccent text-cyanAccent font-mono text-[9px] font-black uppercase tracking-wider shadow-[0_0_12px_rgba(6,182,212,0.45)] transition-all'
+                : 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-slate-500 font-mono text-[9px] font-bold uppercase tracking-wider transition-all';
+        }
+        if (marcusEl) {
+            const isMarcus = speaker === 'MARCUS';
+            marcusEl.className = isMarcus
+                ? 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-neon/20 border border-neon text-neon font-mono text-[9px] font-black uppercase tracking-wider shadow-[0_0_12px_rgba(57,255,20,0.4)] transition-all'
+                : 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-slate-500 font-mono text-[9px] font-bold uppercase tracking-wider transition-all';
+        }
+        if (captionEl && typeof captionText === 'string') {
+            captionEl.textContent = captionText;
+        }
+    }
+
+    function syncPostgameExportButtonVisibility() {
+        const btn = document.getElementById('postgame-export-clip-btn');
+        if (!btn) return;
+        const supported = (
+            window.TerminalGamecast3D && typeof window.TerminalGamecast3D.isVideoExportSupported === 'function'
+                ? window.TerminalGamecast3D.isVideoExportSupported()
+                : (typeof MediaRecorder !== 'undefined' && typeof HTMLCanvasElement !== 'undefined' && typeof HTMLCanvasElement.prototype.captureStream === 'function')
+        );
+        if (supported) {
+            btn.classList.remove('hidden');
+            btn.classList.add('inline-flex');
+        } else {
+            btn.classList.add('hidden');
+            btn.classList.remove('inline-flex');
+        }
+    }
+
+    function syncPostgameRecapUiAfterMount() {
+        syncPostgamePlaylistAndChyronUi();
+        syncPostgameExportButtonVisibility();
+    }
+
+    function applyPostgameRecapTimeSync(elapsedSec) {
+        const recap = state.postgameRecap;
+        if (!recap) return;
+        recap.currentTimeSec = Number(elapsedSec) || 0;
+        const total = recap.durationSec || (recap.cues.length ? recap.cues[recap.cues.length - 1].endSec : 0);
+
+        const timerEl = document.getElementById('postgame-recap-timer');
+        if (timerEl) {
+            timerEl.textContent = `${formatRecapDurationClock(recap.currentTimeSec)} / ${formatRecapDurationClock(total)}`;
+        }
+        const scrubberEl = document.getElementById('postgame-recap-scrubber');
+        if (scrubberEl && total > 0) {
+            scrubberEl.value = String(Math.min(100, Math.max(0, (recap.currentTimeSec / total) * 100)));
+        }
+
+        if (!Array.isArray(recap.cues) || recap.cues.length === 0) return;
+
+        let activeCueIdx = -1;
+        for (let i = 0; i < recap.cues.length; i++) {
+            const c = recap.cues[i];
+            if (recap.currentTimeSec >= c.startSec && (recap.currentTimeSec < c.endSec || i === recap.cues.length - 1)) {
+                activeCueIdx = i;
+                break;
+            }
+        }
+        if (activeCueIdx === -1) return;
+
+        const cue = recap.cues[activeCueIdx];
+        if (activeCueIdx !== recap.lastSyncedCueIdx) {
+            recap.lastSyncedCueIdx = activeCueIdx;
+            const hostPrefix = cue.speaker ? `${cue.speaker}: ` : '';
+            syncPostgameHostPills(cue.speaker, `${hostPrefix}${cue.text}`);
+            if (
+                Number.isInteger(cue.play_index) &&
+                cue.play_index >= 0 &&
+                cue.play_index < recap.highlights.length &&
+                cue.play_index !== recap.activeIdx
+            ) {
+                window.selectPostgameHighlight(cue.play_index, { fromRecapSync: true });
+            }
+        }
+    }
+
+    function cleanupPostgameRecap() {
+        if (window.TerminalGamecast3D && typeof window.TerminalGamecast3D.cancelRecapExport === 'function') {
+            window.TerminalGamecast3D.cancelRecapExport();
+        }
+        const recap = state.postgameRecap;
+        if (recap && recap.syncTimer) {
+            clearInterval(recap.syncTimer);
+            recap.syncTimer = null;
+        }
+        const audioEl = document.getElementById('postgame-recap-audio');
+        if (audioEl) {
+            try { audioEl.pause(); } catch (_e) {}
+            try { audioEl.currentTime = 0; } catch (_e) {}
+        }
+        if (recap) {
+            recap.isPlaying = false;
+            recap.isExporting = false;
+            recap.lastSyncedCueIdx = -1;
+        }
+        syncPostgameHostPills('', null);
+        const playBtn = document.getElementById('postgame-recap-play-btn');
+        if (playBtn) {
+            playBtn.disabled = false;
+            playBtn.innerHTML = '<span>&#9654; PLAY TONY &amp; MARCUS 3D RECAP</span>';
+        }
+        const expStatus = document.getElementById('postgame-export-status');
+        if (expStatus) {
+            expStatus.classList.add('hidden');
+            expStatus.textContent = '';
+        }
+        const expBtn = document.getElementById('postgame-export-clip-btn');
+        if (expBtn) {
+            expBtn.disabled = false;
+        }
+    }
+
+    async function ensurePostgameBriefingLoaded() {
+        const recap = state.postgameRecap;
+        if (!recap) return null;
+        if (recap.audioUrl) return recap;
+        if (recap.isFetching) return null;
+
+        recap.isFetching = true;
+        const playBtn = document.getElementById('postgame-recap-play-btn');
+        const captionEl = document.getElementById('postgame-recap-caption');
+        if (playBtn) {
+            playBtn.disabled = true;
+            playBtn.innerHTML = '<span class="animate-pulse">LOADING TONY &amp; MARCUS RECAP...</span>';
+        }
+        if (captionEl) {
+            captionEl.textContent = 'Checking cached studio commentary & synthesizing highlights...';
+        }
+
+        try {
+            let briefingData = null;
+            if (typeof window !== 'undefined' && window.db && typeof window.db.from === 'function') {
+                const { data: sbRow, error: sbErr } = await window.db
+                    .from('studio_briefings')
+                    .select('*')
+                    .eq('event_id', recap.eventId)
+                    .maybeSingle();
+                if (!sbErr && sbRow && String(sbRow.audio_url || '').trim()) {
+                    briefingData = sbRow;
+                }
+            }
+
+            if (!briefingData) {
+                const g = recap.game;
+                const serializedHighlights = recap.highlights.map((h, i) => ({
+                    play_index: i,
+                    period: h.periodLabel,
+                    tag: h.tag,
+                    team: h.teamAbbr,
+                    text: h.text
+                }));
+                const leadersPayload = (recap.performers || []).slice(0, 6).map((p) => ({
+                    name: p.name,
+                    team: p.teamAbbr,
+                    stat: p.statDisplay
+                }));
+                const reqBody = {
+                    event_id: recap.eventId,
+                    vertical: 'postgame_recap',
+                    league: g.leagueId,
+                    home_team: g.home.displayName || g.home.shortName || g.home.abbr,
+                    away_team: g.away.displayName || g.away.shortName || g.away.abbr,
+                    title: `${g.away.abbr} ${recap.awayScore} @ ${g.home.abbr} ${recap.homeScore} — Final Recap`,
+                    highlights: serializedHighlights,
+                    context: {
+                        final_score: `${g.away.abbr} ${recap.awayScore} - ${g.home.abbr} ${recap.homeScore}`,
+                        away_score: recap.awayScore,
+                        home_score: recap.homeScore,
+                        leaders: leadersPayload,
+                        highlights: serializedHighlights
+                    }
+                };
+                const res = await fetch(RECAP_STUDIO_API_ENDPOINT, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(reqBody)
+                });
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+                briefingData = await res.json();
+            }
+
+            const audioUrl = String(briefingData?.audio_url || briefingData?.audioUrl || '').trim();
+            if (!audioUrl) {
+                throw new Error('No audio_url returned for postgame recap');
+            }
+
+            const rawDialogue = briefingData?.dialogue_json || briefingData?.dialogue || [];
+            const rawDuration = Number(briefingData?.duration_sec || briefingData?.duration || 0) || 0;
+            recap.audioUrl = audioUrl;
+            recap.dialogue = rawDialogue;
+            recap.durationSec = rawDuration > 0 ? rawDuration : Math.max(20, recap.highlights.length * 10);
+            recap.cues = buildRecapCueTimeline(rawDialogue, recap.durationSec, recap.highlights.length);
+
+            const audioEl = document.getElementById('postgame-recap-audio');
+            if (audioEl) {
+                audioEl.removeAttribute('crossorigin');
+                audioEl.muted = false;
+                audioEl.volume = 1.0;
+                audioEl.src = audioUrl;
+                audioEl.onloadedmetadata = () => {
+                    if (state.postgameRecap !== recap) return;
+                    if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+                        recap.durationSec = audioEl.duration;
+                        recap.cues = buildRecapCueTimeline(recap.dialogue, recap.durationSec, recap.highlights.length);
+                        applyPostgameRecapTimeSync(audioEl.currentTime || 0);
+                    }
+                };
+                audioEl.ontimeupdate = () => {
+                    if (state.postgameRecap !== recap || recap.isExporting) return;
+                    applyPostgameRecapTimeSync(audioEl.currentTime || 0);
+                };
+                audioEl.onplay = () => {
+                    if (state.postgameRecap !== recap) return;
+                    recap.isPlaying = true;
+                    const btn = document.getElementById('postgame-recap-play-btn');
+                    if (btn) btn.innerHTML = '<span>&#9208; PAUSE RECAP</span>';
+                    if (recap.syncTimer) clearInterval(recap.syncTimer);
+                    recap.syncTimer = setInterval(() => {
+                        if (state.postgameRecap !== recap || audioEl.paused || recap.isExporting) return;
+                        applyPostgameRecapTimeSync(audioEl.currentTime || 0);
+                    }, 120);
+                };
+                audioEl.onpause = () => {
+                    if (state.postgameRecap !== recap) return;
+                    recap.isPlaying = false;
+                    if (recap.syncTimer) {
+                        clearInterval(recap.syncTimer);
+                        recap.syncTimer = null;
+                    }
+                    const btn = document.getElementById('postgame-recap-play-btn');
+                    if (btn && !recap.isExporting) btn.innerHTML = '<span>&#9654; RESUME RECAP</span>';
+                };
+                audioEl.onended = () => {
+                    if (state.postgameRecap !== recap) return;
+                    recap.isPlaying = false;
+                    if (recap.syncTimer) {
+                        clearInterval(recap.syncTimer);
+                        recap.syncTimer = null;
+                    }
+                    syncPostgameHostPills('', 'Recap complete — click Play to replay or Export Clip.');
+                    const btn = document.getElementById('postgame-recap-play-btn');
+                    if (btn) btn.innerHTML = '<span>&#8635; REPLAY RECAP</span>';
+                };
+            }
+
+            applyPostgameRecapTimeSync(0);
+            return recap;
+        } catch (err) {
+            if (captionEl) {
+                captionEl.textContent = `Recap commentary unavailable (${err?.message || 'Error'})`;
+            }
+            if (playBtn) {
+                playBtn.innerHTML = '<span>&#9654; PLAY TONY &amp; MARCUS 3D RECAP</span>';
+            }
+            return null;
+        } finally {
+            recap.isFetching = false;
+            if (playBtn) playBtn.disabled = false;
+        }
+    }
+
+    window.selectPostgameHighlight = function (idx, _opts = {}) {
+        const recap = state.postgameRecap;
+        if (!recap || !Array.isArray(recap.highlights) || recap.highlights.length === 0) return;
+        const clamped = Math.max(0, Math.min(recap.highlights.length - 1, Number(idx) || 0));
+        recap.activeIdx = clamped;
+        const hl = recap.highlights[clamped];
+        if (!hl) return;
+
+        window._latestFootballGamecast3DState = hl.gameState;
+        syncPostgamePlaylistAndChyronUi();
+
+        if (window._footballGamecastMode === '3d' && window.TerminalGamecast3D && typeof window.TerminalGamecast3D.update === 'function') {
+            window.TerminalGamecast3D.update(hl.gameState);
+        }
+    };
+
+    window.openPostgameHighlightIn3D = async function (idx) {
+        const recap = state.postgameRecap;
+        if (!recap || !Array.isArray(recap.highlights) || recap.highlights.length === 0) return;
+        const clamped = Math.max(0, Math.min(recap.highlights.length - 1, Number(idx) || 0));
+        recap.activeIdx = clamped;
+        window._latestFootballGamecast3DState = recap.highlights[clamped].gameState;
+        await window.setFootballGamecastMode('3d');
+        window.selectPostgameHighlight(clamped);
+    };
+
+    window.togglePostgameRecapPlayback = async function () {
+        const recap = state.postgameRecap;
+        if (!recap || recap.isExporting) return;
+
+        if (!recap.audioUrl) {
+            const loaded = await ensurePostgameBriefingLoaded();
+            if (!loaded) return;
+        }
+
+        const audioEl = document.getElementById('postgame-recap-audio');
+        if (!audioEl) return;
+        if (audioEl.paused) {
+            if (audioEl.ended || audioEl.currentTime >= (audioEl.duration || recap.durationSec || 0) - 0.15) {
+                audioEl.currentTime = 0;
+                recap.lastSyncedCueIdx = -1;
+            }
+            audioEl.muted = false;
+            audioEl.volume = 1.0;
+            try {
+                await audioEl.play();
+            } catch (playErr) {
+                const captionEl = document.getElementById('postgame-recap-caption');
+                if (captionEl) captionEl.textContent = `Playback blocked: ${playErr?.message || 'click Play again'}`;
+            }
+        } else {
+            audioEl.pause();
+        }
+    };
+
+    window.seekPostgameRecapAudio = function (pctValue) {
+        const recap = state.postgameRecap;
+        const audioEl = document.getElementById('postgame-recap-audio');
+        if (!recap || !audioEl) return;
+        const total = Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : recap.durationSec;
+        if (!total) return;
+        const nextSec = Math.max(0, Math.min(total, (Number(pctValue) / 100) * total));
+        audioEl.currentTime = nextSec;
+        recap.lastSyncedCueIdx = -1;
+        applyPostgameRecapTimeSync(nextSec);
+    };
+
+    window.triggerPostgameClipExport = async function () {
+        const recap = state.postgameRecap;
+        if (!recap || recap.isExporting) return;
+        if (window._footballGamecastMode !== '3d') {
+            await window.setFootballGamecastMode('3d');
+        }
+        if (!recap.audioUrl) {
+            const loaded = await ensurePostgameBriefingLoaded();
+            if (!loaded) return;
+        }
+        if (!window.TerminalGamecast3D || typeof window.TerminalGamecast3D.startRecapExport !== 'function') return;
+
+        const audioEl = document.getElementById('postgame-recap-audio');
+        if (audioEl) {
+            try { audioEl.pause(); } catch (_e) {}
+            try { audioEl.currentTime = 0; } catch (_e) {}
+        }
+
+        recap.isExporting = true;
+        recap.lastSyncedCueIdx = -1;
+        const expBtn = document.getElementById('postgame-export-clip-btn');
+        const playBtn = document.getElementById('postgame-recap-play-btn');
+        const expStatus = document.getElementById('postgame-export-status');
+        if (expBtn) expBtn.disabled = true;
+        if (playBtn) playBtn.disabled = true;
+        if (expStatus) {
+            expStatus.classList.remove('hidden');
+            expStatus.textContent = '● PREPARING CLIP...';
+        }
+
+        try {
+            window.selectPostgameHighlight(0, { fromRecapSync: true });
+            const res = await window.TerminalGamecast3D.startRecapExport({
+                audioUrl: recap.audioUrl,
+                getOverlayState: () => {
+                    const hl = recap.highlights[recap.activeIdx] || recap.highlights[0] || {};
+                    return {
+                        speaker: recap.activeSpeaker || '',
+                        playBadge: hl.tag || 'HIGHLIGHT',
+                        chyronText: hl.chyronText || hl.text || ''
+                    };
+                },
+                onProgress: (elapsed, duration) => {
+                    if (expStatus) {
+                        expStatus.textContent = `● RECORDING ${formatRecapDurationClock(elapsed)} / ${formatRecapDurationClock(duration)}`;
+                    }
+                    applyPostgameRecapTimeSync(elapsed);
+                },
+                onComplete: (result) => {
+                    recap.isExporting = false;
+                    if (expBtn) expBtn.disabled = false;
+                    if (playBtn) playBtn.disabled = false;
+                    if (expStatus) {
+                        expStatus.textContent = `✓ SAVED ${result?.filename || 'CLIP'}`;
+                        setTimeout(() => {
+                            if (state.postgameRecap === recap && !recap.isExporting) {
+                                expStatus.classList.add('hidden');
+                            }
+                        }, 3500);
+                    }
+                },
+                onError: (err) => {
+                    recap.isExporting = false;
+                    if (expBtn) expBtn.disabled = false;
+                    if (playBtn) playBtn.disabled = false;
+                    if (expStatus) {
+                        expStatus.textContent = `EXPORT FAILED: ${err?.message || 'Error'}`;
+                    }
+                }
+            });
+            return res;
+        } catch (_e) {
+            recap.isExporting = false;
+            if (expBtn) expBtn.disabled = false;
+            if (playBtn) playBtn.disabled = false;
+        }
+    };
+
     let gamecast3DScriptPromise = null;
     function loadGamecast3DScript() {
         if (window.TerminalGamecast3D && typeof window.TerminalGamecast3D.mount === 'function') {
@@ -3447,7 +4628,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         if (gamecast3DScriptPromise) return gamecast3DScriptPromise;
         gamecast3DScriptPromise = new Promise((resolve, reject) => {
             const script = document.createElement('script');
-            script.src = './assets/js/gamecast-3d.js?v=7';
+            script.src = './assets/js/gamecast-3d.js?v=8';
             script.async = true;
             script.onload = () => {
                 if (window.TerminalGamecast3D && typeof window.TerminalGamecast3D.mount === 'function') {
@@ -3485,6 +4666,7 @@ const TEMP_BRIDGE_DEFAULT = true;
     }
 
     window.onGamecastLeavePlayByPlay = function () {
+        cleanupPostgameRecap();
         if (window.TerminalGamecast3D && typeof window.TerminalGamecast3D.unmount === 'function') {
             window.TerminalGamecast3D.unmount();
         }
@@ -3546,6 +4728,7 @@ const TEMP_BRIDGE_DEFAULT = true;
             const liveContainer = document.getElementById('gamecast-3d-container');
             if (!liveContainer) return;
             await engine.mount(liveContainer, window._latestFootballGamecast3DState || {});
+            syncPostgameRecapUiAfterMount();
         } catch (_err) {
             if (window._footballGamecastMode === '3d' && c3dEl) {
                 c3dEl.innerHTML = `
@@ -3734,8 +4917,18 @@ const TEMP_BRIDGE_DEFAULT = true;
                 ? helpers.renderPlayByPlaySection(summaryData, game.sportSlug, statusState, escapeBridgeHtml)
                 : '';
             const liveGamecastHtml = renderLiveGamecastVisualizer(summaryData, game, statusState);
-            const playByPlayHtml = combinePlayByPlayWithGamecast(liveGamecastHtml, rawPlayByPlayHtml);
-            const football3dState = buildGamecast3DState(summaryData, game, statusState);
+            const recapEligible = statusState === 'post' && POSTGAME_RECAP_LEAGUES.has(String(game.leagueId || '').toLowerCase());
+            const postgameHighlights = recapEligible
+                ? extractTopHighlights(summaryData, resolveGamecastSport(game), game)
+                : [];
+            const postgameRecapHtml = (recapEligible && postgameHighlights.length > 0)
+                ? renderPostgameRecapSection(summaryData, game, statusState, postgameHighlights)
+                : '';
+            const visualizerHtml = liveGamecastHtml || postgameRecapHtml;
+            const playByPlayHtml = combinePlayByPlayWithGamecast(visualizerHtml, rawPlayByPlayHtml);
+            const football3dState = liveGamecastHtml
+                ? buildGamecast3DState(summaryData, game, statusState)
+                : (postgameHighlights[0]?.gameState || null);
 
             const winProbAndInjuriesHtml = helpers
                 ? helpers.renderWinProbAndInjuriesSection(summaryData, game.away.abbr, game.home.abbr, game.away.displayName, game.home.displayName, escapeBridgeHtml)
@@ -3744,6 +4937,9 @@ const TEMP_BRIDGE_DEFAULT = true;
             return {
                 statusState,
                 isLive,
+                isPostgameRecap: Boolean(postgameRecapHtml),
+                postgameHighlights,
+                performerCards,
                 statusDetail,
                 venueName,
                 venueCity,
@@ -3771,6 +4967,7 @@ const TEMP_BRIDGE_DEFAULT = true;
 
         const initial = buildBridgeGamecastSections(summaryData);
         window._latestFootballGamecast3DState = initial.football3dState || null;
+        initPostgameRecapSessionState(game, summaryData, initial);
         game._latestIntelSnapshot = {
             awayScore: initial.awayScore,
             homeScore: initial.homeScore,
@@ -3925,7 +5122,7 @@ const TEMP_BRIDGE_DEFAULT = true;
 
         const requestedTab = options && options.tab ? normalizeDeepLinkTab(options.tab) : null;
         const requestedView = options && options.view ? String(options.view).toLowerCase() : null;
-        const resolvedTab = requestedTab || (requestedView === '3d' && initial.isLive ? 'play-by-play' : 'overview');
+        const resolvedTab = requestedTab || (requestedView === '3d' && (initial.isLive || initial.isPostgameRecap) ? 'play-by-play' : 'overview');
 
         if (resolvedTab !== 'overview' && typeof window.switchGamecastTab === 'function') {
             window.switchGamecastTab(resolvedTab);
