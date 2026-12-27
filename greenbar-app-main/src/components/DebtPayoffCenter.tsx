@@ -35,6 +35,7 @@ import {
 } from '../utils/v12Engine';
 import { formatTrendsAxisCurrency } from '../utils/financeEngine';
 import { formatCurrency } from './OverviewTab';
+import { InstitutionLogo } from './InstitutionLogo';
 
 interface DebtPayoffCenterProps {
   debts: DebtItem[];
@@ -480,6 +481,9 @@ export const DebtPayoffCenter: React.FC<DebtPayoffCenterProps> = ({
             <div className="space-y-2.5">
               {debts.map((debt) => {
                 const isNegAmort = negAmortSet.has(debt.id);
+                const linkedAcc = debt.linkedAccountId
+                  ? accounts.find((a) => a.id === debt.linkedAccountId)
+                  : undefined;
                 return (
                   <div
                     key={debt.id}
@@ -491,6 +495,14 @@ export const DebtPayoffCenter: React.FC<DebtPayoffCenterProps> = ({
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
+                        <InstitutionLogo
+                          institutionId={linkedAcc?.institutionId}
+                          institutionName={linkedAcc?.institution}
+                          accountName={linkedAcc?.name || debt.name}
+                          accountType={debt.type === 'Credit Card' ? 'credit' : 'cash'}
+                          accountSubtype={debt.type === 'Credit Card' ? 'credit_card' : undefined}
+                          size={22}
+                        />
                         <span className="text-sm font-bold truncate">{debt.name}</span>
                         <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#0B111E] text-slate-500 dark:text-slate-400 font-semibold">
                           {debt.type}

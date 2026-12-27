@@ -6,6 +6,7 @@ import type {
   CircularHealthMetrics,
   ComputedGoalProgress,
   FinancialGoal,
+  ImportBatchRecord,
   ImportTransactionRole,
   InvestmentHolding,
   InvestmentTransferSuggestion,
@@ -22,6 +23,11 @@ import type {
   UserEntitlement,
 } from '../types/finance.ts';
 import { isMobileStoreApp } from './platform.ts';
+import {
+  INSTITUTIONS,
+  matchInstitutionFromText,
+  resolveInstitutionIdForAccount,
+} from './institutions.ts';
 
 export const DEFAULT_CATEGORIES = [
   'Housing',
@@ -2447,6 +2453,8 @@ export function detectCsvColumnMap(rows: string[][]): CsvColumnMapping | null {
 
 /**
  * Extracts the last 4 digits from an Account Number string or fallback filename.
+ * Rejects calendar years (1990-2039) and date patterns (e.g., amex_2026.csv, 12-2026, 20261205)
+ * so statements are never assigned fake ••2026 masks.
  */
 export function extractAccountLast4(
   accountNumber?: string,
@@ -2454,18 +2462,36 @@ export function extractAccountLast4(
 ): string {
   for (const source of [accountNumber, fallbackFilename]) {
     if (!source) continue;
-    const allDigitGroups = source.match(/\d{4,}/g);
+
+    // 1. Explicit masked account references take highest priority (e.g., "••••1234", "XXXX-5678", "Ending in 9012")
+    const explicitMasked = source.match(
+      /(?:[xX*•]{2,}[-\s]*|ending\s+(?:in\s+)?|acct\s*#?\s*|account\s*#?\s*)(\d{4})(?=$|[^0-9])/i
+    );
+    if (explicitMasked) {
+      const yr = parseInt(explicitMasked[1], 10);
+      if (!(yr >= 2020 && yr <= 2039 && !/[xX*•]/.test(explicitMasked[0]))) {
+        return explicitMasked[1];
+      }
+    }
+
+    // 2. Strip common date patterns (YYYY-MM-DD, MM-YYYY, YYYYMMDD, etc.) before scanning digit groups
+    const withoutDates = source
+      .replace(/(?:^|[^0-9])\d{4}[-_/.]\d{1,2}(?:[-_/.]\d{1,2})?(?=$|[^0-9])/g, ' ')
+      .replace(/(?:^|[^0-9])\d{1,2}[-_/.]\d{4}(?=$|[^0-9])/g, ' ')
+      .replace(/(?:^|[^0-9])20[2-3]\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])?(?=$|[^0-9])/g, ' ');
+
+    const allDigitGroups = withoutDates.match(/\d{4,}/g);
     if (allDigitGroups && allDigitGroups.length > 0) {
       const nonYearGroups = allDigitGroups.filter((g) => {
-        if (g.length !== 4) return true;
-        const yr = parseInt(g, 10);
-        return !(yr >= 2020 && yr <= 2035);
+        if (g.length === 4) {
+          const yr = parseInt(g, 10);
+          return !(yr >= 1990 && yr <= 2039);
+        }
+        return true;
       });
-      const chosenGroup =
-        nonYearGroups.length > 0
-          ? nonYearGroups[nonYearGroups.length - 1]
-          : allDigitGroups[allDigitGroups.length - 1];
-      return chosenGroup.slice(-4);
+      if (nonYearGroups.length > 0) {
+        return nonYearGroups[nonYearGroups.length - 1].slice(-4);
+      }
     }
   }
   return '0000';
@@ -5240,6 +5266,430 @@ export function getActiveSelectableCategories(
 
   return result;
 }
+
+export interface CreditCardImportDetectionHint {
+  isCreditCard: boolean;
+  isInvestment: boolean;
+  isSavings: boolean;
+  suggestedInstitutionId?: string;
+  suggestedInstitutionName: string;
+  suggestedAccountType: Account['type'];
+  suggestedSubtype: Account['subtype'];
+  suggestedAccountName: string;
+  detectedLast4: string;
+}
+
+const CREDIT_CARD_KEYWORDS_RE =
+  /\b(amex|american express|chase\s*(?:sapphire|freedom|ink|slate|united|southwest)?|capital\s*one|venture|quicksilver|savor|citi|citibank|double cash|custom cash|discover|apple card|synchrony|barclays|barclaycard|credit\s*card|card\s*member|cardmember|visa|mastercard)\b/i;
+
+/**
+ * Inspects uploaded filename, raw statement CSV/PDF text, and metadata to suggest
+ * the destination institution, Account Type (Credit Card vs Checking/Savings vs Investment),
+ * clean account name, and real last-4 digits (never calendar years).
+ */
+export function detectCreditCardImportHint(params: {
+  fileName?: string;
+  rawText?: string;
+  accountNumber?: string;
+  hasHoldings?: boolean;
+  isCreditCardParsed?: boolean;
+}): CreditCardImportDetectionHint {
+  const fileName = params.fileName || '';
+  const rawSample = (params.rawText || '').slice(0, 2500);
+  const accountNum = params.accountNumber || '';
+
+  const matchedInstId = matchInstitutionFromText(fileName, accountNum, rawSample);
+  const matchedInst = matchedInstId ? INSTITUTIONS[matchedInstId] : undefined;
+
+  // CSV headers specific to credit cards (Amex "Card Member", Chase "Type" containing Sale/Return, etc.)
+  const firstLine = (params.rawText || '').split(/\r?\n/)[0] || '';
+  const hasCreditCsvSignals =
+    /\b(card\s*member|cardmember|extended details|appears on your statement)\b/i.test(rawSample) ||
+    (/\btype\b/i.test(firstLine) && /\b(sale|return|adjustment|purchase)\b/i.test(rawSample));
+
+  const isInvestment = Boolean(
+    params.hasHoldings ||
+      matchedInst?.defaultAccountType === 'investment' ||
+      /\b(brokerage|roth\s*ira|401\s*\(?k\)?|holdings|ticker|shares)\b/i.test(
+        `${fileName} ${accountNum}`
+      )
+  );
+
+  const isCreditCard =
+    !isInvestment &&
+    Boolean(
+      params.isCreditCardParsed ||
+        hasCreditCsvSignals ||
+        matchedInst?.defaultAccountType === 'credit' ||
+        CREDIT_CARD_KEYWORDS_RE.test(`${fileName} ${accountNum}`) ||
+        /\b(credit card|card\s*statement|cardmember|minimum payment due|credit limit)\b/i.test(
+          rawSample
+        )
+    );
+
+  const isSavings =
+    !isInvestment &&
+    !isCreditCard &&
+    Boolean(
+      matchedInst?.defaultSubtype === 'savings' ||
+        /\b(savings|hysa|high[- ]yield|money market)\b/i.test(`${fileName} ${accountNum}`)
+    );
+
+  const suggestedAccountType: Account['type'] = isInvestment
+    ? 'investment'
+    : isCreditCard
+      ? 'credit'
+      : 'cash';
+
+  const suggestedSubtype: Account['subtype'] = isInvestment
+    ? 'brokerage'
+    : isCreditCard
+      ? 'credit_card'
+      : isSavings
+        ? 'savings'
+        : 'checking';
+
+  const detectedLast4 = extractAccountLast4(accountNum, fileName);
+  const hasRealMask = detectedLast4 !== '0000' && /^\d{4}$/.test(detectedLast4);
+
+  const suggestedInstitutionId =
+    matchedInstId ||
+    (suggestedAccountType === 'investment'
+      ? 'generic_investment'
+      : suggestedAccountType === 'credit'
+        ? 'generic_credit'
+        : isSavings
+          ? 'generic_savings'
+          : 'generic_checking');
+
+  const suggestedInstitutionName =
+    matchedInst?.name || 'Imported Statement';
+
+  const typeSuffix = isInvestment
+    ? 'Brokerage'
+    : isCreditCard
+      ? 'Credit Card'
+      : isSavings
+        ? 'Savings'
+        : 'Checking';
+
+  const baseTitle =
+    matchedInst && matchedInst.category !== 'generic'
+      ? `${matchedInst.shortName} ${typeSuffix}`
+      : `Imported ${typeSuffix}`;
+
+  const suggestedAccountName = hasRealMask ? `${baseTitle} ••${detectedLast4}` : baseTitle;
+
+  return {
+    isCreditCard,
+    isInvestment,
+    isSavings,
+    suggestedInstitutionId,
+    suggestedInstitutionName,
+    suggestedAccountType,
+    suggestedSubtype,
+    suggestedAccountName,
+    detectedLast4: hasRealMask ? detectedLast4 : '',
+  };
+}
+
+function normalizeAccountMatchToken(value: string): string {
+  return (value || '')
+    .toLowerCase()
+    .replace(/[•*x#]+/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Prevents spawning duplicate accounts during import by matching an existing account
+ * with the same normalized name + type (and mask if a real mask is present), or matching
+ * institutionId + type + real last-4 mask.
+ */
+export function findMatchingExistingAccount(
+  accounts: Account[],
+  candidate: {
+    name: string;
+    type: Account['type'];
+    mask?: string;
+    institutionId?: string;
+  }
+): Account | undefined {
+  const normName = normalizeAccountMatchToken(candidate.name);
+  const cleanMask = (candidate.mask || '').replace(/\D/g, '').slice(-4);
+  const hasRealMask = cleanMask.length === 4 && cleanMask !== '0000';
+
+  return accounts.find((acc) => {
+    if (acc.type !== candidate.type) return false;
+    const accNormName = normalizeAccountMatchToken(acc.name);
+    const accMask = (acc.mask || '').replace(/\D/g, '').slice(-4);
+
+    if (normName && accNormName === normName) {
+      if (!hasRealMask || !accMask || accMask === '0000' || accMask === cleanMask) {
+        return true;
+      }
+    }
+
+    if (hasRealMask && accMask === cleanMask) {
+      const accInstId = resolveInstitutionIdForAccount(acc);
+      if (
+        candidate.institutionId &&
+        accInstId === candidate.institutionId &&
+        !candidate.institutionId.startsWith('generic_')
+      ) {
+        return true;
+      }
+    }
+
+    return false;
+  });
+}
+
+/**
+ * Atomically deletes an account and optionally deletes all linked transactions, holdings,
+ * and cleans up batch records & dismissed duplicate references.
+ */
+export function deleteAccountWithOptions(params: {
+  accounts: Account[];
+  transactions: Transaction[];
+  holdings: InvestmentHolding[];
+  importBatches: ImportBatchRecord[];
+  dismissedDuplicatePairs: string[];
+  accountId: string;
+  deleteLinkedTransactions: boolean;
+}): {
+  accounts: Account[];
+  transactions: Transaction[];
+  holdings: InvestmentHolding[];
+  importBatches: ImportBatchRecord[];
+  dismissedDuplicatePairs: string[];
+  removedTransactionCount: number;
+} {
+  const {
+    accounts,
+    transactions,
+    holdings,
+    importBatches,
+    dismissedDuplicatePairs,
+    accountId,
+    deleteLinkedTransactions,
+  } = params;
+
+  const nextAccounts = accounts.filter((a) => a.id !== accountId);
+  const nextHoldings = holdings.filter((h) => h.accountId !== accountId);
+
+  if (!deleteLinkedTransactions) {
+    return {
+      accounts: nextAccounts,
+      transactions,
+      holdings: nextHoldings,
+      importBatches,
+      dismissedDuplicatePairs,
+      removedTransactionCount: 0,
+    };
+  }
+
+  const removedIds = new Set<string>();
+  const nextTransactions = transactions.filter((tx) => {
+    if (tx.accountId === accountId) {
+      removedIds.add(tx.id);
+      return false;
+    }
+    return true;
+  });
+
+  let nextDismissed = dismissedDuplicatePairs;
+  for (const id of removedIds) {
+    nextDismissed = removeTransactionReferencesFromDismissedPairs(nextDismissed, id);
+  }
+
+  const nextBatches = importBatches.filter((b) => b.accountId !== accountId);
+
+  return {
+    accounts: nextAccounts,
+    transactions: nextTransactions,
+    holdings: nextHoldings,
+    importBatches: nextBatches,
+    dismissedDuplicatePairs: nextDismissed,
+    removedTransactionCount: removedIds.size,
+  };
+}
+
+/**
+ * Deletes every transaction created by a specific `importBatchId`, reverts account balances,
+ * updates `importBatches`, and optionally deletes the linked account if it now has 0 transactions.
+ */
+export function deleteImportBatchFromState(params: {
+  accounts: Account[];
+  transactions: Transaction[];
+  importBatches: ImportBatchRecord[];
+  dismissedDuplicatePairs: string[];
+  batchId: string;
+  removeEmptyAccount?: boolean;
+}): {
+  accounts: Account[];
+  transactions: Transaction[];
+  importBatches: ImportBatchRecord[];
+  dismissedDuplicatePairs: string[];
+  removedTransactionCount: number;
+  removedAccountName?: string;
+} {
+  const {
+    accounts,
+    transactions,
+    importBatches,
+    dismissedDuplicatePairs,
+    batchId,
+    removeEmptyAccount = false,
+  } = params;
+
+  const targetBatch = importBatches.find((b) => b.id === batchId);
+  const removedTxs = transactions.filter((tx) => tx.importBatchId === batchId);
+  const nextTransactions = transactions.filter((tx) => tx.importBatchId !== batchId);
+
+  let nextAccounts = accounts;
+  for (const tx of removedTxs) {
+    nextAccounts = revertAccountBalanceForDeletedTransaction(nextAccounts, tx);
+  }
+
+  let removedAccountName: string | undefined;
+  const candidateAccountId = targetBatch?.accountId || removedTxs[0]?.accountId;
+  if (removeEmptyAccount && candidateAccountId) {
+    const remainingForAcc = nextTransactions.filter((t) => t.accountId === candidateAccountId);
+    if (remainingForAcc.length === 0) {
+      const removedAcc = nextAccounts.find((a) => a.id === candidateAccountId);
+      if (removedAcc) {
+        removedAccountName = removedAcc.name;
+        nextAccounts = nextAccounts.filter((a) => a.id !== candidateAccountId);
+      }
+    }
+  }
+
+  let nextDismissed = dismissedDuplicatePairs;
+  for (const tx of removedTxs) {
+    nextDismissed = removeTransactionReferencesFromDismissedPairs(nextDismissed, tx.id);
+  }
+
+  const nextBatches = importBatches.filter((b) => b.id !== batchId);
+
+  return {
+    accounts: nextAccounts,
+    transactions: nextTransactions,
+    importBatches: nextBatches,
+    dismissedDuplicatePairs: nextDismissed,
+    removedTransactionCount: removedTxs.length,
+    removedAccountName,
+  };
+}
+
+/**
+ * Bulk-deletes a set of selected transaction IDs atomically, reverting account balances,
+ * updating import batch counts, and cleaning up duplicate pair references.
+ */
+export function bulkDeleteTransactionsFromState(params: {
+  accounts: Account[];
+  transactions: Transaction[];
+  importBatches: ImportBatchRecord[];
+  dismissedDuplicatePairs: string[];
+  txIds: string[];
+}): {
+  accounts: Account[];
+  transactions: Transaction[];
+  importBatches: ImportBatchRecord[];
+  dismissedDuplicatePairs: string[];
+  removedIds: string[];
+} {
+  const idSet = new Set(params.txIds);
+  const removedTxs = params.transactions.filter((tx) => idSet.has(tx.id));
+  const nextTransactions = params.transactions.filter((tx) => !idSet.has(tx.id));
+
+  let nextAccounts = params.accounts;
+  for (const tx of removedTxs) {
+    nextAccounts = revertAccountBalanceForDeletedTransaction(nextAccounts, tx);
+  }
+
+  let nextDismissed = params.dismissedDuplicatePairs;
+  for (const tx of removedTxs) {
+    nextDismissed = removeTransactionReferencesFromDismissedPairs(nextDismissed, tx.id);
+  }
+
+  // Reconcile batch transaction counts
+  const remainingCountByBatch = new Map<string, number>();
+  for (const tx of nextTransactions) {
+    if (tx.importBatchId) {
+      remainingCountByBatch.set(
+        tx.importBatchId,
+        (remainingCountByBatch.get(tx.importBatchId) || 0) + 1
+      );
+    }
+  }
+  const removedBatchIds = new Set(
+    removedTxs.map((t) => t.importBatchId).filter((v): v is string => Boolean(v))
+  );
+  const nextBatches = params.importBatches
+    .map((b) =>
+      removedBatchIds.has(b.id)
+        ? { ...b, transactionCount: remainingCountByBatch.get(b.id) || 0 }
+        : b
+    )
+    .filter((b) => b.transactionCount > 0);
+
+  return {
+    accounts: nextAccounts,
+    transactions: nextTransactions,
+    importBatches: nextBatches,
+    dismissedDuplicatePairs: nextDismissed,
+    removedIds: removedTxs.map((t) => t.id),
+  };
+}
+
+/**
+ * Moves selected transactions to a destination account, reverting their balance effect
+ * on the old account and applying their effect on the new account cleanly.
+ */
+export function moveTransactionsToAccountInState(params: {
+  accounts: Account[];
+  transactions: Transaction[];
+  txIds: string[];
+  targetAccountId: string;
+}): {
+  accounts: Account[];
+  transactions: Transaction[];
+  movedCount: number;
+} {
+  const targetAcc = params.accounts.find((a) => a.id === params.targetAccountId);
+  if (!targetAcc) {
+    return {
+      accounts: params.accounts,
+      transactions: params.transactions,
+      movedCount: 0,
+    };
+  }
+
+  const idSet = new Set(params.txIds);
+  let nextAccounts = params.accounts;
+  let movedCount = 0;
+
+  const nextTransactions = params.transactions.map((tx) => {
+    if (!idSet.has(tx.id) || tx.accountId === targetAcc.id) return tx;
+    movedCount += 1;
+    nextAccounts = revertAccountBalanceForDeletedTransaction(nextAccounts, tx);
+    const updatedTx: Transaction = {
+      ...tx,
+      accountId: targetAcc.id,
+      accountName: targetAcc.name,
+    };
+    nextAccounts = applyAccountBalanceForAddedTransaction(nextAccounts, updatedTx);
+    return updatedTx;
+  });
+
+  return {
+    accounts: nextAccounts,
+    transactions: nextTransactions,
+    movedCount,
+  };
+}
+
 
 
 

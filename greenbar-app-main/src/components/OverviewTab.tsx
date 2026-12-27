@@ -13,6 +13,8 @@ import {
   Home,
   Bell,
   XCircle,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -51,6 +53,7 @@ import {
   getLocalTodayIso,
 } from '../utils/v12Engine';
 import { CURRENT_MONTH_PREFIX, PREVIOUS_MONTH_PREFIX } from '../utils/demoData';
+import { InstitutionLogo } from './InstitutionLogo';
 
 interface OverviewTabProps {
   accounts: Account[];
@@ -71,6 +74,8 @@ interface OverviewTabProps {
     tab: 'transactions' | 'budgets' | 'trends' | 'optimizer' | 'properties' | 'subscriptions'
   ) => void;
   onOpenBankLink: () => void;
+  onEditAccount?: (account: Account) => void;
+  onDeleteAccount?: (account: Account) => void;
   retroDark: boolean;
 }
 
@@ -169,6 +174,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   onDownloadSubscriptionIcs,
   onNavigateTab,
   onOpenBankLink,
+  onEditAccount,
+  onDeleteAccount,
   retroDark,
 }) => {
   const [chartRange, setChartRange] = useState<'month' | 'quarter' | 'year'>('month');
@@ -536,18 +543,56 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   {cashAccounts.map((acc) => (
                     <div
                       key={acc.id}
-                      className="flex items-center justify-between py-1.5 text-sm"
+                      data-testid={`account-row-${acc.id}`}
+                      className="flex items-center justify-between gap-2 py-1.5 text-sm"
                     >
-                      <div className="min-w-0 pr-3">
-                        <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
-                          {acc.name}
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
-                          {acc.institution} · ••{acc.mask}
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <InstitutionLogo
+                          institutionId={acc.institutionId}
+                          institutionName={acc.institution}
+                          accountName={acc.name}
+                          accountType={acc.type}
+                          accountSubtype={acc.subtype}
+                          size={26}
+                        />
+                        <div className="min-w-0">
+                          <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                            {acc.name}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                            {acc.institution}
+                            {acc.mask && acc.mask !== '0000' ? ` · ••${acc.mask}` : ''}
+                          </div>
                         </div>
                       </div>
-                      <div className="font-semibold text-[#0F172A] dark:text-slate-100 tabular-nums shrink-0">
-                        {formatCurrency(acc.balance)}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="font-semibold text-[#0F172A] dark:text-slate-100 tabular-nums mr-1">
+                          {formatCurrency(acc.balance)}
+                        </div>
+                        {onEditAccount && (
+                          <button
+                            type="button"
+                            data-testid={`edit-account-btn-${acc.id}`}
+                            aria-label={`Edit account ${acc.name}`}
+                            title="Edit account"
+                            onClick={() => onEditAccount(acc)}
+                            className="p-1.5 rounded text-slate-500 hover:text-[#00A86B] hover:bg-slate-200/70 dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {onDeleteAccount && (
+                          <button
+                            type="button"
+                            data-testid={`delete-account-btn-${acc.id}`}
+                            aria-label={`Delete account ${acc.name}`}
+                            title="Delete account"
+                            onClick={() => onDeleteAccount(acc)}
+                            className="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -587,18 +632,56 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                   {creditAccounts.map((acc) => (
                     <div
                       key={acc.id}
-                      className="flex items-center justify-between py-1.5 text-sm"
+                      data-testid={`account-row-${acc.id}`}
+                      className="flex items-center justify-between gap-2 py-1.5 text-sm"
                     >
-                      <div className="min-w-0 pr-3">
-                        <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
-                          {acc.name}
-                        </div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">
-                          {acc.institution} · ••{acc.mask}
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <InstitutionLogo
+                          institutionId={acc.institutionId}
+                          institutionName={acc.institution}
+                          accountName={acc.name}
+                          accountType={acc.type}
+                          accountSubtype={acc.subtype}
+                          size={26}
+                        />
+                        <div className="min-w-0">
+                          <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                            {acc.name}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                            {acc.institution}
+                            {acc.mask && acc.mask !== '0000' ? ` · ••${acc.mask}` : ''}
+                          </div>
                         </div>
                       </div>
-                      <div className="font-semibold text-[#0F172A] dark:text-slate-100 tabular-nums shrink-0">
-                        -{formatCurrency(acc.balance)}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="font-semibold text-[#0F172A] dark:text-slate-100 tabular-nums mr-1">
+                          -{formatCurrency(acc.balance)}
+                        </div>
+                        {onEditAccount && (
+                          <button
+                            type="button"
+                            data-testid={`edit-account-btn-${acc.id}`}
+                            aria-label={`Edit account ${acc.name}`}
+                            title="Edit account"
+                            onClick={() => onEditAccount(acc)}
+                            className="p-1.5 rounded text-slate-500 hover:text-[#00A86B] hover:bg-slate-200/70 dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {onDeleteAccount && (
+                          <button
+                            type="button"
+                            data-testid={`delete-account-btn-${acc.id}`}
+                            aria-label={`Delete account ${acc.name}`}
+                            title="Delete account"
+                            onClick={() => onDeleteAccount(acc)}
+                            className="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -639,18 +722,56 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                     investmentAccounts.map((acc) => (
                       <div
                         key={acc.id}
-                        className="flex items-center justify-between py-1.5 text-sm"
+                        data-testid={`account-row-${acc.id}`}
+                        className="flex items-center justify-between gap-2 py-1.5 text-sm"
                       >
-                        <div className="min-w-0 pr-3">
-                          <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
-                            {acc.name}
-                          </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400">
-                            {acc.institution} · ••{acc.mask}
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <InstitutionLogo
+                            institutionId={acc.institutionId}
+                            institutionName={acc.institution}
+                            accountName={acc.name}
+                            accountType={acc.type}
+                            accountSubtype={acc.subtype}
+                            size={26}
+                          />
+                          <div className="min-w-0">
+                            <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                              {acc.name}
+                            </div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                              {acc.institution}
+                              {acc.mask && acc.mask !== '0000' ? ` · ••${acc.mask}` : ''}
+                            </div>
                           </div>
                         </div>
-                        <div className="font-semibold text-[#0F172A] dark:text-slate-100 tabular-nums shrink-0">
-                          {formatCurrency(acc.balance)}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="font-semibold text-[#0F172A] dark:text-slate-100 tabular-nums mr-1">
+                            {formatCurrency(acc.balance)}
+                          </div>
+                          {onEditAccount && (
+                            <button
+                              type="button"
+                              data-testid={`edit-account-btn-${acc.id}`}
+                              aria-label={`Edit account ${acc.name}`}
+                              title="Edit account"
+                              onClick={() => onEditAccount(acc)}
+                              className="p-1.5 rounded text-slate-500 hover:text-[#00A86B] hover:bg-slate-200/70 dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          {onDeleteAccount && (
+                            <button
+                              type="button"
+                              data-testid={`delete-account-btn-${acc.id}`}
+                              aria-label={`Delete account ${acc.name}`}
+                              title="Delete account"
+                              onClick={() => onDeleteAccount(acc)}
+                              className="p-1.5 rounded text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))

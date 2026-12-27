@@ -13,6 +13,9 @@ import {
   Building2,
 } from 'lucide-react';
 import { Account, InvestmentHolding } from '../types/finance';
+import { InstitutionLogo } from './InstitutionLogo';
+import { InstitutionPickerDropdown } from './AccountAndImportModals';
+import { matchInstitutionFromText, resolveInstitutionDefinition } from '../utils/institutions';
 
 interface AddAccountModalProps {
   isOpen: boolean;
@@ -56,6 +59,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
 
   // Manual account form state
   const [manualName, setManualName] = useState('');
+  const [manualInstitutionId, setManualInstitutionId] = useState('generic_checking');
   const [manualInstitution, setManualInstitution] = useState('');
   const [manualType, setManualType] = useState<'cash' | 'credit' | 'investment'>('cash');
   const [manualSubtype, setManualSubtype] = useState<Account['subtype']>('checking');
@@ -113,7 +117,14 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
     const numericBalance = Math.abs(parseFloat(manualBalance) || 0);
     const numericApy = parseFloat(manualApy);
     const cleanName = manualName.trim() || 'Custom Account';
-    const cleanInst = manualInstitution.trim() || 'Manual Ledger';
+    const pickedDef = resolveInstitutionDefinition(manualInstitutionId);
+    const cleanInst =
+      manualInstitution.trim() ||
+      (pickedDef.category !== 'generic' ? pickedDef.name : 'Manual Ledger');
+    const resolvedInstId =
+      pickedDef.category !== 'generic'
+        ? pickedDef.id
+        : matchInstitutionFromText(cleanInst, cleanName) || manualInstitutionId;
     const cleanMask =
       manualMask.trim().replace(/\D/g, '').slice(-4) ||
       String(Math.floor(1000 + Math.random() * 9000));
@@ -123,6 +134,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
       id: newAccId,
       name: cleanName,
       institution: cleanInst,
+      institutionId: resolvedInstId,
       type: manualType,
       subtype:
         manualType === 'credit'
@@ -158,6 +170,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
 
     onAddManualAccount(newAccount, optionalHolding);
     setManualName('');
+    setManualInstitutionId('generic_checking');
     setManualInstitution('');
     setManualBalance('');
     setManualMask('');
@@ -313,11 +326,11 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
                       className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left bg-white dark:bg-[#0B111E] hover:bg-emerald-50/50 dark:hover:bg-[#1E293B]/60 transition-colors cursor-pointer"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span
-                          className={`w-8 h-8 rounded-lg ${inst.color} text-white text-xs font-bold inline-flex items-center justify-center shrink-0`}
-                        >
-                          {inst.badge}
-                        </span>
+                        <InstitutionLogo
+                          institutionId={inst.id}
+                          institutionName={inst.name}
+                          size={32}
+                        />
                         <div className="min-w-0">
                           <div className="text-sm font-bold text-[#0F172A] dark:text-slate-100 truncate">
                             {inst.name}
@@ -390,16 +403,10 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
 
                 <div className="flex items-center gap-2 shrink-0">
                   {/* Mini Institution Logo Badges */}
-                  <div className="hidden sm:flex items-center -space-x-1.5">
-                    <span className="w-6 h-6 rounded-full bg-blue-600 text-white text-[10px] font-bold inline-flex items-center justify-center ring-2 ring-white dark:ring-[#0B111E]">
-                      CH
-                    </span>
-                    <span className="w-6 h-6 rounded-full bg-sky-700 text-white text-[10px] font-bold inline-flex items-center justify-center ring-2 ring-white dark:ring-[#0B111E]">
-                      AX
-                    </span>
-                    <span className="w-6 h-6 rounded-full bg-indigo-700 text-white text-[10px] font-bold inline-flex items-center justify-center ring-2 ring-white dark:ring-[#0B111E]">
-                      GS
-                    </span>
+                  <div className="hidden sm:flex items-center -space-x-1">
+                    <InstitutionLogo institutionId="chase" size={24} className="ring-2 ring-white dark:ring-[#0B111E] rounded-md" />
+                    <InstitutionLogo institutionId="amex" size={24} className="ring-2 ring-white dark:ring-[#0B111E] rounded-md" />
+                    <InstitutionLogo institutionId="capital_one" size={24} className="ring-2 ring-white dark:ring-[#0B111E] rounded-md" />
                   </div>
                   <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#00A86B] dark:group-hover:text-[#10B981] group-hover:translate-x-0.5 transition-all" />
                 </div>
@@ -435,16 +442,10 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <div className="hidden sm:flex items-center -space-x-1.5">
-                    <span className="w-6 h-6 rounded-full bg-rose-800 text-white text-[10px] font-bold inline-flex items-center justify-center ring-2 ring-white dark:ring-[#0B111E]">
-                      VG
-                    </span>
-                    <span className="w-6 h-6 rounded-full bg-emerald-700 text-white text-[10px] font-bold inline-flex items-center justify-center ring-2 ring-white dark:ring-[#0B111E]">
-                      FD
-                    </span>
-                    <span className="w-6 h-6 rounded-full bg-sky-600 text-white text-[10px] font-bold inline-flex items-center justify-center ring-2 ring-white dark:ring-[#0B111E]">
-                      CS
-                    </span>
+                  <div className="hidden sm:flex items-center -space-x-1">
+                    <InstitutionLogo institutionId="vanguard" size={24} className="ring-2 ring-white dark:ring-[#0B111E] rounded-md" />
+                    <InstitutionLogo institutionId="fidelity" size={24} className="ring-2 ring-white dark:ring-[#0B111E] rounded-md" />
+                    <InstitutionLogo institutionId="schwab" size={24} className="ring-2 ring-white dark:ring-[#0B111E] rounded-md" />
                   </div>
                   <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#00A86B] dark:group-hover:text-[#10B981] group-hover:translate-x-0.5 transition-all" />
                 </div>
@@ -477,13 +478,9 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <div className="hidden sm:flex items-center -space-x-1.5">
-                    <span className="w-6 h-6 rounded-full bg-amber-500 text-white text-[10px] font-bold inline-flex items-center justify-center ring-2 ring-white dark:ring-[#0B111E]">
-                      ₿
-                    </span>
-                    <span className="w-6 h-6 rounded-full bg-teal-700 text-white text-[10px] font-bold inline-flex items-center justify-center ring-2 ring-white dark:ring-[#0B111E]">
-                      RE
-                    </span>
+                  <div className="hidden sm:flex items-center -space-x-1">
+                    <InstitutionLogo institutionId="coinbase" size={24} className="ring-2 ring-white dark:ring-[#0B111E] rounded-md" />
+                    <InstitutionLogo institutionId="generic_property" size={24} className="ring-2 ring-white dark:ring-[#0B111E] rounded-md" />
                   </div>
                   <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#00A86B] dark:group-hover:text-[#10B981] group-hover:translate-x-0.5 transition-all" />
                 </div>
@@ -545,6 +542,35 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
 
         {subView === 'manual_account' && (
           <form onSubmit={handleCreateManualAccount} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Institution Logo &amp; Bank
+              </label>
+              <InstitutionPickerDropdown
+                value={manualInstitutionId}
+                onChange={(instId) => {
+                  setManualInstitutionId(instId);
+                  const def = resolveInstitutionDefinition(instId);
+                  if (def.category !== 'generic') {
+                    setManualInstitution(def.name);
+                  }
+                  if (def.defaultAccountType === 'credit') {
+                    setManualType('credit');
+                    setManualSubtype('credit_card');
+                  } else if (def.defaultAccountType === 'investment') {
+                    setManualType('investment');
+                    setManualSubtype('brokerage');
+                  } else if (def.defaultSubtype === 'savings') {
+                    setManualType('cash');
+                    setManualSubtype('savings');
+                  }
+                }}
+                accountTypeHint={manualType}
+                accountSubtypeHint={manualSubtype}
+                testId="manual-account-institution-picker"
+              />
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -562,11 +588,10 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Financial Institution
+                  Custom Institution Name (optional)
                 </label>
                 <input
                   type="text"
-                  required
                   value={manualInstitution}
                   onChange={(e) => setManualInstitution(e.target.value)}
                   placeholder="e.g. Ally Bank"

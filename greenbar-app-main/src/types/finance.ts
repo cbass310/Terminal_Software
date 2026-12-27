@@ -4,6 +4,7 @@ export interface Account {
   id: string;
   name: string;
   institution: string;
+  institutionId?: string;
   type: AccountGroup;
   subtype: 'checking' | 'savings' | 'credit_card' | 'brokerage' | 'retirement';
   mask: string;
@@ -43,6 +44,7 @@ export interface Transaction {
   reimbursementNote?: string;
   isSubscription?: boolean;
   subscriptionId?: string;
+  importBatchId?: string;
 }
 
 export interface BudgetCategory {
@@ -318,6 +320,17 @@ export interface MembershipSubscription {
   updatedAt?: string;
 }
 
+export interface ImportBatchRecord {
+  id: string;
+  fileName: string;
+  importedAt: string;
+  accountId: string;
+  accountName: string;
+  accountType: AccountGroup;
+  institutionId?: string;
+  transactionCount: number;
+}
+
 export interface CloudVaultLedgerPayload {
   schemaVersion: 'GREENBAR-VAULT-1.0';
   updatedAt: string;
@@ -336,6 +349,7 @@ export interface CloudVaultLedgerPayload {
   dismissedDuplicatePairs?: string[];
   hiddenBudgetCategories?: string[];
   renamedBudgetCategories?: Record<string, string>;
+  importBatches?: ImportBatchRecord[];
 }
 
 export type BankSyncProvider = 'stripe' | 'plaid';

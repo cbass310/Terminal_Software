@@ -28,6 +28,7 @@ import {
   BudgetCategory,
   CloudVaultLedgerPayload,
   FinancialGoal,
+  ImportBatchRecord,
   InvestmentHolding,
   MembershipSubscription,
   MerchantRule,
@@ -58,11 +59,16 @@ import {
   applyAccountBalanceForAddedTransaction,
   applyAccountBalanceForTransactionUpdate,
   buildEntitlementForTier,
+  bulkDeleteTransactionsFromState,
   computeBudgetStatuses,
   DEFAULT_CATEGORIES,
   DEFAULT_USER_ENTITLEMENT,
+  deleteAccountWithOptions,
   deleteBudgetCategoryCascade,
+  deleteImportBatchFromState,
+  detectCreditCardImportHint,
   extractAccountLast4,
+  findMatchingExistingAccount,
   getActiveSelectableCategories,
   getBudgetCategoryMeta,
   getDefaultReminderDaysForCycle,
@@ -71,6 +77,7 @@ import {
   launchStripeCheckout,
   mergeAllExactDuplicateTransactions,
   mergeDuplicateTransactionPair,
+  moveTransactionsToAccountInState,
   normalizeBudgetCategory,
   normalizeCategoryKey,
   normalizeDuplicatePairKey,
@@ -130,9 +137,15 @@ import {
   AUTO_CREATE_ACCOUNT_ID,
   BankSyncModal,
   ComplianceModal,
+  type ImportNewAccountSpec,
   StatementDropModal,
   UpgradeModal,
 } from './components/Modals';
+import {
+  DeleteBankAccountModal,
+  EditBankAccountModal,
+  ManageImportsModal,
+} from './components/AccountAndImportModals';
 import {
   AccountCloudSyncPill,
   AuthTabMode,
@@ -175,6 +188,7 @@ const STORAGE_KEYS = {
   DISMISSED_RECURRING: 'greenbar_dismissed_recurring',
   HIDDEN_BUDGET_CATEGORIES: 'greenbar_hidden_budget_categories',
   RENAMED_CATEGORIES: 'greenbar_renamed_categories',
+  IMPORT_BATCHES: 'greenbar_import_batches',
 };
 
 const DEFAULT_USER_PROFILE: ConsumerUserProfile = {
@@ -333,7 +347,16 @@ export default function App() {
     const raw = loadFromStorage<string[]>(STORAGE_KEYS.DISMISSED_RECURRING, []);
     return Array.isArray(raw) ? raw : [];
   });
+  const [importBatches, setImportBatches] = useState<ImportBatchRecord[]>(() => {
+    const raw = loadFromStorage<ImportBatchRecord[]>(STORAGE_KEYS.IMPORT_BATCHES, []);
+    return Array.isArray(raw) ? raw : [];
+  });
   const [transactionPropertyFilter, setTransactionPropertyFilter] = useState<string>('ALL');
+  const [transactionCategoryFilter, setTransactionCategoryFilter] = useState<string>('ALL');
+  const [transactionMonthFilter, setTransactionMonthFilter] = useState<string | null>(null);
+  const [editingBankAccount, setEditingBankAccount] = useState<Account | null>(null);
+  const [deletingBankAccount, setDeletingBankAccount] = useState<Account | null>(null);
+  const [isManageImportsModalOpen, setIsManageImportsModalOpen] = useState(false);
   const [isSubscriptionModalOpen, setIsSubscriptionModalOpen] = useState(false);
   const [subscriptionModalPrefill, setSubscriptionModalPrefill] =
     useState<SubscriptionModalPrefill | null>(null);
@@ -429,7 +452,7 @@ export default function App() {
     if (typeof window === 'undefined') return;
     const handleSwUpdateReady = (event: Event) => {
       const custom = event as CustomEvent<{ version?: string }>;
-      setSwUpdateVersion(custom?.detail?.version || 'v1.1.2');
+      setSwUpdateVersion(custom?.detail?.version || 'v1.2.5');
     };
     window.addEventListener('greenbar:sw-update-ready', handleSwUpdateReady);
 
@@ -443,7 +466,7 @@ export default function App() {
           .then((reg) => {
             if (!reg) return;
             if (reg.waiting && navigator.serviceWorker.controller) {
-              setSwUpdateVersion('v1.1.2');
+              setSwUpdateVersion('v1.2.5');
             }
             if (typeof reg.update === 'function') {
               reg.update().catch(() => {});
@@ -564,6 +587,13 @@ export default function App() {
         JSON.stringify(prev) === JSON.stringify(normalized) ? prev : normalized
       );
     }
+    if (Array.isArray(payload.importBatches)) {
+      setImportBatches((prev) =>
+        JSON.stringify(prev) === JSON.stringify(payload.importBatches)
+          ? prev
+          : payload.importBatches!
+      );
+    }
     if (payload.entitlement && payload.entitlement.planTier) {
       const nextEnt = payload.entitlement;
       setEntitlement((prev) =>
@@ -588,6 +618,7 @@ export default function App() {
     dismissedDuplicatePairs,
     hiddenBudgetCategories,
     renamedBudgetCategories,
+    importBatches,
     onHydrateFromCloud: handleHydrateFromCloud,
     onNotify: showToast,
   });
@@ -939,6 +970,7 @@ export default function App() {
         STORAGE_KEYS.RENAMED_CATEGORIES,
         JSON.stringify(renamedBudgetCategories)
       );
+      localStorage.setItem(STORAGE_KEYS.IMPORT_BATCHES, JSON.stringify(importBatches));
       localStorage.setItem(STORAGE_KEYS.REFERRALS, JSON.stringify(referralOffers));
       localStorage.setItem(STORAGE_KEYS.ENTITLEMENT, JSON.stringify(entitlement));
       if (qaBackupSnapshot) {
@@ -966,6 +998,7 @@ export default function App() {
     dismissedRecurringKeys,
     hiddenBudgetCategories,
     renamedBudgetCategories,
+    importBatches,
     referralOffers,
     entitlement,
     qaBackupSnapshot,
@@ -1303,6 +1336,153 @@ export default function App() {
     })();
 
     showToast('Deleted transaction — account balance and budgets updated');
+  };
+
+  const cleanupSupabaseTransactionsBestEffort = async (txIds: string[]) => {
+    try {
+      const client = getSupabaseClient();
+      if (!client || !activeCloudUserId || txIds.length === 0) return;
+      const uuidIds = txIds.filter((id) =>
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+      );
+      const clientIds = txIds.filter((id) => !uuidIds.includes(id));
+      if (uuidIds.length > 0) {
+        await client
+          .from('transactions')
+          .delete()
+          .in('id', uuidIds)
+          .eq('user_id', activeCloudUserId);
+      }
+      if (clientIds.length > 0) {
+        await client
+          .from('transactions')
+          .delete()
+          .in('client_id', clientIds)
+          .eq('user_id', activeCloudUserId);
+      }
+    } catch (err) {
+      console.warn('[GreenBar] Optional Supabase batch transaction cleanup warning:', err);
+    }
+  };
+
+  const handleBulkDeleteTransactions = (txIds: string[]) => {
+    if (txIds.length === 0) return;
+    const res = bulkDeleteTransactionsFromState({
+      accounts,
+      transactions,
+      importBatches,
+      dismissedDuplicatePairs,
+      txIds,
+    });
+    setAccounts(res.accounts);
+    setTransactions(res.transactions);
+    setImportBatches(res.importBatches);
+    setDismissedDuplicatePairs(res.dismissedDuplicatePairs);
+    setAuditTriggerVersion((v) => v + 1);
+    void cleanupSupabaseTransactionsBestEffort(res.removedIds);
+    showToast(
+      `Deleted ${res.removedIds.length} ${res.removedIds.length === 1 ? 'transaction' : 'transactions'} — balances and budgets updated`
+    );
+  };
+
+  const handleBulkMoveAccount = (txIds: string[], targetAccountId: string) => {
+    if (txIds.length === 0 || !targetAccountId) return;
+    const targetAcc = accounts.find((a) => a.id === targetAccountId);
+    if (!targetAcc) return;
+    const res = moveTransactionsToAccountInState({
+      accounts,
+      transactions,
+      txIds,
+      targetAccountId,
+    });
+    setAccounts(res.accounts);
+    setTransactions(res.transactions);
+    setAuditTriggerVersion((v) => v + 1);
+    showToast(`Moved ${res.movedCount} transactions to ${targetAcc.name}`);
+  };
+
+  const handleUpdateBankAccount = (updatedAcc: Account) => {
+    const previous = accounts.find((a) => a.id === updatedAcc.id);
+    setAccounts((prev) => prev.map((a) => (a.id === updatedAcc.id ? updatedAcc : a)));
+    if (previous && previous.name !== updatedAcc.name) {
+      setTransactions((prev) =>
+        prev.map((tx) =>
+          tx.accountId === updatedAcc.id ? { ...tx, accountName: updatedAcc.name } : tx
+        )
+      );
+      setImportBatches((prev) =>
+        prev.map((b) =>
+          b.accountId === updatedAcc.id
+            ? {
+                ...b,
+                accountName: updatedAcc.name,
+                accountType: updatedAcc.type,
+                institutionId: updatedAcc.institutionId,
+              }
+            : b
+        )
+      );
+    }
+    setAuditTriggerVersion((v) => v + 1);
+    showToast(`Updated account: ${updatedAcc.name}`);
+  };
+
+  const handleDeleteBankAccount = (accountId: string, deleteLinkedTransactions: boolean) => {
+    const target = accounts.find((a) => a.id === accountId);
+    const linkedIds = deleteLinkedTransactions
+      ? transactions.filter((t) => t.accountId === accountId).map((t) => t.id)
+      : [];
+    const res = deleteAccountWithOptions({
+      accounts,
+      transactions,
+      holdings,
+      importBatches,
+      dismissedDuplicatePairs,
+      accountId,
+      deleteLinkedTransactions,
+    });
+    setAccounts(res.accounts);
+    setTransactions(res.transactions);
+    setHoldings(res.holdings);
+    setImportBatches(res.importBatches);
+    setDismissedDuplicatePairs(res.dismissedDuplicatePairs);
+    setAuditTriggerVersion((v) => v + 1);
+    if (linkedIds.length > 0) {
+      void cleanupSupabaseTransactionsBestEffort(linkedIds);
+    }
+    showToast(
+      deleteLinkedTransactions && res.removedTransactionCount > 0
+        ? `Deleted ${target?.name || 'account'} and ${res.removedTransactionCount} linked transactions`
+        : `Deleted ${target?.name || 'account'}`
+    );
+  };
+
+  const handleDeleteImportBatch = (batchId: string, removeEmptyAccount: boolean) => {
+    const targetBatch = importBatches.find((b) => b.id === batchId);
+    const removedTxIds = transactions
+      .filter((t) => t.importBatchId === batchId)
+      .map((t) => t.id);
+    const res = deleteImportBatchFromState({
+      accounts,
+      transactions,
+      importBatches,
+      dismissedDuplicatePairs,
+      batchId,
+      removeEmptyAccount,
+    });
+    setAccounts(res.accounts);
+    setTransactions(res.transactions);
+    setImportBatches(res.importBatches);
+    setDismissedDuplicatePairs(res.dismissedDuplicatePairs);
+    setAuditTriggerVersion((v) => v + 1);
+    if (removedTxIds.length > 0) {
+      void cleanupSupabaseTransactionsBestEffort(removedTxIds);
+    }
+    showToast(
+      res.removedAccountName
+        ? `Removed ${res.removedTransactionCount} transactions from ${targetBatch?.fileName || 'statement'} and empty account ${res.removedAccountName}`
+        : `Deleted entire statement "${targetBatch?.fileName || 'import'}" (${res.removedTransactionCount} transactions)`
+    );
   };
 
   const handleMergeDuplicatePair = (
@@ -2080,14 +2260,26 @@ export default function App() {
     importContext?: {
       metadata?: ParsedStatementMetadata | null;
       fileName?: string;
+      newAccountSpec?: ImportNewAccountSpec | null;
     }
   ) => {
     const metadata = importContext?.metadata ?? null;
     const fileName = importContext?.fileName ?? '';
-    const existingTargetAcc =
+    const newAccountSpec = importContext?.newAccountSpec ?? null;
+
+    let existingTargetAcc =
       targetAccountId !== AUTO_CREATE_ACCOUNT_ID
         ? accounts.find((a) => a.id === targetAccountId)
         : undefined;
+
+    if (!existingTargetAcc && newAccountSpec) {
+      existingTargetAcc = findMatchingExistingAccount(accounts, {
+        name: newAccountSpec.name,
+        type: newAccountSpec.type,
+        mask: newAccountSpec.mask,
+        institutionId: newAccountSpec.institutionId,
+      });
+    }
 
     let targetAcc: Account;
     let wasAutoCreated = false;
@@ -2139,139 +2331,91 @@ export default function App() {
         }
       }
     } else {
-      wasAutoCreated = true;
-      const mask =
-        metadata?.accountLast4 ||
-        extractAccountLast4(metadata?.accountNumber, fileName);
+      const hint = detectCreditCardImportHint({
+        fileName,
+        accountNumber: metadata?.accountNumber,
+        hasHoldings: Boolean(importedHoldings && importedHoldings.length > 0),
+      });
 
-      const reportedBalance =
-        typeof metadata?.mostRecentBalance === 'number' &&
-        Number.isFinite(metadata.mostRecentBalance)
-          ? metadata.mostRecentBalance
-          : typeof metadata?.endingBalance === 'number' &&
-              Number.isFinite(metadata.endingBalance)
-            ? metadata.endingBalance
-            : undefined;
-
-      const holdingsTotal =
-        importedHoldings && importedHoldings.length > 0
-          ? importedHoldings.reduce(
-              (sum, h) => sum + h.shares * h.currentPrice,
-              0
-            )
-          : undefined;
-
-      const isBrokerage = Boolean(
-        importedHoldings && importedHoldings.length > 0
-      );
-      const rawAcctLabel = (metadata?.accountNumber || '').trim();
-      const combinedSourceText = `${rawAcctLabel} ${fileName}`.toLowerCase();
-
-      let institution = 'Imported Statement';
-      if (combinedSourceText.includes('chase')) institution = 'Chase';
-      else if (combinedSourceText.includes('wells')) institution = 'Wells Fargo';
-      else if (
-        combinedSourceText.includes('bofa') ||
-        combinedSourceText.includes('bank of america')
-      )
-        institution = 'Bank of America';
-      else if (combinedSourceText.includes('capital one'))
-        institution = 'Capital One';
-      else if (
-        combinedSourceText.includes('amex') ||
-        combinedSourceText.includes('american express')
-      )
-        institution = 'American Express';
-      else if (combinedSourceText.includes('vanguard'))
-        institution = 'Vanguard';
-      else if (combinedSourceText.includes('fidelity'))
-        institution = 'Fidelity';
-      else if (combinedSourceText.includes('schwab'))
-        institution = 'Charles Schwab';
-      else if (combinedSourceText.includes('sofi')) institution = 'SoFi';
-      else if (combinedSourceText.includes('citi')) institution = 'Citibank';
-
-      const isSavings =
-        combinedSourceText.includes('saving') ||
-        combinedSourceText.includes('hysa');
-      const isCredit =
-        combinedSourceText.includes('credit') ||
-        combinedSourceText.includes('card') ||
-        combinedSourceText.includes('amex') ||
-        combinedSourceText.includes('sapphire') ||
-        combinedSourceText.includes('freedom') ||
-        combinedSourceText.includes('venture') ||
-        combinedSourceText.includes('discover');
-
-      const accountType: Account['type'] = isBrokerage
-        ? 'investment'
-        : isCredit
-          ? 'credit'
-          : 'cash';
-
-      const subtype: Account['subtype'] = isBrokerage
-        ? 'brokerage'
-        : isCredit
-          ? 'credit_card'
-          : isSavings
-            ? 'savings'
-            : 'checking';
-
-      const netTransactionsBalance = items.reduce(
-        (sum, item) =>
-          sum +
-          (accountType === 'credit'
-            ? item.type === 'expense'
-              ? item.amount
-              : -item.amount
-            : item.type === 'income'
-            ? item.amount
-            : -item.amount),
-        0
-      );
-
-      const initialBalance = Number(
-        (
-          reportedBalance ??
-          holdingsTotal ??
-          (accountType === 'credit' ? Math.max(0, netTransactionsBalance) : netTransactionsBalance) ??
-          0
-        ).toFixed(2)
-      );
-
-      const subtypeLabel = isBrokerage
-        ? 'Brokerage'
-        : isCredit
-          ? 'Credit Card'
-          : isSavings
-            ? 'Savings'
-            : 'Checking';
-
-      const cleanLabelWithoutTrailingDigits = rawAcctLabel
-        .replace(/[-•*xX#\s]*\d{4,}$/, '')
-        .trim();
-
-      const accountName = cleanLabelWithoutTrailingDigits
-        ? `${cleanLabelWithoutTrailingDigits} ••${mask}`
-        : institution !== 'Imported Statement'
-          ? `${institution} ${subtypeLabel} ••${mask}`
-          : `Imported ${subtypeLabel} ••${mask}`;
-
-      targetAcc = {
-        id: `acc-stmt-${Date.now()}`,
-        institution,
-        name: accountName,
-        mask,
-        type: accountType,
-        subtype,
-        balance: initialBalance,
-        lastSynced: 'Imported just now',
+      const resolvedSpec: ImportNewAccountSpec = newAccountSpec || {
+        name: hint.suggestedAccountName,
+        institutionId: hint.suggestedInstitutionId || 'generic_checking',
+        institution: hint.suggestedInstitutionName,
+        type: hint.suggestedAccountType,
+        subtype: hint.suggestedSubtype,
+        mask: hint.detectedLast4 || extractAccountLast4(metadata?.accountNumber, fileName),
       };
 
-      setAccounts((prev) => [...prev, targetAcc]);
+      const dedupMatch = findMatchingExistingAccount(accounts, {
+        name: resolvedSpec.name,
+        type: resolvedSpec.type,
+        mask: resolvedSpec.mask,
+        institutionId: resolvedSpec.institutionId,
+      });
+
+      if (dedupMatch) {
+        targetAcc = dedupMatch;
+      } else {
+        wasAutoCreated = true;
+        const reportedBalance =
+          typeof metadata?.mostRecentBalance === 'number' &&
+          Number.isFinite(metadata.mostRecentBalance)
+            ? metadata.mostRecentBalance
+            : typeof metadata?.endingBalance === 'number' &&
+                Number.isFinite(metadata.endingBalance)
+              ? metadata.endingBalance
+              : undefined;
+
+        const holdingsTotal =
+          importedHoldings && importedHoldings.length > 0
+            ? importedHoldings.reduce(
+                (sum, h) => sum + h.shares * h.currentPrice,
+                0
+              )
+            : undefined;
+
+        const netTransactionsBalance = items.reduce(
+          (sum, item) =>
+            sum +
+            (resolvedSpec.type === 'credit'
+              ? item.type === 'expense'
+                ? item.amount
+                : -item.amount
+              : item.type === 'income'
+                ? item.amount
+                : -item.amount),
+          0
+        );
+
+        const initialBalance = Number(
+          (
+            reportedBalance ??
+            holdingsTotal ??
+            (resolvedSpec.type === 'credit'
+              ? Math.max(0, netTransactionsBalance)
+              : netTransactionsBalance) ??
+            0
+          ).toFixed(2)
+        );
+
+        targetAcc = {
+          id: `acc-stmt-${Date.now()}`,
+          institution: resolvedSpec.institution,
+          institutionId: resolvedSpec.institutionId,
+          name: resolvedSpec.name,
+          mask: resolvedSpec.mask || '0000',
+          type: resolvedSpec.type,
+          subtype: resolvedSpec.subtype,
+          balance: initialBalance,
+          lastSynced: 'Imported just now',
+        };
+
+        setAccounts((prev) => [...prev, targetAcc]);
+      }
     }
 
     if (items.length > 0) {
+      const batchId = `batch-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const imported: Transaction[] = items.map((item, idx) => ({
         id: `stmt-import-${Date.now()}-${idx}`,
         date: item.date,
@@ -2288,8 +2432,21 @@ export default function App() {
           item.isReimbursement && item.reimbursementNote
             ? item.reimbursementNote
             : undefined,
+        importBatchId: batchId,
       }));
       setTransactions((prev) => [...imported, ...prev]);
+
+      const batchRecord: ImportBatchRecord = {
+        id: batchId,
+        fileName: fileName || 'Pasted Statement',
+        importedAt: new Date().toISOString(),
+        accountId: targetAcc.id,
+        accountName: targetAcc.name,
+        accountType: targetAcc.type,
+        institutionId: targetAcc.institutionId,
+        transactionCount: imported.length,
+      };
+      setImportBatches((prev) => [batchRecord, ...prev]);
     }
 
     if (importedHoldings && importedHoldings.length > 0) {
@@ -2961,10 +3118,16 @@ export default function App() {
                   onCancelSubscription={handleCancelSubscription}
                   onDownloadSubscriptionIcs={handleDownloadSubscriptionIcs}
                   onNavigateTab={(tab) => {
-                    if (tab === 'transactions') setTransactionPropertyFilter('ALL');
+                    if (tab === 'transactions') {
+                      setTransactionPropertyFilter('ALL');
+                      setTransactionCategoryFilter('ALL');
+                      setTransactionMonthFilter(null);
+                    }
                     setActiveTab(tab);
                   }}
                   onOpenBankLink={() => setIsAddAccountModalOpen(true)}
+                  onEditAccount={(acc) => setEditingBankAccount(acc)}
+                  onDeleteAccount={(acc) => setDeletingBankAccount(acc)}
                   retroDark={retroDark}
                 />
               )}
@@ -2977,11 +3140,17 @@ export default function App() {
                   rules={rules}
                   properties={properties}
                   subscriptions={subscriptions}
+                  importBatchCount={importBatches.length}
                   initialPropertyFilter={transactionPropertyFilter}
+                  initialCategoryFilter={transactionCategoryFilter}
+                  initialMonthFilter={transactionMonthFilter}
                   dismissedDuplicatePairs={dismissedDuplicatePairs}
                   onUpdateTransaction={handleUpdateTransaction}
                   onDeleteTransaction={handleDeleteTransaction}
+                  onBulkDeleteTransactions={handleBulkDeleteTransactions}
+                  onBulkMoveAccount={handleBulkMoveAccount}
                   onBulkRecategorize={handleBulkRecategorize}
+                  onOpenManageImports={() => setIsManageImportsModalOpen(true)}
                   onAddTransaction={handleAddTransaction}
                   onTrackAsSubscription={handleTrackTransactionAsSubscription}
                   onUntrackSubscription={handleUntrackSubscriptionFromTransaction}
@@ -3008,6 +3177,12 @@ export default function App() {
                   onRestoreHiddenCategory={handleRestoreHiddenCategory}
                   onAddBudgetCategory={handleAddBudgetCategory}
                   onUpdateTransaction={handleUpdateTransaction}
+                  onJumpToTransactions={(category, month) => {
+                    setTransactionPropertyFilter('ALL');
+                    setTransactionCategoryFilter(category);
+                    setTransactionMonthFilter(month);
+                    setActiveTab('transactions');
+                  }}
                   retroDark={retroDark}
                 />
               )}
@@ -3351,7 +3526,37 @@ export default function App() {
         categories={activeCategories}
         accounts={accounts}
         existingTransactions={transactions}
+        importBatchCount={importBatches.length}
+        onOpenManageImports={() => setIsManageImportsModalOpen(true)}
         onImportTransactions={handleImportStatementTransactions}
+      />
+
+      <EditBankAccountModal
+        isOpen={Boolean(editingBankAccount)}
+        account={editingBankAccount}
+        onClose={() => setEditingBankAccount(null)}
+        onSave={handleUpdateBankAccount}
+      />
+
+      <DeleteBankAccountModal
+        isOpen={Boolean(deletingBankAccount)}
+        account={deletingBankAccount}
+        linkedTransactionCount={
+          deletingBankAccount
+            ? transactions.filter((t) => t.accountId === deletingBankAccount.id).length
+            : 0
+        }
+        onClose={() => setDeletingBankAccount(null)}
+        onConfirm={handleDeleteBankAccount}
+      />
+
+      <ManageImportsModal
+        isOpen={isManageImportsModalOpen}
+        batches={importBatches}
+        accounts={accounts}
+        transactions={transactions}
+        onClose={() => setIsManageImportsModalOpen(false)}
+        onDeleteBatch={handleDeleteImportBatch}
       />
 
       {/* Full Two-Column Consumer Settings Modal + Passcode-Protected Developer Admin Vault */}

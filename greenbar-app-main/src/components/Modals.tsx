@@ -34,8 +34,10 @@ import {
 } from '../types/finance';
 import {
   buildStripePaymentLinkUrl,
+  detectCreditCardImportHint,
   evaluateLiveBankMarginGuardrail,
   extractAccountLast4,
+  findMatchingExistingAccount,
   flipParsedImportItemsChargesAndRefunds,
   getPlanTierBadgeLabel,
   isCreditCardAccountLike,
@@ -51,6 +53,12 @@ import { SAMPLE_BROKERAGE_CSV, SAMPLE_STATEMENT_CSV } from '../utils/demoData';
 import { isMobileStoreApp, MOBILE_STORE_SYNC_MESSAGE } from '../utils/platform';
 import { formatCurrency } from './OverviewTab';
 import { extractPdfStatementWithCoordinates } from '../utils/pdfStatementParser';
+import { InstitutionLogo } from './InstitutionLogo';
+import { InstitutionPickerDropdown } from './AccountAndImportModals';
+import {
+  resolveInstitutionDefinition,
+  resolveInstitutionIdForAccount,
+} from '../utils/institutions';
 
 declare global {
   interface Window {
@@ -696,6 +704,15 @@ export const BankSyncModal: React.FC<BankSyncModalProps> = ({
 
 export const AUTO_CREATE_ACCOUNT_ID = '__auto_create__';
 
+export interface ImportNewAccountSpec {
+  name: string;
+  institutionId: string;
+  institution: string;
+  type: Account['type'];
+  subtype: Account['subtype'];
+  mask: string;
+}
+
 interface StatementDropModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -703,6 +720,8 @@ interface StatementDropModalProps {
   categories: string[];
   accounts: Account[];
   existingTransactions: Transaction[];
+  importBatchCount?: number;
+  onOpenManageImports?: () => void;
   onImportTransactions: (
     items: ParsedStatementItem[],
     targetAccountId: string,
@@ -710,6 +729,7 @@ interface StatementDropModalProps {
     importContext?: {
       metadata?: ParsedStatementMetadata | null;
       fileName?: string;
+      newAccountSpec?: ImportNewAccountSpec | null;
     }
   ) => void;
 }
@@ -721,6 +741,8 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
   categories,
   accounts,
   existingTransactions,
+  importBatchCount = 0,
+  onOpenManageImports,
   onImportTransactions,
 }) => {
   const [rawText, setRawText] = useState('');
@@ -729,9 +751,20 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
   const [uploadedRowCount, setUploadedRowCount] = useState<number>(0);
   const [fileBase64, setFileBase64] = useState('');
   const [fileMimeType, setFileMimeType] = useState('');
+  const [destinationMode, setDestinationMode] = useState<'existing' | 'create'>(
+    accounts.length > 0 ? 'existing' : 'create'
+  );
+  const [destinationManualOverride, setDestinationManualOverride] = useState(false);
   const [targetAccountId, setTargetAccountId] = useState(
     accounts[0]?.id || AUTO_CREATE_ACCOUNT_ID
   );
+  const [newInstitutionId, setNewInstitutionId] = useState('generic_checking');
+  const [newAccountName, setNewAccountName] = useState('');
+  const [newAccountCategory, setNewAccountCategory] = useState<
+    'checking' | 'savings' | 'credit_card' | 'investment'
+  >('checking');
+  const [newAccountMask, setNewAccountMask] = useState('');
+  const [newAccountNameEdited, setNewAccountNameEdited] = useState(false);
 
   const [isParsing, setIsParsing] = useState(false);
   const [parseError, setParseError] = useState('');
@@ -748,28 +781,117 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
   const [extractedPdfLines, setExtractedPdfLines] = useState<string[]>([]);
   const [showExtractedLines, setShowExtractedLines] = useState(false);
 
-  const selectedAccount = accounts.find((a) => a.id === targetAccountId);
+  const selectedAccount =
+    destinationMode === 'existing'
+      ? accounts.find((a) => a.id === targetAccountId)
+      : undefined;
+
+  const cashAccounts = accounts.filter((a) => a.type === 'cash');
+  const creditAccounts = accounts.filter((a) => a.type === 'credit');
+  const investmentAccounts = accounts.filter((a) => a.type === 'investment');
 
   useEffect(() => {
     if (!isOpen) return;
+    setDestinationManualOverride(false);
+    setImportModeManualOverride(false);
+    setNewAccountNameEdited(false);
     if (accounts.length === 0) {
+      setDestinationMode('create');
       setTargetAccountId(AUTO_CREATE_ACCOUNT_ID);
     } else if (
-      targetAccountId !== AUTO_CREATE_ACCOUNT_ID &&
+      targetAccountId === AUTO_CREATE_ACCOUNT_ID ||
       !accounts.some((a) => a.id === targetAccountId)
     ) {
+      setDestinationMode('existing');
       setTargetAccountId(accounts[0].id);
     }
-  }, [isOpen, accounts, targetAccountId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || importModeManualOverride) return;
-    if (selectedAccount) {
+    if (destinationMode === 'existing' && selectedAccount) {
       setImportMode(isCreditCardAccountLike(selectedAccount) ? 'credit_card' : 'checking_savings');
+    } else if (destinationMode === 'create') {
+      setImportMode(newAccountCategory === 'credit_card' ? 'credit_card' : 'checking_savings');
     }
-  }, [isOpen, selectedAccount, importModeManualOverride]);
+  }, [isOpen, destinationMode, selectedAccount, newAccountCategory, importModeManualOverride]);
 
   if (!isOpen) return null;
+
+  const applyAutoDestinationHint = (opts: {
+    fileName?: string;
+    rawSample?: string;
+    accountNumber?: string;
+    hasHoldings?: boolean;
+    isCreditCardParsed?: boolean;
+  }) => {
+    if (destinationManualOverride) return;
+
+    const hint = detectCreditCardImportHint({
+      fileName: opts.fileName,
+      rawText: opts.rawSample,
+      accountNumber: opts.accountNumber,
+      hasHoldings: opts.hasHoldings,
+      isCreditCardParsed: opts.isCreditCardParsed,
+    });
+
+    const matchedBySig = findMatchingExistingAccount(accounts, {
+      name: hint.suggestedAccountName,
+      type: hint.suggestedAccountType,
+      mask: hint.detectedLast4,
+      institutionId: hint.suggestedInstitutionId,
+    });
+    const matchedByBrandAndType =
+      matchedBySig ||
+      (hint.suggestedInstitutionId && !hint.suggestedInstitutionId.startsWith('generic_')
+        ? accounts.find(
+            (a) =>
+              a.type === hint.suggestedAccountType &&
+              resolveInstitutionIdForAccount(a) === hint.suggestedInstitutionId
+          )
+        : undefined);
+
+    if (matchedByBrandAndType) {
+      setDestinationMode('existing');
+      setTargetAccountId(matchedByBrandAndType.id);
+      if (!importModeManualOverride) {
+        const cc = isCreditCardAccountLike(matchedByBrandAndType);
+        setImportMode(cc ? 'credit_card' : 'checking_savings');
+        setIsCreditCardPreview(cc);
+      }
+      return;
+    }
+
+    const detectedKnownBrand = Boolean(
+      hint.suggestedInstitutionId && !hint.suggestedInstitutionId.startsWith('generic_')
+    );
+    if (accounts.length === 0 || hint.isCreditCard || detectedKnownBrand || hint.isInvestment) {
+      setDestinationMode('create');
+      setTargetAccountId(AUTO_CREATE_ACCOUNT_ID);
+      if (hint.suggestedInstitutionId) {
+        setNewInstitutionId(hint.suggestedInstitutionId);
+      }
+      if (!newAccountNameEdited) {
+        setNewAccountName(hint.suggestedAccountName);
+      }
+      setNewAccountCategory(
+        hint.suggestedAccountType === 'credit'
+          ? 'credit_card'
+          : hint.suggestedAccountType === 'investment'
+            ? 'investment'
+            : hint.isSavings
+              ? 'savings'
+              : 'checking'
+      );
+      setNewAccountMask(hint.detectedLast4);
+      if (!importModeManualOverride) {
+        const cc = hint.suggestedAccountType === 'credit';
+        setImportMode(cc ? 'credit_card' : 'checking_savings');
+        setIsCreditCardPreview(cc);
+      }
+    }
+  };
 
   const handleClearUploadedFile = () => {
     setUploadedFileName('');
@@ -808,10 +930,12 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
         setUploadedRowCount(dataRows);
         setFileBase64('');
         setFileMimeType('text/csv');
+        applyAutoDestinationHint({ fileName: file.name, rawSample: fileContent });
       };
       reader.readAsText(file);
     } else {
       setUploadedPdfFile(file);
+      applyAutoDestinationHint({ fileName: file.name });
       const reader = new FileReader();
       reader.onload = () => {
         const resultStr = String(reader.result || '');
@@ -840,7 +964,7 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     }>
   ): ParsedStatementItem[] => {
     const targetAccId =
-      targetAccountId && targetAccountId !== AUTO_CREATE_ACCOUNT_ID
+      destinationMode === 'existing' && targetAccountId && targetAccountId !== AUTO_CREATE_ACCOUNT_ID
         ? targetAccountId
         : undefined;
     const seenInBatch: Transaction[] = [];
@@ -897,6 +1021,22 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     });
   };
 
+  const getNewAccountTypeTuple = (): {
+    type: Account['type'];
+    subtype: Account['subtype'];
+  } => {
+    if (newAccountCategory === 'credit_card') {
+      return { type: 'credit', subtype: 'credit_card' };
+    }
+    if (newAccountCategory === 'investment') {
+      return { type: 'investment', subtype: 'brokerage' };
+    }
+    return {
+      type: 'cash',
+      subtype: newAccountCategory === 'savings' ? 'savings' : 'checking',
+    };
+  };
+
   const resolveEffectiveParseMode = (
     overrideMode?: 'credit_card' | 'checking_savings',
     accOverride?: Account | null
@@ -905,6 +1045,9 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
     if (importModeManualOverride) return importMode;
     const acc = accOverride !== undefined ? accOverride : selectedAccount;
     if (acc) return isCreditCardAccountLike(acc) ? 'credit_card' : 'checking_savings';
+    if (destinationMode === 'create') {
+      return newAccountCategory === 'credit_card' ? 'credit_card' : 'auto';
+    }
     return 'auto';
   };
 
@@ -915,10 +1058,12 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
   ): boolean => {
     const resolvedAcc = accountOverride !== undefined ? accountOverride : selectedAccount;
     const resolvedMode = resolveEffectiveParseMode(modeOverride, resolvedAcc);
+    const { type: newAccType, subtype: newAccSubtype } = getNewAccountTypeTuple();
     const localResult = parseStatementTextDeterministically(sourceText, rules, categories, {
       importMode: resolvedMode,
-      accountType: resolvedAcc?.type,
-      accountSubtype: resolvedAcc?.subtype,
+      accountType: resolvedAcc?.type || (destinationMode === 'create' ? newAccType : undefined),
+      accountSubtype:
+        resolvedAcc?.subtype || (destinationMode === 'create' ? newAccSubtype : undefined),
       fileName: uploadedFileName || undefined,
     });
     if (localResult.transactions.length > 0 || localResult.holdings.length > 0) {
@@ -927,7 +1072,9 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       const maskedAcctNum =
         localResult.metadata.accountNumber && /^\d{5,}$/.test(localResult.metadata.accountNumber.replace(/\D/g, ''))
           ? `••••${last4}`
-          : localResult.metadata.accountNumber || (last4 !== '0000' ? `••••${last4}` : undefined);
+          : last4 !== '0000'
+            ? localResult.metadata.accountNumber || `••••${last4}`
+            : undefined;
 
       setPreviewItems(enriched);
       setPreviewHoldings(localResult.holdings || []);
@@ -936,7 +1083,8 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       const ccActive = Boolean(
         localResult.isCreditCardImport ||
           resolvedMode === 'credit_card' ||
-          isCreditCardAccountLike(resolvedAcc)
+          isCreditCardAccountLike(resolvedAcc) ||
+          (destinationMode === 'create' && newAccountCategory === 'credit_card')
       );
       setIsCreditCardPreview(ccActive);
       if (!importModeManualOverride && !modeOverride) {
@@ -946,7 +1094,14 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       setStatementMetadata({
         ...localResult.metadata,
         accountNumber: maskedAcctNum,
-        accountLast4: last4,
+        accountLast4: last4 !== '0000' ? last4 : undefined,
+      });
+      applyAutoDestinationHint({
+        fileName: uploadedFileName,
+        rawSample: sourceText,
+        accountNumber: localResult.metadata.accountNumber,
+        hasHoldings: (localResult.holdings || []).length > 0,
+        isCreditCardParsed: localResult.isCreditCardImport,
       });
       setParseError('');
       return true;
@@ -1028,6 +1183,11 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
         }
         setSignsFlipped(false);
         setStatementMetadata({ accountLast4: last4 !== '0000' ? last4 : undefined });
+        applyAutoDestinationHint({
+          fileName: uploadedFileName,
+          rawSample: pdfResult.extractedLines.slice(0, 60).join('\n'),
+          isCreditCardParsed: pdfResult.detectedAccountType === 'credit',
+        });
         setParseError('');
         setIsParsing(false);
         return;
@@ -1121,6 +1281,13 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       }
       setSignsFlipped(false);
       setStatementMetadata(data.metadata || null);
+      applyAutoDestinationHint({
+        fileName: uploadedFileName,
+        rawSample: activeText,
+        accountNumber: data.metadata?.accountNumber,
+        hasHoldings: holdingsItems.length > 0,
+        isCreditCardParsed: Boolean(data.isCreditCardImport),
+      });
     } catch {
       if (activeText.trim()) {
         applyLocalParseResult(activeText);
@@ -1136,16 +1303,49 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
 
   const selectedCount = previewItems.filter((i) => i.selected).length;
 
+  const buildNewAccountSpec = (): ImportNewAccountSpec | null => {
+    if (destinationMode !== 'create') return null;
+    const instDef = resolveInstitutionDefinition(newInstitutionId);
+    const { type, subtype } = getNewAccountTypeTuple();
+    const cleanMask = newAccountMask.replace(/\D/g, '').slice(-4);
+    const safeMask = cleanMask.length === 4 ? cleanMask : '0000';
+    const typeLabel =
+      newAccountCategory === 'credit_card'
+        ? 'Credit Card'
+        : newAccountCategory === 'investment'
+          ? 'Brokerage'
+          : newAccountCategory === 'savings'
+            ? 'Savings'
+            : 'Checking';
+    const defaultName =
+      instDef.category !== 'generic'
+        ? `${instDef.shortName} ${typeLabel}${cleanMask.length === 4 ? ` ••${cleanMask}` : ''}`
+        : `Imported ${typeLabel}${cleanMask.length === 4 ? ` ••${cleanMask}` : ''}`;
+
+    return {
+      name: newAccountName.trim() || defaultName,
+      institutionId: instDef.id,
+      institution: instDef.category === 'generic' ? typeLabel : instDef.name,
+      type,
+      subtype,
+      mask: safeMask,
+    };
+  };
+
   const handleConfirmImport = () => {
     const selected = previewItems.filter((i) => i.selected);
     if (selected.length === 0 && previewHoldings.length === 0) return;
+    const newAccountSpec = buildNewAccountSpec();
     onImportTransactions(
       selected,
-      targetAccountId || AUTO_CREATE_ACCOUNT_ID,
+      destinationMode === 'existing'
+        ? targetAccountId || accounts[0]?.id || AUTO_CREATE_ACCOUNT_ID
+        : AUTO_CREATE_ACCOUNT_ID,
       previewHoldings,
       {
         metadata: statementMetadata,
         fileName: uploadedFileName,
+        newAccountSpec,
       }
     );
     setPreviewItems([]);
@@ -1167,9 +1367,9 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
       aria-modal="true"
       aria-labelledby="statement-drop-modal-title"
     >
-      <div className="modal-scale-fade-enter bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-lg max-w-3xl w-full p-6 space-y-5 my-8">
-        <div className="flex items-start justify-between gap-4">
-          <div>
+      <div className="modal-scale-fade-enter bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] mogul-card rounded-lg max-w-3xl w-full p-5 sm:p-6 space-y-5 my-8">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
             <h2
               id="statement-drop-modal-title"
               className="text-lg font-bold text-[#0F172A] dark:text-slate-100"
@@ -1180,14 +1380,27 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
               Upload your bank, credit card, or brokerage statement to extract transactions &amp; holdings
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close statement drop modal"
-            className="p-1 text-slate-400 hover:text-slate-600"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {onOpenManageImports && (
+              <button
+                type="button"
+                data-testid="statement-modal-manage-imports-btn"
+                onClick={onOpenManageImports}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] hover:border-[#00A86B] rounded-md cursor-pointer"
+              >
+                <Layers className="w-3.5 h-3.5 text-[#00A86B]" />
+                <span>Manage Imports{importBatchCount > 0 ? ` (${importBatchCount})` : ''}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close statement drop modal"
+              className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Upload Zone + Target Account Selector */}
@@ -1243,45 +1456,226 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
               </label>
             )}
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Import into Account
-              </label>
-              <select
-                data-testid="statement-target-account-select"
-                value={targetAccountId}
-                onChange={(e) => {
-                  const nextId = e.target.value;
-                  setTargetAccountId(nextId);
-                  setImportModeManualOverride(false);
-                  const nextAcc =
-                    nextId !== AUTO_CREATE_ACCOUNT_ID
-                      ? accounts.find((a) => a.id === nextId) || null
-                      : null;
-                  const nextMode: 'credit_card' | 'checking_savings' =
-                    nextAcc && isCreditCardAccountLike(nextAcc)
-                      ? 'credit_card'
-                      : 'checking_savings';
-                  if (nextAcc) {
-                    setImportMode(nextMode);
-                    setIsCreditCardPreview(nextMode === 'credit_card');
-                  }
-                  const activeText = uploadedFileText.trim() ? uploadedFileText : rawText;
-                  if (previewItems.length > 0 && activeText.trim()) {
-                    applyLocalParseResult(activeText, nextAcc, nextAcc ? nextMode : undefined);
-                  }
-                }}
-                className="w-full px-3 py-2 text-xs bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
-              >
-                {accounts.map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    {acc.name} ({acc.institution})
-                  </option>
-                ))}
-                <option value={AUTO_CREATE_ACCOUNT_ID}>
-                  + Auto-Create Account from Imported Statement
-                </option>
-              </select>
+            {/* Explicit Destination Account Picker */}
+            <div className="p-3 rounded-lg bg-slate-50/90 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                  Destination Account
+                </span>
+                <div className="inline-flex rounded-md bg-slate-200/70 dark:bg-[#111A2E] p-0.5 text-[11px]">
+                  <button
+                    type="button"
+                    data-testid="dest-mode-existing-btn"
+                    disabled={accounts.length === 0}
+                    onClick={() => {
+                      setDestinationManualOverride(true);
+                      setDestinationMode('existing');
+                      if (!targetAccountId || targetAccountId === AUTO_CREATE_ACCOUNT_ID) {
+                        setTargetAccountId(accounts[0]?.id || AUTO_CREATE_ACCOUNT_ID);
+                      }
+                    }}
+                    className={`px-2 py-1 rounded font-semibold transition-colors cursor-pointer disabled:opacity-40 ${
+                      destinationMode === 'existing'
+                        ? 'bg-white dark:bg-[#1E293B] text-[#00A86B] dark:text-[#10B981] shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    Existing Account
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="dest-mode-create-btn"
+                    onClick={() => {
+                      setDestinationManualOverride(true);
+                      setDestinationMode('create');
+                      setTargetAccountId(AUTO_CREATE_ACCOUNT_ID);
+                    }}
+                    className={`px-2 py-1 rounded font-semibold transition-colors cursor-pointer ${
+                      destinationMode === 'create'
+                        ? 'bg-white dark:bg-[#1E293B] text-[#00A86B] dark:text-[#10B981] shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-400'
+                    }`}
+                  >
+                    + Create New
+                  </button>
+                </div>
+              </div>
+
+              {destinationMode === 'existing' && accounts.length > 0 ? (
+                <div className="flex items-center gap-2">
+                  <InstitutionLogo
+                    institutionId={selectedAccount?.institutionId}
+                    institutionName={selectedAccount?.institution}
+                    accountName={selectedAccount?.name}
+                    accountType={selectedAccount?.type}
+                    accountSubtype={selectedAccount?.subtype}
+                    size={26}
+                  />
+                  <select
+                    data-testid="statement-target-account-select"
+                    value={targetAccountId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setDestinationManualOverride(true);
+                      setTargetAccountId(nextId);
+                      setImportModeManualOverride(false);
+                      const nextAcc = accounts.find((a) => a.id === nextId) || null;
+                      const nextMode: 'credit_card' | 'checking_savings' =
+                        nextAcc && isCreditCardAccountLike(nextAcc)
+                          ? 'credit_card'
+                          : 'checking_savings';
+                      if (nextAcc) {
+                        setImportMode(nextMode);
+                        setIsCreditCardPreview(nextMode === 'credit_card');
+                      }
+                      const activeText = uploadedFileText.trim() ? uploadedFileText : rawText;
+                      if (previewItems.length > 0 && activeText.trim()) {
+                        applyLocalParseResult(activeText, nextAcc, nextAcc ? nextMode : undefined);
+                      }
+                    }}
+                    className="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
+                  >
+                    {cashAccounts.length > 0 && (
+                      <optgroup label="Cash (Checking / Savings)">
+                        {cashAccounts.map((acc) => (
+                          <option key={acc.id} value={acc.id}>
+                            {acc.name} ({acc.institution})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {creditAccounts.length > 0 && (
+                      <optgroup label="Credit Cards">
+                        {creditAccounts.map((acc) => (
+                          <option key={acc.id} value={acc.id}>
+                            {acc.name} ({acc.institution})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {investmentAccounts.length > 0 && (
+                      <optgroup label="Investments">
+                        {investmentAccounts.map((acc) => (
+                          <option key={acc.id} value={acc.id}>
+                            {acc.name} ({acc.institution})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
+                </div>
+              ) : (
+                <div className="space-y-2" data-testid="create-new-import-account-panel">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      Institution
+                    </label>
+                    <InstitutionPickerDropdown
+                      value={newInstitutionId}
+                      onChange={(instId) => {
+                        setDestinationManualOverride(true);
+                        setNewInstitutionId(instId);
+                        const instDef = resolveInstitutionDefinition(instId);
+                        if (instDef.defaultAccountType === 'credit') {
+                          setNewAccountCategory('credit_card');
+                          setImportMode('credit_card');
+                        } else if (instDef.defaultAccountType === 'investment') {
+                          setNewAccountCategory('investment');
+                          setImportMode('checking_savings');
+                        } else if (instDef.defaultSubtype === 'savings') {
+                          setNewAccountCategory('savings');
+                          setImportMode('checking_savings');
+                        }
+                        if (!newAccountNameEdited && instDef.category !== 'generic') {
+                          const label =
+                            instDef.defaultAccountType === 'credit'
+                              ? 'Credit Card'
+                              : instDef.defaultAccountType === 'investment'
+                                ? 'Brokerage'
+                                : instDef.defaultSubtype === 'savings'
+                                  ? 'Savings'
+                                  : 'Checking';
+                          setNewAccountName(
+                            `${instDef.shortName} ${label}${newAccountMask ? ` ••${newAccountMask}` : ''}`
+                          );
+                        }
+                      }}
+                      accountTypeHint={getNewAccountTypeTuple().type}
+                      accountSubtypeHint={getNewAccountTypeTuple().subtype}
+                      testId="import-new-institution-picker"
+                      compact
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-12 gap-2">
+                    <div className="col-span-8">
+                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                        Account Name
+                      </label>
+                      <input
+                        type="text"
+                        data-testid="import-new-account-name-input"
+                        value={newAccountName}
+                        onChange={(e) => {
+                          setDestinationManualOverride(true);
+                          setNewAccountNameEdited(true);
+                          setNewAccountName(e.target.value);
+                        }}
+                        placeholder="e.g. Amex Gold"
+                        className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                    <div className="col-span-4">
+                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                        Last 4 (opt.)
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={4}
+                        data-testid="import-new-account-mask-input"
+                        value={newAccountMask}
+                        onChange={(e) =>
+                          setNewAccountMask(e.target.value.replace(/\D/g, '').slice(0, 4))
+                        }
+                        placeholder="1234"
+                        className="w-full px-2 py-1.5 text-xs font-mono bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-slate-900 dark:text-slate-100"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
+                      Account Type
+                    </label>
+                    <select
+                      data-testid="import-new-account-type-select"
+                      value={newAccountCategory}
+                      onChange={(e) => {
+                        const nextCat = e.target.value as
+                          | 'checking'
+                          | 'savings'
+                          | 'credit_card'
+                          | 'investment';
+                        setDestinationManualOverride(true);
+                        setNewAccountCategory(nextCat);
+                        const nextMode = nextCat === 'credit_card' ? 'credit_card' : 'checking_savings';
+                        setImportMode(nextMode);
+                        setIsCreditCardPreview(nextCat === 'credit_card');
+                        const activeText = uploadedFileText.trim() ? uploadedFileText : rawText;
+                        if (previewItems.length > 0 && activeText.trim()) {
+                          applyLocalParseResult(activeText, null, nextMode);
+                        }
+                      }}
+                      className="w-full px-2.5 py-1.5 text-xs font-semibold bg-white dark:bg-[#111A2E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-slate-900 dark:text-slate-100"
+                    >
+                      <option value="checking">Checking</option>
+                      <option value="savings">Savings</option>
+                      <option value="credit_card">Credit Card (Debt / Liability)</option>
+                      <option value="investment">Investment / Brokerage</option>
+                    </select>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div>
@@ -1317,6 +1711,11 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                   Checking / Savings
                 </button>
               </div>
+              {importMode === 'credit_card' && (
+                <p className="mt-1 text-[10px] text-amber-700 dark:text-amber-400 font-medium">
+                  Credit Card mode: charges add to card debt; refunds &amp; payments reduce debt.
+                </p>
+              )}
             </div>
           </div>
 
@@ -1497,6 +1896,69 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                   : 'Scanned for duplicates (±1 day + Amount + Merchant)'}
               </div>
             </div>
+
+            {/* Destination Account Verification Banner */}
+            {(() => {
+              const previewAccSpec =
+                destinationMode === 'existing' && selectedAccount
+                  ? {
+                      name: selectedAccount.name,
+                      institutionId: selectedAccount.institutionId,
+                      institution: selectedAccount.institution,
+                      type: selectedAccount.type,
+                      subtype: selectedAccount.subtype,
+                      isNew: false,
+                    }
+                  : (() => {
+                      const spec = buildNewAccountSpec();
+                      return spec
+                        ? {
+                            name: spec.name,
+                            institutionId: spec.institutionId,
+                            institution: spec.institution,
+                            type: spec.type,
+                            subtype: spec.subtype,
+                            isNew: true,
+                          }
+                        : null;
+                    })();
+              if (!previewAccSpec) return null;
+              return (
+                <div
+                  data-testid="import-preview-destination-banner"
+                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/60 text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <InstitutionLogo
+                      institutionId={previewAccSpec.institutionId}
+                      institutionName={previewAccSpec.institution}
+                      accountName={previewAccSpec.name}
+                      accountType={previewAccSpec.type}
+                      accountSubtype={previewAccSpec.subtype}
+                      size={22}
+                    />
+                    <span className="text-slate-600 dark:text-slate-300">Importing into:</span>
+                    <span className="font-bold text-[#0F172A] dark:text-slate-100 truncate">
+                      {previewAccSpec.name}
+                    </span>
+                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white dark:bg-[#111A2E] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-[#1E293B]">
+                      {previewAccSpec.type === 'credit'
+                        ? 'Credit Card (Debt)'
+                        : previewAccSpec.type === 'investment'
+                          ? 'Investment'
+                          : previewAccSpec.subtype === 'savings'
+                            ? 'Savings'
+                            : 'Checking'}
+                    </span>
+                    {previewAccSpec.isNew && (
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#00A86B] text-white">
+                        New Account
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Credit Card / Import Role Summary Bar + One-Click Flip Charges <-> Refunds Button */}
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] text-xs">

@@ -23,6 +23,7 @@ import {
   Calendar,
   MoreHorizontal,
   CheckCircle2,
+  Layers,
 } from 'lucide-react';
 import {
   Account,
@@ -50,6 +51,7 @@ import {
 } from '../utils/financeEngine';
 import { CURRENT_MONTH_PREFIX } from '../utils/demoData';
 import { formatCurrency } from './OverviewTab';
+import { InstitutionLogo } from './InstitutionLogo';
 
 function resolveDefaultTransactionsMonth(transactions: Transaction[]): string {
   const hasCurrent = transactions.some(
@@ -75,7 +77,10 @@ interface TransactionsTabProps {
   rules: MerchantRule[];
   properties?: PropertyAsset[];
   subscriptions?: MembershipSubscription[];
+  importBatchCount?: number;
   initialPropertyFilter?: string;
+  initialCategoryFilter?: string;
+  initialMonthFilter?: string | null;
   dismissedDuplicatePairs?: string[];
   onUpdateTransaction: (
     updated: Transaction,
@@ -83,7 +88,10 @@ interface TransactionsTabProps {
     subscriptionOpts?: { billingCycle: SubscriptionBillingCycle; nextRenewalDate: string }
   ) => void;
   onDeleteTransaction?: (txId: string) => void;
+  onBulkDeleteTransactions?: (txIds: string[]) => void;
+  onBulkMoveAccount?: (txIds: string[], targetAccountId: string) => void;
   onBulkRecategorize: (txIds: string[], newCategory: string, createRules: boolean) => void;
+  onOpenManageImports?: () => void;
   onAddTransaction: (
     tx: Omit<Transaction, 'id'>,
     subscriptionOpts?: { billingCycle: SubscriptionBillingCycle; nextRenewalDate: string }
@@ -107,11 +115,17 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   rules,
   properties = [],
   subscriptions = [],
+  importBatchCount = 0,
   initialPropertyFilter = 'ALL',
+  initialCategoryFilter = 'ALL',
+  initialMonthFilter = null,
   dismissedDuplicatePairs = [],
   onUpdateTransaction,
   onDeleteTransaction,
+  onBulkDeleteTransactions,
+  onBulkMoveAccount,
   onBulkRecategorize,
+  onOpenManageImports,
   onAddTransaction,
   onTrackAsSubscription,
   onUntrackSubscription,
@@ -121,17 +135,21 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   onMergeAllExactDuplicates,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [categoryFilter, setCategoryFilter] = useState(initialCategoryFilter || 'ALL');
   const [accountFilter, setAccountFilter] = useState('ALL');
   const [propertyFilter, setPropertyFilter] = useState(initialPropertyFilter || 'ALL');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkCategory, setBulkCategory] = useState(categories[0] || 'Dining Out');
   const [bulkCreateRules, setBulkCreateRules] = useState(false);
+  const [bulkMoveAccountId, setBulkMoveAccountId] = useState(accounts[0]?.id || '');
+  const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false);
 
   // Month-by-Month View state (defaults to CURRENT_MONTH_PREFIX if populated, else latest month with transactions)
   const userHasManuallySelectedMonthRef = useRef(false);
   const [selectedMonth, setSelectedMonth] = useState<string>(() =>
-    resolveDefaultTransactionsMonth(transactions)
+    initialMonthFilter && /^\d{4}-\d{2}$/.test(initialMonthFilter)
+      ? initialMonthFilter
+      : resolveDefaultTransactionsMonth(transactions)
   );
   const [viewAllMonths, setViewAllMonths] = useState(false);
   const [searchAcrossAllMonths, setSearchAcrossAllMonths] = useState(false);
@@ -159,6 +177,20 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       setPropertyFilter(initialPropertyFilter);
     }
   }, [initialPropertyFilter]);
+
+  useEffect(() => {
+    if (initialCategoryFilter) {
+      setCategoryFilter(initialCategoryFilter);
+    }
+  }, [initialCategoryFilter]);
+
+  useEffect(() => {
+    if (initialMonthFilter && /^\d{4}-\d{2}$/.test(initialMonthFilter)) {
+      userHasManuallySelectedMonthRef.current = true;
+      setSelectedMonth(initialMonthFilter);
+      setViewAllMonths(false);
+    }
+  }, [initialMonthFilter]);
 
   // Duplicate Review & Merge modal state
   const [showDuplicateReviewModal, setShowDuplicateReviewModal] = useState(false);
@@ -973,19 +1005,34 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               ))}
             </select>
 
-            <select
-              aria-label="Filter by account"
-              value={accountFilter}
-              onChange={(e) => setAccountFilter(e.target.value)}
-              className="min-w-0 flex-1 sm:flex-initial max-w-full px-2.5 py-2 text-xs font-medium bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-md text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
-            >
-              <option value="ALL">All Accounts</option>
-              {accounts.map((acc) => (
-                <option key={acc.id} value={acc.id}>
-                  {acc.name}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-1.5 min-w-0 flex-1 sm:flex-initial max-w-full">
+              {accountFilter !== 'ALL' && (() => {
+                const filterAcc = accounts.find((a) => a.id === accountFilter);
+                return filterAcc ? (
+                  <InstitutionLogo
+                    institutionId={filterAcc.institutionId}
+                    institutionName={filterAcc.institution}
+                    accountName={filterAcc.name}
+                    accountType={filterAcc.type}
+                    accountSubtype={filterAcc.subtype}
+                    size={18}
+                  />
+                ) : null;
+              })()}
+              <select
+                aria-label="Filter by account"
+                value={accountFilter}
+                onChange={(e) => setAccountFilter(e.target.value)}
+                className="min-w-0 flex-1 sm:flex-initial max-w-full px-2.5 py-2 text-xs font-medium bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-md text-slate-700 dark:text-zinc-200 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
+              >
+                <option value="ALL">All Accounts</option>
+                {accounts.map((acc) => (
+                  <option key={acc.id} value={acc.id}>
+                    {acc.name}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             {properties.length > 0 && (
               <select
@@ -1005,31 +1052,59 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowAddModal(true)}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Add Transaction
-        </button>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          {onOpenManageImports && (
+            <button
+              type="button"
+              data-testid="tx-manage-imports-btn"
+              onClick={onOpenManageImports}
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-zinc-200 bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:border-[#00A86B] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Layers className="w-3.5 h-3.5 text-[#00A86B]" />
+              <span>Manage Imports{importBatchCount > 0 ? ` (${importBatchCount})` : ''}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowAddModal(true)}
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add Transaction
+          </button>
+        </div>
       </div>
 
-      {/* Bulk Recategorization Bar when items are selected */}
+      {/* Bulk Actions Bar when 1+ items are selected */}
       {selectedIds.length > 0 && (
-        <div className="bg-emerald-50/90 dark:bg-zinc-900 border border-[#00A86B]/40 dark:border-[#00FF88]/40 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-4">
+        <div
+          data-testid="tx-bulk-actions-bar"
+          className="bg-emerald-50/90 dark:bg-zinc-900 border border-[#00A86B]/40 dark:border-[#00FF88]/40 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+        >
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-zinc-100">
             <CheckSquare className="w-4 h-4 text-[#00A86B] dark:text-[#00FF88]" />
-            <span>{selectedIds.length} transactions selected</span>
+            <span>{selectedIds.length} selected</span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="text-xs text-slate-600 dark:text-zinc-300 flex items-center gap-2">
-              <span>Bulk set category:</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {onBulkDeleteTransactions && (
+              <button
+                type="button"
+                data-testid="tx-bulk-delete-btn"
+                onClick={() => setShowBulkDeleteConfirm(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete Selected ({selectedIds.length})</span>
+              </button>
+            )}
+
+            <div className="flex flex-wrap items-center gap-1.5">
               <select
+                aria-label="Bulk change category"
                 value={bulkCategory}
                 onChange={(e) => setBulkCategory(e.target.value)}
-                className="px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-zinc-950 border border-slate-300 dark:border-zinc-700 rounded text-slate-900 dark:text-zinc-100"
+                className="px-2 py-1.5 text-xs font-medium bg-white dark:bg-zinc-950 border border-slate-300 dark:border-zinc-700 rounded text-slate-900 dark:text-zinc-100"
               >
                 {categories.map((cat) => (
                   <option key={cat} value={cat}>
@@ -1037,24 +1112,62 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   </option>
                 ))}
               </select>
-            </label>
 
-            <label className="text-xs text-slate-700 dark:text-zinc-300 flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={bulkCreateRules}
-                onChange={(e) => setBulkCreateRules(e.target.checked)}
-                className="rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
-              />
-              <span>Create Merchant Rules for selected</span>
-            </label>
+              <label className="text-xs text-slate-700 dark:text-zinc-300 flex items-center gap-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={bulkCreateRules}
+                  onChange={(e) => setBulkCreateRules(e.target.checked)}
+                  className="rounded border-slate-300 text-[#00A86B] focus:ring-[#00A86B]"
+                />
+                <span>Rule</span>
+              </label>
+
+              <button
+                type="button"
+                onClick={handleApplyBulkRecategorize}
+                className="px-2.5 py-1.5 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Change Category
+              </button>
+            </div>
+
+            {onBulkMoveAccount && accounts.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                <select
+                  aria-label="Bulk move account"
+                  value={bulkMoveAccountId || accounts[0].id}
+                  onChange={(e) => setBulkMoveAccountId(e.target.value)}
+                  className="px-2 py-1.5 text-xs font-medium bg-white dark:bg-zinc-950 border border-slate-300 dark:border-zinc-700 rounded text-slate-900 dark:text-zinc-100 max-w-[160px]"
+                >
+                  {accounts.map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      {acc.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  data-testid="tx-bulk-move-account-btn"
+                  onClick={() => {
+                    const targetId = bulkMoveAccountId || accounts[0]?.id;
+                    if (!targetId) return;
+                    onBulkMoveAccount(selectedIds, targetId);
+                    setSelectedIds([]);
+                  }}
+                  className="px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-200 bg-white dark:bg-zinc-950 border border-slate-300 dark:border-zinc-700 hover:border-[#00A86B] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Move to Account
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
-              onClick={handleApplyBulkRecategorize}
-              className="px-3 py-1.5 text-xs font-semibold text-white bg-[#00A86B] hover:bg-[#008f5a] rounded transition-colors whitespace-nowrap shrink-0"
+              onClick={() => setSelectedIds([])}
+              className="px-2 py-1.5 text-xs font-medium text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-100 cursor-pointer"
             >
-              Apply to {selectedIds.length}
+              Clear Selection
             </button>
           </div>
         </div>
@@ -1423,10 +1536,25 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         </div>
                       </td>
                       <td
-                        className="py-2.5 px-2.5 text-xs text-slate-600 dark:text-zinc-400 truncate"
+                        className="py-2.5 px-2.5 text-xs text-slate-600 dark:text-zinc-400 min-w-0"
                         title={tx.accountName}
                       >
-                        {tx.accountName}
+                        {(() => {
+                          const acc = accounts.find((a) => a.id === tx.accountId);
+                          return (
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <InstitutionLogo
+                                institutionId={acc?.institutionId}
+                                institutionName={acc?.institution}
+                                accountName={acc?.name || tx.accountName}
+                                accountType={acc?.type}
+                                accountSubtype={acc?.subtype}
+                                size={16}
+                              />
+                              <span className="truncate">{tx.accountName}</span>
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="py-2.5 px-2.5 text-right tabular-nums whitespace-nowrap">
                         {isEditing ? (
@@ -1572,8 +1700,23 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         <div className="font-semibold text-sm text-slate-900 dark:text-zinc-100 truncate">
                           {tx.cleanMerchant}
                         </div>
-                        <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 truncate">
-                          {tx.date} • {tx.accountName}
+                        <div className="flex items-center gap-1.5 text-[11px] font-mono text-slate-500 dark:text-zinc-400 min-w-0 mt-0.5">
+                          <span>{tx.date}</span>
+                          <span>•</span>
+                          {(() => {
+                            const acc = accounts.find((a) => a.id === tx.accountId);
+                            return (
+                              <InstitutionLogo
+                                institutionId={acc?.institutionId}
+                                institutionName={acc?.institution}
+                                accountName={acc?.name || tx.accountName}
+                                accountType={acc?.type}
+                                accountSubtype={acc?.subtype}
+                                size={14}
+                              />
+                            );
+                          })()}
+                          <span className="truncate">{tx.accountName}</span>
                         </div>
                       </div>
                       <div
@@ -2900,6 +3043,65 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 className="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-md transition-colors cursor-pointer"
               >
                 Delete Transaction
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Delete Selected Transactions Confirmation Modal */}
+      {showBulkDeleteConfirm && selectedIds.length > 0 && (
+        <div
+          className="modal-backdrop-enter fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          data-testid="bulk-delete-tx-confirm-modal"
+        >
+          <div className="modal-scale-fade-enter bg-white dark:bg-zinc-950 border border-rose-200 dark:border-rose-900/60 rounded-lg max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 inline-flex items-center justify-center shrink-0">
+                  <Trash2 className="w-4 h-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+                    Delete {selectedIds.length} Selected{' '}
+                    {selectedIds.length === 1 ? 'Transaction' : 'Transactions'}?
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    Account balances and budgets will immediately recalculate.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBulkDeleteConfirm(false)}
+                aria-label="Close bulk delete confirmation"
+                className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowBulkDeleteConfirm(false)}
+                className="px-3.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-bulk-delete-tx-btn"
+                onClick={() => {
+                  onBulkDeleteTransactions?.(selectedIds);
+                  setSelectedIds([]);
+                  setShowBulkDeleteConfirm(false);
+                }}
+                className="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-md transition-colors cursor-pointer"
+              >
+                Delete {selectedIds.length} Transactions
               </button>
             </div>
           </div>

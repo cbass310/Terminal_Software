@@ -117,6 +117,7 @@ interface BudgetsTabProps {
     options?: AddBudgetCategoryOptions
   ) => void;
   onUpdateTransaction?: (updated: Transaction, createRule?: boolean) => void;
+  onJumpToTransactions?: (category: string, month: string) => void;
   retroDark: boolean;
 }
 
@@ -277,6 +278,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
   onRestoreHiddenCategory,
   onAddBudgetCategory,
   onUpdateTransaction,
+  onJumpToTransactions,
   retroDark,
 }) => {
   const [selectedMonthPrefix, setSelectedMonthPrefix] = useState<string>(CURRENT_MONTH_PREFIX);
@@ -2286,9 +2288,27 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                                     <div className="text-sm font-bold text-[#0F172A] dark:text-slate-100 truncate">
                                       {unb.category}
                                     </div>
-                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                                      {unb.group} · {unb.transactions.length}{' '}
-                                      {unb.transactions.length === 1 ? 'tx' : 'txs'}
+                                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate flex items-center gap-1">
+                                      <span>{unb.group} ·</span>
+                                      {onJumpToTransactions ? (
+                                        <button
+                                          type="button"
+                                          data-testid={`unbudgeted-jump-tx-${unb.category}`}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            onJumpToTransactions(unb.category, selectedMonthPrefix);
+                                          }}
+                                          className="font-semibold text-[#00A86B] dark:text-[#10B981] hover:underline cursor-pointer"
+                                        >
+                                          {unb.transactions.length}{' '}
+                                          {unb.transactions.length === 1 ? 'tx' : 'txs'} →
+                                        </button>
+                                      ) : (
+                                        <span>
+                                          {unb.transactions.length}{' '}
+                                          {unb.transactions.length === 1 ? 'tx' : 'txs'}
+                                        </span>
+                                      )}
                                     </div>
                                   </div>
                                 </div>
@@ -2356,8 +2376,7 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                                 </div>
 
                                 <div className="flex items-center justify-between gap-2 text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                                  <div onClick={(e) => e.stopPropagation()}>
-                                    <span>Planned: </span>
+                                  <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -2377,6 +2396,17 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
                                     >
                                       + Set Budget
                                     </button>
+                                    {onJumpToTransactions && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onJumpToTransactions(unb.category, selectedMonthPrefix)
+                                        }
+                                        className="font-semibold text-slate-600 dark:text-slate-300 hover:text-[#00A86B] hover:underline"
+                                      >
+                                        {unb.transactions.length} txs →
+                                      </button>
+                                    )}
                                   </div>
                                   <div>
                                     <span>Actual: </span>
@@ -3345,16 +3375,32 @@ export const BudgetsTab: React.FC<BudgetsTabProps> = ({
 
             {/* Matching Transactions List with Instant Recategorization & Merchant Rule Option */}
             <div className="flex-1 overflow-y-auto p-5 space-y-3">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <span>
                   {activeDrilldown.transactions.length} matching{' '}
                   {activeDrilldown.transactions.length === 1 ? 'transaction' : 'transactions'} in{' '}
                   {activeMonthOption.label}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px]">
-                  <SlidersHorizontal className="w-3 h-3" />
-                  Instant recategorize &amp; rule builder
-                </span>
+                <div className="flex items-center gap-3">
+                  {onJumpToTransactions && (
+                    <button
+                      type="button"
+                      data-testid="drilldown-jump-to-transactions-btn"
+                      onClick={() => {
+                        const targetCat = activeDrilldown.target.category;
+                        closeBudgetDrilldown();
+                        onJumpToTransactions(targetCat, selectedMonthPrefix);
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-[#00A86B] dark:text-[#10B981] hover:underline cursor-pointer"
+                    >
+                      View in Transactions →
+                    </button>
+                  )}
+                  <span className="inline-flex items-center gap-1 text-[11px]">
+                    <SlidersHorizontal className="w-3 h-3" />
+                    Instant recategorize &amp; rule builder
+                  </span>
+                </div>
               </div>
 
               {activeDrilldown.transactions.length === 0 ? (
