@@ -862,6 +862,9 @@
     let compareAbbrA = '';
     let compareAbbrB = '';
     let hasInitialized = false;
+    let dossierCopyFeedbackTimer = null;
+    let pendingDeepLinkTeam = null;
+    let deepLinkTeamHandled = false;
     let activeQuotaState = getBillingEngine().getGuestQuotaState();
 
     function escapeHtml(str) {
@@ -2746,6 +2749,123 @@
         } catch (e) {}
     }
 
+    function parseFrontOfficeDeepLinkParams(searchInput, hashInput) {
+        try {
+            let params;
+            if (searchInput && typeof searchInput.get === 'function') {
+                params = searchInput;
+            } else {
+                const raw = String(searchInput || '').trim();
+                params = new URLSearchParams(raw.startsWith('?') ? raw.slice(1) : raw);
+            }
+            const reqLeague = String(params.get('league') || '').trim().toLowerCase();
+            const league = (reqLeague === 'nba' || reqLeague === 'nfl' || reqLeague === 'nhl' || reqLeague === 'ncaab')
+                ? reqLeague
+                : null;
+            const rawTeam = String(params.get('team') || '').trim();
+            const team = rawTeam ? rawTeam.toUpperCase() : null;
+            const hashStr = String(hashInput || '').trim().toLowerCase();
+            const tabStr = String(params.get('tab') || '').trim().toLowerCase();
+            const isFrontOfficeRoute = hashStr === '#front-office' || tabStr === 'front-office' || Boolean(team);
+            return {
+                league: league,
+                team: team,
+                isFrontOfficeRoute: isFrontOfficeRoute
+            };
+        } catch (e) {
+            return { league: null, team: null, isFrontOfficeRoute: false };
+        }
+    }
+
+    function buildFrontOfficeDossierShareUrl(league, teamAbbr, baseOrigin) {
+        const safeLeague = (league && LEAGUE_CONFIG[String(league).toLowerCase()])
+            ? String(league).toLowerCase()
+            : 'nba';
+        const cleanTeam = String(teamAbbr || '').trim().toUpperCase();
+        const origin = String(baseOrigin || 'https://terminalsoftware.online').replace(/\/+$/, '');
+        return `${origin}/dashboard.html?league=${encodeURIComponent(safeLeague)}&team=${encodeURIComponent(cleanTeam)}#front-office`;
+    }
+
+    function syncFrontOfficeDossierUrl(league, teamAbbr) {
+        try {
+            if (typeof window === 'undefined' || !window.history || typeof window.history.replaceState !== 'function') return;
+            if (!document.getElementById('view-front-office')) return;
+            const url = new URL(window.location.href);
+            if (teamAbbr) {
+                const safeLeague = (league && LEAGUE_CONFIG[String(league).toLowerCase()])
+                    ? String(league).toLowerCase()
+                    : activeLeague;
+                url.searchParams.set('league', safeLeague);
+                url.searchParams.set('team', String(teamAbbr).trim().toUpperCase());
+                url.hash = '#front-office';
+            } else {
+                url.searchParams.delete('team');
+            }
+            window.history.replaceState(null, '', url.pathname + (url.search || '') + (url.hash || ''));
+        } catch (e) {}
+    }
+
+    function resolveDeepLinkTeamMatch(league, rawTeamQuery, teamsList) {
+        const list = Array.isArray(teamsList) ? teamsList : [];
+        const raw = String(rawTeamQuery || '').trim();
+        if (!raw || list.length === 0) return null;
+        const canonical = canonicalizeTeamAbbr(league, raw);
+        const upperRaw = raw.toUpperCase();
+        return (
+            list.find(function (t) { return String(t.team_abbr || '').toUpperCase() === canonical; }) ||
+            list.find(function (t) { return String(t.team_abbr || '').toUpperCase() === upperRaw; }) ||
+            list.find(function (t) { return String(t.team_name || '').toLowerCase() === raw.toLowerCase(); }) ||
+            null
+        );
+    }
+
+    function resetDossierCopyBtnVisual(btn) {
+        if (!btn) return;
+        btn.textContent = '🔗 COPY LINK';
+        btn.classList.remove('border-neon/60', 'text-neon', 'bg-neon/15');
+        btn.classList.add('border-white/15', 'text-slate-300', 'bg-white/5');
+    }
+
+    function copyTeamDossierLink() {
+        if (!selectedTeam) return;
+        const league = selectedTeam.league || activeLeague || 'nba';
+        const url = buildFrontOfficeDossierShareUrl(league, selectedTeam.team_abbr);
+        const btn = document.getElementById('dossier-copy-link-btn');
+        const showCopied = function () {
+            if (!btn) return;
+            if (dossierCopyFeedbackTimer) {
+                clearTimeout(dossierCopyFeedbackTimer);
+                dossierCopyFeedbackTimer = null;
+            }
+            btn.textContent = '✓ LINK COPIED';
+            btn.classList.add('border-neon/60', 'text-neon', 'bg-neon/15');
+            btn.classList.remove('border-white/15', 'text-slate-300', 'bg-white/5');
+            dossierCopyFeedbackTimer = setTimeout(function () {
+                resetDossierCopyBtnVisual(document.getElementById('dossier-copy-link-btn'));
+                dossierCopyFeedbackTimer = null;
+            }, 2000);
+        };
+        const fallbackCopy = function () {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = url;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            } catch (e) {}
+            showCopied();
+        };
+        if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+            navigator.clipboard.writeText(url).then(showCopied).catch(fallbackCopy);
+        } else {
+            fallbackCopy();
+        }
+    }
+
     // ============================================================
     // DOSSIER MODAL & OPERATOR GATING
     // ============================================================
@@ -2969,8 +3089,14 @@
         if (aiInput) aiInput.value = '';
 
         const scrollBody = document.getElementById('dossier-scroll-body');
+        if (dossierCopyFeedbackTimer) {
+            clearTimeout(dossierCopyFeedbackTimer);
+            dossierCopyFeedbackTimer = null;
+        }
+        resetDossierCopyBtnVisual(document.getElementById('dossier-copy-link-btn'));
         renderDossierOutlookSection(team);
         updateQuotaUI();
+        syncFrontOfficeDossierUrl(team.league || activeLeague, team.team_abbr);
 
         if (modal && panel) {
             document.body.style.overflow = 'hidden';
@@ -2988,6 +3114,7 @@
         const panel = document.getElementById('nba-dossier-panel');
         if (!modal || !panel) return;
         selectedTeam = null;
+        syncFrontOfficeDossierUrl(null, null);
         modal.classList.add('opacity-0');
         panel.classList.add('translate-x-full');
         setTimeout(function () {
@@ -4541,28 +4668,54 @@
         const grid = document.getElementById('nba-teams-grid');
         if (!grid) return;
 
+        const deepLink = parseFrontOfficeDeepLinkParams(window.location.search, window.location.hash);
+        if (!deepLinkTeamHandled && deepLink.team) {
+            pendingDeepLinkTeam = {
+                league: deepLink.league || activeLeague || 'nba',
+                team: deepLink.team
+            };
+        }
+
         if (!hasInitialized) {
             hasInitialized = true;
             handlePostCheckoutUpgradeBanner();
-            try {
-                const urlParams = new URLSearchParams(window.location.search);
-                const reqLeague = String(urlParams.get('league') || '').toLowerCase();
-                if (reqLeague === 'nfl' || reqLeague === 'nhl' || reqLeague === 'ncaab') {
-                    activeLeague = reqLeague;
-                }
-            } catch (e) {}
+            if (deepLink.league) {
+                activeLeague = deepLink.league;
+            }
             ensureCompareModalContainer();
             syncLeagueChromeUI();
             syncFilterButtonStyles();
             bindEvents();
+        } else if (deepLink.league && deepLink.league !== activeLeague && !deepLinkTeamHandled) {
+            activeLeague = deepLink.league;
+            syncLeagueChromeUI();
+            syncFilterButtonStyles();
         }
+
         updateQuotaUI();
         detectNbaQuotaTier();
-        loadLeagueOutlooks(activeLeague, false);
+        loadLeagueOutlooks(activeLeague, false).then(function (loadedTeams) {
+            if (!deepLinkTeamHandled && pendingDeepLinkTeam) {
+                const targetLeague = pendingDeepLinkTeam.league || activeLeague;
+                const reqTeam = pendingDeepLinkTeam.team;
+                if (targetLeague === activeLeague) {
+                    const match = resolveDeepLinkTeamMatch(targetLeague, reqTeam, loadedTeams || allTeams);
+                    deepLinkTeamHandled = true;
+                    pendingDeepLinkTeam = null;
+                    if (match) {
+                        setFrontOfficeSubView('teams');
+                        openTeamDossier(match.team_abbr);
+                    }
+                }
+            }
+        });
     }
 
     const frontOfficeHelpers = {
         canonicalizeTeamAbbr: canonicalizeTeamAbbr,
+        parseFrontOfficeDeepLinkParams: parseFrontOfficeDeepLinkParams,
+        buildFrontOfficeDossierShareUrl: buildFrontOfficeDossierShareUrl,
+        resolveDeepLinkTeamMatch: resolveDeepLinkTeamMatch,
         getLiveSlateEntry: getLiveSlateEntry,
         parseKeyMetricsData: parseKeyMetricsData,
         buildTeamContextPrompt: buildTeamContextPrompt,
@@ -4599,6 +4752,7 @@
         window.initNbaFrontOffice = initNbaFrontOffice;
         window.openNbaTeamDossier = openTeamDossier;
         window.closeNbaTeamDossier = closeTeamDossier;
+        window.copyFrontOfficeDossierLink = copyTeamDossierLink;
         window.openFrontOfficeDossier = openFrontOfficeDossier;
         window.openFrontOfficeCompare = openFrontOfficeCompare;
         window.closeFrontOfficeCompare = closeMatchupComparator;
@@ -4611,8 +4765,15 @@
 
     if (typeof document !== 'undefined') {
         document.addEventListener('DOMContentLoaded', function () {
+            const deepLink = parseFrontOfficeDeepLinkParams(window.location.search, window.location.hash);
             if (document.body && document.body.getAttribute('data-nba-autoload') === 'true') {
                 initNbaFrontOffice();
+            } else if (deepLink.isFrontOfficeRoute && document.getElementById('view-front-office')) {
+                if (typeof window.switchTab === 'function') {
+                    window.switchTab('front-office');
+                } else {
+                    initNbaFrontOffice();
+                }
             }
         });
     }

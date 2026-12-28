@@ -1160,9 +1160,14 @@
                             <h2 id="dossier-team-name" class="font-impact text-xl sm:text-2xl font-black uppercase tracking-wide text-white truncate mt-1"></h2>
                         </div>
                     </div>
-                    <button type="button" id="close-dossier-btn" class="shrink-0 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl p-2 transition-colors cursor-pointer" aria-label="Close Team Dossier">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
-                    </button>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" id="dossier-copy-link-btn" onclick="if(typeof window.copyFrontOfficeDossierLink === 'function') window.copyFrontOfficeDossierLink();" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/50 text-slate-300 hover:text-cyanAccent font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap" aria-label="Copy Team Dossier Link">
+                            🔗 COPY LINK
+                        </button>
+                        <button type="button" id="close-dossier-btn" class="shrink-0 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl p-2 transition-colors cursor-pointer" aria-label="Close Team Dossier">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
                 </div>
                 <div id="dossier-verdict-flip-strip" class="hidden"></div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -1358,11 +1363,11 @@
 
     <script src="assets/js/player-prop-lab.js?v=3"></script>
     <script src="assets/js/matchup-simulator.js?v=1"></script>
-    <script src="assets/js/nba-front-office.js?v=4"></script>
+    <script src="assets/js/nba-front-office.js?v=5"></script>
     <script src="assets/js/broadcast-studio.js?v=9"></script>
     <script src="assets/js/live-odds.js"></script>
-    <script src="assets/js/live-bridge.js?v=recap-3"></script>
-    <script src="assets/js/sports.js?v=deeplink-1"></script>
+    <script src="assets/js/live-bridge.js?v=recap-4"></script>
+    <script src="assets/js/sports.js?v=deeplink-2"></script>
     <script src="assets/js/dfs-premium.js"></script>
     <script src="assets/js/arb-premium.js"></script>
     <script src="assets/js/intel.js"></script>

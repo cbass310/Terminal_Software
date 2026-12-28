@@ -1608,7 +1608,7 @@ function getInitialSportsTab() {
         const hash = String(window.location.hash || '').toLowerCase();
         const params = new URLSearchParams(window.location.search);
         const tabParam = params.get('tab');
-        if (hash === '#front-office' || String(tabParam || '').toLowerCase() === 'front-office') {
+        if (hash === '#front-office' || String(tabParam || '').toLowerCase() === 'front-office' || Boolean(params.get('team'))) {
             return 'front-office';
         }
         if (params.has('league') || params.has('game') || params.has('live')) {
@@ -1721,7 +1721,7 @@ function switchTab(target) {
         if (tabs['front-office']) tabs['front-office'].className = activeFrontOfficeClass;
         if (views['front-office']) views['front-office'].classList.remove('hidden');
         if (window.location.hash !== '#front-office') {
-            try { history.replaceState(null, '', '#front-office'); } catch (e) {}
+            try { history.replaceState(null, '', window.location.pathname + window.location.search + '#front-office'); } catch (e) {}
         }
         if (typeof window.initNbaFrontOffice === 'function') {
             window.initNbaFrontOffice();

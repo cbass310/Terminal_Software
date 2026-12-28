@@ -5926,7 +5926,11 @@ const TEMP_BRIDGE_DEFAULT = true;
         ensureBridgeLogModalExists();
 
         const initialDeepLink = parseBridgeDeepLinkParams(window.location.search);
-        const hasBridgeDeepLink = Boolean(
+        const urlParamsBoot = new URLSearchParams(window.location.search);
+        const isFrontOfficeRoute = String(window.location.hash || '').toLowerCase() === '#front-office' ||
+            Boolean(urlParamsBoot.get('team')) ||
+            String(urlParamsBoot.get('tab') || '').toLowerCase() === 'front-office';
+        const hasBridgeDeepLink = !isFrontOfficeRoute && Boolean(
             initialDeepLink.league ||
             initialDeepLink.liveOnly ||
             initialDeepLink.gameId ||
@@ -5934,7 +5938,7 @@ const TEMP_BRIDGE_DEFAULT = true;
             initialDeepLink.autoplay === 'recap'
         );
 
-        if (initialDeepLink.league) {
+        if (!isFrontOfficeRoute && initialDeepLink.league) {
             state.selectedLeague = initialDeepLink.league;
         }
         if (initialDeepLink.liveOnly) {

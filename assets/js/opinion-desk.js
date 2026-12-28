@@ -249,6 +249,28 @@
         };
     }
 
+    function parseOpinionDeepLinkParam(searchInput) {
+        try {
+            let params;
+            if (searchInput && typeof searchInput.get === 'function') {
+                params = searchInput;
+            } else {
+                const raw = String(searchInput || '').trim();
+                params = new URLSearchParams(raw.startsWith('?') ? raw.slice(1) : raw);
+            }
+            const val = String(params.get('opinion') || '').trim();
+            return val || null;
+        } catch (_e) {
+            return null;
+        }
+    }
+
+    function buildOpinionDeskShareUrl(episodeIdentifier, baseOrigin) {
+        const cleanId = String(episodeIdentifier || 'latest').trim() || 'latest';
+        const origin = String(baseOrigin || 'https://terminalsoftware.online').replace(/\/+$/, '');
+        return `${origin}/terminal-ai.html?opinion=${encodeURIComponent(cleanId)}`;
+    }
+
     // =========================================================================
     // 2. WIDGET STATE & DOM ENGINE
     // =========================================================================
@@ -265,7 +287,8 @@
         transcriptExpanded: false,
         userEmail: '',
         rafId: null,
-        lastTickMs: 0
+        lastTickMs: 0,
+        copyFeedbackTimer: null
     };
 
     function getOperatorCheckoutUrl(email) {
@@ -1045,31 +1068,78 @@
             if (chev) chev.textContent = opinionState.transcriptExpanded ? '▲ HIDE' : '▼ READ';
         };
 
+        function syncOpinionDeskUrl(episodeIdentifier) {
+            try {
+                if (typeof window === 'undefined' || !window.history || typeof window.history.replaceState !== 'function') return;
+                const url = new URL(window.location.href);
+                if (episodeIdentifier) {
+                    url.searchParams.set('opinion', String(episodeIdentifier));
+                } else {
+                    url.searchParams.delete('opinion');
+                }
+                const nextUrl = url.pathname + (url.search || '') + (url.hash || '');
+                window.history.replaceState(null, '', nextUrl);
+            } catch (_e) {}
+        }
+
         window.copyOpinionDeskLink = function () {
-            const url = `${window.location.origin}${window.location.pathname}#daily-opinion-desk`;
+            const ep = opinionState.episode;
+            const episodeId = (ep && ep.event_id) ? ep.event_id : 'latest';
+            const url = buildOpinionDeskShareUrl(episodeId);
             const btn = document.getElementById('od-copy-link-btn');
             const showCopied = () => {
                 if (!btn) return;
-                const orig = btn.textContent;
-                btn.textContent = '[ ✓ LINK COPIED ]';
-                setTimeout(() => {
-                    btn.textContent = orig || '[ 🔗 COPY LINK ]';
-                }, 1800);
+                if (opinionState.copyFeedbackTimer) {
+                    clearTimeout(opinionState.copyFeedbackTimer);
+                    opinionState.copyFeedbackTimer = null;
+                }
+                btn.textContent = '✓ EPISODE LINK COPIED';
+                btn.classList.add('border-neon/60', 'text-neon', 'bg-neon/15');
+                btn.classList.remove('border-white/15', 'text-slate-200', 'bg-white/5');
+                opinionState.copyFeedbackTimer = setTimeout(() => {
+                    const currentBtn = document.getElementById('od-copy-link-btn');
+                    if (currentBtn) {
+                        currentBtn.textContent = '[ 🔗 COPY LINK ]';
+                        currentBtn.classList.remove('border-neon/60', 'text-neon', 'bg-neon/15');
+                        currentBtn.classList.add('border-white/15', 'text-slate-200', 'bg-white/5');
+                    }
+                    opinionState.copyFeedbackTimer = null;
+                }, 2000);
+            };
+            const fallbackCopy = () => {
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = url;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                } catch (_e) {}
+                showCopied();
             };
             if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-                navigator.clipboard.writeText(url).then(showCopied).catch(showCopied);
+                navigator.clipboard.writeText(url).then(showCopied).catch(fallbackCopy);
             } else {
-                showCopied();
+                fallbackCopy();
             }
         };
 
-        window.openOpinionDeskModal = async function () {
+        window.openOpinionDeskModal = async function (requestedOpinionParam) {
             if (typeof document === 'undefined') return;
             ensureOpinionDeskStyles();
             const modal = ensureOpinionDeskModalContainer();
 
-            if (!opinionState.episode) {
-                await fetchLatestOpinionEpisode();
+            const targetParam = requestedOpinionParam ? String(requestedOpinionParam).trim() : null;
+            const needsFetch = !opinionState.episode || (
+                targetParam &&
+                targetParam.toLowerCase() !== 'latest' &&
+                opinionState.episode.event_id !== targetParam
+            );
+            if (needsFetch) {
+                await fetchOpinionEpisode(targetParam);
             }
             const ep = opinionState.episode;
             if (!ep) return;
@@ -1112,6 +1182,7 @@
             }
             opinionState.isModalOpen = true;
             document.body.style.overflow = 'hidden';
+            syncOpinionDeskUrl(ep.event_id);
         };
 
         window.closeOpinionDeskModal = function () {
@@ -1128,6 +1199,7 @@
             syncOpinionPlaybackUI();
             opinionState.isModalOpen = false;
             document.body.style.overflow = '';
+            syncOpinionDeskUrl(null);
 
             const modal = document.getElementById('opinion-desk-modal');
             if (modal) {
@@ -1188,22 +1260,42 @@
         } catch (_e) {}
     }
 
-    async function fetchLatestOpinionEpisode() {
+    async function fetchOpinionEpisode(requestedOpinionId) {
         await resolveSessionEmail();
         try {
             if (!window.db || typeof window.db.from !== 'function') {
                 return null;
             }
 
-            const { data: row, error } = await window.db
-                .from('studio_briefings')
-                .select('*')
-                .eq('vertical', 'opinion_desk')
-                .order('created_at', { ascending: false })
-                .limit(1)
-                .maybeSingle();
+            const cleanTarget = String(requestedOpinionId || '').trim();
+            let row = null;
 
-            if (error || !row) {
+            if (cleanTarget && cleanTarget.toLowerCase() !== 'latest') {
+                const specificRes = await window.db
+                    .from('studio_briefings')
+                    .select('*')
+                    .eq('vertical', 'opinion_desk')
+                    .eq('event_id', cleanTarget)
+                    .maybeSingle();
+                if (!specificRes.error && specificRes.data) {
+                    row = specificRes.data;
+                }
+            }
+
+            if (!row) {
+                const latestRes = await window.db
+                    .from('studio_briefings')
+                    .select('*')
+                    .eq('vertical', 'opinion_desk')
+                    .order('created_at', { ascending: false })
+                    .limit(1)
+                    .maybeSingle();
+                if (!latestRes.error && latestRes.data) {
+                    row = latestRes.data;
+                }
+            }
+
+            if (!row) {
                 return null;
             }
 
@@ -1223,12 +1315,18 @@
         }
     }
 
+    async function fetchLatestOpinionEpisode() {
+        return fetchOpinionEpisode('latest');
+    }
+
     async function fetchAndInitOpinionDesk() {
         if (typeof document === 'undefined') return;
 
         // Pre-populate #query-input cleanly if arriving with ?q= (e.g. from index.html Opinion Desk CTA)
+        let opinionParam = null;
         try {
             const params = new URLSearchParams(window.location.search);
+            opinionParam = parseOpinionDeepLinkParam(params);
             const prefillQ = params.get('q');
             const queryInput = document.getElementById('query-input');
             if (prefillQ && queryInput && !queryInput.value) {
@@ -1238,9 +1336,9 @@
 
         const container = document.getElementById('daily-opinion-desk-container');
         const triggerBtn = document.getElementById('open-opinion-desk-btn');
-        if (!container && !triggerBtn) return;
+        if (!container && !triggerBtn && !opinionParam) return;
 
-        const episode = await fetchLatestOpinionEpisode();
+        const episode = await fetchOpinionEpisode(opinionParam);
         if (!episode) {
             if (container) container.classList.add('hidden');
             if (triggerBtn) {
@@ -1255,8 +1353,12 @@
             triggerBtn.classList.add('inline-flex');
         }
 
-        if (container) {
+        if (container && !opinionParam) {
             renderOpinionDeskWidget(container, episode);
+        }
+
+        if (opinionParam && typeof window !== 'undefined' && typeof window.openOpinionDeskModal === 'function') {
+            await window.openOpinionDeskModal(opinionParam);
         }
     }
 
@@ -1332,7 +1434,9 @@
         getOpinionCategoryBadgeStyle,
         normalizeOpinionDeskRow,
         normalizeGameOfTheDayRow,
-        getOpinionSpeakerAtTime
+        getOpinionSpeakerAtTime,
+        parseOpinionDeepLinkParam,
+        buildOpinionDeskShareUrl
     };
 
     if (typeof window !== 'undefined') {
