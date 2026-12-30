@@ -269,6 +269,40 @@
                 border-color: #7dd3fc !important;
                 color: #0369a1 !important;
             }
+            html[data-theme="light"] .prop-hitrate-row,
+            html[data-theme="light"] #prop-modal-hitrate-bar {
+                background-color: #f8fafc !important;
+                border-color: #cbd5e1 !important;
+            }
+            html[data-theme="light"] .prop-hitrate-row .prop-hit-neutral,
+            html[data-theme="light"] #prop-modal-hitrate-bar .prop-hit-neutral {
+                color: #334155 !important;
+            }
+            html[data-theme="light"] .prop-hitrate-row .prop-hit-hot,
+            html[data-theme="light"] #prop-modal-hitrate-bar .prop-hit-hot {
+                color: #047857 !important;
+            }
+            html[data-theme="light"] .prop-dot-hit {
+                background-color: #10b981 !important;
+                box-shadow: 0 0 4px rgba(16, 185, 129, 0.45) !important;
+            }
+            html[data-theme="light"] .prop-dot-miss {
+                background-color: #cbd5e1 !important;
+            }
+            html[data-theme="light"] .fo-watchlist-star-btn[data-watched="false"] {
+                background-color: #f1f5f9 !important;
+                border-color: #cbd5e1 !important;
+                color: #64748b !important;
+            }
+            html[data-theme="light"] .fo-watchlist-star-btn[data-watched="false"]:hover {
+                border-color: #d97706 !important;
+                color: #b45309 !important;
+            }
+            html[data-theme="light"] .fo-watchlist-star-btn[data-watched="true"] {
+                background-color: #fef3c7 !important;
+                border-color: #f59e0b !important;
+                color: #b45309 !important;
+            }
         `;
         document.head.appendChild(styleEl);
     }
@@ -849,6 +883,237 @@
             const db = Date.parse(b.date || '') || 0;
             return db - da;
         });
+    }
+
+    function extractPropLogStatValue(game, league) {
+        if (!game || typeof game !== 'object') return 0;
+        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        if (lg === 'nfl') return toNum(game.primary !== undefined ? game.primary : (game.yds !== undefined ? game.yds : game.pts), 0);
+        if (lg === 'nhl') return toNum(game.sog !== undefined ? game.sog : game.primary, 0);
+        return toNum(game.pts !== undefined ? game.pts : game.primary, 0);
+    }
+
+    function computeHitRates(gamelog, benchmarkLine, league) {
+        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        const line = toNum(benchmarkLine, 0);
+        let parsed = [];
+        if (Array.isArray(gamelog)) {
+            parsed = gamelog;
+        } else if (typeof gamelog === 'string' && gamelog.trim()) {
+            try {
+                const json = JSON.parse(gamelog);
+                if (Array.isArray(json)) parsed = json;
+            } catch (e) {}
+        }
+
+        const recentFirst = sortGameLogRecentFirst(parsed);
+        if (!recentFirst.length || !(line > 0)) {
+            return {
+                valid: false,
+                line: line,
+                l5Hits: 0,
+                l5Total: 0,
+                l5Pct: 0,
+                l10Hits: 0,
+                l10Total: 0,
+                l10Pct: 0,
+                l20Hits: 0,
+                l20Total: 0,
+                l20Pct: 0,
+                dots: [],
+                dotDetails: []
+            };
+        }
+
+        const l5Games = recentFirst.slice(0, 5);
+        const l10Games = recentFirst.slice(0, 10);
+        const l20Games = recentFirst.slice(0, 20);
+
+        const countHits = function (list) {
+            let hits = 0;
+            list.forEach(function (g) {
+                if (extractPropLogStatValue(g, lg) > line) hits += 1;
+            });
+            return hits;
+        };
+
+        const l5Hits = countHits(l5Games);
+        const l10Hits = countHits(l10Games);
+        const l20Hits = countHits(l20Games);
+
+        const l5Total = l5Games.length;
+        const l10Total = l10Games.length;
+        const l20Total = l20Games.length;
+
+        const chronological20 = l20Games.slice().reverse();
+        const dots = chronological20.map(function (g) {
+            return extractPropLogStatValue(g, lg) > line;
+        });
+        const dotDetails = chronological20.map(function (g) {
+            const val = extractPropLogStatValue(g, lg);
+            return {
+                date: g && g.date ? String(g.date) : '',
+                opp: g && g.opp ? String(g.opp) : '',
+                value: val,
+                hit: val > line
+            };
+        });
+
+        return {
+            valid: true,
+            line: line,
+            l5Hits: l5Hits,
+            l5Total: l5Total,
+            l5Pct: l5Total > 0 ? Math.round((l5Hits / l5Total) * 100) : 0,
+            l10Hits: l10Hits,
+            l10Total: l10Total,
+            l10Pct: l10Total > 0 ? Math.round((l10Hits / l10Total) * 100) : 0,
+            l20Hits: l20Hits,
+            l20Total: l20Total,
+            l20Pct: l20Total > 0 ? Math.round((l20Hits / l20Total) * 100) : 0,
+            dots: dots,
+            dotDetails: dotDetails
+        };
+    }
+
+    // ============================================================
+    // SHARED FRONT OFFICE WATCHLIST (localStorage)
+    // ============================================================
+    const WATCHLIST_STORAGE_KEY = 'terminal_front_office_watchlist';
+    let watchlistMemoryFallback = { teams: [], players: [] };
+
+    function normalizeWatchlistPayload(raw) {
+        const obj = (raw && typeof raw === 'object') ? raw : {};
+        const dedupe = function (arr, upperId) {
+            const out = [];
+            const seen = {};
+            (Array.isArray(arr) ? arr : []).forEach(function (entry) {
+                const str = String(entry || '').trim();
+                if (!str.includes(':')) return;
+                const parts = str.split(':');
+                const lg = String(parts[0] || '').trim().toLowerCase();
+                const idRaw = parts.slice(1).join(':').trim();
+                if (!lg || !idRaw) return;
+                const idNorm = upperId ? idRaw.toUpperCase() : idRaw;
+                const key = lg + ':' + idNorm;
+                if (!seen[key]) {
+                    seen[key] = true;
+                    out.push(key);
+                }
+            });
+            return out;
+        };
+        return {
+            teams: dedupe(obj.teams, true),
+            players: dedupe(obj.players, false)
+        };
+    }
+
+    function readWatchlist() {
+        try {
+            if (typeof localStorage !== 'undefined' && localStorage) {
+                const raw = localStorage.getItem(WATCHLIST_STORAGE_KEY);
+                if (!raw) return { teams: [], players: [] };
+                return normalizeWatchlistPayload(JSON.parse(raw));
+            }
+        } catch (e) {}
+        return normalizeWatchlistPayload(watchlistMemoryFallback);
+    }
+
+    function writeWatchlist(next) {
+        const normalized = normalizeWatchlistPayload(next);
+        watchlistMemoryFallback = normalized;
+        try {
+            if (typeof localStorage !== 'undefined' && localStorage) {
+                localStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(normalized));
+            }
+        } catch (e) {}
+        if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+            window.dispatchEvent(new CustomEvent('terminal:watchlist-updated', { detail: normalized }));
+        }
+        return normalized;
+    }
+
+    function makeTeamWatchlistKey(league, abbr) {
+        return String(league || 'nba').trim().toLowerCase() + ':' + String(abbr || '').trim().toUpperCase();
+    }
+
+    function makePlayerWatchlistKey(league, athleteId) {
+        return String(league || 'nba').trim().toLowerCase() + ':' + String(athleteId || '').trim();
+    }
+
+    function isTeamWatched(league, abbr) {
+        const key = makeTeamWatchlistKey(league, abbr);
+        return readWatchlist().teams.indexOf(key) !== -1;
+    }
+
+    function isPlayerWatched(league, athleteId) {
+        const key = makePlayerWatchlistKey(league, athleteId);
+        return readWatchlist().players.indexOf(key) !== -1;
+    }
+
+    function toggleTeamWatchlist(league, abbr) {
+        const key = makeTeamWatchlistKey(league, abbr);
+        if (!abbr) return false;
+        const wl = readWatchlist();
+        const idx = wl.teams.indexOf(key);
+        let watched;
+        if (idx !== -1) {
+            wl.teams.splice(idx, 1);
+            watched = false;
+        } else {
+            wl.teams.push(key);
+            watched = true;
+        }
+        writeWatchlist(wl);
+        return watched;
+    }
+
+    function togglePlayerWatchlist(league, athleteId) {
+        const key = makePlayerWatchlistKey(league, athleteId);
+        if (!athleteId) return false;
+        const wl = readWatchlist();
+        const idx = wl.players.indexOf(key);
+        let watched;
+        if (idx !== -1) {
+            wl.players.splice(idx, 1);
+            watched = false;
+        } else {
+            wl.players.push(key);
+            watched = true;
+        }
+        writeWatchlist(wl);
+        return watched;
+    }
+
+    function removeWatchlistItem(kind, compositeKey) {
+        const wl = readWatchlist();
+        if (kind === 'team') {
+            wl.teams = wl.teams.filter(function (k) { return k !== compositeKey; });
+        } else if (kind === 'player') {
+            wl.players = wl.players.filter(function (k) { return k !== compositeKey; });
+        }
+        writeWatchlist(wl);
+        return wl;
+    }
+
+    function getSharedWatchlistApi() {
+        const api = {
+            STORAGE_KEY: WATCHLIST_STORAGE_KEY,
+            read: readWatchlist,
+            write: writeWatchlist,
+            makeTeamKey: makeTeamWatchlistKey,
+            makePlayerKey: makePlayerWatchlistKey,
+            isTeamWatched: isTeamWatched,
+            isPlayerWatched: isPlayerWatched,
+            toggleTeam: toggleTeamWatchlist,
+            togglePlayer: togglePlayerWatchlist,
+            remove: removeWatchlistItem
+        };
+        if (typeof window !== 'undefined' && !window.FrontOfficeWatchlist) {
+            window.FrontOfficeWatchlist = api;
+        }
+        return (typeof window !== 'undefined' && window.FrontOfficeWatchlist) ? window.FrontOfficeWatchlist : api;
     }
 
     function computeOpponentSplits(gamelog, oppAbbr, league) {
@@ -1803,6 +2068,40 @@
                 ctaLabel = 'VIEW 25G TRENDS →';
             }
 
+            const hr = computeHitRates(p.gamelog_json, p.benchmark_line, lg);
+            const wlApi = getSharedWatchlistApi();
+            const isWatched = wlApi.isPlayerWatched(lg, p.athlete_id);
+            const starChar = isWatched ? '★' : '☆';
+            const starBtnCls = isWatched
+                ? 'bg-amber-400/20 border-amber-400/60 text-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.25)]'
+                : 'bg-white/5 hover:bg-amber-400/10 border-white/15 hover:border-amber-400/50 text-slate-400 hover:text-amber-300';
+
+            let hitRateRowHtml = '';
+            if (hr.valid && hr.l20Total > 0) {
+                const l5Cls = hr.l5Pct >= 70 ? 'text-neon font-black prop-hit-hot' : 'text-slate-300 font-bold prop-hit-neutral';
+                const l10Cls = hr.l10Pct >= 70 ? 'text-neon font-black prop-hit-hot' : 'text-slate-300 font-bold prop-hit-neutral';
+                const l20Cls = hr.l20Pct >= 70 ? 'text-neon font-black prop-hit-hot' : 'text-slate-300 font-bold prop-hit-neutral';
+                const dotsHtml = hr.dots.map(function (hit, idx) {
+                    const d = hr.dotDetails[idx];
+                    const tip = d ? `${d.date || 'Game'} vs ${d.opp || 'OPP'}: ${d.value} ${p.unit_short}` : (hit ? 'Hit' : 'Miss');
+                    return '<span title="' + escapeHtml(tip) + '" class="inline-block w-1.5 h-1.5 rounded-full ' + (hit ? 'bg-neon shadow-[0_0_4px_rgba(57,255,20,0.65)] prop-dot-hit' : 'bg-slate-700/60 prop-dot-miss') + '"></span>';
+                }).join('');
+
+                hitRateRowHtml =
+                    '<div class="prop-hitrate-row bg-black/35 border border-white/10 rounded-xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-2">' +
+                        '<div class="font-mono text-[9.5px] sm:text-[10px] leading-none flex flex-wrap items-center gap-1 tabular-nums">' +
+                            '<span class="' + l5Cls + '">L5: ' + hr.l5Hits + '/' + hr.l5Total + '</span>' +
+                            '<span class="text-slate-500">•</span>' +
+                            '<span class="' + l10Cls + '">L10: ' + hr.l10Hits + '/' + hr.l10Total + '</span>' +
+                            '<span class="text-slate-500">•</span>' +
+                            '<span class="' + l20Cls + '">L20: ' + hr.l20Hits + '/' + hr.l20Total + ' (' + hr.l20Pct + '%)</span>' +
+                        '</div>' +
+                        '<div class="flex items-center gap-[2.5px] shrink-0" aria-label="Last ' + hr.l20Total + ' games hit rate dots">' +
+                            dotsHtml +
+                        '</div>' +
+                    '</div>';
+            }
+
             return (
                 '<article data-prop-athlete-id="' + escapeHtml(p.athlete_id) + '" data-prop-league="' + escapeHtml(lg) + '" tabindex="0" role="button" aria-label="Open ' + escapeHtml(p.player_name) + ' Trends" ' +
                     'class="prop-player-card terminal-panel group bg-studio/65 hover:bg-studio/90 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/55 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5 shadow-xl hover:shadow-[0_0_28px_rgba(6,182,212,0.16)] transition-all duration-200 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyanAccent">' +
@@ -1817,6 +2116,10 @@
                                     '<span class="px-2 py-0.5 rounded-md border font-mono text-[9px] font-black uppercase tracking-wider shrink-0 ' + formMeta.cls + '">' + escapeHtml(formMeta.label) + '</span>' +
                                 '</div>' +
                             '</div>' +
+                            '<button type="button" data-watchlist-toggle="player" data-watchlist-league="' + escapeHtml(lg) + '" data-watchlist-id="' + escapeHtml(p.athlete_id) + '" data-watched="' + (isWatched ? 'true' : 'false') + '" aria-pressed="' + (isWatched ? 'true' : 'false') + '" title="' + (isWatched ? 'Remove from My Watchlist' : 'Add to My Watchlist') + '" aria-label="Toggle ' + escapeHtml(p.player_name) + ' Watchlist" ' +
+                                'class="fo-watchlist-star-btn shrink-0 w-7 h-7 rounded-lg border flex items-center justify-center text-xs leading-none transition-all cursor-pointer ' + starBtnCls + '">' +
+                                starChar +
+                            '</button>' +
                         '</div>' +
 
                         '<div class="grid grid-cols-3 gap-2 text-center">' +
@@ -1834,6 +2137,7 @@
                                 '<div class="font-mono font-black text-sm sm:text-base tabular-nums mt-1 ' + underValCls + '">' + p.under_prob + '%</div>' +
                             '</div>' +
                         '</div>' +
+                        hitRateRowHtml +
                     '</div>' +
 
                     '<div class="pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">' +
@@ -1846,6 +2150,22 @@
                 '</article>'
             );
         }).join('');
+
+        grid.querySelectorAll('[data-watchlist-toggle="player"]').forEach(function (starBtn) {
+            starBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const starLg = starBtn.getAttribute('data-watchlist-league') || lg;
+                const aid = starBtn.getAttribute('data-watchlist-id');
+                if (!aid) return;
+                const nowWatched = getSharedWatchlistApi().togglePlayer(starLg, aid);
+                syncWatchlistStarButtonAppearance(starBtn, nowWatched);
+            });
+            starBtn.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.stopPropagation();
+                }
+            });
+        });
 
         grid.querySelectorAll('.prop-player-card').forEach(function (card) {
             card.addEventListener('click', function () {
@@ -1862,6 +2182,23 @@
                 }
             });
         });
+    }
+
+    function syncWatchlistStarButtonAppearance(btn, watched) {
+        if (!btn) return;
+        btn.textContent = watched ? '★' : '☆';
+        btn.setAttribute('data-watched', watched ? 'true' : 'false');
+        btn.setAttribute('aria-pressed', watched ? 'true' : 'false');
+        btn.setAttribute('title', watched ? 'Remove from My Watchlist' : 'Add to My Watchlist');
+        btn.classList.remove(
+            'bg-amber-400/20', 'border-amber-400/60', 'text-amber-300', 'shadow-[0_0_10px_rgba(251,191,36,0.25)]',
+            'bg-white/5', 'hover:bg-amber-400/10', 'border-white/15', 'hover:border-amber-400/50', 'text-slate-400', 'hover:text-amber-300'
+        );
+        if (watched) {
+            btn.classList.add('bg-amber-400/20', 'border-amber-400/60', 'text-amber-300', 'shadow-[0_0_10px_rgba(251,191,36,0.25)]');
+        } else {
+            btn.classList.add('bg-white/5', 'hover:bg-amber-400/10', 'border-white/15', 'hover:border-amber-400/50', 'text-slate-400', 'hover:text-amber-300');
+        }
     }
 
     async function loadPlayerPropsView(forceReload, league) {
@@ -1927,9 +2264,12 @@
                             '<h2 id="prop-modal-player-name" class="font-impact text-xl sm:text-2xl font-black uppercase tracking-wide text-white truncate mt-1"></h2>' +
                         '</div>' +
                     '</div>' +
-                    '<button type="button" id="close-prop-modal-btn" class="shrink-0 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl p-2 transition-colors cursor-pointer" aria-label="Close Player Prop Modal">' +
-                        '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>' +
-                    '</button>' +
+                    '<div class="flex items-center gap-2 shrink-0">' +
+                        '<button type="button" id="prop-modal-watchlist-btn" data-watched="false" aria-pressed="false" title="Add to My Watchlist" aria-label="Toggle Player Watchlist" class="fo-watchlist-star-btn shrink-0 w-8 h-8 rounded-xl bg-white/5 hover:bg-amber-400/10 border border-white/15 hover:border-amber-400/50 text-slate-400 hover:text-amber-300 flex items-center justify-center text-sm leading-none transition-all cursor-pointer">☆</button>' +
+                        '<button type="button" id="close-prop-modal-btn" class="shrink-0 text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl p-2 transition-colors cursor-pointer" aria-label="Close Player Prop Modal">' +
+                            '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>' +
+                        '</button>' +
+                    '</div>' +
                 '</div>' +
 
                 '<div id="prop-modal-scroll-body" class="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-5">' +
@@ -1955,6 +2295,9 @@
                             '<div id="prop-stat-expected-pts" class="font-mono font-black text-xs sm:text-sm text-neon tabular-nums mt-0.5">--</div>' +
                         '</div>' +
                     '</div>' +
+
+                    '<!-- L5 / L10 / L20 Hit-Rate Telemetry Bar -->' +
+                    '<div id="prop-modal-hitrate-bar" class="hidden bg-black/45 border border-white/10 rounded-2xl p-3.5 sm:p-4"></div>' +
 
                     '<!-- Visual Trend Charts -->' +
                     '<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">' +
@@ -2064,6 +2407,16 @@
         });
         const closeBtn = document.getElementById('close-prop-modal-btn');
         if (closeBtn) closeBtn.addEventListener('click', closePlayerPropModal);
+
+        const modalWlBtn = document.getElementById('prop-modal-watchlist-btn');
+        if (modalWlBtn) {
+            modalWlBtn.addEventListener('click', function () {
+                if (!modalSelectedPlayer) return;
+                const playerLg = modalSelectedPlayer.league || activePropLeague || 'nba';
+                const nowWatched = getSharedWatchlistApi().togglePlayer(playerLg, modalSelectedPlayer.athlete_id);
+                syncWatchlistStarButtonAppearance(modalWlBtn, nowWatched);
+            });
+        }
 
         const oppSelect = document.getElementById('prop-modal-opp-select');
         if (oppSelect) {
@@ -2634,6 +2987,46 @@
             if (secondaryLegendEl) secondaryLegendEl.innerHTML = '<span class="text-cyanAccent">■ REB</span><span class="text-purple-400">■ AST</span>';
         }
 
+        const modalWlBtn = document.getElementById('prop-modal-watchlist-btn');
+        if (modalWlBtn) {
+            syncWatchlistStarButtonAppearance(modalWlBtn, getSharedWatchlistApi().isPlayerWatched(lg, player.athlete_id));
+        }
+
+        const hitBarEl = document.getElementById('prop-modal-hitrate-bar');
+        if (hitBarEl) {
+            const hr = computeHitRates(player.gamelog_json, player.benchmark_line, lg);
+            if (hr.valid && hr.l20Total > 0) {
+                const pillCls = function (pct) {
+                    return pct >= 70
+                        ? 'px-2.5 py-1 rounded-lg bg-neon/15 border border-neon/45 text-neon font-black prop-hit-hot'
+                        : 'px-2.5 py-1 rounded-lg bg-white/5 border border-white/15 text-slate-200 font-bold prop-hit-neutral';
+                };
+                const dotsHtml = hr.dots.map(function (hit, idx) {
+                    const d = hr.dotDetails[idx];
+                    const tip = d ? `${d.date || 'Game'} vs ${d.opp || 'OPP'}: ${d.value} ${player.unit_short} (${hit ? 'OVER' : 'UNDER'} ${player.benchmark_line.toFixed(1)})` : (hit ? 'Hit' : 'Miss');
+                    return '<span title="' + escapeHtml(tip) + '" class="inline-block w-2.5 h-2.5 rounded-full transition-transform hover:scale-125 ' + (hit ? 'bg-neon shadow-[0_0_6px_rgba(57,255,20,0.7)] prop-dot-hit' : 'bg-slate-700/65 prop-dot-miss') + '"></span>';
+                }).join('');
+
+                hitBarEl.innerHTML =
+                    '<div class="flex flex-wrap items-center justify-between gap-3">' +
+                        '<div class="flex flex-wrap items-center gap-2 font-mono text-[10px] sm:text-[11px] tabular-nums">' +
+                            '<span class="text-[9px] font-bold uppercase tracking-widest text-cyanAccent mr-1">HIT RATE vs ' + player.benchmark_line.toFixed(1) + ' ' + escapeHtml(player.unit_short) + '</span>' +
+                            '<span class="' + pillCls(hr.l5Pct) + '">L5: ' + hr.l5Hits + '/' + hr.l5Total + ' (' + hr.l5Pct + '%)</span>' +
+                            '<span class="' + pillCls(hr.l10Pct) + '">L10: ' + hr.l10Hits + '/' + hr.l10Total + ' (' + hr.l10Pct + '%)</span>' +
+                            '<span class="' + pillCls(hr.l20Pct) + '">L20: ' + hr.l20Hits + '/' + hr.l20Total + ' (' + hr.l20Pct + '%)</span>' +
+                        '</div>' +
+                        '<div class="flex items-center gap-1.5 flex-wrap">' +
+                            '<span class="font-mono text-[9px] text-slate-500 uppercase tracking-wider mr-0.5">OLD→NEW</span>' +
+                            '<div class="flex items-center gap-1 flex-wrap" aria-label="Chronological ' + hr.l20Total + '-game hit rate dots">' + dotsHtml + '</div>' +
+                        '</div>' +
+                    '</div>';
+                hitBarEl.classList.remove('hidden');
+            } else {
+                hitBarEl.innerHTML = '';
+                hitBarEl.classList.add('hidden');
+            }
+        }
+
         const ptsSlot = document.getElementById('prop-pts-chart-slot');
         const rebAstSlot = document.getElementById('prop-reb-ast-chart-slot');
         if (ptsSlot) {
@@ -3022,6 +3415,14 @@
         canonicalizeLeagueAbbr: canonicalizeLeagueAbbr,
         normalizePositionBucket: normalizePositionBucket,
         normalizePlayerRow: normalizePlayerRow,
+        computeHitRates: computeHitRates,
+        readWatchlist: readWatchlist,
+        writeWatchlist: writeWatchlist,
+        isTeamWatched: isTeamWatched,
+        isPlayerWatched: isPlayerWatched,
+        toggleTeamWatchlist: toggleTeamWatchlist,
+        togglePlayerWatchlist: togglePlayerWatchlist,
+        removeWatchlistItem: removeWatchlistItem,
         computeLeadersStrip: computeLeadersStrip,
         filterAndSortPlayers: filterAndSortPlayers,
         findPlayerByIdentifier: findPlayerByIdentifier,
@@ -3038,11 +3439,30 @@
     };
 
     if (typeof window !== 'undefined') {
+        getSharedWatchlistApi();
         window.loadPlayerPropsView = loadPlayerPropsView;
         window.loadNbaTransactionsView = loadNbaTransactionsView;
         window.openPlayerPropModal = openPlayerPropModal;
         window.closePlayerPropModal = closePlayerPropModal;
+        window.fetchFrontOfficePlayerProps = fetchPlayerProps;
+        window.getCachedFrontOfficePlayerProps = function (league) {
+            const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+            return cachedPlayersByLeague[lg];
+        };
         window.PlayerPropLabHelpers = playerPropHelpers;
+
+        window.addEventListener('terminal:watchlist-updated', function () {
+            const wlApi = getSharedWatchlistApi();
+            document.querySelectorAll('[data-watchlist-toggle="player"]').forEach(function (btn) {
+                const lg = btn.getAttribute('data-watchlist-league') || activePropLeague || 'nba';
+                const aid = btn.getAttribute('data-watchlist-id');
+                if (aid) syncWatchlistStarButtonAppearance(btn, wlApi.isPlayerWatched(lg, aid));
+            });
+            const modalWlBtn = document.getElementById('prop-modal-watchlist-btn');
+            if (modalWlBtn && modalSelectedPlayer) {
+                syncWatchlistStarButtonAppearance(modalWlBtn, wlApi.isPlayerWatched(modalSelectedPlayer.league || activePropLeague || 'nba', modalSelectedPlayer.athlete_id));
+            }
+        });
     }
 
     if (typeof document !== 'undefined') {

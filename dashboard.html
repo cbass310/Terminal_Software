@@ -703,6 +703,8 @@
                         </div>
                     </div>
 
+                    <div id="fo-watchlist-container" class="hidden pt-3" aria-label="My Watchlist"></div>
+
                     <div id="fo-teams-telemetry-strip" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 pt-4">
                         <div class="bg-black/45 border border-white/10 rounded-xl px-3.5 py-2.5">
                             <div class="font-mono text-[9px] uppercase tracking-widest text-slate-400">TEAMS TRACKED</div>
@@ -1161,6 +1163,9 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" id="dossier-watchlist-btn" onclick="if(typeof window.toggleFrontOfficeDossierWatchlist === 'function') window.toggleFrontOfficeDossierWatchlist();" data-watched="false" aria-pressed="false" title="Add to My Watchlist" aria-label="Toggle Team Watchlist" class="fo-watchlist-star-btn shrink-0 w-8 h-8 rounded-xl bg-white/5 hover:bg-amber-400/10 border border-white/15 hover:border-amber-400/50 text-slate-400 hover:text-amber-300 flex items-center justify-center text-sm leading-none transition-all cursor-pointer">
+                            ☆
+                        </button>
                         <button type="button" id="dossier-copy-link-btn" onclick="if(typeof window.copyFrontOfficeDossierLink === 'function') window.copyFrontOfficeDossierLink();" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/50 text-slate-300 hover:text-cyanAccent font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap" aria-label="Copy Team Dossier Link">
                             🔗 COPY LINK
                         </button>
@@ -1361,9 +1366,9 @@
         </div>
     </div>
 
-    <script src="assets/js/player-prop-lab.js?v=3"></script>
+    <script src="assets/js/player-prop-lab.js?v=4"></script>
     <script src="assets/js/matchup-simulator.js?v=1"></script>
-    <script src="assets/js/nba-front-office.js?v=5"></script>
+    <script src="assets/js/nba-front-office.js?v=6"></script>
     <script src="assets/js/broadcast-studio.js?v=9"></script>
     <script src="assets/js/live-odds.js"></script>
     <script src="assets/js/live-bridge.js?v=recap-4"></script>

@@ -2080,6 +2080,392 @@
         return filtered;
     }
 
+    // ============================================================
+    // WATCHLIST & CHEAT SHEET THEME STYLES + WATCHLIST STRIP
+    // ============================================================
+    let watchlistCollapsed = false;
+    let watchlistPlayerHydrateInFlight = {};
+
+    function injectFrontOfficeExtrasThemeStyles() {
+        if (typeof document === 'undefined') return;
+        if (document.getElementById('front-office-extras-theme-css')) return;
+        const styleEl = document.createElement('style');
+        styleEl.id = 'front-office-extras-theme-css';
+        styleEl.textContent = `
+            html[data-theme="light"] #fo-watchlist-panel {
+                background-color: #ffffff !important;
+                border-color: #cbd5e1 !important;
+                box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06) !important;
+            }
+            html[data-theme="light"] .fo-watchlist-pill {
+                background-color: #f8fafc !important;
+                border-color: #cbd5e1 !important;
+                color: #0f172a !important;
+            }
+            html[data-theme="light"] .fo-watchlist-pill:hover {
+                border-color: #0284c7 !important;
+                background-color: #f0f9ff !important;
+            }
+            html[data-theme="light"] .fo-watchlist-star-btn[data-watched="false"] {
+                background-color: #f1f5f9 !important;
+                border-color: #cbd5e1 !important;
+                color: #64748b !important;
+            }
+            html[data-theme="light"] .fo-watchlist-star-btn[data-watched="false"]:hover {
+                border-color: #d97706 !important;
+                color: #b45309 !important;
+            }
+            html[data-theme="light"] .fo-watchlist-star-btn[data-watched="true"] {
+                background-color: #fef3c7 !important;
+                border-color: #f59e0b !important;
+                color: #b45309 !important;
+            }
+            html[data-theme="light"] #compare-cheat-sheet-card {
+                background-color: #ffffff !important;
+                border-color: #cbd5e1 !important;
+            }
+            html[data-theme="light"] .fo-cheat-table thead {
+                background-color: #f1f5f9 !important;
+                color: #475569 !important;
+            }
+            html[data-theme="light"] .fo-cheat-row {
+                color: #0f172a !important;
+            }
+            html[data-theme="light"] .fo-cheat-row:hover {
+                background-color: #f8fafc !important;
+            }
+            html[data-theme="light"] .fo-cheat-row-hot {
+                background-color: #ecfdf5 !important;
+            }
+            html[data-theme="light"] .fo-cheat-row-hot:hover {
+                background-color: #d1fae5 !important;
+            }
+            html[data-theme="light"] .fo-cheat-dot-hit {
+                background-color: #10b981 !important;
+                box-shadow: none !important;
+            }
+            html[data-theme="light"] .fo-cheat-dot-miss {
+                background-color: #cbd5e1 !important;
+            }
+            html[data-theme="light"] #btn-save-cheat-sheet {
+                background-color: #0369a1 !important;
+                border-color: #0369a1 !important;
+                color: #ffffff !important;
+            }
+            html[data-theme="light"] #btn-save-cheat-sheet:hover {
+                background-color: #0284c7 !important;
+            }
+        `;
+        document.head.appendChild(styleEl);
+    }
+
+    const FO_WATCHLIST_KEY = 'terminal_front_office_watchlist';
+    let foWatchlistMemoryFallback = { teams: [], players: [] };
+
+    function getFoWatchlistApi() {
+        if (typeof window !== 'undefined' && window.FrontOfficeWatchlist) {
+            return window.FrontOfficeWatchlist;
+        }
+        const normalize = function (raw) {
+            const obj = (raw && typeof raw === 'object') ? raw : {};
+            const dedupe = function (arr, upperId) {
+                const out = [];
+                const seen = {};
+                (Array.isArray(arr) ? arr : []).forEach(function (entry) {
+                    const str = String(entry || '').trim();
+                    if (!str.includes(':')) return;
+                    const parts = str.split(':');
+                    const lg = String(parts[0] || '').trim().toLowerCase();
+                    const idRaw = parts.slice(1).join(':').trim();
+                    if (!lg || !idRaw) return;
+                    const idNorm = upperId ? idRaw.toUpperCase() : idRaw;
+                    const key = lg + ':' + idNorm;
+                    if (!seen[key]) {
+                        seen[key] = true;
+                        out.push(key);
+                    }
+                });
+                return out;
+            };
+            return { teams: dedupe(obj.teams, true), players: dedupe(obj.players, false) };
+        };
+        const read = function () {
+            try {
+                if (typeof localStorage !== 'undefined' && localStorage) {
+                    const raw = localStorage.getItem(FO_WATCHLIST_KEY);
+                    if (!raw) return { teams: [], players: [] };
+                    return normalize(JSON.parse(raw));
+                }
+            } catch (e) {}
+            return normalize(foWatchlistMemoryFallback);
+        };
+        const write = function (next) {
+            const normalized = normalize(next);
+            foWatchlistMemoryFallback = normalized;
+            try {
+                if (typeof localStorage !== 'undefined' && localStorage) {
+                    localStorage.setItem(FO_WATCHLIST_KEY, JSON.stringify(normalized));
+                }
+            } catch (e) {}
+            if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+                window.dispatchEvent(new CustomEvent('terminal:watchlist-updated', { detail: normalized }));
+            }
+            return normalized;
+        };
+        const api = {
+            STORAGE_KEY: FO_WATCHLIST_KEY,
+            read: read,
+            write: write,
+            makeTeamKey: function (league, abbr) {
+                return String(league || 'nba').trim().toLowerCase() + ':' + String(abbr || '').trim().toUpperCase();
+            },
+            makePlayerKey: function (league, aid) {
+                return String(league || 'nba').trim().toLowerCase() + ':' + String(aid || '').trim();
+            },
+            isTeamWatched: function (league, abbr) {
+                return read().teams.indexOf(api.makeTeamKey(league, abbr)) !== -1;
+            },
+            isPlayerWatched: function (league, aid) {
+                return read().players.indexOf(api.makePlayerKey(league, aid)) !== -1;
+            },
+            toggleTeam: function (league, abbr) {
+                const key = api.makeTeamKey(league, abbr);
+                if (!abbr) return false;
+                const wl = read();
+                const idx = wl.teams.indexOf(key);
+                let watched;
+                if (idx !== -1) {
+                    wl.teams.splice(idx, 1);
+                    watched = false;
+                } else {
+                    wl.teams.push(key);
+                    watched = true;
+                }
+                write(wl);
+                return watched;
+            },
+            togglePlayer: function (league, aid) {
+                const key = api.makePlayerKey(league, aid);
+                if (!aid) return false;
+                const wl = read();
+                const idx = wl.players.indexOf(key);
+                let watched;
+                if (idx !== -1) {
+                    wl.players.splice(idx, 1);
+                    watched = false;
+                } else {
+                    wl.players.push(key);
+                    watched = true;
+                }
+                write(wl);
+                return watched;
+            },
+            remove: function (kind, compositeKey) {
+                const wl = read();
+                if (kind === 'team') {
+                    wl.teams = wl.teams.filter(function (k) { return k !== compositeKey; });
+                } else if (kind === 'player') {
+                    wl.players = wl.players.filter(function (k) { return k !== compositeKey; });
+                }
+                write(wl);
+                return wl;
+            }
+        };
+        if (typeof window !== 'undefined' && !window.FrontOfficeWatchlist) {
+            window.FrontOfficeWatchlist = api;
+        }
+        return api;
+    }
+
+    function syncFoStarButtonAppearance(btn, watched) {
+        if (!btn) return;
+        btn.textContent = watched ? '★' : '☆';
+        btn.setAttribute('data-watched', watched ? 'true' : 'false');
+        btn.setAttribute('aria-pressed', watched ? 'true' : 'false');
+        btn.setAttribute('title', watched ? 'Remove from My Watchlist' : 'Add to My Watchlist');
+        btn.classList.remove(
+            'bg-amber-400/20', 'border-amber-400/60', 'text-amber-300', 'shadow-[0_0_10px_rgba(251,191,36,0.25)]',
+            'bg-white/5', 'hover:bg-amber-400/10', 'border-white/15', 'hover:border-amber-400/50', 'text-slate-400', 'hover:text-amber-300'
+        );
+        if (watched) {
+            btn.classList.add('bg-amber-400/20', 'border-amber-400/60', 'text-amber-300', 'shadow-[0_0_10px_rgba(251,191,36,0.25)]');
+        } else {
+            btn.classList.add('bg-white/5', 'hover:bg-amber-400/10', 'border-white/15', 'hover:border-amber-400/50', 'text-slate-400', 'hover:text-amber-300');
+        }
+    }
+
+    function renderWatchlistStrip() {
+        const container = document.getElementById('fo-watchlist-container');
+        if (!container) return;
+
+        const wlApi = getFoWatchlistApi();
+        const wl = wlApi.read();
+        const totalAll = wl.teams.length + wl.players.length;
+        if (totalAll === 0) {
+            container.innerHTML = '';
+            container.classList.add('hidden');
+            return;
+        }
+
+        const lg = activeLeague || 'nba';
+        const teamKeys = wl.teams.filter(function (k) { return k.startsWith(lg + ':'); });
+        const playerKeys = wl.players.filter(function (k) { return k.startsWith(lg + ':'); });
+
+        const cachedProps = (typeof window !== 'undefined' && typeof window.getCachedFrontOfficePlayerProps === 'function')
+            ? window.getCachedFrontOfficePlayerProps(lg)
+            : null;
+        if (playerKeys.length > 0 && !Array.isArray(cachedProps) && !watchlistPlayerHydrateInFlight[lg]
+            && typeof window !== 'undefined' && typeof window.fetchFrontOfficePlayerProps === 'function') {
+            watchlistPlayerHydrateInFlight[lg] = true;
+            window.fetchFrontOfficePlayerProps(false, lg).finally(function () {
+                watchlistPlayerHydrateInFlight[lg] = false;
+                renderWatchlistStrip();
+            });
+        }
+
+        const otherLeagueCounts = {};
+        wl.teams.concat(wl.players).forEach(function (k) {
+            const parts = k.split(':');
+            const entryLg = parts[0];
+            if (entryLg && entryLg !== lg) {
+                otherLeagueCounts[entryLg] = (otherLeagueCounts[entryLg] || 0) + 1;
+            }
+        });
+        const otherBadgesHtml = Object.keys(otherLeagueCounts).map(function (otherLg) {
+            return '<button type="button" data-wl-jump-league="' + escapeHtml(otherLg) + '" class="px-2 py-0.5 rounded-md bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/45 font-mono text-[9px] font-bold uppercase text-slate-300 hover:text-cyanAccent transition-all cursor-pointer">' +
+                escapeHtml(otherLg.toUpperCase()) + ' (' + otherLeagueCounts[otherLg] + ')' +
+            '</button>';
+        }).join('');
+
+        const pills = [];
+        teamKeys.forEach(function (compKey) {
+            const abbr = compKey.slice(lg.length + 1);
+            const pool = Array.isArray(teamsByLeague[lg]) ? teamsByLeague[lg] : allTeams;
+            const team = pool.find(function (t) { return t.team_abbr === abbr; });
+            const slate = getLiveSlateEntry(lg, abbr, team ? team.espn_id : null);
+            const verdict = team ? String(team.verdict_tag || 'TRACKED').toUpperCase() : 'TEAM';
+            const verdictCls = verdict === 'CONTENDER'
+                ? 'text-emerald-400'
+                : (verdict === 'VALUE BUY' ? 'text-cyanAccent' : (verdict === 'FRAUD WATCH' ? 'text-rose-400' : 'text-amber-300'));
+            const tonightDot = slate
+                ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-neon/15 border border-neon/40 font-mono text-[8.5px] font-black uppercase text-neon"><span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>TONIGHT</span>'
+                : '';
+
+            pills.push(
+                '<div class="fo-watchlist-pill group/wl inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1.5 rounded-xl bg-black/50 border border-white/15 hover:border-cyanAccent/55 transition-all">' +
+                    '<button type="button" data-wl-open-team="' + escapeHtml(abbr) + '" data-wl-league="' + escapeHtml(lg) + '" class="inline-flex items-center gap-1.5 text-left cursor-pointer">' +
+                        '<span class="font-mono text-[10px] font-black uppercase text-white">' + escapeHtml(abbr) + '</span>' +
+                        '<span class="font-mono text-[9px] font-bold uppercase ' + verdictCls + '">' + escapeHtml(verdict) + '</span>' +
+                        tonightDot +
+                    '</button>' +
+                    '<button type="button" data-wl-remove="team" data-wl-key="' + escapeHtml(compKey) + '" title="Remove ' + escapeHtml(abbr) + ' from Watchlist" aria-label="Remove ' + escapeHtml(abbr) + ' from Watchlist" class="w-5 h-5 rounded-md hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 font-mono text-xs leading-none flex items-center justify-center transition-colors cursor-pointer">×</button>' +
+                '</div>'
+            );
+        });
+
+        playerKeys.forEach(function (compKey) {
+            const aid = compKey.slice(lg.length + 1);
+            const player = Array.isArray(cachedProps)
+                ? cachedProps.find(function (p) { return String(p.athlete_id) === String(aid); })
+                : null;
+            const displayName = player ? player.player_name : ('Player #' + aid);
+            const teamAbbr = player ? player.team_abbr : '';
+            const formScore = player ? player.form_score : null;
+            const slate = teamAbbr ? getLiveSlateEntry(lg, teamAbbr, null) : null;
+            const tonightDot = slate
+                ? '<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-neon/15 border border-neon/40 font-mono text-[8.5px] font-black uppercase text-neon"><span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>TONIGHT</span>'
+                : '';
+
+            pills.push(
+                '<div class="fo-watchlist-pill group/wl inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1.5 rounded-xl bg-black/50 border border-white/15 hover:border-cyanAccent/55 transition-all">' +
+                    '<button type="button" data-wl-open-player="' + escapeHtml(aid) + '" data-wl-league="' + escapeHtml(lg) + '" class="inline-flex items-center gap-1.5 text-left cursor-pointer">' +
+                        '<span class="font-mono text-[10px] font-black text-white truncate max-w-[140px]">' + escapeHtml(displayName) + '</span>' +
+                        (teamAbbr ? '<span class="font-mono text-[9px] text-slate-400 uppercase">' + escapeHtml(teamAbbr) + '</span>' : '') +
+                        (formScore !== null ? '<span class="font-mono text-[9px] font-black text-cyanAccent">F:' + formScore + '</span>' : '') +
+                        tonightDot +
+                    '</button>' +
+                    '<button type="button" data-wl-remove="player" data-wl-key="' + escapeHtml(compKey) + '" title="Remove ' + escapeHtml(displayName) + ' from Watchlist" aria-label="Remove ' + escapeHtml(displayName) + ' from Watchlist" class="w-5 h-5 rounded-md hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 font-mono text-xs leading-none flex items-center justify-center transition-colors cursor-pointer">×</button>' +
+                '</div>'
+            );
+        });
+
+        const activeCount = teamKeys.length + playerKeys.length;
+        const bodyHtml = watchlistCollapsed
+            ? ''
+            : ('<div class="flex flex-wrap items-center gap-2 pt-2.5">' +
+                (pills.length > 0
+                    ? pills.join('')
+                    : '<span class="font-mono text-[10px] text-slate-400">No ' + escapeHtml(lg.toUpperCase()) + ' teams or players starred yet.</span>') +
+               '</div>');
+
+        container.innerHTML =
+            '<div id="fo-watchlist-panel" class="bg-studio/65 backdrop-blur-xl border border-amber-400/25 rounded-2xl px-3.5 py-2.5 shadow-lg">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                    '<button type="button" id="fo-watchlist-collapse-btn" aria-expanded="' + (!watchlistCollapsed ? 'true' : 'false') + '" class="inline-flex items-center gap-2 font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-amber-300 hover:text-amber-200 transition-colors cursor-pointer">' +
+                        '<span>★ MY WATCHLIST</span>' +
+                        '<span class="px-1.5 py-0.5 rounded bg-amber-400/15 border border-amber-400/35 text-[9px] tabular-nums">' + activeCount + ' IN ' + escapeHtml(lg.toUpperCase()) + '</span>' +
+                        '<span class="text-slate-400 text-[10px]">' + (watchlistCollapsed ? '▸' : '▾') + '</span>' +
+                    '</button>' +
+                    '<div class="flex flex-wrap items-center gap-1.5">' +
+                        otherBadgesHtml +
+                    '</div>' +
+                '</div>' +
+                bodyHtml +
+            '</div>';
+        container.classList.remove('hidden');
+
+        const collapseBtn = document.getElementById('fo-watchlist-collapse-btn');
+        if (collapseBtn) {
+            collapseBtn.addEventListener('click', function () {
+                watchlistCollapsed = !watchlistCollapsed;
+                renderWatchlistStrip();
+            });
+        }
+
+        container.querySelectorAll('[data-wl-jump-league]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const target = btn.getAttribute('data-wl-jump-league');
+                if (target) setActiveLeague(target);
+            });
+        });
+
+        container.querySelectorAll('[data-wl-open-team]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const abbr = btn.getAttribute('data-wl-open-team');
+                if (abbr) openTeamDossier(abbr);
+            });
+        });
+
+        container.querySelectorAll('[data-wl-open-player]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const aid = btn.getAttribute('data-wl-open-player');
+                const pLg = btn.getAttribute('data-wl-league') || lg;
+                if (aid && typeof window.openPlayerPropModal === 'function') {
+                    window.openPlayerPropModal(aid, pLg);
+                }
+            });
+        });
+
+        container.querySelectorAll('[data-wl-remove]').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const kind = btn.getAttribute('data-wl-remove');
+                const compKey = btn.getAttribute('data-wl-key');
+                if (kind && compKey) {
+                    getFoWatchlistApi().remove(kind, compKey);
+                }
+            });
+        });
+    }
+
+    function toggleFrontOfficeDossierWatchlist() {
+        if (!selectedTeam) return;
+        const lg = selectedTeam.league || activeLeague || 'nba';
+        const nowWatched = getFoWatchlistApi().toggleTeam(lg, selectedTeam.team_abbr);
+        const btn = document.getElementById('dossier-watchlist-btn');
+        if (btn) syncFoStarButtonAppearance(btn, nowWatched);
+    }
+
     function renderTeamGrid() {
         const grid = document.getElementById('nba-teams-grid');
         const emptyEl = document.getElementById('nba-empty-filter-state');
@@ -2241,6 +2627,12 @@
             const seedDeltaHtml = getSeedDeltaPillHtml(t);
             const flipBadgeHtml = getVerdictFlipBadgeHtml(t);
             const flipBorderCls = getVerdictFlipCardBorderClass(t);
+            const wlApi = getFoWatchlistApi();
+            const isTeamSaved = wlApi.isTeamWatched(t.league, t.team_abbr);
+            const starChar = isTeamSaved ? '★' : '☆';
+            const starBtnCls = isTeamSaved
+                ? 'bg-amber-400/20 border-amber-400/60 text-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.25)]'
+                : 'bg-white/5 hover:bg-amber-400/10 border-white/15 hover:border-amber-400/50 text-slate-400 hover:text-amber-300';
 
             return (
                 '<article data-team-abbr="' + escapeHtml(t.team_abbr) + '" tabindex="0" role="button" aria-label="Open ' + escapeHtml(t.team_name) + ' Dossier" ' +
@@ -2253,9 +2645,15 @@
                                 seedDeltaHtml +
                                 getTrajectoryHtml(t.trajectory) +
                             '</div>' +
-                            '<div class="flex flex-col items-end gap-1 shrink-0">' +
-                                flipBadgeHtml +
-                                getVerdictBadgeHtml(t.verdict_tag) +
+                            '<div class="flex items-start gap-1.5 shrink-0">' +
+                                '<div class="flex flex-col items-end gap-1 shrink-0">' +
+                                    flipBadgeHtml +
+                                    getVerdictBadgeHtml(t.verdict_tag) +
+                                '</div>' +
+                                '<button type="button" data-watchlist-toggle="team" data-watchlist-league="' + escapeHtml(t.league) + '" data-watchlist-id="' + escapeHtml(t.team_abbr) + '" data-watched="' + (isTeamSaved ? 'true' : 'false') + '" aria-pressed="' + (isTeamSaved ? 'true' : 'false') + '" title="' + (isTeamSaved ? 'Remove from My Watchlist' : 'Add to My Watchlist') + '" aria-label="Toggle ' + escapeHtml(t.team_name) + ' Watchlist" ' +
+                                    'class="fo-watchlist-star-btn shrink-0 w-7 h-7 rounded-lg border flex items-center justify-center text-xs leading-none transition-all cursor-pointer ' + starBtnCls + '">' +
+                                    starChar +
+                                '</button>' +
                             '</div>' +
                         '</div>' +
                         '<div class="flex items-center gap-3 min-w-0">' +
@@ -2275,6 +2673,22 @@
                 '</article>'
             );
         }).join('');
+
+        grid.querySelectorAll('[data-watchlist-toggle="team"]').forEach(function (starBtn) {
+            starBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const starLg = starBtn.getAttribute('data-watchlist-league') || activeLeague;
+                const abbr = starBtn.getAttribute('data-watchlist-id');
+                if (!abbr) return;
+                const nowWatched = getFoWatchlistApi().toggleTeam(starLg, abbr);
+                syncFoStarButtonAppearance(starBtn, nowWatched);
+            });
+            starBtn.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.stopPropagation();
+                }
+            });
+        });
 
         grid.querySelectorAll('[data-tonight-compare="true"]').forEach(function (btn) {
             btn.addEventListener('click', function (e) {
@@ -2298,6 +2712,8 @@
                 }
             });
         });
+
+        renderWatchlistStrip();
     }
 
     function syncLeagueChromeUI() {
@@ -2918,6 +3334,10 @@
         const trajEl = document.getElementById('dossier-trajectory-pill');
         const nameEl = document.getElementById('dossier-team-name');
         const flipStripEl = document.getElementById('dossier-verdict-flip-strip');
+        const dossierWlBtn = document.getElementById('dossier-watchlist-btn');
+        if (dossierWlBtn) {
+            syncFoStarButtonAppearance(dossierWlBtn, getFoWatchlistApi().isTeamWatched(team.league, team.team_abbr));
+        }
 
         if (badgeSlot) badgeSlot.innerHTML = renderTeamBadge(team.team_abbr, 'lg', team.league, team.logo_url || team.team_logo, team.espn_id);
         if (confSeedEl) {
@@ -3751,6 +4171,9 @@
                     '<!-- 3. Side-by-Side Quant Tale of the Tape -->' +
                     '<div id="compare-tale-of-tape" class="space-y-4"></div>' +
 
+                    '<!-- 3A. Player Prop Cheat Sheet & 1-Click PNG Export -->' +
+                    '<div id="compare-cheat-sheet-slot"></div>' +
+
                     '<!-- 3B. Quant Matchup Simulator -->' +
                     '<div id="compare-simulator-slot"></div>' +
 
@@ -4056,7 +4479,459 @@
             });
         });
 
+        renderComparatorCheatSheet(teamA, teamB, liveMatchup);
         renderComparatorSimulator(teamA, teamB, liveMatchup);
+    }
+
+    let cheatSheetRequestSeq = 0;
+
+    function computeCheatSheetRowHitRates(player, league) {
+        if (typeof window !== 'undefined' && window.PlayerPropLabHelpers && typeof window.PlayerPropLabHelpers.computeHitRates === 'function') {
+            return window.PlayerPropLabHelpers.computeHitRates(player.gamelog_json, player.benchmark_line, league);
+        }
+        const lg = (league === 'nfl' || league === 'nhl') ? league : 'nba';
+        const line = Number(player && player.benchmark_line) || 0;
+        let log = Array.isArray(player && player.gamelog_json) ? player.gamelog_json.slice(0, 25) : [];
+        if (typeof (player && player.gamelog_json) === 'string') {
+            try {
+                const parsed = JSON.parse(player.gamelog_json);
+                if (Array.isArray(parsed)) log = parsed.slice(0, 25);
+            } catch (e) {}
+        }
+        if (!log.length || !(line > 0)) {
+            return { valid: false, l5Hits: 0, l5Total: 0, l5Pct: 0, l10Hits: 0, l10Total: 0, l10Pct: 0, l20Hits: 0, l20Total: 0, l20Pct: 0, dots: [] };
+        }
+        const recent = log.slice().sort(function (a, b) {
+            return (Date.parse(b && b.date || '') || 0) - (Date.parse(a && a.date || '') || 0);
+        });
+        const valOf = function (g) {
+            if (!g || typeof g !== 'object') return 0;
+            if (lg === 'nfl') return Number(g.primary !== undefined ? g.primary : (g.yds !== undefined ? g.yds : g.pts)) || 0;
+            if (lg === 'nhl') return Number(g.sog !== undefined ? g.sog : g.primary) || 0;
+            return Number(g.pts !== undefined ? g.pts : g.primary) || 0;
+        };
+        const l5 = recent.slice(0, 5);
+        const l10 = recent.slice(0, 10);
+        const l20 = recent.slice(0, 20);
+        const count = function (arr) { return arr.filter(function (g) { return valOf(g) > line; }).length; };
+        const l5Hits = count(l5);
+        const l10Hits = count(l10);
+        const l20Hits = count(l20);
+        return {
+            valid: true,
+            l5Hits: l5Hits,
+            l5Total: l5.length,
+            l5Pct: l5.length ? Math.round((l5Hits / l5.length) * 100) : 0,
+            l10Hits: l10Hits,
+            l10Total: l10.length,
+            l10Pct: l10.length ? Math.round((l10Hits / l10.length) * 100) : 0,
+            l20Hits: l20Hits,
+            l20Total: l20.length,
+            l20Pct: l20.length ? Math.round((l20Hits / l20.length) * 100) : 0,
+            dots: l20.slice().reverse().map(function (g) { return valOf(g) > line; })
+        };
+    }
+
+    function buildMatchupCheatSheetRows(teamA, teamB, allProps, league) {
+        const lg = String(league || (teamA && teamA.league) || 'nba').toLowerCase();
+        if (lg === 'ncaab' || !teamA || !teamB) return [];
+        const abbrA = canonicalizeTeamAbbr(lg, teamA.team_abbr);
+        const abbrB = canonicalizeTeamAbbr(lg, teamB.team_abbr);
+        const list = Array.isArray(allProps) ? allProps : [];
+
+        const matched = list.filter(function (p) {
+            if (!p) return false;
+            const pTeam = canonicalizeTeamAbbr(lg, p.team_abbr);
+            return pTeam === abbrA || pTeam === abbrB;
+        }).map(function (p) {
+            const pTeam = canonicalizeTeamAbbr(lg, p.team_abbr);
+            const lineVal = Number(p.benchmark_line) || 0;
+            const projVal = lg === 'nba'
+                ? (Number(p.expected_pts) || Number(p.expected_primary) || 0)
+                : (Number(p.expected_primary) || Number(p.expected_sog) || 0);
+            const overProb = Math.round(Number(p.over_prob !== undefined ? p.over_prob : p.over_pts_prob) || 50);
+            const hr = computeCheatSheetRowHitRates(p, lg);
+            const isHot = (hr.l10Total > 0 && hr.l10Pct >= 70) || (hr.l20Total > 0 && hr.l20Pct >= 70);
+            const unit = lg === 'nhl' ? 'SOG' : (lg === 'nfl' ? (p.primary_stat_label || 'YDS') : 'PTS');
+            return {
+                athlete_id: String(p.athlete_id || ''),
+                player_name: String(p.player_name || ''),
+                team_abbr: pTeam,
+                position: String(p.position || ''),
+                unit_short: unit,
+                benchmark_line: lineVal,
+                projected: projVal,
+                over_prob: overProb,
+                form_score: Number(p.form_score) || 50,
+                hitRates: hr,
+                isHotHit: isHot
+            };
+        });
+
+        matched.sort(function (a, b) {
+            return (b.over_prob - a.over_prob)
+                || (b.hitRates.l20Pct - a.hitRates.l20Pct)
+                || (b.hitRates.l10Pct - a.hitRates.l10Pct)
+                || (b.form_score - a.form_score);
+        });
+
+        return matched;
+    }
+
+    function drawCanvasRoundedRect(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+    }
+
+    function exportMatchupCheatSheetPng(teamA, teamB, rows, league) {
+        if (typeof document === 'undefined' || !teamA || !teamB) return false;
+        const lg = String(league || teamA.league || 'nba').toLowerCase();
+        const canvas = document.createElement('canvas');
+        canvas.width = 1200;
+        canvas.height = 675;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return false;
+
+        // 1. Background gradient & subtle cyber grid
+        const bgGrad = ctx.createLinearGradient(0, 0, 1200, 675);
+        bgGrad.addColorStop(0, '#020617');
+        bgGrad.addColorStop(0.55, '#070f22');
+        bgGrad.addColorStop(1, '#0b1428');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, 1200, 675);
+
+        const glowA = ctx.createRadialGradient(180, 90, 20, 180, 90, 380);
+        glowA.addColorStop(0, 'rgba(6, 182, 212, 0.16)');
+        glowA.addColorStop(1, 'rgba(6, 182, 212, 0)');
+        ctx.fillStyle = glowA;
+        ctx.fillRect(0, 0, 1200, 675);
+
+        const glowB = ctx.createRadialGradient(1020, 120, 20, 1020, 120, 360);
+        glowB.addColorStop(0, 'rgba(57, 255, 20, 0.12)');
+        glowB.addColorStop(1, 'rgba(57, 255, 20, 0)');
+        ctx.fillStyle = glowB;
+        ctx.fillRect(0, 0, 1200, 675);
+
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+        ctx.lineWidth = 1;
+        for (let gx = 40; gx < 1200; gx += 40) {
+            ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, 675); ctx.stroke();
+        }
+        for (let gy = 40; gy < 675; gy += 40) {
+            ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(1200, gy); ctx.stroke();
+        }
+
+        // Outer border frame
+        drawCanvasRoundedRect(ctx, 20, 20, 1160, 635, 18);
+        ctx.strokeStyle = 'rgba(6, 182, 212, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 2. Top Header
+        ctx.fillStyle = '#06b6d4';
+        ctx.font = 'bold 13px monospace';
+        ctx.fillText('TERMINAL A.I. // MATCHUP CHEAT SHEET', 48, 56);
+
+        // League pill on top right
+        drawCanvasRoundedRect(ctx, 1005, 36, 148, 28, 14);
+        ctx.fillStyle = 'rgba(57, 255, 20, 0.14)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(57, 255, 20, 0.5)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = '#39FF14';
+        ctx.font = 'bold 12px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(lg.toUpperCase() + ' QUANT MATRIX', 1079, 54);
+        ctx.textAlign = 'left';
+
+        // Matchup Title
+        const matchupTitle = `${teamA.team_name}  vs.  ${teamB.team_name}`;
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = matchupTitle.length > 38 ? 'bold 26px system-ui, -apple-system, sans-serif' : 'bold 31px system-ui, -apple-system, sans-serif';
+        ctx.fillText(matchupTitle, 48, 96);
+
+        // 3. Team Offense / Defense Summary Strip (2 cards side by side)
+        const formatTeamMetrics = function (t) {
+            const rec = t.record || `${t.wins}-${t.losses}`;
+            const km = parseKeyMetricsData(t.key_metrics);
+            const splits = (km && km.splits && typeof km.splits === 'object') ? km.splits : {};
+            const ranks = (km && km.ranks && typeof km.ranks === 'object') ? km.ranks : {};
+            if (lg === 'nba') {
+                const offR = splits.off_rtg !== undefined ? Number(splits.off_rtg).toFixed(1) : Number(t.off_rating || 0).toFixed(1);
+                const defR = splits.def_rtg !== undefined ? Number(splits.def_rtg).toFixed(1) : Number(t.def_rating || 0).toFixed(1);
+                const netR = splits.net_rtg !== undefined ? Number(splits.net_rtg).toFixed(1) : Number(t.net_rating || 0).toFixed(1);
+                const offRankStr = ranks.off_rtg ? ` (#${ranks.off_rtg})` : '';
+                const defRankStr = ranks.def_rtg ? ` (#${ranks.def_rtg})` : '';
+                return `${t.team_abbr} (${rec})  •  OFF ${offR}${offRankStr}  •  DEF ${defR}${defRankStr}  •  NET ${Number(netR) >= 0 ? '+' : ''}${netR}`;
+            }
+            if (lg === 'nhl') {
+                return `${t.team_abbr} (${rec})  •  GF/G ${Number(t.gf_per_game || 0).toFixed(2)}  •  GA/G ${Number(t.ga_per_game || 0).toFixed(2)}  •  DIFF ${Number(t.goal_diff || 0) >= 0 ? '+' : ''}${Number(t.goal_diff || 0)}`;
+            }
+            return `${t.team_abbr} (${rec})  •  PPG ${Number(t.ppg || 0).toFixed(1)}  •  OPP ${Number(t.opp_ppg || 0).toFixed(1)}  •  DIFF ${Number(t.point_diff || 0) >= 0 ? '+' : ''}${Number(t.point_diff || 0)}`;
+        };
+
+        drawCanvasRoundedRect(ctx, 48, 116, 540, 44, 10);
+        ctx.fillStyle = 'rgba(6, 182, 212, 0.1)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(6, 182, 212, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 13px monospace';
+        ctx.fillText(formatTeamMetrics(teamA), 62, 143);
+
+        drawCanvasRoundedRect(ctx, 612, 116, 540, 44, 10);
+        ctx.fillStyle = 'rgba(57, 255, 20, 0.08)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(57, 255, 20, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 13px monospace';
+        ctx.fillText(formatTeamMetrics(teamB), 626, 143);
+
+        // 4. Player Prop Table Header
+        const tableY = 182;
+        drawCanvasRoundedRect(ctx, 48, tableY, 1104, 36, 8);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.stroke();
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText('PLAYER / TEAM', 66, tableY + 23);
+        ctx.fillText('LINE', 370, tableY + 23);
+        ctx.fillText('PROJ', 465, tableY + 23);
+        ctx.fillText('EDGE', 560, tableY + 23);
+        ctx.fillText('L5', 650, tableY + 23);
+        ctx.fillText('L10', 735, tableY + 23);
+        ctx.fillText('L20 HIT TREND (OLD → NEW)', 830, tableY + 23);
+
+        // 5. Up to 8 Player Rows
+        const displayRows = (Array.isArray(rows) ? rows : []).slice(0, 8);
+        const rowHeight = 48;
+        if (displayRows.length === 0) {
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '15px monospace';
+            ctx.fillText('No player prop telemetry synced yet for this matchup.', 66, tableY + 86);
+        } else {
+            displayRows.forEach(function (r, idx) {
+                const ry = tableY + 46 + idx * rowHeight;
+                const hr = r.hitRates || {};
+                drawCanvasRoundedRect(ctx, 48, ry, 1104, rowHeight - 6, 8);
+                ctx.fillStyle = r.isHotHit ? 'rgba(16, 185, 129, 0.12)' : 'rgba(255, 255, 255, 0.03)';
+                ctx.fill();
+                ctx.strokeStyle = r.isHotHit ? 'rgba(57, 255, 20, 0.35)' : 'rgba(255, 255, 255, 0.08)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                ctx.fillStyle = '#f8fafc';
+                ctx.font = 'bold 14px system-ui, -apple-system, sans-serif';
+                const pName = `${r.player_name} (${r.team_abbr})`;
+                ctx.fillText(pName.length > 30 ? pName.slice(0, 29) + '…' : pName, 66, ry + 26);
+
+                ctx.font = 'bold 13px monospace';
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillText(`${r.benchmark_line.toFixed(1)} ${r.unit_short}`, 370, ry + 26);
+
+                ctx.fillStyle = '#38bdf8';
+                ctx.fillText(`${r.projected.toFixed(1)}`, 465, ry + 26);
+
+                ctx.fillStyle = r.over_prob >= 58 ? '#39FF14' : (r.over_prob <= 42 ? '#fb7185' : '#e2e8f0');
+                ctx.fillText(`${r.over_prob}%`, 560, ry + 26);
+
+                ctx.fillStyle = hr.l5Pct >= 70 ? '#39FF14' : '#e2e8f0';
+                ctx.fillText(hr.valid ? `${hr.l5Hits}/${hr.l5Total}` : '--', 650, ry + 26);
+
+                ctx.fillStyle = hr.l10Pct >= 70 ? '#39FF14' : '#e2e8f0';
+                ctx.fillText(hr.valid ? `${hr.l10Hits}/${hr.l10Total} (${hr.l10Pct}%)` : '--', 735, ry + 26);
+
+                // Draw L20 hit dots
+                const dots = Array.isArray(hr.dots) ? hr.dots.slice(0, 20) : [];
+                const dotStartX = 838;
+                const dotY = ry + 21;
+                dots.forEach(function (hit, dIdx) {
+                    ctx.beginPath();
+                    ctx.arc(dotStartX + dIdx * 12, dotY, 4.2, 0, Math.PI * 2);
+                    ctx.fillStyle = hit ? '#39FF14' : 'rgba(100, 116, 139, 0.45)';
+                    ctx.fill();
+                });
+                if (hr.valid) {
+                    ctx.fillStyle = hr.l20Pct >= 70 ? '#39FF14' : '#94a3b8';
+                    ctx.font = 'bold 12px monospace';
+                    ctx.fillText(`${hr.l20Pct}%`, dotStartX + 20 * 12 + 8, ry + 26);
+                }
+            });
+        }
+
+        // 6. Footer Watermark
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.beginPath();
+        ctx.moveTo(48, 616);
+        ctx.lineTo(1152, 616);
+        ctx.stroke();
+
+        ctx.fillStyle = '#06b6d4';
+        ctx.font = 'bold 13px monospace';
+        ctx.fillText('terminalsoftware.online // SPORTS MATRIX', 48, 640);
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '12px monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('GENERATED ' + new Date().toISOString().slice(0, 10), 1152, 640);
+        ctx.textAlign = 'left';
+
+        try {
+            const dataUrl = canvas.toDataURL('image/png');
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = `terminal-cheat-sheet-${lg}-${teamA.team_abbr}-vs-${teamB.team_abbr}.png`.toLowerCase();
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            return true;
+        } catch (err) {
+            return false;
+        }
+    }
+
+    async function renderComparatorCheatSheet(teamA, teamB) {
+        const slot = document.getElementById('compare-cheat-sheet-slot');
+        if (!slot || !teamA || !teamB) return;
+        const lg = String(teamA.league || activeLeague || 'nba').toLowerCase();
+
+        if (lg === 'ncaab') {
+            slot.innerHTML = '';
+            slot.classList.add('hidden');
+            return;
+        }
+
+        slot.classList.remove('hidden');
+        const seq = ++cheatSheetRequestSeq;
+
+        let propsList = (typeof window !== 'undefined' && typeof window.getCachedFrontOfficePlayerProps === 'function')
+            ? window.getCachedFrontOfficePlayerProps(lg)
+            : null;
+
+        if (!Array.isArray(propsList) && typeof window !== 'undefined' && typeof window.fetchFrontOfficePlayerProps === 'function') {
+            slot.innerHTML =
+                '<div id="compare-cheat-sheet-card" class="bg-black/45 border border-white/10 rounded-2xl p-4 flex items-center justify-between gap-2">' +
+                    '<span class="font-mono text-[10px] font-bold uppercase tracking-widest text-cyanAccent">PLAYER PROP CHEAT SHEET // LOADING TELEMETRY...</span>' +
+                '</div>';
+            try {
+                propsList = await window.fetchFrontOfficePlayerProps(false, lg);
+            } catch (e) {
+                propsList = [];
+            }
+        }
+
+        if (seq !== cheatSheetRequestSeq) return;
+
+        const rows = buildMatchupCheatSheetRows(teamA, teamB, propsList || [], lg);
+        const topRows = rows.slice(0, 10);
+
+        const bodyHtml = topRows.length === 0
+            ? '<div class="px-4 py-4 font-mono text-[11px] text-slate-400">No tracked player prop telemetry found for ' + escapeHtml(teamA.team_abbr) + ' vs ' + escapeHtml(teamB.team_abbr) + '. Open Player Props to refresh.</div>'
+            : (
+                '<div class="overflow-x-auto custom-scrollbar">' +
+                    '<table class="fo-cheat-table w-full text-left font-mono text-[11px] border-collapse">' +
+                        '<thead class="bg-slate-950/90 text-[9px] text-slate-400 uppercase tracking-wider border-b border-white/10">' +
+                            '<tr>' +
+                                '<th class="px-3 py-2">PLAYER / TEAM</th>' +
+                                '<th class="px-2.5 py-2 text-right">LINE</th>' +
+                                '<th class="px-2.5 py-2 text-right">PROJ</th>' +
+                                '<th class="px-2.5 py-2 text-right">L5</th>' +
+                                '<th class="px-2.5 py-2 text-right">L10</th>' +
+                                '<th class="px-3 py-2 text-right">L20 DOTS</th>' +
+                            '</tr>' +
+                        '</thead>' +
+                        '<tbody class="divide-y divide-white/5">' +
+                            topRows.map(function (r) {
+                                const hr = r.hitRates;
+                                const rowCls = r.isHotHit
+                                    ? 'fo-cheat-row fo-cheat-row-hot bg-emerald-500/10 hover:bg-emerald-500/15'
+                                    : 'fo-cheat-row hover:bg-white/5';
+                                const l5Txt = hr.valid ? `${hr.l5Hits}/${hr.l5Total}` : '--';
+                                const l10Txt = hr.valid ? `${hr.l10Hits}/${hr.l10Total} (${hr.l10Pct}%)` : '--';
+                                const l5Cls = (hr.valid && hr.l5Pct >= 70) ? 'text-neon font-black' : 'text-slate-200';
+                                const l10Cls = (hr.valid && hr.l10Pct >= 70) ? 'text-neon font-black' : 'text-slate-200';
+                                const dotsHtml = (hr.valid && hr.dots.length > 0)
+                                    ? hr.dots.map(function (hit) {
+                                        return '<span class="inline-block w-1.5 h-1.5 rounded-full ' + (hit ? 'bg-neon fo-cheat-dot-hit' : 'bg-slate-700/65 fo-cheat-dot-miss') + '"></span>';
+                                    }).join('')
+                                    : '<span class="text-slate-500">--</span>';
+
+                                return (
+                                    '<tr data-cheat-athlete-id="' + escapeHtml(r.athlete_id) + '" data-cheat-team="' + escapeHtml(r.team_abbr) + '" tabindex="0" role="button" class="' + rowCls + ' cursor-pointer transition-colors">' +
+                                        '<td class="px-3 py-2.5">' +
+                                            '<div class="font-bold text-white truncate max-w-[175px]">' + escapeHtml(r.player_name) + '</div>' +
+                                            '<div class="text-[9px] text-slate-400 uppercase">' + escapeHtml(r.team_abbr) + (r.position ? ' • ' + escapeHtml(r.position) : '') + ' • OVER ' + r.over_prob + '%</div>' +
+                                        '</td>' +
+                                        '<td class="px-2.5 py-2.5 text-right tabular-nums text-slate-300 whitespace-nowrap">' + r.benchmark_line.toFixed(1) + ' <span class="text-[9px] opacity-70">' + escapeHtml(r.unit_short) + '</span></td>' +
+                                        '<td class="px-2.5 py-2.5 text-right tabular-nums font-black text-cyanAccent whitespace-nowrap">' + r.projected.toFixed(1) + '</td>' +
+                                        '<td class="px-2.5 py-2.5 text-right tabular-nums whitespace-nowrap ' + l5Cls + '">' + l5Txt + '</td>' +
+                                        '<td class="px-2.5 py-2.5 text-right tabular-nums whitespace-nowrap ' + l10Cls + '">' + l10Txt + '</td>' +
+                                        '<td class="px-3 py-2.5 text-right whitespace-nowrap">' +
+                                            '<div class="inline-flex items-center justify-end gap-[2px]">' + dotsHtml + '</div>' +
+                                        '</td>' +
+                                    '</tr>'
+                                );
+                            }).join('') +
+                        '</tbody>' +
+                    '</table>' +
+                '</div>'
+            );
+
+        slot.innerHTML =
+            '<div id="compare-cheat-sheet-card" class="bg-black/45 border border-white/10 rounded-2xl overflow-hidden">' +
+                '<div class="px-4 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">' +
+                    '<div class="flex items-center gap-2">' +
+                        '<span class="font-mono text-[10px] font-bold uppercase tracking-widest text-neon">PLAYER PROP CHEAT SHEET</span>' +
+                        '<span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[9px] text-slate-400 uppercase">' + topRows.length + ' PROPS</span>' +
+                    '</div>' +
+                    '<button type="button" id="btn-save-cheat-sheet" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/45 font-mono text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">' +
+                        '📸 SAVE CHEAT SHEET' +
+                    '</button>' +
+                '</div>' +
+                bodyHtml +
+            '</div>';
+
+        const saveBtn = document.getElementById('btn-save-cheat-sheet');
+        if (saveBtn) {
+            saveBtn.addEventListener('click', function () {
+                const ok = exportMatchupCheatSheetPng(teamA, teamB, rows, lg);
+                if (ok) {
+                    const orig = saveBtn.textContent;
+                    saveBtn.textContent = '✓ SAVED PNG';
+                    setTimeout(function () { saveBtn.textContent = orig; }, 1800);
+                }
+            });
+        }
+
+        slot.querySelectorAll('[data-cheat-athlete-id]').forEach(function (tr) {
+            const openProp = function () {
+                const aid = tr.getAttribute('data-cheat-athlete-id');
+                const pTeam = tr.getAttribute('data-cheat-team');
+                if (aid && typeof window.openPlayerPropModal === 'function') {
+                    window.openPlayerPropModal(aid, lg, pTeam || undefined);
+                }
+            };
+            tr.addEventListener('click', openProp);
+            tr.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openProp();
+                }
+            });
+        });
     }
 
     function renderComparatorSimulator(teamA, teamB, liveMatchup) {
@@ -4420,6 +5295,7 @@
         const requested = String(league || 'nba').toLowerCase();
         const nextLeague = (requested === 'nfl' || requested === 'nhl' || requested === 'ncaab') ? requested : 'nba';
         if (nextLeague === activeLeague && Array.isArray(teamsByLeague[nextLeague])) {
+            renderWatchlistStrip();
             return Promise.resolve(teamsByLeague[nextLeague]);
         }
 
@@ -4445,6 +5321,7 @@
 
         syncLeagueChromeUI();
         syncFilterButtonStyles();
+        renderWatchlistStrip();
         if (activeFrontOfficeSubView === 'props' && typeof window.loadPlayerPropsView === 'function') {
             window.loadPlayerPropsView(false, nextLeague);
         } else if (activeFrontOfficeSubView === 'transactions' && typeof window.loadNbaTransactionsView === 'function') {
@@ -4678,6 +5555,8 @@
 
         if (!hasInitialized) {
             hasInitialized = true;
+            injectFrontOfficeExtrasThemeStyles();
+            getFoWatchlistApi();
             handlePostCheckoutUpgradeBanner();
             if (deepLink.league) {
                 activeLeague = deepLink.league;
@@ -4685,16 +5564,19 @@
             ensureCompareModalContainer();
             syncLeagueChromeUI();
             syncFilterButtonStyles();
+            renderWatchlistStrip();
             bindEvents();
         } else if (deepLink.league && deepLink.league !== activeLeague && !deepLinkTeamHandled) {
             activeLeague = deepLink.league;
             syncLeagueChromeUI();
             syncFilterButtonStyles();
+            renderWatchlistStrip();
         }
 
         updateQuotaUI();
         detectNbaQuotaTier();
         loadLeagueOutlooks(activeLeague, false).then(function (loadedTeams) {
+            renderWatchlistStrip();
             if (!deepLinkTeamHandled && pendingDeepLinkTeam) {
                 const targetLeague = pendingDeepLinkTeam.league || activeLeague;
                 const reqTeam = pendingDeepLinkTeam.team;
@@ -4721,6 +5603,8 @@
         buildTeamContextPrompt: buildTeamContextPrompt,
         buildComparatorStatRows: buildComparatorStatRows,
         buildMatchupContextPrompt: buildMatchupContextPrompt,
+        buildMatchupCheatSheetRows: buildMatchupCheatSheetRows,
+        computeCheatSheetRowHitRates: computeCheatSheetRowHitRates,
         findLiveMatchupForPair: findLiveMatchupForPair,
         buildFrontOfficeStudioPayload: buildFrontOfficeStudioPayload,
         normalizeTeamRow: normalizeTeamRow,
@@ -4753,10 +5637,26 @@
         window.openNbaTeamDossier = openTeamDossier;
         window.closeNbaTeamDossier = closeTeamDossier;
         window.copyFrontOfficeDossierLink = copyTeamDossierLink;
+        window.toggleFrontOfficeDossierWatchlist = toggleFrontOfficeDossierWatchlist;
+        window.renderFrontOfficeWatchlistStrip = renderWatchlistStrip;
         window.openFrontOfficeDossier = openFrontOfficeDossier;
         window.openFrontOfficeCompare = openFrontOfficeCompare;
         window.closeFrontOfficeCompare = closeMatchupComparator;
         window.NbaFrontOfficeHelpers = frontOfficeHelpers;
+
+        window.addEventListener('terminal:watchlist-updated', function () {
+            const wlApi = getFoWatchlistApi();
+            document.querySelectorAll('[data-watchlist-toggle="team"]').forEach(function (btn) {
+                const starLg = btn.getAttribute('data-watchlist-league') || activeLeague || 'nba';
+                const abbr = btn.getAttribute('data-watchlist-id');
+                if (abbr) syncFoStarButtonAppearance(btn, wlApi.isTeamWatched(starLg, abbr));
+            });
+            const dossierWlBtn = document.getElementById('dossier-watchlist-btn');
+            if (dossierWlBtn && selectedTeam) {
+                syncFoStarButtonAppearance(dossierWlBtn, wlApi.isTeamWatched(selectedTeam.league || activeLeague || 'nba', selectedTeam.team_abbr));
+            }
+            renderWatchlistStrip();
+        });
     }
 
     if (typeof module === 'object' && module.exports) {
@@ -4765,6 +5665,7 @@
 
     if (typeof document !== 'undefined') {
         document.addEventListener('DOMContentLoaded', function () {
+            injectFrontOfficeExtrasThemeStyles();
             const deepLink = parseFrontOfficeDeepLinkParams(window.location.search, window.location.hash);
             if (document.body && document.body.getAttribute('data-nba-autoload') === 'true') {
                 initNbaFrontOffice();
