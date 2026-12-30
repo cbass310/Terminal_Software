@@ -49,6 +49,90 @@
         }
     ];
 
+    const STEAM_STORE_URL = 'https://store.steampowered.com/app/5873880/Gridiron_Mogul/?utm_source=terminalsoftware&utm_medium=website&utm_campaign=gridiron_page';
+    const STEAM_Q1_NEWS_URL = 'https://store.steampowered.com/news/app/5873880/view/392539724814748518';
+
+    // =========================================================================
+    // FOUR QUARTERS DEVELOPMENT SERIES — EASY WEEKLY UPDATE DATA
+    // To publish Quarters 2–4: change `locked: false`, set `status` to
+    // 'LIVE NOW • <DATE>', update `summary` and `sections`, and publish!
+    // =========================================================================
+    const GRIDIRON_DEV_DIARIES = [
+        {
+            id: 'q1',
+            tabLabel: 'Q1: OPENING DRIVE',
+            quarterLabel: 'QUARTER 01 // OPENING DRIVE',
+            status: 'LIVE NOW • DEC 28, 2026',
+            live: true,
+            locked: false,
+            title: "Who I Am, Why I Built Gridiron Mogul, Our $9.99 Promise & What's Coming in 2027",
+            summary: 'Welcome to the kickoff of our weekly road-to-launch developer diary series leading directly into launch day on January 22, 2027.',
+            sections: [
+                {
+                    eyebrow: '01 // PRICING INTEGRITY',
+                    title: 'The $9.99 Anti-Cash-Grab Promise',
+                    accent: 'emerald',
+                    body: 'Flat $9.99 standalone for the complete 50-season game—zero microtransactions, zero pay-to-win packs, zero stamina timers, and free core updates throughout 2027.'
+                },
+                {
+                    eyebrow: '02 // BUILD TRANSPARENCY',
+                    title: 'Straight Talk on AI Tools',
+                    accent: 'gold',
+                    body: 'Built solo by Charles using AI tools to accelerate engineering and comic-noir artwork—with 100% deterministic local simulation math during gameplay and no generative AI running live in-game.'
+                },
+                {
+                    eyebrow: '03 // EXECUTIVE SCOPE',
+                    title: "Stepping Into the Owner's Chair",
+                    accent: 'emerald',
+                    body: 'Command a full 50-season dynasty arc spanning boardroom politics, practice HQ & stadium real estate upgrades, 6-Book Master Ledger accounting, salary cap dead-money math, and living-world media.'
+                },
+                {
+                    eyebrow: '04 // LIVE PLAYTEST & 2027',
+                    title: '2027 Roadmap & Live Steam Playtest',
+                    accent: 'gold',
+                    body: 'Post-launch 2027 roadmap updates are included free alongside optional Terminal AI / Bring Your Own API Key support—and you can jump into the Free Steam Playtest live right now.'
+                }
+            ],
+            ctaPrimaryLabel: 'READ FULL POST ON STEAM ↗',
+            ctaPrimaryUrl: STEAM_Q1_NEWS_URL,
+            ctaSecondaryLabel: '★ WISHLIST & JOIN PLAYTEST',
+            ctaSecondaryUrl: STEAM_STORE_URL
+        },
+        {
+            id: 'q2',
+            tabLabel: 'Q2: SECOND QUARTER',
+            quarterLabel: 'QUARTER 02 // SECOND QUARTER',
+            status: 'UPCOMING',
+            live: false,
+            locked: true,
+            title: 'The 6-Stage Offseason, Hard Salary Cap Math & Trade AI',
+            summary: 'A deep dive under the hood of dead-money acceleration, franchise tags, free-agency bidding wars, 320-prospect fog-of-war scouting, and AI trade valuation.',
+            etaLabel: 'Scheduled Next • Road to Kickoff'
+        },
+        {
+            id: 'q3',
+            tabLabel: 'Q3: THIRD QUARTER',
+            quarterLabel: 'QUARTER 03 // THIRD QUARTER',
+            status: 'UPCOMING',
+            live: false,
+            locked: true,
+            title: 'Sunday Matchday — Live GameCast, Luxury Box vs. Sideline Control & Broadcast Desk',
+            summary: 'Inside our 1:1 Scoring Film Room, quarter-by-quarter win probability momentum, play-calling delegation modes, and the postgame Broadcast Desk.',
+            etaLabel: 'Upcoming Deep Dive • January 2027'
+        },
+        {
+            id: 'q4',
+            tabLabel: 'Q4: FOURTH QUARTER',
+            quarterLabel: 'QUARTER 04 // FOURTH QUARTER',
+            status: 'UPCOMING',
+            live: false,
+            locked: true,
+            title: '50-Season Dynasty Legacy, Our 2027 Roadmap & A Closer Look at Terminal AI',
+            summary: 'Hall of Fame longevity tracking across 50 seasons, stadium district expansion, cross-platform cloud sync, and optional Bring-Your-Own-Key Terminal AI integration.',
+            etaLabel: 'Pre-Launch Finale • January 2027'
+        }
+    ];
+
     function validateWaitlistEmail(rawEmail) {
         const email = String(rawEmail || '').trim().toLowerCase();
         if (!email) {
@@ -276,15 +360,196 @@
                 }
             });
         }
+
+        // 3. Four Quarters Development Series Tabs & Deep-Linking
+        initDevDiarySection();
+    }
+
+    function escapeHtml(raw) {
+        return String(raw || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function resolveInitialDiaryQuarter(searchStr, hashStr) {
+        try {
+            const params = new URLSearchParams(String(searchStr || ''));
+            const qParam = String(params.get('diary') || '').trim().toLowerCase();
+            if (['q1', 'q2', 'q3', 'q4'].indexOf(qParam) !== -1) {
+                return { id: qParam, shouldScroll: true };
+            }
+        } catch (e) {
+            // ignore URL parsing error
+        }
+        const hash = String(hashStr || '').trim().toLowerCase();
+        const match = hash.match(/^#dev-diary-(q[1-4])$/);
+        if (match) {
+            return { id: match[1], shouldScroll: true };
+        }
+        return { id: 'q1', shouldScroll: hash === '#dev-diary' };
+    }
+
+    function initDevDiarySection() {
+        if (typeof document === 'undefined') return;
+        const tabBar = document.getElementById('gm-diary-tabs');
+        const panelEl = document.getElementById('gm-diary-panel');
+        const sectionEl = document.getElementById('dev-diary');
+        if (!tabBar || !panelEl) return;
+
+        let activeId = 'q1';
+
+        function renderDiaryTabs() {
+            tabBar.innerHTML = GRIDIRON_DEV_DIARIES.map(function (entry) {
+                const isActive = entry.id === activeId;
+                const badgeCls = entry.live
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
+                    : 'bg-white/5 text-slate-400 border-white/10';
+                const btnCls = isActive
+                    ? 'bg-emerald-500/15 border-emerald-400/65 text-white shadow-[0_0_20px_rgba(16,185,129,0.2)]'
+                    : 'bg-[#05080A]/85 hover:bg-white/5 border-white/10 hover:border-white/25 text-slate-300';
+                return (
+                    '<button type="button" role="tab" id="gm-diary-tab-' + escapeHtml(entry.id) + '" ' +
+                    'aria-selected="' + (isActive ? 'true' : 'false') + '" ' +
+                    'data-gm-diary-tab="' + escapeHtml(entry.id) + '" ' +
+                    'class="text-left p-3.5 sm:p-4 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ' + btnCls + '">' +
+                        '<div class="flex items-center justify-between gap-2 w-full">' +
+                            '<span class="font-mono text-[10px] font-black uppercase tracking-widest ' + (isActive ? 'text-emerald-300' : 'text-goldMogul') + '">' + escapeHtml(entry.tabLabel) + '</span>' +
+                            '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-mono text-[9px] font-bold uppercase tracking-wider whitespace-nowrap ' + badgeCls + '">' +
+                                (entry.live ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>' : '🔒 ') +
+                                escapeHtml(entry.live ? 'LIVE NOW' : 'UPCOMING') +
+                            '</span>' +
+                        '</div>' +
+                        '<p class="font-heading text-xs sm:text-[13px] font-bold leading-snug line-clamp-2 ' + (isActive ? 'text-white' : 'text-slate-300') + '">' +
+                            escapeHtml(entry.title) +
+                        '</p>' +
+                    '</button>'
+                );
+            }).join('');
+
+            Array.from(tabBar.querySelectorAll('[data-gm-diary-tab]')).forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const id = btn.getAttribute('data-gm-diary-tab');
+                    selectQuarter(id, true);
+                });
+            });
+        }
+
+        function renderDiaryPanel() {
+            const entry = GRIDIRON_DEV_DIARIES.find(function (item) {
+                return item.id === activeId;
+            }) || GRIDIRON_DEV_DIARIES[0];
+            if (!entry) return;
+
+            const statusBadge = entry.live
+                ? '<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/50 text-emerald-300 font-mono text-[10px] font-black uppercase tracking-widest whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>' + escapeHtml(entry.status) + '</span>'
+                : '<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-goldMogul/15 border border-goldMogul/45 text-goldMogul font-mono text-[10px] font-black uppercase tracking-widest whitespace-nowrap">🔒 ' + escapeHtml(entry.status) + '</span>';
+
+            if (entry.locked) {
+                panelEl.innerHTML =
+                    '<div class="p-6 sm:p-8 lg:p-10 space-y-6">' +
+                        '<div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-5">' +
+                            '<div>' +
+                                '<p class="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-goldMogul mb-1.5">' + escapeHtml(entry.quarterLabel) + '</p>' +
+                                '<h3 class="font-heading text-2xl sm:text-3xl font-black text-white tracking-tight leading-snug">' + escapeHtml(entry.title) + '</h3>' +
+                            '</div>' +
+                            statusBadge +
+                        '</div>' +
+                        '<div class="rounded-2xl bg-[#05080A]/80 border border-dashed border-goldMogul/35 p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">' +
+                            '<div class="space-y-2 max-w-2xl">' +
+                                '<p class="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400">' + escapeHtml(entry.etaLabel || 'Upcoming Dispatches') + '</p>' +
+                                '<p class="text-sm sm:text-base text-slate-300 leading-relaxed">' + escapeHtml(entry.summary) + '</p>' +
+                            '</div>' +
+                            '<div class="flex flex-wrap items-center gap-3 shrink-0">' +
+                                '<a href="' + STEAM_STORE_URL + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emeraldMogul hover:bg-emerald-400 text-[#05080A] font-heading font-black text-xs uppercase tracking-wider transition-all shadow-[0_0_24px_rgba(16,185,129,0.25)] whitespace-nowrap">★ WISHLIST FOR UPDATES</a>' +
+                                '<a href="#waitlist" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 border border-white/15 font-mono text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap">JOIN LAUNCH ALERT →</a>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>';
+                return;
+            }
+
+            const sectionsHtml = (entry.sections || []).map(function (sec) {
+                const isGold = sec.accent === 'gold';
+                const borderCls = isGold ? 'border-goldMogul/30 hover:border-goldMogul/55' : 'border-emeraldMogul/30 hover:border-emeraldMogul/55';
+                const eyeCls = isGold ? 'text-goldMogul' : 'text-emerald-400';
+                return (
+                    '<div class="rounded-2xl bg-[#05080A]/80 border ' + borderCls + ' p-5 sm:p-6 transition-colors">' +
+                        '<p class="font-mono text-[10px] font-bold uppercase tracking-[0.18em] ' + eyeCls + ' mb-1.5">' + escapeHtml(sec.eyebrow) + '</p>' +
+                        '<h4 class="font-heading text-base sm:text-lg font-black text-white tracking-tight mb-2">' + escapeHtml(sec.title) + '</h4>' +
+                        '<p class="text-sm text-slate-300 leading-relaxed">' + escapeHtml(sec.body) + '</p>' +
+                    '</div>'
+                );
+            }).join('');
+
+            panelEl.innerHTML =
+                '<div class="p-6 sm:p-8 lg:p-10 space-y-6">' +
+                    '<div class="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">' +
+                        '<div class="max-w-3xl">' +
+                            '<p class="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-400 mb-2">' + escapeHtml(entry.quarterLabel) + '</p>' +
+                            '<h3 class="font-heading text-2xl sm:text-3xl font-black text-white tracking-tight leading-snug mb-2.5">' + escapeHtml(entry.title) + '</h3>' +
+                            '<p class="text-sm sm:text-base text-slate-300 leading-relaxed">' + escapeHtml(entry.summary) + '</p>' +
+                        '</div>' +
+                        statusBadge +
+                    '</div>' +
+                    '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">' +
+                        sectionsHtml +
+                    '</div>' +
+                    '<div class="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">' +
+                        '<span class="font-mono text-[11px] text-slate-400">Posted by <strong class="text-white">Charles · Terminal Software</strong></span>' +
+                        '<div class="flex flex-wrap items-center gap-3">' +
+                            '<a href="' + escapeHtml(entry.ctaPrimaryUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#05080A] hover:bg-white/10 text-goldMogul hover:text-amber-300 border border-goldMogul/45 font-mono text-xs font-bold uppercase tracking-wider transition-all whitespace-nowrap">' + escapeHtml(entry.ctaPrimaryLabel) + '</a>' +
+                            '<a href="' + escapeHtml(entry.ctaSecondaryUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emeraldMogul hover:bg-emerald-400 text-[#05080A] font-heading font-black text-xs uppercase tracking-wider transition-all shadow-[0_0_24px_rgba(16,185,129,0.3)] whitespace-nowrap">' + escapeHtml(entry.ctaSecondaryLabel) + '</a>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>';
+        }
+
+        function selectQuarter(quarterId, updateUrl) {
+            const exists = GRIDIRON_DEV_DIARIES.some(function (item) {
+                return item.id === quarterId;
+            });
+            activeId = exists ? quarterId : 'q1';
+            renderDiaryTabs();
+            renderDiaryPanel();
+            if (updateUrl && typeof global.history !== 'undefined' && typeof global.history.replaceState === 'function') {
+                try {
+                    const url = new URL(global.location.href);
+                    url.searchParams.set('diary', activeId);
+                    url.hash = 'dev-diary';
+                    global.history.replaceState(null, '', url.toString());
+                } catch (e) {
+                    // ignore
+                }
+            }
+        }
+
+        const initial = resolveInitialDiaryQuarter(
+            typeof global.location !== 'undefined' ? global.location.search : '',
+            typeof global.location !== 'undefined' ? global.location.hash : ''
+        );
+        selectQuarter(initial.id, false);
+
+        if (initial.shouldScroll && sectionEl && typeof sectionEl.scrollIntoView === 'function') {
+            setTimeout(function () {
+                sectionEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }, 120);
+        }
     }
 
     const api = {
         WAITLIST_STORAGE_KEY: WAITLIST_STORAGE_KEY,
+        STEAM_STORE_URL: STEAM_STORE_URL,
+        STEAM_Q1_NEWS_URL: STEAM_Q1_NEWS_URL,
         SHOWCASE_SLIDES: SHOWCASE_SLIDES,
+        GRIDIRON_DEV_DIARIES: GRIDIRON_DEV_DIARIES,
         validateWaitlistEmail: validateWaitlistEmail,
         normalizePlatform: normalizePlatform,
         buildWaitlistPayload: buildWaitlistPayload,
         getNextSlideIndex: getNextSlideIndex,
+        resolveInitialDiaryQuarter: resolveInitialDiaryQuarter,
         submitWaitlistSignup: submitWaitlistSignup,
         readSavedWaitlist: readSavedWaitlist,
         initGridironMogulPage: initGridironMogulPage
