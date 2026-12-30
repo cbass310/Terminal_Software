@@ -173,8 +173,14 @@ const TEMP_BRIDGE_DEFAULT = true;
         const overOdds = normalizeAmericanOdds(oddsObj?.overOdds ?? oddsObj?.total?.over?.close?.odds ?? '-110') || '-110';
         const underOdds = normalizeAmericanOdds(oddsObj?.underOdds ?? oddsObj?.total?.under?.close?.odds ?? '-110') || '-110';
 
+        const statusObj = event.status || comp?.status || {};
         const priority = state === 'in' ? 1 : (state === 'pre' ? 2 : 3);
         const statusShort = statusType.shortDetail || statusType.detail || (state === 'in' ? 'LIVE' : state === 'post' ? 'FINAL' : 'SCHED');
+        const period = Number(statusObj.period) || 0;
+        const clock = (statusObj.clock !== undefined && statusObj.clock !== null && Number.isFinite(Number(statusObj.clock)))
+            ? Number(statusObj.clock)
+            : null;
+        const displayClock = statusObj.displayClock ? String(statusObj.displayClock).trim() : '';
 
         return {
             id: String(event.id || `${leagueConfig.id}_${awayAbbr}_${homeAbbr}`),
@@ -188,6 +194,9 @@ const TEMP_BRIDGE_DEFAULT = true;
             startTimeMs,
             statusShort,
             statusDetail: statusType.detail || statusShort,
+            period,
+            clock,
+            displayClock,
             venue: comp.venue?.fullName || '',
             broadcast: comp.broadcasts?.[0]?.names?.[0] || comp.geoBroadcasts?.[0]?.media?.shortName || '',
             matchName: `${awayAbbr} @ ${homeAbbr}`,
@@ -199,7 +208,8 @@ const TEMP_BRIDGE_DEFAULT = true;
                 record: awayComp.records?.[0]?.summary || '',
                 score: state === 'pre' ? '—' : String(awayComp.score ?? '0'),
                 winner: Boolean(awayComp.winner),
-                moneyline: awayML
+                moneyline: awayML,
+                linescores: Array.isArray(awayComp.linescores) ? awayComp.linescores : []
             },
             home: {
                 abbr: homeAbbr,
@@ -209,7 +219,8 @@ const TEMP_BRIDGE_DEFAULT = true;
                 record: homeComp.records?.[0]?.summary || '',
                 score: state === 'pre' ? '—' : String(homeComp.score ?? '0'),
                 winner: Boolean(homeComp.winner),
-                moneyline: homeML
+                moneyline: homeML,
+                linescores: Array.isArray(homeComp.linescores) ? homeComp.linescores : []
             },
             odds: {
                 details: spreadDetails,
@@ -3535,6 +3546,403 @@ const TEMP_BRIDGE_DEFAULT = true;
         `;
     }
 
+    const LIVE_PACE_SPORT_CONFIG = {
+        nba: { regPeriods: 4, periodMinutes: 12, prefix: 'Q', scale: 12, strongDelta: 3.5, leanDelta: 1.5, decimals: 1 },
+        nfl: { regPeriods: 4, periodMinutes: 15, prefix: 'Q', scale: 9, strongDelta: 3.5, leanDelta: 1.5, decimals: 1 },
+        nhl: { regPeriods: 3, periodMinutes: 20, prefix: 'P', scale: 1.8, strongDelta: 0.6, leanDelta: 0.3, decimals: 1 },
+        ncaab: { regPeriods: 2, periodMinutes: 20, prefix: 'H', scale: 12, strongDelta: 3.5, leanDelta: 1.5, decimals: 1 }
+    };
+
+    function injectLivePaceThemeStyles() {
+        if (typeof document === 'undefined') return;
+        if (document.getElementById('live-bridge-pace-theme-css')) return;
+        const styleEl = document.createElement('style');
+        styleEl.id = 'live-bridge-pace-theme-css';
+        styleEl.textContent = `
+            html[data-theme="light"] .live-pace-card-pill[data-tier="strong_over"] {
+                background-color: #ecfdf5 !important;
+                border-color: #10b981 !important;
+                color: #047857 !important;
+                box-shadow: none !important;
+            }
+            html[data-theme="light"] .live-pace-card-pill[data-tier="strong_under"] {
+                background-color: #fff1f2 !important;
+                border-color: #f43f5e !important;
+                color: #be123c !important;
+                box-shadow: none !important;
+            }
+            html[data-theme="light"] #live-total-projection-card {
+                background-color: #f8fafc !important;
+                border-color: #cbd5e1 !important;
+            }
+            html[data-theme="light"] #live-total-projection-card .live-pace-bar-track {
+                background-color: #e2e8f0 !important;
+                border-color: #cbd5e1 !important;
+            }
+            html[data-theme="light"] #live-total-projection-card .live-pace-svg-ref-label,
+            html[data-theme="light"] #live-total-projection-card .live-pace-svg-axis-label {
+                fill: #475569 !important;
+            }
+            html[data-theme="light"] #live-total-projection-card .live-pace-svg-ref-line {
+                stroke: #64748b !important;
+            }
+            html[data-theme="light"] #live-total-projection-card .live-pace-svg-grid {
+                stroke: rgba(15, 23, 42, 0.08) !important;
+            }
+        `;
+        document.head.appendChild(styleEl);
+    }
+
+    function parseClockStringToSeconds(clockStr) {
+        if (clockStr === null || clockStr === undefined) return null;
+        const clean = String(clockStr).trim();
+        if (!clean) return null;
+        const mmss = clean.match(/^(\d{1,2}):(\d{2})(?:\.\d+)?$/);
+        if (mmss) {
+            return (parseInt(mmss[1], 10) * 60) + parseInt(mmss[2], 10);
+        }
+        const ssOnly = clean.match(/^(\d+(?:\.\d+)?)$/);
+        if (ssOnly) {
+            return parseFloat(ssOnly[1]);
+        }
+        return null;
+    }
+
+    function inferPeriodAndElapsedPct(game, cfg) {
+        const periodSeconds = cfg.periodMinutes * 60;
+        const totalRegSeconds = cfg.regPeriods * periodSeconds;
+        const statusText = String(game.statusShort || game.statusDetail || '').toLowerCase();
+
+        // Detect Halftime cleanly
+        if (/\bhalf\b|\bhalftime\b/.test(statusText)) {
+            return {
+                period: cfg.regPeriods === 2 ? 1 : 2,
+                elapsedPct: 0.50
+            };
+        }
+
+        // Parse period number (direct field first, then fallback from status text)
+        let period = Number(game.period) || 0;
+        if (period <= 0) {
+            if (/\bot\b|\bovertime\b/.test(statusText)) {
+                period = cfg.regPeriods + 1;
+            } else {
+                const pMatch = statusText.match(/\b([1-4])(?:st|nd|rd|th)\b/);
+                if (pMatch) period = parseInt(pMatch[1], 10);
+            }
+        }
+
+        // Detect "End of X" / "Intermission" where clock is 0:00
+        const isPeriodEnd = /\bend\b|\bint\b|\bintermission\b/.test(statusText);
+
+        let clockRemainingSec = null;
+        if (game.clock !== undefined && game.clock !== null && Number.isFinite(Number(game.clock))) {
+            clockRemainingSec = Number(game.clock);
+        } else if (game.displayClock) {
+            clockRemainingSec = parseClockStringToSeconds(game.displayClock);
+        } else {
+            const inlineClockMatch = statusText.match(/(\d{1,2}:\d{2})/);
+            if (inlineClockMatch) {
+                clockRemainingSec = parseClockStringToSeconds(inlineClockMatch[1]);
+            }
+        }
+
+        if (isPeriodEnd && period >= 1) {
+            const rawPct = (Math.min(period, cfg.regPeriods) * periodSeconds) / totalRegSeconds;
+            return {
+                period,
+                elapsedPct: Math.min(0.99, Math.max(0.05, rawPct))
+            };
+        }
+
+        if (period > cfg.regPeriods) {
+            return { period, elapsedPct: 0.99 };
+        }
+
+        if (period <= 0) period = 1;
+
+        const safeRemaining = (clockRemainingSec !== null && Number.isFinite(clockRemainingSec))
+            ? Math.min(periodSeconds, Math.max(0, clockRemainingSec))
+            : (periodSeconds * 0.5);
+
+        const elapsedSeconds = ((period - 1) * periodSeconds) + (periodSeconds - safeRemaining);
+        const rawElapsedPct = elapsedSeconds / totalRegSeconds;
+        return {
+            period,
+            elapsedPct: Math.min(0.99, Math.max(0.05, rawElapsedPct))
+        };
+    }
+
+    function computeLiveTotalProjection(game) {
+        if (!game || typeof game !== 'object') return null;
+        const leagueId = String(game.leagueId || '').trim().toLowerCase();
+        const cfg = LIVE_PACE_SPORT_CONFIG[leagueId];
+        if (!cfg) return null;
+
+        const isLive = game.state === 'in' || game.isLive === true;
+        if (!isLive) return null;
+
+        const rawOu = game.odds && game.odds.overUnder !== undefined && game.odds.overUnder !== null
+            ? game.odds.overUnder
+            : game.overUnder;
+        const ouLine = parseFloat(rawOu);
+        if (!Number.isFinite(ouLine) || ouLine <= 0) return null;
+
+        const awayScoreRaw = parseFloat(game.away && game.away.score !== undefined ? game.away.score : game.awayScore);
+        const homeScoreRaw = parseFloat(game.home && game.home.score !== undefined ? game.home.score : game.homeScore);
+        const awayScore = Number.isFinite(awayScoreRaw) ? awayScoreRaw : 0;
+        const homeScore = Number.isFinite(homeScoreRaw) ? homeScoreRaw : 0;
+        const currentTotal = awayScore + homeScore;
+
+        const clockInfo = inferPeriodAndElapsedPct(game, cfg);
+        const elapsedPct = clockInfo.elapsedPct;
+        const rawPaceProj = currentTotal / Math.max(elapsedPct, 0.12);
+        const paceWeight = Math.min(0.85, Math.max(0.20, elapsedPct));
+        const projectedTotal = Math.round(((rawPaceProj * paceWeight) + (ouLine * (1 - paceWeight))) * 10) / 10;
+        const delta = Math.round((projectedTotal - ouLine) * 10) / 10;
+        const strengthPct = Math.min(99, Math.max(0, Math.round((Math.abs(delta) / cfg.scale) * 100)));
+
+        let verdict = 'ON PACE';
+        let verdictLabel = '● ON PACE';
+        let shortBadge = '● PACE';
+        let tier = 'on_pace';
+
+        if (delta >= cfg.strongDelta) {
+            verdict = 'STRONG OVER';
+            verdictLabel = '▲ STRONG OVER';
+            shortBadge = '▲ OVER';
+            tier = 'strong_over';
+        } else if (delta >= cfg.leanDelta) {
+            verdict = 'LEAN OVER';
+            verdictLabel = '▲ LEAN OVER';
+            shortBadge = '▲ OVER';
+            tier = 'lean_over';
+        } else if (delta <= -cfg.strongDelta) {
+            verdict = 'STRONG UNDER';
+            verdictLabel = '▼ STRONG UNDER';
+            shortBadge = '▼ UNDER';
+            tier = 'strong_under';
+        } else if (delta <= -cfg.leanDelta) {
+            verdict = 'LEAN UNDER';
+            verdictLabel = '▼ LEAN UNDER';
+            shortBadge = '▼ UNDER';
+            tier = 'lean_under';
+        }
+
+        return {
+            leagueId,
+            period: clockInfo.period,
+            regPeriods: cfg.regPeriods,
+            periodPrefix: cfg.prefix,
+            ouLine,
+            currentTotal,
+            elapsedPct,
+            rawPaceProj: Math.round(rawPaceProj * 10) / 10,
+            paceWeight,
+            projectedTotal,
+            delta,
+            strengthPct,
+            verdict,
+            verdictLabel,
+            shortBadge,
+            tier
+        };
+    }
+
+    function renderLivePaceCardPillHtml(game) {
+        const proj = computeLiveTotalProjection(game);
+        if (!proj) return '';
+        if (proj.verdict !== 'STRONG OVER' && proj.verdict !== 'STRONG UNDER') return '';
+        const cls = proj.verdict === 'STRONG OVER'
+            ? 'bg-neon/15 border-neon/50 text-neon shadow-[0_0_10px_rgba(57,255,20,0.18)]'
+            : 'bg-rose-500/15 border-rose-400/50 text-rose-300 shadow-[0_0_10px_rgba(244,63,94,0.18)]';
+        return `<span data-live-pace-pill="true" data-tier="${proj.tier}" class="live-pace-card-pill px-2 py-1 rounded-lg border font-mono text-[10px] font-black uppercase tracking-tight whitespace-nowrap ${cls}">PROJ ${proj.projectedTotal.toFixed(1)} • ${proj.shortBadge}</span>`;
+    }
+
+    function buildLivePaceChartSvg(proj, awayLines, homeLines) {
+        if (!proj) return '';
+        const w = 420;
+        const h = 128;
+        const padLeft = 36;
+        const padRight = 30;
+        const padTop = 18;
+        const padBottom = 24;
+        const plotW = w - padLeft - padRight;
+        const plotH = h - padTop - padBottom;
+
+        const aArr = Array.isArray(awayLines) ? awayLines : [];
+        const hArr = Array.isArray(homeLines) ? homeLines : [];
+        const maxPeriods = Math.max(proj.regPeriods, aArr.length, hArr.length);
+
+        const points = [];
+        // Baseline start at PREGAME O/U
+        points.push({ label: 'OPEN', elapsed: 0, projected: proj.ouLine, isBaseline: true });
+
+        let runningTotal = 0;
+        for (let i = 0; i < maxPeriods; i++) {
+            const periodNum = i + 1;
+            const aRaw = aArr[i] && (aArr[i].value !== undefined ? aArr[i].value : aArr[i].displayValue);
+            const hRaw = hArr[i] && (hArr[i].value !== undefined ? hArr[i].value : hArr[i].displayValue);
+            const hasScore = (aRaw !== undefined && aRaw !== null && !isNaN(parseFloat(aRaw)))
+                || (hRaw !== undefined && hRaw !== null && !isNaN(parseFloat(hRaw)));
+            if (!hasScore && periodNum > proj.period) continue;
+
+            const aVal = hasScore ? (parseFloat(aRaw) || 0) : 0;
+            const hVal = hasScore ? (parseFloat(hRaw) || 0) : 0;
+            runningTotal += (aVal + hVal);
+
+            if (periodNum < proj.period && periodNum <= proj.regPeriods) {
+                const pEl = Math.min(0.99, Math.max(0.05, periodNum / proj.regPeriods));
+                const pRaw = runningTotal / Math.max(pEl, 0.12);
+                const pWt = Math.min(0.85, Math.max(0.20, pEl));
+                const pProj = Math.round(((pRaw * pWt) + (proj.ouLine * (1 - pWt))) * 10) / 10;
+                points.push({
+                    label: `${proj.periodPrefix}${periodNum}`,
+                    elapsed: pEl,
+                    projected: pProj,
+                    isLivePoint: false
+                });
+            } else if (periodNum === proj.period || (periodNum > proj.regPeriods && periodNum === maxPeriods)) {
+                points.push({
+                    label: periodNum > proj.regPeriods ? `OT${periodNum > proj.regPeriods + 1 ? periodNum - proj.regPeriods : ''}` : `${proj.periodPrefix}${periodNum}`,
+                    elapsed: proj.elapsedPct,
+                    projected: proj.projectedTotal,
+                    isLivePoint: true
+                });
+            }
+        }
+
+        // If ESPN linescores weren't populated yet, ensure current live pace point is shown
+        if (points.length === 1) {
+            points.push({
+                label: `${proj.periodPrefix}${Math.min(proj.period, proj.regPeriods)}`,
+                elapsed: proj.elapsedPct,
+                projected: proj.projectedTotal,
+                isLivePoint: true
+            });
+        }
+
+        const allY = points.map(pt => pt.projected).concat([proj.ouLine]);
+        const minRaw = Math.min.apply(null, allY);
+        const maxRaw = Math.max.apply(null, allY);
+        const minPad = proj.leagueId === 'nhl' ? 0.8 : 6;
+        const yMin = Math.max(0, minRaw - minPad);
+        const yMax = Math.max(yMin + (proj.leagueId === 'nhl' ? 1.6 : 12), maxRaw + minPad);
+
+        const toX = (el) => +(padLeft + Math.min(1, Math.max(0, el)) * plotW).toFixed(1);
+        const toY = (val) => +(padTop + (1 - ((val - yMin) / (yMax - yMin))) * plotH).toFixed(1);
+
+        const refY = toY(proj.ouLine);
+        const strokeColor = proj.tier.includes('over')
+            ? '#39FF14'
+            : (proj.tier.includes('under') ? '#fb7185' : '#06b6d4');
+        const fillGradientId = `live-pace-grad-${proj.leagueId}-${proj.tier}`;
+
+        // X-axis regulation period ticks
+        const xTicks = [];
+        for (let q = 1; q <= proj.regPeriods; q++) {
+            const tx = toX(q / proj.regPeriods);
+            xTicks.push(`<line class="live-pace-svg-grid" x1="${tx}" y1="${padTop}" x2="${tx}" y2="${h - padBottom}" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>`);
+            xTicks.push(`<text class="live-pace-svg-axis-label" x="${tx}" y="${h - 7}" text-anchor="middle" font-family="monospace" font-size="9" font-weight="bold" fill="#94a3b8">${proj.periodPrefix}${q}</text>`);
+        }
+
+        const coords = points.map(pt => `${toX(pt.elapsed)},${toY(pt.projected)}`);
+        const areaCoords = [`${toX(points[0].elapsed)},${h - padBottom}`].concat(coords, [`${toX(points[points.length - 1].elapsed)},${h - padBottom}`]);
+
+        const dotsHtml = points.map((pt) => {
+            const cx = toX(pt.elapsed);
+            const cy = toY(pt.projected);
+            if (pt.isBaseline) {
+                return `<circle cx="${cx}" cy="${cy}" r="3" fill="#94a3b8"/>`;
+            }
+            const labelY = cy < padTop + 14 ? cy + 13 : cy - 7;
+            return `
+                <circle cx="${cx}" cy="${cy}" r="${pt.isLivePoint ? 4.5 : 3.2}" fill="${strokeColor}" stroke="#020617" stroke-width="1.5"/>
+                ${pt.isLivePoint ? `<text x="${cx}" y="${labelY}" text-anchor="middle" font-family="monospace" font-size="9" font-weight="bold" fill="${strokeColor}">${pt.projected.toFixed(1)}</text>` : ''}
+            `;
+        }).join('');
+
+        return `
+            <svg viewBox="0 0 ${w} ${h}" class="live-pace-svg w-full h-auto overflow-visible" role="img" aria-label="Live Period Pace Chart">
+                <defs>
+                    <linearGradient id="${fillGradientId}" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.28"/>
+                        <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.02"/>
+                    </linearGradient>
+                </defs>
+                ${xTicks.join('')}
+                <line class="live-pace-svg-ref-line" x1="${padLeft}" y1="${refY}" x2="${w - padRight}" y2="${refY}" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4 3"/>
+                <text class="live-pace-svg-ref-label" x="${padLeft - 4}" y="${refY + 3}" text-anchor="end" font-family="monospace" font-size="8.5" font-weight="bold" fill="#94a3b8">${proj.ouLine.toFixed(1)}</text>
+                <text class="live-pace-svg-ref-label" x="${w - padRight + 4}" y="${refY + 3}" text-anchor="start" font-family="monospace" font-size="8" font-weight="bold" fill="#94a3b8">O/U</text>
+                <polygon points="${areaCoords.join(' ')}" fill="url(#${fillGradientId})"/>
+                <polyline points="${coords.join(' ')}" fill="none" stroke="${strokeColor}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                ${dotsHtml}
+            </svg>
+        `;
+    }
+
+    function renderLiveTotalProjectionCardHtml(game, awayLines, homeLines) {
+        const proj = computeLiveTotalProjection(game);
+        if (!proj) return '';
+
+        const verdictCls = proj.verdict === 'STRONG OVER'
+            ? 'bg-neon/15 border-neon/50 text-neon'
+            : (proj.verdict === 'LEAN OVER'
+                ? 'bg-cyanAccent/15 border-cyanAccent/50 text-cyanAccent'
+                : (proj.verdict === 'STRONG UNDER'
+                    ? 'bg-rose-500/15 border-rose-400/50 text-rose-300'
+                    : (proj.verdict === 'LEAN UNDER'
+                        ? 'bg-amber-400/15 border-amber-400/50 text-amber-300'
+                        : 'bg-white/10 border-white/20 text-slate-200')));
+
+        const barCls = proj.verdict === 'STRONG OVER'
+            ? 'bg-gradient-to-r from-emerald-500 to-neon'
+            : (proj.verdict === 'LEAN OVER'
+                ? 'bg-gradient-to-r from-sky-500 to-cyanAccent'
+                : (proj.verdict === 'STRONG UNDER'
+                    ? 'bg-gradient-to-r from-amber-500 to-rose-500'
+                    : (proj.verdict === 'LEAN UNDER'
+                        ? 'bg-gradient-to-r from-amber-400 to-orange-400'
+                        : 'bg-slate-500')));
+
+        const deltaSign = proj.delta >= 0 ? '+' : '';
+        const barWidth = Math.max(4, proj.strengthPct);
+        const chartSvg = buildLivePaceChartSvg(proj, awayLines, homeLines);
+
+        const unitWord = proj.leagueId === 'nhl' ? 'G' : 'PTS';
+        return `
+            <div id="live-total-projection-card" data-live-pace-panel="true" class="bg-black/50 border border-white/10 rounded-2xl p-4 mb-5 space-y-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-neon animate-pulse shrink-0"></span>
+                        <span class="font-mono text-[10px] font-black uppercase tracking-widest text-white">LIVE TOTAL PROJECTION</span>
+                        <span class="px-2 py-0.5 rounded-md border font-mono text-[9.5px] font-black uppercase tracking-wider ${verdictCls}">${proj.verdictLabel}</span>
+                    </div>
+                    <div class="font-mono text-[11px] font-bold text-slate-200 tabular-nums">
+                        Projection: <strong class="text-cyanAccent">${proj.projectedTotal.toFixed(1)}</strong>
+                        <span class="text-slate-500 mx-1">|</span>
+                        Line: <strong class="text-white">${proj.ouLine.toFixed(1)}</strong>
+                        <span class="text-[10px] ml-1 ${proj.delta >= 0 ? 'text-neon' : 'text-rose-300'}">(${deltaSign}${proj.delta.toFixed(1)})</span>
+                    </div>
+                </div>
+
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider">
+                        <span class="text-slate-400">Live Scoring: ${proj.currentTotal} ${unitWord} • ${Math.round(proj.elapsedPct * 100)}% Elapsed</span>
+                        <span class="font-black text-white tabular-nums">Strength +${proj.strengthPct}%</span>
+                    </div>
+                    <div class="live-pace-bar-track w-full h-2.5 rounded-full bg-slate-950 border border-white/10 overflow-hidden">
+                        <div class="h-full rounded-full transition-all duration-500 ${barCls}" style="width: ${barWidth}%"></div>
+                    </div>
+                </div>
+
+                <div class="pt-1 border-t border-white/10">
+                    ${chartSvg}
+                </div>
+            </div>
+        `;
+    }
+
     // Export pure helpers for Node unit testing
     const bridgeExports = {
         TEMP_BRIDGE_DEFAULT,
@@ -3553,6 +3961,10 @@ const TEMP_BRIDGE_DEFAULT = true;
         hasBridgeOddsData,
         computeTelemetryBadgeState,
         renderOddsProviderLogoPill,
+        computeLiveTotalProjection,
+        renderLivePaceCardPillHtml,
+        buildLivePaceChartSvg,
+        renderLiveTotalProjectionCardHtml,
         isFootballGame,
         normalizeTeamHexColor,
         parsePossessionYardLine,
@@ -4093,6 +4505,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         const totalPill = game.odds?.overUnder !== null && game.odds?.overUnder !== undefined
             ? `<span class="px-2 py-1 rounded-lg bg-black/60 border border-white/10 font-mono text-[10px] font-bold text-slate-200 whitespace-nowrap"><span class="text-slate-500 mr-1">O/U</span>${escapeBridgeHtml(String(game.odds.overUnder))}</span>`
             : `<span class="px-2 py-1 rounded-lg bg-black/40 border border-white/5 font-mono text-[10px] text-slate-500 whitespace-nowrap">O/U —</span>`;
+        const livePaceCardPill = renderLivePaceCardPillHtml(game);
 
         const providerPill = game.odds?.provider
             ? renderOddsProviderLogoPill(game.odds.provider, 'ml-auto')
@@ -4223,6 +4636,7 @@ const TEMP_BRIDGE_DEFAULT = true;
                     <div class="flex items-center gap-1.5 flex-wrap">
                         ${spreadPill}
                         ${totalPill}
+                        ${livePaceCardPill}
                         ${providerPill}
                     </div>
 
@@ -5334,8 +5748,34 @@ const TEMP_BRIDGE_DEFAULT = true;
                 ? `<div class="grid grid-cols-1 ${teamStatsHtml && leadersHtml ? 'lg:grid-cols-2' : ''} gap-4 mb-5">${teamStatsHtml}${leadersHtml}</div>`
                 : '';
 
-            const overviewHtml = (linescoreHtml || statsAndLeadersGrid)
-                ? `${linescoreHtml}${statsAndLeadersGrid}`
+            const summaryPickOdds = Array.isArray(summaryData?.pickcenter) ? summaryData.pickcenter[0] : null;
+            const summaryCompOdds = Array.isArray(headerComp?.odds) ? headerComp.odds[0] : null;
+            const summaryOuRaw = summaryCompOdds?.overUnder ?? summaryPickOdds?.overUnder ?? game.odds?.overUnder;
+            const summaryOu = (summaryOuRaw !== undefined && summaryOuRaw !== null && !isNaN(parseFloat(summaryOuRaw)))
+                ? parseFloat(summaryOuRaw)
+                : null;
+            const liveHeaderStatus = headerComp?.status || {};
+            const livePaceGame = {
+                ...game,
+                state: statusState,
+                isLive,
+                period: Number(liveHeaderStatus.period) || game.period || 0,
+                clock: (liveHeaderStatus.clock !== undefined && liveHeaderStatus.clock !== null && Number.isFinite(Number(liveHeaderStatus.clock)))
+                    ? Number(liveHeaderStatus.clock)
+                    : game.clock,
+                displayClock: liveHeaderStatus.displayClock ? String(liveHeaderStatus.displayClock).trim() : (game.displayClock || ''),
+                statusShort: liveHeaderStatus.type?.shortDetail || statusDetail || game.statusShort,
+                statusDetail: statusDetail || game.statusDetail,
+                away: { ...game.away, score: awayScore },
+                home: { ...game.home, score: homeScore },
+                odds: { ...(game.odds || {}), overUnder: summaryOu }
+            };
+            const effAwayLines = awayLines.length > 0 ? awayLines : (game.away?.linescores || []);
+            const effHomeLines = homeLines.length > 0 ? homeLines : (game.home?.linescores || []);
+            const livePacePanelHtml = renderLiveTotalProjectionCardHtml(livePaceGame, effAwayLines, effHomeLines);
+
+            const overviewHtml = (linescoreHtml || livePacePanelHtml || statsAndLeadersGrid)
+                ? `${linescoreHtml}${livePacePanelHtml}${statsAndLeadersGrid}`
                 : `<div class="bg-black/50 border border-white/10 rounded-2xl p-5 text-center font-mono text-xs text-slate-400 mb-5">Team telemetry and top performers will populate automatically once game data is active.</div>`;
 
             const rawPlayByPlayHtml = helpers
@@ -5924,6 +6364,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         if (!bridgeView) return;
 
         ensureBridgeLogModalExists();
+        injectLivePaceThemeStyles();
 
         const initialDeepLink = parseBridgeDeepLinkParams(window.location.search);
         const urlParamsBoot = new URLSearchParams(window.location.search);
