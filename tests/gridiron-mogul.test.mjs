@@ -71,18 +71,23 @@ test('getNextSlideIndex wraps circularly across all 4 showcase slides', () => {
     }
 });
 
-test('GRIDIRON_DEV_DIARIES and resolveInitialDiaryQuarter support 4 Quarters and deep-linking', () => {
+test('GRIDIRON_DEV_DIARIES and resolveInitialDiaryQuarter support 4 Quarters, Q1 banner, full essay, and deep-linking', () => {
     assert.equal(gm.GRIDIRON_DEV_DIARIES.length, 4);
     assert.equal(gm.GRIDIRON_DEV_DIARIES[0].id, 'q1');
     assert.equal(gm.GRIDIRON_DEV_DIARIES[0].locked, false);
+    assert.equal(gm.GRIDIRON_DEV_DIARIES[0].bannerImage, 'assets/img/dev-diary-q1.jpg');
+    assert.ok(fs.existsSync(path.join(ROOT, 'assets/img/dev-diary-q1.jpg')));
+    assert.equal(gm.GRIDIRON_DEV_DIARIES[0].articleBlocks.length, 7);
+    assert.equal(gm.GRIDIRON_DEV_DIARIES[0].ctaPrimaryLabel, '★ WISHLIST & JOIN PLAYTEST ON STEAM');
+    assert.equal(gm.GRIDIRON_DEV_DIARIES[0].ctaSecondaryLabel, 'JOIN DISCUSSION ON STEAM HUB ↗');
     assert.equal(gm.GRIDIRON_DEV_DIARIES[1].locked, true);
     assert.equal(gm.GRIDIRON_DEV_DIARIES[2].locked, true);
     assert.equal(gm.GRIDIRON_DEV_DIARIES[3].locked, true);
 
-    assert.deepEqual(gm.resolveInitialDiaryQuarter('?diary=q1', ''), { id: 'q1', shouldScroll: true });
-    assert.deepEqual(gm.resolveInitialDiaryQuarter('?diary=Q3', ''), { id: 'q3', shouldScroll: true });
-    assert.deepEqual(gm.resolveInitialDiaryQuarter('', '#dev-diary'), { id: 'q1', shouldScroll: true });
-    assert.deepEqual(gm.resolveInitialDiaryQuarter('', ''), { id: 'q1', shouldScroll: false });
+    assert.deepEqual(gm.resolveInitialDiaryQuarter('?diary=q1', ''), { id: 'q1', shouldScroll: true, autoExpand: true });
+    assert.deepEqual(gm.resolveInitialDiaryQuarter('?diary=Q3', ''), { id: 'q3', shouldScroll: true, autoExpand: false });
+    assert.deepEqual(gm.resolveInitialDiaryQuarter('', '#dev-diary'), { id: 'q1', shouldScroll: true, autoExpand: false });
+    assert.deepEqual(gm.resolveInitialDiaryQuarter('', ''), { id: 'q1', shouldScroll: false, autoExpand: false });
 });
 
 test('gridiron-mogul.html, store.html, index.html, games.html, and og-gridiron-mogul.png wire Steam, Dev Diaries, and Jan 22 copy cleanly', () => {
@@ -90,6 +95,7 @@ test('gridiron-mogul.html, store.html, index.html, games.html, and og-gridiron-m
     assert.ok(gmHtml.includes('assets/gridiron-mogul/hero-skybox.webp'));
     assert.ok(gmHtml.includes('assets/gridiron-mogul/war-room.webp'));
     assert.ok(gmHtml.includes('assets/gridiron-mogul/logo.png'));
+    assert.ok(gmHtml.includes('assets/img/dev-diary-q1.jpg'));
     assert.ok(gmHtml.includes('LAUNCHING JANUARY 22, 2027 • $9.99'));
     assert.ok(gmHtml.includes('OWN THE FRANCHISE.'));
     assert.ok(gmHtml.includes('RULE THE LEAGUE.'));
@@ -125,8 +131,8 @@ test('gridiron-mogul.html, store.html, index.html, games.html, and og-gridiron-m
     assert.ok(storeHtml.includes('Boardroom Ownership + 6-Book Master Ledger'));
     assert.ok(storeHtml.includes('320-Prospect Fog-of-War Scouting &amp; Weekly 3-Round Mock Drafts'));
     assert.ok(storeHtml.includes('★ WISHLIST ON STEAM'));
-    assert.ok(storeHtml.includes('LEARN MORE &amp; DEV DIARY →'));
-    assert.ok(storeHtml.includes('href="gridiron-mogul.html"'));
+    assert.ok(storeHtml.includes('EXPLORE &amp; READ DEV DIARY'));
+    assert.ok(storeHtml.includes('href="gridiron-mogul.html?diary=q1#dev-diary"'));
 
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     assert.ok(indexHtml.includes('id="index-gridiron-mogul-card"'));
