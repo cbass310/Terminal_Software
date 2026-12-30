@@ -130,6 +130,7 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
       String(Math.floor(1000 + Math.random() * 9000));
 
     const newAccId = `acc-manual-${Date.now()}`;
+    const roundedBal = Number(numericBalance.toFixed(2));
     const newAccount: Account = {
       id: newAccId,
       name: cleanName,
@@ -143,7 +144,10 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
           ? 'brokerage'
           : manualSubtype,
       mask: cleanMask,
-      balance: Number(numericBalance.toFixed(2)),
+      balance: roundedBal,
+      startingBalance: roundedBal,
+      manualBalanceOverride: roundedBal,
+      balanceAnchoredAt: new Date().toISOString(),
       apy:
         manualType === 'cash' && Number.isFinite(numericApy)
           ? numericApy
@@ -650,17 +654,23 @@ export const AddAccountModal: React.FC<AddAccountModalProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Current Balance ($)
+                  {manualType === 'credit' ? 'Current Balance Owed ($)' : 'Current Balance ($)'}
                 </label>
                 <input
                   type="number"
                   step="0.01"
                   required
+                  data-testid="add-account-balance-input"
                   value={manualBalance}
                   onChange={(e) => setManualBalance(e.target.value)}
-                  placeholder="12500.00"
+                  placeholder={manualType === 'credit' ? 'e.g., 1450.00' : '12500.00'}
                   className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-[#E2E8F0] dark:border-[#1E293B] bg-slate-50 dark:bg-[#0B111E] text-[#0F172A] dark:text-slate-100"
                 />
+                {manualType === 'credit' && (
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    Enter the amount you currently owe on this card
+                  </p>
+                )}
               </div>
 
               {manualType === 'cash' && (

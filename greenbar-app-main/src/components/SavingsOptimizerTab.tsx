@@ -11,7 +11,9 @@ import {
 } from 'lucide-react';
 import {
   Account,
+  ContributionTargetConfig,
   DedicatedFund,
+  FinancialGoal,
   PartnerReferralOffer,
   Transaction,
 } from '../types/finance';
@@ -19,6 +21,7 @@ import { calculateSavingsOptimization } from '../utils/financeEngine';
 import { sanitizeReferralUrl } from '../utils/referralOffers';
 import { formatCurrency } from './OverviewTab';
 import { DedicatedFundsPanel } from './DedicatedFundsPanel';
+import { ContributionsPanel } from './ContributionsPanel';
 
 interface SavingsOptimizerTabProps {
   accounts: Account[];
@@ -26,14 +29,23 @@ interface SavingsOptimizerTabProps {
   referralOffers: PartnerReferralOffer[];
   onOpenReferralAdmin: () => void;
   dedicatedFunds?: DedicatedFund[];
-  activeSubTab?: 'savings' | 'dedicated_funds';
-  onChangeSubTab?: (sub: 'savings' | 'dedicated_funds') => void;
+  goals?: FinancialGoal[];
+  contributionTargets?: ContributionTargetConfig[];
+  activeSubTab?: 'savings' | 'dedicated_funds' | 'contributions';
+  onChangeSubTab?: (sub: 'savings' | 'dedicated_funds' | 'contributions') => void;
   initialSeedTransaction?: Transaction | null;
   onClearSeedTransaction?: () => void;
   onSaveDedicatedFund?: (fund: DedicatedFund, linkTransactionIds?: string[]) => void;
   onDeleteDedicatedFund?: (fundId: string) => void;
   onLinkTransactionsToFund?: (fundId: string, txIds: string[]) => void;
   onUnlinkTransactionFromFund?: (txId: string) => void;
+  onSaveContributionTargetConfig?: (config: ContributionTargetConfig) => void;
+  onLinkTransactionsToTarget?: (
+    txLinks: Array<{ txId: string; direction: 'contribution' | 'withdrawal' }>,
+    targetType: 'goal' | 'investment',
+    targetId: string
+  ) => void;
+  onUnlinkTransactionTarget?: (txId: string) => void;
 }
 
 export const SavingsOptimizerTab: React.FC<SavingsOptimizerTabProps> = ({
@@ -42,6 +54,8 @@ export const SavingsOptimizerTab: React.FC<SavingsOptimizerTabProps> = ({
   referralOffers,
   onOpenReferralAdmin,
   dedicatedFunds = [],
+  goals = [],
+  contributionTargets = [],
   activeSubTab,
   onChangeSubTab,
   initialSeedTransaction = null,
@@ -50,12 +64,15 @@ export const SavingsOptimizerTab: React.FC<SavingsOptimizerTabProps> = ({
   onDeleteDedicatedFund,
   onLinkTransactionsToFund,
   onUnlinkTransactionFromFund,
+  onSaveContributionTargetConfig,
+  onLinkTransactionsToTarget,
+  onUnlinkTransactionTarget,
 }) => {
   const [selectedApy, setSelectedApy] = useState<number>(4.75);
   const [allocationAmount, setAllocationAmount] = useState<number>(15000);
-  const [internalSubTab, setInternalSubTab] = useState<'savings' | 'dedicated_funds'>(
-    activeSubTab || 'savings'
-  );
+  const [internalSubTab, setInternalSubTab] = useState<
+    'savings' | 'dedicated_funds' | 'contributions'
+  >(activeSubTab || 'savings');
 
   useEffect(() => {
     if (activeSubTab) {
@@ -71,7 +88,7 @@ export const SavingsOptimizerTab: React.FC<SavingsOptimizerTabProps> = ({
   }, [initialSeedTransaction, onChangeSubTab]);
 
   const currentSubTab = activeSubTab ?? internalSubTab;
-  const setSubTab = (next: 'savings' | 'dedicated_funds') => {
+  const setSubTab = (next: 'savings' | 'dedicated_funds' | 'contributions') => {
     setInternalSubTab(next);
     onChangeSubTab?.(next);
   };
@@ -83,15 +100,16 @@ export const SavingsOptimizerTab: React.FC<SavingsOptimizerTabProps> = ({
   const brokerageOffers = referralOffers.filter((o) => o.category === 'brokerage');
 
   const activeFundsCount = dedicatedFunds.filter((f) => !f.isArchived).length;
+  const linkedContributionsCount = transactions.filter((t) => Boolean(t.contributionTargetId)).length;
 
   return (
     <div className="tab-fade-slide-enter space-y-6">
-      {/* Sub-view Segmented Switcher: Savings | Dedicated Funds */}
+      {/* Sub-view Segmented Switcher: Savings | Dedicated Funds | Contributions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           role="tablist"
-          aria-label="Savings and Dedicated Funds view"
-          className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B]"
+          aria-label="Savings, Dedicated Funds, and Contributions view"
+          className="inline-flex flex-wrap p-1 rounded-xl bg-slate-100 dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B]"
         >
           <button
             type="button"
@@ -99,7 +117,7 @@ export const SavingsOptimizerTab: React.FC<SavingsOptimizerTabProps> = ({
             aria-selected={currentSubTab === 'savings'}
             data-testid="savings-subtab-btn"
             onClick={() => setSubTab('savings')}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
               currentSubTab === 'savings'
                 ? 'bg-white dark:bg-[#111A2E] text-[#00A86B] dark:text-[#10B981] shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -114,7 +132,7 @@ export const SavingsOptimizerTab: React.FC<SavingsOptimizerTabProps> = ({
             aria-selected={currentSubTab === 'dedicated_funds'}
             data-testid="dedicated-funds-subtab-btn"
             onClick={() => setSubTab('dedicated_funds')}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
               currentSubTab === 'dedicated_funds'
                 ? 'bg-white dark:bg-[#111A2E] text-[#00A86B] dark:text-[#10B981] shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -125,6 +143,26 @@ export const SavingsOptimizerTab: React.FC<SavingsOptimizerTabProps> = ({
             {activeFundsCount > 0 && (
               <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-[#00A86B] dark:bg-emerald-950 dark:text-[#10B981]">
                 {activeFundsCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={currentSubTab === 'contributions'}
+            data-testid="contributions-subtab-btn"
+            onClick={() => setSubTab('contributions')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg transition-colors cursor-pointer ${
+              currentSubTab === 'contributions'
+                ? 'bg-white dark:bg-[#111A2E] text-[#00A86B] dark:text-[#10B981] shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+            }`}
+          >
+            <TrendingUp className="w-3.5 h-3.5" />
+            <span>Contributions</span>
+            {linkedContributionsCount > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-emerald-100 text-[#00A86B] dark:bg-emerald-950 dark:text-[#10B981]">
+                {linkedContributionsCount}
               </span>
             )}
           </button>
@@ -142,6 +180,16 @@ export const SavingsOptimizerTab: React.FC<SavingsOptimizerTabProps> = ({
           onDeleteDedicatedFund={onDeleteDedicatedFund || (() => {})}
           onLinkTransactionsToFund={onLinkTransactionsToFund || (() => {})}
           onUnlinkTransactionFromFund={onUnlinkTransactionFromFund || (() => {})}
+        />
+      ) : currentSubTab === 'contributions' ? (
+        <ContributionsPanel
+          transactions={transactions}
+          accounts={accounts}
+          goals={goals}
+          contributionTargets={contributionTargets}
+          onSaveContributionTargetConfig={onSaveContributionTargetConfig || (() => {})}
+          onLinkTransactionsToTarget={onLinkTransactionsToTarget || (() => {})}
+          onUnlinkTransactionTarget={onUnlinkTransactionTarget || (() => {})}
         />
       ) : (
         <>

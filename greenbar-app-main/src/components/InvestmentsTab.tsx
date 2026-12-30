@@ -29,6 +29,8 @@ import {
 import {
   Account,
   AssetClass,
+  ContributionTargetConfig,
+  FinancialGoal,
   InvestmentHolding,
   Transaction,
 } from '../types/finance';
@@ -37,11 +39,14 @@ import {
   computePortfolioSummary,
   detectInvestmentTransferTransactions,
 } from '../utils/financeEngine';
+import { InvestmentContributionsSummary } from './ContributionsPanel';
 
 interface InvestmentsTabProps {
   holdings: InvestmentHolding[];
   accounts: Account[];
   transactions: Transaction[];
+  goals?: FinancialGoal[];
+  contributionTargets?: ContributionTargetConfig[];
   darkMode: boolean;
   onSaveHolding: (holding: InvestmentHolding) => void;
   onDeleteHolding: (holdingId: string) => void;
@@ -49,6 +54,7 @@ interface InvestmentsTabProps {
   onApplyBrokerageTransfer: (transactionId: string, amount: number, targetAccountId: string) => void;
   appliedTransferTxIds: string[];
   onOpenImportStatement: () => void;
+  onOpenContributionsTracker?: () => void;
 }
 
 const ALLOCATION_COLORS: Record<AssetClass, string> = {
@@ -63,6 +69,8 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
   holdings,
   accounts,
   transactions,
+  goals = [],
+  contributionTargets = [],
   darkMode,
   onSaveHolding,
   onDeleteHolding,
@@ -70,6 +78,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
   onApplyBrokerageTransfer,
   appliedTransferTxIds,
   onOpenImportStatement,
+  onOpenContributionsTracker,
 }) => {
   const [showSp500Benchmark, setShowSp500Benchmark] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
@@ -691,6 +700,14 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
           </table>
         </div>
       </div>
+
+      <InvestmentContributionsSummary
+        transactions={transactions}
+        accounts={accounts}
+        goals={goals}
+        contributionTargets={contributionTargets}
+        onOpenContributionsTracker={onOpenContributionsTracker}
+      />
 
       {/* Add / Edit Holding Modal */}
       {isHoldingModalOpen && (

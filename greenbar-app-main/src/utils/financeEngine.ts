@@ -6,6 +6,9 @@ import type {
   CashAvailabilityBreakdown,
   CircularHealthMetrics,
   ComputedGoalProgress,
+  ContributionTargetConfig,
+  ContributionTargetSummary,
+  ContributionTrackerTotals,
   DedicatedFund,
   DedicatedFundActivityEntry,
   DedicatedFundComputedLedger,
@@ -19,6 +22,8 @@ import type {
   LeftToBudgetSummary,
   MembershipSubscription,
   MerchantRule,
+  MonthlyIncomeBudgetResult,
+  MonthlyIncomeBudgetRow,
   NetWorthBucketOrigin,
   NetWorthHistoryBucket,
   ParsedStatementItem,
@@ -4184,7 +4189,8 @@ export function resolveGoalLinkedAccounts(goal: FinancialGoal, accounts: Account
  */
 export function computeGoalProgressList(
   goals: FinancialGoal[],
-  accounts: Account[]
+  accounts: Account[],
+  transactions: Transaction[] = []
 ): ComputedGoalProgress[] {
   const MONTH_NAMES = [
     'Jan',
@@ -4278,10 +4284,40 @@ export function computeGoalProgressList(
     }
 
     // Asset / Savings goal: if linked to accounts, live current amount equals sum of linked account balances
-    const liveBalanceSum =
+    const baseBalanceSum =
       linkedAccounts.length > 0
         ? Number(linkedAccounts.reduce((sum, a) => sum + a.balance, 0).toFixed(2))
         : Number((goal.savedAmountManual || 0).toFixed(2));
+
+    let linkedTransfersCents = 0;
+    let externalLinkedTransfersCents = 0;
+    let linkedCount = 0;
+    for (const tx of transactions) {
+      if (tx.contributionTargetType !== 'goal' || tx.contributionTargetId !== goal.id) continue;
+      linkedCount += 1;
+      const txAcc = accounts.find((a) => a.id === tx.accountId);
+      const dir =
+        tx.contributionDirection ||
+        resolveDefaultContributionDirection(txAcc, resolveTransactionKind(tx, accounts));
+      const amtCents = Math.round((Number.isFinite(tx.amount) ? tx.amount : 0) * 100);
+      const signedCents = dir === 'withdrawal' ? -amtCents : amtCents;
+      linkedTransfersCents += signedCents;
+      if (!resolvedLinkedIds.includes(tx.accountId)) {
+        externalLinkedTransfersCents += signedCents;
+      }
+    }
+    const linkedTransfersNet = Number((linkedTransfersCents / 100).toFixed(2));
+    const includeTransfers =
+      goal.includeLinkedTransfersInProgress !== undefined
+        ? goal.includeLinkedTransfersInProgress
+        : linkedCount > 0;
+    const effectiveAddition = includeTransfers
+      ? Number((externalLinkedTransfersCents / 100).toFixed(2))
+      : 0;
+    const liveBalanceSum = Math.max(
+      0,
+      Number((baseBalanceSum + effectiveAddition).toFixed(2))
+    );
 
     const target = Math.max(1, goal.targetAmount);
     const remainingAmount = Math.max(0, Number((target - liveBalanceSum).toFixed(2)));
@@ -4324,6 +4360,7 @@ export function computeGoalProgressList(
       statusLabel,
       projectedCompletionDate,
       monthsRemaining,
+      linkedTransfersNet,
     };
   });
 }
@@ -5950,6 +5987,219 @@ export function computeIncomeCategoryVariance(
   };
 }
 
+function toCents(val: number): number {
+  return Math.round((Number.isFinite(val) ? val : 0) * 100);
+}
+
+function fromCents(cents: number): number {
+  const n = Number((cents / 100).toFixed(2));
+  return Object.is(n, -0) ? 0 : n;
+}
+
+/**
+ * Single Source of Truth for Budget -> Income rows, Other/Uncategorized catch-all,
+ * Total Income footer, Left to Budget, and Monthly Summary -> Income.
+ * Uses integer-cent arithmetic so every displayed number reconciles to the exact penny.
+ */
+export function computeMonthlyIncomeBudget(params: {
+  transactions: Transaction[];
+  budgets: BudgetCategory[];
+  budgetStatuses?: BudgetComputedStatus[];
+  dedicatedFunds?: DedicatedFund[];
+  monthKey: string;
+  isolateRentals?: boolean;
+  properties?: PropertyAsset[];
+  accounts?: Account[];
+  goals?: FinancialGoal[];
+  contributionTargets?: ContributionTargetConfig[];
+}): MonthlyIncomeBudgetResult {
+  const {
+    transactions,
+    budgets,
+    budgetStatuses,
+    dedicatedFunds = [],
+    monthKey,
+    isolateRentals = false,
+    properties = [],
+    accounts = [],
+    goals = [],
+    contributionTargets = [],
+  } = params;
+
+  const isIncomeBudget = (b: BudgetCategory) =>
+    getBudgetCategoryMeta(b.category, b.group, b.icon, b.kind).kind === 'income';
+
+  const incomeBudgets = budgets.filter(isIncomeBudget);
+  const expenseBudgets = budgets.filter((b) => !isIncomeBudget(b));
+
+  const matchedCentsByBudgetId = new Map<string, number>();
+  const txsByBudgetId = new Map<string, Transaction[]>();
+  let catchAllCents = 0;
+  const catchAllTxs: Transaction[] = [];
+  let excludedDedicatedFundCents = 0;
+  let excludedRentalCents = 0;
+
+  const pushUniqueTx = (list: Transaction[], tx: Transaction) => {
+    if (!list.some((item) => item.id === tx.id)) {
+      list.push(tx);
+    }
+  };
+
+  for (const tx of transactions) {
+    if (getEffectiveBudgetMonth(tx) !== monthKey) continue;
+    const kind = resolveTransactionKind(tx, accounts);
+    if (kind !== 'income') continue;
+
+    // Exclude rental property income when Isolate Rental P&L is enabled
+    const catKey = normalizeCategoryKey(tx.category || '');
+    const isRentalTx =
+      Boolean(tx.propertyId) ||
+      (properties.length > 0 && (catKey === 'rental income' || catKey === 'property expenses'));
+    if (isolateRentals && isRentalTx) {
+      excludedRentalCents += toCents(tx.amount);
+      continue;
+    }
+
+    // Exclude Dedicated Fund income if fund is excluded from general budget
+    if (isTransactionExcludedByDedicatedFund(tx, dedicatedFunds)) {
+      excludedDedicatedFundCents += toCents(tx.amount);
+      continue;
+    }
+
+    const entries = getTransactionCategoryAmounts(tx);
+    for (const entry of entries) {
+      if (
+        entry.isReimbursement ||
+        tx.isReimbursement ||
+        normalizeCategoryKey(entry.category) === 'transfer' ||
+        entry.type !== 'income'
+      ) {
+        continue;
+      }
+
+      const amtCents = toCents(entry.amount);
+      if (amtCents <= 0) continue;
+
+      const matched = findMatchingBudgetForTransactionEntry(entry, tx, incomeBudgets);
+      if (matched) {
+        matchedCentsByBudgetId.set(
+          matched.id,
+          (matchedCentsByBudgetId.get(matched.id) || 0) + amtCents
+        );
+        const list = txsByBudgetId.get(matched.id) || [];
+        pushUniqueTx(list, tx);
+        txsByBudgetId.set(matched.id, list);
+      } else {
+        catchAllCents += amtCents;
+        pushUniqueTx(catchAllTxs, tx);
+      }
+    }
+  }
+
+  const rows: MonthlyIncomeBudgetRow[] = incomeBudgets.map((b) => {
+    const meta = getBudgetCategoryMeta(b.category, b.group, b.icon, b.kind);
+    const matchingStatus = budgetStatuses?.find((s) => s.id === b.id);
+    const plannedCents = toCents(matchingStatus ? matchingStatus.baseLimit : b.monthlyLimit);
+    const actualCents = matchedCentsByBudgetId.get(b.id) || 0;
+    const planned = fromCents(plannedCents);
+    const actual = fromCents(actualCents);
+    const varianceSummary = computeIncomeCategoryVariance(planned, actual);
+    const txs = txsByBudgetId.get(b.id) || [];
+
+    return {
+      id: b.id,
+      category: b.category,
+      group: meta.group,
+      icon: meta.icon,
+      isCatchAll: false,
+      planned: varianceSummary.planned,
+      actual: varianceSummary.actual,
+      variance: varianceSummary.variance,
+      isOverage: varianceSummary.isOverage,
+      extraAmount: varianceSummary.extraAmount,
+      expectedRemaining: varianceSummary.expectedRemaining,
+      progressPercent: varianceSummary.progressPercent,
+      matchingTransactionCount: txs.length,
+      transactions: txs,
+      budgetStatus: matchingStatus
+        ? {
+            ...matchingStatus,
+            baseLimit: varianceSummary.planned,
+            effectiveLimit: varianceSummary.planned,
+            spent: varianceSummary.actual,
+            matchingTransactionCount: txs.length,
+          }
+        : undefined,
+    };
+  });
+
+  if (catchAllCents > 0) {
+    const catchAllActual = fromCents(catchAllCents);
+    const catchAllVar = computeIncomeCategoryVariance(0, catchAllActual);
+    rows.push({
+      id: 'other-uncategorized-income',
+      category: 'Other / Uncategorized Income',
+      group: 'Income',
+      icon: 'wallet',
+      isCatchAll: true,
+      planned: 0,
+      actual: catchAllVar.actual,
+      variance: catchAllVar.variance,
+      isOverage: catchAllVar.isOverage,
+      extraAmount: catchAllVar.extraAmount,
+      expectedRemaining: catchAllVar.expectedRemaining,
+      progressPercent: catchAllVar.progressPercent,
+      matchingTransactionCount: catchAllTxs.length,
+      transactions: catchAllTxs,
+    });
+  }
+
+  const totalPlannedCents = rows.reduce((sum, r) => sum + toCents(r.planned), 0);
+  const totalActualCents = rows.reduce((sum, r) => sum + toCents(r.actual), 0);
+  const totalVarianceCents = totalActualCents - totalPlannedCents;
+  const extraIncomeCents = Math.max(0, totalVarianceCents);
+  const effectiveIncomeCents = Math.max(totalPlannedCents, totalActualCents);
+
+  const totalPlannedExpensesCents = (
+    budgetStatuses
+      ? budgetStatuses.filter((b) => b.kind !== 'income').map((b) => toCents(b.baseLimit))
+      : expenseBudgets.map((b) => toCents(b.monthlyLimit))
+  ).reduce((sum, c) => sum + c, 0);
+
+  const goalConfigMap = new Map<string, ContributionTargetConfig>();
+  for (const cfg of contributionTargets) {
+    goalConfigMap.set(`${cfg.targetType}:${cfg.targetId}`, cfg);
+  }
+  const goalsCents = goals.reduce((sum, g) => {
+    const cfg = goalConfigMap.get(`goal:${g.id}`);
+    const val = cfg ? cfg.monthlyTarget : g.monthlyContribution;
+    return sum + toCents(val);
+  }, 0);
+  const investmentTargetCents = contributionTargets
+    .filter((cfg) => cfg.targetType === 'investment' && cfg.monthlyTarget > 0)
+    .reduce((sum, cfg) => sum + toCents(cfg.monthlyTarget), 0);
+  const goalContributionsCents = goalsCents + investmentTargetCents;
+
+  const leftToBudgetCents = effectiveIncomeCents - totalPlannedExpensesCents;
+  const leftToBudgetAfterGoalsCents = leftToBudgetCents - goalContributionsCents;
+
+  return {
+    monthKey,
+    rows,
+    totalPlanned: fromCents(totalPlannedCents),
+    totalActual: fromCents(totalActualCents),
+    totalVariance: fromCents(totalVarianceCents),
+    extraIncome: fromCents(extraIncomeCents),
+    effectiveIncome: fromCents(effectiveIncomeCents),
+    totalPlannedExpenses: fromCents(totalPlannedExpensesCents),
+    goalContributions: fromCents(goalContributionsCents),
+    leftToBudget: fromCents(leftToBudgetCents),
+    leftToBudgetAfterGoals: fromCents(leftToBudgetAfterGoalsCents),
+    excludedDedicatedFundIncome: fromCents(excludedDedicatedFundCents),
+    excludedRentalIncome: fromCents(excludedRentalCents),
+  };
+}
+
 /**
  * Computes Budget tab `Left to Budget` summary:
  * - `extraIncome = Math.max(0, actualGeneralIncome - plannedIncome)`
@@ -5965,80 +6215,32 @@ export function computeLeftToBudgetSummary(params: {
   goals?: FinancialGoal[];
   dedicatedFunds?: DedicatedFund[];
   accounts?: Account[];
+  isolateRentals?: boolean;
+  properties?: PropertyAsset[];
+  contributionTargets?: ContributionTargetConfig[];
 }): LeftToBudgetSummary {
-  const {
-    budgets,
-    budgetStatuses,
-    transactions,
-    monthPrefix,
-    goals = [],
-    dedicatedFunds = [],
-    accounts = [],
-  } = params;
-
-  const isIncomeBudget = (b: BudgetCategory) =>
-    getBudgetCategoryMeta(b.category, b.group, b.icon, b.kind).kind === 'income';
-
-  const plannedIncome = Number(
-    (budgetStatuses
-      ? budgetStatuses
-          .filter((b) => b.kind === 'income')
-          .reduce((sum, b) => sum + (Number.isFinite(b.baseLimit) ? b.baseLimit : 0), 0)
-      : budgets
-          .filter(isIncomeBudget)
-          .reduce((sum, b) => sum + (Number.isFinite(b.monthlyLimit) ? b.monthlyLimit : 0), 0)
-    ).toFixed(2)
-  );
-
-  const totalPlannedExpenses = Number(
-    (budgetStatuses
-      ? budgetStatuses
-          .filter((b) => b.kind !== 'income')
-          .reduce((sum, b) => sum + (Number.isFinite(b.baseLimit) ? b.baseLimit : 0), 0)
-      : budgets
-          .filter((b) => !isIncomeBudget(b))
-          .reduce((sum, b) => sum + (Number.isFinite(b.monthlyLimit) ? b.monthlyLimit : 0), 0)
-    ).toFixed(2)
-  );
-
-  let actualGeneralIncomeRaw = 0;
-  for (const tx of transactions) {
-    if (getEffectiveBudgetMonth(tx) !== monthPrefix) continue;
-    if (isTransactionNeutralTransferOrPayment(tx, accounts)) continue;
-    if (isTransactionExcludedByDedicatedFund(tx, dedicatedFunds)) continue;
-
-    if (tx.splits && tx.splits.length > 0) {
-      for (const s of tx.splits) {
-        if (tx.isReimbursement || normalizeCategoryKey(s.category) === 'transfer') continue;
-        if (tx.type === 'income' && resolveTransactionKind(tx, accounts) === 'income') {
-          actualGeneralIncomeRaw += Number.isFinite(s.amount) ? s.amount : 0;
-        }
-      }
-    } else if (resolveTransactionKind(tx, accounts) === 'income') {
-      actualGeneralIncomeRaw += Number.isFinite(tx.amount) ? tx.amount : 0;
-    }
-  }
-
-  const actualGeneralIncome = Number(actualGeneralIncomeRaw.toFixed(2));
-  const extraIncome = Math.max(0, Number((actualGeneralIncome - plannedIncome).toFixed(2)));
-  const effectiveBudgetIncome = Number(Math.max(plannedIncome, actualGeneralIncome).toFixed(2));
-  const leftToBudget = Number((effectiveBudgetIncome - totalPlannedExpenses).toFixed(2));
-  const goalContributions = Number(
-    goals
-      .reduce((sum, g) => sum + (Number.isFinite(g.monthlyContribution) ? g.monthlyContribution : 0), 0)
-      .toFixed(2)
-  );
-  const leftToBudgetAfterGoals = Number((leftToBudget - goalContributions).toFixed(2));
+  const res = computeMonthlyIncomeBudget({
+    transactions: params.transactions,
+    budgets: params.budgets,
+    budgetStatuses: params.budgetStatuses,
+    dedicatedFunds: params.dedicatedFunds,
+    monthKey: params.monthPrefix,
+    isolateRentals: params.isolateRentals,
+    properties: params.properties,
+    accounts: params.accounts,
+    goals: params.goals,
+    contributionTargets: params.contributionTargets,
+  });
 
   return {
-    plannedIncome,
-    actualGeneralIncome,
-    extraIncome,
-    effectiveBudgetIncome,
-    totalPlannedExpenses,
-    goalContributions,
-    leftToBudget,
-    leftToBudgetAfterGoals,
+    plannedIncome: res.totalPlanned,
+    actualGeneralIncome: res.totalActual,
+    extraIncome: res.extraIncome,
+    effectiveBudgetIncome: res.effectiveIncome,
+    totalPlannedExpenses: res.totalPlannedExpenses,
+    goalContributions: res.goalContributions,
+    leftToBudget: res.leftToBudget,
+    leftToBudgetAfterGoals: res.leftToBudgetAfterGoals,
   };
 }
 
@@ -6161,4 +6363,291 @@ export function unlinkTransactionsFromFund(
     tx.dedicatedFundId === fundId ? { ...tx, dedicatedFundId: undefined } : tx
   );
 }
+
+/**
+ * Anchors an account's current balance to a manually specified `desiredBalance`.
+ * For credit cards, normalizes any typed negative value (`-1450` -> `1450` owed) so
+ * debt is never inverted into an asset. Computes `startingBalance` relative to all
+ * existing transactions on the account so `startingBalance + txEffects === desiredBalance`,
+ * and subsequent new charges/refunds/payments adjust `balance` accurately from there.
+ */
+export function applyManualBalanceAnchor(
+  account: Account,
+  desiredBalance: number,
+  accountTransactions: Transaction[] = []
+): Account {
+  const rawNum = Number.isFinite(desiredBalance) ? desiredBalance : 0;
+  const normalizedDesired =
+    account.type === 'credit'
+      ? fromCents(Math.abs(toCents(rawNum)))
+      : fromCents(toCents(rawNum));
+
+  const txEffectsCents = accountTransactions
+    .filter((tx) => tx.accountId === account.id)
+    .reduce((sum, tx) => sum + toCents(getSignedAccountBalanceEffect(tx, account.type)), 0);
+
+  const startingBalance = fromCents(toCents(normalizedDesired) - txEffectsCents);
+
+  return {
+    ...account,
+    balance: normalizedDesired,
+    startingBalance,
+    manualBalanceOverride: normalizedDesired,
+    balanceAnchoredAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Smart default direction when linking a transfer transaction to a Goal or Investment Account:
+ * - On Checking/Cash/Credit accounts: `transfer_out` -> 'contribution', `transfer_in` -> 'withdrawal'
+ * - On Investment/Savings accounts: `transfer_in` -> 'contribution', `transfer_out` -> 'withdrawal'
+ */
+export function resolveDefaultContributionDirection(
+  account: Pick<Account, 'type' | 'subtype'> | undefined,
+  txKind: DetailedTransactionKind | 'expense' | 'income'
+): 'contribution' | 'withdrawal' {
+  const isDestinationAccount =
+    Boolean(account) && (account!.type === 'investment' || account!.subtype === 'savings');
+  if (isDestinationAccount) {
+    return txKind === 'transfer_in' || txKind === 'income' || txKind === 'refund'
+      ? 'contribution'
+      : 'withdrawal';
+  }
+  return txKind === 'transfer_out' || txKind === 'expense'
+    ? 'contribution'
+    : 'withdrawal';
+}
+
+/**
+ * Computes per-target Monthly, YTD, and All-Time contribution metrics across all
+ * Savings Goals and Investment Accounts from linked transfer transactions.
+ */
+export function computeContributionTrackerSummaries(params: {
+  transactions: Transaction[];
+  accounts: Account[];
+  goals: FinancialGoal[];
+  contributionTargets?: ContributionTargetConfig[];
+  monthKey: string;
+  yearKey?: string;
+}): ContributionTrackerTotals {
+  const {
+    transactions,
+    accounts,
+    goals,
+    contributionTargets = [],
+    monthKey,
+    yearKey = monthKey.slice(0, 4),
+  } = params;
+
+  const configMap = new Map<string, ContributionTargetConfig>();
+  for (const cfg of contributionTargets) {
+    configMap.set(`${cfg.targetType}:${cfg.targetId}`, cfg);
+  }
+
+  type TargetAccumulator = {
+    key: string;
+    targetType: 'goal' | 'investment';
+    targetId: string;
+    name: string;
+    subtitle: string;
+    institutionId?: string;
+    accountType?: Account['type'];
+    accountSubtype?: Account['subtype'];
+    monthlyTargetCents: number;
+    annualLimitCents: number;
+    monthlyContributedCents: number;
+    monthlyWithdrawnCents: number;
+    ytdContributedCents: number;
+    ytdWithdrawnCents: number;
+    allTimeContributedCents: number;
+    allTimeWithdrawnCents: number;
+    linkedTransactions: Transaction[];
+  };
+
+  const accumulators = new Map<string, TargetAccumulator>();
+
+  for (const g of goals) {
+    const key = `goal:${g.id}`;
+    const cfg = configMap.get(key);
+    const monthlyTargetVal = cfg ? cfg.monthlyTarget : g.monthlyContribution;
+    const annualLimitVal = cfg ? cfg.annualLimit : Math.max(0, monthlyTargetVal * 12);
+    accumulators.set(key, {
+      key,
+      targetType: 'goal',
+      targetId: g.id,
+      name: g.name,
+      subtitle: g.categoryType,
+      monthlyTargetCents: toCents(monthlyTargetVal),
+      annualLimitCents: toCents(annualLimitVal),
+      monthlyContributedCents: 0,
+      monthlyWithdrawnCents: 0,
+      ytdContributedCents: 0,
+      ytdWithdrawnCents: 0,
+      allTimeContributedCents: 0,
+      allTimeWithdrawnCents: 0,
+      linkedTransactions: [],
+    });
+  }
+
+  for (const acc of accounts) {
+    if (acc.type !== 'investment') continue;
+    const key = `investment:${acc.id}`;
+    const cfg = configMap.get(key);
+    accumulators.set(key, {
+      key,
+      targetType: 'investment',
+      targetId: acc.id,
+      name: acc.name,
+      subtitle: acc.institution || 'Investment Account',
+      institutionId: acc.institutionId,
+      accountType: acc.type,
+      accountSubtype: acc.subtype,
+      monthlyTargetCents: toCents(cfg?.monthlyTarget ?? 0),
+      annualLimitCents: toCents(cfg?.annualLimit ?? 0),
+      monthlyContributedCents: 0,
+      monthlyWithdrawnCents: 0,
+      ytdContributedCents: 0,
+      ytdWithdrawnCents: 0,
+      allTimeContributedCents: 0,
+      allTimeWithdrawnCents: 0,
+      linkedTransactions: [],
+    });
+  }
+
+  for (const tx of transactions) {
+    if (!tx.contributionTargetType || !tx.contributionTargetId) continue;
+    const key = `${tx.contributionTargetType}:${tx.contributionTargetId}`;
+    const bucket = accumulators.get(key);
+    if (!bucket) continue;
+
+    const txAcc = accounts.find((a) => a.id === tx.accountId);
+    const dir =
+      tx.contributionDirection ||
+      resolveDefaultContributionDirection(txAcc, resolveTransactionKind(tx, accounts));
+    const amtCents = Math.max(0, toCents(tx.amount));
+    const txMonth = getEffectiveBudgetMonth(tx);
+    const txYear = (tx.date || '').slice(0, 4);
+
+    if (dir === 'withdrawal') {
+      bucket.allTimeWithdrawnCents += amtCents;
+      if (txYear === yearKey) bucket.ytdWithdrawnCents += amtCents;
+      if (txMonth === monthKey) bucket.monthlyWithdrawnCents += amtCents;
+    } else {
+      bucket.allTimeContributedCents += amtCents;
+      if (txYear === yearKey) bucket.ytdContributedCents += amtCents;
+      if (txMonth === monthKey) bucket.monthlyContributedCents += amtCents;
+    }
+
+    bucket.linkedTransactions.push(tx);
+  }
+
+  let totalMonthlyPlannedCents = 0;
+  let totalMonthlyNetCents = 0;
+  let totalYtdNetCents = 0;
+  let totalAllTimeNetCents = 0;
+  let totalLinkedTransactions = 0;
+
+  const summaries: ContributionTargetSummary[] = Array.from(accumulators.values()).map((b) => {
+    b.linkedTransactions.sort((a, c) => c.date.localeCompare(a.date));
+    const monthlyNetCents = b.monthlyContributedCents - b.monthlyWithdrawnCents;
+    const ytdNetCents = b.ytdContributedCents - b.ytdWithdrawnCents;
+    const allTimeNetCents = b.allTimeContributedCents - b.allTimeWithdrawnCents;
+
+    totalMonthlyPlannedCents += b.monthlyTargetCents;
+    totalMonthlyNetCents += monthlyNetCents;
+    totalYtdNetCents += ytdNetCents;
+    totalAllTimeNetCents += allTimeNetCents;
+    totalLinkedTransactions += b.linkedTransactions.length;
+
+    const monthlyTarget = fromCents(b.monthlyTargetCents);
+    const annualLimit = fromCents(b.annualLimitCents);
+    const monthlyNet = fromCents(monthlyNetCents);
+    const ytdNet = fromCents(ytdNetCents);
+
+    const monthlyProgressPercent =
+      b.monthlyTargetCents > 0
+        ? Number(
+            Math.max(0, Math.min(100, (monthlyNetCents / b.monthlyTargetCents) * 100)).toFixed(1)
+          )
+        : null;
+    const annualProgressPercent =
+      b.annualLimitCents > 0
+        ? Number(
+            Math.max(0, Math.min(100, (ytdNetCents / b.annualLimitCents) * 100)).toFixed(1)
+          )
+        : null;
+
+    let budgetStatusLabel: ContributionTargetSummary['budgetStatusLabel'] = 'Active';
+    if (monthlyNetCents < 0) {
+      budgetStatusLabel = 'Net Withdrawal';
+    } else if (b.monthlyTargetCents > 0) {
+      if (monthlyNetCents >= b.monthlyTargetCents) {
+        budgetStatusLabel = 'Target Met';
+      } else if (monthlyNetCents > 0) {
+        budgetStatusLabel = 'On Track';
+      } else {
+        budgetStatusLabel = 'Behind';
+      }
+    }
+
+    return {
+      key: b.key,
+      targetType: b.targetType,
+      targetId: b.targetId,
+      name: b.name,
+      subtitle: b.subtitle,
+      institutionId: b.institutionId,
+      accountType: b.accountType,
+      accountSubtype: b.accountSubtype,
+      monthlyTarget,
+      annualLimit,
+      monthlyContributed: fromCents(b.monthlyContributedCents),
+      monthlyWithdrawn: fromCents(b.monthlyWithdrawnCents),
+      monthlyNet,
+      monthlyProgressPercent,
+      ytdContributed: fromCents(b.ytdContributedCents),
+      ytdWithdrawn: fromCents(b.ytdWithdrawnCents),
+      ytdNet,
+      annualProgressPercent,
+      allTimeContributed: fromCents(b.allTimeContributedCents),
+      allTimeWithdrawn: fromCents(b.allTimeWithdrawnCents),
+      allTimeNet: fromCents(allTimeNetCents),
+      linkedTransactionCount: b.linkedTransactions.length,
+      linkedTransactions: b.linkedTransactions,
+      budgetStatusLabel,
+    };
+  });
+
+  return {
+    summaries,
+    totalMonthlyPlanned: fromCents(totalMonthlyPlannedCents),
+    totalMonthlyNet: fromCents(totalMonthlyNetCents),
+    totalYtdNet: fromCents(totalYtdNetCents),
+    totalAllTimeNet: fromCents(totalAllTimeNetCents),
+    totalLinkedTransactions,
+  };
+}
+
+/**
+ * Safely clears contribution target links from transactions when a Savings Goal
+ * or Investment Account is deleted without deleting the transactions themselves.
+ */
+export function unlinkContributionTargetFromTransactions(
+  transactions: Transaction[],
+  targetType: 'goal' | 'investment',
+  targetId: string
+): Transaction[] {
+  if (!targetId) return transactions;
+  return transactions.map((tx) =>
+    tx.contributionTargetType === targetType && tx.contributionTargetId === targetId
+      ? {
+          ...tx,
+          contributionTargetType: undefined,
+          contributionTargetId: undefined,
+          contributionDirection: undefined,
+        }
+      : tx
+  );
+}
+
 

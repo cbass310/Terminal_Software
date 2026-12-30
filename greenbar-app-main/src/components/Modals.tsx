@@ -22,6 +22,7 @@ import {
   Account,
   BankSyncProvider,
   DedicatedFund,
+  FinancialGoal,
   ImportTransactionRole,
   InvestmentHolding,
   MerchantRule,
@@ -48,6 +49,7 @@ import {
   normalizeCategoryKey,
   parseRfc4180CsvRows,
   parseStatementTextDeterministically,
+  resolveDefaultContributionDirection,
   resolveTransactionKind,
   setParsedImportItemRole,
 } from '../utils/financeEngine';
@@ -722,6 +724,7 @@ interface StatementDropModalProps {
   categories: string[];
   accounts: Account[];
   dedicatedFunds?: DedicatedFund[];
+  goals?: FinancialGoal[];
   existingTransactions: Transaction[];
   importBatchCount?: number;
   onOpenManageImports?: () => void;
@@ -745,6 +748,7 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
   categories,
   accounts,
   dedicatedFunds = [],
+  goals = [],
   existingTransactions,
   importBatchCount = 0,
   onOpenManageImports,
@@ -2251,7 +2255,113 @@ export const StatementDropModal: React.FC<StatementDropModalProps> = ({
                             <option value="transfer_out">Transfer Out</option>
                           </select>
                         </td>
-                        <td className="py-2 px-2.5 whitespace-nowrap">{item.category}</td>
+                        <td className="py-2 px-2.5 whitespace-nowrap">
+                          <div>{item.category}</div>
+                          {(rowRole === 'transfer_in' || rowRole === 'transfer_out') &&
+                            (goals.length > 0 || accounts.some((a) => a.type === 'investment')) && (
+                              <div className="mt-1 flex items-center gap-1">
+                                <select
+                                  aria-label={`Link transfer ${item.cleanMerchant} to Goal or Investment`}
+                                  data-testid={`import-row-contribution-target-${idx}`}
+                                  value={
+                                    item.contributionTargetType && item.contributionTargetId
+                                      ? `${item.contributionTargetType}:${item.contributionTargetId}`
+                                      : ''
+                                  }
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    const destAcc =
+                                      destinationMode === 'existing'
+                                        ? accounts.find((a) => a.id === targetAccountId)
+                                        : ({
+                                            type: getNewAccountTypeTuple().type,
+                                            subtype: getNewAccountTypeTuple().subtype,
+                                          } as Pick<Account, 'type' | 'subtype'>);
+                                    const defaultDir = resolveDefaultContributionDirection(
+                                      destAcc,
+                                      rowRole
+                                    );
+                                    setPreviewItems((prev) =>
+                                      prev.map((it, i) => {
+                                        if (i !== idx) return it;
+                                        if (!val) {
+                                          return {
+                                            ...it,
+                                            contributionTargetType: undefined,
+                                            contributionTargetId: undefined,
+                                            contributionDirection: undefined,
+                                          };
+                                        }
+                                        const [tType, tId] = val.split(':') as [
+                                          'goal' | 'investment',
+                                          string,
+                                        ];
+                                        return {
+                                          ...it,
+                                          contributionTargetType: tType,
+                                          contributionTargetId: tId,
+                                          contributionDirection:
+                                            it.contributionDirection || defaultDir,
+                                        };
+                                      })
+                                    );
+                                  }}
+                                  className="px-1.5 py-0.5 text-[10px] bg-white dark:bg-[#0B111E] border border-slate-300 dark:border-[#1E293B] rounded text-slate-800 dark:text-slate-100 max-w-[130px]"
+                                >
+                                  <option value="">Link Goal / Inv...</option>
+                                  {goals.length > 0 && (
+                                    <optgroup label="Savings Goals">
+                                      {goals.map((g) => (
+                                        <option key={g.id} value={`goal:${g.id}`}>
+                                          {g.name}
+                                        </option>
+                                      ))}
+                                    </optgroup>
+                                  )}
+                                  {accounts.some((a) => a.type === 'investment') && (
+                                    <optgroup label="Investment Accounts">
+                                      {accounts
+                                        .filter((a) => a.type === 'investment')
+                                        .map((a) => (
+                                          <option key={a.id} value={`investment:${a.id}`}>
+                                            {a.name}
+                                          </option>
+                                        ))}
+                                    </optgroup>
+                                  )}
+                                </select>
+                                {item.contributionTargetId && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPreviewItems((prev) =>
+                                        prev.map((it, i) =>
+                                          i === idx
+                                            ? {
+                                                ...it,
+                                                contributionDirection:
+                                                  it.contributionDirection === 'withdrawal'
+                                                    ? 'contribution'
+                                                    : 'withdrawal',
+                                              }
+                                            : it
+                                        )
+                                      );
+                                    }}
+                                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                                      item.contributionDirection === 'withdrawal'
+                                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                                        : 'bg-emerald-100 text-[#00A86B] dark:bg-emerald-950/60 dark:text-[#10B981]'
+                                    }`}
+                                  >
+                                    {item.contributionDirection === 'withdrawal'
+                                      ? '− W/D'
+                                      : '+ Contrib'}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                        </td>
                         <td
                           className={`py-2 px-2.5 text-right font-semibold tabular-nums whitespace-nowrap ${
                             rowRole === 'refund' || rowRole === 'income'

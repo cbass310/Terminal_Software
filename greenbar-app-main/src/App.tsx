@@ -27,6 +27,7 @@ import {
   BillReminder,
   BudgetCategory,
   CloudVaultLedgerPayload,
+  ContributionTargetConfig,
   DedicatedFund,
   FinancialGoal,
   ImportBatchRecord,
@@ -59,6 +60,7 @@ import {
   ALL_STANDARD_CATEGORY_NAMES,
   applyAccountBalanceForAddedTransaction,
   applyAccountBalanceForTransactionUpdate,
+  applyManualBalanceAnchor,
   buildAccountImportFingerprints,
   buildEntitlementForTier,
   bulkDeleteTransactionsFromState,
@@ -88,6 +90,7 @@ import {
   renameBudgetCategoryCascade,
   resolveTransactionKind,
   revertAccountBalanceForDeletedTransaction,
+  unlinkContributionTargetFromTransactions,
   unlinkTransactionsFromFund,
   upsertSubscriptionFromTransaction,
   type StripeCheckoutPlanInput,
@@ -197,6 +200,7 @@ const STORAGE_KEYS = {
   RENAMED_CATEGORIES: 'greenbar_renamed_categories',
   IMPORT_BATCHES: 'greenbar_import_batches',
   DEDICATED_FUNDS: 'greenbar_dedicated_funds',
+  CONTRIBUTION_TARGETS: 'greenbar_contribution_targets',
 };
 
 const DEFAULT_USER_PROFILE: ConsumerUserProfile = {
@@ -363,7 +367,13 @@ export default function App() {
     const raw = loadFromStorage<DedicatedFund[]>(STORAGE_KEYS.DEDICATED_FUNDS, []);
     return Array.isArray(raw) ? raw : [];
   });
-  const [savingsSubTab, setSavingsSubTab] = useState<'savings' | 'dedicated_funds'>('savings');
+  const [contributionTargets, setContributionTargets] = useState<ContributionTargetConfig[]>(() => {
+    const raw = loadFromStorage<ContributionTargetConfig[]>(STORAGE_KEYS.CONTRIBUTION_TARGETS, []);
+    return Array.isArray(raw) ? raw : [];
+  });
+  const [savingsSubTab, setSavingsSubTab] = useState<
+    'savings' | 'dedicated_funds' | 'contributions'
+  >('savings');
   const [dedicatedFundCreateSeedTx, setDedicatedFundCreateSeedTx] = useState<Transaction | null>(
     null
   );
@@ -371,6 +381,7 @@ export default function App() {
   const [transactionCategoryFilter, setTransactionCategoryFilter] = useState<string>('ALL');
   const [transactionMonthFilter, setTransactionMonthFilter] = useState<string | null>(null);
   const [editingBankAccount, setEditingBankAccount] = useState<Account | null>(null);
+  const [editingBankAccountFocus, setEditingBankAccountFocus] = useState<'name' | 'balance'>('name');
   const [deletingBankAccount, setDeletingBankAccount] = useState<Account | null>(null);
   const [isManageImportsModalOpen, setIsManageImportsModalOpen] = useState(false);
   const [isSubscriptionModalOpen, setIsSubscriptionModalOpen] = useState(false);
@@ -617,6 +628,13 @@ export default function App() {
           : payload.dedicatedFunds!
       );
     }
+    if (Array.isArray(payload.contributionTargets)) {
+      setContributionTargets((prev) =>
+        JSON.stringify(prev) === JSON.stringify(payload.contributionTargets)
+          ? prev
+          : payload.contributionTargets!
+      );
+    }
     if (payload.entitlement && payload.entitlement.planTier) {
       const nextEnt = payload.entitlement;
       setEntitlement((prev) =>
@@ -643,6 +661,7 @@ export default function App() {
     renamedBudgetCategories,
     importBatches,
     dedicatedFunds,
+    contributionTargets,
     onHydrateFromCloud: handleHydrateFromCloud,
     onNotify: showToast,
   });
@@ -1007,6 +1026,10 @@ export default function App() {
       );
       localStorage.setItem(STORAGE_KEYS.IMPORT_BATCHES, JSON.stringify(importBatches));
       localStorage.setItem(STORAGE_KEYS.DEDICATED_FUNDS, JSON.stringify(dedicatedFunds));
+      localStorage.setItem(
+        STORAGE_KEYS.CONTRIBUTION_TARGETS,
+        JSON.stringify(contributionTargets)
+      );
       localStorage.setItem(STORAGE_KEYS.REFERRALS, JSON.stringify(referralOffers));
       localStorage.setItem(STORAGE_KEYS.ENTITLEMENT, JSON.stringify(entitlement));
       if (qaBackupSnapshot) {
@@ -1036,6 +1059,7 @@ export default function App() {
     renamedBudgetCategories,
     importBatches,
     dedicatedFunds,
+    contributionTargets,
     referralOffers,
     entitlement,
     qaBackupSnapshot,
@@ -1213,14 +1237,31 @@ export default function App() {
           throw new Error(lookupError.message);
         }
         if (existingRows && existingRows.length > 0) {
+          const fullPayload = buildTransactionUpdatePayload(updated);
           const { data, error } = await client
             .from('transactions')
-            .update(buildTransactionUpdatePayload(updated))
+            .update(fullPayload)
             .eq(col, updated.id)
             .eq('user_id', activeCloudUserId)
             .select('id');
 
-          assertSupabaseMutationRows(data, error, 'Update blocked or row not found');
+          if (error && /contribution_target|contribution_direction|dedicated_fund|column/i.test(error.message || '')) {
+            const {
+              contribution_target_type: _ct,
+              contribution_target_id: _ci,
+              contribution_direction: _cd,
+              ...legacyPayload
+            } = fullPayload;
+            const retryRes = await client
+              .from('transactions')
+              .update(legacyPayload)
+              .eq(col, updated.id)
+              .eq('user_id', activeCloudUserId)
+              .select('id');
+            assertSupabaseMutationRows(retryRes.data, retryRes.error, 'Update blocked or row not found');
+          } else {
+            assertSupabaseMutationRows(data, error, 'Update blocked or row not found');
+          }
         }
       } catch (err: unknown) {
         console.error('[GreenBar] Supabase transaction update failed:', err);
@@ -1441,36 +1482,73 @@ export default function App() {
 
   const handleUpdateBankAccount = (updatedAcc: Account) => {
     const previous = accounts.find((a) => a.id === updatedAcc.id);
-    setAccounts((prev) => prev.map((a) => (a.id === updatedAcc.id ? updatedAcc : a)));
-    if (previous && previous.name !== updatedAcc.name) {
+    const anchoredAcc = applyManualBalanceAnchor(
+      updatedAcc,
+      updatedAcc.balance,
+      transactions
+    );
+    setAccounts((prev) => prev.map((a) => (a.id === anchoredAcc.id ? anchoredAcc : a)));
+
+    // Sync any Debt Payoff Center entry linked to this account
+    if (anchoredAcc.type === 'credit') {
+      setDebts((prev) =>
+        prev.map((d) => {
+          if (d.linkedAccountId !== anchoredAcc.id) return d;
+          const nextDebt = { ...d, currentBalance: anchoredAcc.balance };
+          const sbDebt = activeCloudUserId ? getSupabaseClient() : null;
+          if (sbDebt && activeCloudUserId) {
+            void upsertDebtRow(sbDebt, activeCloudUserId, nextDebt);
+          }
+          return nextDebt;
+        })
+      );
+    }
+
+    if (previous && previous.name !== anchoredAcc.name) {
       setTransactions((prev) =>
         prev.map((tx) =>
-          tx.accountId === updatedAcc.id ? { ...tx, accountName: updatedAcc.name } : tx
+          tx.accountId === anchoredAcc.id ? { ...tx, accountName: anchoredAcc.name } : tx
         )
       );
       setImportBatches((prev) =>
         prev.map((b) =>
-          b.accountId === updatedAcc.id
+          b.accountId === anchoredAcc.id
             ? {
                 ...b,
-                accountName: updatedAcc.name,
-                accountType: updatedAcc.type,
-                institutionId: updatedAcc.institutionId,
+                accountName: anchoredAcc.name,
+                accountType: anchoredAcc.type,
+                institutionId: anchoredAcc.institutionId,
               }
             : b
         )
       );
-      const sb = activeCloudUserId ? getSupabaseClient() : null;
-      if (sb && activeCloudUserId) {
-        void sb
-          .from('accounts')
-          .update({ name: updatedAcc.name })
-          .eq('id', updatedAcc.id)
-          .eq('user_id', activeCloudUserId);
-      }
     }
+
+    const sb = activeCloudUserId ? getSupabaseClient() : null;
+    if (sb && activeCloudUserId) {
+      void (async () => {
+        try {
+          await sb
+            .from('accounts')
+            .update({
+              name: anchoredAcc.name,
+              balance: anchoredAcc.balance,
+              type: anchoredAcc.type,
+              subtype: anchoredAcc.subtype,
+              institution: anchoredAcc.institution,
+              mask: anchoredAcc.mask,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', anchoredAcc.id)
+            .eq('user_id', activeCloudUserId);
+        } catch {
+          // Non-fatal: greenbar_vaults JSONB remains authoritative
+        }
+      })();
+    }
+
     setAuditTriggerVersion((v) => v + 1);
-    showToast(`Updated account: ${updatedAcc.name}`);
+    showToast(`Updated account: ${anchoredAcc.name}`);
   };
 
   const handleRenameAccount = (accountId: string, nextName: string) => {
@@ -1495,11 +1573,19 @@ export default function App() {
       accountId,
       deleteLinkedTransactions,
     });
+    const cleanedTransactions = unlinkContributionTargetFromTransactions(
+      res.transactions,
+      'investment',
+      accountId
+    );
     setAccounts(res.accounts);
-    setTransactions(res.transactions);
+    setTransactions(cleanedTransactions);
     setHoldings(res.holdings);
     setImportBatches(res.importBatches);
     setDismissedDuplicatePairs(res.dismissedDuplicatePairs);
+    setContributionTargets((prev) =>
+      prev.filter((c) => !(c.targetType === 'investment' && c.targetId === accountId))
+    );
     setAuditTriggerVersion((v) => v + 1);
     if (linkedIds.length > 0) {
       void cleanupSupabaseTransactionsBestEffort(linkedIds);
@@ -1653,6 +1739,102 @@ export default function App() {
     setDedicatedFundCreateSeedTx(tx);
     setSavingsSubTab('dedicated_funds');
     setActiveTab('optimizer');
+  };
+
+  const handleSaveContributionTargetConfig = (config: ContributionTargetConfig) => {
+    setContributionTargets((prev) => {
+      const idx = prev.findIndex((c) => c.id === config.id);
+      if (idx >= 0) {
+        return prev.map((c) => (c.id === config.id ? config : c));
+      }
+      return [...prev, config];
+    });
+    // Sync goal monthlyContribution if target is a goal
+    if (config.targetType === 'goal') {
+      setGoals((prev) =>
+        prev.map((g) =>
+          g.id === config.targetId ? { ...g, monthlyContribution: config.monthlyTarget } : g
+        )
+      );
+    }
+    setAuditTriggerVersion((v) => v + 1);
+    showToast('Updated contribution targets');
+  };
+
+  const syncTransactionContributionBestEffort = async (
+    txIds: string[],
+    targetType: 'goal' | 'investment' | null,
+    targetId: string | null,
+    direction: 'contribution' | 'withdrawal' | null
+  ) => {
+    const client = activeCloudUserId ? getSupabaseClient() : null;
+    if (!client || !activeCloudUserId || txIds.length === 0) return;
+    for (const id of txIds) {
+      const isUuid =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
+      const col = isUuid ? 'id' : 'client_id';
+      try {
+        await client
+          .from('transactions')
+          .update({
+            contribution_target_type: targetType,
+            contribution_target_id: targetId,
+            contribution_direction: direction,
+            updated_at: new Date().toISOString(),
+          })
+          .eq(col, id)
+          .eq('user_id', activeCloudUserId);
+      } catch {
+        // Non-fatal: greenbar_vaults JSONB remains authoritative
+      }
+    }
+  };
+
+  const handleLinkTransactionsToTarget = (
+    txLinks: Array<{ txId: string; direction: 'contribution' | 'withdrawal' }>,
+    targetType: 'goal' | 'investment',
+    targetId: string
+  ) => {
+    const dirById = new Map(txLinks.map((l) => [l.txId, l.direction]));
+    setTransactions((prev) =>
+      prev.map((tx) => {
+        const dir = dirById.get(tx.id);
+        if (!dir) return tx;
+        return {
+          ...tx,
+          contributionTargetType: targetType,
+          contributionTargetId: targetId,
+          contributionDirection: dir,
+        };
+      })
+    );
+    for (const link of txLinks) {
+      void syncTransactionContributionBestEffort([link.txId], targetType, targetId, link.direction);
+    }
+    setAuditTriggerVersion((v) => v + 1);
+    const targetName =
+      targetType === 'goal'
+        ? goals.find((g) => g.id === targetId)?.name || 'Savings Goal'
+        : accounts.find((a) => a.id === targetId)?.name || 'Investment Account';
+    showToast(`Linked ${txLinks.length} transfer${txLinks.length === 1 ? '' : 's'} to ${targetName}`);
+  };
+
+  const handleUnlinkTransactionTarget = (txId: string) => {
+    setTransactions((prev) =>
+      prev.map((tx) =>
+        tx.id === txId
+          ? {
+              ...tx,
+              contributionTargetType: undefined,
+              contributionTargetId: undefined,
+              contributionDirection: undefined,
+            }
+          : tx
+      )
+    );
+    void syncTransactionContributionBestEffort([txId], null, null, null);
+    setAuditTriggerVersion((v) => v + 1);
+    showToast('Unlinked transfer from contribution target');
   };
 
   const handleNavigateToDedicatedFunds = () => {
@@ -2373,6 +2555,10 @@ export default function App() {
 
   const handleDeleteGoal = (goalId: string) => {
     setGoals((prev) => prev.filter((g) => g.id !== goalId));
+    setTransactions((prev) => unlinkContributionTargetFromTransactions(prev, 'goal', goalId));
+    setContributionTargets((prev) =>
+      prev.filter((c) => !(c.targetType === 'goal' && c.targetId === goalId))
+    );
     setAuditTriggerVersion((v) => v + 1);
     showToast('Deleted financial goal');
   };
@@ -2481,7 +2667,10 @@ export default function App() {
               Number.isFinite(metadata.endingBalance)
             ? metadata.endingBalance
             : undefined;
-      if (reportedBalance !== undefined) {
+      if (
+        reportedBalance !== undefined &&
+        existingTargetAcc.manualBalanceOverride == null
+      ) {
         setAccounts((prev) =>
           prev.map((a) =>
             a.id === existingTargetAcc.id
@@ -2656,6 +2845,9 @@ export default function App() {
         accountId: targetAcc.id,
         accountName: targetAcc.name,
         dedicatedFundId: item.dedicatedFundId || undefined,
+        contributionTargetType: item.contributionTargetType || undefined,
+        contributionTargetId: item.contributionTargetId || undefined,
+        contributionDirection: item.contributionDirection || undefined,
         ruleApplied: item.matchedByRule,
         isReimbursement: item.isReimbursement ? true : undefined,
         reimbursementNote:
@@ -2817,6 +3009,7 @@ export default function App() {
     setProperties([]);
     setSubscriptions([]);
     setDedicatedFunds([]);
+    setContributionTargets([]);
     setDismissedDuplicatePairs([]);
     setQaBackupSnapshot(null);
     setStressTestActive(false);
@@ -3362,7 +3555,10 @@ export default function App() {
                   }}
                   onNavigateToDedicatedFunds={handleNavigateToDedicatedFunds}
                   onOpenBankLink={() => setIsAddAccountModalOpen(true)}
-                  onEditAccount={(acc) => setEditingBankAccount(acc)}
+                  onEditAccount={(acc, focusField) => {
+                    setEditingBankAccount(acc);
+                    setEditingBankAccountFocus(focusField || 'name');
+                  }}
                   onDeleteAccount={(acc) => setDeletingBankAccount(acc)}
                   retroDark={retroDark}
                 />
@@ -3377,6 +3573,7 @@ export default function App() {
                   properties={properties}
                   subscriptions={subscriptions}
                   dedicatedFunds={dedicatedFunds}
+                  goals={goals}
                   importBatchCount={importBatches.length}
                   initialPropertyFilter={transactionPropertyFilter}
                   initialCategoryFilter={transactionCategoryFilter}
@@ -3405,9 +3602,13 @@ export default function App() {
                   budgets={budgets}
                   budgetStatuses={budgetStatuses}
                   transactions={householdTransactions}
+                  allTransactions={transactions}
                   accounts={accounts}
                   dedicatedFunds={dedicatedFunds}
                   goals={goals}
+                  contributionTargets={contributionTargets}
+                  isolatePropertyCashFlow={cashFlowSettings.isolatePropertyCashFlow}
+                  properties={properties}
                   rules={rules}
                   onToggleRollover={handleToggleRollover}
                   onToggleNegativeRollover={handleToggleNegativeRollover}
@@ -3434,6 +3635,8 @@ export default function App() {
                   holdings={holdings}
                   accounts={accounts}
                   transactions={transactions}
+                  goals={goals}
+                  contributionTargets={contributionTargets}
                   darkMode={retroDark}
                   onSaveHolding={handleSaveHolding}
                   onDeleteHolding={handleDeleteHolding}
@@ -3441,6 +3644,10 @@ export default function App() {
                   onApplyBrokerageTransfer={handleApplyBrokerageTransfer}
                   appliedTransferTxIds={appliedTransferTxIds}
                   onOpenImportStatement={() => setIsStatementModalOpen(true)}
+                  onOpenContributionsTracker={() => {
+                    setSavingsSubTab('contributions');
+                    setActiveTab('optimizer');
+                  }}
                 />
               )}
 
@@ -3562,6 +3769,7 @@ export default function App() {
                 <GoalsTab
                   goals={goals}
                   accounts={accounts}
+                  transactions={transactions}
                   debts={debts}
                   properties={properties}
                   darkMode={retroDark}
@@ -3635,6 +3843,8 @@ export default function App() {
                   transactions={transactions}
                   referralOffers={referralOffers}
                   dedicatedFunds={dedicatedFunds}
+                  goals={goals}
+                  contributionTargets={contributionTargets}
                   activeSubTab={savingsSubTab}
                   onChangeSubTab={setSavingsSubTab}
                   initialSeedTransaction={dedicatedFundCreateSeedTx}
@@ -3643,6 +3853,9 @@ export default function App() {
                   onDeleteDedicatedFund={handleDeleteDedicatedFund}
                   onLinkTransactionsToFund={handleLinkTransactionsToFund}
                   onUnlinkTransactionFromFund={handleUnlinkTransactionFromFund}
+                  onSaveContributionTargetConfig={handleSaveContributionTargetConfig}
+                  onLinkTransactionsToTarget={handleLinkTransactionsToTarget}
+                  onUnlinkTransactionTarget={handleUnlinkTransactionTarget}
                   onOpenReferralAdmin={() => {
                     setSettingsInitialSection('profile');
                     setOpenPasscodePromptOnSettings(true);
@@ -3778,6 +3991,7 @@ export default function App() {
         categories={activeCategories}
         accounts={accounts}
         dedicatedFunds={dedicatedFunds}
+        goals={goals}
         existingTransactions={transactions}
         importBatchCount={importBatches.length}
         onOpenManageImports={() => setIsManageImportsModalOpen(true)}
@@ -3788,6 +4002,7 @@ export default function App() {
       <EditBankAccountModal
         isOpen={Boolean(editingBankAccount)}
         account={editingBankAccount}
+        focusField={editingBankAccountFocus}
         onClose={() => setEditingBankAccount(null)}
         onSave={handleUpdateBankAccount}
       />

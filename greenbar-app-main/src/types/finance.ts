@@ -15,6 +15,9 @@ export interface Account {
   source?: 'demo' | 'stripe' | 'plaid' | 'manual';
   externalAccountId?: string;
   importFingerprints?: string[];
+  startingBalance?: number | null;
+  manualBalanceOverride?: number | null;
+  balanceAnchoredAt?: string | null;
 }
 
 export type TransactionType = 'expense' | 'income';
@@ -56,6 +59,9 @@ export interface Transaction {
   subscriptionId?: string;
   importBatchId?: string;
   dedicatedFundId?: string;
+  contributionTargetType?: 'goal' | 'investment' | null;
+  contributionTargetId?: string | null;
+  contributionDirection?: 'contribution' | 'withdrawal' | null;
 }
 
 export interface BudgetCategory {
@@ -142,6 +148,7 @@ export interface FinancialGoal {
   linkedAccountId?: string;
   linkedAccountIds: string[];
   targetDate?: string;
+  includeLinkedTransfersInProgress?: boolean;
 }
 
 export interface ComputedGoalProgress {
@@ -153,6 +160,7 @@ export interface ComputedGoalProgress {
   statusLabel: 'On Track' | 'In Progress' | 'Completed' | 'Needs Attention';
   projectedCompletionDate: string;
   monthsRemaining: number;
+  linkedTransfersNet?: number;
 }
 
 export type StatementParseEngineMode =
@@ -194,6 +202,9 @@ export interface ParsedStatementItem {
   reimbursementNote?: string;
   importRole?: ImportTransactionRole;
   dedicatedFundId?: string;
+  contributionTargetType?: 'goal' | 'investment' | null;
+  contributionTargetId?: string | null;
+  contributionDirection?: 'contribution' | 'withdrawal' | null;
 }
 
 export interface BudgetComputedStatus {
@@ -372,6 +383,7 @@ export interface CloudVaultLedgerPayload {
   renamedBudgetCategories?: Record<string, string>;
   importBatches?: ImportBatchRecord[];
   dedicatedFunds?: DedicatedFund[];
+  contributionTargets?: ContributionTargetConfig[];
 }
 
 export type BankSyncProvider = 'stripe' | 'plaid';
@@ -632,5 +644,85 @@ export interface CashAvailabilityBreakdown {
   totalReservedFunds: number;
   availableForGeneralSpending: number;
 }
+
+export interface ContributionTargetConfig {
+  id: string; // `${targetType}:${targetId}`
+  targetType: 'goal' | 'investment';
+  targetId: string;
+  monthlyTarget: number;
+  annualLimit: number;
+  updatedAt: string;
+}
+
+export interface MonthlyIncomeBudgetRow {
+  id: string;
+  category: string;
+  group: string;
+  icon: string;
+  isCatchAll: boolean;
+  planned: number;
+  actual: number;
+  variance: number;
+  isOverage: boolean;
+  extraAmount: number;
+  expectedRemaining: number;
+  progressPercent: number;
+  matchingTransactionCount: number;
+  transactions: Transaction[];
+  budgetStatus?: BudgetComputedStatus;
+}
+
+export interface MonthlyIncomeBudgetResult {
+  monthKey: string;
+  rows: MonthlyIncomeBudgetRow[];
+  totalPlanned: number;
+  totalActual: number;
+  totalVariance: number;
+  extraIncome: number;
+  effectiveIncome: number;
+  totalPlannedExpenses: number;
+  goalContributions: number;
+  leftToBudget: number;
+  leftToBudgetAfterGoals: number;
+  excludedDedicatedFundIncome: number;
+  excludedRentalIncome: number;
+}
+
+export interface ContributionTargetSummary {
+  key: string; // `${targetType}:${targetId}`
+  targetType: 'goal' | 'investment';
+  targetId: string;
+  name: string;
+  subtitle: string;
+  institutionId?: string;
+  accountType?: AccountGroup;
+  accountSubtype?: Account['subtype'];
+  monthlyTarget: number;
+  annualLimit: number;
+  monthlyContributed: number;
+  monthlyWithdrawn: number;
+  monthlyNet: number;
+  monthlyProgressPercent: number | null;
+  ytdContributed: number;
+  ytdWithdrawn: number;
+  ytdNet: number;
+  annualProgressPercent: number | null;
+  allTimeContributed: number;
+  allTimeWithdrawn: number;
+  allTimeNet: number;
+  linkedTransactionCount: number;
+  linkedTransactions: Transaction[];
+  budgetStatusLabel: 'Target Met' | 'On Track' | 'Behind' | 'Net Withdrawal' | 'Active';
+}
+
+export interface ContributionTrackerTotals {
+  summaries: ContributionTargetSummary[];
+  totalMonthlyPlanned: number;
+  totalMonthlyNet: number;
+  totalYtdNet: number;
+  totalAllTimeNet: number;
+  totalLinkedTransactions: number;
+}
+
 
 

@@ -29,6 +29,7 @@ import {
   Account,
   DedicatedFund,
   DetailedTransactionKind,
+  FinancialGoal,
   MembershipSubscription,
   MerchantRule,
   PropertyAsset,
@@ -48,6 +49,7 @@ import {
   isCreditCardAccountLike,
   isCreditCardPaymentDescription,
   normalizeCategoryKey,
+  resolveDefaultContributionDirection,
   resolveTransactionKind,
   shiftYearMonth,
   type DuplicateTransactionPair,
@@ -91,6 +93,7 @@ interface TransactionsTabProps {
   properties?: PropertyAsset[];
   subscriptions?: MembershipSubscription[];
   dedicatedFunds?: DedicatedFund[];
+  goals?: FinancialGoal[];
   importBatchCount?: number;
   initialPropertyFilter?: string;
   initialCategoryFilter?: string;
@@ -132,6 +135,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   properties = [],
   subscriptions = [],
   dedicatedFunds = [],
+  goals = [],
   importBatchCount = 0,
   initialPropertyFilter = 'ALL',
   initialCategoryFilter = 'ALL',
@@ -236,6 +240,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     useState<DetailedTransactionKind>('expense');
   const [detailPropertyId, setDetailPropertyId] = useState('');
   const [detailFundId, setDetailFundId] = useState('');
+  const [detailContributionKey, setDetailContributionKey] = useState('');
+  const [detailContributionDirection, setDetailContributionDirection] = useState<
+    'contribution' | 'withdrawal'
+  >('contribution');
   const [detailBudgetMonth, setDetailBudgetMonth] = useState('');
   const [detailIsReimbursement, setDetailIsReimbursement] = useState(false);
   const [detailReimbursementNote, setDetailReimbursementNote] = useState('');
@@ -262,6 +270,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [newTxKind, setNewTxKind] = useState<DetailedTransactionKind>('expense');
   const [newTxPropertyId, setNewTxPropertyId] = useState('');
   const [newTxFundId, setNewTxFundId] = useState('');
+  const [newTxContributionKey, setNewTxContributionKey] = useState('');
+  const [newTxContributionDirection, setNewTxContributionDirection] = useState<
+    'contribution' | 'withdrawal'
+  >('contribution');
   const [newTxBudgetMonth, setNewTxBudgetMonth] = useState('');
   const [newTxIsReimbursement, setNewTxIsReimbursement] = useState(false);
   const [newTxReimbursementNote, setNewTxReimbursementNote] = useState('');
@@ -651,6 +663,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     setDetailTransactionKind(resolvedKind);
     setDetailPropertyId(tx.propertyId || '');
     setDetailFundId(tx.dedicatedFundId || '');
+    setDetailContributionKey(
+      tx.contributionTargetType && tx.contributionTargetId
+        ? `${tx.contributionTargetType}:${tx.contributionTargetId}`
+        : ''
+    );
+    const txAcc = accounts.find((a) => a.id === tx.accountId);
+    setDetailContributionDirection(
+      tx.contributionDirection || resolveDefaultContributionDirection(txAcc, resolvedKind)
+    );
     setDetailBudgetMonth(tx.budgetMonth || txDateMonth);
     setDetailIsReimbursement(startAsReimbursement);
     setDetailReimbursementNote(tx.reimbursementNote || '');
@@ -707,6 +728,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       finalType === 'expense' &&
       normalizeCategoryKey(finalCategory) !== 'transfer';
 
+    const [parsedTargetType, parsedTargetId] = detailContributionKey
+      ? (detailContributionKey.split(':') as ['goal' | 'investment', string])
+      : [undefined, undefined];
+
     onUpdateTransaction(
       {
         ...detailTarget,
@@ -721,6 +746,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         accountName: targetAcc ? targetAcc.name : detailTarget.accountName,
         propertyId: detailPropertyId || undefined,
         dedicatedFundId: detailFundId || undefined,
+        contributionTargetType: parsedTargetId ? parsedTargetType : undefined,
+        contributionTargetId: parsedTargetId || undefined,
+        contributionDirection: parsedTargetId ? detailContributionDirection : undefined,
         budgetMonth: cleanedBudgetMonth,
         isReimbursement: isReimb ? true : undefined,
         reimbursementNote: isReimb && detailReimbursementNote.trim() ? detailReimbursementNote.trim() : undefined,
@@ -776,6 +804,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     const resolvedSubNext =
       newTxSubNextDate || advanceRenewalDate(newTxDate, newTxSubCycle);
 
+    const [parsedTargetType, parsedTargetId] = newTxContributionKey
+      ? (newTxContributionKey.split(':') as ['goal' | 'investment', string])
+      : [undefined, undefined];
+
     onAddTransaction(
       {
         date: newTxDate,
@@ -789,6 +821,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         accountName: targetAcc.name,
         propertyId: newTxPropertyId || undefined,
         dedicatedFundId: newTxFundId || undefined,
+        contributionTargetType: parsedTargetId ? parsedTargetType : undefined,
+        contributionTargetId: parsedTargetId || undefined,
+        contributionDirection: parsedTargetId ? newTxContributionDirection : undefined,
         budgetMonth: cleanedBudgetMonth,
         isReimbursement: isReimb ? true : undefined,
         reimbursementNote: isReimb && newTxReimbursementNote.trim() ? newTxReimbursementNote.trim() : undefined,
@@ -805,6 +840,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     setNewTxType('expense');
     setNewTxPropertyId('');
     setNewTxFundId('');
+    setNewTxContributionKey('');
+    setNewTxContributionDirection('contribution');
     setNewTxBudgetMonth('');
     setNewTxIsReimbursement(false);
     setNewTxReimbursementNote('');
@@ -1569,6 +1606,17 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                               const linkedFund = tx.dedicatedFundId
                                 ? dedicatedFunds.find((f) => f.id === tx.dedicatedFundId)
                                 : undefined;
+                              const contributionTargetName =
+                                tx.contributionTargetType === 'goal' && tx.contributionTargetId
+                                  ? goals.find((g) => g.id === tx.contributionTargetId)?.name
+                                  : tx.contributionTargetType === 'investment' &&
+                                      tx.contributionTargetId
+                                    ? accounts.find((a) => a.id === tx.contributionTargetId)?.name
+                                    : undefined;
+                              const txAcc = accounts.find((a) => a.id === tx.accountId);
+                              const contributionDir =
+                                tx.contributionDirection ||
+                                resolveDefaultContributionDirection(txAcc, kind);
                               return (
                                 <>
                                   {kind === 'cc_payment' && (
@@ -1602,6 +1650,22 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                       className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/60 dark:text-[#10B981] border border-emerald-200 dark:border-emerald-800/60 max-w-[125px] shrink-0"
                                     >
                                       <span className="truncate">Fund: {linkedFund.name}</span>
+                                    </span>
+                                  )}
+                                  {contributionTargetName && (
+                                    <span
+                                      data-testid="tx-contribution-target-pill"
+                                      title={`${contributionDir === 'withdrawal' ? 'Withdrawal from' : 'Contribution to'} ${contributionTargetName}`}
+                                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold border max-w-[130px] shrink-0 ${
+                                        contributionDir === 'withdrawal'
+                                          ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/60'
+                                          : 'bg-emerald-50 text-[#00A86B] border-emerald-200 dark:bg-emerald-950/60 dark:text-[#10B981] dark:border-emerald-800/60'
+                                      }`}
+                                    >
+                                      <span className="truncate">
+                                        {contributionDir === 'withdrawal' ? '↙ -' : '↗ +'}
+                                        {contributionTargetName}
+                                      </span>
                                     </span>
                                   )}
                                 </>
@@ -1919,6 +1983,17 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         const linkedFund = tx.dedicatedFundId
                           ? dedicatedFunds.find((f) => f.id === tx.dedicatedFundId)
                           : undefined;
+                        const contributionTargetName =
+                          tx.contributionTargetType === 'goal' && tx.contributionTargetId
+                            ? goals.find((g) => g.id === tx.contributionTargetId)?.name
+                            : tx.contributionTargetType === 'investment' &&
+                                tx.contributionTargetId
+                              ? accounts.find((a) => a.id === tx.contributionTargetId)?.name
+                              : undefined;
+                        const txAcc = accounts.find((a) => a.id === tx.accountId);
+                        const contributionDir =
+                          tx.contributionDirection ||
+                          resolveDefaultContributionDirection(txAcc, kind);
                         return (
                           <>
                             {kind === 'cc_payment' && (
@@ -1939,6 +2014,18 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             {linkedFund && (
                               <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-[#00A86B] dark:text-[#10B981] font-medium truncate max-w-[140px]">
                                 Fund: {linkedFund.name}
+                              </span>
+                            )}
+                            {contributionTargetName && (
+                              <span
+                                className={`px-2 py-0.5 rounded font-semibold truncate max-w-[145px] ${
+                                  contributionDir === 'withdrawal'
+                                    ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                                    : 'bg-emerald-50 text-[#00A86B] dark:bg-emerald-950/60 dark:text-[#10B981]'
+                                }`}
+                              >
+                                {contributionDir === 'withdrawal' ? '↙ -' : '↗ +'}
+                                {contributionTargetName}
                               </span>
                             )}
                           </>
@@ -2376,6 +2463,84 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               </div>
             </div>
 
+            {(newTxKind === 'transfer_in' ||
+              newTxKind === 'transfer_out' ||
+              Boolean(newTxContributionKey)) && (
+              <div className="p-3 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/60 space-y-2">
+                <label className="block text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                  Link to Goal / Investment
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label="Link to Goal or Investment"
+                    data-testid="add-tx-contribution-target-select"
+                    value={newTxContributionKey}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setNewTxContributionKey(val);
+                      if (val) {
+                        const acc = accounts.find((a) => a.id === newTxAccountId);
+                        setNewTxContributionDirection(
+                          resolveDefaultContributionDirection(acc, newTxKind)
+                        );
+                      }
+                    }}
+                    className="flex-1 min-w-[180px] px-2.5 py-1.5 text-xs bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 rounded text-slate-900 dark:text-zinc-100"
+                  >
+                    <option value="">None (Unlinked Transfer)</option>
+                    {goals.length > 0 && (
+                      <optgroup label="Savings Goals">
+                        {goals.map((g) => (
+                          <option key={g.id} value={`goal:${g.id}`}>
+                            {g.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {accounts.some((a) => a.type === 'investment') && (
+                      <optgroup label="Investment Accounts">
+                        {accounts
+                          .filter((a) => a.type === 'investment')
+                          .map((a) => (
+                            <option key={a.id} value={`investment:${a.id}`}>
+                              {a.name}
+                            </option>
+                          ))}
+                      </optgroup>
+                    )}
+                  </select>
+                  {newTxContributionKey && (
+                    <div className="inline-flex rounded-md border border-slate-200 dark:border-zinc-700 overflow-hidden text-[11px] font-bold">
+                      <button
+                        type="button"
+                        data-testid="add-tx-dir-contribution-btn"
+                        onClick={() => setNewTxContributionDirection('contribution')}
+                        className={`px-2.5 py-1 cursor-pointer ${
+                          newTxContributionDirection === 'contribution'
+                            ? 'bg-[#00A86B] text-white'
+                            : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300'
+                        }`}
+                      >
+                        + Contribution
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="add-tx-dir-withdrawal-btn"
+                        onClick={() => setNewTxContributionDirection('withdrawal')}
+                        className={`px-2.5 py-1 cursor-pointer ${
+                          newTxContributionDirection === 'withdrawal'
+                            ? 'bg-amber-600 text-white'
+                            : 'bg-white dark:bg-zinc-900 text-slate-600 dark:text-zinc-300'
+                        }`}
+                      >
+                        − Withdrawal
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {dedicatedFunds.filter((f) => !f.isArchived).length > 0 && (
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
@@ -2788,6 +2953,84 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 </select>
               </div>
             </div>
+
+            {(detailTransactionKind === 'transfer_in' ||
+              detailTransactionKind === 'transfer_out' ||
+              Boolean(detailContributionKey)) && (
+              <div className="p-3 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/60 space-y-2">
+                <label className="block text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                  Link to Goal / Investment
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label="Link to Goal or Investment"
+                    data-testid="edit-tx-contribution-target-select"
+                    value={detailContributionKey}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDetailContributionKey(val);
+                      if (val) {
+                        const acc = accounts.find((a) => a.id === detailAccountId);
+                        setDetailContributionDirection(
+                          resolveDefaultContributionDirection(acc, detailTransactionKind)
+                        );
+                      }
+                    }}
+                    className="flex-1 min-w-[180px] px-2.5 py-1.5 text-xs bg-white dark:bg-[#0B111E] border border-[#E2E8F0] dark:border-[#1E293B] rounded text-[#0F172A] dark:text-slate-100"
+                  >
+                    <option value="">None (Unlinked Transfer)</option>
+                    {goals.length > 0 && (
+                      <optgroup label="Savings Goals">
+                        {goals.map((g) => (
+                          <option key={g.id} value={`goal:${g.id}`}>
+                            {g.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {accounts.some((a) => a.type === 'investment') && (
+                      <optgroup label="Investment Accounts">
+                        {accounts
+                          .filter((a) => a.type === 'investment')
+                          .map((a) => (
+                            <option key={a.id} value={`investment:${a.id}`}>
+                              {a.name}
+                            </option>
+                          ))}
+                      </optgroup>
+                    )}
+                  </select>
+                  {detailContributionKey && (
+                    <div className="inline-flex rounded-md border border-[#E2E8F0] dark:border-[#1E293B] overflow-hidden text-[11px] font-bold">
+                      <button
+                        type="button"
+                        data-testid="edit-tx-dir-contribution-btn"
+                        onClick={() => setDetailContributionDirection('contribution')}
+                        className={`px-2.5 py-1 cursor-pointer ${
+                          detailContributionDirection === 'contribution'
+                            ? 'bg-[#00A86B] text-white'
+                            : 'bg-white dark:bg-[#0B111E] text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        + Contribution
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="edit-tx-dir-withdrawal-btn"
+                        onClick={() => setDetailContributionDirection('withdrawal')}
+                        className={`px-2.5 py-1 cursor-pointer ${
+                          detailContributionDirection === 'withdrawal'
+                            ? 'bg-amber-600 text-white'
+                            : 'bg-white dark:bg-[#0B111E] text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        − Withdrawal
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {dedicatedFunds.filter((f) => !f.isArchived || f.id === detailFundId).length > 0 && (
               <div>
@@ -3491,6 +3734,94 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       </button>
                     )}
                   </>
+                )}
+
+                {(resolveTransactionKind(tx, accounts) === 'transfer_in' ||
+                  resolveTransactionKind(tx, accounts) === 'transfer_out' ||
+                  Boolean(tx.contributionTargetId)) && (
+                  <div className="px-3 py-1.5 border-y border-slate-100 dark:border-zinc-800/80 my-1 space-y-1.5">
+                    <label className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      Link to Goal / Investment
+                    </label>
+                    <select
+                      aria-label="Link to Goal or Investment"
+                      data-testid="tx-menu-contribution-target-select"
+                      value={
+                        tx.contributionTargetType && tx.contributionTargetId
+                          ? `${tx.contributionTargetType}:${tx.contributionTargetId}`
+                          : ''
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (!val) {
+                          onUpdateTransaction({
+                            ...tx,
+                            contributionTargetType: undefined,
+                            contributionTargetId: undefined,
+                            contributionDirection: undefined,
+                          });
+                        } else {
+                          const [tType, tId] = val.split(':') as ['goal' | 'investment', string];
+                          const acc = accounts.find((a) => a.id === tx.accountId);
+                          const dir =
+                            tx.contributionDirection ||
+                            resolveDefaultContributionDirection(
+                              acc,
+                              resolveTransactionKind(tx, accounts)
+                            );
+                          onUpdateTransaction({
+                            ...tx,
+                            contributionTargetType: tType,
+                            contributionTargetId: tId,
+                            contributionDirection: dir,
+                          });
+                        }
+                        setOpenActionMenu(null);
+                      }}
+                      className="w-full px-2 py-1 text-[11px] bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 rounded text-slate-800 dark:text-zinc-100"
+                    >
+                      <option value="">None (Unlinked)</option>
+                      {goals.length > 0 && (
+                        <optgroup label="Savings Goals">
+                          {goals.map((g) => (
+                            <option key={g.id} value={`goal:${g.id}`}>
+                              {g.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {accounts.some((a) => a.type === 'investment') && (
+                        <optgroup label="Investment Accounts">
+                          {accounts
+                            .filter((a) => a.type === 'investment')
+                            .map((a) => (
+                              <option key={a.id} value={`investment:${a.id}`}>
+                                {a.name}
+                              </option>
+                            ))}
+                        </optgroup>
+                      )}
+                    </select>
+                    {tx.contributionTargetId && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        data-testid="tx-menu-unlink-contribution-btn"
+                        onClick={() => {
+                          onUpdateTransaction({
+                            ...tx,
+                            contributionTargetType: undefined,
+                            contributionTargetId: undefined,
+                            contributionDirection: undefined,
+                          });
+                          setOpenActionMenu(null);
+                        }}
+                        className="w-full px-2 py-1 text-left text-[11px] font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded cursor-pointer"
+                      >
+                        Unlink Contribution
+                      </button>
+                    )}
+                  </div>
                 )}
 
                 {dedicatedFunds.filter((f) => !f.isArchived).length > 0 &&

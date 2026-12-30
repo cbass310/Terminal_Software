@@ -19,6 +19,7 @@ import {
   FinancialGoal,
   GoalCategoryType,
   PropertyAsset,
+  Transaction,
 } from '../types/finance';
 import { computeGoalProgressList } from '../utils/financeEngine';
 import { DebtPayoffCenter } from './DebtPayoffCenter';
@@ -26,6 +27,7 @@ import { DebtPayoffCenter } from './DebtPayoffCenter';
 interface GoalsTabProps {
   goals: FinancialGoal[];
   accounts: Account[];
+  transactions?: Transaction[];
   debts?: DebtItem[];
   properties?: PropertyAsset[];
   darkMode: boolean;
@@ -51,6 +53,7 @@ const GOAL_TYPES: GoalCategoryType[] = [
 export const GoalsTab: React.FC<GoalsTabProps> = ({
   goals,
   accounts,
+  transactions = [],
   debts = [],
   properties = [],
   darkMode,
@@ -76,10 +79,11 @@ export const GoalsTab: React.FC<GoalsTabProps> = ({
   const [targetDateInput, setTargetDateInput] = useState('2027-06-01');
   const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
   const [savedManualInput, setSavedManualInput] = useState('1500');
+  const [includeLinkedTransfersInput, setIncludeLinkedTransfersInput] = useState(true);
 
   const computedGoals = useMemo(
-    () => computeGoalProgressList(goals, accounts),
-    [goals, accounts]
+    () => computeGoalProgressList(goals, accounts, transactions),
+    [goals, accounts, transactions]
   );
 
   const totalMonthlyContributions = useMemo(
@@ -103,6 +107,7 @@ export const GoalsTab: React.FC<GoalsTabProps> = ({
     setTargetDateInput('2027-06-01');
     setSelectedAccountIds(['acc-hysa-savings']);
     setSavedManualInput('0');
+    setIncludeLinkedTransfersInput(true);
     setIsModalOpen(true);
   };
 
@@ -115,6 +120,7 @@ export const GoalsTab: React.FC<GoalsTabProps> = ({
     setTargetDateInput(goal.targetDate || '2027-06-01');
     setSelectedAccountIds(goal.linkedAccountIds);
     setSavedManualInput(String(goal.savedAmountManual ?? 0));
+    setIncludeLinkedTransfersInput(goal.includeLinkedTransfersInProgress !== false);
     setIsModalOpen(true);
   };
 
@@ -148,6 +154,8 @@ export const GoalsTab: React.FC<GoalsTabProps> = ({
           ? editingGoal?.startingDebtAmount || Math.max(linkedCreditDebt * 1.4, 5000)
           : undefined,
       savedAmountManual: selectedAccountIds.length === 0 ? savedManual : undefined,
+      includeLinkedTransfersInProgress:
+        categoryTypeInput !== 'Pay Off Debt' ? includeLinkedTransfersInput : undefined,
     };
 
     onSaveGoal(newGoal);
@@ -591,6 +599,25 @@ export const GoalsTab: React.FC<GoalsTabProps> = ({
                     }`}
                   />
                 </div>
+              )}
+
+              {categoryTypeInput !== 'Pay Off Debt' && (
+                <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 dark:border-[#262626] bg-slate-50/70 dark:bg-[#171717] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeLinkedTransfersInput}
+                    onChange={(e) => setIncludeLinkedTransfersInput(e.target.checked)}
+                    className="mt-0.5 rounded text-[#00A86B] focus:ring-[#00A86B]"
+                  />
+                  <div>
+                    <div className="font-semibold text-xs">
+                      Include linked transfers in goal progress
+                    </div>
+                    <div className={`text-[11px] ${subText}`}>
+                      Adds transfers tagged to this goal from external accounts without double-counting linked account balances
+                    </div>
+                  </div>
+                </label>
               )}
 
               <div className="flex items-center justify-between pt-3">

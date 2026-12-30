@@ -138,6 +138,7 @@ export const InstitutionPickerDropdown: React.FC<InstitutionPickerDropdownProps>
 interface EditBankAccountModalProps {
   isOpen: boolean;
   account: Account | null;
+  focusField?: 'balance' | 'name';
   onClose: () => void;
   onSave: (updated: Account) => void;
 }
@@ -145,9 +146,11 @@ interface EditBankAccountModalProps {
 export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
   isOpen,
   account,
+  focusField = 'name',
   onClose,
   onSave,
 }) => {
+  const balanceInputRef = React.useRef<HTMLInputElement | null>(null);
   const [name, setName] = useState(account?.name || '');
   const [institutionId, setInstitutionId] = useState(
     account ? resolveInstitutionIdForAccount(account) : 'generic_checking'
@@ -176,7 +179,13 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
     setMask(account.mask === '0000' ? '' : account.mask || '');
     setBalance(String(account.balance ?? 0));
     setError('');
-  }, [isOpen, account]);
+    if (focusField === 'balance') {
+      setTimeout(() => {
+        balanceInputRef.current?.focus();
+        balanceInputRef.current?.select();
+      }, 40);
+    }
+  }, [isOpen, account, focusField]);
 
   if (!isOpen || !account) return null;
 
@@ -209,6 +218,10 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
       setError('Enter a valid balance amount.');
       return;
     }
+    const normalizedBal =
+      derivedType === 'credit'
+        ? Number(Math.abs(parsedBal).toFixed(2))
+        : Number(parsedBal.toFixed(2));
     const instDef = INSTITUTIONS[institutionId] || resolveInstitutionDefinition(institutionId);
     const cleanMask = mask.replace(/\D/g, '').slice(-4) || '0000';
 
@@ -223,7 +236,9 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
       type: derivedType,
       subtype: derivedSubtype,
       mask: cleanMask,
-      balance: Number(parsedBal.toFixed(2)),
+      balance: normalizedBal,
+      manualBalanceOverride: normalizedBal,
+      balanceAnchoredAt: new Date().toISOString(),
     });
     onClose();
   };
@@ -332,16 +347,23 @@ export const EditBankAccountModal: React.FC<EditBankAccountModalProps> = ({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                {accountCategory === 'credit_card' ? 'Card Balance ($ Owed)' : 'Current Balance ($)'}
+                {accountCategory === 'credit_card' ? 'Current Balance Owed ($)' : 'Current Balance ($)'}
               </label>
               <input
+                ref={balanceInputRef}
                 type="number"
                 step="0.01"
                 data-testid="edit-account-balance-input"
+                placeholder={accountCategory === 'credit_card' ? 'e.g., 1450.00' : '0.00'}
                 value={balance}
                 onChange={(e) => setBalance(e.target.value)}
                 className="w-full px-3 py-2 text-sm font-mono bg-slate-50 dark:bg-[#0B111E] border border-slate-200 dark:border-[#1E293B] rounded-md text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#00A86B]"
               />
+              {accountCategory === 'credit_card' && (
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                  Enter the amount you currently owe on this card
+                </p>
+              )}
             </div>
           </div>
 

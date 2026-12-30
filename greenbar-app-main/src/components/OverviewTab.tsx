@@ -81,7 +81,7 @@ interface OverviewTabProps {
   ) => void;
   onNavigateToDedicatedFunds?: () => void;
   onOpenBankLink: () => void;
-  onEditAccount?: (account: Account) => void;
+  onEditAccount?: (account: Account, focusField?: 'balance' | 'name') => void;
   onDeleteAccount?: (account: Account) => void;
   retroDark: boolean;
 }
@@ -720,9 +720,21 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <div className="font-semibold text-[#0F172A] dark:text-slate-100 tabular-nums mr-1">
-                          -{formatCurrency(acc.balance)}
-                        </div>
+                        {onEditAccount ? (
+                          <button
+                            type="button"
+                            data-testid={`credit-balance-btn-${acc.id}`}
+                            title="Click to edit current balance owed"
+                            onClick={() => (onEditAccount as (acc: Account, focusField?: 'balance') => void)(acc, 'balance')}
+                            className="font-semibold text-[#0F172A] dark:text-slate-100 hover:text-[#00A86B] dark:hover:text-[#10B981] hover:underline decoration-dotted tabular-nums mr-1 cursor-pointer"
+                          >
+                            -{formatCurrency(acc.balance)}
+                          </button>
+                        ) : (
+                          <div className="font-semibold text-[#0F172A] dark:text-slate-100 tabular-nums mr-1">
+                            -{formatCurrency(acc.balance)}
+                          </div>
+                        )}
                         {onEditAccount && (
                           <button
                             type="button"

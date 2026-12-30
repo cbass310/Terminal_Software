@@ -428,6 +428,9 @@ export function buildTransactionUpdatePayload(updated: Transaction) {
     is_reimbursement: Boolean(updated.isReimbursement),
     reimbursement_note: updated.reimbursementNote ?? null,
     dedicated_fund_id: updated.dedicatedFundId ?? null,
+    contribution_target_type: updated.contributionTargetType ?? null,
+    contribution_target_id: updated.contributionTargetId ?? null,
+    contribution_direction: updated.contributionDirection ?? null,
     updated_at: new Date().toISOString(),
   };
 }
