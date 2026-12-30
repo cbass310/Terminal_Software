@@ -147,8 +147,9 @@ test('gridiron-mogul.html, store.html, index.html, games.html, and og-gridiron-m
     const aiHtml = fs.readFileSync(path.join(ROOT, 'terminal-ai.html'), 'utf8');
     assert.ok(aiHtml.includes('7 LIVE DIVISIONS'));
     assert.ok(aiHtml.includes('id="ai-matrix-gridiron-mogul"'));
+    assert.ok(aiHtml.includes('xl:col-start-2'));
     assert.ok(aiHtml.includes('JAN 22 • PLAYTEST LIVE'));
-    assert.ok(aiHtml.includes('50-Season Football Ownership &amp; GM Sim • $9.99'));
+    assert.ok(aiHtml.includes('Pro Football Owner &amp; GM Sim • $9.99'));
     assert.ok(aiHtml.includes('href="gridiron-mogul.html"'));
     assert.ok(aiHtml.includes('utm_medium=terminal_ai'));
 
