@@ -1,17 +1,16 @@
 // /assets/js/gridiron-mogul.js
-// Interactive v7.0.9 showcase gallery & launch waitlist controller for Gridiron Mogul
+// Interactive showcase gallery & launch waitlist controller for Gridiron Mogul
 
 (function (global) {
     'use strict';
 
     const WAITLIST_STORAGE_KEY = 'terminal_gridiron_mogul_waitlist';
 
-    // Swap `src` paths with final v7.0.9 gameplay captures when ready
     const SHOWCASE_SLIDES = [
         {
             id: 'dashboard',
             tabLabel: 'Dashboard',
-            eyebrow: 'FRONT-OFFICE COMMAND // v7.0.9 CAPTURE SLOT',
+            eyebrow: 'FRONT-OFFICE COMMAND // EXECUTIVE DASHBOARD',
             title: 'Executive Franchise Dashboard',
             description: 'Monitor weekly win probability, 6-Book Master Ledger cash flow, salary cap headroom, and playoff seed projections from a single real-time command desk.',
             src: 'assets/gridiron-mogul/capsule-main.webp',
@@ -21,7 +20,7 @@
         {
             id: 'owners-suite',
             tabLabel: "Owner's Suite",
-            eyebrow: 'BOARDROOM POLITICS // v7.0.9 CAPTURE SLOT',
+            eyebrow: "BOARDROOM POLITICS // OWNER'S SUITE",
             title: "Owner's Suite & Press Corps",
             description: 'Command Fan Pulse, Media Heat, Owner Approval, and Locker Room Chemistry through high-stakes press conferences, coordinator hires, and ownership mandates.',
             src: 'assets/gridiron-mogul/hero-skybox.webp',
@@ -31,22 +30,22 @@
         {
             id: 'stadium-hq',
             tabLabel: 'Stadium & Practice HQ',
-            eyebrow: 'VENUE EMPIRE // v7.0.9 CAPTURE SLOT',
-            title: 'Isometric Stadium & Practice HQ',
-            description: 'Scale a 4-tier practice facility ladder, tune luxury suite pricing and concessions, manage stadium debt financing, and submit bids to host the Super Bowl.',
+            eyebrow: 'VENUE EMPIRE // STADIUM & PRACTICE HQ',
+            title: 'Stadium District & Practice HQ',
+            description: 'Scale a 4-tier practice facility ladder, tune luxury suite pricing and concessions, manage stadium debt financing, and submit bids to host the Gridiron Bowl.',
             src: 'assets/gridiron-mogul/capsule-header.webp',
             alt: 'Gridiron Mogul Stadium and Practice HQ Preview',
-            metrics: ['4-Tier Practice Ladder', 'Suite & Gate Yield', 'Super Bowl Host Bid']
+            metrics: ['4-Tier Practice Ladder', 'Suite & Gate Yield', 'Gridiron Bowl Host Bid']
         },
         {
             id: 'draft-war-room',
             tabLabel: 'Draft & Free Agency',
-            eyebrow: 'PERSONNEL DEPARTMENT // v7.0.9 CAPTURE SLOT',
-            title: 'Draft War Room & Trade Machine',
-            description: 'Scout position-locked prospect archetypes across all 11 position groups, structure incentive-laden free-agent deals, and engineer blockbuster draft-day trades.',
+            eyebrow: 'PERSONNEL DEPARTMENT // DRAFT WAR ROOM',
+            title: '320-Prospect Scouting & 6-Stage War Room',
+            description: 'Scout 320 prospects across all 11 position groups inside a 6-stage Draft War Room, structure incentive-laden deals, and engineer blockbuster trades.',
             src: 'assets/gridiron-mogul/war-room.webp',
             alt: 'Gridiron Mogul Draft War Room and Free Agency Preview',
-            metrics: ['11 Position Groups', 'Contract Incentives', 'Multi-Pick Trades']
+            metrics: ['320 Prospects', '11 Position Groups', '6-Stage War Room']
         }
     ];
 
@@ -63,9 +62,15 @@
     }
 
     function normalizePlatform(rawPlatform) {
-        const clean = String(rawPlatform || 'Web / PWA').trim();
-        const allowed = ['Web / PWA', 'iOS', 'Android', 'All Platforms'];
-        return allowed.indexOf(clean) !== -1 ? clean : 'Web / PWA';
+        const clean = String(rawPlatform || 'PC / Mac (Steam)').trim();
+        const allowed = [
+            'PC / Mac (Steam)',
+            'PC / Mac (itch.io)',
+            'Web / PWA',
+            'Android',
+            'Apple / iOS'
+        ];
+        return allowed.indexOf(clean) !== -1 ? clean : 'PC / Mac (Steam)';
     }
 
     function buildWaitlistPayload(email, platform) {
