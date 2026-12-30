@@ -135,17 +135,33 @@ test('gridiron-mogul.html, store.html, index.html, games.html, and og-gridiron-m
     assert.ok(storeHtml.includes('href="gridiron-mogul.html?diary=q1#dev-diary"'));
 
     const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    assert.ok(indexHtml.includes('id="home-gridiron-launch-ribbon"'));
+    assert.ok(indexHtml.includes('JAN 22 • PLAYTEST LIVE'));
+    assert.ok(indexHtml.includes('50-Season Pro Football Ownership &amp; GM Sim ($9.99, Zero MTX)'));
     assert.ok(indexHtml.includes('id="index-gridiron-mogul-card"'));
     assert.ok(indexHtml.includes('LAUNCHING JAN 22, 2027 • $9.99'));
     assert.ok(indexHtml.includes('href="gridiron-mogul.html"'));
     assert.ok(indexHtml.includes('https://store.steampowered.com/app/5873880/Gridiron_Mogul/'));
     assert.ok(indexHtml.includes('PC &amp; Mac (Steam &amp; itch.io) • Web PWA • Android • Apple / iOS'));
 
+    const aiHtml = fs.readFileSync(path.join(ROOT, 'terminal-ai.html'), 'utf8');
+    assert.ok(aiHtml.includes('7 LIVE DIVISIONS'));
+    assert.ok(aiHtml.includes('id="ai-matrix-gridiron-mogul"'));
+    assert.ok(aiHtml.includes('JAN 22 • PLAYTEST LIVE'));
+    assert.ok(aiHtml.includes('50-Season Football Ownership &amp; GM Sim • $9.99'));
+    assert.ok(aiHtml.includes('href="gridiron-mogul.html"'));
+    assert.ok(aiHtml.includes('utm_medium=terminal_ai'));
+
     const gamesHtml = fs.readFileSync(path.join(ROOT, 'games.html'), 'utf8');
     assert.ok(gamesHtml.includes('id="btn-arcade-gridiron-mogul"'));
     assert.ok(gamesHtml.includes('href="gridiron-mogul.html"'));
     assert.ok(gamesHtml.includes('Gridiron Mogul'));
-    assert.ok(gamesHtml.includes('Jan 22 • $9.99'));
+    assert.ok(gamesHtml.includes('id="arcade-flagship-gridiron-mogul"'));
+    assert.ok(gamesHtml.includes('JAN 22 • STEAM PLAYTEST LIVE'));
+    assert.ok(gamesHtml.includes('★ WISHLIST &amp; PLAYTEST'));
+    assert.ok(gamesHtml.includes('READ DEV DIARY →'));
+    assert.ok(gamesHtml.includes('href="gridiron-mogul.html?diary=q1#dev-diary"'));
+    assert.ok(gamesHtml.includes('utm_medium=terminal_arcade'));
 
     const ogPath = path.join(ROOT, 'assets/img/og-gridiron-mogul.png');
     const ogBuf = fs.readFileSync(ogPath);

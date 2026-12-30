@@ -272,7 +272,7 @@
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
                         <a id="btn-arcade-gridiron-mogul" href="gridiron-mogul.html" class="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 hover:text-white border border-emerald-400/40 hover:border-brand transition-all whitespace-nowrap no-underline shadow-[0_0_12px_rgba(16,185,129,0.14)]">
-                            <span>🏈 Gridiron Mogul • <span class="text-brand">Jan 22 • $9.99</span> ↗</span>
+                            <span>🏈 Gridiron Mogul • <span class="text-brand">JAN 22 • PLAYTEST LIVE</span> ↗</span>
                         </a>
                         <span id="daily-slate-date" class="font-mono text-[10px] font-bold text-cyanAccent bg-cyanAccent/10 border border-cyanAccent/30 px-2.5 py-1 rounded-lg uppercase tracking-widest whitespace-nowrap">
                             DAILY SLATE // LIVE
@@ -281,6 +281,89 @@
                 </div>
                 <div id="arcade-spotlight-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <!-- Populated dynamically from ARCADE_CATALOG -->
+                </div>
+            </section>
+
+            <!-- FLAGSHIP STANDALONE RELEASES (SQUARED CIRCLE TYCOON v1.2 + GRIDIRON MOGUL) -->
+            <section id="arcade-flagship-section" class="mb-7">
+                <div class="flex flex-wrap items-center justify-between gap-2.5 mb-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <h2 class="font-heading font-black text-xs sm:text-sm text-white uppercase tracking-widest">
+                            Flagship Standalone Releases
+                        </h2>
+                    </div>
+                    <span class="font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                        STEAM • WEB PWA • ANDROID • APPLE / IOS
+                    </span>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                    <!-- Standalone Card 1: Gridiron Mogul -->
+                    <article id="arcade-flagship-gridiron-mogul" class="relative bg-studio/85 backdrop-blur-xl rounded-2xl border border-emerald-400/45 hover:border-brand transition-all duration-300 p-5 flex flex-col justify-between gap-4 shadow-[0_0_28px_rgba(16,185,129,0.14)]">
+                        <div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <img src="assets/gridiron-mogul/logo.png" alt="Gridiron Mogul" class="w-11 h-11 rounded-xl border border-brand/50 object-cover shrink-0">
+                                    <div class="min-w-0">
+                                        <h3 class="font-heading text-lg font-black text-white uppercase tracking-tight leading-tight">Gridiron Mogul</h3>
+                                        <p class="font-mono text-[10px] font-bold text-emerald-300 uppercase tracking-wider mt-0.5">$9.99 Standalone • 50-Season Dynasty • Zero MTX</p>
+                                    </div>
+                                </div>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/45 text-emerald-300 font-mono text-[9px] font-black uppercase tracking-widest whitespace-nowrap shrink-0">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-neon animate-pulse"></span>
+                                    JAN 22 • STEAM PLAYTEST LIVE
+                                </span>
+                            </div>
+                            <p class="font-mono text-[10px] text-brand uppercase tracking-wider mb-2">
+                                PC &amp; Mac (Steam &amp; itch.io) • Web PWA • Android • Apple / iOS
+                            </p>
+                            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                                Step into the owner's chair in a deep 32-team pro football business and front-office RPG—6-Book Master Ledger, 320-prospect Fog-of-War scouting, weekly 3-round Mock Drafts, and a 1:1 Scoring Film Room.
+                            </p>
+                        </div>
+                        <div class="pt-3 border-t border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                            <a id="arcade-gm-steam-cta" href="https://store.steampowered.com/app/5873880/Gridiron_Mogul/?utm_source=terminalsoftware&amp;utm_medium=terminal_arcade" target="_blank" rel="noopener noreferrer" class="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#05080A] font-mono text-[11px] font-black uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(16,185,129,0.28)] no-underline whitespace-nowrap">
+                                ★ WISHLIST &amp; PLAYTEST
+                            </a>
+                            <a id="arcade-gm-diary-cta" href="gridiron-mogul.html?diary=q1#dev-diary" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-brand hover:text-amber-300 border border-brand/45 font-mono text-[11px] font-black uppercase tracking-wider transition-all no-underline whitespace-nowrap">
+                                READ DEV DIARY →
+                            </a>
+                        </div>
+                    </article>
+
+                    <!-- Standalone Card 2: Squared Circle Tycoon v1.2 -->
+                    <article id="arcade-flagship-sct" class="relative bg-studio/85 backdrop-blur-xl rounded-2xl border border-brand/40 hover:border-brand transition-all duration-300 p-5 flex flex-col justify-between gap-4 shadow-xl">
+                        <div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="w-11 h-11 rounded-xl bg-brand/15 border border-brand/45 flex items-center justify-center text-brand shrink-0">
+                                        <span class="text-xl" aria-hidden="true">🤼</span>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <h3 class="font-heading text-lg font-black text-white uppercase tracking-tight leading-tight">Squared Circle Tycoon</h3>
+                                        <p class="font-mono text-[10px] font-bold text-brand uppercase tracking-wider mt-0.5">$4.99 Standalone • Free 4-Week Demo • Zero MTX</p>
+                                    </div>
+                                </div>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand/15 border border-brand/50 text-brand font-mono text-[9px] font-black uppercase tracking-widest whitespace-nowrap shrink-0">
+                                    FLAGSHIP LIVE
+                                </span>
+                            </div>
+                            <p class="font-mono text-[10px] text-cyanAccent uppercase tracking-wider mb-2">
+                                Steam • Web Browser • Android (itch.io) • iOS
+                            </p>
+                            <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                                Independent pro wrestling promoter strategy simulation featuring 10 Comic-Noir Backstage Plays (Briefcase System + Rival AI Counter-Plays), Post-Show Rating Breakdown, and full Economy &amp; Morale Overhaul.
+                            </p>
+                        </div>
+                        <div class="pt-3 border-t border-white/10 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                            <a href="/demo/" class="flex-1 inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-neon/15 hover:bg-neon text-neon hover:text-background border border-neon/45 font-mono text-[11px] font-black uppercase tracking-wider transition-all no-underline whitespace-nowrap">
+                                PLAY FREE 4-WEEK DEMO
+                            </a>
+                            <a href="squared-circle-tycoon.html" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-brand/15 hover:bg-brand text-brand hover:text-background border border-brand/45 font-mono text-[11px] font-black uppercase tracking-wider transition-all no-underline whitespace-nowrap">
+                                VIEW FULL DETAILS →
+                            </a>
+                        </div>
+                    </article>
                 </div>
             </section>
 
