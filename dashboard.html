@@ -392,7 +392,10 @@
 
             <div id="view-sports-ev" class="hidden w-full transition-opacity duration-300">
                 <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-6 gap-4 w-full border-b border-white/10 pb-6">
-                    <h2 class="font-heading text-xl sm:text-2xl font-black text-white uppercase tracking-widest shrink-0">+EV Edge Ledger</h2>
+                    <div class="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full">
+                        <h2 class="font-heading text-xl sm:text-2xl font-black text-white uppercase tracking-widest shrink-0">+EV Edge Ledger</h2>
+                        <div id="sports-ev-freshness-slot" class="flex items-center max-w-full"></div>
+                    </div>
                     
                     <div class="flex flex-wrap items-center w-full xl:w-auto gap-3 overflow-hidden">
                         <div class="shrink-0 relative group">
@@ -470,9 +473,12 @@
                                 <p class="text-slate-500 font-mono text-[10px] uppercase tracking-widest mt-1">Cross-Market Arbitrage &amp; Edge Detection</p>
                             </div>
                             
-                            <div class="flex items-center gap-2 bg-black/60 border border-white/10 p-1 rounded-lg">
-                                <div class="px-4 py-1.5 rounded-md font-bold font-mono text-[10px] uppercase tracking-widest bg-white/10 text-white shadow-sm">
-                                    AMERICAN ODDS
+                            <div class="flex flex-wrap items-center gap-2">
+                                <div id="sports-matrix-freshness-slot" class="flex items-center max-w-full"></div>
+                                <div class="flex items-center gap-2 bg-black/60 border border-white/10 p-1 rounded-lg">
+                                    <div class="px-4 py-1.5 rounded-md font-bold font-mono text-[10px] uppercase tracking-widest bg-white/10 text-white shadow-sm">
+                                        AMERICAN ODDS
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -495,7 +501,10 @@
 
             <div id="view-sports-arb" class="hidden w-full transition-opacity duration-300">
                 <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-6 gap-4 w-full border-b border-white/10 pb-6">
-                    <h2 class="font-heading text-xl sm:text-2xl font-black text-white uppercase tracking-widest shrink-0">Arbitrage Scanner</h2>
+                    <div class="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full">
+                        <h2 class="font-heading text-xl sm:text-2xl font-black text-white uppercase tracking-widest shrink-0">Arbitrage Scanner</h2>
+                        <div id="sports-arb-freshness-slot" class="flex items-center max-w-full"></div>
+                    </div>
                     
                     <div class="flex flex-wrap items-center w-full xl:w-auto gap-3 overflow-hidden">
                         <div class="shrink-0 relative group">
@@ -560,7 +569,10 @@
 
             <div id="view-sports-dfs" class="hidden w-full transition-opacity duration-300">
                 <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-6 gap-4 w-full border-b border-white/10 pb-6">
-                    <h2 class="font-heading text-xl sm:text-2xl font-black text-white uppercase tracking-widest shrink-0">DFS Prop Engine</h2>
+                    <div class="flex flex-wrap items-center gap-2.5 min-w-0 max-w-full">
+                        <h2 class="font-heading text-xl sm:text-2xl font-black text-white uppercase tracking-widest shrink-0">DFS Prop Engine</h2>
+                        <div id="sports-dfs-freshness-slot" class="flex items-center max-w-full"></div>
+                    </div>
                     
                     <div class="flex flex-wrap items-center w-full xl:w-auto gap-3 overflow-hidden">
                         <div class="shrink-0 relative group">
@@ -1179,6 +1191,7 @@
                     <button type="button" id="dossier-studio-btn" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent text-cyanAccent hover:text-background border border-cyanAccent/45 font-mono text-[10px] sm:text-[11px] font-black uppercase tracking-wider transition-all shadow-[0_0_14px_rgba(6,182,212,0.18)] cursor-pointer whitespace-nowrap">
                         [ &#127897;&#65039; STUDIO BRIEFING ]
                     </button>
+                    <span id="dossier-freshness-stamp" class="hidden"></span>
                 </div>
             </div>
 
@@ -1366,15 +1379,15 @@
         </div>
     </div>
 
-    <script src="assets/js/player-prop-lab.js?v=5"></script>
+    <script src="assets/js/player-prop-lab.js?v=6"></script>
     <script src="assets/js/matchup-simulator.js?v=1"></script>
-    <script src="assets/js/nba-front-office.js?v=6"></script>
+    <script src="assets/js/nba-front-office.js?v=7"></script>
     <script src="assets/js/broadcast-studio.js?v=9"></script>
-    <script src="assets/js/live-odds.js"></script>
+    <script src="assets/js/live-odds.js?v=fresh-1"></script>
     <script src="assets/js/live-bridge.js?v=pace-1"></script>
-    <script src="assets/js/sports.js?v=deeplink-2"></script>
-    <script src="assets/js/dfs-premium.js"></script>
-    <script src="assets/js/arb-premium.js"></script>
+    <script src="assets/js/sports.js?v=fresh-1"></script>
+    <script src="assets/js/dfs-premium.js?v=fresh-1"></script>
+    <script src="assets/js/arb-premium.js?v=fresh-1"></script>
     <script src="assets/js/intel.js"></script>
 </body>
 </html>

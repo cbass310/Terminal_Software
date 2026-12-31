@@ -84,7 +84,10 @@ function createArbCard(edge) {
 
                     </div>
                     <div class="text-right shrink-0 flex flex-col items-end gap-1.5">
-                        <span class="text-[7px] sm:text-[8px] text-slate-500 font-mono tracking-widest uppercase">${timestamp}</span>
+                        <div class="flex items-center justify-end gap-1.5 flex-wrap">
+                            <span class="text-[7px] sm:text-[8px] text-slate-500 font-mono tracking-widest uppercase">${timestamp}</span>
+                            ${(edge.updated_at || edge.created_at || edge.timestamp) && typeof window.renderTelemetryFreshnessPillHtml === 'function' ? window.renderTelemetryFreshnessPillHtml(edge.updated_at || edge.created_at || edge.timestamp, 'short') : ''}
+                        </div>
                         ${badgeHtml}
                     </div>
                 </div>

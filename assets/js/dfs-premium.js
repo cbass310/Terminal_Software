@@ -77,7 +77,10 @@ function createDfsCard(edge) {
             <div id="card-${edgeId}" onclick="openDfsModal('${edgeId}')" class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-3 sm:p-4 cursor-pointer hover:border-brand/60 hover:shadow-[0_0_20px_rgba(245,158,11,0.12)] transition-all duration-300 shadow-xl group relative overflow-hidden w-full flex flex-col justify-between h-full ${opacityClass}">
                 
                 <div class="flex justify-between items-center mb-3 pb-2 border-b border-white/5 w-full gap-2">
-                    <span class="text-[6.5px] sm:text-[7.5px] font-mono text-slate-400 uppercase tracking-widest flex-1 pr-1 truncate">${timestampBadge}</span>
+                    <div class="flex items-center gap-1.5 flex-1 min-w-0 pr-1">
+                        <span class="text-[6.5px] sm:text-[7.5px] font-mono text-slate-400 uppercase tracking-widest truncate">${timestampBadge}</span>
+                        ${(edge.updated_at || edge.created_at || edge.timestamp) && typeof window.renderTelemetryFreshnessPillHtml === 'function' ? window.renderTelemetryFreshnessPillHtml(edge.updated_at || edge.created_at || edge.timestamp, 'short') : ''}
+                    </div>
                     <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-1.5 py-0.5 rounded bg-brand/15 border border-brand/40 text-brand font-mono font-bold text-[8px] uppercase tracking-widest shrink-0">↗ DEEP DIVE</span>
                     <div class="bg-studio/80 border border-white/10 rounded-lg p-1.5 shrink-0 shadow-lg flex items-center justify-center overflow-hidden w-14 sm:w-16 h-6">
                         ${platformLogo}

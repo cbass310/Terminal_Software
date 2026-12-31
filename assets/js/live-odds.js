@@ -133,6 +133,14 @@ function renderLiveOddsMatrix() {
         return l === currentMatrixLeagueFilter;
     });
 
+    const matrixFreshSlot = document.getElementById('sports-matrix-freshness-slot');
+    if (matrixFreshSlot && typeof window.renderTelemetryFreshnessPillHtml === 'function') {
+        const latestMatrixIso = typeof window.findLatestTelemetryIso === 'function'
+            ? window.findLatestTelemetryIso(finalData.length > 0 ? finalData : globalMatrixData)
+            : null;
+        matrixFreshSlot.innerHTML = latestMatrixIso ? window.renderTelemetryFreshnessPillHtml(latestMatrixIso, 'full') : '';
+    }
+
     // 2. Pivot the Data
     const grouped = {};
     const activeBooksMap = new Map(); // normalizedKey -> rawDisplayName

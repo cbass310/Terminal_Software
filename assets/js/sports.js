@@ -2467,7 +2467,10 @@ function createEvCard(edge) {
                     </div>
                     
                     <div class="flex flex-col items-end shrink-0 gap-0.5">
-                        <span class="text-[6px] sm:text-[7px] font-mono text-slate-500 uppercase tracking-widest mb-0.5">${timestamp}</span>
+                        <div class="flex items-center justify-end gap-1.5 mb-0.5 flex-wrap">
+                            <span class="text-[6px] sm:text-[7px] font-mono text-slate-500 uppercase tracking-widest">${timestamp}</span>
+                            ${(edge.updated_at || edge.created_at || edge.timestamp) && typeof window.renderTelemetryFreshnessPillHtml === 'function' ? window.renderTelemetryFreshnessPillHtml(edge.updated_at || edge.created_at || edge.timestamp, 'short') : ''}
+                        </div>
                         <div class="bg-studio/80 border border-white/10 rounded-lg p-1.5 shadow-lg flex items-center justify-center overflow-hidden w-14 sm:w-16 h-6 mb-0.5">
                             ${bookLogoBig}
                         </div>
@@ -2624,7 +2627,20 @@ function renderSportsFeed(data, type) {
             return true;
         });
 
-        if (currentActiveTab === type) updateTicker(finalData, type); 
+        if (currentActiveTab === type) updateTicker(finalData, type);
+
+        const freshSlotId = type === 'sports-ev'
+            ? 'sports-ev-freshness-slot'
+            : (type === 'sports-arb' ? 'sports-arb-freshness-slot' : (type === 'sports-dfs' ? 'sports-dfs-freshness-slot' : null));
+        if (freshSlotId && typeof window.renderTelemetryFreshnessPillHtml === 'function') {
+            const freshSlotEl = document.getElementById(freshSlotId);
+            if (freshSlotEl) {
+                const latestIso = typeof window.findLatestTelemetryIso === 'function'
+                    ? window.findLatestTelemetryIso(finalData.length > 0 ? finalData : activeData)
+                    : null;
+                freshSlotEl.innerHTML = latestIso ? window.renderTelemetryFreshnessPillHtml(latestIso, 'full') : '';
+            }
+        }
 
         let optimizedHtml = '';
         if (type === 'sports-dfs' && currentFilter === 'all' && currentSubFilter === 'all') {

@@ -340,6 +340,30 @@
                 color: #92400e !important;
                 border-color: rgba(180, 83, 9, 0.3) !important;
             }
+            html[data-theme="light"] .telemetry-freshness-live {
+                background-color: #ecfdf5 !important;
+                border-color: #10b981 !important;
+                color: #047857 !important;
+            }
+            html[data-theme="light"] .telemetry-freshness-recent {
+                background-color: #e0f2fe !important;
+                border-color: #0284c7 !important;
+                color: #0369a1 !important;
+            }
+            html[data-theme="light"] .telemetry-freshness-stale {
+                background-color: #fffbeb !important;
+                border-color: #f59e0b !important;
+                color: #b45309 !important;
+            }
+            html[data-theme="light"] .telemetry-freshness-text-live {
+                color: #047857 !important;
+            }
+            html[data-theme="light"] .telemetry-freshness-text-recent {
+                color: #0369a1 !important;
+            }
+            html[data-theme="light"] .telemetry-freshness-text-stale {
+                color: #b45309 !important;
+            }
         `;
         document.head.appendChild(styleEl);
     }
@@ -1289,6 +1313,170 @@
     }
 
     // ============================================================
+    // SHARED LIVE TELEMETRY FRESHNESS HELPER & 60s REFRESH
+    // ============================================================
+    function findLatestTelemetryIso(rows) {
+        if (typeof rows === 'string') return rows.trim() || null;
+        const list = Array.isArray(rows) ? rows : [];
+        let latestMs = -1;
+        let latestIso = null;
+        list.forEach(function (item) {
+            if (!item || typeof item !== 'object') return;
+            const raw = item.updated_at || item.synced_at || item.created_at || item.timestamp || null;
+            if (!raw) return;
+            const ms = Date.parse(String(raw));
+            if (Number.isFinite(ms) && ms > latestMs) {
+                latestMs = ms;
+                latestIso = String(raw);
+            }
+        });
+        return latestIso;
+    }
+
+    function formatTelemetryFreshness(isoTimestamp, nowMs) {
+        const refNow = (typeof nowMs === 'number' && Number.isFinite(nowMs)) ? nowMs : Date.now();
+        const rawIso = (isoTimestamp && typeof isoTimestamp === 'object')
+            ? findLatestTelemetryIso(isoTimestamp)
+            : isoTimestamp;
+
+        if (!rawIso) {
+            return {
+                label: 'SYNCING...',
+                shortLabel: 'SYNCING',
+                dossierLabel: 'DOSSIER SYNCING...',
+                tier: 'unknown',
+                elapsedMinutes: null,
+                isoTimestamp: null,
+                dotClass: 'w-2 h-2 rounded-full bg-cyanAccent animate-pulse shrink-0',
+                textClass: 'text-cyanAccent',
+                badgeClass: 'telemetry-freshness-pill telemetry-freshness-recent bg-cyanAccent/10 border-cyanAccent/35 text-cyanAccent'
+            };
+        }
+
+        const parsedMs = Date.parse(String(rawIso));
+        if (!Number.isFinite(parsedMs)) {
+            return {
+                label: 'SYNCED',
+                shortLabel: 'SYNCED',
+                dossierLabel: 'DOSSIER SYNCED',
+                tier: 'unknown',
+                elapsedMinutes: null,
+                isoTimestamp: null,
+                dotClass: 'w-2 h-2 rounded-full bg-cyanAccent shrink-0',
+                textClass: 'text-slate-300',
+                badgeClass: 'telemetry-freshness-pill bg-white/5 border-white/15 text-slate-300'
+            };
+        }
+
+        const elapsedMinutes = Math.max(0, Math.floor((refNow - parsedMs) / 60000));
+        const hrsFloor = Math.max(1, Math.floor(elapsedMinutes / 60));
+        const ageToken = elapsedMinutes < 60 ? `${elapsedMinutes}m` : `${hrsFloor}h`;
+
+        if (elapsedMinutes < 30) {
+            return {
+                label: `LIVE • SYNCED ${elapsedMinutes}m AGO`,
+                shortLabel: `LIVE • ${elapsedMinutes}m AGO`,
+                dossierLabel: `DOSSIER SYNCED ${elapsedMinutes}m AGO`,
+                tier: 'live',
+                elapsedMinutes: elapsedMinutes,
+                isoTimestamp: String(rawIso),
+                dotClass: 'w-2 h-2 rounded-full bg-[#10b981] animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.85)] shrink-0',
+                textClass: 'text-emerald-300 telemetry-freshness-text-live',
+                badgeClass: 'telemetry-freshness-pill telemetry-freshness-live bg-emerald-500/10 border-emerald-400/40 text-emerald-300'
+            };
+        }
+
+        if (elapsedMinutes <= 120) {
+            const underHour = elapsedMinutes < 60;
+            return {
+                label: `SYNCED ${ageToken} AGO`,
+                shortLabel: `${ageToken} AGO`,
+                dossierLabel: `DOSSIER SYNCED ${ageToken} AGO`,
+                tier: 'recent',
+                elapsedMinutes: elapsedMinutes,
+                isoTimestamp: String(rawIso),
+                dotClass: underHour
+                    ? 'w-2 h-2 rounded-full bg-cyanAccent shrink-0'
+                    : 'w-2 h-2 rounded-full bg-amber-400 shrink-0',
+                textClass: underHour
+                    ? 'text-cyanAccent telemetry-freshness-text-recent'
+                    : 'text-amber-300 telemetry-freshness-text-recent',
+                badgeClass: underHour
+                    ? 'telemetry-freshness-pill telemetry-freshness-recent bg-cyanAccent/10 border-cyanAccent/40 text-cyanAccent'
+                    : 'telemetry-freshness-pill telemetry-freshness-recent bg-amber-500/10 border-amber-400/40 text-amber-300'
+            };
+        }
+
+        const staleHrs = Math.max(2, Math.floor(elapsedMinutes / 60));
+        return {
+            label: `⚠️ STALE • ${staleHrs}h AGO (MARKET MAY HAVE MOVED)`,
+            shortLabel: `⚠️ ${staleHrs}h AGO`,
+            dossierLabel: `⚠️ DOSSIER SYNCED ${staleHrs}h AGO`,
+            tier: 'stale',
+            elapsedMinutes: elapsedMinutes,
+            isoTimestamp: String(rawIso),
+            dotClass: 'w-2 h-2 rounded-full bg-amber-400 shrink-0',
+            textClass: 'text-amber-300 telemetry-freshness-text-stale',
+            badgeClass: 'telemetry-freshness-pill telemetry-freshness-stale bg-amber-500/12 border-amber-400/45 text-amber-300'
+        };
+    }
+
+    function buildFreshnessExactTooltip(isoString, fallbackLabel) {
+        if (!isoString) return fallbackLabel || 'Telemetry sync status';
+        const dt = new Date(isoString);
+        if (isNaN(dt.getTime())) return fallbackLabel || 'Telemetry sync status';
+        return 'Last synced ' + dt.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function renderTelemetryFreshnessPillHtml(isoTimestamp, mode, nowMs) {
+        const m = mode === 'short' ? 'short' : (mode === 'dossier' ? 'dossier' : 'full');
+        const info = formatTelemetryFreshness(isoTimestamp, nowMs);
+        const isoAttr = info.isoTimestamp ? ' data-freshness-iso="' + escapeHtml(info.isoTimestamp) + '" data-freshness-mode="' + m + '"' : '';
+        const tip = buildFreshnessExactTooltip(info.isoTimestamp, info.label);
+
+        if (m === 'short') {
+            return '<span' + isoAttr + ' title="' + escapeHtml(tip) + '" class="inline-flex items-center gap-1 font-mono text-[7px] sm:text-[8px] font-bold uppercase tracking-wider whitespace-nowrap ' + info.textClass + '">' +
+                '<span class="' + info.dotClass.replace('w-2 h-2', 'w-1.5 h-1.5') + '"></span>' +
+                '<span>' + escapeHtml(info.shortLabel) + '</span>' +
+            '</span>';
+        }
+
+        const displayLabel = m === 'dossier' ? info.dossierLabel : info.label;
+        return '<span' + isoAttr + ' title="' + escapeHtml(tip) + '" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-mono text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider max-w-full ' + info.badgeClass + '">' +
+            '<span class="' + info.dotClass + '"></span>' +
+            '<span class="break-words sm:whitespace-nowrap">' + escapeHtml(displayLabel) + '</span>' +
+        '</span>';
+    }
+
+    function refreshAllFreshnessStamps() {
+        if (typeof document === 'undefined') return;
+        const now = Date.now();
+        document.querySelectorAll('[data-freshness-iso]').forEach(function (el) {
+            const iso = el.getAttribute('data-freshness-iso');
+            if (!iso) return;
+            const mode = el.getAttribute('data-freshness-mode') || 'full';
+            const info = formatTelemetryFreshness(iso, now);
+            const tip = buildFreshnessExactTooltip(info.isoTimestamp, info.label);
+            el.setAttribute('title', tip);
+            if (mode === 'short') {
+                el.className = 'inline-flex items-center gap-1 font-mono text-[7px] sm:text-[8px] font-bold uppercase tracking-wider whitespace-nowrap ' + info.textClass;
+                el.innerHTML = '<span class="' + info.dotClass.replace('w-2 h-2', 'w-1.5 h-1.5') + '"></span><span>' + escapeHtml(info.shortLabel) + '</span>';
+            } else {
+                const displayLabel = mode === 'dossier' ? info.dossierLabel : info.label;
+                el.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-mono text-[9.5px] sm:text-[10px] font-bold uppercase tracking-wider max-w-full ' + info.badgeClass;
+                el.innerHTML = '<span class="' + info.dotClass + '"></span><span class="break-words sm:whitespace-nowrap">' + escapeHtml(displayLabel) + '</span>';
+            }
+        });
+    }
+
+    let freshnessTickerStarted = false;
+    function ensureFreshnessTickerStarted() {
+        if (freshnessTickerStarted || typeof setInterval === 'undefined') return;
+        freshnessTickerStarted = true;
+        setInterval(refreshAllFreshnessStamps, 60000);
+    }
+
+    // ============================================================
     // SHARED FRONT OFFICE WATCHLIST (localStorage)
     // ============================================================
     const WATCHLIST_STORAGE_KEY = 'terminal_front_office_watchlist';
@@ -2096,8 +2284,11 @@
                         '</button>' +
                     '</div>' +
 
-                    '<div id="prop-pos-group" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Position Filter">' +
-                        renderPosButtonsHtml(activePropLeague) +
+                    '<div class="flex flex-wrap items-center gap-2">' +
+                        '<div id="prop-pos-group" class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Position Filter">' +
+                            renderPosButtonsHtml(activePropLeague) +
+                        '</div>' +
+                        '<div id="prop-lab-freshness-slot" class="flex items-center max-w-full"></div>' +
                     '</div>' +
                 '</div>' +
 
@@ -2305,6 +2496,11 @@
         const lg = activePropLeague;
         const players = cachedPlayersByLeague[lg];
         const loadErr = playersLoadErrorByLeague[lg];
+        const propFreshSlot = document.getElementById('prop-lab-freshness-slot');
+        if (propFreshSlot) {
+            const latestPropIso = findLatestTelemetryIso(players || []);
+            propFreshSlot.innerHTML = latestPropIso ? renderTelemetryFreshnessPillHtml(latestPropIso, 'full') : '';
+        }
 
         if (loadErr && (!players || players.length === 0)) {
             renderCorrelationBanner([], lg);
@@ -3742,6 +3938,10 @@
         computeSampleReliability: computeSampleReliability,
         renderSampleReliabilityPillHtml: renderSampleReliabilityPillHtml,
         computeCorrelationClusters: computeCorrelationClusters,
+        findLatestTelemetryIso: findLatestTelemetryIso,
+        formatTelemetryFreshness: formatTelemetryFreshness,
+        renderTelemetryFreshnessPillHtml: renderTelemetryFreshnessPillHtml,
+        refreshAllFreshnessStamps: refreshAllFreshnessStamps,
         readWatchlist: readWatchlist,
         writeWatchlist: writeWatchlist,
         isTeamWatched: isTeamWatched,
@@ -3766,6 +3966,11 @@
 
     if (typeof window !== 'undefined') {
         getSharedWatchlistApi();
+        ensureFreshnessTickerStarted();
+        window.formatTelemetryFreshness = formatTelemetryFreshness;
+        window.findLatestTelemetryIso = findLatestTelemetryIso;
+        window.renderTelemetryFreshnessPillHtml = renderTelemetryFreshnessPillHtml;
+        window.refreshAllFreshnessStamps = refreshAllFreshnessStamps;
         window.loadPlayerPropsView = loadPlayerPropsView;
         window.loadNbaTransactionsView = loadNbaTransactionsView;
         window.openPlayerPropModal = openPlayerPropModal;

@@ -1992,7 +1992,16 @@
         if (elCont) elCont.textContent = String(contenders);
         if (elVal) elVal.textContent = String(valueBuys);
         if (elFraud) elFraud.textContent = String(fraudWatch);
-        if (elSync) elSync.textContent = isPreviewFallback ? 'PREVIEW SAMPLE' : formatSyncTimestamp(latestIso);
+        if (elSync) {
+            if (isPreviewFallback) {
+                elSync.removeAttribute('data-freshness-iso');
+                elSync.textContent = 'PREVIEW SAMPLE';
+            } else if (latestIso && typeof window !== 'undefined' && typeof window.renderTelemetryFreshnessPillHtml === 'function') {
+                elSync.innerHTML = window.renderTelemetryFreshnessPillHtml(latestIso, 'short');
+            } else {
+                elSync.textContent = formatSyncTimestamp(latestIso);
+            }
+        }
     }
 
     function canonicalizeTeamAbbr(league, rawAbbr) {
@@ -3375,6 +3384,17 @@
             } else {
                 flipStripEl.innerHTML = '';
                 flipStripEl.classList.add('hidden');
+            }
+        }
+        const dossierFreshEl = document.getElementById('dossier-freshness-stamp');
+        if (dossierFreshEl) {
+            const rowIso = team.updated_at || team.created_at || null;
+            if (rowIso && typeof window !== 'undefined' && typeof window.renderTelemetryFreshnessPillHtml === 'function') {
+                dossierFreshEl.innerHTML = window.renderTelemetryFreshnessPillHtml(rowIso, 'dossier');
+                dossierFreshEl.classList.remove('hidden');
+            } else {
+                dossierFreshEl.innerHTML = '';
+                dossierFreshEl.classList.add('hidden');
             }
         }
 
