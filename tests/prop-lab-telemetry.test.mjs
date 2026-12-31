@@ -115,5 +115,30 @@ test('computeCorrelationClusters detects >=3 same-team or same-game directional 
 
     const propJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'player-prop-lab.js'), 'utf8');
     assert.match(propJs, /id="props-correlation-banner"/);
+    assert.match(propJs, /id="props-correlation-more-btn"/);
     assert.match(propJs, /id="props-correlation-dismiss-btn"/);
+
+    // >4 clusters caps visible topClusters at 4 sorted by count desc and surfaces hiddenCount
+    const manyClusterPlayers = [
+        ...mockPlayers,
+        { team_abbr: 'MIL', opponent_abbr: 'ORL', over_prob: 65, under_prob: 35, expected_primary: 31, benchmark_line: 27.5 },
+        { team_abbr: 'MIL', opponent_abbr: 'ORL', over_prob: 64, under_prob: 36, expected_primary: 21, benchmark_line: 18.5 },
+        { team_abbr: 'MIL', opponent_abbr: 'ORL', over_prob: 62, under_prob: 38, expected_primary: 16, benchmark_line: 13.5 },
+        { team_abbr: 'MIL', opponent_abbr: 'ORL', over_prob: 60, under_prob: 40, expected_primary: 14, benchmark_line: 11.5 },
+        { team_abbr: 'MIL', opponent_abbr: 'ORL', over_prob: 59, under_prob: 41, expected_primary: 12, benchmark_line: 9.5 },
+        { team_abbr: 'CLE', opponent_abbr: 'IND', over_prob: 35, under_prob: 65, expected_primary: 18, benchmark_line: 21.5 },
+        { team_abbr: 'CLE', opponent_abbr: 'IND', over_prob: 37, under_prob: 63, expected_primary: 14, benchmark_line: 16.5 },
+        { team_abbr: 'CLE', opponent_abbr: 'IND', over_prob: 38, under_prob: 62, expected_primary: 11, benchmark_line: 13.5 },
+        { team_abbr: 'CLE', opponent_abbr: 'IND', over_prob: 40, under_prob: 60, expected_primary: 9, benchmark_line: 11.5 },
+        { team_abbr: 'OKC', opponent_abbr: 'MEM', over_prob: 61, under_prob: 39, expected_primary: 29, benchmark_line: 26.5 },
+        { team_abbr: 'OKC', opponent_abbr: 'MEM', over_prob: 60, under_prob: 40, expected_primary: 20, benchmark_line: 17.5 },
+        { team_abbr: 'OKC', opponent_abbr: 'MEM', over_prob: 58, under_prob: 42, expected_primary: 14, benchmark_line: 11.5 }
+    ];
+    const capped = propLab.computeCorrelationClusters(manyClusterPlayers);
+    assert.equal(capped.topClusters.length, 4);
+    assert.equal(capped.topClusters[0].label, '5 MIL OVERS');
+    assert.ok(capped.hiddenCount >= 2);
+    assert.equal(capped.extraClusters.length, capped.hiddenCount);
+    assert.match(capped.compactSummaryText, /5 MIL OVERS/);
+    assert.ok(capped.compactSummaryText.split(' • ').length <= 4);
 });

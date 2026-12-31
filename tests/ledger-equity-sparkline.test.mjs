@@ -155,12 +155,20 @@ test('Dashboard verified sparkline renders 60x20 inline SVG cleanly and hides on
 });
 
 test('HTML and script wiring across ledger.html, dashboard.html, sports.js, and sw.js is intact', () => {
+    const h = loadLedgerHelpers();
+    assert.match(h.renderLedgerRowBenchmarkBadgeHtml({ vertical: 'dfs_props' }, 'all'), /BENCHMARK LINE/);
+    assert.match(h.renderLedgerRowBenchmarkBadgeHtml({ vertical: '' }, 'dfs_props'), /BENCHMARK LINE/);
+    assert.equal(h.renderLedgerRowBenchmarkBadgeHtml({ vertical: 'terminal_ai' }, 'terminal_ai'), '');
+
     assert.match(ledgerHtml, /id="tab-all"/);
+    assert.match(ledgerHtml, /id="tab-dfs_props"/);
+    assert.match(ledgerHtml, /data-ledger-tab="dfs_props"/);
     assert.match(ledgerHtml, /id="ledger-equity-card"/);
     assert.match(ledgerHtml, /id="ledger-equity-chart-wrap"/);
     assert.match(ledgerHtml, /data-timeframe-filter="30D"/);
     assert.match(ledgerHtml, /data-timeframe-filter="7D"/);
     assert.match(dashboardHtml, /assets\/js\/sports\.js\?v=sparkline-1/);
+    assert.match(dashboardHtml, /assets\/js\/player-prop-lab\.js\?v=7/);
     assert.match(sportsJs, /select\('status,pnl_units,vertical,created_at,settled_at'\)/);
-    assert.match(swJs, /terminal-arcade-cache-v35/);
+    assert.match(swJs, /terminal-arcade-cache-v(?:3[6-9]|[4-9]\d)/);
 });

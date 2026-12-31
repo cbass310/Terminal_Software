@@ -340,6 +340,14 @@
                 color: #92400e !important;
                 border-color: rgba(180, 83, 9, 0.3) !important;
             }
+            html[data-theme="light"] #props-correlation-banner .corr-more-btn {
+                background-color: rgba(245, 158, 11, 0.16) !important;
+                border-color: rgba(180, 83, 9, 0.38) !important;
+                color: #92400e !important;
+            }
+            html[data-theme="light"] #props-correlation-banner .corr-more-btn:hover {
+                background-color: rgba(245, 158, 11, 0.28) !important;
+            }
             html[data-theme="light"] .telemetry-freshness-live {
                 background-color: #ecfdf5 !important;
                 border-color: #10b981 !important;
@@ -1041,6 +1049,7 @@
     // PHASE 1 VISUAL TELEMETRY: RANGE BARS, RELIABILITY & CORRELATION
     // ============================================================
     let dismissedCorrelationSignatureByLeague = {};
+    let expandedCorrelationByLeague = {};
 
     function resolvePropLean(player) {
         if (!player || typeof player !== 'object') return 'OVER';
@@ -1263,13 +1272,21 @@
             return (b.count - a.count) || a.label.localeCompare(b.label);
         });
 
+        const topClusters = clusters.slice(0, 4);
+        const extraClusters = clusters.slice(4);
+        const hiddenCount = extraClusters.length;
         const summaryText = clusters.map(function (c) { return c.label; }).join(' • ');
+        const compactSummaryText = topClusters.map(function (c) { return c.label; }).join(' • ');
         const signature = clusters.map(function (c) { return `${c.key}=${c.count}`; }).join('|');
 
         return {
             hasClusters: clusters.length > 0,
             clusters: clusters,
+            topClusters: topClusters,
+            extraClusters: extraClusters,
+            hiddenCount: hiddenCount,
             summaryText: summaryText,
+            compactSummaryText: compactSummaryText,
             signature: signature
         };
     }
@@ -1291,16 +1308,37 @@
             return;
         }
 
+        const isExpanded = Boolean(expandedCorrelationByLeague[lg]) && result.hiddenCount > 0;
+        const activeText = isExpanded ? result.summaryText : result.compactSummaryText;
+        const textWrapClass = isExpanded
+            ? 'font-mono text-[11px] sm:text-xs leading-snug min-w-0 flex-1'
+            : 'font-mono text-[11px] sm:text-xs leading-none min-w-0 flex-1 truncate whitespace-nowrap';
+        const moreBtnHtml = result.hiddenCount > 0
+            ? '<button type="button" id="props-correlation-more-btn" aria-expanded="' + (isExpanded ? 'true' : 'false') + '" class="corr-more-btn shrink-0 px-2 py-1 rounded-lg bg-amber-400/15 hover:bg-amber-400/30 border border-amber-400/45 text-amber-200 font-mono text-[10px] font-black uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap">' +
+                (isExpanded ? 'SHOW LESS' : ('+' + result.hiddenCount + ' MORE')) +
+              '</button>'
+            : '';
+
         banner.innerHTML =
-            '<div class="flex items-start sm:items-center justify-between gap-3 w-full">' +
-                '<div class="font-mono text-[11px] sm:text-xs leading-snug">' +
+            '<div class="flex items-center justify-between gap-2.5 w-full min-w-0">' +
+                '<div class="' + textWrapClass + '" title="' + escapeHtml(result.summaryText) + '">' +
                     '<strong class="font-black uppercase tracking-wider">&#9888;&#65039; CORRELATION WATCH:</strong> ' +
-                    '<span class="font-bold">' + escapeHtml(result.summaryText) + '</span>' +
-                    '<span class="opacity-85"> — Avoid over-exposing bankroll to a single game script.</span>' +
+                    '<span class="font-bold">' + escapeHtml(activeText) + '</span>' +
                 '</div>' +
-                '<button type="button" id="props-correlation-dismiss-btn" aria-label="Dismiss Correlation Watch" title="Dismiss warning" class="corr-dismiss-btn shrink-0 w-7 h-7 rounded-lg bg-amber-400/10 hover:bg-amber-400/25 border border-amber-400/35 text-amber-200 font-mono text-sm leading-none flex items-center justify-center transition-colors cursor-pointer">×</button>' +
+                '<div class="flex items-center gap-1.5 shrink-0">' +
+                    moreBtnHtml +
+                    '<button type="button" id="props-correlation-dismiss-btn" aria-label="Dismiss Correlation Watch" title="Dismiss warning" class="corr-dismiss-btn shrink-0 w-7 h-7 rounded-lg bg-amber-400/10 hover:bg-amber-400/25 border border-amber-400/35 text-amber-200 font-mono text-sm leading-none flex items-center justify-center transition-colors cursor-pointer">×</button>' +
+                '</div>' +
             '</div>';
         banner.classList.remove('hidden');
+
+        const moreBtn = document.getElementById('props-correlation-more-btn');
+        if (moreBtn) {
+            moreBtn.addEventListener('click', function () {
+                expandedCorrelationByLeague[lg] = !expandedCorrelationByLeague[lg];
+                renderCorrelationBanner(players, lg);
+            });
+        }
 
         const dismissBtn = document.getElementById('props-correlation-dismiss-btn');
         if (dismissBtn) {
