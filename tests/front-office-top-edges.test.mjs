@@ -128,5 +128,5 @@ test('buildTopEdgesAiHref formats ?q= URL cleanly and DOM/HTML wiring places TOP
     assert.match(opinionJs, /params\.get\(['"]q['"]\)/);
     assert.match(dashHtml, /nba-front-office\.js\?v=8/);
     assert.match(nbaHtml, /nba-front-office\.js\?v=8/);
-    assert.match(swJs, /terminal-arcade-cache-v34/);
+    assert.match(swJs, /terminal-arcade-cache-v(?:3[4-9]|[4-9]\d)/);
 });

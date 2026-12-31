@@ -2920,6 +2920,124 @@ window.getTerminalAiPickBySourceId = function(eventId) {
     return window.terminalAiPicksMap.get(key) || null;
 };
 
+function computeDashboardVerifiedSparkline(settledRows) {
+    const list = Array.isArray(settledRows) ? settledRows : [];
+    const graded = [];
+    for (let i = 0; i < list.length; i++) {
+        const row = list[i];
+        if (!row) continue;
+        const st = String(row.status || '').trim().toUpperCase();
+        if (st !== 'WON' && st !== 'LOST' && st !== 'PUSH' && st !== 'VOID') continue;
+        const ts = Date.parse(row.settled_at || row.graded_at || row.event_date || row.created_at || '');
+        const createdTs = Date.parse(row.created_at || '');
+        graded.push({
+            row,
+            status: st,
+            sortTs: Number.isFinite(ts) ? ts : (Number.isFinite(createdTs) ? createdTs : 0),
+            origIdx: i
+        });
+    }
+
+    if (graded.length === 0) return null;
+
+    graded.sort((a, b) => {
+        if (a.sortTs !== b.sortTs) return a.sortTs - b.sortTs;
+        return a.origIdx - b.origIdx;
+    });
+
+    let won = 0;
+    let lost = 0;
+    let push = 0;
+    let cumulative = 0;
+    const series = [0];
+
+    for (let i = 0; i < graded.length; i++) {
+        const st = graded[i].status;
+        const r = graded[i].row;
+        if (st === 'WON') won++;
+        else if (st === 'LOST') lost++;
+        else push++;
+
+        const rawPnl = r.pnl_units !== undefined && r.pnl_units !== null ? r.pnl_units : r.profit_units;
+        const pnl = Number(rawPnl);
+        if (Number.isFinite(pnl)) cumulative += pnl;
+        series.push(Number(cumulative.toFixed(2)));
+    }
+
+    const netUnits = Number(cumulative.toFixed(2));
+    const decided = won + lost;
+    const winRatePct = decided > 0 ? (won / decided) * 100 : null;
+    const winRateDisplay = winRatePct === null ? '0.0% WIN' : `${winRatePct.toFixed(1)}% WIN`;
+    const netUnitsDisplay = netUnits === 0
+        ? '0.00u'
+        : `${netUnits > 0 ? '+' : '-'}${Math.abs(netUnits).toFixed(2)}u`;
+
+    return {
+        settledCount: graded.length,
+        won,
+        lost,
+        push,
+        netUnits,
+        netUnitsDisplay,
+        winRatePct,
+        winRateDisplay,
+        series,
+        isPositive: netUnits >= 0
+    };
+}
+
+function renderDashboardVerifiedSparklineHtml(summary) {
+    if (!summary || !summary.settledCount || !Array.isArray(summary.series) || summary.series.length < 2) {
+        return '';
+    }
+
+    const W = 60;
+    const H = 20;
+    const padX = 2;
+    const padY = 2.5;
+    const innerW = W - padX * 2;
+    const innerH = H - padY * 2;
+    const pts = summary.series;
+
+    let minVal = Math.min(0, ...pts);
+    let maxVal = Math.max(0, ...pts);
+    if (maxVal - minVal < 0.25) {
+        minVal -= 1;
+        maxVal += 1;
+    }
+    const span = maxVal - minVal || 1;
+    const mapX = (idx) => padX + (idx / (pts.length - 1)) * innerW;
+    const mapY = (val) => padY + ((maxVal - val) / span) * innerH;
+    const yZero = mapY(0);
+
+    const coords = pts.map((v, idx) => `${mapX(idx).toFixed(1)},${mapY(v).toFixed(1)}`).join(' ');
+    const lastX = mapX(pts.length - 1).toFixed(1);
+    const lastY = mapY(pts[pts.length - 1]).toFixed(1);
+    const isPos = Number(summary.netUnits || 0) >= 0;
+    const strokeHex = isPos ? '#10b981' : '#f43f5e';
+    const pillTone = isPos
+        ? 'bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-400/40 hover:border-emerald-400/75 text-emerald-300'
+        : 'bg-rose-500/10 hover:bg-rose-500/20 border-rose-400/40 hover:border-rose-400/75 text-rose-300';
+
+    const labelText = `VERIFIED LEDGER: ${summary.netUnitsDisplay} (${summary.winRateDisplay})`;
+
+    return `
+        <a
+            id="dashboard-verified-sparkline-pill"
+            href="ledger.html"
+            class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full border font-mono text-[10px] font-black uppercase tracking-wider transition-all no-underline max-w-full min-w-0 ${pillTone}"
+            title="Inspect full cumulative units equity curve on Verified Ledger"
+        >
+            <svg width="60" height="20" viewBox="0 0 ${W} ${H}" class="shrink-0 overflow-visible" aria-hidden="true">
+                <line x1="${padX}" y1="${yZero.toFixed(1)}" x2="${W - padX}" y2="${yZero.toFixed(1)}" stroke="rgba(148,163,184,0.45)" stroke-width="0.75" stroke-dasharray="2 2" />
+                <polyline fill="none" stroke="${strokeHex}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="${coords}" />
+                <circle cx="${lastX}" cy="${lastY}" r="1.8" fill="${strokeHex}" />
+            </svg>
+            <span class="truncate tabular-nums">${escapeHtml(labelText)} &rarr;</span>
+        </a>
+    `;
+}
+
 window.renderScoreboardAiPickPillHtml = renderScoreboardAiPickPillHtml;
 window.TerminalAiPicksHelpers = {
     buildTerminalAiPicksMap,
@@ -2927,7 +3045,9 @@ window.TerminalAiPicksHelpers = {
     formatPickOddsDisplay,
     buildTrackerLedgerPayload,
     buildAskAiPickPrompt,
-    renderScoreboardAiPickPillHtml
+    renderScoreboardAiPickPillHtml,
+    computeDashboardVerifiedSparkline,
+    renderDashboardVerifiedSparklineHtml
 };
 
 function showTerminalAiPicksToast(message, isSuccess = true) {
@@ -3103,15 +3223,21 @@ function renderTerminalAiPicksSection(picks) {
         modalCount.textContent = `${list.length} ACTIVE`;
     }
 
+    const sparklineHtml = window.terminalVerifiedSummaryCache
+        ? renderDashboardVerifiedSparklineHtml(window.terminalVerifiedSummaryCache)
+        : '';
+    const sparklineSlotHtml = `<span id="dashboard-verified-sparkline-slot" class="inline-flex max-w-full min-w-0${sparklineHtml ? '' : ' hidden'}">${sparklineHtml}</span>`;
+
     // Clean Empty State: compact status bar
     if (list.length === 0) {
         section.innerHTML = `
             <div data-terminal-ai-empty="true" class="bg-[#0b1120]/85 backdrop-blur-md border border-white/10 rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-lg">
-                <div class="flex items-center gap-2.5 min-w-0">
+                <div class="flex flex-wrap items-center gap-2.5 min-w-0">
                     <span class="w-2 h-2 rounded-full bg-cyanAccent/80 animate-pulse shadow-[0_0_8px_rgba(6,182,212,0.8)] shrink-0"></span>
                     <span class="font-mono text-[11px] font-bold text-slate-300 uppercase tracking-widest">
                         NEXT TERMINAL AI SLATE DROPS AT <span class="text-cyanAccent">9:00 AM EST</span>
                     </span>
+                    ${sparklineSlotHtml}
                 </div>
                 <a href="ledger.html" class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-cyanAccent/15 border border-white/15 hover:border-cyanAccent/50 text-slate-200 hover:text-cyanAccent font-mono text-[10px] font-black uppercase tracking-widest transition-all no-underline">
                     <span>View Verified Record &rarr;</span>
@@ -3142,6 +3268,7 @@ function renderTerminalAiPicksSection(picks) {
                     <span data-ai-banner-count="true" class="shrink-0 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 font-mono text-[10px] font-black uppercase tracking-widest tabular-nums">
                         ${list.length} LIVE ${playWord} READY
                     </span>
+                    ${sparklineSlotHtml}
                 </div>
 
                 <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -3245,6 +3372,43 @@ window.logTerminalAiPickToTracker = async function(pickIdx, btnEl) {
     }
 };
 
+window.terminalVerifiedSummaryCache = null;
+
+async function fetchDashboardVerifiedSummary(liveDb) {
+    try {
+        if (!liveDb || typeof liveDb.from !== 'function') return;
+        const { data, error } = await liveDb
+            .from('verified_system_ledger')
+            .select('status,pnl_units,vertical,created_at,settled_at')
+            .in('status', ['WON', 'LOST', 'PUSH', 'VOID'])
+            .order('created_at', { ascending: true })
+            .limit(600);
+        if (error) throw error;
+
+        const summary = computeDashboardVerifiedSparkline(Array.isArray(data) ? data : []);
+        window.terminalVerifiedSummaryCache = summary;
+
+        const slotEl = document.getElementById('dashboard-verified-sparkline-slot');
+        if (slotEl) {
+            const html = renderDashboardVerifiedSparklineHtml(summary);
+            if (html) {
+                slotEl.innerHTML = html;
+                slotEl.classList.remove('hidden');
+            } else {
+                slotEl.innerHTML = '';
+                slotEl.classList.add('hidden');
+            }
+        }
+    } catch (_e) {
+        window.terminalVerifiedSummaryCache = null;
+        const slotEl = document.getElementById('dashboard-verified-sparkline-slot');
+        if (slotEl) {
+            slotEl.innerHTML = '';
+            slotEl.classList.add('hidden');
+        }
+    }
+}
+
 window.fetchTerminalAiPicks = async function() {
     const section = document.getElementById('terminal-ai-picks-section');
     if (!section) return;
@@ -3269,12 +3433,17 @@ window.fetchTerminalAiPicks = async function() {
         }
 
         const liveDb = window.db || activeDb;
-        const { data, error } = await liveDb
+        const picksPromise = liveDb
             .from('verified_system_ledger')
             .select('*')
             .eq('vertical', 'terminal_ai')
             .eq('status', 'OPEN')
             .order('created_at', { ascending: false });
+
+        // Fetch lightweight settled summary concurrently so sparkline updates without blocking
+        const summaryPromise = fetchDashboardVerifiedSummary(liveDb);
+
+        const { data, error } = await picksPromise;
 
         if (error) throw error;
 
@@ -3303,6 +3472,7 @@ window.fetchTerminalAiPicks = async function() {
         window.terminalAiPicksMap = buildTerminalAiPicksMap(picks);
 
         renderTerminalAiPicksSection(picks);
+        await summaryPromise;
 
         // Cross-badge Live Scoreboard cards & top ESPN ticker immediately
         if (typeof window.renderBridgeBoard === 'function') {
