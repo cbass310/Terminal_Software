@@ -153,9 +153,78 @@ test('tracker.html settlement PnL math and manual log payload builder are exact'
   assert.equal(metrics.cumulativePnl, -9.09);
   assert.equal(metrics.avgRoi, -4.55);
   assert.deepEqual([...metrics.chartData], [0, 90.91, -9.09]);
+
+  // DFS / Props vertical payload & normalization
+  const dfsPayload = h.buildManualTrackerPayload({
+    vertical: 'dfs_props',
+    league_or_sector: 'NBA PROPS',
+    matchup_or_title: 'Nuggets vs Suns',
+    pick_type: 'PROP',
+    pick_side: 'N. Jokic Over 26.5 PTS',
+    entry_line: '26.5',
+    entry_odds: '-115',
+    stake_amount: '50'
+  }, 'pro@terminal.io');
+  assert.equal(dfsPayload.vertical, 'dfs_props');
+  assert.equal(h.normalizeTrackerVertical(dfsPayload), 'dfs_props');
+  assert.equal(h.normalizeTrackerVertical({ edge_type: 'EVENT CONTRACTS' }), 'predictions');
+  assert.equal(h.normalizeTrackerVertical({ vertical: 'crypto' }), 'crypto');
+
+  // Unified 5-metric portfolio engine ($ USD vs UNITS with 1u = $10 fallback) + inline SVG
+  const mixedRows = [
+    { id: 1, vertical: 'sports', status: 'WON', stake_amount: 100, entry_odds: -110, pnl_amount: 90.91, created_at: '2026-12-26T12:00:00Z', matchup_or_title: 'BOS vs NYK' },
+    { id: 2, vertical: 'dfs_props', status: 'WON', stake_amount: 50, entry_odds: +100, pnl_amount: 50, created_at: '2026-12-28T12:00:00Z', matchup_or_title: 'DEN vs PHX' },
+    { id: 3, vertical: 'predictions', status: 'LOST', stake_amount: 40, entry_odds: -110, pnl_amount: -40, created_at: '2026-12-29T12:00:00Z', matchup_or_title: 'Fed Hold' },
+    { id: 4, vertical: 'dfs_props', status: 'OPEN', stake_amount: 25, entry_odds: -110, pnl_amount: null, created_at: '2026-12-30T12:00:00Z', matchup_or_title: 'LAL vs MIA' }
+  ];
+
+  const usdSummary = h.buildTrackerPortfolioMetrics(mixedRows, { isSandbox: false, unitMode: 'USD', defaultUnitSize: 10 });
+  assert.equal(usdSummary.totalPositions, 4);
+  assert.equal(usdSummary.settledCount, 3);
+  assert.equal(usdSummary.openCount, 1);
+  assert.equal(usdSummary.recordDisplay, '2-1-0');
+  assert.equal(usdSummary.winRateDisplay, '66.7%');
+  assert.equal(usdSummary.netPnlDisplay, '+$100.91');
+  assert.equal(usdSummary.roiDisplay, '+53.1%');
+
+  const unitSummary = h.buildTrackerPortfolioMetrics(mixedRows, { isSandbox: false, unitMode: 'UNITS', defaultUnitSize: 10 });
+  assert.equal(unitSummary.netPnlDisplay, '+10.09u');
+
+  const dfsOnly = h.filterTrackerRowsByVertical(mixedRows, 'dfs_props');
+  assert.equal(dfsOnly.length, 2);
+
+  const svgUsd = h.renderTrackerEquitySvgMarkup(usdSummary);
+  assert.match(svgUsd.svgHtml, /id="tracker-equity-svg"/);
+  assert.match(svgUsd.svgHtml, /\$0\.00/);
+  assert.match(svgUsd.svgHtml, /#10b981/);
+  assert.match(svgUsd.svgHtml, /id="tracker-crosshair-line"/);
+
+  const svgUnits = h.renderTrackerEquitySvgMarkup(unitSummary);
+  assert.match(svgUnits.svgHtml, /0\.00u/);
+
+  // Empty vertical graceful degradation (no NaN)
+  const emptyStats = h.buildTrackerPortfolioMetrics([], { isSandbox: true, unitMode: 'USD', defaultUnitSize: 10 });
+  assert.equal(emptyStats.totalPositions, 0);
+  assert.equal(emptyStats.winRateDisplay, '—');
+  assert.equal(emptyStats.roiDisplay, '—');
+  assert.equal(emptyStats.netPnlDisplay, '$0.00');
+  assert.equal(h.renderTrackerEquitySvgMarkup(emptyStats).svgHtml, '');
 });
 
-test('tracker.html wires user_tracker_ledger, + LOG PLAY modal, settlement buttons, and preserves Guest Sandbox Mode', () => {
+test('tracker.html wires user_tracker_ledger, + LOG PLAY modal, settlement buttons, quant tabs, $ / UNITS, and Guest Sandbox Mode', () => {
+  assert.match(trackerHtml, /TRACKING SIMULATED PORTFOLIO TRAJECTORY — SPORTS, DFS \/ PROPS, PREDICTIONS &amp; CRYPTO/);
+  assert.match(trackerHtml, /id="tracker-tab-all"/);
+  assert.match(trackerHtml, /id="tracker-tab-sports"/);
+  assert.match(trackerHtml, /id="tracker-tab-dfs_props"/);
+  assert.match(trackerHtml, /id="tracker-tab-predictions"/);
+  assert.match(trackerHtml, /id="tracker-tab-crypto"/);
+  assert.match(trackerHtml, /id="unit-mode-usd"/);
+  assert.match(trackerHtml, /id="unit-mode-units"/);
+  assert.match(trackerHtml, /id="tracker-timeframe-ALL"/);
+  assert.match(trackerHtml, /id="tracker-timeframe-30D"/);
+  assert.match(trackerHtml, /id="tracker-timeframe-7D"/);
+  assert.match(trackerHtml, /id="tracker-equity-card"/);
+  assert.match(trackerHtml, /<option value="dfs_props">DFS \/ Props<\/option>/);
   assert.match(trackerHtml, /from\('user_tracker_ledger'\)/);
   assert.match(trackerHtml, /id="open-manual-log-btn"/);
   assert.match(trackerHtml, /id="manual-log-play-modal"[^>]*pointer-events-none/);

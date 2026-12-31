@@ -16,7 +16,6 @@
     <meta name="robots" content="noindex, nofollow">
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,800;0,900;1,900&family=Inter:wght@400;500;600;700&family=Oswald:wght@700;900&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
@@ -29,7 +28,7 @@
       "name": "Terminal Software Performance Tracker",
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "Web Browser",
-      "description": "Interactive simulated portfolio tracker and execution telemetry dashboard for Market Odds and Event Contracts on Terminal Software.",
+      "description": "Interactive simulated portfolio tracker and execution telemetry dashboard for Sports, DFS Props, Event Contracts, and Crypto on Terminal Software.",
       "publisher": {
         "@type": "Organization",
         "name": "Terminal Software",
@@ -102,6 +101,23 @@
         .ad-terminal-bracket {
             position: relative;
             background-color: #000000;
+        }
+        html[data-theme="light"] #tracker-equity-card,
+        html[data-theme="light"] .tracker-kpi-chip {
+            background-color: #ffffff !important;
+            border-color: #cbd5e1 !important;
+        }
+        html[data-theme="light"] #tracker-equity-chart-wrap {
+            background-color: #f8fafc !important;
+            border-color: #e2e8f0 !important;
+        }
+        html[data-theme="light"] #tracker-equity-tooltip {
+            background-color: rgba(255, 255, 255, 0.96) !important;
+            border-color: #cbd5e1 !important;
+            color: #0f172a !important;
+        }
+        html[data-theme="light"] .tracker-axis-text {
+            fill: #64748b !important;
         }
     </style>
 </head>
@@ -201,23 +217,44 @@
                 </button>
             </div>
 
-            <div class="flex flex-col xl:flex-row justify-between items-start xl:items-end mb-6 gap-4 border-b border-white/10 pb-6">
-                <div>
-                    <div id="tracker-mode-pill-wrap" class="mb-3">
-                        <button type="button" id="guest-sandbox-pill" onclick="if(typeof openAuthModal === 'function') openAuthModal('signin')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyanAccent/10 border border-cyanAccent/35 hover:border-cyanAccent text-cyanAccent font-mono font-bold text-[10px] uppercase tracking-widest transition-all cursor-pointer">
-                            <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse"></span>
-                            <span id="user-email-display">GUEST SANDBOX MODE — SIGN IN TO SYNC ACROSS DEVICES</span>
+            <div class="flex flex-col justify-between items-start mb-6 gap-4 border-b border-white/10 pb-6">
+                <div class="flex flex-col xl:flex-row justify-between items-start xl:items-end gap-4 w-full">
+                    <div class="min-w-0">
+                        <div id="tracker-mode-pill-wrap" class="mb-3">
+                            <button type="button" id="guest-sandbox-pill" onclick="if(typeof openAuthModal === 'function') openAuthModal('signin')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyanAccent/10 border border-cyanAccent/35 hover:border-cyanAccent text-cyanAccent font-mono font-bold text-[10px] uppercase tracking-widest transition-all cursor-pointer">
+                                <span class="w-1.5 h-1.5 rounded-full bg-cyanAccent animate-pulse"></span>
+                                <span id="user-email-display">GUEST SANDBOX MODE — SIGN IN TO SYNC ACROSS DEVICES</span>
+                            </button>
+                        </div>
+                        <h1 class="font-heading text-2xl sm:text-4xl font-black text-white uppercase tracking-widest leading-none">
+                            Performance <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">Tracker</span>
+                        </h1>
+                        <p class="text-slate-400 font-mono text-[10px] sm:text-xs uppercase tracking-widest mt-2">TRACKING SIMULATED PORTFOLIO TRAJECTORY — SPORTS, DFS / PROPS, PREDICTIONS &amp; CRYPTO</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                        <button type="button" id="audit-portfolio-ai-btn" onclick="auditPortfolioWithAI()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyanAccent/20 to-neon/20 border border-cyanAccent/45 hover:border-neon text-white font-mono font-bold text-[11px] uppercase tracking-widest shadow-[0_0_20px_rgba(6,182,212,0.18)] hover:shadow-[0_0_24px_rgba(57,255,20,0.25)] transition-all cursor-pointer">
+                            <span class="text-neon">⚡</span> Ask AI to Audit My Portfolio
                         </button>
                     </div>
-                    <h1 class="font-heading text-2xl sm:text-4xl font-black text-white uppercase tracking-widest leading-none">
-                        Performance <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyanAccent to-neon">Tracker</span>
-                    </h1>
-                    <p class="text-slate-400 font-mono text-[10px] sm:text-xs uppercase tracking-widest mt-2">TRACKING SIMULATED PORTFOLIO TRAJECTORY — MARKET ODDS &amp; EVENT CONTRACTS</p>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                    <button type="button" id="audit-portfolio-ai-btn" onclick="auditPortfolioWithAI()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyanAccent/20 to-neon/20 border border-cyanAccent/45 hover:border-neon text-white font-mono font-bold text-[11px] uppercase tracking-widest shadow-[0_0_20px_rgba(6,182,212,0.18)] hover:shadow-[0_0_24px_rgba(57,255,20,0.25)] transition-all cursor-pointer">
-                        <span class="text-neon">⚡</span> Ask AI to Audit My Portfolio
+                <!-- 5 Vertical Filter Tabs -->
+                <div class="flex overflow-x-auto hide-scrollbar gap-1.5 w-full sm:w-fit max-w-full flex-nowrap bg-studio/70 backdrop-blur-xl border border-white/10 p-1.5 rounded-2xl shadow-lg" role="tablist" aria-label="Tracker Verticals">
+                    <button type="button" id="tracker-tab-all" data-tracker-vertical="all" onclick="switchTrackerVertical('all')" class="shrink-0 px-3.5 sm:px-4 py-2 rounded-xl font-heading text-[10px] sm:text-[11px] font-black tracking-widest uppercase transition-all duration-300 bg-white/10 text-white border border-emerald-400/45 shadow-[0_0_14px_rgba(16,185,129,0.2)] focus:outline-none cursor-pointer whitespace-nowrap">
+                        ALL
+                    </button>
+                    <button type="button" id="tracker-tab-sports" data-tracker-vertical="sports" onclick="switchTrackerVertical('sports')" class="shrink-0 px-3.5 sm:px-4 py-2 rounded-xl font-heading text-[10px] sm:text-[11px] font-black tracking-widest uppercase transition-all duration-300 text-slate-400 hover:text-white border border-transparent focus:outline-none cursor-pointer whitespace-nowrap">
+                        SPORTS
+                    </button>
+                    <button type="button" id="tracker-tab-dfs_props" data-tracker-vertical="dfs_props" onclick="switchTrackerVertical('dfs_props')" class="shrink-0 px-3.5 sm:px-4 py-2 rounded-xl font-heading text-[10px] sm:text-[11px] font-black tracking-widest uppercase transition-all duration-300 text-slate-400 hover:text-white border border-transparent focus:outline-none cursor-pointer whitespace-nowrap">
+                        DFS / PROPS
+                    </button>
+                    <button type="button" id="tracker-tab-predictions" data-tracker-vertical="predictions" onclick="switchTrackerVertical('predictions')" class="shrink-0 px-3.5 sm:px-4 py-2 rounded-xl font-heading text-[10px] sm:text-[11px] font-black tracking-widest uppercase transition-all duration-300 text-slate-400 hover:text-white border border-transparent focus:outline-none cursor-pointer whitespace-nowrap">
+                        PREDICTIONS
+                    </button>
+                    <button type="button" id="tracker-tab-crypto" data-tracker-vertical="crypto" onclick="switchTrackerVertical('crypto')" class="shrink-0 px-3.5 sm:px-4 py-2 rounded-xl font-heading text-[10px] sm:text-[11px] font-black tracking-widest uppercase transition-all duration-300 text-slate-400 hover:text-white border border-transparent focus:outline-none cursor-pointer whitespace-nowrap">
+                        CRYPTO
                     </button>
                 </div>
             </div>
@@ -229,42 +266,77 @@
 
             <div id="dashboard-content" class="hidden space-y-6">
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-                    <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/40 transition-colors rounded-2xl p-6 shadow-xl relative overflow-hidden">
-                        <div class="absolute top-0 right-0 w-24 h-24 bg-white/5 rounded-bl-full pointer-events-none"></div>
-                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block font-mono">Total Positions Logged</span>
-                        <span id="stat-total-bets" class="font-impact text-4xl text-white tracking-widest tabular-nums">0</span>
+                <!-- 5-Metric Quant KPI Strip -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                    <div class="tracker-kpi-chip terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-emerald-400/40 transition-colors rounded-2xl p-4 shadow-xl relative overflow-hidden">
+                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1 block font-mono">Net P&amp;L</span>
+                        <span id="stat-total-ev" class="font-impact text-2xl sm:text-3xl text-emerald-400 tracking-wider tabular-nums block">+$0.00</span>
                     </div>
 
-                    <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-neon/30 hover:border-neon/60 transition-colors rounded-2xl p-6 shadow-[0_0_24px_rgba(57,255,20,0.06)] relative overflow-hidden group">
-                        <div class="absolute top-0 right-0 w-24 h-24 bg-neon/10 rounded-bl-full pointer-events-none group-hover:scale-110 transition-transform"></div>
-                        <span class="text-[10px] font-bold text-neon uppercase tracking-widest mb-2 block font-mono">Cumulative Simulated PnL</span>
-                        <span id="stat-total-ev" class="font-impact text-4xl text-neon tracking-widest tabular-nums">+$0.00</span>
+                    <div class="tracker-kpi-chip terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/40 transition-colors rounded-2xl p-4 shadow-xl relative overflow-hidden">
+                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1 block font-mono">Record (W-L-P)</span>
+                        <span id="tracker-kpi-record" class="font-impact text-2xl sm:text-3xl text-white tracking-wider tabular-nums block">0-0-0</span>
                     </div>
 
-                    <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/40 transition-colors rounded-2xl p-6 shadow-xl relative overflow-hidden">
-                        <div class="absolute top-0 right-0 w-24 h-24 bg-cyanAccent/10 rounded-bl-full pointer-events-none"></div>
-                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block font-mono">Average Implied ROI</span>
-                        <span id="stat-avg-edge" class="font-impact text-4xl text-white tracking-widest tabular-nums">+0.00%</span>
+                    <div class="tracker-kpi-chip terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/40 transition-colors rounded-2xl p-4 shadow-xl relative overflow-hidden">
+                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1 block font-mono">Win Rate</span>
+                        <span id="tracker-kpi-winrate" class="font-impact text-2xl sm:text-3xl text-cyanAccent tracking-wider tabular-nums block">&mdash;</span>
                     </div>
-                </div>
 
-                <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-neon/30 transition-colors rounded-2xl p-6 sm:p-8 shadow-[0_0_30px_rgba(0,0,0,0.5)] relative overflow-hidden">
-                    <div class="absolute -top-24 right-10 w-64 h-64 bg-neon/5 blur-3xl rounded-full pointer-events-none"></div>
-                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6 relative z-10">
-                        <div>
-                            <h2 class="font-heading text-lg font-black uppercase tracking-widest text-white flex items-center gap-2.5">
-                                <span class="w-2 h-2 rounded-full bg-neon animate-pulse shadow-[0_0_8px_rgba(57,255,20,0.9)]"></span>
-                                Portfolio Trajectory
-                            </h2>
-                            <p class="font-mono text-[10px] text-slate-400 uppercase tracking-widest mt-1">Simulated Growth Curve &amp; Execution Telemetry</p>
+                    <div class="tracker-kpi-chip terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/40 transition-colors rounded-2xl p-4 shadow-xl relative overflow-hidden">
+                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1 block font-mono">ROI %</span>
+                        <span id="stat-avg-edge" class="font-impact text-2xl sm:text-3xl text-white tracking-wider tabular-nums block">&mdash;</span>
+                    </div>
+
+                    <div class="tracker-kpi-chip col-span-2 sm:col-span-1 terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/40 transition-colors rounded-2xl p-4 shadow-xl relative overflow-hidden">
+                        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1 block font-mono">Logged Plays</span>
+                        <div class="flex items-baseline justify-between gap-2">
+                            <span id="stat-total-bets" class="font-impact text-2xl sm:text-3xl text-white tracking-wider tabular-nums">0</span>
+                            <span id="tracker-kpi-logged-sub" class="font-mono text-[9px] text-slate-400 uppercase tracking-wider truncate">0 settled &bull; 0 open</span>
                         </div>
-                        <span id="curve-source-badge" class="px-3 py-1 rounded-lg bg-neon/10 border border-neon/30 font-mono text-[9px] font-bold text-neon uppercase tracking-widest">SANDBOX SIMULATION</span>
-                    </div>
-                    <div class="w-full h-[290px] sm:h-[380px] relative z-10">
-                        <canvas id="plChart"></canvas>
                     </div>
                 </div>
+
+                <!-- Portfolio Trajectory SVG Equity Curve Card -->
+                <section id="tracker-equity-card" class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 hover:border-cyanAccent/35 transition-colors rounded-2xl p-4 sm:p-6 shadow-[0_0_30px_rgba(0,0,0,0.45)] relative overflow-hidden" aria-label="Portfolio Trajectory Chart">
+                    <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 mb-4 pb-3 border-b border-white/10 relative z-10">
+                        <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                            <span id="tracker-header-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.85)] shrink-0"></span>
+                            <h2 class="font-heading text-sm sm:text-base font-black uppercase tracking-widest text-white">Portfolio Trajectory</h2>
+                            <span id="tracker-scope-pill" class="px-2 py-0.5 rounded-md bg-white/5 border border-white/10 font-mono text-[9px] font-bold uppercase tracking-widest text-cyanAccent">ALL VERTICALS</span>
+                            <span id="curve-source-badge" class="hidden px-2.5 py-0.5 rounded-md bg-neon/10 border border-neon/30 font-mono text-[9px] font-bold text-neon uppercase tracking-widest">SAMPLE PORTFOLIO PREVIEW</span>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <!-- $ USD / UNITS Display Toggle -->
+                            <div class="inline-flex items-center bg-black/60 border border-white/10 rounded-full p-0.5" role="group" aria-label="Currency or Unit Display">
+                                <button type="button" id="unit-mode-usd" data-unit-mode="USD" onclick="setTrackerUnitMode('USD')" class="px-3 py-1 rounded-full font-mono text-[10px] font-black uppercase tracking-widest bg-emerald-400 text-background shadow-[0_0_10px_rgba(16,185,129,0.3)] transition-all cursor-pointer">
+                                    $ USD
+                                </button>
+                                <button type="button" id="unit-mode-units" data-unit-mode="UNITS" onclick="setTrackerUnitMode('UNITS')" class="px-3 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-white transition-all cursor-pointer">
+                                    UNITS
+                                </button>
+                            </div>
+
+                            <!-- Timeframe Filter Pills -->
+                            <div class="inline-flex items-center bg-black/60 border border-white/10 rounded-full p-0.5" role="group" aria-label="Portfolio Trajectory Timeframe">
+                                <button type="button" id="tracker-timeframe-ALL" data-tracker-timeframe="ALL" onclick="setTrackerTimeframeFilter('ALL')" class="px-3 py-1 rounded-full font-mono text-[10px] font-black uppercase tracking-widest bg-cyanAccent text-background shadow-[0_0_10px_rgba(6,182,212,0.3)] transition-all cursor-pointer">
+                                    ALL
+                                </button>
+                                <button type="button" id="tracker-timeframe-30D" data-tracker-timeframe="30D" onclick="setTrackerTimeframeFilter('30D')" class="px-3 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-white transition-all cursor-pointer">
+                                    30D
+                                </button>
+                                <button type="button" id="tracker-timeframe-7D" data-tracker-timeframe="7D" onclick="setTrackerTimeframeFilter('7D')" class="px-3 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-white transition-all cursor-pointer">
+                                    7D
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="tracker-equity-chart-wrap" class="relative rounded-xl bg-black/40 border border-white/10 p-2 sm:p-3 min-h-[190px] flex items-center justify-center z-10">
+                        <div class="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 animate-pulse">Calculating Portfolio Curve...</div>
+                    </div>
+                </section>
 
                 <div class="terminal-panel bg-studio/60 backdrop-blur-xl border border-white/10 rounded-2xl p-5 sm:p-6 shadow-xl overflow-hidden min-w-0">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
@@ -327,6 +399,7 @@
                         <label for="ml-vertical" class="block font-mono text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Vertical</label>
                         <select id="ml-vertical" name="vertical" required class="w-full bg-black/70 border border-white/15 focus:border-neon rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none">
                             <option value="sports">Sports</option>
+                            <option value="dfs_props">DFS / Props</option>
                             <option value="predictions">Predictions</option>
                             <option value="crypto">Crypto</option>
                         </select>
@@ -349,6 +422,7 @@
                             <option value="SPREAD">SPREAD</option>
                             <option value="MONEYLINE">MONEYLINE</option>
                             <option value="TOTAL">TOTAL</option>
+                            <option value="PROP">PROP</option>
                             <option value="YES/NO">YES/NO</option>
                             <option value="LONG/SHORT">LONG/SHORT</option>
                         </select>
@@ -451,17 +525,53 @@
 
         let userEmail = "";
         let isSignedIn = false;
-        let plChartInstance = null;
         let syncedRowsCache = [];
+        let rawPortfolioRows = [];
+        let currentTrackerVertical = 'all';
+        let currentTrackerTimeframe = 'ALL';
+        let currentTrackerUnitMode = 'USD';
+        let isSamplePreviewMode = false;
         let currentPortfolioSummary = {
             mode: 'sandbox',
+            vertical: 'all',
+            timeframe: 'ALL',
+            unitMode: 'USD',
             totalPositions: 0,
+            settledCount: 0,
+            openCount: 0,
+            recordDisplay: '0-0-0',
+            winRateDisplay: '—',
             cumulativePnl: 0,
+            cumulativePnlDisplay: '$0.00',
             avgRoi: 0,
+            roiDisplay: '—',
             positions: []
         };
         let trackerPromptRegistry = [];
         let manualModalCloseTimer = null;
+
+        const TRACKER_VERTICAL_META = {
+            all: {
+                label: 'ALL VERTICALS',
+                activeTabClass: 'shrink-0 px-3.5 sm:px-4 py-2 rounded-xl font-heading text-[10px] sm:text-[11px] font-black tracking-widest uppercase transition-all duration-300 bg-white/10 text-white border border-emerald-400/45 shadow-[0_0_14px_rgba(16,185,129,0.2)] focus:outline-none cursor-pointer whitespace-nowrap'
+            },
+            sports: {
+                label: 'SPORTS',
+                activeTabClass: 'shrink-0 px-3.5 sm:px-4 py-2 rounded-xl font-heading text-[10px] sm:text-[11px] font-black tracking-widest uppercase transition-all duration-300 bg-white/10 text-white border border-cyanAccent/45 shadow-[0_0_14px_rgba(6,182,212,0.18)] focus:outline-none cursor-pointer whitespace-nowrap'
+            },
+            dfs_props: {
+                label: 'DFS / PROPS',
+                activeTabClass: 'shrink-0 px-3.5 sm:px-4 py-2 rounded-xl font-heading text-[10px] sm:text-[11px] font-black tracking-widest uppercase transition-all duration-300 bg-white/10 text-white border border-amber-400/50 shadow-[0_0_14px_rgba(245,158,11,0.2)] focus:outline-none cursor-pointer whitespace-nowrap'
+            },
+            predictions: {
+                label: 'PREDICTIONS',
+                activeTabClass: 'shrink-0 px-3.5 sm:px-4 py-2 rounded-xl font-heading text-[10px] sm:text-[11px] font-black tracking-widest uppercase transition-all duration-300 bg-white/10 text-white border border-[#a855f7]/45 shadow-[0_0_14px_rgba(168,85,247,0.2)] focus:outline-none cursor-pointer whitespace-nowrap'
+            },
+            crypto: {
+                label: 'CRYPTO',
+                activeTabClass: 'shrink-0 px-3.5 sm:px-4 py-2 rounded-xl font-heading text-[10px] sm:text-[11px] font-black tracking-widest uppercase transition-all duration-300 bg-white/10 text-white border border-brand/45 shadow-[0_0_14px_rgba(245,158,11,0.2)] focus:outline-none cursor-pointer whitespace-nowrap'
+            }
+        };
 
         // --- Pure Helpers (exported for unit testing) ---
         function parseAmericanOddsNumber(entryOdds) {
@@ -507,7 +617,7 @@
             if (!cleanEmail) throw new Error('Sign in required to log manual plays.');
 
             const verticalRaw = String(formValues?.vertical || 'sports').trim().toLowerCase();
-            const vertical = ['sports', 'predictions', 'crypto'].includes(verticalRaw) ? verticalRaw : 'sports';
+            const vertical = ['sports', 'dfs_props', 'predictions', 'crypto'].includes(verticalRaw) ? verticalRaw : 'sports';
             const league = String(formValues?.league_or_sector || '').trim();
             const matchup = String(formValues?.matchup_or_title || '').trim();
             const pickType = String(formValues?.pick_type || 'SPREAD').trim().toUpperCase();
@@ -527,7 +637,7 @@
             return {
                 user_email: cleanEmail,
                 vertical,
-                league_or_sector: league || vertical.toUpperCase(),
+                league_or_sector: league || (vertical === 'dfs_props' ? 'DFS / PROPS' : vertical.toUpperCase()),
                 matchup_or_title: matchup,
                 pick_type: pickType,
                 pick_side: pickSide,
@@ -537,6 +647,319 @@
                 status: 'OPEN',
                 notes: notes || null
             };
+        }
+
+        function normalizeTrackerVertical(rowOrStr) {
+            if (!rowOrStr) return 'sports';
+            if (typeof rowOrStr === 'string') {
+                const s = rowOrStr.trim().toLowerCase();
+                if (s === 'dfs_props' || s.includes('dfs') || s.includes('prop')) return 'dfs_props';
+                if (s.includes('event') || s.includes('pred') || s.includes('kalshi') || s.includes('poly')) return 'predictions';
+                if (s.includes('crypto') || s.includes('btc') || s.includes('eth')) return 'crypto';
+                return 'sports';
+            }
+            const rawV = String(rowOrStr.vertical || '').trim().toLowerCase();
+            if (rawV === 'dfs_props' || rawV.includes('dfs') || rawV.includes('prop')) return 'dfs_props';
+            if (rawV === 'predictions' || rawV.includes('pred') || rawV.includes('event') || rawV.includes('poly') || rawV.includes('kalshi')) return 'predictions';
+            if (rawV === 'crypto') return 'crypto';
+            if (rawV === 'sports') {
+                const pt = String(rowOrStr.pick_type || '').trim().toUpperCase();
+                if (pt === 'PROP' || pt === 'PLAYER PROP') return 'dfs_props';
+                return 'sports';
+            }
+            const edgeUpper = String(rowOrStr.edge_type || rowOrStr.pick_type || '').toUpperCase();
+            if (edgeUpper.includes('DFS') || edgeUpper.includes('PROP')) return 'dfs_props';
+            if (edgeUpper.includes('EVENT') || edgeUpper.includes('PRED') || edgeUpper.includes('KALSHI') || edgeUpper.includes('POLY')) return 'predictions';
+            if (edgeUpper.includes('CRYPTO') || edgeUpper.includes('BTC') || edgeUpper.includes('ETH')) return 'crypto';
+            return 'sports';
+        }
+
+        function filterTrackerRowsByVertical(rows, vertical) {
+            const list = Array.isArray(rows) ? rows : [];
+            const v = String(vertical || 'all').trim().toLowerCase();
+            if (v === 'all' || !v) return list;
+            return list.filter((r) => normalizeTrackerVertical(r) === v);
+        }
+
+        function filterTrackerRowsByTimeframe(rows, timeframe, nowMs) {
+            const list = Array.isArray(rows) ? rows : [];
+            const tf = String(timeframe || 'ALL').trim().toUpperCase();
+            if (tf !== '30D' && tf !== '7D') return list;
+            const refNow = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+            const cutoff = refNow - (tf === '7D' ? 7 : 30) * 86400000;
+            return list.filter((r) => {
+                if (!r) return false;
+                const ts = Date.parse(r.settled_at || r.created_at || '');
+                return Number.isFinite(ts) && ts >= cutoff;
+            });
+        }
+
+        function formatTrackerValue(val, unitMode) {
+            const num = Number(val);
+            const clean = Number.isFinite(num) ? num : 0;
+            if (String(unitMode || 'USD').toUpperCase() === 'UNITS') {
+                if (clean === 0) return '0.00u';
+                return `${clean > 0 ? '+' : '-'}${Math.abs(clean).toFixed(2)}u`;
+            }
+            if (clean === 0) return '$0.00';
+            return `${clean > 0 ? '+' : '-'}$${Math.abs(clean).toFixed(2)}`;
+        }
+
+        function escapeTrackerSvg(unsafe) {
+            if (unsafe === null || unsafe === undefined) return '';
+            return String(unsafe)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function buildTrackerSmoothSvgPath(coords) {
+            if (!Array.isArray(coords) || coords.length === 0) return '';
+            if (coords.length === 1) return `M ${coords[0].x.toFixed(2)} ${coords[0].y.toFixed(2)}`;
+            let d = `M ${coords[0].x.toFixed(2)} ${coords[0].y.toFixed(2)}`;
+            for (let i = 1; i < coords.length; i++) {
+                const prev = coords[i - 1];
+                const curr = coords[i];
+                const midX = ((prev.x + curr.x) / 2).toFixed(2);
+                d += ` C ${midX} ${prev.y.toFixed(2)}, ${midX} ${curr.y.toFixed(2)}, ${curr.x.toFixed(2)} ${curr.y.toFixed(2)}`;
+            }
+            return d;
+        }
+
+        function buildTrackerPortfolioMetrics(rows, options) {
+            const list = Array.isArray(rows) ? rows : [];
+            const opts = options || {};
+            const isSandbox = Boolean(opts.isSandbox);
+            const unitMode = String(opts.unitMode || 'USD').toUpperCase() === 'UNITS' ? 'UNITS' : 'USD';
+            const fallbackUnitSize = Number(opts.defaultUnitSize) > 0 ? Number(opts.defaultUnitSize) : 10;
+
+            const chronological = list.map((r, origIdx) => {
+                const ts = Date.parse(r?.settled_at || r?.created_at || '');
+                return { row: r, sortTs: Number.isFinite(ts) ? ts : 0, origIdx };
+            }).sort((a, b) => {
+                if (a.sortTs !== b.sortTs) return a.sortTs - b.sortTs;
+                return a.origIdx - b.origIdx;
+            });
+
+            let wonCount = 0;
+            let lostCount = 0;
+            let pushCount = 0;
+            let openCount = 0;
+            let settledCount = 0;
+            let cumulativeUsd = 0;
+            let cumulativeUnits = 0;
+            let settledStakeUsd = 0;
+            const points = [];
+
+            chronological.forEach((entry) => {
+                const row = entry.row;
+                if (!row) return;
+
+                if (isSandbox && !row.status) {
+                    const roiPct = parseFloat(row.edge_pct) || 0;
+                    const stake = parseFloat(row.stake ?? row.stake_amount) || 0;
+                    const unitDiv = (Number(row.unit_size) > 0) ? Number(row.unit_size) : fallbackUnitSize;
+                    const simPnlUsd = Number((stake * (roiPct / 100)).toFixed(2));
+                    const simPnlUnits = Number((simPnlUsd / unitDiv).toFixed(2));
+
+                    settledCount++;
+                    if (simPnlUsd >= 0) wonCount++;
+                    else lostCount++;
+
+                    cumulativeUsd += simPnlUsd;
+                    cumulativeUnits += simPnlUnits;
+                    settledStakeUsd += stake;
+
+                    const dt = entry.sortTs ? new Date(entry.sortTs) : null;
+                    const validDt = dt && !isNaN(dt.getTime());
+                    points.push({
+                        playCount: settledCount,
+                        cumulativeUsd: Number(cumulativeUsd.toFixed(2)),
+                        cumulativeUnits: Number(cumulativeUnits.toFixed(2)),
+                        cumulativeVal: unitMode === 'UNITS' ? Number(cumulativeUnits.toFixed(2)) : Number(cumulativeUsd.toFixed(2)),
+                        deltaVal: unitMode === 'UNITS' ? simPnlUnits : simPnlUsd,
+                        dateStr: validDt ? dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : `Pos #${settledCount}`,
+                        fullDateStr: validDt ? dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : `Pos #${settledCount}`,
+                        status: 'SIM',
+                        label: String(row.match_name || row.target || row.matchup_or_title || `Position #${settledCount}`).trim()
+                    });
+                    return;
+                }
+
+                const st = String(row.status || 'OPEN').trim().toUpperCase();
+                if (st === 'OPEN' || st === 'PENDING') {
+                    openCount++;
+                    return;
+                }
+
+                const stakeUsd = Number(row.stake_amount ?? row.stake) || 0;
+                const unitDiv = (Number(row.unit_size) > 0) ? Number(row.unit_size) : fallbackUnitSize;
+                const rawPnl = Number(row.pnl_amount);
+                const resolvedUsd = Number.isFinite(rawPnl)
+                    ? rawPnl
+                    : calculateSettlementPnl(stakeUsd, row.entry_odds, st);
+                const explicitUnits = Number(row.pnl_units);
+                const resolvedUnits = Number.isFinite(explicitUnits)
+                    ? explicitUnits
+                    : Number((resolvedUsd / unitDiv).toFixed(2));
+
+                settledCount++;
+                if (st === 'WON' || st === 'WIN') wonCount++;
+                else if (st === 'LOST' || st === 'LOSS') lostCount++;
+                else pushCount++;
+
+                cumulativeUsd += resolvedUsd;
+                cumulativeUnits += resolvedUnits;
+                if (st !== 'PUSH' && st !== 'VOID') {
+                    settledStakeUsd += stakeUsd;
+                }
+
+                const dt = entry.sortTs ? new Date(entry.sortTs) : null;
+                const validDt = dt && !isNaN(dt.getTime());
+                points.push({
+                    playCount: settledCount,
+                    cumulativeUsd: Number(cumulativeUsd.toFixed(2)),
+                    cumulativeUnits: Number(cumulativeUnits.toFixed(2)),
+                    cumulativeVal: unitMode === 'UNITS' ? Number(cumulativeUnits.toFixed(2)) : Number(cumulativeUsd.toFixed(2)),
+                    deltaVal: unitMode === 'UNITS' ? resolvedUnits : Number(resolvedUsd.toFixed(2)),
+                    dateStr: validDt ? dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : `#${settledCount}`,
+                    fullDateStr: validDt ? dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : `Play #${settledCount}`,
+                    status: st,
+                    label: String(row.matchup_or_title || row.pick_side || row.match_name || `Play #${settledCount}`).trim()
+                });
+            });
+
+            if (points.length > 0) {
+                points.unshift({
+                    playCount: 0,
+                    cumulativeUsd: 0,
+                    cumulativeUnits: 0,
+                    cumulativeVal: 0,
+                    deltaVal: 0,
+                    dateStr: points[0].dateStr || 'Start',
+                    fullDateStr: 'Baseline (0 positions)',
+                    status: 'START',
+                    label: 'Starting Baseline'
+                });
+            }
+
+            const decided = wonCount + lostCount;
+            const winRatePct = decided > 0 ? (wonCount / decided) * 100 : null;
+            const winRateDisplay = winRatePct === null ? '—' : `${winRatePct.toFixed(1)}%`;
+            const roiPct = settledStakeUsd > 0 ? (cumulativeUsd / settledStakeUsd) * 100 : null;
+            const roiDisplay = roiPct === null
+                ? '—'
+                : `${roiPct > 0 ? '+' : roiPct < 0 ? '-' : ''}${Math.abs(roiPct).toFixed(1)}%`;
+            const activeNet = unitMode === 'UNITS' ? Number(cumulativeUnits.toFixed(2)) : Number(cumulativeUsd.toFixed(2));
+
+            return {
+                unitMode,
+                totalPositions: list.length,
+                settledCount,
+                openCount,
+                wonCount,
+                lostCount,
+                pushCount,
+                recordDisplay: `${wonCount}-${lostCount}-${pushCount}`,
+                winRatePct: winRatePct === null ? null : Number(winRatePct.toFixed(1)),
+                winRateDisplay,
+                cumulativeUsd: Number(cumulativeUsd.toFixed(2)),
+                cumulativeUnits: Number(cumulativeUnits.toFixed(2)),
+                activeNet,
+                netPnlDisplay: formatTrackerValue(activeNet, unitMode),
+                avgRoi: roiPct === null ? 0 : Number(roiPct.toFixed(2)),
+                roiPct: roiPct === null ? null : Number(roiPct.toFixed(1)),
+                roiDisplay,
+                points
+            };
+        }
+
+        function renderTrackerEquitySvgMarkup(metrics) {
+            const pts = metrics && Array.isArray(metrics.points) ? metrics.points : [];
+            if (pts.length < 2) {
+                return { svgHtml: '', coords: [], isPositive: true };
+            }
+
+            const unitMode = metrics.unitMode === 'UNITS' ? 'UNITS' : 'USD';
+            const W = 800;
+            const H = 220;
+            const pad = { top: 18, right: 18, bottom: 26, left: 60 };
+            const innerW = W - pad.left - pad.right;
+            const innerH = H - pad.top - pad.bottom;
+
+            const vals = pts.map((p) => p.cumulativeVal);
+            let minVal = Math.min(0, ...vals);
+            let maxVal = Math.max(0, ...vals);
+            const rawSpan = maxVal - minVal;
+            if (rawSpan < 0.5) {
+                minVal -= (unitMode === 'UNITS' ? 1 : 25);
+                maxVal += (unitMode === 'UNITS' ? 1 : 25);
+            } else {
+                const extra = rawSpan * 0.14;
+                minVal -= extra;
+                maxVal += extra;
+            }
+            const span = maxVal - minVal || 1;
+
+            const mapX = (idx) => pad.left + (idx / (pts.length - 1)) * innerW;
+            const mapY = (val) => pad.top + ((maxVal - val) / span) * innerH;
+            const yZero = mapY(0);
+
+            const coords = pts.map((p, idx) => ({
+                x: Number(mapX(idx).toFixed(2)),
+                y: Number(mapY(p.cumulativeVal).toFixed(2)),
+                playCount: p.playCount,
+                cumulativeVal: p.cumulativeVal,
+                deltaVal: p.deltaVal,
+                dateStr: p.dateStr,
+                fullDateStr: p.fullDateStr,
+                status: p.status,
+                label: p.label
+            }));
+
+            const isPositive = Number(metrics.activeNet || 0) >= 0;
+            const strokeColor = isPositive ? '#10b981' : '#f43f5e';
+            const glowColor = isPositive ? 'rgba(16,185,129,0.35)' : 'rgba(244,63,94,0.35)';
+            const zeroLabel = unitMode === 'UNITS' ? '0.00u' : '$0.00';
+
+            const linePath = buildTrackerSmoothSvgPath(coords);
+            const firstPt = coords[0];
+            const lastPt = coords[coords.length - 1];
+            const areaPath = `${linePath} L ${lastPt.x.toFixed(2)} ${yZero.toFixed(2)} L ${firstPt.x.toFixed(2)} ${yZero.toFixed(2)} Z`;
+
+            const startLabel = escapeTrackerSvg(pts[0].dateStr || 'Start');
+            const midIdx = Math.floor((pts.length - 1) / 2);
+            const midLabel = escapeTrackerSvg(pts[midIdx].dateStr || '');
+            const endLabel = escapeTrackerSvg(pts[pts.length - 1].dateStr || 'Latest');
+
+            const svgHtml =
+                `<svg id="tracker-equity-svg" viewBox="0 0 ${W} ${H}" class="w-full h-48 sm:h-56 select-none overflow-visible" role="img" aria-label="Portfolio Trajectory Equity Curve">` +
+                    `<defs>` +
+                        `<linearGradient id="trackerEquityGrad" x1="0" y1="0" x2="0" y2="1">` +
+                            `<stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.34" />` +
+                            `<stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.02" />` +
+                        `</linearGradient>` +
+                    `</defs>` +
+                    `<line x1="${pad.left}" y1="${pad.top}" x2="${W - pad.right}" y2="${pad.top}" stroke="rgba(148,163,184,0.12)" stroke-width="1" />` +
+                    `<line x1="${pad.left}" y1="${H - pad.bottom}" x2="${W - pad.right}" y2="${H - pad.bottom}" stroke="rgba(148,163,184,0.12)" stroke-width="1" />` +
+                    `<line x1="${pad.left}" y1="${yZero.toFixed(2)}" x2="${W - pad.right}" y2="${yZero.toFixed(2)}" stroke="rgba(148,163,184,0.42)" stroke-width="1" stroke-dasharray="4 4" />` +
+                    `<text x="${pad.left - 8}" y="${(yZero + 3).toFixed(2)}" text-anchor="end" font-family="Space Mono, monospace" font-size="10" font-weight="700" class="tracker-axis-text" fill="#94a3b8">${zeroLabel}</text>` +
+                    `<text x="${pad.left - 8}" y="${pad.top + 8}" text-anchor="end" font-family="Space Mono, monospace" font-size="9" class="tracker-axis-text" fill="#64748b">${escapeTrackerSvg(formatTrackerValue(maxVal, unitMode))}</text>` +
+                    `<text x="${pad.left - 8}" y="${H - pad.bottom}" text-anchor="end" font-family="Space Mono, monospace" font-size="9" class="tracker-axis-text" fill="#64748b">${escapeTrackerSvg(formatTrackerValue(minVal, unitMode))}</text>` +
+                    `<path d="${areaPath}" fill="url(#trackerEquityGrad)" />` +
+                    `<path d="${linePath}" fill="none" stroke="${strokeColor}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="filter: drop-shadow(0 0 6px ${glowColor});" />` +
+                    `<circle cx="${lastPt.x.toFixed(2)}" cy="${lastPt.y.toFixed(2)}" r="4" fill="${strokeColor}" stroke="#020617" stroke-width="1.5" />` +
+                    `<line id="tracker-crosshair-line" x1="0" y1="${pad.top}" x2="0" y2="${H - pad.bottom}" stroke="rgba(6,182,212,0.75)" stroke-width="1.2" stroke-dasharray="3 3" style="display:none; pointer-events:none;" />` +
+                    `<circle id="tracker-crosshair-dot" cx="0" cy="0" r="5" fill="${strokeColor}" stroke="#ffffff" stroke-width="2" style="display:none; pointer-events:none;" />` +
+                    `<text x="${pad.left}" y="${H - 6}" text-anchor="start" font-family="Space Mono, monospace" font-size="9" class="tracker-axis-text" fill="#64748b">${startLabel}</text>` +
+                    (pts.length > 3 ? `<text x="${(pad.left + innerW / 2).toFixed(2)}" y="${H - 6}" text-anchor="middle" font-family="Space Mono, monospace" font-size="9" class="tracker-axis-text" fill="#64748b">${midLabel}</text>` : '') +
+                    `<text x="${W - pad.right}" y="${H - 6}" text-anchor="end" font-family="Space Mono, monospace" font-size="9" class="tracker-axis-text" fill="#64748b">${endLabel}</text>` +
+                    `<rect id="tracker-hover-overlay" x="${pad.left}" y="${pad.top}" width="${innerW}" height="${innerH}" fill="transparent" style="cursor:crosshair; touch-action:pan-y;" />` +
+                `</svg>`;
+
+            return { svgHtml, coords, isPositive };
         }
 
         function computeSyncedTrackerMetrics(rows) {
@@ -606,7 +1029,13 @@
             formatTrackerOdds,
             calculateSettlementPnl,
             buildManualTrackerPayload,
-            computeSyncedTrackerMetrics
+            computeSyncedTrackerMetrics,
+            normalizeTrackerVertical,
+            filterTrackerRowsByVertical,
+            filterTrackerRowsByTimeframe,
+            formatTrackerValue,
+            buildTrackerPortfolioMetrics,
+            renderTrackerEquitySvgMarkup
         };
 
         function escapeHtml(unsafe) {
@@ -831,14 +1260,22 @@
         }
 
         function normalizeMarketLabel(rawType) {
-            const upper = String(rawType || '').toUpperCase();
-            if (upper.includes('EVENT') || upper.includes('PRED') || upper.includes('KALSHI') || upper.includes('POLY')) {
-                return 'PREDICTIONS';
-            }
-            if (upper.includes('CRYPTO') || upper.includes('BTC') || upper.includes('ETH')) {
-                return 'CRYPTO';
-            }
+            const v = normalizeTrackerVertical(rawType);
+            if (v === 'dfs_props') return 'DFS / PROPS';
+            if (v === 'predictions') return 'PREDICTIONS';
+            if (v === 'crypto') return 'CRYPTO';
             return 'SPORTS';
+        }
+
+        function getVerticalBadgeHtml(verticalKey, displayLabel) {
+            const safeLabel = escapeHtml(displayLabel || 'SPORTS');
+            if (verticalKey === 'dfs_props') {
+                return `<span data-dfs-props-badge="true" class="inline-flex items-center px-1.5 py-0.5 rounded bg-cyanAccent/15 border border-amber-400/50 text-amber-300 font-black tracking-widest text-[9px] uppercase">DFS / PROPS</span>`;
+            }
+            const colorCls = verticalKey === 'predictions'
+                ? 'text-[#a855f7]'
+                : (verticalKey === 'crypto' ? 'text-brand' : 'text-cyanAccent');
+            return `<span class="font-black ${colorCls} tracking-widest text-[10px] block">${safeLabel}</span>`;
         }
 
         function launchTrackerRowAi(idx) {
@@ -853,13 +1290,396 @@
 
         function auditPortfolioWithAI() {
             const s = currentPortfolioSummary;
-            const recentList = (s.positions || []).slice(0, 5).map(p => `${p.matchup_or_title || p.match_name} (${p.pick_side || normalizeMarketLabel(p.edge_type)}, $${Number(p.stake_amount ?? p.stake ?? 0).toFixed(0)})`).join('; ');
-            const prompt = `Audit my Terminal Software portfolio (${s.mode === 'synced' ? 'Synced Account' : 'Guest Sandbox Preview'}): ${s.totalPositions} total positions logged, ${formatSignedCurrency(s.cumulativePnl)} cumulative PnL, and ${s.avgRoi >= 0 ? '+' : ''}${Number(s.avgRoi || 0).toFixed(2)}% realized ROI. Recent positions: ${recentList || 'None yet'}. Give me a disciplined risk-management critique, bankroll sizing check, and concentration review.`;
+            const vertLabel = (TRACKER_VERTICAL_META[s.vertical] || TRACKER_VERTICAL_META.all).label;
+            const recentList = (s.positions || []).slice(0, 5).map(p => {
+                const label = p.matchup_or_title || p.match_name;
+                const side = p.pick_side || normalizeMarketLabel(p);
+                const stake = Number(p.stake_amount ?? p.stake ?? 0);
+                const unitDiv = (Number(p.unit_size) > 0) ? Number(p.unit_size) : 10;
+                const stakeStr = s.unitMode === 'UNITS'
+                    ? `${(stake / unitDiv).toFixed(2)}u`
+                    : `$${stake.toFixed(0)}`;
+                return `${label} (${side}, ${stakeStr})`;
+            }).join('; ');
+
+            const prompt = `Audit my Terminal Software portfolio (${s.mode === 'synced' ? 'Synced Account' : 'Guest Sandbox Preview'} • Filter: ${vertLabel} • Timeframe: ${s.timeframe} • View: ${s.unitMode}): Net P&L ${s.cumulativePnlDisplay}, Record ${s.recordDisplay}, Win Rate ${s.winRateDisplay}, ROI ${s.roiDisplay}, and ${s.totalPositions} logged plays (${s.settledCount} settled, ${s.openCount} open). Recent positions: ${recentList || 'None yet'}. Give me a disciplined risk-management critique, bankroll sizing check, and concentration review.`;
             if (typeof window.openTerminalAIWithPrompt === 'function') {
                 window.openTerminalAIWithPrompt(prompt);
             } else {
                 window.location.href = `terminal-ai.html?q=${encodeURIComponent(prompt)}`;
             }
+        }
+
+        function switchTrackerVertical(vertical) {
+            if (!TRACKER_VERTICAL_META[vertical]) vertical = 'all';
+            currentTrackerVertical = vertical;
+
+            const inactiveClass = 'shrink-0 px-3.5 sm:px-4 py-2 rounded-xl font-heading text-[10px] sm:text-[11px] font-black tracking-widest uppercase transition-all duration-300 text-slate-400 hover:text-white border border-transparent focus:outline-none cursor-pointer whitespace-nowrap';
+            Object.keys(TRACKER_VERTICAL_META).forEach((key) => {
+                const btn = document.getElementById(`tracker-tab-${key}`);
+                if (!btn) return;
+                btn.className = key === vertical ? TRACKER_VERTICAL_META[key].activeTabClass : inactiveClass;
+            });
+
+            const scopePill = document.getElementById('tracker-scope-pill');
+            if (scopePill) {
+                scopePill.textContent = TRACKER_VERTICAL_META[vertical].label;
+            }
+
+            renderTrackerFilteredView();
+        }
+
+        function setTrackerTimeframeFilter(timeframe) {
+            const tf = String(timeframe || 'ALL').trim().toUpperCase();
+            currentTrackerTimeframe = (tf === '30D' || tf === '7D') ? tf : 'ALL';
+            ['ALL', '30D', '7D'].forEach((key) => {
+                const btn = document.getElementById(`tracker-timeframe-${key}`);
+                if (!btn) return;
+                btn.className = key === currentTrackerTimeframe
+                    ? 'px-3 py-1 rounded-full font-mono text-[10px] font-black uppercase tracking-widest bg-cyanAccent text-background shadow-[0_0_10px_rgba(6,182,212,0.3)] transition-all cursor-pointer'
+                    : 'px-3 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-white transition-all cursor-pointer';
+            });
+            renderTrackerFilteredView();
+        }
+
+        function setTrackerUnitMode(unitMode) {
+            const mode = String(unitMode || 'USD').trim().toUpperCase() === 'UNITS' ? 'UNITS' : 'USD';
+            currentTrackerUnitMode = mode;
+            const usdBtn = document.getElementById('unit-mode-usd');
+            const unitsBtn = document.getElementById('unit-mode-units');
+            const activeCls = 'px-3 py-1 rounded-full font-mono text-[10px] font-black uppercase tracking-widest bg-emerald-400 text-background shadow-[0_0_10px_rgba(16,185,129,0.3)] transition-all cursor-pointer';
+            const inactiveCls = 'px-3 py-1 rounded-full font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-white transition-all cursor-pointer';
+            if (usdBtn) usdBtn.className = mode === 'USD' ? activeCls : inactiveCls;
+            if (unitsBtn) unitsBtn.className = mode === 'UNITS' ? activeCls : inactiveCls;
+            renderTrackerFilteredView();
+        }
+
+        function updateTrackerKpiDisplay(metrics) {
+            const netEl = document.getElementById('stat-total-ev');
+            const recEl = document.getElementById('tracker-kpi-record');
+            const winEl = document.getElementById('tracker-kpi-winrate');
+            const roiEl = document.getElementById('stat-avg-edge');
+            const totalEl = document.getElementById('stat-total-bets');
+            const loggedSubEl = document.getElementById('tracker-kpi-logged-sub');
+
+            if (netEl) {
+                netEl.innerText = metrics.netPnlDisplay;
+                netEl.classList.remove('text-emerald-400', 'text-rose-400', 'text-white', 'text-slate-300');
+                if (metrics.settledCount === 0) netEl.classList.add('text-slate-300');
+                else if (metrics.activeNet >= 0) netEl.classList.add('text-emerald-400');
+                else netEl.classList.add('text-rose-400');
+            }
+            if (recEl) recEl.innerText = metrics.recordDisplay;
+            if (winEl) {
+                winEl.innerText = metrics.winRateDisplay;
+                winEl.classList.remove('text-emerald-400', 'text-cyanAccent');
+                winEl.classList.add(metrics.winRatePct !== null && metrics.winRatePct >= 52 ? 'text-emerald-400' : 'text-cyanAccent');
+            }
+            if (roiEl) {
+                roiEl.innerText = metrics.roiDisplay;
+                roiEl.classList.remove('text-white', 'text-emerald-400', 'text-rose-400', 'text-slate-400');
+                if (metrics.roiPct === null) roiEl.classList.add('text-slate-400');
+                else if (metrics.roiPct >= 0) roiEl.classList.add('text-emerald-400');
+                else roiEl.classList.add('text-rose-400');
+            }
+            if (totalEl) totalEl.innerText = String(metrics.totalPositions);
+            if (loggedSubEl) {
+                loggedSubEl.innerText = `${metrics.settledCount} settled • ${metrics.openCount} open`;
+            }
+        }
+
+        function renderTrackerEquityCurveCard(metrics) {
+            const dotEl = document.getElementById('tracker-header-dot');
+            const wrapEl = document.getElementById('tracker-equity-chart-wrap');
+            const isPositive = Number(metrics.activeNet || 0) >= 0;
+
+            if (dotEl) {
+                dotEl.className = `w-2 h-2 rounded-full animate-pulse shrink-0 ${
+                    metrics.settledCount === 0
+                        ? 'bg-slate-400'
+                        : (isPositive ? 'bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.85)]' : 'bg-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.85)]')
+                }`;
+            }
+            if (!wrapEl) return;
+
+            if (metrics.settledCount === 0 || metrics.points.length < 2) {
+                const vertLabel = (TRACKER_VERTICAL_META[currentTrackerVertical] || TRACKER_VERTICAL_META.all).label;
+                wrapEl.innerHTML =
+                    `<div class="py-10 px-4 text-center">` +
+                        `<p class="font-mono text-[11px] font-bold uppercase tracking-widest text-slate-400">No settled positions in ${escapeHtml(vertLabel)} (${escapeHtml(currentTrackerTimeframe)})</p>` +
+                        `<p class="font-mono text-[10px] text-slate-500 mt-1">Portfolio Trajectory updates automatically as logged plays are graded WON, LOST, or PUSH.</p>` +
+                    `</div>`;
+                return;
+            }
+
+            const chart = renderTrackerEquitySvgMarkup(metrics);
+            wrapEl.innerHTML =
+                `<div class="w-full relative">` +
+                    chart.svgHtml +
+                    `<div id="tracker-equity-tooltip" class="hidden pointer-events-none absolute top-2 z-30 rounded-xl bg-slate-950/95 border border-cyanAccent/45 px-3 py-2 shadow-xl backdrop-blur-md min-w-[170px] max-w-[240px]"></div>` +
+                `</div>`;
+
+            const svg = document.getElementById('tracker-equity-svg');
+            const overlay = document.getElementById('tracker-hover-overlay');
+            const chLine = document.getElementById('tracker-crosshair-line');
+            const chDot = document.getElementById('tracker-crosshair-dot');
+            const tooltip = document.getElementById('tracker-equity-tooltip');
+            if (!svg || !overlay || !chLine || !chDot || !tooltip || !chart.coords.length) return;
+
+            const showPointAtClientX = (clientX) => {
+                const rect = svg.getBoundingClientRect();
+                if (!rect || rect.width <= 0) return;
+                const svgX = ((clientX - rect.left) / rect.width) * 800;
+
+                let nearest = chart.coords[0];
+                let bestDist = Math.abs(svgX - nearest.x);
+                for (let i = 1; i < chart.coords.length; i++) {
+                    const d = Math.abs(svgX - chart.coords[i].x);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        nearest = chart.coords[i];
+                    }
+                }
+
+                chLine.setAttribute('x1', String(nearest.x));
+                chLine.setAttribute('x2', String(nearest.x));
+                chLine.style.display = 'block';
+                chDot.setAttribute('cx', String(nearest.x));
+                chDot.setAttribute('cy', String(nearest.y));
+                chDot.style.display = 'block';
+
+                const cumPositive = nearest.cumulativeVal >= 0;
+                const deltaStr = nearest.playCount === 0
+                    ? formatTrackerValue(0, currentTrackerUnitMode)
+                    : formatTrackerValue(nearest.deltaVal, currentTrackerUnitMode);
+                const posCaption = nearest.playCount === 0
+                    ? `Baseline (0 / ${metrics.settledCount})`
+                    : `Pos ${nearest.playCount} of ${metrics.settledCount}`;
+
+                tooltip.innerHTML =
+                    `<div class="flex items-center justify-between gap-2 font-mono text-[9px] font-bold uppercase tracking-wider text-slate-400">` +
+                        `<span>${escapeHtml(nearest.fullDateStr)}</span>` +
+                        `<span class="text-cyanAccent">${escapeHtml(posCaption)}</span>` +
+                    `</div>` +
+                    `<div class="font-impact text-lg tracking-wider tabular-nums mt-0.5 ${cumPositive ? 'text-emerald-400' : 'text-rose-400'}">${escapeHtml(formatTrackerValue(nearest.cumulativeVal, currentTrackerUnitMode))}</div>` +
+                    (nearest.playCount > 0
+                        ? `<div class="font-mono text-[9px] text-slate-300 truncate mt-0.5">${escapeHtml(nearest.status)} ${escapeHtml(deltaStr)} • ${escapeHtml(nearest.label)}</div>`
+                        : `<div class="font-mono text-[9px] text-slate-400 mt-0.5">Starting Cumulative Anchor</div>`);
+
+                tooltip.classList.remove('hidden');
+                const pct = (nearest.x / 800) * 100;
+                if (pct > 62) {
+                    tooltip.style.left = 'auto';
+                    tooltip.style.right = `${Math.max(2, 100 - pct + 2).toFixed(1)}%`;
+                } else {
+                    tooltip.style.right = 'auto';
+                    tooltip.style.left = `${Math.max(2, pct + 2).toFixed(1)}%`;
+                }
+            };
+
+            const hideCrosshair = () => {
+                chLine.style.display = 'none';
+                chDot.style.display = 'none';
+                tooltip.classList.add('hidden');
+            };
+
+            overlay.addEventListener('mousemove', (e) => showPointAtClientX(e.clientX));
+            overlay.addEventListener('mouseleave', hideCrosshair);
+            overlay.addEventListener('touchstart', (e) => {
+                if (e.touches && e.touches[0]) showPointAtClientX(e.touches[0].clientX);
+            }, { passive: true });
+            overlay.addEventListener('touchmove', (e) => {
+                if (e.touches && e.touches[0]) showPointAtClientX(e.touches[0].clientX);
+            }, { passive: true });
+        }
+
+        function renderTrackerTableRows(rows, isSandbox) {
+            const tbody = document.getElementById('bet-table-body');
+            if (!tbody) return;
+            trackerPromptRegistry = [];
+
+            if (!Array.isArray(rows) || rows.length === 0) {
+                const vertLabel = (TRACKER_VERTICAL_META[currentTrackerVertical] || TRACKER_VERTICAL_META.all).label;
+                const emptyText = isSandbox
+                    ? `No simulated positions in ${vertLabel}. Switch tabs or log plays from the Live Scoreboard.`
+                    : `No synced plays in ${vertLabel}. Click + LOG PLAY or track picks from the Live Scoreboard.`;
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-12 text-slate-400 font-mono uppercase tracking-widest text-[10px]">${escapeHtml(emptyText)}</td></tr>`;
+                return;
+            }
+
+            if (isSandbox) {
+                const ordered = [...rows].sort((a, b) => Date.parse(b?.created_at || 0) - Date.parse(a?.created_at || 0));
+                tbody.innerHTML = ordered.map((bet, index) => {
+                    const vertKey = normalizeTrackerVertical(bet);
+                    const marketLabel = vertKey === 'dfs_props'
+                        ? 'DFS / PROPS'
+                        : (vertKey === 'predictions' ? 'PREDICTIONS' : (vertKey === 'crypto' ? 'CRYPTO' : 'SPORTS'));
+                    const roiPct = parseFloat(bet.edge_pct) || 0;
+                    const stakeUsd = parseFloat(bet.stake ?? bet.stake_amount) || 0;
+                    const unitDiv = (Number(bet.unit_size) > 0) ? Number(bet.unit_size) : 10;
+                    const simPnlUsd = stakeUsd * (roiPct / 100);
+                    const simPnlDisplay = currentTrackerUnitMode === 'UNITS'
+                        ? formatTrackerValue(simPnlUsd / unitDiv, 'UNITS')
+                        : formatTrackerValue(simPnlUsd, 'USD');
+                    const stakeDisplay = currentTrackerUnitMode === 'UNITS'
+                        ? `${(stakeUsd / unitDiv).toFixed(2)}u`
+                        : `$${stakeUsd.toFixed(2)}`;
+                    const matchLabel = bet.match_name || bet.matchup_or_title || bet.target || `Position #${index + 1}`;
+                    const dateObj = bet.created_at ? new Date(bet.created_at) : new Date();
+                    const dateStr = isNaN(dateObj.getTime())
+                        ? '—'
+                        : dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+                    const safeMatch = escapeHtml(matchLabel);
+
+                    const promptIdx = trackerPromptRegistry.length;
+                    trackerPromptRegistry.push(`Review this simulated position from my Performance Tracker: "${matchLabel}" (Vertical: ${marketLabel}, Stake: ${stakeDisplay}, Implied ROI: +${roiPct.toFixed(2)}%, Simulated PnL: ${simPnlDisplay}). Assess the risk-reward profile and potential blind spots.`);
+
+                    return `
+                        <tr class="border-b border-white/5 hover:bg-white/5 transition-colors group text-xs">
+                            <td class="px-3 py-3 text-slate-400 whitespace-nowrap">${escapeHtml(dateStr)}</td>
+                            <td class="px-3 py-3 font-bold text-white truncate max-w-[260px]" title="${safeMatch}">${safeMatch}</td>
+                            <td class="px-3 py-3 whitespace-nowrap">
+                                ${getVerticalBadgeHtml(vertKey, marketLabel)}
+                                <span class="text-cyanAccent text-[10px] tabular-nums block mt-0.5">+${roiPct.toFixed(2)}% EV</span>
+                            </td>
+                            <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">${escapeHtml(stakeDisplay)}</td>
+                            <td class="px-3 py-3 text-center whitespace-nowrap">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-cyanAccent/10 border border-cyanAccent/30 text-cyanAccent text-[9px] font-black uppercase tracking-widest">SANDBOX</span>
+                            </td>
+                            <td class="px-3 py-3 text-right ${simPnlUsd >= 0 ? 'text-emerald-400' : 'text-rose-400'} font-bold whitespace-nowrap tabular-nums">${escapeHtml(simPnlDisplay)}</td>
+                            <td class="px-3 py-3 text-right whitespace-nowrap">
+                                <button type="button" onclick="launchTrackerRowAi(${promptIdx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyanAccent/10 border border-cyanAccent/30 hover:bg-cyanAccent hover:text-background text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                                    &#9889; Ask AI
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+                return;
+            }
+
+            tbody.innerHTML = rows.map((row) => {
+                const status = String(row.status || 'OPEN').trim().toUpperCase();
+                const dateObj = row.created_at ? new Date(row.created_at) : new Date();
+                const dateStr = isNaN(dateObj.getTime())
+                    ? '—'
+                    : dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+                const matchup = String(row.matchup_or_title || 'Manual Position').trim();
+                const pickSide = String(row.pick_side || '').trim();
+                const vertKey = normalizeTrackerVertical(row);
+                const league = String(row.league_or_sector || (vertKey === 'dfs_props' ? 'DFS / PROPS' : vertKey)).trim().toUpperCase();
+                const oddsDisplay = formatTrackerOdds(row.entry_odds);
+                const stakeUsd = Number(row.stake_amount) || 0;
+                const unitDiv = (Number(row.unit_size) > 0) ? Number(row.unit_size) : 10;
+                const stakeDisplay = currentTrackerUnitMode === 'UNITS'
+                    ? `${(stakeUsd / unitDiv).toFixed(2)}u`
+                    : `$${stakeUsd.toFixed(2)}`;
+                const notes = String(row.notes || '').trim();
+                const rowIdSafe = escapeHtml(String(row.id ?? ''));
+
+                let statusColHtml = '';
+                let pnlColHtml = '<span class="text-slate-500">--</span>';
+
+                if (status === 'OPEN' || status === 'PENDING') {
+                    statusColHtml = `
+                        <div class="inline-flex items-center gap-1" data-open-settle-controls="${rowIdSafe}">
+                            <button type="button" data-settle-id="${rowIdSafe}" data-settle-outcome="WIN" onclick="settleTrackerRow('${rowIdSafe}', 'WIN', this)" class="px-2 py-1 rounded-md bg-neon/15 hover:bg-neon text-neon hover:text-background border border-neon/45 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer">WIN</button>
+                            <button type="button" data-settle-id="${rowIdSafe}" data-settle-outcome="LOSS" onclick="settleTrackerRow('${rowIdSafe}', 'LOSS', this)" class="px-2 py-1 rounded-md bg-redAccent/15 hover:bg-redAccent text-redAccent hover:text-white border border-redAccent/45 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer">LOSS</button>
+                            <button type="button" data-settle-id="${rowIdSafe}" data-settle-outcome="PUSH" onclick="settleTrackerRow('${rowIdSafe}', 'PUSH', this)" class="px-2 py-1 rounded-md bg-slate-500/15 hover:bg-slate-400 text-slate-300 hover:text-background border border-slate-500/40 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer">PUSH</button>
+                            <button type="button" data-delete-id="${rowIdSafe}" onclick="deleteTrackerRow('${rowIdSafe}', this)" title="Delete Open Play" class="px-1.5 py-1 rounded-md bg-white/5 hover:bg-redAccent/25 text-slate-400 hover:text-redAccent border border-white/10 hover:border-redAccent/40 text-[9px] font-black transition-all cursor-pointer">&#10005;</button>
+                        </div>
+                    `;
+                } else if (status === 'WON' || status === 'WIN') {
+                    const pnlVal = Number.isFinite(Number(row.pnl_amount)) ? Number(row.pnl_amount) : calculateSettlementPnl(stakeUsd, row.entry_odds, 'WON');
+                    const displayVal = currentTrackerUnitMode === 'UNITS'
+                        ? (Number.isFinite(Number(row.pnl_units)) ? Number(row.pnl_units) : pnlVal / unitDiv)
+                        : pnlVal;
+                    statusColHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-neon/15 border border-neon/40 text-neon text-[9px] font-black uppercase tracking-widest">WON</span>`;
+                    pnlColHtml = `<span class="text-emerald-400 font-bold">${escapeHtml(formatTrackerValue(displayVal, currentTrackerUnitMode))}</span>`;
+                } else if (status === 'LOST' || status === 'LOSS') {
+                    const pnlVal = Number.isFinite(Number(row.pnl_amount)) ? Number(row.pnl_amount) : -stakeUsd;
+                    const displayVal = currentTrackerUnitMode === 'UNITS'
+                        ? (Number.isFinite(Number(row.pnl_units)) ? Number(row.pnl_units) : pnlVal / unitDiv)
+                        : pnlVal;
+                    statusColHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-redAccent/15 border border-redAccent/40 text-redAccent text-[9px] font-black uppercase tracking-widest">LOST</span>`;
+                    pnlColHtml = `<span class="text-rose-400 font-bold">${escapeHtml(formatTrackerValue(displayVal, currentTrackerUnitMode))}</span>`;
+                } else {
+                    statusColHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-slate-500/15 border border-slate-500/35 text-slate-300 text-[9px] font-black uppercase tracking-widest">${escapeHtml(status)}</span>`;
+                    pnlColHtml = `<span class="text-slate-400 font-bold">${escapeHtml(formatTrackerValue(0, currentTrackerUnitMode))}</span>`;
+                }
+
+                const badgeHtml = vertKey === 'dfs_props'
+                    ? `${getVerticalBadgeHtml('dfs_props', 'DFS / PROPS')}<span class="text-slate-400 text-[9px] font-bold tracking-wider block mt-0.5">${escapeHtml(league)}</span>`
+                    : getVerticalBadgeHtml(vertKey, league);
+
+                const promptIdx = trackerPromptRegistry.length;
+                trackerPromptRegistry.push(
+                    `Review this position from my synced Performance Tracker: ${matchup} — ${pickSide} (${league}, Odds: ${oddsDisplay}, Stake: ${stakeDisplay}, Status: ${status}).${notes ? ` Notes: "${notes}".` : ''} Evaluate the risk-reward profile and hedging options.`
+                );
+
+                return `
+                    <tr data-tracker-row-id="${rowIdSafe}" class="border-b border-white/5 hover:bg-white/5 transition-colors group text-xs">
+                        <td class="px-3 py-3 text-slate-400 whitespace-nowrap">${escapeHtml(dateStr)}</td>
+                        <td class="px-3 py-3 max-w-[260px]" title="${escapeHtml(notes || matchup)}">
+                            <span class="font-bold text-white block truncate">${escapeHtml(pickSide || matchup)}</span>
+                            <span class="text-[10px] text-slate-400 block truncate">${escapeHtml(matchup)}${notes ? ` &bull; ${escapeHtml(notes)}` : ''}</span>
+                        </td>
+                        <td class="px-3 py-3 whitespace-nowrap">
+                            ${badgeHtml}
+                            <span class="text-slate-300 text-[11px] font-bold tabular-nums">${escapeHtml(oddsDisplay)}</span>
+                        </td>
+                        <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums text-white">${escapeHtml(stakeDisplay)}</td>
+                        <td class="px-3 py-3 text-center whitespace-nowrap">${statusColHtml}</td>
+                        <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">${pnlColHtml}</td>
+                        <td class="px-3 py-3 text-right whitespace-nowrap">
+                            <button type="button" onclick="launchTrackerRowAi(${promptIdx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyanAccent/10 border border-cyanAccent/30 hover:bg-cyanAccent hover:text-background text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
+                                &#9889; Ask AI
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderTrackerFilteredView() {
+            const isSandbox = currentPortfolioSummary.mode !== 'synced';
+            const vertRows = filterTrackerRowsByVertical(rawPortfolioRows, currentTrackerVertical);
+            const scopedRows = filterTrackerRowsByTimeframe(vertRows, currentTrackerTimeframe);
+
+            const metrics = buildTrackerPortfolioMetrics(scopedRows, {
+                isSandbox,
+                unitMode: currentTrackerUnitMode,
+                defaultUnitSize: 10
+            });
+
+            currentPortfolioSummary.vertical = currentTrackerVertical;
+            currentPortfolioSummary.timeframe = currentTrackerTimeframe;
+            currentPortfolioSummary.unitMode = currentTrackerUnitMode;
+            currentPortfolioSummary.totalPositions = metrics.totalPositions;
+            currentPortfolioSummary.settledCount = metrics.settledCount;
+            currentPortfolioSummary.openCount = metrics.openCount;
+            currentPortfolioSummary.recordDisplay = metrics.recordDisplay;
+            currentPortfolioSummary.winRateDisplay = metrics.winRateDisplay;
+            currentPortfolioSummary.cumulativePnl = metrics.activeNet;
+            currentPortfolioSummary.cumulativePnlDisplay = metrics.netPnlDisplay;
+            currentPortfolioSummary.avgRoi = metrics.avgRoi;
+            currentPortfolioSummary.roiDisplay = metrics.roiDisplay;
+            currentPortfolioSummary.positions = scopedRows;
+
+            const curveBadge = document.getElementById('curve-source-badge');
+            if (curveBadge) {
+                if (isSandbox && isSamplePreviewMode) {
+                    curveBadge.textContent = 'SAMPLE PORTFOLIO PREVIEW';
+                    curveBadge.classList.remove('hidden');
+                } else {
+                    curveBadge.classList.add('hidden');
+                }
+            }
+
+            updateTrackerKpiDisplay(metrics);
+            renderTrackerEquityCurveCard(metrics);
+            renderTrackerTableRows(scopedRows, isSandbox);
         }
 
         function loadGuestSandboxData() {
@@ -879,20 +1699,17 @@
             }
 
             const usingLocal = localPlays.length > 0;
-            const dataset = usingLocal ? localPlays : SAMPLE_SANDBOX_PLAYS;
+            isSamplePreviewMode = !usingLocal;
+            rawPortfolioRows = usingLocal ? localPlays : SAMPLE_SANDBOX_PLAYS;
 
             const pillBtn = document.getElementById('guest-sandbox-pill');
             const badgeEl = document.getElementById('user-email-display');
-            const curveBadge = document.getElementById('curve-source-badge');
             const helperNote = document.getElementById('sandbox-helper-note');
 
             if (badgeEl) badgeEl.innerText = 'GUEST SANDBOX MODE — SIGN IN TO SYNC ACROSS DEVICES';
             if (pillBtn) {
                 pillBtn.onclick = () => { if (typeof openAuthModal === 'function') openAuthModal('signin'); };
                 pillBtn.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyanAccent/10 border border-cyanAccent/35 hover:border-cyanAccent text-cyanAccent font-mono font-bold text-[10px] uppercase tracking-widest transition-all cursor-pointer';
-            }
-            if (curveBadge) {
-                curveBadge.innerText = usingLocal ? 'LOCAL SANDBOX LOG' : 'SAMPLE PORTFOLIO PREVIEW';
             }
             if (helperNote) {
                 helperNote.innerText = usingLocal
@@ -901,7 +1718,7 @@
             }
 
             currentPortfolioSummary.mode = 'sandbox';
-            processSandboxDashboardData(dataset);
+            renderTrackerFilteredView();
             document.getElementById('loading-state').classList.add('hidden');
             document.getElementById('dashboard-content').classList.remove('hidden');
         }
@@ -919,9 +1736,9 @@
                 } else {
                     isSignedIn = true;
                     userEmail = session.user.email;
+                    isSamplePreviewMode = false;
                     const pillBtn = document.getElementById('guest-sandbox-pill');
                     const badgeEl = document.getElementById('user-email-display');
-                    const curveBadge = document.getElementById('curve-source-badge');
                     const helperNote = document.getElementById('sandbox-helper-note');
 
                     if (badgeEl) badgeEl.innerText = `SYNCED OPERATOR // ${userEmail.split('@')[0].toUpperCase()}`;
@@ -929,7 +1746,6 @@
                         pillBtn.onclick = null;
                         pillBtn.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-neon/10 border border-neon/35 text-neon font-mono font-bold text-[10px] uppercase tracking-widest';
                     }
-                    if (curveBadge) curveBadge.innerText = 'LIVE SYNCED LEDGER';
                     if (helperNote) helperNote.innerText = 'Cloud-synced execution ledger with 1-click manual settlement and automatic PnL updates.';
                     currentPortfolioSummary.mode = 'synced';
                     await fetchSyncedTrackerLedger();
@@ -952,7 +1768,9 @@
                 if (error) throw error;
 
                 syncedRowsCache = Array.isArray(data) ? data : [];
-                processSyncedDashboardData(syncedRowsCache);
+                isSamplePreviewMode = false;
+                rawPortfolioRows = syncedRowsCache;
+                renderTrackerFilteredView();
 
                 document.getElementById('loading-state').classList.add('hidden');
                 document.getElementById('dashboard-content').classList.remove('hidden');
@@ -962,337 +1780,6 @@
                 document.getElementById('loading-state').classList.add('hidden');
                 document.getElementById('dashboard-content').classList.remove('hidden');
             }
-        }
-
-        function updateKpiDisplay(totalPositions, cumulativePnl, avgRoi) {
-            const totalEl = document.getElementById('stat-total-bets');
-            const pnlEl = document.getElementById('stat-total-ev');
-            const roiEl = document.getElementById('stat-avg-edge');
-
-            if (totalEl) totalEl.innerText = String(totalPositions);
-            if (pnlEl) {
-                pnlEl.innerText = formatSignedCurrency(cumulativePnl);
-                pnlEl.classList.remove('text-neon', 'text-redAccent', 'text-white');
-                if (cumulativePnl > 0) pnlEl.classList.add('text-neon');
-                else if (cumulativePnl < 0) pnlEl.classList.add('text-redAccent');
-                else pnlEl.classList.add('text-white');
-            }
-            if (roiEl) {
-                roiEl.innerText = `${avgRoi > 0 ? '+' : ''}${Number(avgRoi || 0).toFixed(2)}%`;
-                roiEl.classList.remove('text-white', 'text-neon', 'text-redAccent');
-                if (avgRoi > 0) roiEl.classList.add('text-neon');
-                else if (avgRoi < 0) roiEl.classList.add('text-redAccent');
-                else roiEl.classList.add('text-white');
-            }
-        }
-
-        function processSyncedDashboardData(rows) {
-            const metrics = computeSyncedTrackerMetrics(rows);
-            trackerPromptRegistry = [];
-
-            currentPortfolioSummary.totalPositions = metrics.totalPositions;
-            currentPortfolioSummary.cumulativePnl = metrics.cumulativePnl;
-            currentPortfolioSummary.avgRoi = metrics.avgRoi;
-            currentPortfolioSummary.positions = rows;
-
-            updateKpiDisplay(metrics.totalPositions, metrics.cumulativePnl, metrics.avgRoi);
-
-            let tableHtml = '';
-            if (rows.length === 0) {
-                tableHtml = `<tr><td colspan="7" class="text-center py-12 text-slate-400 font-mono uppercase tracking-widest text-[10px]">No synced plays logged yet. Click <span class="text-neon font-bold">+ LOG PLAY</span> or track picks from the Live Scoreboard.</td></tr>`;
-            } else {
-                tableHtml = rows.map((row) => {
-                    const status = String(row.status || 'OPEN').trim().toUpperCase();
-                    const dateObj = row.created_at ? new Date(row.created_at) : new Date();
-                    const dateStr = isNaN(dateObj.getTime())
-                        ? '—'
-                        : dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-
-                    const matchup = String(row.matchup_or_title || 'Manual Position').trim();
-                    const pickSide = String(row.pick_side || '').trim();
-                    const league = String(row.league_or_sector || row.vertical || 'SPORTS').trim().toUpperCase();
-                    const verticalLabel = normalizeMarketLabel(row.vertical);
-                    const oddsDisplay = formatTrackerOdds(row.entry_odds);
-                    const stake = Number(row.stake_amount) || 0;
-                    const notes = String(row.notes || '').trim();
-                    const rowIdSafe = escapeHtml(String(row.id ?? ''));
-
-                    let statusColHtml = '';
-                    let pnlColHtml = '<span class="text-slate-500">--</span>';
-
-                    if (status === 'OPEN') {
-                        statusColHtml = `
-                            <div class="inline-flex items-center gap-1" data-open-settle-controls="${rowIdSafe}">
-                                <button type="button" data-settle-id="${rowIdSafe}" data-settle-outcome="WIN" onclick="settleTrackerRow('${rowIdSafe}', 'WIN', this)" class="px-2 py-1 rounded-md bg-neon/15 hover:bg-neon text-neon hover:text-background border border-neon/45 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer">WIN</button>
-                                <button type="button" data-settle-id="${rowIdSafe}" data-settle-outcome="LOSS" onclick="settleTrackerRow('${rowIdSafe}', 'LOSS', this)" class="px-2 py-1 rounded-md bg-redAccent/15 hover:bg-redAccent text-redAccent hover:text-white border border-redAccent/45 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer">LOSS</button>
-                                <button type="button" data-settle-id="${rowIdSafe}" data-settle-outcome="PUSH" onclick="settleTrackerRow('${rowIdSafe}', 'PUSH', this)" class="px-2 py-1 rounded-md bg-slate-500/15 hover:bg-slate-400 text-slate-300 hover:text-background border border-slate-500/40 text-[9px] font-black uppercase tracking-wider transition-all cursor-pointer">PUSH</button>
-                                <button type="button" data-delete-id="${rowIdSafe}" onclick="deleteTrackerRow('${rowIdSafe}', this)" title="Delete Open Play" class="px-1.5 py-1 rounded-md bg-white/5 hover:bg-redAccent/25 text-slate-400 hover:text-redAccent border border-white/10 hover:border-redAccent/40 text-[9px] font-black transition-all cursor-pointer">&#10005;</button>
-                            </div>
-                        `;
-                    } else if (status === 'WON' || status === 'WIN') {
-                        const pnlVal = Number.isFinite(Number(row.pnl_amount)) ? Number(row.pnl_amount) : calculateSettlementPnl(stake, row.entry_odds, 'WON');
-                        statusColHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-neon/15 border border-neon/40 text-neon text-[9px] font-black uppercase tracking-widest">WON</span>`;
-                        pnlColHtml = `<span class="text-neon font-bold">${escapeHtml(formatSignedCurrency(pnlVal))}</span>`;
-                    } else if (status === 'LOST' || status === 'LOSS') {
-                        const pnlVal = Number.isFinite(Number(row.pnl_amount)) ? Number(row.pnl_amount) : -stake;
-                        statusColHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-redAccent/15 border border-redAccent/40 text-redAccent text-[9px] font-black uppercase tracking-widest">LOST</span>`;
-                        pnlColHtml = `<span class="text-redAccent font-bold">${escapeHtml(formatSignedCurrency(pnlVal))}</span>`;
-                    } else {
-                        statusColHtml = `<span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-slate-500/15 border border-slate-500/35 text-slate-300 text-[9px] font-black uppercase tracking-widest">${escapeHtml(status)}</span>`;
-                        pnlColHtml = `<span class="text-slate-400 font-bold">$0.00</span>`;
-                    }
-
-                    const marketColor = verticalLabel === 'PREDICTIONS' ? 'text-[#a855f7]' : verticalLabel === 'CRYPTO' ? 'text-brand' : 'text-cyanAccent';
-                    const promptIdx = trackerPromptRegistry.length;
-                    trackerPromptRegistry.push(
-                        `Review this position from my synced Performance Tracker: ${matchup} — ${pickSide} (${league}, Odds: ${oddsDisplay}, Stake: $${stake.toFixed(2)}, Status: ${status}).${notes ? ` Notes: "${notes}".` : ''} Evaluate the risk-reward profile and hedging options.`
-                    );
-
-                    return `
-                        <tr data-tracker-row-id="${rowIdSafe}" class="border-b border-white/5 hover:bg-white/5 transition-colors group text-xs">
-                            <td class="px-3 py-3 text-slate-400 whitespace-nowrap">${escapeHtml(dateStr)}</td>
-                            <td class="px-3 py-3 max-w-[260px]" title="${escapeHtml(notes || matchup)}">
-                                <span class="font-bold text-white block truncate">${escapeHtml(pickSide || matchup)}</span>
-                                <span class="text-[10px] text-slate-400 block truncate">${escapeHtml(matchup)}${notes ? ` &bull; ${escapeHtml(notes)}` : ''}</span>
-                            </td>
-                            <td class="px-3 py-3 whitespace-nowrap">
-                                <span class="font-black ${marketColor} tracking-widest text-[10px] block">${escapeHtml(league)}</span>
-                                <span class="text-slate-300 text-[11px] font-bold tabular-nums">${escapeHtml(oddsDisplay)}</span>
-                            </td>
-                            <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums text-white">$${stake.toFixed(2)}</td>
-                            <td class="px-3 py-3 text-center whitespace-nowrap">${statusColHtml}</td>
-                            <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">${pnlColHtml}</td>
-                            <td class="px-3 py-3 text-right whitespace-nowrap">
-                                <button type="button" onclick="launchTrackerRowAi(${promptIdx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyanAccent/10 border border-cyanAccent/30 hover:bg-cyanAccent hover:text-background text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
-                                    &#9889; Ask AI
-                                </button>
-                            </td>
-                        </tr>
-                    `;
-                }).join('');
-            }
-
-            document.getElementById('bet-table-body').innerHTML = tableHtml;
-            renderChart(metrics.chartLabels, metrics.chartData, metrics.chartMeta);
-        }
-
-        function processSandboxDashboardData(bets) {
-            let totalBets = bets.length;
-            let cumulativePnl = 0;
-            let cumulativeStake = 0;
-            let totalRoiPct = 0;
-
-            const chartLabels = ['Start'];
-            const chartData = [0];
-            const chartMeta = [{ tradeNum: 0, matchName: 'Initial Baseline', cumulativePnl: 0, roiPct: 0 }];
-
-            trackerPromptRegistry = [];
-            let tableHtml = '';
-
-            bets.forEach((bet, index) => {
-                const roiPct = parseFloat(bet.edge_pct) || 0;
-                const stake = parseFloat(bet.stake) || 0;
-                const simulatedPnl = stake * (roiPct / 100);
-
-                cumulativePnl += simulatedPnl;
-                cumulativeStake += stake;
-                totalRoiPct += roiPct;
-
-                const cumulativeRoi = cumulativeStake > 0 ? (cumulativePnl / cumulativeStake) * 100 : roiPct;
-                const matchLabel = bet.match_name || bet.target || `Position #${index + 1}`;
-                const marketLabel = normalizeMarketLabel(bet.edge_type);
-
-                chartLabels.push(`Pos #${index + 1}`);
-                chartData.push(parseFloat(cumulativePnl.toFixed(2)));
-                chartMeta.push({
-                    tradeNum: index + 1,
-                    matchName: matchLabel,
-                    cumulativePnl: cumulativePnl,
-                    roiPct: cumulativeRoi
-                });
-
-                const dateObj = bet.created_at ? new Date(bet.created_at) : new Date();
-                const date = dateObj.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-                const marketColor = marketLabel === 'PREDICTIONS' ? 'text-[#a855f7]' : 'text-neon';
-                const safeMatch = escapeHtml(matchLabel);
-
-                const promptIdx = trackerPromptRegistry.length;
-                trackerPromptRegistry.push(`Review this simulated position from my Performance Tracker: "${matchLabel}" (Market: ${marketLabel}, Stake: $${stake.toFixed(2)}, Implied ROI: +${roiPct.toFixed(2)}%, Simulated PnL: +$${simulatedPnl.toFixed(2)}). Assess the risk-reward profile and potential blind spots.`);
-
-                tableHtml = `
-                    <tr class="border-b border-white/5 hover:bg-white/5 transition-colors group text-xs">
-                        <td class="px-3 py-3 text-slate-400 whitespace-nowrap">${escapeHtml(date)}</td>
-                        <td class="px-3 py-3 font-bold text-white truncate max-w-[260px]" title="${safeMatch}">${safeMatch}</td>
-                        <td class="px-3 py-3 whitespace-nowrap">
-                            <span class="font-black ${marketColor} tracking-widest text-[10px] block">${escapeHtml(marketLabel)}</span>
-                            <span class="text-cyanAccent text-[10px] tabular-nums">+${roiPct.toFixed(2)}% EV</span>
-                        </td>
-                        <td class="px-3 py-3 text-right whitespace-nowrap tabular-nums">$${stake.toFixed(2)}</td>
-                        <td class="px-3 py-3 text-center whitespace-nowrap">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-cyanAccent/10 border border-cyanAccent/30 text-cyanAccent text-[9px] font-black uppercase tracking-widest">SANDBOX</span>
-                        </td>
-                        <td class="px-3 py-3 text-right text-neon font-bold whitespace-nowrap tabular-nums">+$${simulatedPnl.toFixed(2)}</td>
-                        <td class="px-3 py-3 text-right whitespace-nowrap">
-                            <button type="button" onclick="launchTrackerRowAi(${promptIdx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyanAccent/10 border border-cyanAccent/30 hover:bg-cyanAccent hover:text-background text-cyanAccent font-mono text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap">
-                                &#9889; Ask AI
-                            </button>
-                        </td>
-                    </tr>
-                ` + tableHtml;
-            });
-
-            const avgRoi = totalBets > 0 ? (totalRoiPct / totalBets) : 0;
-
-            currentPortfolioSummary.totalPositions = totalBets;
-            currentPortfolioSummary.cumulativePnl = cumulativePnl;
-            currentPortfolioSummary.avgRoi = avgRoi;
-            currentPortfolioSummary.positions = bets;
-
-            updateKpiDisplay(totalBets, cumulativePnl, avgRoi);
-
-            if (totalBets === 0) {
-                tableHtml = `<tr><td colspan="7" class="text-center py-10 text-slate-500 font-mono uppercase tracking-widest text-[10px]">No positions logged yet. Open Live Scoreboard to track your first market.</td></tr>`;
-            }
-            document.getElementById('bet-table-body').innerHTML = tableHtml;
-
-            renderChart(chartLabels, chartData, chartMeta);
-        }
-
-        function renderChart(labels, data, meta) {
-            const canvas = document.getElementById('plChart');
-            if (!canvas) return;
-            const ctx = canvas.getContext('2d');
-
-            const lastVal = data.length > 0 ? data[data.length - 1] : 0;
-            const isNegative = lastVal < 0;
-            const strokeColor = isNegative ? '#ef4444' : '#39FF14';
-
-            const chartHeight = canvas.parentElement?.clientHeight || 360;
-            const gradient = ctx.createLinearGradient(0, 0, 0, chartHeight);
-            if (isNegative) {
-                gradient.addColorStop(0, 'rgba(239, 68, 68, 0.28)');
-                gradient.addColorStop(0.65, 'rgba(239, 68, 68, 0.08)');
-                gradient.addColorStop(1, 'rgba(239, 68, 68, 0.0)');
-            } else {
-                gradient.addColorStop(0, 'rgba(57, 255, 20, 0.32)');
-                gradient.addColorStop(0.65, 'rgba(6, 182, 212, 0.08)');
-                gradient.addColorStop(1, 'rgba(6, 182, 212, 0.0)');
-            }
-
-            if (plChartInstance) {
-                plChartInstance.destroy();
-            }
-
-            const neonGlowPlugin = {
-                id: 'neonGlow',
-                beforeDatasetsDraw(chart) {
-                    const c = chart.ctx;
-                    c.save();
-                    c.shadowColor = isNegative ? 'rgba(239, 68, 68, 0.55)' : 'rgba(57, 255, 20, 0.6)';
-                    c.shadowBlur = 14;
-                    c.shadowOffsetX = 0;
-                    c.shadowOffsetY = 0;
-                },
-                afterDatasetsDraw(chart) {
-                    chart.ctx.restore();
-                }
-            };
-
-            plChartInstance = new Chart(ctx, {
-                type: 'line',
-                plugins: [neonGlowPlugin],
-                data: {
-                    labels: labels,
-                    datasets: [{
-                        label: 'Cumulative PnL ($)',
-                        data: data,
-                        borderColor: strokeColor,
-                        backgroundColor: gradient,
-                        borderWidth: 2.5,
-                        pointBackgroundColor: '#020617',
-                        pointBorderColor: strokeColor,
-                        pointBorderWidth: 2,
-                        pointRadius: 4,
-                        pointHoverRadius: 7,
-                        pointHoverBackgroundColor: strokeColor,
-                        pointHoverBorderColor: '#ffffff',
-                        pointHoverBorderWidth: 2,
-                        fill: true,
-                        tension: 0.35
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            backgroundColor: 'rgba(11, 17, 32, 0.96)',
-                            titleColor: '#06b6d4',
-                            titleFont: { family: 'Space Mono', weight: 'bold', size: 11 },
-                            bodyColor: strokeColor,
-                            bodyFont: { family: 'Space Mono', weight: 'bold', size: 12 },
-                            borderColor: isNegative ? 'rgba(239, 68, 68, 0.35)' : 'rgba(57, 255, 20, 0.35)',
-                            borderWidth: 1,
-                            padding: 12,
-                            displayColors: false,
-                            callbacks: {
-                                title: function(items) {
-                                    const idx = items[0]?.dataIndex ?? 0;
-                                    const info = meta && meta[idx] ? meta[idx] : null;
-                                    if (!info || info.tradeNum === 0) return 'POSITION #0 // BASELINE';
-                                    return `SETTLED #${info.tradeNum} // ${String(info.matchName).toUpperCase().slice(0, 30)}`;
-                                },
-                                label: function(context) {
-                                    const idx = context.dataIndex ?? 0;
-                                    const info = meta && meta[idx] ? meta[idx] : null;
-                                    const pnlVal = formatSignedCurrency(context.parsed.y || 0);
-                                    const roiNum = info ? Number(info.roiPct || 0) : 0;
-                                    const roiStr = `${roiNum > 0 ? '+' : ''}${roiNum.toFixed(2)}%`;
-                                    return [
-                                        `CUMULATIVE PNL: ${pnlVal}`,
-                                        `REALIZED ROI:   ${roiStr}`
-                                    ];
-                                }
-                            }
-                        }
-                    },
-                    scales: {
-                        x: {
-                            border: { display: false },
-                            grid: {
-                                color: 'rgba(255, 255, 255, 0.06)',
-                                tickBorderDash: [4, 4]
-                            },
-                            ticks: {
-                                color: '#64748b',
-                                font: { family: 'Space Mono', size: 10 },
-                                maxRotation: 0,
-                                autoSkip: true,
-                                maxTicksLimit: 8
-                            }
-                        },
-                        y: {
-                            border: { display: false, dash: [4, 4] },
-                            grid: {
-                                color: 'rgba(255, 255, 255, 0.06)'
-                            },
-                            ticks: {
-                                color: '#64748b',
-                                font: { family: 'Space Mono', size: 10 },
-                                callback: function(value) {
-                                    const n = Number(value);
-                                    return `${n < 0 ? '-' : ''}$${Math.abs(n).toFixed(0)}`;
-                                }
-                            }
-                        }
-                    },
-                    interaction: {
-                        intersect: false,
-                        mode: 'index',
-                    },
-                }
-            });
         }
 
         window.addEventListener('DOMContentLoaded', () => {
