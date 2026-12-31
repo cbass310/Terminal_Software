@@ -2164,6 +2164,32 @@
             html[data-theme="light"] #btn-save-cheat-sheet:hover {
                 background-color: #0284c7 !important;
             }
+            html[data-theme="light"] #compare-matchup-edges-card {
+                background-color: #ffffff !important;
+                border-color: #cbd5e1 !important;
+                box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06) !important;
+            }
+            html[data-theme="light"] .fo-edge-card {
+                background-color: #f8fafc !important;
+                border-color: #cbd5e1 !important;
+            }
+            html[data-theme="light"] .fo-edge-card-title {
+                color: #0f172a !important;
+            }
+            html[data-theme="light"] .fo-edge-ranks {
+                color: #0369a1 !important;
+            }
+            html[data-theme="light"] .fo-edge-values {
+                color: #475569 !important;
+            }
+            html[data-theme="light"] #compare-top-edges-ai-link {
+                background-color: #f0f9ff !important;
+                border-color: #0284c7 !important;
+                color: #0369a1 !important;
+            }
+            html[data-theme="light"] #compare-top-edges-ai-link:hover {
+                background-color: #e0f2fe !important;
+            }
         `;
         document.head.appendChild(styleEl);
     }
@@ -4194,6 +4220,9 @@
                     '<!-- 3A. Player Prop Cheat Sheet & 1-Click PNG Export -->' +
                     '<div id="compare-cheat-sheet-slot"></div>' +
 
+                    '<!-- 3A-2. Top Matchup Edges Rank-Gap Engine -->' +
+                    '<div id="compare-matchup-edges-slot"></div>' +
+
                     '<!-- 3B. Quant Matchup Simulator -->' +
                     '<div id="compare-simulator-slot"></div>' +
 
@@ -4500,6 +4529,7 @@
         });
 
         renderComparatorCheatSheet(teamA, teamB, liveMatchup);
+        renderComparatorTopEdges(teamA, teamB);
         renderComparatorSimulator(teamA, teamB, liveMatchup);
     }
 
@@ -4952,6 +4982,465 @@
                 }
             });
         });
+    }
+
+    function parseFiniteMetric(val, positiveOnly) {
+        if (val === null || val === undefined || val === '' || val === '—') return null;
+        const num = Number(val);
+        if (!Number.isFinite(num)) return null;
+        if (positiveOnly && num <= 0) return null;
+        return num;
+    }
+
+    function parseRecordWinPct(recordStr) {
+        if (!recordStr || recordStr === '—') return null;
+        const parts = String(recordStr).trim().split('-').map(function (n) { return Number(n); });
+        if (parts.length < 2 || parts.some(function (n) { return !Number.isFinite(n) || n < 0; })) return null;
+        const total = parts.reduce(function (acc, n) { return acc + n; }, 0);
+        if (total <= 0) return null;
+        return parts[0] / total;
+    }
+
+    function extractTeamRankingMetrics(team, league) {
+        const lg = (league === 'nfl' || league === 'nhl' || league === 'ncaab') ? league : 'nba';
+        const km = parseKeyMetricsData(Object.assign({}, team, { league: lg }));
+        const splits = km.splits || {};
+
+        if (lg === 'nhl') {
+            return {
+                off: parseFiniteMetric(splits.gf_per_game !== '—' ? splits.gf_per_game : (team && team.gf_per_game), true),
+                def: parseFiniteMetric(splits.ga_per_game !== '—' ? splits.ga_per_game : (team && team.ga_per_game), true),
+                net: parseFiniteMetric(splits.goal_diff_num !== null && splits.goal_diff_num !== undefined ? splits.goal_diff_num : (team && team.goal_diff), false),
+                win_pct: parseFiniteMetric(team && (team.point_pct !== undefined && team.point_pct !== null ? team.point_pct : team.win_pct), false),
+                home_pct: parseRecordWinPct(splits.home_record),
+                away_pct: parseRecordWinPct(splits.away_record),
+                pace: null
+            };
+        }
+
+        if (lg === 'nfl') {
+            return {
+                off: parseFiniteMetric(splits.ppg !== '—' ? splits.ppg : (team && team.ppg), true),
+                def: parseFiniteMetric(splits.opp_ppg !== '—' ? splits.opp_ppg : (team && team.opp_ppg), true),
+                net: parseFiniteMetric(splits.point_diff_num !== null && splits.point_diff_num !== undefined ? splits.point_diff_num : (team && team.point_diff), false),
+                win_pct: parseFiniteMetric(team && team.win_pct, false),
+                home_pct: parseRecordWinPct(splits.home_record),
+                away_pct: parseRecordWinPct(splits.away_record),
+                pace: null
+            };
+        }
+
+        if (lg === 'ncaab') {
+            return {
+                off: parseFiniteMetric(splits.ppg !== '—' ? splits.ppg : (team && team.off_rating), true),
+                def: parseFiniteMetric(splits.opp_ppg !== '—' ? splits.opp_ppg : (team && team.def_rating), true),
+                net: parseFiniteMetric(splits.margin_num !== null && splits.margin_num !== undefined ? splits.margin_num : (team && team.net_rating), false),
+                win_pct: parseFiniteMetric(team && team.win_pct, false),
+                home_pct: parseRecordWinPct(splits.home_record),
+                away_pct: parseRecordWinPct(splits.away_record),
+                pace: parseFiniteMetric(splits.pace, true)
+            };
+        }
+
+        return {
+            off: parseFiniteMetric(splits.off_rtg !== '—' ? splits.off_rtg : (team && team.off_rating), true),
+            def: parseFiniteMetric(splits.def_rtg !== '—' ? splits.def_rtg : (team && team.def_rating), true),
+            net: parseFiniteMetric(splits.net_rtg_num !== null && splits.net_rtg_num !== undefined ? splits.net_rtg_num : (team && team.net_rating), false),
+            win_pct: parseFiniteMetric(team && team.win_pct, false),
+            home_pct: parseRecordWinPct(splits.home_record),
+            away_pct: parseRecordWinPct(splits.away_record),
+            pace: parseFiniteMetric(splits.pace, true)
+        };
+    }
+
+    function getLeagueRankMetricLabels(league) {
+        const lg = (league === 'nfl' || league === 'nhl' || league === 'ncaab') ? league : 'nba';
+        if (lg === 'nhl') {
+            return {
+                offLabel: 'Goals/G',
+                defLabel: 'GA/G',
+                netLabel: 'Goal Diff',
+                homeLabel: 'Home Ice',
+                fmtOff: function (v) { return v.toFixed(2); },
+                fmtDef: function (v) { return v.toFixed(2); },
+                fmtNet: function (v) { return (v >= 0 ? '+' : '') + Math.round(v); }
+            };
+        }
+        if (lg === 'nfl') {
+            return {
+                offLabel: 'PPG',
+                defLabel: 'Opp PPG',
+                netLabel: 'Point Diff',
+                homeLabel: 'Home Field',
+                fmtOff: function (v) { return v.toFixed(1); },
+                fmtDef: function (v) { return v.toFixed(1); },
+                fmtNet: function (v) { return (v >= 0 ? '+' : '') + Math.round(v); }
+            };
+        }
+        if (lg === 'ncaab') {
+            return {
+                offLabel: 'PPG',
+                defLabel: 'Opp PPG',
+                netLabel: 'Eff. Margin',
+                homeLabel: 'Home Court',
+                fmtOff: function (v) { return v.toFixed(1); },
+                fmtDef: function (v) { return v.toFixed(1); },
+                fmtNet: function (v) { return (v >= 0 ? '+' : '') + v.toFixed(1); }
+            };
+        }
+        return {
+            offLabel: 'Off Rtg',
+            defLabel: 'Def Rtg',
+            netLabel: 'Net Rating',
+            homeLabel: 'Home Court',
+            fmtOff: function (v) { return v.toFixed(1); },
+            fmtDef: function (v) { return v.toFixed(1); },
+            fmtNet: function (v) { return (v >= 0 ? '+' : '') + v.toFixed(1); }
+        };
+    }
+
+    function computeLeagueRankings(teamsList, league) {
+        const lg = (league === 'nfl' || league === 'nhl' || league === 'ncaab') ? league : 'nba';
+        const list = Array.isArray(teamsList) ? teamsList : [];
+        const byAbbr = {};
+        const counts = {};
+        const metricSpecs = [
+            { key: 'off', lowerBetter: false },
+            { key: 'def', lowerBetter: true },
+            { key: 'net', lowerBetter: false },
+            { key: 'win_pct', lowerBetter: false },
+            { key: 'home_pct', lowerBetter: false },
+            { key: 'away_pct', lowerBetter: false },
+            { key: 'pace', lowerBetter: false }
+        ];
+
+        const extractedList = list.map(function (t) {
+            const abbr = String((t && t.team_abbr) || '').trim().toUpperCase();
+            const vals = extractTeamRankingMetrics(t, lg);
+            if (abbr) {
+                byAbbr[abbr] = { ranks: {}, values: vals };
+            }
+            return { abbr: abbr, vals: vals };
+        }).filter(function (entry) { return Boolean(entry.abbr); });
+
+        metricSpecs.forEach(function (spec) {
+            const valid = extractedList
+                .filter(function (item) {
+                    const v = item.vals[spec.key];
+                    return v !== null && v !== undefined && Number.isFinite(v);
+                })
+                .map(function (item) {
+                    return { abbr: item.abbr, val: item.vals[spec.key] };
+                });
+
+            if (valid.length < 2) {
+                counts[spec.key] = valid.length;
+                return;
+            }
+
+            valid.sort(function (a, b) {
+                return spec.lowerBetter ? (a.val - b.val) : (b.val - a.val);
+            });
+
+            counts[spec.key] = valid.length;
+            let currentRank = 1;
+            for (let i = 0; i < valid.length; i++) {
+                if (i > 0 && Math.abs(valid[i].val - valid[i - 1].val) > 1e-9) {
+                    currentRank = i + 1;
+                }
+                if (byAbbr[valid[i].abbr]) {
+                    byAbbr[valid[i].abbr].ranks[spec.key] = currentRank;
+                }
+            }
+        });
+
+        return {
+            league: lg,
+            totalTeams: extractedList.length,
+            counts: counts,
+            byAbbr: byAbbr
+        };
+    }
+
+    function classifyMatchupEdgeTier(absGap, favoredRole, isTightSlate) {
+        const gapVal = Number.isFinite(Number(absGap)) ? Math.abs(Math.round(Number(absGap))) : 0;
+        const tightNote = isTightSlate ? (gapVal === 0 ? 'EVEN MATCHUP' : 'SLIGHT EDGE') : '';
+        if (gapVal >= 15) {
+            const isDef = favoredRole === 'def';
+            return {
+                tier: 'strong',
+                badgeText: isDef ? '▲ STRONG DEFENSIVE EDGE' : '▲ STRONG OFFENSIVE EDGE',
+                badgeClass: 'bg-emerald-500/15 border-emerald-400/50 text-emerald-300',
+                gapClass: 'text-emerald-300 border-emerald-400/40 bg-emerald-500/10',
+                tightNote: tightNote
+            };
+        }
+        if (gapVal >= 8) {
+            return {
+                tier: 'moderate',
+                badgeText: '▲ MODERATE EDGE',
+                badgeClass: 'bg-cyanAccent/15 border-cyanAccent/50 text-cyanAccent',
+                gapClass: 'text-cyanAccent border-cyanAccent/40 bg-cyanAccent/10',
+                tightNote: tightNote
+            };
+        }
+        return {
+            tier: 'tight',
+            badgeText: '• TIGHT MATCHUP',
+            badgeClass: 'bg-slate-500/15 border-slate-400/40 text-slate-300',
+            gapClass: 'text-slate-300 border-slate-400/35 bg-slate-500/10',
+            tightNote: tightNote || (gapVal === 0 ? 'EVEN MATCHUP' : 'SLIGHT EDGE')
+        };
+    }
+
+    function computeTopMatchupEdges(teamA, teamB, leagueTeams, league) {
+        const lg = (league || (teamA && teamA.league) || 'nba').toLowerCase();
+        const pool = (Array.isArray(leagueTeams) && leagueTeams.length > 0)
+            ? leagueTeams
+            : [teamA, teamB].filter(Boolean);
+        const rankings = computeLeagueRankings(pool, lg);
+        if (!teamA || !teamB || teamA.team_abbr === teamB.team_abbr) {
+            return { league: lg, totalTeams: rankings.totalTeams, edges: [], isTightSlate: true };
+        }
+
+        const abbrA = String(teamA.team_abbr || '').toUpperCase();
+        const abbrB = String(teamB.team_abbr || '').toUpperCase();
+        const entryA = rankings.byAbbr[abbrA];
+        const entryB = rankings.byAbbr[abbrB];
+        if (!entryA || !entryB) {
+            return { league: lg, totalTeams: rankings.totalTeams, edges: [], isTightSlate: true };
+        }
+
+        const rA = entryA.ranks || {};
+        const vA = entryA.values || {};
+        const rB = entryB.ranks || {};
+        const vB = entryB.values || {};
+        const labels = getLeagueRankMetricLabels(lg);
+        const candidates = [];
+
+        function pushCandidate(spec) {
+            if (!Number.isFinite(spec.leftRank) || !Number.isFinite(spec.rightRank)) return;
+            const rawGap = spec.rightRank - spec.leftRank;
+            const absGap = Math.abs(rawGap);
+            candidates.push({
+                id: spec.id,
+                priority: spec.priority,
+                headline: spec.headline,
+                leftRank: spec.leftRank,
+                rightRank: spec.rightRank,
+                absGap: absGap,
+                favoredTeam: rawGap > 0 ? spec.leftFavorsTeam : (rawGap < 0 ? spec.rightFavorsTeam : 'EVEN'),
+                favoredRole: spec.resolveRole(rawGap),
+                metricReadout: spec.metricReadout
+            });
+        }
+
+        if (Number.isFinite(rA.off) && Number.isFinite(rB.def)) {
+            pushCandidate({
+                id: 'a_off_vs_b_def',
+                priority: 1,
+                headline: abbrA + ' Offense vs. ' + abbrB + ' Defense',
+                leftRank: rA.off,
+                rightRank: rB.def,
+                leftFavorsTeam: abbrA,
+                rightFavorsTeam: abbrB,
+                resolveRole: function (rawGap) { return rawGap >= 0 ? 'off' : 'def'; },
+                metricReadout: labels.fmtOff(vA.off) + ' ' + labels.offLabel + ' vs ' + labels.fmtDef(vB.def) + ' ' + labels.defLabel
+            });
+        }
+
+        if (Number.isFinite(rB.off) && Number.isFinite(rA.def)) {
+            pushCandidate({
+                id: 'b_off_vs_a_def',
+                priority: 2,
+                headline: abbrB + ' Offense vs. ' + abbrA + ' Defense',
+                leftRank: rB.off,
+                rightRank: rA.def,
+                leftFavorsTeam: abbrB,
+                rightFavorsTeam: abbrA,
+                resolveRole: function (rawGap) { return rawGap >= 0 ? 'off' : 'def'; },
+                metricReadout: labels.fmtOff(vB.off) + ' ' + labels.offLabel + ' vs ' + labels.fmtDef(vA.def) + ' ' + labels.defLabel
+            });
+        }
+
+        if (Number.isFinite(rA.net) && Number.isFinite(rB.net)) {
+            pushCandidate({
+                id: 'net_efficiency',
+                priority: 3,
+                headline: abbrA + ' ' + labels.netLabel + ' vs. ' + abbrB,
+                leftRank: rA.net,
+                rightRank: rB.net,
+                leftFavorsTeam: abbrA,
+                rightFavorsTeam: abbrB,
+                resolveRole: function (rawGap) {
+                    const favRanks = rawGap >= 0 ? rA : rB;
+                    return (Number.isFinite(favRanks.def) && Number.isFinite(favRanks.off) && favRanks.def < favRanks.off) ? 'def' : 'off';
+                },
+                metricReadout: labels.fmtNet(vA.net) + ' vs ' + labels.fmtNet(vB.net) + ' ' + labels.netLabel
+            });
+        }
+
+        if (Number.isFinite(rA.away_pct) && Number.isFinite(rB.home_pct)) {
+            pushCandidate({
+                id: 'away_vs_home',
+                priority: 4,
+                headline: abbrA + ' Road Form vs. ' + abbrB + ' ' + labels.homeLabel,
+                leftRank: rA.away_pct,
+                rightRank: rB.home_pct,
+                leftFavorsTeam: abbrA,
+                rightFavorsTeam: abbrB,
+                resolveRole: function (rawGap) {
+                    const favRanks = rawGap >= 0 ? rA : rB;
+                    return (Number.isFinite(favRanks.def) && Number.isFinite(favRanks.off) && favRanks.def < favRanks.off) ? 'def' : 'off';
+                },
+                metricReadout: (vA.away_pct * 100).toFixed(0) + '% Road vs ' + (vB.home_pct * 100).toFixed(0) + '% Home'
+            });
+        }
+
+        if (Number.isFinite(rA.win_pct) && Number.isFinite(rB.win_pct)) {
+            pushCandidate({
+                id: 'win_pct',
+                priority: 5,
+                headline: abbrA + ' Win% vs. ' + abbrB + ' Win%',
+                leftRank: rA.win_pct,
+                rightRank: rB.win_pct,
+                leftFavorsTeam: abbrA,
+                rightFavorsTeam: abbrB,
+                resolveRole: function () { return 'off'; },
+                metricReadout: (vA.win_pct * 100).toFixed(1) + '% vs ' + (vB.win_pct * 100).toFixed(1) + '%'
+            });
+        }
+
+        candidates.sort(function (x, y) {
+            if (y.absGap !== x.absGap) return y.absGap - x.absGap;
+            return x.priority - y.priority;
+        });
+
+        const hasBigGap = candidates.some(function (c) { return c.absGap >= 10; });
+        const isTightSlate = !hasBigGap;
+        let selected;
+        if (hasBigGap) {
+            const bigCount = candidates.filter(function (c) { return c.absGap >= 10; }).length;
+            const takeCount = Math.min(4, Math.max(3, bigCount));
+            selected = candidates.slice(0, takeCount);
+        } else {
+            selected = candidates.slice(0, Math.min(3, candidates.length));
+        }
+
+        const edges = selected.map(function (c) {
+            const tierInfo = classifyMatchupEdgeTier(c.absGap, c.favoredRole, isTightSlate);
+            return Object.assign({}, c, tierInfo);
+        });
+
+        return {
+            league: lg,
+            totalTeams: rankings.totalTeams,
+            isTightSlate: isTightSlate,
+            edges: edges
+        };
+    }
+
+    function buildTopEdgesAiHref(teamA, teamB, edgesResult, league, pathname) {
+        const lg = String(league || (teamA && teamA.league) || activeLeague || 'nba').toUpperCase();
+        const nameA = teamA && teamA.team_name ? teamA.team_name : (teamA && teamA.team_abbr ? teamA.team_abbr : 'Team A');
+        const nameB = teamB && teamB.team_name ? teamB.team_name : (teamB && teamB.team_abbr ? teamB.team_abbr : 'Team B');
+        const abbrA = teamA && teamA.team_abbr ? teamA.team_abbr : '';
+        const abbrB = teamB && teamB.team_abbr ? teamB.team_abbr : '';
+        const edges = edgesResult && Array.isArray(edgesResult.edges) ? edgesResult.edges : [];
+        const edgeSummary = edges.slice(0, 3).map(function (e) {
+            return e.headline + ' (#' + e.leftRank + ' vs #' + e.rightRank + ', GAP ' + e.absGap + ')';
+        }).join('; ');
+
+        const promptText = edgeSummary
+            ? 'Break down the key ' + lg + ' matchup edges between ' + nameA + ' (' + abbrA + ') and ' + nameB + ' (' + abbrB + '): ' + edgeSummary + '.'
+            : 'Break down the key ' + lg + ' matchup edges between ' + nameA + ' (' + abbrA + ') and ' + nameB + ' (' + abbrB + ').';
+
+        let pathPrefix = 'terminal-ai.html';
+        try {
+            const curPath = pathname !== undefined ? String(pathname) : (typeof window !== 'undefined' && window.location ? window.location.pathname : '');
+            if (curPath.includes('/nba/')) {
+                pathPrefix = '../terminal-ai.html';
+            }
+        } catch (_e) {}
+
+        const qs = new URLSearchParams({ q: promptText }).toString();
+        return pathPrefix + '?' + qs;
+    }
+
+    function renderComparatorTopEdges(teamA, teamB) {
+        const slot = document.getElementById('compare-matchup-edges-slot');
+        if (!slot) return;
+
+        const lg = (teamA && teamA.league) || activeLeague || 'nba';
+        const pool = (Array.isArray(teamsByLeague[lg]) && teamsByLeague[lg].length > 0)
+            ? teamsByLeague[lg]
+            : allTeams;
+
+        if (!teamA || !teamB || teamA.team_abbr === teamB.team_abbr) {
+            slot.innerHTML =
+                '<div id="compare-matchup-edges-card" class="bg-black/45 border border-cyanAccent/30 rounded-2xl p-4 sm:p-5">' +
+                    '<div class="font-mono text-[10px] font-bold uppercase tracking-widest text-cyanAccent mb-1">TOP MATCHUP EDGES</div>' +
+                    '<div class="font-mono text-xs text-slate-400">Select two distinct teams above to compute live league-wide rank gaps.</div>' +
+                '</div>';
+            return;
+        }
+
+        const result = computeTopMatchupEdges(teamA, teamB, pool, lg);
+        const aiHref = buildTopEdgesAiHref(teamA, teamB, result, lg);
+        const edges = result.edges || [];
+
+        const cardsHtml = edges.length > 0
+            ? '<div class="grid grid-cols-1 ' + (edges.length >= 4 ? 'sm:grid-cols-2' : 'md:grid-cols-3') + ' gap-2.5">' +
+                edges.map(function (edge) {
+                    const favoredLabel = edge.favoredTeam && edge.favoredTeam !== 'EVEN'
+                        ? '<span class="font-mono text-[9px] font-black uppercase tracking-wider text-slate-300">EDGE: <span class="text-white">' + escapeHtml(edge.favoredTeam) + '</span></span>'
+                        : '<span class="font-mono text-[9px] font-black uppercase tracking-wider text-slate-400">DEADLOCK</span>';
+                    const tightTagHtml = edge.tightNote
+                        ? '<span class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[8px] font-bold uppercase tracking-wider text-slate-300">' + escapeHtml(edge.tightNote) + '</span>'
+                        : '';
+
+                    return (
+                        '<div class="fo-edge-card rounded-xl bg-black/55 border border-white/10 p-3 flex flex-col justify-between gap-2 min-w-0">' +
+                            '<div class="space-y-1 min-w-0">' +
+                                '<div class="flex items-center justify-between gap-2">' +
+                                    '<span class="px-2 py-0.5 rounded-md border font-mono text-[9px] font-black uppercase tracking-wider truncate ' + edge.badgeClass + '">' + escapeHtml(edge.badgeText) + '</span>' +
+                                    tightTagHtml +
+                                '</div>' +
+                                '<div class="fo-edge-card-title font-heading font-black text-xs sm:text-[13px] text-white leading-snug pt-0.5">' + escapeHtml(edge.headline) + '</div>' +
+                            '</div>' +
+                            '<div class="pt-1.5 border-t border-white/10 space-y-1">' +
+                                '<div class="flex items-center justify-between gap-2">' +
+                                    '<span class="fo-edge-ranks font-mono text-[11px] font-black text-cyanAccent tabular-nums">#' + edge.leftRank + ' vs. #' + edge.rightRank + ' • GAP ' + edge.absGap + '</span>' +
+                                    favoredLabel +
+                                '</div>' +
+                                (edge.metricReadout
+                                    ? '<div class="fo-edge-values font-mono text-[10px] text-slate-400 truncate tabular-nums">' + escapeHtml(edge.metricReadout) + '</div>'
+                                    : '') +
+                            '</div>' +
+                        '</div>'
+                    );
+                }).join('') +
+              '</div>'
+            : '<div class="font-mono text-xs text-slate-400 py-2">Awaiting full league efficiency sync to compute rank mismatches.</div>';
+
+        const countTag = result.totalTeams > 0
+            ? '<span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[9px] text-slate-400 uppercase tabular-nums">RANKED ACROSS ' + result.totalTeams + ' ' + escapeHtml(lg.toUpperCase()) + ' TEAMS</span>'
+            : '';
+
+        slot.innerHTML =
+            '<div id="compare-matchup-edges-card" class="bg-black/45 border border-cyanAccent/30 rounded-2xl p-4 sm:p-5 space-y-3 shadow-[0_0_24px_rgba(6,182,212,0.12)]">' +
+                '<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-2.5 border-b border-white/10">' +
+                    '<div class="flex flex-wrap items-center gap-2 min-w-0">' +
+                        '<span class="w-2 h-2 rounded-full bg-cyanAccent animate-pulse shrink-0"></span>' +
+                        '<h3 class="font-heading font-extrabold text-xs uppercase tracking-widest text-white">TOP MATCHUP EDGES</h3>' +
+                        countTag +
+                    '</div>' +
+                    '<a id="compare-top-edges-ai-link" href="' + escapeHtml(aiHref) + '" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyanAccent/15 hover:bg-cyanAccent/25 border border-cyanAccent/50 text-cyanAccent font-mono text-[10px] font-black uppercase tracking-wider transition-all no-underline whitespace-nowrap shrink-0">' +
+                        '⚡ Ask Terminal AI About This Matchup' +
+                    '</a>' +
+                '</div>' +
+                cardsHtml +
+            '</div>';
     }
 
     function renderComparatorSimulator(teamA, teamB, liveMatchup) {
@@ -5625,6 +6114,10 @@
         buildMatchupContextPrompt: buildMatchupContextPrompt,
         buildMatchupCheatSheetRows: buildMatchupCheatSheetRows,
         computeCheatSheetRowHitRates: computeCheatSheetRowHitRates,
+        computeLeagueRankings: computeLeagueRankings,
+        classifyMatchupEdgeTier: classifyMatchupEdgeTier,
+        computeTopMatchupEdges: computeTopMatchupEdges,
+        buildTopEdgesAiHref: buildTopEdgesAiHref,
         findLiveMatchupForPair: findLiveMatchupForPair,
         buildFrontOfficeStudioPayload: buildFrontOfficeStudioPayload,
         normalizeTeamRow: normalizeTeamRow,
