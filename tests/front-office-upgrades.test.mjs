@@ -131,7 +131,7 @@ test('dashboard.html, nba/index.html, player-prop-lab.js, and nba-front-office.j
     for (const html of [dashboardHtml, nbaHtml]) {
         assert.match(html, /id="fo-watchlist-container"/);
         assert.match(html, /id="dossier-watchlist-btn"/);
-        assert.match(html, /player-prop-lab\.js\?v=4/);
+        assert.match(html, /player-prop-lab\.js\?v=5/);
         assert.match(html, /nba-front-office\.js\?v=6/);
     }
 

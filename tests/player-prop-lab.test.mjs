@@ -196,7 +196,7 @@ test('dashboard.html, nba/index.html, and nba-front-office.js wire single-line l
         assert.match(html, /id="fo-subview-props"/);
         assert.match(html, /id="fo-subview-transactions"/);
         assert.match(html, /id="nba-subview-switcher"[\s\S]*id="btn-front-office-compare"/);
-        assert.match(html, /player-prop-lab\.js\?v=4/);
+        assert.match(html, /player-prop-lab\.js\?v=5/);
         assert.match(html, /nba-front-office\.js\?v=6/);
     }
 

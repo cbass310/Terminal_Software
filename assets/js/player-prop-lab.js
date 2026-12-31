@@ -303,6 +303,43 @@
                 border-color: #f59e0b !important;
                 color: #b45309 !important;
             }
+            html[data-theme="light"] .prop-range-row {
+                background-color: #f8fafc !important;
+                border-color: #cbd5e1 !important;
+            }
+            html[data-theme="light"] .prop-range-track {
+                background-color: #cbd5e1 !important;
+            }
+            html[data-theme="light"] .prop-range-bounds {
+                color: #475569 !important;
+            }
+            html[data-theme="light"] .prop-range-line-tick {
+                background-color: #0284c7 !important;
+            }
+            html[data-theme="light"] .prop-reliability-high {
+                background-color: #ecfdf5 !important;
+                border-color: #10b981 !important;
+                color: #047857 !important;
+            }
+            html[data-theme="light"] .prop-reliability-med {
+                background-color: #fef3c7 !important;
+                border-color: #f59e0b !important;
+                color: #b45309 !important;
+            }
+            html[data-theme="light"] .prop-reliability-volatile {
+                background-color: #ffe4e6 !important;
+                border-color: #f43f5e !important;
+                color: #be123c !important;
+            }
+            html[data-theme="light"] #props-correlation-banner {
+                background-color: #fffbeb !important;
+                border-color: #f59e0b !important;
+                color: #78350f !important;
+            }
+            html[data-theme="light"] #props-correlation-banner .corr-dismiss-btn {
+                color: #92400e !important;
+                border-color: rgba(180, 83, 9, 0.3) !important;
+            }
         `;
         document.head.appendChild(styleEl);
     }
@@ -974,6 +1011,281 @@
             dots: dots,
             dotDetails: dotDetails
         };
+    }
+
+    // ============================================================
+    // PHASE 1 VISUAL TELEMETRY: RANGE BARS, RELIABILITY & CORRELATION
+    // ============================================================
+    let dismissedCorrelationSignatureByLeague = {};
+
+    function resolvePropLean(player) {
+        if (!player || typeof player !== 'object') return 'OVER';
+        const overProb = toNum(player.over_prob !== undefined ? player.over_prob : player.over_pts_prob, 50);
+        const underProb = toNum(player.under_prob !== undefined ? player.under_prob : player.under_pts_prob, 50);
+        if (overProb > underProb) return 'OVER';
+        if (underProb > overProb) return 'UNDER';
+        const proj = toNum(player.expected_primary !== undefined ? player.expected_primary : player.expected_pts, 0);
+        const line = toNum(player.benchmark_line !== undefined ? player.benchmark_line : player.benchmark_pts_line, 0);
+        return proj >= line ? 'OVER' : 'UNDER';
+    }
+
+    function computePropRangeMetrics(player, league) {
+        const lg = (league === 'nfl' || league === 'nhl') ? league : ((player && player.league) || 'nba');
+        const line = toNum(player && (player.benchmark_line !== undefined ? player.benchmark_line : player.benchmark_pts_line), 0);
+        const proj = toNum(player && (player.expected_primary !== undefined ? player.expected_primary : player.expected_pts), 0);
+        const rawLog = (player && Array.isArray(player.gamelog_json)) ? player.gamelog_json : [];
+        const vals = rawLog.map(function (g) { return extractPropLogStatValue(g, lg); }).filter(function (v) { return Number.isFinite(v) && v >= 0; });
+
+        let minVal;
+        let maxVal;
+        let usedFallback = false;
+
+        if (vals.length >= 1) {
+            const logMin = Math.min.apply(null, vals);
+            const logMax = Math.max.apply(null, vals);
+            if (logMax > logMin) {
+                minVal = Math.min(logMin, line > 0 ? line : logMin, proj > 0 ? proj : logMin);
+                maxVal = Math.max(logMax, line, proj);
+            } else {
+                usedFallback = true;
+            }
+        } else {
+            usedFallback = true;
+        }
+
+        if (usedFallback) {
+            const anchor = line > 0 ? line : (proj > 0 ? proj : 10);
+            const baseMin = Math.max(0, +(anchor * 0.65).toFixed(1));
+            const baseMax = +(Math.max(anchor * 1.35, anchor + 1)).toFixed(1);
+            minVal = Math.min(baseMin, line > 0 ? line : baseMin, proj > 0 ? proj : baseMin);
+            maxVal = Math.max(baseMax, line, proj);
+        }
+
+        const span = (maxVal - minVal) > 0 ? (maxVal - minVal) : 1;
+        const toPct = function (v) {
+            const pct = ((v - minVal) / span) * 100;
+            return Math.max(2, Math.min(98, +pct.toFixed(1)));
+        };
+
+        const linePct = toPct(line);
+        const projPct = toPct(proj);
+        const lean = resolvePropLean(player);
+
+        return {
+            minVal: +minVal.toFixed(1),
+            maxVal: +maxVal.toFixed(1),
+            line: +line.toFixed(1),
+            proj: +proj.toFixed(1),
+            lean: lean,
+            isOverLean: lean === 'OVER',
+            linePct: linePct,
+            projPct: projPct,
+            bridgeLeft: +Math.min(linePct, projPct).toFixed(1),
+            bridgeWidth: Math.max(1.5, +Math.abs(projPct - linePct).toFixed(1)),
+            usedFallback: usedFallback
+        };
+    }
+
+    function renderPropRangeBarHtml(player, league) {
+        if (!player || !(toNum(player.benchmark_line, 0) > 0)) return '';
+        const m = computePropRangeMetrics(player, league);
+        const isOver = m.isOverLean;
+        const bridgeCls = isOver ? 'bg-[#10b981]/55' : 'bg-[#f59e0b]/55';
+        const dotCls = isOver
+            ? 'bg-[#10b981] shadow-[0_0_8px_rgba(16,185,129,0.9)]'
+            : 'bg-[#f59e0b] shadow-[0_0_8px_rgba(245,158,11,0.9)]';
+        const tooltip = `Range ${m.minVal.toFixed(1)}–${m.maxVal.toFixed(1)} • Line ${m.line.toFixed(1)} • Proj ${m.proj.toFixed(1)} (${m.lean})`;
+
+        return (
+            '<div class="prop-range-row bg-black/35 border border-white/10 rounded-xl px-2.5 py-2 flex items-center gap-2 min-w-0" title="' + escapeHtml(tooltip) + '" aria-label="' + escapeHtml(tooltip) + '">' +
+                '<span class="prop-range-bounds font-mono text-[9px] text-slate-400 tabular-nums shrink-0">' + m.minVal.toFixed(1) + '</span>' +
+                '<div class="prop-range-track flex-1 min-w-0 h-1.5 rounded-full bg-white/10 relative">' +
+                    '<div class="absolute top-0 bottom-0 rounded-full ' + bridgeCls + '" style="left:' + m.bridgeLeft + '%;width:' + m.bridgeWidth + '%;"></div>' +
+                    '<span class="prop-range-line-tick absolute -top-[3px] w-[2px] h-3 -translate-x-1/2 rounded-full bg-[#22d3ee]" style="left:' + m.linePct + '%;"></span>' +
+                    '<span class="absolute -top-[2px] w-2.5 h-2.5 -translate-x-1/2 rounded-full ' + dotCls + '" style="left:' + m.projPct + '%;"></span>' +
+                '</div>' +
+                '<span class="prop-range-bounds font-mono text-[9px] text-slate-400 tabular-nums shrink-0">' + m.maxVal.toFixed(1) + '</span>' +
+            '</div>'
+        );
+    }
+
+    function computeSampleReliability(player, league) {
+        const lg = (league === 'nfl' || league === 'nhl') ? league : ((player && player.league) || 'nba');
+        const rawLog = (player && Array.isArray(player.gamelog_json)) ? player.gamelog_json : [];
+        const vals = rawLog.map(function (g) { return extractPropLogStatValue(g, lg); }).filter(function (v) { return Number.isFinite(v) && v >= 0; });
+        const logCount = vals.length;
+        const rawGp = toNum(player && player.games_played, 0);
+        const gamesCount = rawGp > 0 ? Math.round(rawGp) : logCount;
+
+        let mean = 0;
+        let stdDev = 0;
+        let cv = null;
+
+        if (logCount >= 2) {
+            mean = vals.reduce(function (sum, v) { return sum + v; }, 0) / logCount;
+            if (mean > 0) {
+                const variance = vals.reduce(function (sum, v) {
+                    const diff = v - mean;
+                    return sum + (diff * diff);
+                }, 0) / logCount;
+                stdDev = Math.sqrt(variance);
+                cv = +(stdDev / mean).toFixed(3);
+            }
+        }
+
+        let tier;
+        let cls;
+        let summaryDesc;
+        if (gamesCount < 6 || logCount < 2 || cv === null || cv > 0.45) {
+            tier = 'VOLATILE';
+            cls = 'prop-reliability-pill prop-reliability-volatile bg-rose-500/15 border-rose-400/50 text-rose-300';
+            summaryDesc = gamesCount < 6 ? 'Small sample (<6 GP)' : (cv === null ? 'Insufficient game log data' : 'High game-to-game variance');
+        } else if (gamesCount >= 12 && logCount >= 12 && cv <= 0.30) {
+            tier = 'HIGH';
+            cls = 'prop-reliability-pill prop-reliability-high bg-emerald-500/15 border-emerald-400/50 text-emerald-300';
+            summaryDesc = 'Strong sample & steady consistency';
+        } else {
+            tier = 'MED';
+            cls = 'prop-reliability-pill prop-reliability-med bg-amber-400/15 border-amber-400/50 text-amber-300';
+            summaryDesc = gamesCount < 12 ? 'Moderate sample (6–11 GP)' : 'Moderate scoring variance';
+        }
+
+        const cvDisplay = cv !== null ? cv.toFixed(2) : 'N/A';
+        const tooltip = `Reliability: ${tier} • ${gamesCount} GP (${logCount} logged) • CV ${cvDisplay} — ${summaryDesc}`;
+
+        return {
+            tier: tier,
+            gamesCount: gamesCount,
+            logCount: logCount,
+            mean: +mean.toFixed(2),
+            stdDev: +stdDev.toFixed(2),
+            cv: cv,
+            cls: cls,
+            tooltip: tooltip
+        };
+    }
+
+    function renderSampleReliabilityPillHtml(player, league) {
+        const rel = computeSampleReliability(player, league);
+        return '<span data-prop-reliability="' + rel.tier + '" title="' + escapeHtml(rel.tooltip) + '" class="px-2 py-0.5 rounded-md border font-mono text-[9px] font-black uppercase tracking-wider shrink-0 ' + rel.cls + '">' + rel.tier + '</span>';
+    }
+
+    function computeCorrelationClusters(players) {
+        const list = Array.isArray(players) ? players : [];
+        const teamBuckets = {};
+        const gameBuckets = {};
+
+        list.forEach(function (p) {
+            if (!p || !p.team_abbr) return;
+            const overProb = toNum(p.over_prob !== undefined ? p.over_prob : p.over_pts_prob, 50);
+            const underProb = toNum(p.under_prob !== undefined ? p.under_prob : p.under_pts_prob, 50);
+            const proj = toNum(p.expected_primary !== undefined ? playerNumOrZero(p.expected_primary) : p.expected_pts, 0);
+            const line = toNum(p.benchmark_line !== undefined ? p.benchmark_line : p.benchmark_pts_line, 0);
+            if (overProb === underProb && proj === line) return;
+
+            const dir = resolvePropLean(p);
+            const team = String(p.team_abbr).trim().toUpperCase();
+            if (!team) return;
+
+            const tKey = `${team}__${dir}`;
+            if (!teamBuckets[tKey]) {
+                teamBuckets[tKey] = { team: team, dir: dir, count: 0 };
+            }
+            teamBuckets[tKey].count += 1;
+
+            if (p.opponent_abbr) {
+                const opp = String(p.opponent_abbr).trim().toUpperCase();
+                if (opp && opp !== team) {
+                    const pair = [team, opp].sort().join('/');
+                    const gKey = `${pair}__${dir}`;
+                    if (!gameBuckets[gKey]) {
+                        gameBuckets[gKey] = { pair: pair, dir: dir, count: 0, teams: {} };
+                    }
+                    gameBuckets[gKey].count += 1;
+                    gameBuckets[gKey].teams[team] = true;
+                }
+            }
+        });
+
+        const clusters = [];
+        Object.keys(teamBuckets).forEach(function (k) {
+            const b = teamBuckets[k];
+            if (b.count >= 3) {
+                clusters.push({
+                    key: `team:${b.team}:${b.dir}`,
+                    kind: 'team',
+                    count: b.count,
+                    dir: b.dir,
+                    label: `${b.count} ${b.team} ${b.dir}S`
+                });
+            }
+        });
+
+        Object.keys(gameBuckets).forEach(function (k) {
+            const g = gameBuckets[k];
+            const distinctTeams = Object.keys(g.teams);
+            if (g.count >= 3 && distinctTeams.length >= 2) {
+                clusters.push({
+                    key: `game:${g.pair}:${g.dir}`,
+                    kind: 'game',
+                    count: g.count,
+                    dir: g.dir,
+                    label: `${g.count} ${g.pair} GAME ${g.dir}S`
+                });
+            }
+        });
+
+        clusters.sort(function (a, b) {
+            return (b.count - a.count) || a.label.localeCompare(b.label);
+        });
+
+        const summaryText = clusters.map(function (c) { return c.label; }).join(' • ');
+        const signature = clusters.map(function (c) { return `${c.key}=${c.count}`; }).join('|');
+
+        return {
+            hasClusters: clusters.length > 0,
+            clusters: clusters,
+            summaryText: summaryText,
+            signature: signature
+        };
+    }
+
+    function playerNumOrZero(val) {
+        const n = Number(val);
+        return Number.isFinite(n) ? n : 0;
+    }
+
+    function renderCorrelationBanner(players, league) {
+        const banner = document.getElementById('props-correlation-banner');
+        if (!banner) return;
+        const lg = league || activePropLeague || 'nba';
+        const result = computeCorrelationClusters(players);
+
+        if (!result.hasClusters || (dismissedCorrelationSignatureByLeague[lg] && dismissedCorrelationSignatureByLeague[lg] === result.signature)) {
+            banner.innerHTML = '';
+            banner.classList.add('hidden');
+            return;
+        }
+
+        banner.innerHTML =
+            '<div class="flex items-start sm:items-center justify-between gap-3 w-full">' +
+                '<div class="font-mono text-[11px] sm:text-xs leading-snug">' +
+                    '<strong class="font-black uppercase tracking-wider">&#9888;&#65039; CORRELATION WATCH:</strong> ' +
+                    '<span class="font-bold">' + escapeHtml(result.summaryText) + '</span>' +
+                    '<span class="opacity-85"> — Avoid over-exposing bankroll to a single game script.</span>' +
+                '</div>' +
+                '<button type="button" id="props-correlation-dismiss-btn" aria-label="Dismiss Correlation Watch" title="Dismiss warning" class="corr-dismiss-btn shrink-0 w-7 h-7 rounded-lg bg-amber-400/10 hover:bg-amber-400/25 border border-amber-400/35 text-amber-200 font-mono text-sm leading-none flex items-center justify-center transition-colors cursor-pointer">×</button>' +
+            '</div>';
+        banner.classList.remove('hidden');
+
+        const dismissBtn = document.getElementById('props-correlation-dismiss-btn');
+        if (dismissBtn) {
+            dismissBtn.addEventListener('click', function () {
+                dismissedCorrelationSignatureByLeague[lg] = result.signature;
+                banner.innerHTML = '';
+                banner.classList.add('hidden');
+            });
+        }
     }
 
     // ============================================================
@@ -1810,6 +2122,7 @@
                 '<div class="h-56 rounded-2xl bg-studio/50 border border-white/10 animate-pulse"></div>' +
                 '<div class="h-56 rounded-2xl bg-studio/50 border border-white/10 animate-pulse hidden md:block"></div>' +
             '</div>' +
+            '<div id="props-correlation-banner" role="alert" class="hidden bg-amber-500/12 border border-amber-400/45 text-amber-200 rounded-2xl px-3.5 py-2.5 shadow-[0_0_20px_rgba(245,158,11,0.14)]"></div>' +
             '<div id="props-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"></div>' +
             '<div id="props-empty-state" class="hidden bg-studio/50 border border-white/10 rounded-2xl p-8 text-center">' +
                 '<div id="props-empty-title" class="font-mono text-xs uppercase tracking-widest text-amber-300 mb-2">NO MATCHING PLAYER PROPS</div>' +
@@ -1994,6 +2307,7 @@
         const loadErr = playersLoadErrorByLeague[lg];
 
         if (loadErr && (!players || players.length === 0)) {
+            renderCorrelationBanner([], lg);
             grid.classList.add('hidden');
             grid.innerHTML = '';
             const t = document.getElementById('props-empty-title');
@@ -2006,6 +2320,7 @@
 
         const list = filterAndSortPlayers(players || [], propFilters);
         if (list.length === 0) {
+            renderCorrelationBanner([], lg);
             grid.classList.add('hidden');
             grid.innerHTML = '';
             const t = document.getElementById('props-empty-title');
@@ -2018,9 +2333,12 @@
 
         emptyEl.classList.add('hidden');
         grid.classList.remove('hidden');
+        renderCorrelationBanner(list, lg);
 
         grid.innerHTML = list.map(function (p) {
             const formMeta = getFormBadgeMeta(p.form_score);
+            const reliabilityPillHtml = renderSampleReliabilityPillHtml(p, lg);
+            const rangeBarHtml = renderPropRangeBarHtml(p, lg);
             const overHot = p.over_prob >= 58;
             const underHot = p.under_prob >= 58;
             const overBoxCls = overHot
@@ -2114,6 +2432,7 @@
                                     '<span class="font-mono text-[10px] font-bold uppercase text-slate-300">' + escapeHtml(p.team_abbr) + ' • ' + escapeHtml(p.position) + '</span>' +
                                     oppBadgeHtml +
                                     '<span class="px-2 py-0.5 rounded-md border font-mono text-[9px] font-black uppercase tracking-wider shrink-0 ' + formMeta.cls + '">' + escapeHtml(formMeta.label) + '</span>' +
+                                    reliabilityPillHtml +
                                 '</div>' +
                             '</div>' +
                             '<button type="button" data-watchlist-toggle="player" data-watchlist-league="' + escapeHtml(lg) + '" data-watchlist-id="' + escapeHtml(p.athlete_id) + '" data-watched="' + (isWatched ? 'true' : 'false') + '" aria-pressed="' + (isWatched ? 'true' : 'false') + '" title="' + (isWatched ? 'Remove from My Watchlist' : 'Add to My Watchlist') + '" aria-label="Toggle ' + escapeHtml(p.player_name) + ' Watchlist" ' +
@@ -2137,6 +2456,7 @@
                                 '<div class="font-mono font-black text-sm sm:text-base tabular-nums mt-1 ' + underValCls + '">' + p.under_prob + '%</div>' +
                             '</div>' +
                         '</div>' +
+                        rangeBarHtml +
                         hitRateRowHtml +
                     '</div>' +
 
@@ -3416,6 +3736,12 @@
         normalizePositionBucket: normalizePositionBucket,
         normalizePlayerRow: normalizePlayerRow,
         computeHitRates: computeHitRates,
+        resolvePropLean: resolvePropLean,
+        computePropRangeMetrics: computePropRangeMetrics,
+        renderPropRangeBarHtml: renderPropRangeBarHtml,
+        computeSampleReliability: computeSampleReliability,
+        renderSampleReliabilityPillHtml: renderSampleReliabilityPillHtml,
+        computeCorrelationClusters: computeCorrelationClusters,
         readWatchlist: readWatchlist,
         writeWatchlist: writeWatchlist,
         isTeamWatched: isTeamWatched,
