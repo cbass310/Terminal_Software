@@ -37,7 +37,7 @@ test('pickem.html includes Terminal Software branding, Ask Terminal Anything but
     assert.match(html, /https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@2/);
     assert.match(html, /\.from\(['"]pickem_events['"]\)/);
     assert.match(html, /\.from\(['"]pickem_matches['"]\)/);
-    assert.match(html, /assets\/images\/teminal-logo\.jpg/);
+    assert.match(html, /assets\/icons\/apple-touch-icon\.png/);
     assert.match(html, /Terminal<span>Software<\/span>/);
     assert.match(html, /href="terminal-ai\.html"[^>]*>\[\s*ASK TERMINAL ANYTHING\s*\]/);
     assert.match(html, /C\.Bass Enterprises LLC \/ Terminal Software/);

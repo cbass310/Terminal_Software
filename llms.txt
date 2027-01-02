@@ -1,0 +1,41 @@
+# Terminal Software
+
+> Independent software studio (C.bass Enterprises LLC DBA Terminal Software) building real-time quantitative market intelligence, sovereign personal finance software (GreenBar Personal Finance), and standalone sports & strategy simulations with zero pay-to-win microtransactions.
+
+## Flagship Games
+
+- [Gridiron Mogul](https://terminalsoftware.online/gridiron-mogul.html): 32-team Pro Football Owner RPG & Front-Office Simulator featuring a 6-Book Master Ledger, 320-prospect Draft War Room, 50-season dynasties, and Live GameCast—launching January 22, 2027 at $9.99 standalone with zero microtransactions across PC & Mac (Steam & itch.io), Web PWA, Android, and iOS; Free Steam Playtest live now.
+- [Squared Circle Tycoon v1.2](https://terminalsoftware.online/squared-circle-tycoon.html): Pro wrestling promoter & GM strategy simulation featuring 10 Comic-Noir Backstage Plays, Post-Show Rating Breakdowns, and Economy Overhaul ($4.99 on Steam, Web, iOS App Store, and Android APK on itch.io, plus a Free 4-Week Browser Demo).
+- [Terminal Arcade](https://terminalsoftware.online/games.html): Hub of 20 free browser strategy sims, dynasty simulators, card games, and daily logic puzzles including Gridiron 17-0, Hardwood 82-0, Diamond 162-0, Rink 82-0, Apex 36-0, Offshore Tycoon, Daily Quant Sudoku, and Terminal Trace.
+
+## Terminal A.I. & Live Telemetry Dashboards
+
+- [Ask Terminal Anything (Terminal A.I. Co-Pilot)](https://terminalsoftware.online/terminal-ai.html): Unified AI intelligence desk connecting Live Sports Scoreboards, Daily Opinion Desk audio briefings, Crypto ADX Momentum, and Polymarket event contracts (3 free teaser queries; Terminal AI Operator unlocks 100 monthly queries for $9.99/mo).
+- [Sports Matrix & 3D Gamecast](https://terminalsoftware.online/dashboard.html): Live multi-league scoreboards (NFL, NBA, NHL, NCAAF, NCAAB, MLB, WNBA, MLS), 2D and 3D Studio Diorama Gamecasts, Quant Front Office dossiers, Player Prop Lab, and Monte Carlo Matchup Simulator (Free Observer access plus $9.99/mo Operator AI features).
+- [Quant Front Office](https://terminalsoftware.online/nba/): Daily team outlooks, net ratings, market verdicts, and head-to-head matchup comparator across NBA, NFL, NHL, and NCAAB.
+- [Crypto Radar](https://terminalsoftware.online/crypto-dashboard.html): Live cryptocurrency ADX momentum scanning, market regime analysis, BTC seasonality heatmaps, and signal radar.
+- [Prediction Markets](https://terminalsoftware.online/predictions-dashboard.html): Real-time Polymarket and event contract scanner tracking crowd probabilities, liquidity surges, and implied payout multipliers.
+
+## GreenBar Personal Finance
+
+- [GreenBar v1.2 Overview](https://terminalsoftware.online/greenbar.html): Classic rollover budget and net worth tracker featuring Actionable Dashboard Pacing, Bill & Cash Flow Calendar, Debt Payoff Center (Snowball & Avalanche), universal multi-bank PDF/CSV imports, Rental Property Equity & P&L, and 256-bit AES Cloud Vault sync ($0 Core, $4.99 one-time Classic Pro Lifetime, optional $19.99/year Live Bank Sync).
+- [GreenBar Web App](https://terminalsoftware.online/greenbar/): Launch GreenBar Personal Finance directly in any browser or install as a standalone PWA.
+
+## Free Quantitative Calculators & Tools
+
+<!-- PSEO-TOOLS-START -->
+- [Quantitative Tools Hub](https://terminalsoftware.online/calculators.html): Multi-tool workspace housing Kelly Criterion, Promo Converter, and Implied Odds Converter with AI explanations.
+- [EV & Quantitative Toolkit](https://terminalsoftware.online/ev-calculator.html): Standalone browser toolkit for bankroll sizing, bonus hedging, and odds probability conversions.
+- [Arbitrage Betting Calculator](https://terminalsoftware.online/tools/arbitrage-calculator.html): Calculate exact two-way arbitrage hedge stakes, guaranteed profit in dollars, and ROI percentage across competing American odds lines with a worked real-world example.
+- [Kelly Criterion Calculator](https://terminalsoftware.online/tools/kelly-criterion-calculator.html): Free Kelly Criterion bankroll allocation calculator supporting Full, Half (0.5x), and Quarter (0.25x) multipliers, market implied edge comparison, and worked math.
+- [Promo & Bonus Bet Converter](https://terminalsoftware.online/tools/promo-converter.html): Convert stake-not-returned (SNR) bonus bets and free-play promos into guaranteed cash profit with exact opposite hedge stakes and conversion percentage readouts.
+- [Odds & Implied Probability Converter](https://terminalsoftware.online/tools/odds-converter.html): Instantly convert American odds, Decimal multipliers, Fractional odds, and break-even Implied Probability percentages with live synchronized market inputs.
+<!-- PSEO-TOOLS-END -->
+
+## Store, Ledger & Documentation
+
+- [Official Store](https://terminalsoftware.online/store.html): Direct pricing and access for Terminal AI Operator ($9.99/mo), GreenBar ($0 / $4.99 once / $19.99/yr), Squared Circle Tycoon v1.2 ($4.99), and Gridiron Mogul ($9.99 pre-launch).
+- [Verified Ledger](https://terminalsoftware.online/ledger.html): Publicly audited cumulative net-units performance ledger and equity curve across Sports, DFS Props, Predictions, and Crypto ADX.
+- [Quantitative Education Hub](https://terminalsoftware.online/education.html): Interactive curriculum covering implied probability, market vig, Kelly Criterion bankroll sizing, ADX momentum, and event contracts.
+- [API Documentation](https://terminalsoftware.online/api.html): REST API overview and [technical endpoints reference](https://terminalsoftware.online/docs.html) for quantitative developers.
+- [About Terminal Software](https://terminalsoftware.online/about.html): Studio background, [Terms of Service](https://terminalsoftware.online/tos.html), and [Privacy Policy](https://terminalsoftware.online/privacy.html).

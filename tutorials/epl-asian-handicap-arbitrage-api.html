@@ -12,6 +12,100 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/apple-touch-icon.png">
     <link rel="manifest" href="../manifest.json">
     <meta name="description" content="Automate Premier League betting with Python. Use Terminal Software's API to calculate Expected Value on Asian Handicaps and 3-Way Moneylines.">
+    <link rel="canonical" href="https://terminalsoftware.online/tutorials/epl-asian-handicap-arbitrage-api.html">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Terminal Software">
+    <meta property="og:url" content="https://terminalsoftware.online/tutorials/epl-asian-handicap-arbitrage-api.html">
+    <meta property="og:title" content="Automating EPL Asian Handicap Discrepancies | Terminal Software Documentation">
+    <meta property="og:description" content="Automate Premier League betting with Python. Use Terminal Software">
+    <meta property="og:image" content="https://terminalsoftware.online/assets/icons/apple-touch-icon.png">
+    <meta property="og:image:alt" content="Automating EPL Asian Handicap Discrepancies | Terminal Software Documentation">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@Terminal_Soft">
+    <meta name="twitter:title" content="Automating EPL Asian Handicap Discrepancies | Terminal Software Documentation">
+    <meta name="twitter:description" content="Automate Premier League betting with Python. Use Terminal Software">
+    <meta name="twitter:image" content="https://terminalsoftware.online/assets/icons/apple-touch-icon.png">
+    <meta name="twitter:image:alt" content="Automating EPL Asian Handicap Discrepancies | Terminal Software Documentation">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://terminalsoftware.online/#organization",
+          "name": "Terminal Software",
+          "legalName": "C.bass Enterprises LLC DBA Terminal Software",
+          "url": "https://terminalsoftware.online/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://terminalsoftware.online/assets/icons/apple-touch-icon.png"
+          },
+          "founder": {
+            "@type": "Person",
+            "name": "Charles Bass"
+          },
+          "sameAs": [
+            "https://x.com/Terminal_Soft",
+            "https://www.facebook.com/TerminalSoftware/",
+            "https://store.steampowered.com/curator/46867666-Terminal-Software/",
+            "https://terminal-software.itch.io/"
+          ]
+        },
+        {
+          "@type": "HowTo",
+          "@id": "https://terminalsoftware.online/tutorials/epl-asian-handicap-arbitrage-api.html#howto",
+          "name": "How to Automate EPL Asian Handicap Discrepancies",
+          "description": "A technical tutorial on using Python and the Terminal Software API to track and calculate Expected Value on English Premier League (EPL) Asian Handicaps.",
+          "publisher": {
+            "@id": "https://terminalsoftware.online/#organization"
+          },
+          "step": [
+            {
+              "@type": "HowToStep",
+              "name": "Environment Setup",
+              "text": "Install the requests library using pip to handle the live API feed.",
+              "url": "https://terminalsoftware.online/tutorials/epl-asian-handicap-arbitrage-api.html#setup"
+            },
+            {
+              "@type": "HowToStep",
+              "name": "Targeting the EPL Matrix",
+              "text": "Authenticate your Bearer Token and make a GET request to the Terminal Software sports API, passing 'soccer_epl' as the sport parameter.",
+              "url": "https://terminalsoftware.online/tutorials/epl-asian-handicap-arbitrage-api.html#auth"
+            },
+            {
+              "@type": "HowToStep",
+              "name": "Asian Handicap Execution",
+              "text": "Loop through the payload to filter out standard moneylines and flag high-value Expected Value (+EV > 3.0%) specifically on Asian Handicap markets.",
+              "url": "https://terminalsoftware.online/tutorials/epl-asian-handicap-arbitrage-api.html#execution"
+            }
+          ]
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://terminalsoftware.online/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "API Documentation",
+              "item": "https://terminalsoftware.online/api.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Automating EPL Asian Handicap Discrepancies",
+              "item": "https://terminalsoftware.online/tutorials/epl-asian-handicap-arbitrage-api.html"
+            }
+          ]
+        }
+      ]
+    }
+    </script>
     <title>Automating EPL Asian Handicap Discrepancies | Terminal Software Documentation</title>
     
     
@@ -49,62 +143,6 @@
         pre { background: #0A0A0A !important; border: 1px solid rgba(255,255,255,0.1); padding: 1.5rem; border-radius: 1rem; overflow-x: auto; margin-bottom: 2rem; }
         pre code { color: #e2e8f0 !important; background: transparent !important; padding: 0 !important; font-size: 0.875rem; }
     </style>
-
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "Organization",
-          "@id": "https://terminalsoftware.online/#organization",
-          "name": "Terminal Software",
-          "url": "https://terminalsoftware.online"
-        },
-        {
-          "@type": "HowTo",
-          "@id": "https://terminalsoftware.online/tutorials/epl-asian-handicap-arbitrage-api.html#howto",
-          "name": "How to Automate EPL Asian Handicap Discrepancies",
-          "description": "A technical tutorial on using Python and the Terminal Software API to track and calculate Expected Value on English Premier League (EPL) Asian Handicaps.",
-          "publisher": {
-            "@id": "https://terminalsoftware.online/#organization"
-          },
-          "step": [
-            {
-              "@type": "HowToStep",
-              "name": "Environment Setup",
-              "text": "Install the requests library using pip to handle the live API feed.",
-              "url": "https://terminalsoftware.online/tutorials/epl-asian-handicap-arbitrage-api.html#setup"
-            },
-            {
-              "@type": "HowToStep",
-              "name": "Targeting the EPL Matrix",
-              "text": "Authenticate your Bearer Token and make a GET request to the Terminal Software sports API, passing 'soccer_epl' as the sport parameter.",
-              "url": "https://terminalsoftware.online/tutorials/epl-asian-handicap-arbitrage-api.html#auth"
-            },
-            {
-              "@type": "HowToStep",
-              "name": "Asian Handicap Execution",
-              "text": "Loop through the payload to filter out standard moneylines and flag high-value Expected Value (+EV > 3.0%) specifically on Asian Handicap markets.",
-              "url": "https://terminalsoftware.online/tutorials/epl-asian-handicap-arbitrage-api.html#execution"
-            }
-          ]
-        },
-        {
-          "@type": "FAQPage",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "How do you calculate Expected Value on Asian Handicaps?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "You can calculate Expected Value (+EV) on Asian Handicaps by querying the Terminal Software API. The API automatically parses global sportsbooks and calculates the true probability of the Asian Handicap covering, outputting the mathematical edge in JSON format."
-              }
-            }
-          ]
-        }
-      ]
-    }
-    </script>
 </head>
 <body class="text-slate-300 font-sans selection:bg-cyanAccent selection:text-background">
 
@@ -112,7 +150,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-20">
                 <a href="../index.html" class="flex items-center gap-3 group">
-                    <img src="../assets/images/teminal-logo.jpg" alt="Logo" class="h-11 w-auto rounded-md">
+                    <img src="../assets/icons/apple-touch-icon.png" alt="Logo" class="h-11 w-auto rounded-md">
                     <span class="font-heading text-2xl font-black uppercase text-white hidden sm:block">Terminal<span class="text-brand">Software</span></span>
                 </a>
                 <div class="hidden md:flex gap-8 items-center">

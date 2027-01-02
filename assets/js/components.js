@@ -1427,89 +1427,58 @@ function isTerminalGamePage(pathname) {
 }
 
 function injectGEOSchema() {
-    const path = window.location.pathname;
-    let schema = {};
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    if (document.querySelector('script[type="application/ld+json"]')) return;
 
-    // 1. GEO Product/Pricing Schema for Store
+    const path = window.location.pathname;
+    let schema = null;
+
     if (path.includes('store.html') || path.includes('dashboard-store.html')) {
         schema = {
             "@context": "https://schema.org",
             "@graph": [
                 {
-                    "@type": "Product",
-                    "@id": "https://terminalsoftware.online/store/#product",
-                    "name": "Terminal Software Institutional Telemetry",
-                    "description": "High-frequency API and Dashboard access for Crypto momentum and Sportsbook +EV data.",
-                    "brand": {
-                        "@type": "Brand",
-                        "name": "Terminal Software"
-                    },
-                    "offers": {
-                        "@type": "AggregateOffer",
-                        "priceCurrency": "USD",
-                        "lowPrice": "49.00",
-                        "highPrice": "299.00"
-                    }
-                },
-                {
-                    "@type": "FAQPage",
-                    "mainEntity": [{
-                        "@type": "Question",
-                        "name": "What does the Terminal Software API provide?",
-                        "acceptedAnswer": {
-                            "@type": "Answer",
-                            "text": "The Terminal Software API provides direct access to high-frequency live crypto momentum metrics and verified Expected Value (+EV) sports betting data."
-                        }
-                    }]
+                    "@type": "WebPage",
+                    "@id": "https://terminalsoftware.online/store.html#webpage",
+                    "name": "Terminal Software Official Store",
+                    "url": "https://terminalsoftware.online/store.html",
+                    "publisher": { "@id": "https://terminalsoftware.online/#organization" }
                 }
             ]
         };
-    } 
-    // 2. GEO Tech/API Schema for Documentation
-    else if (path.includes('api.html') || path.includes('docs.html')) {
+    } else if (path.includes('api.html') || path.includes('docs.html')) {
         schema = {
             "@context": "https://schema.org",
-            "@graph": [
-                {
-                    "@type": "TechArticle",
-                    "@id": "https://terminalsoftware.online/api/#article",
-                    "headline": "Terminal Software Telemetry API Documentation",
-                    "description": "Technical documentation, endpoints, and authentication for the Terminal Software Sports and Crypto Data-as-a-Service API.",
-                    "publisher": {
-                        "@type": "Organization",
-                        "name": "Terminal Software"
-                    }
-                }
-            ]
+            "@type": "TechArticle",
+            "headline": "Terminal Software Telemetry API Documentation",
+            "description": "Technical documentation, endpoints, and authentication for the Terminal Software Sports and Crypto Data-as-a-Service API.",
+            "publisher": {
+                "@type": "Organization",
+                "@id": "https://terminalsoftware.online/#organization",
+                "name": "Terminal Software"
+            }
         };
-    } 
-    // 3. GEO Video Game Schema for SCT & Games Hub
-    else if (path.includes('squared-circle-tycoon.html') || path.includes('games.html') || ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/freecell/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/', '/shut-the-box/', '/trace/'].some(dir => path.includes(dir))) {
+    } else if (path.includes('squared-circle-tycoon.html') || path.includes('games.html') || isTerminalGamePage(path)) {
         schema = {
             "@context": "https://schema.org",
-            "@graph": [
-                {
-                    "@type": "SoftwareApplication",
-                    "@id": "https://terminalsoftware.online/games/#software",
-                    "name": "Terminal Software Terminal Arcade",
-                    "applicationCategory": "GameApplication",
-                    "operatingSystem": "Web, iOS, Android",
-                    "author": {
-                        "@type": "Organization",
-                        "name": "Terminal Software"
-                    },
-                    "description": "Deep, premium management and booking simulation games driven by quantitative engines.",
-                    "offers": {
-                        "@type": "Offer",
-                        "price": "0.00",
-                        "priceCurrency": "USD"
-                    }
-                }
-            ]
+            "@type": "SoftwareApplication",
+            "@id": "https://terminalsoftware.online/games.html#software",
+            "name": "Terminal Arcade",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Web, iOS, Android",
+            "author": {
+                "@type": "Organization",
+                "@id": "https://terminalsoftware.online/#organization",
+                "name": "Terminal Software"
+            },
+            "description": "Instant-play browser strategy games, sports dynasty simulators, card games, and daily logic puzzles with zero paywalls or microtransactions.",
+            "offers": {
+                "@type": "Offer",
+                "price": "0.00",
+                "priceCurrency": "USD"
+            }
         };
-    } 
-    // 4. GEO Schema for Operator Dashboard Landing Page
-    else if (path.includes('operator.html') || path.includes('sports.html')) {
+    } else if (path.includes('operator.html')) {
         schema = {
             "@context": "https://schema.org",
             "@type": "SoftwareApplication",
@@ -1517,14 +1486,13 @@ function injectGEOSchema() {
             "applicationCategory": "FinanceApplication",
             "operatingSystem": "Web Browser",
             "description": "Unified AI operating system connecting live sports, crypto, and prediction market telemetry, personal finance utilities, and browser-based strategy engines.",
-            "publisher": {
+            "provider": {
                 "@type": "Organization",
+                "@id": "https://terminalsoftware.online/#organization",
                 "name": "Terminal Software"
             }
         };
-    }
-    // 5. GEO Tech Tutorial / HowTo Schema for pSEO pages
-    else if (path.includes('/tutorials/')) {
+    } else if (path.includes('/tutorials/')) {
         schema = {
             "@context": "https://schema.org",
             "@type": "HowTo",
@@ -1532,29 +1500,25 @@ function injectGEOSchema() {
             "description": "A technical guide for quantitative developers building automated scripts using the Terminal Software API.",
             "publisher": {
                 "@type": "Organization",
+                "@id": "https://terminalsoftware.online/#organization",
                 "name": "Terminal Software"
             }
         };
-    }
-    // 6. Dedicated GreenBar Personal Finance page already embeds comprehensive JSON-LD in <head>
-    else if (path.includes('greenbar')) {
-        if (document.getElementById('greenbar-jsonld')) return;
+    } else if (path.includes('greenbar')) {
         schema = {
             "@context": "https://schema.org",
             "@type": "SoftwareApplication",
             "name": "GreenBar Personal Finance",
             "applicationCategory": "FinanceApplication",
             "operatingSystem": "Web, Android, iOS",
-            "softwareVersion": "1.2",
             "publisher": {
                 "@type": "Organization",
+                "@id": "https://terminalsoftware.online/#organization",
                 "name": "C.bass Enterprises LLC DBA Terminal Software",
-                "url": "https://terminalsoftware.online"
+                "url": "https://terminalsoftware.online/"
             }
         };
-    }
-    // 7. Default GEO Organization Schema
-    else {
+    } else {
         schema = {
             "@context": "https://schema.org",
             "@graph": [
@@ -1563,26 +1527,28 @@ function injectGEOSchema() {
                     "@id": "https://terminalsoftware.online/#organization",
                     "name": "Terminal Software",
                     "legalName": "C.bass Enterprises LLC DBA Terminal Software",
-                    "url": "https://terminalsoftware.online",
-                    "logo": "https://terminalsoftware.online/favicon.svg",
-                    "founder": "Charles Bass",
-                    "description": "A premier remote software studio specializing in consumer utility applications (GreenBar Personal Finance), sports management simulations, and AI-driven telemetry dashboards."
-                },
-                {
-                    "@type": "FAQPage",
-                    "mainEntity": [{
-                        "@type": "Question",
-                        "name": "What does Terminal Software do?",
-                        "acceptedAnswer": {
-                            "@type": "Answer",
-                            "text": "Terminal Software develops consumer financial utilities like GreenBar Personal Finance, premium sports management simulations, and operates a verified, live Data-as-a-Service (DaaS) telemetry pipeline for sports betting and cryptocurrency markets."
-                        }
-                    }]
+                    "url": "https://terminalsoftware.online/",
+                    "logo": {
+                        "@type": "ImageObject",
+                        "url": "https://terminalsoftware.online/assets/icons/apple-touch-icon.png"
+                    },
+                    "founder": {
+                        "@type": "Person",
+                        "name": "Charles Bass"
+                    },
+                    "sameAs": [
+                        "https://x.com/Terminal_Soft",
+                        "https://www.facebook.com/TerminalSoftware/",
+                        "https://store.steampowered.com/curator/46867666-Terminal-Software/",
+                        "https://terminal-software.itch.io/"
+                    ],
+                    "description": "Independent software studio building quantitative intelligence dashboards, GreenBar personal finance utilities, and deep sports/strategy simulations."
                 }
             ]
         };
     }
 
+    if (!schema) return;
     const script = document.createElement('script');
     script.type = 'application/ld+json';
     script.text = JSON.stringify(schema);
@@ -1594,7 +1560,7 @@ function updateAuthStatus() {
     const mobileAuth = document.getElementById('mobile-auth-container');
     
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/freecell/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/', '/shut-the-box/', '/trace/', '/tutorials/', '/nba/'].some(dir => window.location.pathname.includes(dir));
+    const isSubdir = isTerminalGamePage() || ['/tutorials/', '/nba/', '/tools/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     // Check if user is logged in by scanning for Supabase auth token
@@ -1625,7 +1591,7 @@ function renderGlobalComponents() {
 
     // Dynamic Path Resolver for subdirectories
     const isGamePage = isTerminalGamePage();
-    const isSubdir = isGamePage || window.location.pathname.includes('/tutorials/') || window.location.pathname.includes('/nba/');
+    const isSubdir = isGamePage || ['/tutorials/', '/nba/', '/tools/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     const desktopFocusBtnHtml = isGamePage ? `
@@ -1870,7 +1836,7 @@ function injectTerminalAICopilot() {
     if (document.getElementById('terminal-ai-modal')) return;
 
     // Dynamic Path Resolver for subdirectories
-    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/freecell/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/', '/shut-the-box/', '/trace/', '/tutorials/', '/nba/'].some(dir => window.location.pathname.includes(dir));
+    const isSubdir = isTerminalGamePage() || ['/tutorials/', '/nba/', '/tools/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     const FIREHOSE_ENDPOINT = `${TERMINAL_AI_API_BASE}/query`;
@@ -2574,7 +2540,7 @@ function injectTerminalAICopilot() {
 function injectAuthModal() {
     if (document.getElementById('terminal-auth-modal')) return;
 
-    const isSubdir = ['/gridiron/', '/hardwood/', '/baseball/', '/hockey/', '/nascar/', '/sportsbook/', '/poker/', '/blackjack/', '/solitaire/', '/freecell/', '/lastcard/', '/sudoku/', '/Terminal_Tetris/', '/chess/', '/checkers/', '/yatzy/', '/shut-the-box/', '/trace/', '/tutorials/', '/nba/'].some(dir => window.location.pathname.includes(dir));
+    const isSubdir = isTerminalGamePage() || ['/tutorials/', '/nba/', '/tools/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '';
 
     const authModalHTML = `
@@ -3645,7 +3611,7 @@ function initPWAInstallUI() {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     if (typeof document.createElement !== 'function') return;
 
-    const isSubdir = isTerminalGamePage() || window.location.pathname.includes('/tutorials/') || window.location.pathname.includes('/nba/');
+    const isSubdir = isTerminalGamePage() || ['/tutorials/', '/nba/', '/tools/'].some(dir => window.location.pathname.includes(dir));
     const root = isSubdir ? '../' : '/';
     const faviconSrc = `${root}favicon.svg`;
 

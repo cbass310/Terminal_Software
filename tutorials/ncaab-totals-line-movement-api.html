@@ -12,6 +12,100 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/apple-touch-icon.png">
     <link rel="manifest" href="../manifest.json">
     <meta name="description" content="With hundreds of College Basketball games a day, sportsbooks can't price every total correctly. Automate NCAAB Over/Under betting with Python.">
+    <link rel="canonical" href="https://terminalsoftware.online/tutorials/ncaab-totals-line-movement-api.html">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Terminal Software">
+    <meta property="og:url" content="https://terminalsoftware.online/tutorials/ncaab-totals-line-movement-api.html">
+    <meta property="og:title" content="Automating NCAAB Totals &amp; Over/Unders | Terminal Software Documentation">
+    <meta property="og:description" content="With hundreds of College Basketball games a day, sportsbooks can">
+    <meta property="og:image" content="https://terminalsoftware.online/assets/icons/apple-touch-icon.png">
+    <meta property="og:image:alt" content="Automating NCAAB Totals &amp; Over/Unders | Terminal Software Documentation">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@Terminal_Soft">
+    <meta name="twitter:title" content="Automating NCAAB Totals &amp; Over/Unders | Terminal Software Documentation">
+    <meta name="twitter:description" content="With hundreds of College Basketball games a day, sportsbooks can">
+    <meta name="twitter:image" content="https://terminalsoftware.online/assets/icons/apple-touch-icon.png">
+    <meta name="twitter:image:alt" content="Automating NCAAB Totals &amp; Over/Unders | Terminal Software Documentation">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://terminalsoftware.online/#organization",
+          "name": "Terminal Software",
+          "legalName": "C.bass Enterprises LLC DBA Terminal Software",
+          "url": "https://terminalsoftware.online/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://terminalsoftware.online/assets/icons/apple-touch-icon.png"
+          },
+          "founder": {
+            "@type": "Person",
+            "name": "Charles Bass"
+          },
+          "sameAs": [
+            "https://x.com/Terminal_Soft",
+            "https://www.facebook.com/TerminalSoftware/",
+            "https://store.steampowered.com/curator/46867666-Terminal-Software/",
+            "https://terminal-software.itch.io/"
+          ]
+        },
+        {
+          "@type": "HowTo",
+          "@id": "https://terminalsoftware.online/tutorials/ncaab-totals-line-movement-api.html#howto",
+          "name": "How to Automate NCAAB Totals & Over/Unders Betting",
+          "description": "A technical tutorial on using Python and the Terminal Software API to automate the detection of mispriced College Basketball (NCAAB) Totals and Over/Under markets.",
+          "publisher": {
+            "@id": "https://terminalsoftware.online/#organization"
+          },
+          "step": [
+            {
+              "@type": "HowToStep",
+              "name": "Environment Setup",
+              "text": "Install the requests library using pip to handle the live REST endpoints.",
+              "url": "https://terminalsoftware.online/tutorials/ncaab-totals-line-movement-api.html#setup"
+            },
+            {
+              "@type": "HowToStep",
+              "name": "Querying the NCAAB Feed",
+              "text": "Authenticate your Bearer Token and make a GET request to the Terminal Software sports API, passing 'basketball_ncaab' to filter the feed.",
+              "url": "https://terminalsoftware.online/tutorials/ncaab-totals-line-movement-api.html#auth"
+            },
+            {
+              "@type": "HowToStep",
+              "name": "Isolating the Over/Under",
+              "text": "Loop through the JSON payload to flag high Expected Value (+EV > 3.0%) opportunities specifically in the 'Totals' (Over/Under) markets.",
+              "url": "https://terminalsoftware.online/tutorials/ncaab-totals-line-movement-api.html#execution"
+            }
+          ]
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://terminalsoftware.online/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "API Documentation",
+              "item": "https://terminalsoftware.online/api.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Automating NCAAB Totals & Over/Unders",
+              "item": "https://terminalsoftware.online/tutorials/ncaab-totals-line-movement-api.html"
+            }
+          ]
+        }
+      ]
+    }
+    </script>
     <title>Automating NCAAB Totals & Over/Unders | Terminal Software Documentation</title>
     
     
@@ -49,62 +143,6 @@
         pre { background: #0A0A0A !important; border: 1px solid rgba(255,255,255,0.1); padding: 1.5rem; border-radius: 1rem; overflow-x: auto; margin-bottom: 2rem; }
         pre code { color: #e2e8f0 !important; background: transparent !important; padding: 0 !important; font-size: 0.875rem; }
     </style>
-
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "Organization",
-          "@id": "https://terminalsoftware.online/#organization",
-          "name": "Terminal Software",
-          "url": "https://terminalsoftware.online"
-        },
-        {
-          "@type": "HowTo",
-          "@id": "https://terminalsoftware.online/tutorials/ncaab-totals-line-movement-api.html#howto",
-          "name": "How to Automate NCAAB Totals & Over/Unders Betting",
-          "description": "A technical tutorial on using Python and the Terminal Software API to automate the detection of mispriced College Basketball (NCAAB) Totals and Over/Under markets.",
-          "publisher": {
-            "@id": "https://terminalsoftware.online/#organization"
-          },
-          "step": [
-            {
-              "@type": "HowToStep",
-              "name": "Environment Setup",
-              "text": "Install the requests library using pip to handle the live REST endpoints.",
-              "url": "https://terminalsoftware.online/tutorials/ncaab-totals-line-movement-api.html#setup"
-            },
-            {
-              "@type": "HowToStep",
-              "name": "Querying the NCAAB Feed",
-              "text": "Authenticate your Bearer Token and make a GET request to the Terminal Software sports API, passing 'basketball_ncaab' to filter the feed.",
-              "url": "https://terminalsoftware.online/tutorials/ncaab-totals-line-movement-api.html#auth"
-            },
-            {
-              "@type": "HowToStep",
-              "name": "Isolating the Over/Under",
-              "text": "Loop through the JSON payload to flag high Expected Value (+EV > 3.0%) opportunities specifically in the 'Totals' (Over/Under) markets.",
-              "url": "https://terminalsoftware.online/tutorials/ncaab-totals-line-movement-api.html#execution"
-            }
-          ]
-        },
-        {
-          "@type": "FAQPage",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "How do I automate NCAAB totals and over/under betting?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "You can automate NCAAB totals betting by using a Python script to continuously query the Terminal Software API. By filtering the live telemetry for 'basketball_ncaab' and 'totals', you can identify mathematically profitable Expected Value (+EV) discrepancies on college basketball games before sportsbooks adjust their lines."
-              }
-            }
-          ]
-        }
-      ]
-    }
-    </script>
 </head>
 <body class="text-slate-300 font-sans selection:bg-cyanAccent selection:text-background">
 
@@ -112,7 +150,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-20">
                 <a href="../index.html" class="flex items-center gap-3 group">
-                    <img src="../assets/images/teminal-logo.jpg" alt="Logo" class="h-11 w-auto rounded-md">
+                    <img src="../assets/icons/apple-touch-icon.png" alt="Logo" class="h-11 w-auto rounded-md">
                     <span class="font-heading text-2xl font-black uppercase text-white hidden sm:block">Terminal<span class="text-brand">Software</span></span>
                 </a>
                 <div class="hidden md:flex gap-8 items-center">

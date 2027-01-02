@@ -12,6 +12,100 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/icons/apple-touch-icon.png">
     <link rel="manifest" href="../manifest.json">
     <meta name="description" content="The NFL is the sharpest market in the world. Learn how to beat the sportsbooks by automating NFL player prop analysis using Python and Terminal Software.">
+    <link rel="canonical" href="https://terminalsoftware.online/tutorials/nfl-player-prop-automation-api.html">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Terminal Software">
+    <meta property="og:url" content="https://terminalsoftware.online/tutorials/nfl-player-prop-automation-api.html">
+    <meta property="og:title" content="Automating NFL Player Prop Discrepancies | Terminal Software Documentation">
+    <meta property="og:description" content="The NFL is the sharpest market in the world. Learn how to beat the sportsbooks by automating NFL player prop analysis using Python and Terminal Software.">
+    <meta property="og:image" content="https://terminalsoftware.online/assets/icons/apple-touch-icon.png">
+    <meta property="og:image:alt" content="Automating NFL Player Prop Discrepancies | Terminal Software Documentation">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@Terminal_Soft">
+    <meta name="twitter:title" content="Automating NFL Player Prop Discrepancies | Terminal Software Documentation">
+    <meta name="twitter:description" content="The NFL is the sharpest market in the world. Learn how to beat the sportsbooks by automating NFL player prop analysis using Python and Terminal Software.">
+    <meta name="twitter:image" content="https://terminalsoftware.online/assets/icons/apple-touch-icon.png">
+    <meta name="twitter:image:alt" content="Automating NFL Player Prop Discrepancies | Terminal Software Documentation">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://terminalsoftware.online/#organization",
+          "name": "Terminal Software",
+          "legalName": "C.bass Enterprises LLC DBA Terminal Software",
+          "url": "https://terminalsoftware.online/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://terminalsoftware.online/assets/icons/apple-touch-icon.png"
+          },
+          "founder": {
+            "@type": "Person",
+            "name": "Charles Bass"
+          },
+          "sameAs": [
+            "https://x.com/Terminal_Soft",
+            "https://www.facebook.com/TerminalSoftware/",
+            "https://store.steampowered.com/curator/46867666-Terminal-Software/",
+            "https://terminal-software.itch.io/"
+          ]
+        },
+        {
+          "@type": "HowTo",
+          "@id": "https://terminalsoftware.online/tutorials/nfl-player-prop-automation-api.html#howto",
+          "name": "How to Automate NFL Player Prop Betting",
+          "description": "A technical tutorial on using Python, Pandas, and the Terminal Software API to automate the detection of profitable NFL player prop discrepancies.",
+          "publisher": {
+            "@id": "https://terminalsoftware.online/#organization"
+          },
+          "step": [
+            {
+              "@type": "HowToStep",
+              "name": "Environment Setup",
+              "text": "Install the requests and pandas libraries using pip to handle the API payload and data manipulation.",
+              "url": "https://terminalsoftware.online/tutorials/nfl-player-prop-automation-api.html#setup"
+            },
+            {
+              "@type": "HowToStep",
+              "name": "Querying the NFL Matrix",
+              "text": "Authenticate your Bearer Token and make a GET request to the Terminal Software sports API, passing 'football_nfl', and load the response into a Pandas DataFrame.",
+              "url": "https://terminalsoftware.online/tutorials/nfl-player-prop-automation-api.html#auth"
+            },
+            {
+              "@type": "HowToStep",
+              "name": "Prop Filtration",
+              "text": "Filter the DataFrame to explicitly isolate player prop markets with a high Expected Value (+EV > 2.5%).",
+              "url": "https://terminalsoftware.online/tutorials/nfl-player-prop-automation-api.html#execution"
+            }
+          ]
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://terminalsoftware.online/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "API Documentation",
+              "item": "https://terminalsoftware.online/api.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Automating NFL Player Prop Discrepancies",
+              "item": "https://terminalsoftware.online/tutorials/nfl-player-prop-automation-api.html"
+            }
+          ]
+        }
+      ]
+    }
+    </script>
     <title>Automating NFL Player Prop Discrepancies | Terminal Software Documentation</title>
     
     
@@ -49,62 +143,6 @@
         pre { background: #0A0A0A !important; border: 1px solid rgba(255,255,255,0.1); padding: 1.5rem; border-radius: 1rem; overflow-x: auto; margin-bottom: 2rem; }
         pre code { color: #e2e8f0 !important; background: transparent !important; padding: 0 !important; font-size: 0.875rem; }
     </style>
-
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "Organization",
-          "@id": "https://terminalsoftware.online/#organization",
-          "name": "Terminal Software",
-          "url": "https://terminalsoftware.online"
-        },
-        {
-          "@type": "HowTo",
-          "@id": "https://terminalsoftware.online/tutorials/nfl-player-prop-automation-api.html#howto",
-          "name": "How to Automate NFL Player Prop Betting",
-          "description": "A technical tutorial on using Python, Pandas, and the Terminal Software API to automate the detection of profitable NFL player prop discrepancies.",
-          "publisher": {
-            "@id": "https://terminalsoftware.online/#organization"
-          },
-          "step": [
-            {
-              "@type": "HowToStep",
-              "name": "Environment Setup",
-              "text": "Install the requests and pandas libraries using pip to handle the API payload and data manipulation.",
-              "url": "https://terminalsoftware.online/tutorials/nfl-player-prop-automation-api.html#setup"
-            },
-            {
-              "@type": "HowToStep",
-              "name": "Querying the NFL Matrix",
-              "text": "Authenticate your Bearer Token and make a GET request to the Terminal Software sports API, passing 'football_nfl', and load the response into a Pandas DataFrame.",
-              "url": "https://terminalsoftware.online/tutorials/nfl-player-prop-automation-api.html#auth"
-            },
-            {
-              "@type": "HowToStep",
-              "name": "Prop Filtration",
-              "text": "Filter the DataFrame to explicitly isolate player prop markets with a high Expected Value (+EV > 2.5%).",
-              "url": "https://terminalsoftware.online/tutorials/nfl-player-prop-automation-api.html#execution"
-            }
-          ]
-        },
-        {
-          "@type": "FAQPage",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "How do I automate NFL player prop betting?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "You can automate NFL player prop betting by using Python and the Terminal Software API. By fetching live NFL telemetry and filtering the data with Pandas, you can continuously scan the market for high Expected Value (+EV) discrepancies on derivatives like passing yards, receptions, and touchdown props before sportsbooks adjust their lines."
-              }
-            }
-          ]
-        }
-      ]
-    }
-    </script>
 </head>
 <body class="text-slate-300 font-sans selection:bg-cyanAccent selection:text-background">
 
@@ -112,7 +150,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-20">
                 <a href="../index.html" class="flex items-center gap-3 group">
-                    <img src="../assets/images/teminal-logo.jpg" alt="Logo" class="h-11 w-auto rounded-md">
+                    <img src="../assets/icons/apple-touch-icon.png" alt="Logo" class="h-11 w-auto rounded-md">
                     <span class="font-heading text-2xl font-black uppercase text-white hidden sm:block">Terminal<span class="text-brand">Software</span></span>
                 </a>
                 <div class="hidden md:flex gap-8 items-center">

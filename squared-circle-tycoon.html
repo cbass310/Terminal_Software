@@ -12,11 +12,21 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
     <link rel="manifest" href="/manifest.json">
     <meta name="description" content="Squared Circle Tycoon v1.2 is live on Steam, Web, and Android ($4.99) plus a Free 4-Week Browser Demo. Book matches with 10 Comic-Noir Backstage Plays, Post-Show Rating Breakdowns, and a full Economy Overhaul.">
+    <title>Squared Circle Tycoon v1.2 | Terminal Software</title>
+    <link rel="canonical" href="https://terminalsoftware.online/squared-circle-tycoon.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Terminal Software">
+    <meta property="og:url" content="https://terminalsoftware.online/squared-circle-tycoon.html">
     <meta property="og:title" content="Squared Circle Tycoon v1.2 | Terminal Software">
-    <meta property="og:description" content="10 Comic-Noir Backstage Plays (Briefcase System), Post-Show Rating Breakdown & Booking Clarity, and Economy Overhaul. $4.99 on Steam, Web & Android, plus a Free 4-Week Browser Demo.">
+    <meta property="og:description" content="10 Comic-Noir Backstage Plays (Briefcase System), Post-Show Rating Breakdown &amp; Booking Clarity, and Economy Overhaul. $4.99 on Steam, Web &amp; Android, plus a Free 4-Week Browser Demo.">
+    <meta property="og:image" content="https://terminalsoftware.online/assets/images/gameplay_screenshot.png">
+    <meta property="og:image:alt" content="Squared Circle Tycoon v1.2 Wrestling Promoter Simulator">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@Terminal_Soft">
     <meta name="twitter:title" content="Squared Circle Tycoon v1.2 | Terminal Software">
     <meta name="twitter:description" content="10 Comic-Noir Backstage Plays, Post-Show Rating Breakdowns, and Economy Overhaul. Out now for $4.99 + Free 4-Week Browser Demo.">
-    <title>Squared Circle Tycoon | Terminal Software</title>
+    <meta name="twitter:image" content="https://terminalsoftware.online/assets/images/gameplay_screenshot.png">
+    <meta name="twitter:image:alt" content="Squared Circle Tycoon v1.2 Wrestling Promoter Simulator">
     
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -49,36 +59,76 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "VideoGame",
-      "name": "Squared Circle Tycoon",
-      "description": "Step into the role of a wrestling promoter. Sign talent, book matches, manage intense rivalries, and fight for TV ratings in the ultimate GM simulator.",
-      "applicationCategory": "Game",
-      "operatingSystem": "PC, iOS, Android",
-      "gamePlatform": ["PC", "iOS", "Android"],
-      "genre": ["Simulation", "Sports", "Strategy"],
-      "publisher": {
-        "@type": "Organization",
-        "name": "Terminal Software",
-        "url": "https://terminalsoftware.online"
-      },
-      "offers": [
+      "@graph": [
         {
-          "@type": "Offer",
-          "price": "4.99",
-          "priceCurrency": "USD",
-          "url": "https://store.steampowered.com/app/4517250/Squared_Circle_Tycoon/"
+          "@type": ["VideoGame", "SoftwareApplication"],
+          "@id": "https://terminalsoftware.online/squared-circle-tycoon.html#game",
+          "name": "Squared Circle Tycoon v1.2",
+          "description": "Independent pro wrestling promoter strategy simulation featuring the v1.2 update (10 Comic-Noir Backstage Plays, Post-Show Rating Breakdown, Economy Overhaul) on Steam, Web, iOS, and Android ($4.99), plus a Free 4-Week Browser Demo.",
+          "url": "https://terminalsoftware.online/squared-circle-tycoon.html",
+          "image": "https://terminalsoftware.online/assets/images/gameplay_screenshot.png",
+          "applicationCategory": "GameApplication",
+          "operatingSystem": "PC, iOS, Android, Web Browser",
+          "gamePlatform": ["PC (Steam)", "Web", "iOS", "Android (itch.io)"],
+          "genre": ["Simulation", "Sports", "Strategy"],
+          "sameAs": [
+            "https://store.steampowered.com/app/4517250/Squared_Circle_Tycoon/",
+            "https://apps.apple.com/us/app/squared-circle-tycoon-gm/id6761127127",
+            "https://terminal-software.itch.io/squared-circle-tycoon"
+          ],
+          "publisher": {
+            "@type": "Organization",
+            "@id": "https://terminalsoftware.online/#organization",
+            "name": "Terminal Software",
+            "url": "https://terminalsoftware.online/"
+          },
+          "offers": [
+            {
+              "@type": "Offer",
+              "name": "Steam (PC)",
+              "price": "4.99",
+              "priceCurrency": "USD",
+              "url": "https://store.steampowered.com/app/4517250/Squared_Circle_Tycoon/"
+            },
+            {
+              "@type": "Offer",
+              "name": "Apple App Store (iOS)",
+              "price": "4.99",
+              "priceCurrency": "USD",
+              "url": "https://apps.apple.com/us/app/squared-circle-tycoon-gm/id6761127127"
+            },
+            {
+              "@type": "Offer",
+              "name": "Web & Android APK (itch.io)",
+              "price": "4.99",
+              "priceCurrency": "USD",
+              "url": "https://terminal-software.itch.io/squared-circle-tycoon"
+            }
+          ]
         },
         {
-          "@type": "Offer",
-          "price": "4.99",
-          "priceCurrency": "USD",
-          "url": "https://apps.apple.com/us/app/squared-circle-tycoon-gm/id6761127127"
-        },
-        {
-          "@type": "Offer",
-          "price": "4.99",
-          "priceCurrency": "USD",
-          "url": "https://terminal-software.itch.io/squared-circle-tycoon"
+          "@type": "BreadcrumbList",
+          "@id": "https://terminalsoftware.online/squared-circle-tycoon.html#breadcrumbs",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://terminalsoftware.online/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Terminal Arcade",
+              "item": "https://terminalsoftware.online/games.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Squared Circle Tycoon",
+              "item": "https://terminalsoftware.online/squared-circle-tycoon.html"
+            }
+          ]
         }
       ]
     }
@@ -159,6 +209,7 @@
     </div>
 
     <main class="relative min-h-[85vh] flex items-center overflow-hidden">
+        <h1 class="sr-only">Squared Circle Tycoon v1.2 — Wrestling Promoter &amp; GM Simulator</h1>
         <div class="absolute inset-0 z-0">
             <img src="assets/images/hero_background.jpg" alt="Arena Background" class="w-full h-full object-cover opacity-40 mix-blend-luminosity">
             <div class="absolute inset-0 bg-gradient-to-t from-background via-background/80 to-transparent"></div>

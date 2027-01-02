@@ -1,0 +1,174 @@
+[
+  {
+    "slug": "arbitrage-calculator",
+    "toolType": "arb",
+    "title": "Arbitrage Betting Calculator (Free 2-Way Hedge Split) | Terminal Software",
+    "metaDescription": "Calculate exact two-way arbitrage hedge stakes, guaranteed profit in dollars, and ROI percentage across competing American odds lines with a worked real-world example.",
+    "h1": "Arbitrage Betting Calculator",
+    "eyebrow": "TWO-WAY HEDGE ENGINE // RISK-NEUTRAL ALLOCATION",
+    "accentColor": "neon",
+    "subtitle": "Lock in guaranteed outcome-independent returns when opposing market prices cross below 100% combined implied probability.",
+    "directAnswer": "A two-way arbitrage bet exists whenever the sum of the implied probabilities on two mutually exclusive outcomes across separate books is less than 100%. By sizing each wager inversely proportional to its decimal odds, your total payout is identical regardless of which side wins.",
+    "formulaDisplay": "P_total = (1 / D1) + (1 / D2)  |  Stake1 = Total × ((1 / D1) / P_total)",
+    "formulaExplanation": "Convert both American odds prices to decimal multipliers (D1 and D2). If the sum of inverse decimals (P_total) is below 1.00, dividing your total bankroll deployment proportionally by each outcome's share equalizes return across both outcomes and guarantees positive profit.",
+    "workedExample": {
+      "scenario": "NFL Side Discrepancy ($1,000 Total Deployment)",
+      "inputs": [
+        "Total Stake: $1,000.00",
+        "Book A (Underdog Moneyline): +150 (Decimal 2.50, Implied 40.00%)",
+        "Book B (Favorite Moneyline): -130 (Decimal 1.7692, Implied 56.52%)"
+      ],
+      "steps": [
+        "Combined market probability P_total = 0.4000 + 0.5652 = 0.9652 (96.52% — 3.48% arbitrage gap).",
+        "Side 1 Hedge Stake = $1,000 × (0.4000 / 0.9652) = $414.42 on +150.",
+        "Side 2 Hedge Stake = $1,000 × (0.5652 / 0.9652) = $585.58 on -130.",
+        "If Book A wins: $414.42 × 2.50 = $1,036.04 total return (+$36.04 net).",
+        "If Book B wins: $585.58 × 1.7692 = $1,036.04 total return (+$36.04 net)."
+      ],
+      "result": "+$36.04 Guaranteed Net Profit (+3.60% ROI)"
+    },
+    "faqs": [
+      {
+        "q": "When does a sports betting arbitrage opportunity exist?",
+        "a": "An arbitrage exists anytime combined implied probabilities across two opposing sides drop below 100% (combined inverse decimal odds below 1.00), creating negative hold between two separate books."
+      },
+      {
+        "q": "Why should hedge stakes be rounded carefully?",
+        "a": "Sharp desk activity often flags hyper-specific decimal stakes like $414.42. Rounding each leg to the nearest $5 keeps execution practical while preserving nearly identical net return."
+      },
+      {
+        "q": "What happens if one book voids or alters a line rule?",
+        "a": "Always match settlement rules (such as overtime inclusion and pitcher/player-action rules) on both books before placing either leg so a push or void cannot expose an unhedged side."
+      }
+    ],
+    "relatedSlugs": ["kelly-criterion-calculator", "promo-converter", "odds-converter"]
+  },
+  {
+    "slug": "kelly-criterion-calculator",
+    "toolType": "kelly",
+    "title": "Kelly Criterion Calculator (Full, Half & Quarter Kelly) | Terminal Software",
+    "metaDescription": "Free Kelly Criterion bankroll allocation calculator supporting Full, Half (0.5x), and Quarter (0.25x) multipliers, market implied edge comparison, and worked math.",
+    "h1": "Kelly Criterion Calculator",
+    "eyebrow": "CAPITAL ALLOCATION MODEL // LOG-WEALTH OPTIMIZER",
+    "accentColor": "cyanAccent",
+    "subtitle": "Size every positive-expected-value position mathematically from bankroll size, true win probability, market odds, and variance tolerance.",
+    "directAnswer": "The Kelly Criterion computes the exact fraction of your bankroll that maximizes long-term geometric growth without risking ruin. Most quantitative desks use Half Kelly (0.5x) or Quarter Kelly (0.25x) to capture 75% to 88% of optimal growth while cutting drawdown volatility sharply.",
+    "formulaDisplay": "f* = (((D − 1) × p − (1 − p)) / (D − 1)) × Multiplier",
+    "formulaExplanation": "Here D − 1 is the net decimal profit multiplier per unit risked (b), p is your estimated true win probability, and q = 1 − p is the loss probability. If f* is zero or negative, your estimated probability trails market implied probability and the optimal bet size is $0.00.",
+    "workedExample": {
+      "scenario": "Point Spread Edge (+2.62% Probability Advantage)",
+      "inputs": [
+        "Total Bankroll: $1,000.00",
+        "Market Odds: -110 (Decimal 1.9091, Implied 52.38%)",
+        "Estimated Win Probability: 55.0% (Multiplier: 0.5x Half Kelly)"
+      ],
+      "steps": [
+        "Net payout ratio b = 1.9091 − 1 = 0.9091.",
+        "Full Kelly fraction = ((0.9091 × 0.55) − 0.45) / 0.9091 = 0.049995 / 0.9091 = 5.50%.",
+        "Apply 0.5x Half Kelly multiplier: 5.50% × 0.5 = 2.75% of bankroll.",
+        "Multiply by $1,000 bankroll: $1,000 × 0.0275 = $27.50 recommended wager."
+      ],
+      "result": "$27.50 Allocation (2.75% of Bankroll at Half Kelly)"
+    },
+    "faqs": [
+      {
+        "q": "Why use Half Kelly instead of Full Kelly?",
+        "a": "True win probabilities in live sports and prediction markets always contain estimation error. Half Kelly reduces portfolio variance by 75% while preserving 75% of the theoretical compound growth rate."
+      },
+      {
+        "q": "What if my estimated win probability is lower than market implied odds?",
+        "a": "When your win probability is below market break-even, the Kelly formula yields a negative value, signaling negative expected value (-EV) and recommending zero allocation."
+      },
+      {
+        "q": "Can I use Kelly Criterion on binary event contracts?",
+        "a": "Yes. Convert a prediction market share price (such as 42 cents, equivalent to 2.38x decimal or +138 American) into net payout ratio b = (1 / price) − 1 and enter your modeled win probability."
+      }
+    ],
+    "relatedSlugs": ["odds-converter", "promo-converter", "arbitrage-calculator"]
+  },
+  {
+    "slug": "promo-converter",
+    "toolType": "promo",
+    "title": "Bonus Bet & Promo Converter Calculator (SNR Hedge) | Terminal Software",
+    "metaDescription": "Convert stake-not-returned (SNR) bonus bets and free-play promos into guaranteed cash profit with exact opposite hedge stakes and conversion percentage readouts.",
+    "h1": "Promo & Bonus Bet Converter",
+    "eyebrow": "BONUS CONVERSION ENGINE // SNR HEDGE OPTIMIZER",
+    "accentColor": "neon",
+    "subtitle": "Turn stake-not-returned bonus credits into locked-in cash by pairing a plus-money underdog line against a balanced opposite market hedge.",
+    "directAnswer": "Because bonus credits return winnings without returning the original promo stake (Stake-Not-Returned), hedging at higher underdog odds (+300 to +600) paired with a tight opposite favorite line routinely converts 70% to 88% of a bonus bet's face value into risk-free cash.",
+    "formulaDisplay": "Hedge Stake = (Bonus × (D_bonus − 1)) / D_hedge  |  Net Cash = Hedge Stake × (D_hedge − 1)",
+    "formulaExplanation": "Only the profit portion Bonus × (D_bonus − 1) is returned if the bonus wager wins. Dividing that potential profit by the opposite hedge side's decimal odds sets both outcomes equal so your cash payout stays identical whether the underdog or favorite wins.",
+    "workedExample": {
+      "scenario": "$100 Stake-Not-Returned Bonus Credit",
+      "inputs": [
+        "Bonus Credit Amount: $100.00 (Stake Not Returned)",
+        "Bonus Side Odds: +350 (Decimal 4.50)",
+        "Opposite Hedge Odds: -300 (Decimal 1.3333)"
+      ],
+      "steps": [
+        "Bonus profit if +350 hits: $100 × (4.50 − 1) = $350.00 total payout.",
+        "Required Hedge Stake on -300: $350.00 / 1.3333 = $262.50.",
+        "If +350 bonus wins: $350.00 payout − $262.50 lost hedge = +$87.50 cash.",
+        "If -300 hedge wins: $262.50 × (1.3333 − 1) = +$87.50 net profit (bonus expires)."
+      ],
+      "result": "+$87.50 Locked-In Cash (87.50% Conversion Rate)"
+    },
+    "faqs": [
+      {
+        "q": "What is a good bonus bet conversion rate?",
+        "a": "Most experienced operators target 70% or higher conversion efficiency on Stake-Not-Returned promos, while strong tight-line plus-money pairings can reach 75% to 85%+."
+      },
+      {
+        "q": "Why not convert a bonus bet on -110 / -110 lines?",
+        "a": "At -110, winning a $100 SNR bonus returns only $90.91 profit instead of $190.91, capping your hedged conversion rate below 48%. Higher underdog odds minimize the lost stake ratio."
+      },
+      {
+        "q": "Should both legs be hedged on the exact same book?",
+        "a": "No. Hedging a promo on the opposite side of the same book can violate promotional terms. Always pair lines across independent markets or exchanges."
+      }
+    ],
+    "relatedSlugs": ["arbitrage-calculator", "odds-converter", "kelly-criterion-calculator"]
+  },
+  {
+    "slug": "odds-converter",
+    "toolType": "odds",
+    "title": "Odds & Implied Probability Converter (American, Decimal, Fractional) | Terminal Software",
+    "metaDescription": "Instantly convert American odds, Decimal multipliers, Fractional odds, and break-even Implied Probability percentages with live synchronized market inputs.",
+    "h1": "Odds & Implied Probability Converter",
+    "eyebrow": "PROBABILITY TRANSLATOR // BREAK-EVEN PRICING",
+    "accentColor": "brand",
+    "subtitle": "Translate American, Decimal, Fractional, and break-even Implied Probability prices in real time across sportsbooks and prediction markets.",
+    "directAnswer": "Implied probability reveals the exact win rate required to break even at a given market price before calculating hold or edge. Negative American odds divide |A| by (|A| + 100), while positive American odds divide 100 by (A + 100).",
+    "formulaDisplay": "Favorite (-A): p = |A| / (|A| + 100)  |  Underdog (+A): p = 100 / (A + 100)  |  Decimal D = 1 / p",
+    "formulaExplanation": "Any change to American odds, Decimal multiplier, or Implied Probability immediately updates the remaining formats plus exact Fractional ratio and total return multiplier per dollar staked.",
+    "workedExample": {
+      "scenario": "Standard -110 Point Spread Break-Even Analysis",
+      "inputs": [
+        "American Odds: -110",
+        "Reference Stake: $110.00 to win $100.00 ($210.00 return)"
+      ],
+      "steps": [
+        "Decimal Multiplier D = (100 / 110) + 1 = 1.9091 (1.91x).",
+        "Implied Break-Even Probability = 110 / (110 + 100) = 52.38%.",
+        "Fractional Price = (1.9091 − 1) expressed cleanly as 10/11.",
+        "For two -110 sides, combined market probability = 52.38% + 52.38% = 104.76% (4.76% market vig)."
+      ],
+      "result": "52.38% Implied Probability | 1.91x Decimal | 10/11 Fractional"
+    },
+    "faqs": [
+      {
+        "q": "What does implied probability tell you about a line?",
+        "a": "Implied probability shows the minimum true win percentage needed over the long run to break even at that price. Any model edge above that threshold represents positive expected value (+EV)."
+      },
+      {
+        "q": "How do you measure market vig using implied probability?",
+        "a": "Convert both sides of a two-way market to implied probabilities and add them together. Any percentage total above 100% equals the sportsbook or market maker's embedded vig."
+      },
+      {
+        "q": "How do Polymarket contract prices convert to American odds?",
+        "a": "A Yes share trading at 60 cents implies a 60.00% probability (1.67x decimal multiplier), which converts to -150 American odds."
+      }
+    ],
+    "relatedSlugs": ["kelly-criterion-calculator", "arbitrage-calculator", "promo-converter"]
+  }
+]

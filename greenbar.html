@@ -35,7 +35,7 @@
     <meta name="twitter:image" content="https://terminalsoftware.online/greenbar-og.png?v=1">
     <meta name="twitter:image:alt" content="GreenBar Personal Finance dashboard preview — Rollover Budgets, Cash Flow Calendar, and Debt Payoff without $100/yr fees">
 
-    <!-- GEO & SEO JSON-LD Structured Data: SoftwareApplication + FAQPage + BreadcrumbList -->
+    <!-- GEO & SEO JSON-LD Structured Data: SoftwareApplication + BreadcrumbList -->
     <script id="greenbar-jsonld" type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -50,6 +50,7 @@
           "operatingSystem": "Web, Android, iOS",
           "softwareVersion": "1.2",
           "url": "https://terminalsoftware.online/greenbar.html",
+          "image": "https://terminalsoftware.online/greenbar-og.png?v=1",
           "description": "GreenBar v1.2 is an affordable, privacy-first personal finance command center featuring actionable dashboard pacing, a Bill & Cash Flow Calendar, a Debt Payoff Center (Snowball & Avalanche), coordinate-aware universal multi-bank PDF & CSV statement imports, rental property equity & P&L isolation, smart subscriptions & price-hike alerts with .ics exports, positive & negative budget rollovers, full category management, 256-bit encrypted cross-device Cloud Vault sync, and optional 1-click live bank syncing powered by Stripe Financial Connections & Plaid.",
           "featureList": [
             "Actionable Dashboard Pacing with Daily Safe Spend, Payday Countdown, Projected End-of-Month Cash, and visual Today pace markers on every budget bar",
@@ -65,8 +66,9 @@
           ],
           "publisher": {
             "@type": "Organization",
+            "@id": "https://terminalsoftware.online/#organization",
             "name": "C.bass Enterprises LLC DBA Terminal Software",
-            "url": "https://terminalsoftware.online"
+            "url": "https://terminalsoftware.online/"
           },
           "offers": [
             {
@@ -88,61 +90,7 @@
               "name": "Live Bank Sync Pass (Annual)",
               "price": "19.99",
               "priceCurrency": "USD",
-              "description": "Includes Classic Pro Forever plus automated 1-click live bank syncing across 10,000+ US institutions powered by Stripe Financial Connections and Plaid for up to 3 financial institutions (80% cheaper than Monarch Money and YNAB)."
-            }
-          ]
-        },
-        {
-          "@type": "FAQPage",
-          "@id": "https://terminalsoftware.online/greenbar.html#faq",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "What is the best classic Mint replacement without a monthly subscription?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "GreenBar Personal Finance by Terminal Software is engineered as the premier classic Mint replacement without a forced monthly subscription. Unlike Monarch Money ($99.99/year) or YNAB ($109/year), GreenBar offers a $4.99 one-time Classic Pro Lifetime Unlock that includes Mint-style rollover budgets, 3 circular health gauges, multi-PDF 12-month net worth stitching, and 256-bit encrypted cross-device Cloud Vault sync."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "How does GreenBar stitch 12 months of net worth from PDF bank statements?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "GreenBar's Multi-PDF Statement Stitching Engine parses ending balances, transaction ledgers, and asset snapshots across 12 months of PDF or CSV statements from checking, savings, credit card, and brokerage accounts. It automatically deduplicates transfers, applies merchant categorization rules, and reconstructs an accurate 12-month historical net worth curve in seconds without requiring live bank credentials."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "How much does GreenBar cost compared to Monarch Money and YNAB?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "GreenBar offers a $0 Free Starter Tier, a $4.99 one-time Classic Pro Lifetime Unlock ('Pay Once, Own Forever'), and an optional $19.99/year Live Bank Sync Pass. Over 3 years, GreenBar Classic Pro costs $4.99 total (a 98% savings vs. Monarch Money's $299.97 and YNAB's $327.00), while GreenBar's $19.99/year Live Bank Sync Pass is 80% cheaper than Monarch Money ($99.99/year) and YNAB ($109/year)."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Is GreenBar local-first and encrypted?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Yes. GreenBar is architected on a local-first, zero-ad, zero-data-resale security model. PDF and CSV statement parsing happens locally on your device, and cross-device synchronization uses a 256-bit AES encrypted Cloud Vault so your financial ledger remains private and under your control."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Does GreenBar support cross-device sync on PC, Android, and iOS?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Yes. Unlike manual expense trackers such as MyMoney or Realbyte Money Manager that rely on single-phone databases or local Wi-Fi IP tricks, GreenBar's $4.99 Classic Pro Lifetime Unlock includes an encrypted cross-device Cloud Vault that seamlessly syncs your budgets, net worth curve, and goals across Web (PC/Mac), Android (Google Play), and iOS (Apple App Store)."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "How does GreenBar's $19.99/year Live Bank Sync Pass work with Stripe Financial Connections and Plaid?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "For users who prefer hands-free daily transaction imports over PDF/CSV statement drops, GreenBar's $19.99/year Live Bank Sync Pass includes the full Classic Pro Lifetime Unlock plus automated 1-click OAuth bank syncing across 10,000+ US financial institutions via Stripe Financial Connections and Plaid for up to 3 connected institutions."
-              }
+              "description": "Includes Classic Pro Forever plus automated 1-click live bank syncing across 10,000+ US institutions powered by Stripe Financial Connections and Plaid for up to 3 financial institutions."
             }
           ]
         },
@@ -154,13 +102,13 @@
               "@type": "ListItem",
               "position": 1,
               "name": "Home",
-              "item": "https://terminalsoftware.online/index.html"
+              "item": "https://terminalsoftware.online/"
             },
             {
               "@type": "ListItem",
               "position": 2,
-              "name": "Utilities",
-              "item": "https://terminalsoftware.online/index.html#apps-utilities"
+              "name": "Official Store",
+              "item": "https://terminalsoftware.online/store.html"
             },
             {
               "@type": "ListItem",

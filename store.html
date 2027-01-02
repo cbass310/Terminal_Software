@@ -11,8 +11,28 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon.png">
     <link rel="manifest" href="/manifest.json">
-    <meta name="description" content="Official Store for Terminal Software. Direct access to Ask Terminal Anything (Terminal A.I. Co-Pilot), GreenBar Personal Finance, Squared Circle Tycoon, and upcoming Gridiron Mogul.">
+    <meta name="description" content="Official Store for Terminal Software. Direct access to Ask Terminal Anything (Terminal A.I. Co-Pilot), GreenBar Personal Finance ($4.99 once), Squared Circle Tycoon v1.2 ($4.99), and Gridiron Mogul (Jan 22, 2027, $9.99).">
     <title>Official Store | Terminal Software</title>
+    <link rel="canonical" href="https://terminalsoftware.online/store.html">
+
+    <!-- OpenGraph / Social Share Cards -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Terminal Software">
+    <meta property="og:url" content="https://terminalsoftware.online/store.html">
+    <meta property="og:title" content="Official Store | Terminal Software">
+    <meta property="og:description" content="Terminal AI Operator ($9.99/mo), GreenBar Personal Finance ($4.99 lifetime / $19.99/yr sync), Squared Circle Tycoon v1.2 ($4.99), and Gridiron Mogul (Jan 22, 2027, $9.99).">
+    <meta property="og:image" content="https://terminalsoftware.online/assets/img/og-gridiron-mogul.png?v=2">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Terminal Software Official Storefront Catalog">
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:site" content="@Terminal_Soft">
+    <meta name="twitter:title" content="Official Store | Terminal Software">
+    <meta name="twitter:description" content="Terminal AI Operator ($9.99/mo), GreenBar Finance ($4.99 once), Squared Circle Tycoon v1.2 ($4.99), and Gridiron Mogul ($9.99, Jan 22, 2027).">
+    <meta name="twitter:image" content="https://terminalsoftware.online/assets/img/og-gridiron-mogul.png?v=2">
+    <meta name="twitter:image:alt" content="Terminal Software Official Storefront Catalog">
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -75,82 +95,109 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "WebPage",
-      "name": "Terminal Software Official Store",
-      "description": "Direct access to Terminal Software's flagship AI intelligence, zero-subscription personal finance utilities, and independent strategy games.",
-      "url": "https://terminalsoftware.online/store.html",
-      "publisher": {
-        "@type": "Organization",
-        "name": "Terminal Software",
-        "url": "https://terminalsoftware.online"
-      },
-      "mainEntity": {
-        "@type": "OfferCatalog",
-        "name": "Terminal Software Flagship Products",
-        "itemListElement": [
-          {
-            "@type": "Offer",
-            "name": "Ask Terminal Anything — Free Observer",
-            "price": "0.00",
-            "priceCurrency": "USD",
-            "description": "Full access to Sports Matrix, Crypto Radar, Prediction Markets, Terminal Arcade, plus 3 free teaser Ask Terminal Anything queries.",
-            "category": "AI Intelligence Software"
+      "@graph": [
+        {
+          "@type": "WebPage",
+          "@id": "https://terminalsoftware.online/store.html#webpage",
+          "name": "Terminal Software Official Store",
+          "description": "Direct access to Terminal Software's flagship AI intelligence, zero-subscription personal finance utilities, and independent strategy games.",
+          "url": "https://terminalsoftware.online/store.html",
+          "publisher": {
+            "@type": "Organization",
+            "@id": "https://terminalsoftware.online/#organization",
+            "name": "Terminal Software",
+            "url": "https://terminalsoftware.online/"
           },
-          {
-            "@type": "Offer",
-            "name": "Terminal AI Operator",
-            "price": "9.99",
-            "priceCurrency": "USD",
-            "description": "100 monthly Ask Terminal Anything queries with live search grounding across Sports, Polymarket & Crypto, instant activation via Stripe.",
-            "category": "AI Intelligence Software"
-          },
-          {
-            "@type": "Offer",
-            "name": "GreenBar Core",
-            "price": "0.00",
-            "priceCurrency": "USD",
-            "description": "Personal finance dashboard, manual transaction tracking, rollover budgets, and net worth overview.",
-            "category": "Personal Finance Software",
-            "url": "https://terminalsoftware.online/greenbar/"
-          },
-          {
-            "@type": "Offer",
-            "name": "GreenBar Classic Pro Lifetime",
-            "price": "4.99",
-            "priceCurrency": "USD",
-            "description": "Unlimited multi-PDF & CSV statement imports, automated categorization, and 256-bit AES Cloud Vault sync.",
-            "category": "Personal Finance Software",
-            "url": "https://terminalsoftware.online/greenbar/?plan=pdf_drops"
-          },
-          {
-            "@type": "Offer",
-            "name": "GreenBar Automated Bank Sync",
-            "price": "19.99",
-            "priceCurrency": "USD",
-            "description": "Direct automated bank syncing across 10,000+ institutions plus everything in Classic Pro Lifetime.",
-            "category": "Personal Finance Software",
-            "url": "https://terminalsoftware.online/greenbar/?plan=pro_annual"
-          },
-          {
-            "@type": "Offer",
-            "name": "Squared Circle Tycoon v1.2",
-            "price": "4.99",
-            "priceCurrency": "USD",
-            "description": "Independent pro wrestling promoter strategy simulation featuring the v1.2 update (10 Comic-Noir Backstage Plays, Post-Show Rating Breakdown, Economy Overhaul) with zero pay-to-win microtransactions (Pay Once, Play Forever) on Steam, Web, and Android (itch.io), plus iOS and a Free 4-Week Browser Demo.",
-            "category": "Video Game"
-          },
-          {
-            "@type": "Offer",
-            "name": "Gridiron Mogul",
-            "price": "9.99",
-            "priceCurrency": "USD",
-            "availability": "https://schema.org/PreOrder",
-            "description": "Pro Football Owner RPG & Front-Office Simulator. 50-Season Dynasty standalone edition—launching January 22, 2027 ($9.99, zero microtransactions) on PC & Mac (Steam & itch.io), Web PWA, Android, and Apple / iOS. Free Steam Playtest live now.",
-            "category": "Video Game",
-            "url": "https://terminalsoftware.online/gridiron-mogul.html"
+          "mainEntity": {
+            "@type": "OfferCatalog",
+            "name": "Terminal Software Flagship Products",
+            "itemListElement": [
+              {
+                "@type": "Offer",
+                "name": "Ask Terminal Anything — Free Observer",
+                "price": "0.00",
+                "priceCurrency": "USD",
+                "description": "Full access to Sports Matrix, Crypto Radar, Prediction Markets, Terminal Arcade, plus 3 free teaser Ask Terminal Anything queries.",
+                "category": "AI Intelligence Software",
+                "url": "https://terminalsoftware.online/terminal-ai.html"
+              },
+              {
+                "@type": "Offer",
+                "name": "Terminal AI Operator",
+                "price": "9.99",
+                "priceCurrency": "USD",
+                "description": "100 monthly Ask Terminal Anything queries with live search grounding across Sports, Polymarket & Crypto, instant activation via Stripe.",
+                "category": "AI Intelligence Software",
+                "url": "https://terminalsoftware.online/terminal-ai.html"
+              },
+              {
+                "@type": "Offer",
+                "name": "GreenBar Core",
+                "price": "0.00",
+                "priceCurrency": "USD",
+                "description": "Personal finance dashboard, manual transaction tracking, rollover budgets, and net worth overview.",
+                "category": "Personal Finance Software",
+                "url": "https://terminalsoftware.online/greenbar/"
+              },
+              {
+                "@type": "Offer",
+                "name": "GreenBar Classic Pro Lifetime",
+                "price": "4.99",
+                "priceCurrency": "USD",
+                "description": "Unlimited multi-PDF & CSV statement imports, automated categorization, and 256-bit AES Cloud Vault sync.",
+                "category": "Personal Finance Software",
+                "url": "https://terminalsoftware.online/greenbar/?plan=pdf_drops"
+              },
+              {
+                "@type": "Offer",
+                "name": "GreenBar Automated Bank Sync",
+                "price": "19.99",
+                "priceCurrency": "USD",
+                "description": "Direct automated bank syncing across 10,000+ institutions plus everything in Classic Pro Lifetime.",
+                "category": "Personal Finance Software",
+                "url": "https://terminalsoftware.online/greenbar/?plan=pro_annual"
+              },
+              {
+                "@type": "Offer",
+                "name": "Squared Circle Tycoon v1.2",
+                "price": "4.99",
+                "priceCurrency": "USD",
+                "description": "Independent pro wrestling promoter strategy simulation featuring the v1.2 update (10 Comic-Noir Backstage Plays, Post-Show Rating Breakdown, Economy Overhaul) with zero pay-to-win microtransactions (Pay Once, Play Forever) on Steam, Web, and Android (itch.io), plus iOS and a Free 4-Week Browser Demo.",
+                "category": "Video Game",
+                "url": "https://terminalsoftware.online/squared-circle-tycoon.html"
+              },
+              {
+                "@type": "Offer",
+                "name": "Gridiron Mogul",
+                "price": "9.99",
+                "priceCurrency": "USD",
+                "availability": "https://schema.org/PreOrder",
+                "description": "Pro Football Owner RPG & Front-Office Simulator. 50-Season Dynasty standalone edition—launching January 22, 2027 ($9.99, zero microtransactions) on PC & Mac (Steam & itch.io), Web PWA, Android, and Apple / iOS. Free Steam Playtest live now.",
+                "category": "Video Game",
+                "url": "https://terminalsoftware.online/gridiron-mogul.html"
+              }
+            ]
           }
-        ]
-      }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://terminalsoftware.online/store.html#breadcrumbs",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://terminalsoftware.online/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Official Store",
+              "item": "https://terminalsoftware.online/store.html"
+            }
+          ]
+        }
+      ]
     }
     </script>
 

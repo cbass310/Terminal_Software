@@ -90,25 +90,68 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "VideoGame",
-      "name": "Gridiron Mogul",
-      "description": "Pro Football Owner RPG & Front-Office Simulator powered by the Terminal Mogul Engine. Manage a 6-Book Master Ledger, navigate locker room politics, build a stadium empire, and chase the Gridiron Bowl—$9.99 standalone, zero microtransactions.",
-      "applicationCategory": "Game",
-      "operatingSystem": "Windows, macOS, Web, Android, iOS",
-      "gamePlatform": ["PC / Mac (Steam)", "PC / Mac (itch.io)", "Web / PWA", "Android", "Apple / iOS"],
-      "releaseDate": "2027-01-22",
-      "offers": {
-        "@type": "Offer",
-        "price": "9.99",
-        "priceCurrency": "USD",
-        "availability": "https://schema.org/PreOrder"
-      },
-      "genre": ["Simulation", "Sports", "RPG", "Strategy"],
-      "publisher": {
-        "@type": "Organization",
-        "name": "Terminal Software",
-        "url": "https://terminalsoftware.online"
-      }
+      "@graph": [
+        {
+          "@type": ["VideoGame", "SoftwareApplication"],
+          "@id": "https://terminalsoftware.online/gridiron-mogul.html#game",
+          "name": "Gridiron Mogul",
+          "description": "Pro Football Owner RPG & Front-Office Simulator powered by the Terminal Mogul Engine. Manage a 6-Book Master Ledger, navigate locker room politics, build a stadium empire, and chase the Gridiron Bowl—$9.99 standalone, zero microtransactions.",
+          "url": "https://terminalsoftware.online/gridiron-mogul.html",
+          "image": "https://terminalsoftware.online/assets/img/og-gridiron-mogul.png?v=2",
+          "applicationCategory": "GameApplication",
+          "genre": ["Sports", "Simulation", "Strategy"],
+          "operatingSystem": "Windows, macOS, Web, Android, iOS",
+          "gamePlatform": ["PC & Mac (Steam & itch.io)", "Web PWA", "Android", "Apple / iOS"],
+          "datePublished": "2027-01-22",
+          "sameAs": "https://store.steampowered.com/app/5873880/Gridiron_Mogul/",
+          "author": {
+            "@id": "https://terminalsoftware.online/#organization"
+          },
+          "publisher": {
+            "@type": "Organization",
+            "@id": "https://terminalsoftware.online/#organization",
+            "name": "Terminal Software",
+            "url": "https://terminalsoftware.online/"
+          },
+          "offers": {
+            "@type": "Offer",
+            "price": "9.99",
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/PreOrder",
+            "url": "https://terminalsoftware.online/gridiron-mogul.html"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://terminalsoftware.online/gridiron-mogul.html#breadcrumbs",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://terminalsoftware.online/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Official Store",
+              "item": "https://terminalsoftware.online/store.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Terminal Arcade",
+              "item": "https://terminalsoftware.online/games.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 4,
+              "name": "Gridiron Mogul",
+              "item": "https://terminalsoftware.online/gridiron-mogul.html"
+            }
+          ]
+        }
+      ]
     }
     </script>
 </head>
