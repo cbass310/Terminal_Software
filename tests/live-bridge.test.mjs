@@ -945,7 +945,7 @@ test('UX Upgrade: Yesterday date param, 1-tap card 3D Recap CTA, autoplay deep-l
     assert.match(dashHtml, /id="bridge-date-today"/);
     assert.match(dashHtml, /id="bridge-date-yesterday"/);
     assert.match(dashHtml, /id="bridge-gotd-btn"/);
-    assert.match(dashHtml, /live-bridge\.js\?v=pace-1/);
+    assert.match(dashHtml, /live-bridge\.js\?v=diorama-1/);
     assert.match(bridgeSrc, /data-card-3d-recap-btn="true"/);
     assert.match(bridgeSrc, /id="postgame-autoplay-overlay"/);
     assert.match(bridgeSrc, /\.eq\('vertical',\s*'game_of_the_day'\)/);

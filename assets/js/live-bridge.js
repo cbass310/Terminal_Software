@@ -552,6 +552,49 @@ const TEMP_BRIDGE_DEFAULT = true;
         return fallback;
     }
 
+    function hexToRgbTupleBridge(hex, fallbackHex = '#06b6d4') {
+        const norm = normalizeTeamHexColor(hex, fallbackHex).slice(1);
+        return [
+            parseInt(norm.slice(0, 2), 16),
+            parseInt(norm.slice(2, 4), 16),
+            parseInt(norm.slice(4, 6), 16)
+        ];
+    }
+
+    function getBridgeStudioGlowHex(rawColor, altRawColor, fallbackHex = '#06b6d4') {
+        const checkHex = (hex) => {
+            const clean = normalizeTeamHexColor(hex, '');
+            if (!clean) return null;
+            const [r, g, b] = hexToRgbTupleBridge(clean);
+            const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+            const chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+            if (lum >= 0.14 || (lum >= 0.045 && chroma >= 0.22)) {
+                if (lum < 0.22) {
+                    const mix = Math.min(0.8, (0.24 - lum) / Math.max(0.01, 1 - lum));
+                    const lift = (v) => Math.max(0, Math.min(255, Math.round(v + (255 - v) * mix))).toString(16).padStart(2, '0');
+                    return `#${lift(r)}${lift(g)}${lift(b)}`;
+                }
+                return clean;
+            }
+            return null;
+        };
+        const primaryGlow = checkHex(rawColor);
+        if (primaryGlow) return primaryGlow;
+        const altGlow = checkHex(altRawColor);
+        if (altGlow) return altGlow;
+        return normalizeTeamHexColor(fallbackHex, '#06b6d4');
+    }
+
+    function renderBridgeCardStudioAccentProps(awayColor, homeColor) {
+        const awayGlow = getBridgeStudioGlowHex(awayColor, null, '#06b6d4');
+        const homeGlow = getBridgeStudioGlowHex(homeColor, null, '#39ff14');
+        const [ar, ag, ab] = hexToRgbTupleBridge(awayGlow, '#06b6d4');
+        const [hr, hg, hb] = hexToRgbTupleBridge(homeGlow, '#39ff14');
+        const cardStyle = `background-image:linear-gradient(135deg, rgba(${ar},${ag},${ab},0.13) 0%, rgba(2,6,23,0) 45%, rgba(${hr},${hg},${hb},0.13) 100%); border-top-color:rgba(${hr},${hg},${hb},0.35);`;
+        const barHtml = `<div aria-hidden="true" data-studio-accent-bar="true" class="h-[2px] w-full rounded-full mb-2" style="background:linear-gradient(90deg, rgba(${ar},${ag},${ab},0.85), rgba(255,255,255,0.12) 50%, rgba(${hr},${hg},${hb},0.85));"></div>`;
+        return { awayGlow, homeGlow, cardStyle, barHtml };
+    }
+
     function clampYardLine(val) {
         const num = Number(val);
         if (!Number.isFinite(num)) return 50;
@@ -1427,9 +1470,13 @@ const TEMP_BRIDGE_DEFAULT = true;
         const dirLabel = drive.attackDir > 0
             ? `${safePossAbbr} DRIVING →`
             : `← ${safePossAbbr} DRIVING`;
+        const studioAccent = renderBridgeCardStudioAccentProps(drive.awayColor, drive.homeColor);
+        const awayEzColor = getBridgeStudioGlowHex(drive.awayColor, null, '#0284c7');
+        const homeEzColor = getBridgeStudioGlowHex(drive.homeColor, null, '#16a34a');
 
         return `
-            <div id="live-gamecast-field-card" data-gamecast-visualizer="football" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
+            <div id="live-gamecast-field-card" data-gamecast-visualizer="football" style="${studioAccent.cardStyle}" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
+                ${studioAccent.barHtml}
                 <!-- Top Strip (2 compact rows) -->
                 <div class="flex flex-col gap-1.5 mb-2.5">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -1462,18 +1509,24 @@ const TEMP_BRIDGE_DEFAULT = true;
 
                         <!-- Left Endzone (Away: 0-100) -->
                         <rect x="0" y="0" width="100" height="170" fill="#090e15" />
-                        <rect x="0" y="0" width="100" height="170" fill="${drive.awayColor}" fill-opacity="0.38" />
-                        <text x="50" y="85" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 50 85)" fill="#ffffff" fill-opacity="0.88" font-family="Oswald, Montserrat, sans-serif" font-size="26" font-weight="900" letter-spacing="4">${safeAwayAbbr}</text>
+                        <rect x="0" y="0" width="100" height="170" fill="${awayEzColor}" fill-opacity="0.40" />
+                        <text x="50" y="85" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 50 85)" fill="#ffffff" fill-opacity="0.9" font-family="Oswald, Montserrat, sans-serif" font-size="26" font-weight="900" letter-spacing="4">${safeAwayAbbr}</text>
 
                         <!-- Right Endzone (Home: 900-1000) -->
                         <rect x="900" y="0" width="100" height="170" fill="#090e15" />
-                        <rect x="900" y="0" width="100" height="170" fill="${drive.homeColor}" fill-opacity="0.38" />
-                        <text x="950" y="85" text-anchor="middle" dominant-baseline="central" transform="rotate(90 950 85)" fill="#ffffff" fill-opacity="0.88" font-family="Oswald, Montserrat, sans-serif" font-size="26" font-weight="900" letter-spacing="4">${safeHomeAbbr}</text>
+                        <rect x="900" y="0" width="100" height="170" fill="${homeEzColor}" fill-opacity="0.40" />
+                        <text x="950" y="85" text-anchor="middle" dominant-baseline="central" transform="rotate(90 950 85)" fill="#ffffff" fill-opacity="0.9" font-family="Oswald, Montserrat, sans-serif" font-size="26" font-weight="900" letter-spacing="4">${safeHomeAbbr}</text>
 
                         <!-- Yard Lines & Goal Lines -->
                         ${yardLinesSvg}
-                        <line x1="100" y1="0" x2="100" y2="170" stroke="#ffffff" stroke-opacity="0.32" stroke-width="2.5" />
-                        <line x1="900" y1="0" x2="900" y2="170" stroke="#ffffff" stroke-opacity="0.32" stroke-width="2.5" />
+                        <line x1="100" y1="0" x2="100" y2="170" stroke="#ffffff" stroke-opacity="0.34" stroke-width="2.5" />
+                        <line x1="900" y1="0" x2="900" y2="170" stroke="#ffffff" stroke-opacity="0.34" stroke-width="2.5" />
+
+                        <!-- Subtle Midfield Team Crest Watermark -->
+                        <g data-field-midfield-crest="true" opacity="0.14">
+                            <circle cx="500" cy="85" r="26" fill="${homeEzColor}" stroke="#ffffff" stroke-width="1.8" />
+                            <text x="500" y="89" text-anchor="middle" fill="#ffffff" font-family="Oswald, Montserrat, sans-serif" font-size="14" font-weight="900" letter-spacing="1">${safeHomeAbbr.substring(0, 4)}</text>
+                        </g>
 
                         <!-- Yard Numbers Along Bottom -->
                         <g font-family="Space Mono, monospace" font-weight="700" text-anchor="middle">
@@ -1763,8 +1816,12 @@ const TEMP_BRIDGE_DEFAULT = true;
         if (!t) return '';
 
         const { teams, lastPlayBadge, awayRun, homeRun, runLabel, mode, shots, scoringEvents } = t;
+        const studioAccent = renderBridgeCardStudioAccentProps(teams.awayColor, teams.homeColor);
+        const homeCourtColor = getBridgeStudioGlowHex(teams.homeColor, null, '#38bdf8');
+        const safeHomeCourtAbbr = escapeBridgeHtml(String(teams.homeAbbr || 'HOME').slice(0, 4));
 
         const headerHtml = `
+            ${studioAccent.barHtml}
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <div class="flex items-center gap-2 min-w-0">
                     <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shrink-0"></span>
@@ -1804,7 +1861,7 @@ const TEMP_BRIDGE_DEFAULT = true;
                 : `<span class="font-mono text-[10px] text-slate-500">Tracking live scoring possessions...</span>`;
 
             return `
-                <div id="live-basketball-gamecast" data-gamecast-sport="basketball" data-gamecast-mode="momentum-fallback" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
+                <div id="live-basketball-gamecast" data-gamecast-sport="basketball" data-gamecast-mode="momentum-fallback" style="${studioAccent.cardStyle}" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
                     ${headerHtml}
                     <div id="gamecast-2d-container">
                         <div class="rounded-lg bg-[#0c1219] border border-white/10 p-3">
@@ -1855,7 +1912,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         }).join('');
 
         return `
-            <div id="live-basketball-gamecast" data-gamecast-sport="basketball" data-gamecast-mode="shot-chart" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
+            <div id="live-basketball-gamecast" data-gamecast-sport="basketball" data-gamecast-mode="shot-chart" style="${studioAccent.cardStyle}" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
                 ${headerHtml}
                 <div id="gamecast-2d-container">
                     <svg viewBox="0 0 940 340" class="w-full h-auto block rounded-lg overflow-hidden border border-white/10" role="img" aria-label="Live basketball court shot chart for ${escapeBridgeHtml(teams.awayAbbr)} vs ${escapeBridgeHtml(teams.homeAbbr)}">
@@ -1867,8 +1924,9 @@ const TEMP_BRIDGE_DEFAULT = true;
                             </linearGradient>
                         </defs>
 
-                        <!-- Obsidian Hardwood Floor -->
+                        <!-- Obsidian Hardwood Floor & Soft Team Apron Trim -->
                         <rect x="0" y="0" width="940" height="340" fill="url(#bballHardwood)" />
+                        <rect x="0" y="0" width="940" height="340" fill="${homeCourtColor}" fill-opacity="0.06" />
                         <g stroke="#38bdf8" stroke-opacity="0.04" stroke-width="1">
                             <line x1="20" y1="54" x2="920" y2="54" />
                             <line x1="20" y1="92" x2="920" y2="92" />
@@ -1878,15 +1936,16 @@ const TEMP_BRIDGE_DEFAULT = true;
                             <line x1="20" y1="286" x2="920" y2="286" />
                         </g>
 
-                        <!-- Paint / Key Shading -->
-                        <rect x="20" y="121" width="182" height="98" fill="#39ff14" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.5" />
-                        <rect x="738" y="121" width="182" height="98" fill="#06b6d4" fill-opacity="0.07" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.5" />
+                        <!-- Team-Branded Paint / Key Shading (low opacity to keep shot dots crisp) -->
+                        <rect x="20" y="121" width="182" height="98" fill="${homeCourtColor}" fill-opacity="0.18" stroke="${homeCourtColor}" stroke-opacity="0.45" stroke-width="1.6" />
+                        <rect x="738" y="121" width="182" height="98" fill="${homeCourtColor}" fill-opacity="0.18" stroke="${homeCourtColor}" stroke-opacity="0.45" stroke-width="1.6" />
 
                         <!-- Court Perimeter & Half-Court Markings -->
-                        <rect x="20" y="16" width="900" height="308" fill="none" stroke="#94a3b8" stroke-opacity="0.35" stroke-width="2" />
+                        <rect x="20" y="16" width="900" height="308" fill="none" stroke="${homeCourtColor}" stroke-opacity="0.42" stroke-width="2.2" />
                         <line x1="470" y1="16" x2="470" y2="324" stroke="#94a3b8" stroke-opacity="0.3" stroke-width="1.5" />
-                        <circle cx="470" cy="170" r="46" fill="none" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1.5" />
-                        <circle cx="470" cy="170" r="14" fill="#06b6d4" fill-opacity="0.08" stroke="#38bdf8" stroke-opacity="0.25" stroke-width="1.2" />
+                        <circle cx="470" cy="170" r="46" fill="${homeCourtColor}" fill-opacity="0.10" stroke="${homeCourtColor}" stroke-opacity="0.38" stroke-width="1.6" />
+                        <circle cx="470" cy="170" r="24" fill="#09111c" fill-opacity="0.72" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.2" />
+                        <text x="470" y="175" data-bball-center-crest="true" fill="#ffffff" fill-opacity="0.22" font-family="Oswald, Montserrat, sans-serif" font-size="14" font-weight="900" text-anchor="middle" letter-spacing="1">${safeHomeCourtAbbr}</text>
 
                         <!-- Free Throw Circles -->
                         <circle cx="202" cy="170" r="44" fill="none" stroke="#94a3b8" stroke-opacity="0.24" stroke-width="1.4" />
@@ -2008,6 +2067,9 @@ const TEMP_BRIDGE_DEFAULT = true;
         if (!t) return '';
 
         const { teams, awaySog, homeSog, periodBadge, shots } = t;
+        const studioAccent = renderBridgeCardStudioAccentProps(teams.awayColor, teams.homeColor);
+        const homeIceGlow = getBridgeStudioGlowHex(teams.homeColor, null, '#38bdf8');
+        const safeHomeIceAbbr = escapeBridgeHtml(String(teams.homeAbbr || 'HOME').slice(0, 4));
 
         const shotsSvg = shots.length > 0
             ? shots.map(s => {
@@ -2042,7 +2104,8 @@ const TEMP_BRIDGE_DEFAULT = true;
             : `<text x="500" y="114" fill="#94a3b8" fill-opacity="0.45" font-family="Space Mono, monospace" font-size="11" font-weight="700" text-anchor="middle" letter-spacing="2">AWAITING SHOT COORDINATES</text>`;
 
         return `
-            <div id="live-hockey-gamecast" data-gamecast-sport="hockey" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
+            <div id="live-hockey-gamecast" data-gamecast-sport="hockey" style="${studioAccent.cardStyle}" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
+                ${studioAccent.barHtml}
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div class="flex items-center gap-2 min-w-0">
                         <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shrink-0"></span>
@@ -2068,9 +2131,10 @@ const TEMP_BRIDGE_DEFAULT = true;
                             </linearGradient>
                         </defs>
 
-                        <!-- Rink Surface & Rounded Boards -->
+                        <!-- Rink Surface & Glowing Team-Branded Outer Rail -->
                         <rect x="0" y="0" width="1000" height="220" fill="#060c13" />
-                        <rect x="16" y="12" width="968" height="196" rx="46" ry="46" fill="url(#nhlFrostedIce)" stroke="#38bdf8" stroke-opacity="0.38" stroke-width="2" />
+                        <rect x="14" y="10" width="972" height="200" rx="48" ry="48" fill="none" stroke="${homeIceGlow}" stroke-opacity="0.24" stroke-width="5" />
+                        <rect x="16" y="12" width="968" height="196" rx="46" ry="46" fill="url(#nhlFrostedIce)" stroke="${homeIceGlow}" stroke-opacity="0.65" stroke-width="2.2" />
 
                         <!-- Goal Lines (Red) -->
                         <line x1="94" y1="26" x2="94" y2="194" stroke="#ef4444" stroke-opacity="0.48" stroke-width="2" />
@@ -2080,10 +2144,11 @@ const TEMP_BRIDGE_DEFAULT = true;
                         <line x1="366" y1="13" x2="366" y2="207" stroke="#3b82f6" stroke-opacity="0.58" stroke-width="4" />
                         <line x1="634" y1="13" x2="634" y2="207" stroke="#3b82f6" stroke-opacity="0.58" stroke-width="4" />
 
-                        <!-- Center Red Line & Center Ice Circle -->
+                        <!-- Center Red Line, Center Ice Circle & Faint Home Watermark -->
                         <line x1="500" y1="13" x2="500" y2="207" stroke="#ef4444" stroke-opacity="0.55" stroke-width="3" stroke-dasharray="7 5" />
-                        <circle cx="500" cy="110" r="34" fill="#06b6d4" fill-opacity="0.06" stroke="#38bdf8" stroke-opacity="0.34" stroke-width="1.8" />
-                        <circle cx="500" cy="110" r="4" fill="#38bdf8" fill-opacity="0.7" />
+                        <circle cx="500" cy="110" r="34" fill="${homeIceGlow}" fill-opacity="0.09" stroke="${homeIceGlow}" stroke-opacity="0.38" stroke-width="1.8" />
+                        <text x="500" y="116" data-hockey-center-crest="true" fill="#ffffff" fill-opacity="0.18" font-family="Oswald, Montserrat, sans-serif" font-size="16" font-weight="900" text-anchor="middle" letter-spacing="1">${safeHomeIceAbbr}</text>
+                        <circle cx="500" cy="110" r="3" fill="${homeIceGlow}" fill-opacity="0.55" />
 
                         <!-- 4 Zone Faceoff Circles & Dots -->
                         <g fill="none" stroke="#ef4444" stroke-opacity="0.3" stroke-width="1.3">
@@ -2197,7 +2262,8 @@ const TEMP_BRIDGE_DEFAULT = true;
         const t = extractBaseballGamecastTelemetry(summaryData, game, statusState);
         if (!t) return '';
 
-        const { inningBadge, balls, strikes, outs, onFirst, onSecond, onThird, pitcherName, batterName, lastPlayText } = t;
+        const { teams, inningBadge, balls, strikes, outs, onFirst, onSecond, onThird, pitcherName, batterName, lastPlayText } = t;
+        const studioAccent = renderBridgeCardStudioAccentProps(teams.awayColor, teams.homeColor);
 
         const renderDots = (count, max, activeCls) => {
             let html = '';
@@ -2224,7 +2290,8 @@ const TEMP_BRIDGE_DEFAULT = true;
                 : `ON: ${[onFirst ? '1B' : '', onSecond ? '2B' : '', onThird ? '3B' : ''].filter(Boolean).join(', ')}`);
 
         return `
-            <div id="live-baseball-gamecast" data-gamecast-sport="baseball" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
+            <div id="live-baseball-gamecast" data-gamecast-sport="baseball" class="relative overflow-hidden p-3 mb-3 rounded-xl bg-black/50 border border-white/10" style="${studioAccent.cardStyle}">
+                ${studioAccent.barHtml}
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div class="flex items-center gap-2 min-w-0">
                         <span class="w-1.5 h-1.5 rounded-full bg-[#39ff14] animate-pulse shrink-0"></span>
@@ -2401,6 +2468,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         if (!t) return '';
 
         const { teams, clockBadge, awayPoss, homePoss, awayShots, homeShots, statPill, events, latestEvent } = t;
+        const studioAccent = renderBridgeCardStudioAccentProps(teams.awayColor, teams.homeColor);
 
         // Ball / momentum indicator X position scaled by possession share (center = 500)
         const momentumX = Math.round(200 + (awayPoss / 100) * 600);
@@ -2437,7 +2505,8 @@ const TEMP_BRIDGE_DEFAULT = true;
         }).join('');
 
         return `
-            <div id="live-soccer-gamecast" data-gamecast-sport="soccer" class="p-3 mb-3 rounded-xl bg-black/50 border border-white/10">
+            <div id="live-soccer-gamecast" data-gamecast-sport="soccer" class="relative overflow-hidden p-3 mb-3 rounded-xl bg-black/50 border border-white/10" style="${studioAccent.cardStyle}">
+                ${studioAccent.barHtml}
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div class="flex items-center gap-2 min-w-0">
                         <span class="w-1.5 h-1.5 rounded-full bg-[#39ff14] animate-pulse shrink-0"></span>
@@ -5467,7 +5536,7 @@ const TEMP_BRIDGE_DEFAULT = true;
         if (gamecast3DScriptPromise) return gamecast3DScriptPromise;
         gamecast3DScriptPromise = new Promise((resolve, reject) => {
             const script = document.createElement('script');
-            script.src = './assets/js/gamecast-3d.js?v=8';
+            script.src = './assets/js/gamecast-3d.js?v=9';
             script.async = true;
             script.onload = () => {
                 if (window.TerminalGamecast3D && typeof window.TerminalGamecast3D.mount === 'function') {

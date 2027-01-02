@@ -161,5 +161,5 @@ test('renderLivePaceCardPillHtml only emits pills for STRONG OVER / STRONG UNDER
     assert.equal(bridge.renderLiveTotalProjectionCardHtml({ ...strongOverGame, state: 'post', isLive: false }, [], []), '');
 
     const dashHtml = fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8');
-    assert.match(dashHtml, /live-bridge\.js\?v=pace-1/);
+    assert.match(dashHtml, /live-bridge\.js\?v=diorama-1/);
 });

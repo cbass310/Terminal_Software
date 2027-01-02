@@ -147,7 +147,7 @@ test('live-bridge.js and sports.js preserve 3D canvas across 15s refresh and unm
 
     assert.match(bridgeSrc, /window\.TerminalGamecast3D\.update\(refreshed\.football3dState\)/);
     assert.match(bridgeSrc, /window\.onGamecastLeavePlayByPlay/);
-    assert.match(bridgeSrc, /script\.src = '\.\/assets\/js\/gamecast-3d\.js\?v=8'/);
+    assert.match(bridgeSrc, /script\.src = '\.\/assets\/js\/gamecast-3d\.js\?v=9'/);
     assert.match(sportsSrc, /onGamecastLeavePlayByPlay/);
 });
 
@@ -508,7 +508,7 @@ test('Polish Pass: limb-free tactical pawns, slim broadcast score bug, and non-s
 test('NCAAF football verification: passes ncaaf leagueKey, widens hash marks, and renders 2D | 3D STADIUM toggle', () => {
     const bridgeJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'live-bridge.js'), 'utf8');
     const gamecast3dSrc = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'gamecast-3d.js'), 'utf8');
-    assert.match(bridgeJs, /gamecast-3d\.js\?v=8/);
+    assert.match(bridgeJs, /gamecast-3d\.js\?v=9/);
     assert.match(gamecast3dSrc, /isNcaafField \? 0\.30 : 0\.39/);
     assert.match(gamecast3dSrc, /isNcaafField \? 0\.70 : 0\.61/);
 
@@ -1070,6 +1070,193 @@ test('Postgame Recap Video Export: codec probing order, FINAL score bug, and 128
     assert.ok(drawnTexts.some(t => t.includes('Daniels to Williams 22yd TD')));
 });
 
+test('Studio Diorama 3D: luminance guard for dark teams, dual theme palettes, and pure procedural canvas guardrails', () => {
+    const gamecast3dSrc = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'gamecast-3d.js'), 'utf8');
 
+    // 1. Smart luminance guard protects dark-primary franchises (Raiders, Nets, Penguins, Kings)
+    const penguinsGlow = gamecast3d.getStudioGlowColor('#000000', '#fcb514', '#38bdf8');
+    assert.equal(penguinsGlow, '#fcb514'); // Picks vivid gold alternate color
 
+    const netsGlow = gamecast3d.getStudioGlowColor('#000000', '#ffffff', '#38bdf8');
+    assert.equal(netsGlow, '#38bdf8'); // Achromatic black/white uses crisp fallback accent instead of dull gray/invisible black
 
+    const raidersGlow = gamecast3d.getStudioGlowColor('#000000', '#a5acaf', '#38bdf8');
+    assert.equal(raidersGlow, '#a5acaf'); // Picks crisp Raider silver alternate color
+
+    const darkGreenBoosted = gamecast3d.getStudioGlowColor('#06120c', '', '#38bdf8');
+    assert.notEqual(darkGreenBoosted, '#06120c'); // Ultra-dark chromatic green gets lifted
+
+    const vividBlue = gamecast3d.getStudioGlowColor('#0076b6', '#b0b7bc', '#38bdf8');
+    assert.equal(vividBlue, '#0076b6'); // Already vivid chromatic primary stays intact
+
+    const surfacePaint = gamecast3d.getStudioSurfacePaintColor('#000000', '#fcb514', '#16a34a');
+    assert.equal(surfacePaint, '#fcb514');
+
+    // 2. Dual-theme scene sky/fog and studio lighting palette
+    const prevDoc = globalThis.document;
+    try {
+        globalThis.document = { documentElement: { getAttribute: () => 'dark' } };
+        const darkPalette = gamecast3d.getThemeColors();
+        globalThis.document = { documentElement: { getAttribute: () => 'light' } };
+        const lightPalette = gamecast3d.getThemeColors();
+        assert.equal(darkPalette.isLight, false);
+        assert.equal(darkPalette.skyHex, 0x020617);
+        assert.equal(lightPalette.isLight, true);
+        assert.equal(lightPalette.skyHex, 0xdbe4ef);
+        assert.ok(lightPalette.ambientIntensity > darkPalette.ambientIntensity);
+    } finally {
+        if (prevDoc === undefined) delete globalThis.document;
+        else globalThis.document = prevDoc;
+    }
+
+    // 3. Stage builder & high-res procedural canvas helpers exist with zero external image tainting
+    assert.equal(typeof gamecast3d.buildStudioDioramaStage, 'function');
+    assert.match(gamecast3dSrc, /createVolumetricBeamTexture/);
+    assert.match(gamecast3dSrc, /createUnderSlabGlowTexture/);
+    assert.match(gamecast3dSrc, /createStudioFloorTexture/);
+    assert.match(gamecast3dSrc, /drawProceduralCrestEmblem/);
+    assert.match(gamecast3dSrc, /canvas\.width\s*=\s*2048/);
+    assert.match(gamecast3dSrc, /canvas\.height\s*=\s*1024/);
+    assert.doesNotMatch(gamecast3dSrc, /new Image\(/);
+    const sanitizedBug = gamecast3d.renderScoreBugHtml(
+        gamecast3d.normalizeGameState({
+            sportType: 'football',
+            leagueKey: 'nfl',
+            away: { abbr: 'KC', score: 21 },
+            home: { abbr: 'BUF', score: 24 },
+            chyronText: 'ESPN Live Update'
+        }),
+        false
+    );
+    assert.doesNotMatch(sanitizedBug, /espn/i);
+});
+
+test('2D Team-Branded Polish: Football, Basketball, Hockey, Baseball & Soccer render studio accents without external branding', () => {
+    const nflGame = {
+        id: '401671777',
+        leagueId: 'nfl',
+        sportSlug: 'football',
+        away: { abbr: 'KC', score: '17' },
+        home: { abbr: 'PHI', score: '20' }
+    };
+    const nflSummary = {
+        header: {
+            competitions: [{
+                status: { period: 2, displayClock: '1:18', type: { state: 'in', detail: 'Q2 1:18' } },
+                competitors: [
+                    { homeAway: 'away', score: '17', team: { id: '12', abbreviation: 'KC', color: 'e31837', alternateColor: 'ffb81c' } },
+                    { homeAway: 'home', score: '20', team: { id: '21', abbreviation: 'PHI', color: '004c54', alternateColor: 'a5acaf' } }
+                ]
+            }]
+        },
+        drives: {
+            current: {
+                team: { id: '21', abbreviation: 'PHI', color: '004c54' },
+                description: '5 plays, 41 yards',
+                plays: [{
+                    id: '101',
+                    period: { number: 2 },
+                    clock: { displayValue: '1:18' },
+                    type: { text: 'Pass' },
+                    text: 'J. Hurts pass to A. Brown for 14 yds.',
+                    statYardage: 14,
+                    start: { yardLine: 60, possessionText: 'PHI 40', downDistanceText: '1st & 10', distance: 10 },
+                    end: { yardLine: 46, possessionText: 'KC 46', downDistanceText: '1st & 10', distance: 10 }
+                }]
+            }
+        }
+    };
+    const fbHtml = bridge.renderFootballGamecastVisualizer(nflSummary, nflGame, 'in');
+    assert.match(fbHtml, /data-studio-accent-bar="true"/);
+    assert.match(fbHtml, /data-field-midfield-crest="true"/);
+    assert.match(fbHtml, />PHI<\/text>/);
+    assert.doesNotMatch(fbHtml, /espn/i);
+
+    const nbaGame = {
+        id: '401705888',
+        leagueId: 'nba',
+        sportSlug: 'basketball',
+        away: { abbr: 'NYK', score: '80' },
+        home: { abbr: 'BOS', score: '85' }
+    };
+    const nbaSummary = {
+        header: {
+            competitions: [{
+                status: { period: 3, displayClock: '3:10', type: { state: 'in', detail: '3:10 - 3rd' } },
+                competitors: [
+                    { homeAway: 'away', score: '80', team: { id: '18', abbreviation: 'NYK', color: '006bb6', alternateColor: 'f58426' } },
+                    { homeAway: 'home', score: '85', team: { id: '2', abbreviation: 'BOS', color: '007a33', alternateColor: 'ba9653' } }
+                ]
+            }]
+        },
+        plays: [
+            {
+                id: 'b200',
+                period: { number: 3 },
+                clock: { displayValue: '3:32' },
+                team: { id: '18', abbreviation: 'NYK' },
+                type: { text: 'Missed Shot' },
+                text: 'J. Brunson misses 14-ft pullup.',
+                shootingPlay: true,
+                scoringPlay: false,
+                coordinate: { x: 25, y: 12 }
+            },
+            {
+                id: 'b201',
+                period: { number: 3 },
+                clock: { displayValue: '3:10' },
+                team: { id: '2', abbreviation: 'BOS' },
+                type: { text: 'Made Shot' },
+                text: 'J. Brown makes 18-ft jumper.',
+                shootingPlay: true,
+                scoringPlay: true,
+                coordinate: { x: 14, y: 20 }
+            }
+        ]
+    };
+    const bbHtml = bridge.renderBasketballGamecastVisualizer(nbaSummary, nbaGame, 'in');
+    assert.match(bbHtml, /data-studio-accent-bar="true"/);
+    assert.match(bbHtml, /data-bball-center-crest="true"/);
+    assert.match(bbHtml, />BOS<\/text>/);
+    assert.doesNotMatch(bbHtml, /espn/i);
+
+    const nhlGame = {
+        id: '401688777',
+        leagueId: 'nhl',
+        sportSlug: 'hockey',
+        leagueSlug: 'nhl',
+        away: { abbr: 'PIT', score: '2' },
+        home: { abbr: 'EDM', score: '4' }
+    };
+    const nhlSummary = {
+        header: {
+            competitions: [{
+                status: { period: 2, displayClock: '7:45', type: { state: 'in', detail: '7:45 - 2nd' } },
+                competitors: [
+                    { homeAway: 'away', score: '2', team: { id: '16', abbreviation: 'PIT', color: '000000', alternateColor: 'fcb514' } },
+                    { homeAway: 'home', score: '4', team: { id: '6', abbreviation: 'EDM', color: '041e42', alternateColor: 'ff4c00' } }
+                ]
+            }]
+        },
+        plays: [{
+            id: 'h201',
+            period: { number: 2 },
+            clock: { displayValue: '7:45' },
+            team: { id: '6', abbreviation: 'EDM' },
+            type: { text: 'Goal' },
+            text: 'C. McDavid scores snap shot.',
+            scoringPlay: true,
+            shootingPlay: true,
+            coordinate: { x: 75, y: 5 }
+        }]
+    };
+    const hkHtml = bridge.renderHockeyGamecastVisualizer(nhlSummary, nhlGame, 'in');
+    assert.match(hkHtml, /data-studio-accent-bar="true"/);
+    assert.match(hkHtml, /data-hockey-center-crest="true"/);
+    assert.match(hkHtml, />EDM<\/text>/);
+    assert.doesNotMatch(hkHtml, /espn/i);
+
+    const bridgeJs = fs.readFileSync(path.join(ROOT, 'assets', 'js', 'live-bridge.js'), 'utf8');
+    assert.match(bridgeJs, /id="live-baseball-gamecast"[^>]*style="\$\{studioAccent\.cardStyle\}"/);
+    assert.match(bridgeJs, /id="live-soccer-gamecast"[^>]*style="\$\{studioAccent\.cardStyle\}"/);
+});
