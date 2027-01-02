@@ -806,10 +806,70 @@
             return { svgHtml, coords, isPositive };
         }
 
+        function isDfsPropRow(row) {
+            if (!row || typeof row !== 'object') return false;
+            const vertical = String(row.vertical || '').trim().toLowerCase();
+            if (vertical === 'dfs_props' || vertical === 'dfs' || vertical === 'player_prop') {
+                return true;
+            }
+
+            const typeFields = [
+                row.market_type,
+                row.bet_type,
+                row.category,
+                row.market,
+                row.pick_type
+            ];
+            for (let i = 0; i < typeFields.length; i++) {
+                const val = String(typeFields[i] || '').trim().toUpperCase();
+                if (val && (val.includes('PLAYER PROP') || val.includes('PROP'))) {
+                    return true;
+                }
+            }
+
+            const sourceId = String(row.source_id || '').trim().toLowerCase();
+            if (sourceId && (sourceId.startsWith('nba_prop_') || sourceId.startsWith('_prop_') || sourceId.includes('_prop_'))) {
+                return true;
+            }
+
+            const pickFields = [row.pick_side, row.pick];
+            for (let i = 0; i < pickFields.length; i++) {
+                const val = String(pickFields[i] || '').trim().toUpperCase();
+                if (val && (val.includes('(BENCHMARK)') || val.includes('PTS ('))) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        function filterLedgerRowsByVertical(rows, vertical) {
+            const list = Array.isArray(rows) ? rows.filter(Boolean) : [];
+            const vert = String(vertical || 'all').trim().toLowerCase();
+            if (vert === 'all') return list;
+            if (vert === 'dfs_props') {
+                return list.filter((r) => isDfsPropRow(r));
+            }
+            if (vert === 'terminal_ai') {
+                return list.filter((r) => {
+                    if (isDfsPropRow(r)) return false;
+                    const rv = String(r.vertical || '').trim().toLowerCase();
+                    if (rv === 'predictions' || rv === 'crypto') return false;
+                    return !rv || rv === 'terminal_ai' || rv === 'sports';
+                });
+            }
+            if (vert === 'predictions' || vert === 'crypto') {
+                return list.filter((r) => !isDfsPropRow(r) && String(r.vertical || '').trim().toLowerCase() === vert);
+            }
+            return list;
+        }
+
         function renderLedgerRowBenchmarkBadgeHtml(row, activeVert) {
-            const vert = String((row && row.vertical) || activeVert || '').trim().toLowerCase();
-            if (vert !== 'dfs_props') return '';
-            return '<span data-benchmark-line-badge="true" class="inline-flex items-center mt-0.5 px-1.5 py-0.5 rounded bg-neon/10 border border-neon/35 text-neon font-mono text-[8px] font-black uppercase tracking-widest">BENCHMARK LINE</span>';
+            const vert = String(activeVert || '').trim().toLowerCase();
+            if (vert === 'dfs_props' || isDfsPropRow(row)) {
+                return '<span data-benchmark-line-badge="true" class="inline-flex items-center mt-0.5 px-1.5 py-0.5 rounded bg-neon/10 border border-neon/35 text-neon font-mono text-[8px] font-black uppercase tracking-widest">BENCHMARK LINE</span>';
+            }
+            return '';
         }
 
         window.VerifiedLedgerHelpers = {
@@ -818,6 +878,8 @@
             computeLedgerKpis,
             filterLedgerRowsByStatus,
             filterLedgerRowsByTimeframe,
+            isDfsPropRow,
+            filterLedgerRowsByVertical,
             formatLedgerPickAndLine,
             buildEquityCurveSeries,
             buildSmoothSvgPath,
@@ -1208,16 +1270,17 @@
                 let query = liveDb
                     .from('verified_system_ledger')
                     .select('*');
-                if (currentVertical !== 'all') {
+                if (currentVertical === 'predictions' || currentVertical === 'crypto') {
                     query = query.eq('vertical', currentVertical);
                 }
                 const { data, error } = await query
                     .order('created_at', { ascending: false })
-                    .limit(currentVertical === 'all' ? 800 : 500);
+                    .limit(currentVertical === 'predictions' || currentVertical === 'crypto' ? 500 : 1000);
 
                 if (error) throw error;
 
-                cachedVerticalRows = Array.isArray(data) ? data : [];
+                const rawRows = Array.isArray(data) ? data : [];
+                cachedVerticalRows = filterLedgerRowsByVertical(rawRows, currentVertical);
                 applyLedgerFiltersAndRender();
             } catch (err) {
                 console.error('Verified Ledger Sync Error:', err);

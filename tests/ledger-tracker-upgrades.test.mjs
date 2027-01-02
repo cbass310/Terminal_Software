@@ -85,6 +85,48 @@ test('ledger.html pure KPI & filter helpers handle mixed, open-only, and negativ
   assert.equal(h.filterLedgerRowsByStatus(sampleRows, 'ALL').length, 4);
   assert.equal(h.filterLedgerRowsByStatus(sampleRows, 'OPEN').length, 1);
   assert.equal(h.filterLedgerRowsByStatus(sampleRows, 'SETTLED').length, 3);
+
+  // isDfsPropRow + vertical tab routing
+  const propByVertical = { id: 'p1', vertical: 'dfs_props', pick_type: 'PROP', status: 'WON', pnl_units: 0.91 };
+  const propByLegacyDfs = { id: 'p2', vertical: 'DFS', status: 'WON', pnl_units: 0.91 };
+  const propByPlayerProp = { id: 'p3', vertical: 'terminal_ai', pick_type: 'PLAYER PROP', source_id: 'nba_prop_123', pick_side: 'OVER 27.5 PTS (Benchmark)', status: 'WON', pnl_units: 0.91 };
+  const propByMarketType = { id: 'p4', vertical: 'terminal_ai', market_type: 'Player Prop', status: 'WON', pnl_units: 0.91 };
+  const propBySourcePrefix = { id: 'p5', vertical: 'terminal_ai', source_id: '_prop_999', status: 'WON', pnl_units: 0.91 };
+  const propByBenchmarkText = { id: 'p6', vertical: 'terminal_ai', pick_side: 'UNDER 11.5 PTS (Benchmark)', status: 'OPEN', pnl_units: 0 };
+  const gameSpread = { id: 'g1', vertical: 'terminal_ai', pick_type: 'SPREAD', pick_side: 'Celtics -4.5', status: 'WON', pnl_units: 0.91 };
+  const gameMoneyline = { id: 'g2', vertical: 'terminal_ai', pick_type: 'MONEYLINE', pick_side: 'Knicks ML', status: 'LOST', pnl_units: -1.0 };
+  const predRow = { id: 'm1', vertical: 'predictions', pick_type: 'EVENT CONTRACT', status: 'WON', pnl_units: 1.0 };
+  const cryptoRow = { id: 'c1', vertical: 'crypto', pick_type: 'LONG', status: 'WON', pnl_units: 0.5 };
+
+  assert.equal(h.isDfsPropRow(propByVertical), true);
+  assert.equal(h.isDfsPropRow(propByLegacyDfs), true);
+  assert.equal(h.isDfsPropRow(propByPlayerProp), true);
+  assert.equal(h.isDfsPropRow(propByMarketType), true);
+  assert.equal(h.isDfsPropRow(propBySourcePrefix), true);
+  assert.equal(h.isDfsPropRow(propByBenchmarkText), true);
+  assert.equal(h.isDfsPropRow(gameSpread), false);
+  assert.equal(h.isDfsPropRow(gameMoneyline), false);
+  assert.equal(h.isDfsPropRow(predRow), false);
+  assert.equal(h.isDfsPropRow(cryptoRow), false);
+
+  const mixedVerticalRows = [
+    propByVertical, propByLegacyDfs, propByPlayerProp, propByMarketType, propBySourcePrefix, propByBenchmarkText,
+    gameSpread, gameMoneyline, predRow, cryptoRow
+  ];
+  assert.equal(h.filterLedgerRowsByVertical(mixedVerticalRows, 'all').length, 10);
+  const dfsRows = h.filterLedgerRowsByVertical(mixedVerticalRows, 'dfs_props');
+  assert.equal(dfsRows.length, 6);
+  assert.equal(h.computeLedgerKpis(dfsRows).recordDisplay, '5 - 0 - 0');
+  assert.equal(h.computeLedgerKpis(dfsRows).openCount, 1);
+  assert.equal(h.computeLedgerKpis(dfsRows).netUnitsDisplay, '+4.55u');
+
+  const terminalAiRows = h.filterLedgerRowsByVertical(mixedVerticalRows, 'terminal_ai');
+  assert.deepEqual(terminalAiRows.map((r) => r.id), ['g1', 'g2']);
+  assert.deepEqual(h.filterLedgerRowsByVertical(mixedVerticalRows, 'predictions').map((r) => r.id), ['m1']);
+  assert.deepEqual(h.filterLedgerRowsByVertical(mixedVerticalRows, 'crypto').map((r) => r.id), ['c1']);
+
+  assert.match(h.renderLedgerRowBenchmarkBadgeHtml(propByPlayerProp, 'all'), /BENCHMARK LINE/);
+  assert.equal(h.renderLedgerRowBenchmarkBadgeHtml(gameSpread, 'terminal_ai'), '');
 });
 
 test('ledger.html queries unified verified_system_ledger across all 3 verticals and removes legacy table queries', () => {
